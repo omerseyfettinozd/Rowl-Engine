@@ -152,3 +152,8 @@ Bellek aşımının nedenleri (deneme kodundan): dokuların CPU kopyaları GPU'y
 bırakılmıyor (16 MB RGBA atlas + görseller), atlas 2048² RGBA (maske glifleri için R8 yeterli),
 takas zinciri yerel 2736×1264 çözünürlükte üçlü tampon (~41 MB), 10 MB emoji yazı tipi bellekte.
 Bunlar ürün kodunda düzeltilebilir; çizim katmanının kendisinden gelen bir sınır görülmedi.
+
+## Kalan iş (2026-11-30)
+- Android'de yapılan: Honor'da wgpu APK — kare (vsync + sınırsız), açılış, PSS bellek, cosmic-text dizgi, askı/devam.
+- Yapılmayan: Xiaomi Redmi (alt uç) ölçümü; SDL3 adayının Android'de denenmesi; wgpu GLES yolu; bellek düzeltmesinden (CPU kopyalarını bırakma, R8 atlas, düşük iç çözünürlük) sonra Honor PSS'in yeniden ölçümü; referans masaüstü (tümleşik GPU); web wasm boyutu.
+- Devam: Redmi bağlanınca `scripts/android.sh build && scripts/android_measure.sh <seri> redmi`, sonuçları bu dosyaya ve ADR 0004'teki bütçe tablosuna ekle.
