@@ -99,3 +99,29 @@ Bu belge **geliştirici telemetrisini** anlatır: motorun ve editörün sağlı�
 
 - İkisi aynı `tracing` olay biçimini ve `Sink` arayüzünü kullanabilir. Ancak **ayrı kanallardır**: bir kanalın verisi diğerine akmaz.
 - Oyuncu analitiği K38 (platform hizmetleri) ve uzak sunucu kararıyla birlikte ele alınır. Faz 0'da yalnız bu ayrım kayda geçer.
+
+## 8. Biçim kararı ve ajan erişimi (karar 4, 2026-11-29)
+Chaple: "Her türlü veri çok lazım. Geliştirme için senin veriye ihtiyacın var; her şeyi görüp ona göre geliştirmen lazım." Bu yüzden seçilen yol en çok veriyi en kolay okunur hâlde tutar.
+
+**Seçilen yol:** `tracing` → OpenTelemetry veri modelinde JSONL.
+- **Üç tür kayıt:**
+  - **Span:** başı ve sonu olan işler, iç içe süre ağacı. Ör. "sahne yükleme → görsel çözme → ses açma". Nerede yavaşladığı görülür.
+  - **Olay:** tek anlık şeyler. Ör. hata, seçim, kayıt.
+  - **Ölçü:** sayaç ve dağılımlar. Ör. kare süresi, bellek, sırada bekleyen iş.
+- **Adlar:** OpenTelemetry standardı (`service.name`, `trace_id`, `span_id`, `code.filepath`…). Sunucu geldiğinde `tracing-opentelemetry` ile OTLP göndericisi Sink olarak takılır. Kod değişmez.
+- **Geliştirme sürümünde her şey açık:**
+  - en ayrıntılı seviye,
+  - editörün her eylemi,
+  - motorun her alt sistemi,
+  - çökme ve yığın izi,
+  - eşik aşılınca (ör. 50 ms'yi geçen kare) o anın ekran görüntüsü ve son 1000 olay.
+
+**Ajan erişimi** (asıl amaç: ajanın her şeyi görmesi):
+- **`rowl-telemetry` aracı:**
+  - JSONL dosyalarını yerel bir veritabanına (SQLite) işler ve sorgu sunar.
+  - Örnek sorgular: "son oturumdaki en yavaş 10 sahne", "bugünkü hatalar", "şu sahnenin yükleme süresi zaman içinde".
+- **Ajan bağlantısı:** Aynı sorgular bir MCP sunucusu olarak açılır. Ajan veriyi dosya karıştırmadan, doğrudan sorarak okur. RowlEye'ın yeni karşılığı K37 de bunu kullanır.
+- **Özet raporu:** Her oturum sonunda kısa bir rapor yazılır: süreler, eşik aşımları, yeni hatalar.
+
+**Neden tam OpenTelemetry kütüphanesi değil:** Kütüphane ağır, telefonda ek yük getirir ve şu an sunucu yok. Veri modeli aynı olduğu için ileride geçiş maliyetsizdir.
+

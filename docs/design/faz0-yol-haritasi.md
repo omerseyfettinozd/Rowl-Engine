@@ -20,6 +20,7 @@
 2. **Her cihaz, hem oyun hem editör:**
    - Hedef cihazlar: Linux, Windows, macOS, Android, iOS (bilgisayar, tablet, telefon).
    - Oyuncu oyunu, geliştirici editörü her birinde eksiksiz kullanır.
+   - **Editör kademeli gelir (karar 3):** PC ve tablette baştan tam; telefonda önce sade kip (metin, seçim, sınama), sonra tam.
    - Test şimdilik hep Linux'ta yapılır. Ama her kod taşınabilir yazılır; 5 platform desteği her kararda eleme ölçütüdür.
 3. **Her etkinlik veridir:**
    - Geliştirme sırasında motor ve editörün yaptığı her şey olay olarak toplanır. Hedef **şimdilik yerel**: dosya, yerel toplayıcı, telefon için adb.
@@ -91,7 +92,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K8 | İleri eklenti (WASM) | **wasmtime** | ⏸ Faz 5'e ertelendi; K2 ve K3 bunu engellemeyecek | K25, K33 | — | S3 |
 | K9 | Pencere yerleştirme | **Dock** · mevcut | ⏸ Panel kaydı yazıldı. **Eksik:** ölçüm, Chaple'ın gerçek pencerede denemesi, mobil davranış (K12). Dal `claude/determined-hellman-085b9e` | K10, K12 | alt-K9 | S2 |
 | K10 | Editör modül sınırları | Tasarım | ⬜ `docs/design/editor-modulleri.md` | K31, K36 | ana | S2 |
-| K11 | Telemetri | **tracing** + JSONL · OpenTelemetry | 📝 Taslak: `docs/design/telemetri.md`. Hedef yerel (onaylı). Oyuncu analitiği ayrımı eklendi (§7). **Eksik:** deneme (`spikes/telemetry/`) | K31 | ana | S2 |
+| K11 | Telemetri | **tracing** + JSONL · OpenTelemetry | 🟡 **Biçim seçildi (karar 4):** `tracing` → JSONL, OpenTelemetry veri modeli ve adlarıyla (span + olay + ölçü). Ajanların sorgulayabileceği yerel bir araç da eklenir (`telemetri.md` §8). **Eksik:** deneme (`spikes/telemetry/`) | K31 | ana | S2 |
 | K12 | Editörün her cihazda çalışması | Avalonia mobil + uyarlanır yerleşim | ⬜ Android'de editör dilimi denemesi | K9, K24 | ana | S2 |
 | K13 | Oyun içi arayüz (menü, metin kutusu, tema) | **taffy** (flex düzen) + veri tabanlı tema · kendi düzenimiz | ⬜ Yazar özelleştirir kuralı | K4, K5, K35 | ana | S3 |
 | K14 | Varlık hattı | Görsel (PNG/WebP/AVIF), mobil doku sıkıştırma (**KTX2/Basis**), atlas, ses formatları, önbellek, önceden yükleme | ⬜ | K4, K26 | ana | S3 |
@@ -121,6 +122,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K38 | Platform hizmetleri | Başarım ve bulut kayıt (Steam, Google Play, Game Center), mağaza imzalama (APK, macOS notarization, App Store), Android SAF ve iOS dosya erişimi, uygulama içi satın alma | ⬜ Dosya erişimi Faz 1'de; diğerleri Faz 4 | K20, K21 | — | S3 |
 | K39 | Güncelleme ve yama | Oyun için fark paketi, editörün kendini güncellemesi, sürüm kanalları (kararlı / deneme) | ⬜ Kayıt uyumluluğu (K1) bununla birlikte düşünülür | K1, K34 | — | S3 |
 | K40 | Belgeler ve öğrenme | Yazar rehberi, şemadan otomatik modcu API belgesi, örnek projeler ve şablonlar, TR/EN | ⬜ | K27, K33 | — | S3 |
+| K41 | **Editör arayüz dili** | Avalonia (C#, bugünkü) · Rust arayüzü: **egui** · Makepad · Slint (lisansı kontrol edilecek) | ⬜ Karar 1'in açık kalan yarısı. Deneme `spikes/editor-ui/`: aynı mini editör (Hiyerarşi + Denetçi + uzun metin + sahne görünümü) iki yolda kurulur. Linux ve Honor telefonda ölçülür: Türkçe metin ve klavye (IME), ekran okuyucu, kare süresi, sahne gömme, geliştirme hızı | K3, K9, K10, K12, K24 | ana | S1 |
 
 ### 5a. Alt oturumlara iletilecek ek gereksinimler
 Her alt oturum briefine şunlar eklenir:
@@ -176,6 +178,11 @@ Konuya özel eklemeler:
 ## 7. Sıradaki adımlar
 Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok 2 alt oturum çalışır (kota).
 
+**Kilometre taşı kuralı (karar 2):**
+- Tarih konmaz.
+- Her aşama bitince Chaple onayı alınır.
+- Bir aşama tahmininin 2 katını geçerse kapsam kısılır, uzatılmaz.
+
 1. **Chaple kararları:**
    - ✅ K30 (ayrı yeni motor), K26 hedef cihaz, K27 hedef kullanıcı verildi; K1 soruları analizle karara bağlandı.
    - Kalanlar: K1 kararlarının onayı, K31, faz haritası, K21 ve §8'deki diğer sorular.
@@ -188,7 +195,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
    - K37 ajan test altyapısı tasarımı.
 3. **S1 denemeleri:**
    - Alt oturumlar: K3, K4+K5 ve K6 sürer; briefe §5a eklenir. Önce K3 ile K4+K5, sonra K6.
-   - Ana oturum: K7 (iOS derlemesi dahil, K25), K24 sahne gömme denemesi.
+   - Ana oturum: K41 editör arayüz dili denemesi (K24 sahne gömme bunun içinde ölçülür), K7 (iOS derlemesi dahil, K25).
 4. **S2:** K9, K10, K11 denemesi, K12, K19, K20, K21, K27, K33–K36.
 5. **S3:** Her konu için en az bir sayfalık karar: K8, K13–K18, K28, K29, K38–K40.
 6. **Dikey dilim:** kazanan parçalarla küçük bir oyun.
@@ -198,7 +205,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 7. Dikey dilim onaylanırsa **Faz 1** (çekirdek) başlar.
 
 ## 7b. Faz 0'ın çıkış ölçütü (ne zaman "bitti" deriz)
-- K1–K40'ın her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
+- K1–K41'in her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
 - Dikey dilim Linux'ta ve Android'de çalışıyor, ölçümler K26 eşiklerinin altında, Chaple gerçek pencerede denedi.
 - K22 envanterinde her özelliğin bir yeri ve fazı var.
 - K30 geçiş stratejisi ve §10 faz haritası Chaple tarafından onaylandı.
@@ -271,3 +278,14 @@ Faz numaraları diğer belgelerde de böyle kullanılır (ör. `telemetri.md` "�
 | **4 — Çıktı ve platformlar** | Dışa aktarma ekranı, Windows/macOS/iOS derleme, imzalama, mağazalar, güncelleme | K20, K38, K39 | 5 platformda paket alınır; iOS ve Windows'ta "çalışıyor" kanıtı |
 | **5 — Modlar** | Mod API, WASM eklenti, editör eklentileri, mod dağıtımı, iş birliği | K8, K29, K33 | Örnek bir mod (içerik + betik + eklenti) her platformda yüklenir |
 | **6 — Cila ve geçiş** | Belgeler, şablonlar, erişilebilirlik denetimi, eski motorun emekliye ayrılması | K21, K40 | Chaple onayı; eski motor emekli |
+
+## 11. Karar turu (Chaple ile tek tek gözden geçirme)
+Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sorulur.
+
+| # | Karar | Sonuç |
+|---|---|---|
+| 1 | Diller (motor Rust, editör C#) | Motor Rust kesin. **Editör dili ölçümle seçilecek:** K41 denemesi (Avalonia ↔ Rust arayüzü) |
+| 2 | Yeni motor için süre sınırı | Kilometre taşı kuralı (§7) |
+| 3 | Editör telefonda | Kademeli: PC ve tablette tam, telefonda önce sade kip (§2) |
+| 4 | Telemetri biçimi | Chaple: "her türlü veri lazım, en iyisini seç". Seçilen: `tracing` → OTel veri modelinde JSONL + ajan sorgu aracı (`telemetri.md` §8) |
+
