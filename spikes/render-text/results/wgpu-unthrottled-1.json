@@ -1,0 +1,22 @@
+{
+  "backend": "wgpu+winit",
+  "adapter": "NVIDIA GeForce RTX 5070 Laptop GPU (Vulkan)",
+  "surface": [1920, 1080],
+  "frames": 36203,
+  "frame_interval_mean_ms": 0.2756,
+  "frame_interval_p99_ms": 1.5554,
+  "fps_mean": 3629.1,
+  "frame_work_mean_ms": 0.2619,
+  "frame_work_p99_ms": 1.5429,
+  "startup_in_process_ms": 342.32,
+  "startup_from_exec_ms": 347.22,
+  "font_load_us": 2217.5,
+  "layout_cold_us": 493.7,
+  "layout_warm_median_us": 105.3,
+  "layout_warm_p99_us": 131.3,
+  "glyph_raster_us": 4373.9,
+  "lines": 3,
+  "glyphs": 169,
+  "scene_init_ms": 53.18,
+  "gpu_window_init_ms": 174.06
+}
