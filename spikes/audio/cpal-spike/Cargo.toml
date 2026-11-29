@@ -1,0 +1,11 @@
+[package]
+name = "cpal-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+common = { path = "../common" }
+cpal = "=0.18.2"
+lewton = "=0.10.2"
+rtrb = "=0.4.1"

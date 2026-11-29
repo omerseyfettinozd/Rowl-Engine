@@ -1,0 +1,6 @@
+RESULT kira memory file=gen/long_30s.ogg file_kb=89 rss_before_kb=14220 rss_kb=15000 hwm_kb=15000
+RESULT kira memory file=gen/long_10min.ogg file_kb=1828 rss_before_kb=14172 rss_kb=14948 hwm_kb=14948
+RESULT rodio memory file=gen/long_30s.ogg file_kb=89 rss_before_kb=9988 rss_kb=10340 hwm_kb=10340
+RESULT rodio memory file=gen/long_10min.ogg file_kb=1828 rss_before_kb=9920 rss_kb=10272 hwm_kb=10272
+RESULT cpal+own memory file=gen/long_30s.ogg file_kb=89 rss_before_kb=11260 rss_kb=11628 hwm_kb=11628
+RESULT cpal+own memory file=gen/long_10min.ogg file_kb=1828 rss_before_kb=11160 rss_kb=11528 hwm_kb=11528

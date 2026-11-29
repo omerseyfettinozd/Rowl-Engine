@@ -1,0 +1,22 @@
+== kira buf=default
+  ilk deneme: çağrı 5.24 ms, ilk örnek 10.56 ms
+RESULT kira latency_ms min=2.08 median=7.28 p90=11.31 max=11.51 (n=20)
+== kira buf=256
+  ilk deneme: çağrı 1.59 ms, ilk örnek 2.10 ms
+RESULT kira latency_ms min=1.83 median=4.39 p90=6.20 max=6.30 (n=20)
+== rodio buf=default
+  rodio aygıt tamponu: Fixed(2048)
+  ilk deneme: çağrı 1.03 ms, ilk örnek 41.13 ms
+RESULT rodio latency_ms min=15.24 median=28.87 p90=39.70 max=41.13 (n=20)
+== rodio buf=256
+  rodio aygıt tamponu: Fixed(256)
+  ilk deneme: çağrı 1.05 ms, ilk örnek 3.16 ms
+RESULT rodio latency_ms min=1.07 median=3.60 p90=5.92 max=6.05 (n=20)
+== cpal buf=default
+  cpal geri çağrı: 512 kare
+  ilk deneme: çağrı 1.36 ms, ilk örnek 9.54 ms
+RESULT cpal+own latency_ms min=1.88 median=7.20 p90=11.18 max=11.55 (n=20)
+== cpal buf=256
+  cpal geri çağrı: 256 kare
+  ilk deneme: çağrı 1.44 ms, ilk örnek 4.42 ms
+RESULT cpal+own latency_ms min=1.63 median=4.42 p90=5.83 max=6.97 (n=20)
