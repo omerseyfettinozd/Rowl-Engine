@@ -26,7 +26,10 @@
    - Geliştirme sırasında motor ve editörün yaptığı her şey olay olarak toplanır. Hedef **şimdilik yerel**: dosya, yerel toplayıcı, telefon için adb.
    - Uzak sunucu ileride kesin eklenecek; gönderici buna göre takılıp çıkarılabilir tasarlanır.
    - Oyuncu sürümünde veri toplama varsayılan olarak kapalıdır; yalnız açık rızayla açılır.
-4. **Ticari serbestlik:** Yalnız MIT, Apache-2.0, zlib, BSD ve kamu malı lisanslar kabul edilir. GPL ve statik bağlanan LGPL elenir.
+4. **Ticari serbestlik (karar 5b):**
+   - İzinli kütüphane lisansları: MIT, Apache-2.0, zlib, BSD-2/3, ISC, BSL-1.0, Unicode-3.0, CC0, kamu malı ve MPL-2.0. MPL dosya düzeyinde paylaşım ister; yalnız o kütüphanenin kendi dosyalarını değiştirirsek açarız.
+   - GPL ve LGPL elenir.
+   - Lisansın izinli olması seçim demek değildir: her kütüphane denemeyle ölçülerek seçilir.
 5. **Yerleşik = mod:** Motorun kendi bileşenleri, modlarla aynı şema ve kayıt defterini kullanır.
 6. **Yazar özelleştirir:** Oyuncunun gördüğü arayüz koda gömülmez; yazar editörden değiştirir.
 7. Kabul kanıta dayanır. Başsız sonuç gerçek pencere kabulü sayılmaz. Son söz Chaple'ındır.
@@ -87,7 +90,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K3 | Editör–motor köprüsü | **csbindgen** · cbindgen · uniffi | ⏸ Kod var, ölçüm yok. Dal `claude/xenodochial-liskov-8536d9`. **Eksik:** ölçüm, iOS statik bağlantı, hata/panik/iş parçacığı sözleşmesi (§5a) | K23 | alt-K3 | S1 |
 | K4 | Çizim | **wgpu** · SDL3 GPU | ⏸ wgpu: kare 0,29 ms, açılış 0,39 sn. **Eksik:** SDL3 ve Android ölçümü. Dal `claude/great-taussig-12bc62` | K26 | alt-K4 | S1 |
 | K5 | Metin | **cosmic-text** · swash + rustybuzz | ⏸ Dizgi 0,10 ms (K4 dalında). **Eksik:** sağdan sola, yedek yazı tipi, emoji ölçümü | K4, K35 | alt-K4 | S1 |
-| K6 | Ses | **kira** · rodio · cpal | ⏸ Kod var, gecikme/bellek kısmi, senaryo ölçümü boş. **Eksik:** senaryo, Android gecikmesi. Dal `claude/competent-poincare-2c6958` | K26 | alt-K6 | S1 |
+| K6 | Ses | kira · rodio · cpal · miniaudio (C, kamu malı) + çözücüler: Symphonia (MPL) · libopus (BSD) · lewton. **Opus desteği şart** | ⏸ Kod var, gecikme/bellek kısmi, senaryo ölçümü boş. **Eksik:** senaryo, Android gecikmesi. Dal `claude/competent-poincare-2c6958` | K26 | alt-K6 | S1 |
 | K7 | Betik dili | **Luau** · Lua 5.4 (mlua) | ⬜ Başlamadı. Deneme `spikes/script/`. iOS'ta derlenmesi ve JIT'siz hızı da ölçülür | K25, K34 | ana | S1 |
 | K8 | İleri eklenti (WASM) | **wasmtime** | ⏸ Faz 5'e ertelendi; K2 ve K3 bunu engellemeyecek | K25, K33 | — | S3 |
 | K9 | Pencere yerleştirme | **Dock** · mevcut | ⏸ Panel kaydı yazıldı. **Eksik:** ölçüm, Chaple'ın gerçek pencerede denemesi, mobil davranış (K12). Dal `claude/determined-hellman-085b9e` | K10, K12 | alt-K9 | S2 |
@@ -102,7 +105,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K18 | Yerelleştirme | Bugünkü `content_id` katalogları · **Fluent** (MIT/Apache, çoğul ve cinsiyet desteği) | ⬜ Editör TR/EN de buna bağlanır | K1, K35 | — | S3 |
 | K19 | İş parçacığı ve zamanlama | Tek ana döngü + iş havuzu (**rayon**) · async | ⬜ Mobil askıya alma uyumu | K2, K3 | — | S2 |
 | K20 | Derleme, dağıtım, CI | Cargo çalışma alanı, **cargo-ndk** (Android), xcframework (iOS), çapraz derleme | ⬜ Test önce Linux; diğerleri "derleniyor" kapısı | K31 | — | S2 |
-| K21 | Rowl'un kendi lisansı ve iş modeli | MIT/Apache · ücretli · karma | ⬜ **Karar Chaple'da** | — | Chaple | S2 |
+| K21 | Rowl'un kendi lisansı ve iş modeli | MIT/Apache · ücretli · karma | ✅ **Karar (Chaple, karar 5):** karma model (§12). Motor MIT/Apache; editör kaynağı görünür + gecikmeli MIT; gelir: Steam ve mağaza satışı, ek paketler, varlık mağazası komisyonu. **Kalan:** hukuki metin (Faz 4 öncesi) | K38 | Chaple | S2 |
 | K22 | **Mevcut özellik envanteri** | Bugünkü motor ve editördeki her özelliğin listesi: galeri, müzik odası, başarımlar, geçmiş (backlog), otomatik/atla, bölümler, profil, erişilebilirlik, çeviri masası, çökme günlüğü, kayıt yuvaları… Her biri için: yeni motorda nerede, hangi fazda | ⬜ **Hiçbir şey sessizce kaybolmamalı.** Kaynak: `docs/*_CONTRACT.md` ve `IMPLEMENTATION_STATUS.md` | — | ana | S1 |
 | K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler. iOS ayrı süreç izin vermez; bunu da hesaba kat | K3, K25 | ana | S1 |
 | K24 | Sahne görünümünü editöre gömme | wgpu dokusunu Avalonia'ya paylaşma · kare kopyalama · ayrı pencere | ⬜ **En büyük teknik risk**; telefonda da çalışmalı. Erken denenmeli (`spikes/embed-view/`) | K4, K12, K23 | ana | S1 |
@@ -145,7 +148,7 @@ Konuya özel eklemeler:
   - `unsafe` kod yalnız işaretli küçük modüllerde durur; her `unsafe` bir `SAFETY:` açıklaması taşır.
   - `#![deny(unsafe_code)]` varsayılan olarak açık.
   - `unsafe` içeren modüller `miri` ile test edilir.
-- **Lisans otomatik denetlenir:** `cargo-deny` kullanılır. GPL ya da LGPL gelirse derleme kırılır; tavsiye olarak bırakılmaz.
+- **Lisans otomatik denetlenir:** `cargo-deny` izinli listesi §2 kural 4 ile aynıdır. Listede olmayan lisans gelirse derleme kırılır; tavsiye olarak bırakılmaz.
 - **Testler:**
   - birim testleri,
   - özellik testleri (`proptest`),
@@ -234,7 +237,6 @@ Oyun konsolları (Switch, PlayStation, Xbox: kapalı SDK'lar), çok oyunculu ağ
 - **K31:** Yeni kod aynı repoda (`rowl2/`) mı, ayrı repoda mı?
 - **Faz haritası (§10):** Faz sırası uygun mu?
 - **K1:** §13'teki analiz ve kararlar uygun mu?
-- **K21:** Rowl'un kendi lisansı ne olacak (açık kaynak mı, ücretli mi)?
 - **Web:** Tarayıcıda oynama ve düzenleme de istiyor musun? Avalonia ve wgpu ikisi de web'i destekliyor.
 - **Bulut:** Kayıtların cihazlar arasında eşitlenmesi ileride istenir mi? (K38)
 - **Açık PR'lar:** #20 (D03–D07, oyuncu teması) ve #21 (editör Hiyerarşi/Denetçi, iki dil) eski motora birleşsin mi?
@@ -288,4 +290,33 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 2 | Yeni motor için süre sınırı | Kilometre taşı kuralı (§7) |
 | 3 | Editör telefonda | Kademeli: PC ve tablette tam, telefonda önce sade kip (§2) |
 | 4 | Telemetri biçimi | Chaple: "her türlü veri lazım, en iyisini seç". Seçilen: `tracing` → OTel veri modelinde JSONL + ajan sorgu aracı (`telemetri.md` §8) |
+| 5 | Lisans ve gelir | Karma gelir modeli + kütüphane listesi genişletildi (MPL dahil); kütüphaneler ölçümle seçilir. Ayrıntı §12 |
+| 6 | Yerleşik = mod | Aynı kayıt defteri + derlenmiş tür: yerleşikler ve Rust eklentileri gerçek tür (en hızlı), Luau modları dinamik. Şema ↔ tür uyumu otomatik testle korunur |
+| 7 | Yazar özelleştirir | Hazır temalar ve şablonlar + Basit/İleri kip |
+| 8 | Karar süreci | Bütün konular tam süreçten geçer (aday → deneme → ölçüm → eşik → ADR → onay). Faz 0 uzar; kilometre taşı kuralı izler |
+
+## 12. İş modeli ve Rowl'un lisansı (K21, karar 5)
+**Gelir (Chaple, Aseprite örneği):**
+- Editör Steam'de ve mobil mağazalarda satılır.
+- Ek paketler satılır: hazır görseller, ses efektleri, şablonlar.
+- **Varlık mağazası:** Herkes kendi paketini satar, Rowl komisyon alır. Bu K33 (modlar) ve K38 (platform hizmetleri) ile birlikte tasarlanır.
+- İleride bulut hizmetleri gelebilir: kayıt eşitleme, web'de yayınlama.
+
+**Lisans:**
+- **Motor (oyuncu çalışma zamanı): MIT/Apache-2.0.** Yazarların oyunları her mağazaya serbestçe çıkar. GPL App Store ile uyumsuz olduğu için elendi.
+- **Editör: kaynağı görünür + gecikmeli açık.** Önerilen kalıp **FSL-1.1-MIT** (Functional Source License):
+  - Kod herkese açık; okunabilir ve kişisel kullanım için derlenebilir.
+  - Rakip ürün olarak ya da ücretsiz yeniden dağıtılamaz.
+  - Her sürüm **2 yıl sonra kendiliğinden MIT olur.**
+  - Chaple dilerse eski sürümleri daha erken de açabilir (telif sahibi o).
+- **Katkılar:** Dış katkılar katkı anlaşmasıyla (CLA) alınır. Böylece lisansı değiştirme ve eski sürümleri açma hakkı Chaple'da kalır.
+
+**Korsan dağıtım (Chaple'ın sorusu: "nasıl takip edeceğim?"):**
+- Her kopyayı takip etmek mümkün değil; gerek de yok. Lisans hukuki bir araçtır. Yalnız büyük ve görünür dağıtımlara (GitHub, mağaza) kaldırma bildirimi (DMCA) gönderilir.
+- Asıl koruma değerdedir:
+  - Steam'den otomatik güncelleme ve imzalı resmî sürüm,
+  - hesaba bağlı varlık mağazası, ek paketler ve bulut hizmetleri.
+  Korsan kopya bunları alamaz.
+- Gelirin önemli kısmı (paketler, mağaza komisyonu) editörün lisansından bağımsızdır.
+- Lisans metinleri yayımdan önce bir hukukçuya okutulur (Faz 4 öncesi).
 
