@@ -134,6 +134,18 @@ namespace RowlEngine.Editor.ViewModels
                     newObj = CurrentNode.CreateObject("Audio");
                     newObj.AddComponent<AudioComponentViewModel>();
                     break;
+                case "choice":
+                    newObj = CurrentNode.CreateObject("Choice");
+                    newObj.AddComponent<ChoiceComponentViewModel>();
+                    break;
+                case "transition":
+                    newObj = CurrentNode.CreateObject("Transition");
+                    newObj.AddComponent<TransitionComponentViewModel>();
+                    break;
+                case "camera":
+                    newObj = CurrentNode.CreateObject("Camera");
+                    newObj.AddComponent<CameraComponentViewModel>();
+                    break;
                 default:
                     newObj = CurrentNode.CreateObject("New GameObject");
                     break;
@@ -142,6 +154,38 @@ namespace RowlEngine.Editor.ViewModels
             SelectedObject = newObj;
             IsCreateObjectMenuOpen = false;
             MainViewModel.AppendLog($"Created {newObj.Name} in Node #{CurrentNode.Id}");
+            MainViewModel.ScheduleSave();
+        }
+
+        /// <summary>Hiyerarşi satırındaki göz: nesneyi etkin/devre dışı yapar (geri alınabilir).</summary>
+        [RelayCommand]
+        public void ToggleObjectActive(FrameObjectViewModel? obj)
+        {
+            var target = obj ?? SelectedObject;
+            if (target == null) return;
+            target.IsActive = !target.IsActive;
+            UndoRedoService.Instance.RecordAction(new ObjectToggleAction(new[] { target }));
+            MainViewModel.ScheduleSave();
+        }
+
+        /// <summary>Satır içi yeniden adlandırmayı başlatır (F2 / menü).</summary>
+        [RelayCommand]
+        public void BeginRenameObject(FrameObjectViewModel? obj)
+        {
+            var target = obj ?? SelectedObject;
+            if (target == null) return;
+            foreach (var other in CurrentNode?.Objects ?? Enumerable.Empty<FrameObjectViewModel>())
+                if (!ReferenceEquals(other, target)) other.IsRenaming = false;
+            target.IsRenaming = true;
+        }
+
+        /// <summary>Yeniden adlandırmayı bitirir; boş ad eski adı korur.</summary>
+        public void CommitRename(FrameObjectViewModel obj, string? newName)
+        {
+            obj.IsRenaming = false;
+            string name = (newName ?? string.Empty).Trim();
+            if (name.Length == 0 || name == obj.Name) return;
+            obj.Name = name;
             MainViewModel.ScheduleSave();
         }
 
@@ -156,7 +200,8 @@ namespace RowlEngine.Editor.ViewModels
 
             if (SelectedObject == target)
             {
-                SelectedObject = CurrentNode.Objects.FirstOrDefault();
+                // Unity gibi: silinen seçimin yerine başka nesne seçilmez (Denetçi düğüme döner).
+                SelectedObject = null;
             }
 
             MainViewModel.AppendLog($"Deleted object '{name}' from Node #{CurrentNode.Id}");
@@ -211,7 +256,7 @@ namespace RowlEngine.Editor.ViewModels
                 UndoRedoService.Instance.RecordAction(new ObjectDeleteAction(CurrentNode, removedWithIndex));
             }
             SelectedObjects.Clear();
-            SelectedObject = CurrentNode.Objects.FirstOrDefault();
+            SelectedObject = null;
             MainViewModel.AppendLog($"Batch deleted {count} object(s) from Node #{CurrentNode.Id}");
             MainViewModel.ScheduleSave();
         }

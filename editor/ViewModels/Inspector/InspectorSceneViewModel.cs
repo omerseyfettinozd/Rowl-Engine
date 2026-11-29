@@ -380,6 +380,8 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(ShowAddCamera)); OnPropertyChanged(nameof(ShowNoSectionsHint));
         OnPropertyChanged(nameof(IsSceneView)); OnPropertyChanged(nameof(SceneSummary));
         OnPropertyChanged(nameof(SceneObjects)); OnPropertyChanged(nameof(HasSceneObjects));
+        OnPropertyChanged(nameof(SceneSpeaker)); OnPropertyChanged(nameof(HasSceneSpeaker));
+        OnPropertyChanged(nameof(SceneLine)); OnPropertyChanged(nameof(HasSceneLine));
         OnPropertyChanged(nameof(SceneSettings)); OnPropertyChanged(nameof(HasSceneSettings));
         OnPropertyChanged(nameof(ScopeObjectTitle)); OnPropertyChanged(nameof(ScopeObjectSummary));
         OnPropertyChanged(nameof(ScopeObjectActive)); OnPropertyChanged(nameof(SpeakerComponent));
@@ -454,6 +456,20 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
             : Node.Objects.Select(o => new SceneObjectRow(o, SelectObject)).ToList();
 
     public bool HasSceneObjects => Node is not null && Node.Objects.Count > 0;
+
+    /// <summary>"Ne oluyor?" önizlemesi: düğümün ilk diyaloğunun konuşanı.</summary>
+    public string SceneSpeaker => string.IsNullOrWhiteSpace(_dialogue?.Speaker) ? string.Empty : _dialogue!.Speaker + ": ";
+    public bool HasSceneSpeaker => SceneSpeaker.Length > 0;
+    /// <summary>"Ne oluyor?" önizlemesi: ilk diyaloğun metni.</summary>
+    public string SceneLine => _dialogue?.DialogueText ?? string.Empty;
+    public bool HasSceneLine => _dialogue is not null;
+
+    /// <summary>Önizlemeye tıklamak diyalog nesnesini açar.</summary>
+    [RelayCommand]
+    private void OpenDialogue()
+    {
+        if (_dialogue is not null) SelectObject(OwnerOf(_dialogue));
+    }
 
     /// <summary>Sahne ayarları özeti (müzik, geçiş, kamera); satıra tıklamak o nesneyi seçer.</summary>
     public IReadOnlyList<SceneSettingRow> SceneSettings

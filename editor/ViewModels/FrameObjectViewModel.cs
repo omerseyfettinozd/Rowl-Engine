@@ -23,7 +23,19 @@ namespace RowlEngine.Editor.ViewModels
         private string _name = "GameObject";
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsInactive))]
         private bool _isActive = true;
+
+        /// <summary>Hiyerarşide soluk/italik satır.</summary>
+        public bool IsInactive => !IsActive;
+
+        /// <summary>Hiyerarşide satır içi yeniden adlandırma (F2 / menü).</summary>
+        [ObservableProperty]
+        private bool _isRenaming;
+
+        /// <summary>Hiyerarşi satırındaki tür noktası: ilk bileşenin türü ("empty" = bileşensiz).
+        /// Renk temada (HierarchyKind.*); görünüm dönüştürücüsü çözer.</summary>
+        public string KindKey => Components.FirstOrDefault()?.TypeKey ?? "empty";
 
         [ObservableProperty]
         private NodeViewModel? _node;
@@ -63,6 +75,7 @@ namespace RowlEngine.Editor.ViewModels
         {
             Components.CollectionChanged += (s, e) =>
             {
+                OnPropertyChanged(nameof(KindKey));
                 OnPropertyChanged(nameof(Icon));
                 OnPropertyChanged(nameof(SummaryText));
                 OnPropertyChanged(nameof(HasNoComponents));

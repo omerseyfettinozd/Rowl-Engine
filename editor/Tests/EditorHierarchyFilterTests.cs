@@ -125,4 +125,44 @@ public sealed class EditorHierarchyFilterTests : IDisposable
             Assert.Single(_vm.HierarchyViewModel.FilteredObjects);
         });
     }
+
+    [Fact]
+    public void ManageObjects_ToggleRenameCreateDelete()
+    {
+        var node = new NodeViewModel(902, "ManageNode", 0, 0, bare: true);
+        var nuri = node.CreateObject("Nuri");
+        _vm.SelectedNode = node;
+        var hvm = _vm.HierarchyViewModel;
+
+        // Göz: etkin / devre dışı (geri alınabilir).
+        hvm.ToggleObjectActiveCommand.Execute(nuri);
+        Assert.False(nuri.IsActive);
+        Assert.True(nuri.IsInactive);
+        UndoRedoService.Instance.Undo();
+        Assert.True(nuri.IsActive);
+
+        // F2: satır içi yeniden adlandırma; boş ad eski adı korur.
+        hvm.BeginRenameObjectCommand.Execute(nuri);
+        Assert.True(nuri.IsRenaming);
+        hvm.CommitRename(nuri, "   ");
+        Assert.False(nuri.IsRenaming);
+        Assert.Equal("Nuri", nuri.Name);
+        hvm.BeginRenameObjectCommand.Execute(nuri);
+        hvm.CommitRename(nuri, "Bekçi Nuri");
+        Assert.Equal("Bekçi Nuri", nuri.Name);
+
+        // "+ Nesne" menüsündeki yeni türler; yeni nesne seçilir ve tür anahtarı taşır.
+        hvm.CreateObjectCommand.Execute("choice");
+        Assert.Equal("choice", hvm.SelectedObject!.KindKey);
+        hvm.CreateObjectCommand.Execute("camera");
+        Assert.Equal("camera", hvm.SelectedObject!.KindKey);
+        hvm.CreateObjectCommand.Execute("empty");
+        Assert.Equal("empty", hvm.SelectedObject!.KindKey);
+
+        // Sil: seçim başka nesneye kaymaz (Denetçi düğüme döner).
+        var last = hvm.SelectedObject;
+        hvm.DeleteObjectCommand.Execute(last);
+        Assert.Null(hvm.SelectedObject);
+        Assert.DoesNotContain(last, node.Objects);
+    }
 }

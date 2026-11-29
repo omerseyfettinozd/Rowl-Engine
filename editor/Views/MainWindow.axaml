@@ -44,45 +44,48 @@
                         CornerRadius="14" Padding="2"
                         VerticalAlignment="Center" HorizontalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                        <!-- Görünüm düğmeleri: simge + etkin noktası -->
+                        <!-- Görünüm düğmeleri: Hikâye · Sahne · Oyna (simge + yazı + etkin noktası) -->
                         <StackPanel x:Name="CenterViewTabs" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                            <Button Classes="capsule" Classes.active="{Binding IsNodeGraphActive}" Command="{Binding ShowPanelCommand}" CommandParameter="NodeGraph"
+                            <Button Classes="capsule labeled" Classes.active="{Binding IsNodeGraphActive}" Command="{Binding ShowPanelCommand}" CommandParameter="NodeGraph"
                                     ToolTip.Tip="{l:T View.Node.Tip}">
-                                <Grid Width="32" Height="32">
+                                <StackPanel Orientation="Horizontal" Spacing="7" Height="32">
                                     <Path Data="M4,4 h6 v6 h-6 Z M14,14 h6 v6 h-6 Z M10,7 h3 a2,2 0 0 1 2,2 v5"
-                                          Width="18" Height="18" Stretch="Uniform"
+                                          Width="15" Height="15" Stretch="Uniform"
                                           StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
                                           Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Ellipse Width="3" Height="3" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{Binding SceneTabBrush}"/>
-                                </Grid>
+                                    <TextBlock Text="{l:T View.Mode.Story}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeBody}" FontWeight="Medium" Foreground="{Binding $parent[Button].Foreground}"/>
+                                    <Ellipse Width="4" Height="4" VerticalAlignment="Center" Fill="{Binding SceneTabBrush}"/>
+                                </StackPanel>
                             </Button>
-                            <Button Classes="capsule" Classes.active="{Binding IsEnginePreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="EnginePreview"
-                                    ToolTip.Tip="{l:T View.Game.Tip}">
-                                <Grid Width="32" Height="32">
-                                    <Path Data="M3,5 h18 v12 h-18 Z M8,21 h8 M10,8.5 L15,11 L10,13.5 Z"
-                                          Width="18" Height="18" Stretch="Uniform"
+                            <Button Classes="capsule labeled" Classes.active="{Binding IsPreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="Preview"
+                                    ToolTip.Tip="{l:T View.SceneEdit.Tip}">
+                                <StackPanel Orientation="Horizontal" Spacing="7" Height="32">
+                                    <Path Data="M4,4 h4 M4,4 v4 M20,4 h-4 M20,4 v4 M4,20 v-4 M4,20 h4 M11,11 L19,14 L15.5,15.5 L14,19 Z"
+                                          Width="15" Height="15" Stretch="Uniform"
                                           StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
                                           Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Ellipse Width="3" Height="3" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{Binding GameTabBrush}"/>
-                                </Grid>
+                                    <TextBlock Text="{l:T View.Mode.Scene}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeBody}" FontWeight="Medium" Foreground="{Binding $parent[Button].Foreground}"/>
+                                    <Ellipse Width="4" Height="4" VerticalAlignment="Center" Fill="{Binding PreviewTabBrush}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="capsule labeled" Classes.active="{Binding IsEnginePreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="EnginePreview"
+                                    ToolTip.Tip="{l:T View.Game.Tip}">
+                                <StackPanel Orientation="Horizontal" Spacing="7" Height="32">
+                                    <Path Data="M3,5 h18 v12 h-18 Z M8,21 h8 M10,8.5 L15,11 L10,13.5 Z"
+                                          Width="15" Height="15" Stretch="Uniform"
+                                          StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
+                                          Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T View.Mode.Play}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeBody}" FontWeight="Medium" Foreground="{Binding $parent[Button].Foreground}"/>
+                                    <Ellipse Width="4" Height="4" VerticalAlignment="Center" Fill="{Binding GameTabBrush}"/>
+                                </StackPanel>
                                 <Button.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="{l:T Menu.OpenInSeparateWindow}" Command="{Binding OpenPlayerWindowCommand}"/>
                                     </ContextMenu>
                                 </Button.ContextMenu>
-                            </Button>
-                            <Button Classes="capsule" Classes.active="{Binding IsPreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="Preview"
-                                    ToolTip.Tip="{l:T View.SceneEdit.Tip}">
-                                <Grid Width="32" Height="32">
-                                    <Path Data="M4,4 h4 M4,4 v4 M20,4 h-4 M20,4 v4 M4,20 v-4 M4,20 h4 M11,11 L19,14 L15.5,15.5 L14,19 Z"
-                                          Width="18" Height="18" Stretch="Uniform"
-                                          StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
-                                          Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Ellipse Width="3" Height="3" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{Binding PreviewTabBrush}"/>
-                                </Grid>
                             </Button>
                         </StackPanel>
 

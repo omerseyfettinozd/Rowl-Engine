@@ -61,13 +61,13 @@ namespace RowlEngine.Editor
                 if (transportButtons[1].IsEnabled || transportButtons[2].IsEnabled)
                     throw new Exception("Pause/Step must be disabled while not playing");
 
-                // Görünüm sekmeleri: Node · Oyun · Sahne Düzenle (K4). Komut
+                // Görünüm sekmeleri: Hikâye · Sahne · Oyna (yazılı). Komut
                 // parametreleri EN kalır, vurgu aktif görünümü izler.
                 var tabs = window.FindControl<StackPanel>("CenterViewTabs")
                     ?? throw new Exception("CenterViewTabs not found");
                 string?[] tabParams = tabs.Children.OfType<Button>()
                     .Select(b => b.CommandParameter as string).ToArray();
-                string?[] expectedParams = new[] { "NodeGraph", "EnginePreview", "Preview" };
+                string?[] expectedParams = new[] { "NodeGraph", "Preview", "EnginePreview" };
                 if (!tabParams.SequenceEqual(expectedParams))
                     throw new Exception(
                         $"CenterViewTabs params changed: [{string.Join(", ", tabParams)}]");

@@ -205,9 +205,10 @@ public sealed class SceneInspectorViewTests : IDisposable
             try
             {
                 var first = _vm.Nodes.First();
-                // Sahne görünümü kısa: kaydırılabilsin diye ilk sahneye nesne eklenir.
-                for (int i = 0; i < 12; i++)
-                    first.CreateObject("Nesne " + i);
+                // Düğüm görünümü kısa: kaydırılabilsin diye ilk düğüme uzun bir seçim listesi eklenir.
+                var longChoice = first.CreateObject("Seçim").AddComponent<RowlEngine.Editor.ViewModels.Components.ChoiceComponentViewModel>();
+                for (int i = 0; i < 16; i++)
+                    longChoice.Options.Add(new RowlEngine.Editor.ViewModels.Components.ChoiceOptionViewModel { Text = "Seçenek " + i });
                 var second = new NodeViewModel(9201, "B", 400, 0, bare: true);
                 second.CreateObject("Dialogue").AddComponent<DialogueComponentViewModel>();
                 // Seçili geçiş kartı: ListBox seçili öğeyi görünür yapmak için dış kaydırmayı

@@ -822,6 +822,48 @@
     "Graph.ZoomOut": {
       "text": "Uzaklaştır"
     },
+    "Hierarchy.AddObject": {
+      "text": "+ Nesne"
+    },
+    "Hierarchy.Create.Choice": {
+      "text": "Seçim"
+    },
+    "Hierarchy.Create.Transition": {
+      "text": "Geçiş"
+    },
+    "Hierarchy.Create.Camera": {
+      "text": "Kamera"
+    },
+    "Hierarchy.Rename": {
+      "text": "Yeniden adlandır"
+    },
+    "Hierarchy.ToggleActive": {
+      "text": "Etkin / devre dışı"
+    },
+    "Hierarchy.EmptyPrompt": {
+      "text": "Bu düğüm boş. Ne ekleyelim?"
+    },
+    "Hierarchy.EmptyHint.Background": {
+      "text": "Sahnenin resmi"
+    },
+    "Hierarchy.EmptyHint.Character": {
+      "text": "Sahnede duran biri"
+    },
+    "Hierarchy.EmptyHint.Dialogue": {
+      "text": "Kim ne söylüyor"
+    },
+    "Hierarchy.NoNodeTitle": {
+      "text": "Bir düğüm seç"
+    },
+    "View.Mode.Story": {
+      "text": "Hikâye"
+    },
+    "View.Mode.Scene": {
+      "text": "Sahne"
+    },
+    "View.Mode.Play": {
+      "text": "Oyna"
+    },
     "Hierarchy.Create": {
       "text": "Oluştur"
     },
@@ -862,10 +904,10 @@
       "text": "Ara: nesne adı"
     },
     "Hierarchy.SelectNode": {
-      "text": "Grafikten bir Node seç"
+      "text": "Ortadaki grafikten bir düğüme tıkla; nesneleri burada görünür."
     },
     "Hierarchy.SelectedNode": {
-      "text": "SEÇİLİ NODE"
+      "text": "DÜĞÜM"
     },
     "Hub.BrandRowl": {
       "text": "ROWL"
@@ -1370,6 +1412,18 @@
     },
     "Inspector.Card.Enabled": {
       "text": "Bileşen etkin"
+    },
+    "Inspector.Scope.Node": {
+      "text": "Düğüm"
+    },
+    "Inspector.Scene.WhatHappens": {
+      "text": "NE OLUYOR?"
+    },
+    "Inspector.Scene.OpenDialogue": {
+      "text": "Diyalog nesnesini aç"
+    },
+    "Inspector.Scene.AtmosphereLabel": {
+      "text": "ATMOSFER"
     },
     "Inspector.Scene.NoCamera": {
       "text": "Henüz kamera yok."

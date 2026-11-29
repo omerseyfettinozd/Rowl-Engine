@@ -822,6 +822,48 @@
     "Graph.ZoomOut": {
       "text": "Zoom out"
     },
+    "Hierarchy.AddObject": {
+      "text": "+ Object"
+    },
+    "Hierarchy.Create.Choice": {
+      "text": "Choice"
+    },
+    "Hierarchy.Create.Transition": {
+      "text": "Transition"
+    },
+    "Hierarchy.Create.Camera": {
+      "text": "Camera"
+    },
+    "Hierarchy.Rename": {
+      "text": "Rename"
+    },
+    "Hierarchy.ToggleActive": {
+      "text": "Enable / disable"
+    },
+    "Hierarchy.EmptyPrompt": {
+      "text": "This node is empty. What should we add?"
+    },
+    "Hierarchy.EmptyHint.Background": {
+      "text": "The scene's image"
+    },
+    "Hierarchy.EmptyHint.Character": {
+      "text": "Someone on stage"
+    },
+    "Hierarchy.EmptyHint.Dialogue": {
+      "text": "Who says what"
+    },
+    "Hierarchy.NoNodeTitle": {
+      "text": "Select a node"
+    },
+    "View.Mode.Story": {
+      "text": "Story"
+    },
+    "View.Mode.Scene": {
+      "text": "Scene"
+    },
+    "View.Mode.Play": {
+      "text": "Play"
+    },
     "Hierarchy.Create": {
       "text": "Create"
     },
@@ -862,10 +904,10 @@
       "text": "Search: object name"
     },
     "Hierarchy.SelectNode": {
-      "text": "Select a node from the graph"
+      "text": "Click a node in the graph; its objects appear here."
     },
     "Hierarchy.SelectedNode": {
-      "text": "SELECTED NODE"
+      "text": "NODE"
     },
     "Hub.BrandRowl": {
       "text": "ROWL"
@@ -1370,6 +1412,18 @@
     },
     "Inspector.Card.Enabled": {
       "text": "Component enabled"
+    },
+    "Inspector.Scope.Node": {
+      "text": "Node"
+    },
+    "Inspector.Scene.WhatHappens": {
+      "text": "WHAT HAPPENS?"
+    },
+    "Inspector.Scene.OpenDialogue": {
+      "text": "Open the dialogue object"
+    },
+    "Inspector.Scene.AtmosphereLabel": {
+      "text": "ATMOSPHERE"
     },
     "Inspector.Scene.NoCamera": {
       "text": "No camera yet."
