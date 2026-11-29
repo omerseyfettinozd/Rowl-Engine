@@ -12,20 +12,20 @@ namespace RowlEngine.Editor.Services
             try
             {
                 if (string.IsNullOrWhiteSpace(name))
-                    return (false, "Proje adı boş olamaz.", null);
+                    return (false, RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.EmptyName"), null);
 
                 if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                    return (false, "Proje adı geçersiz karakterler içeriyor.", null);
+                    return (false, RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.BadName"), null);
 
                 if (!Directory.Exists(parentFolder))
                 {
                     try { Directory.CreateDirectory(parentFolder); }
-                    catch (Exception ex) { return (false, $"Hedef dizin oluşturulamadı: {ex.Message}", null); }
+                    catch (Exception ex) { return (false, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.CreateDir"), ex.Message), null); }
                 }
 
                 string projectDir = Path.Combine(parentFolder, name);
                 if (Directory.Exists(projectDir))
-                    return (false, "Bu isimde bir proje klasörü zaten mevcut.", null);
+                    return (false, RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.Exists"), null);
 
                 Directory.CreateDirectory(projectDir);
 
@@ -125,7 +125,7 @@ namespace RowlEngine.Editor.Services
             }
             catch (Exception ex)
             {
-                return (false, $"Proje oluşturma hatası: {ex.Message}", null);
+                return (false, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.Create"), ex.Message), null);
             }
         }
     }

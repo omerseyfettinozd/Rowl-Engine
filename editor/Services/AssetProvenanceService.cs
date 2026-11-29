@@ -206,9 +206,9 @@ internal static class AssetProvenanceService
             return Array.Empty<string>();
         return new[]
         {
-            $"Dönüştürücü: {provenance.ConverterName} {provenance.ConverterVersion}",
+            string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Provenance.Converter"), provenance.ConverterName, provenance.ConverterVersion),
             $"Kaynak SHA-256: {ShortHash(provenance.SourceSha256)}",
-            $"Çıktı SHA-256: {ShortHash(provenance.OutputSha256)}",
+            string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Provenance.OutputHash"), ShortHash(provenance.OutputSha256)),
         };
     }
 

@@ -142,11 +142,11 @@ public static class EditorBuildCoordinator
             assetsPath, outPkg, log, cancellationToken, reportDiagnostic).ConfigureAwait(false);
         if (result.Succeeded)
         {
-            log?.Invoke($"Paket [VFS PAKET] .rowlpkg başarıyla oluşturuldu:\n  Konum: {result.PackagePath}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Log.PackageDone"), result.PackagePath));
         }
         else if (reportDiagnostic == null)
         {
-            log?.Invoke($"Paket oluşturma başarısız: {result.Message}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Log.PackageFailed"), result.Message));
         }
 
         return result;

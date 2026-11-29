@@ -208,7 +208,7 @@ public static class ProjectBuildService
             }
 
             File.Move(stagingPackage, fullOutput, overwrite: true);
-            Report($"Paket [VFS PAKET] .rowlpkg başarıyla oluşturuldu: {fullOutput}");
+            Report(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Report.PackageDone"), fullOutput));
             return new(true, false, fullOutput, "Package created successfully.", processResult.StandardOutput);
         }
         catch (OperationCanceledException)

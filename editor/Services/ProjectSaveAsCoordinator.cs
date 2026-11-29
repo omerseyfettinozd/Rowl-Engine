@@ -24,7 +24,7 @@ public static class ProjectSaveAsCoordinator
         Action? afterAssetsCopied = null)
     {
         if (string.IsNullOrWhiteSpace(targetDirectory))
-            return new(false, targetDirectory, "Hedef klasör belirtilmedi.");
+            return new(false, targetDirectory, RowlEngine.Editor.Services.Strings.EditorStrings.T("SaveAs.Error.NoTarget"));
 
         if (ProjectFileSystem.IsSameOrDescendant(targetDirectory, sourceProjectRoot))
             throw new InvalidOperationException("Farklı Kaydet hedefi açık projenin kendisi veya alt klasörü olamaz.");
@@ -32,9 +32,9 @@ public static class ProjectSaveAsCoordinator
         // Mevcut dolu klasör asla ezilmez; boş klasör kabul edilir.
         if (Directory.Exists(targetDirectory) &&
             Directory.EnumerateFileSystemEntries(targetDirectory).Any())
-            return new(false, targetDirectory, "Hedef klasör zaten var ve boş değil; üzerine yazılmadı: " + targetDirectory);
+            return new(false, targetDirectory, RowlEngine.Editor.Services.Strings.EditorStrings.T("SaveAs.Error.NotEmpty") + targetDirectory);
         if (File.Exists(targetDirectory))
-            return new(false, targetDirectory, "Hedef yol bir dosya; klasör oluşturulamadı: " + targetDirectory);
+            return new(false, targetDirectory, RowlEngine.Editor.Services.Strings.EditorStrings.T("SaveAs.Error.IsFile") + targetDirectory);
 
         // 1. Ensure current in-memory edits are flushed to source project files
         saveSourceProject();
@@ -59,7 +59,7 @@ public static class ProjectSaveAsCoordinator
             catch (Exception) { /* temizlik en iyi çaba; asıl hata yukarı gider */ }
             throw;
         }
-        return new(true, targetDirectory, "Proje başarıyla kopyalandı.");
+        return new(true, targetDirectory, RowlEngine.Editor.Services.Strings.EditorStrings.T("SaveAs.Done"));
     }
 
     private static void WriteCopy(string sourceProjectRoot, string targetDirectory, int nodeCount, ulong startNodeId, Action? afterAssetsCopied)

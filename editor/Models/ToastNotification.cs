@@ -53,8 +53,8 @@ namespace RowlEngine.Editor.Models
             Type = type;
             Title = title ?? type switch
             {
-                NotificationType.Success => "Başarılı",
-                NotificationType.Warning => "Uyarı",
+                NotificationType.Success => RowlEngine.Editor.Services.Strings.EditorStrings.T("Toast.Kind.Success"),
+                NotificationType.Warning => RowlEngine.Editor.Services.Strings.EditorStrings.T("Toast.Kind.Warning"),
                 NotificationType.Error   => "Hata",
                 _                        => "Bilgi"
             };

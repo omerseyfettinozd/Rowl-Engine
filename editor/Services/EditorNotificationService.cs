@@ -117,8 +117,8 @@ namespace RowlEngine.Editor.Services
             var toastType = isWarning ? ToastType.Warning : ToastType.Error;
 
             ToastService.Instance.Show(msg, toastType, 4000);
-            Show(msg, isWarning ? NotificationType.Warning : NotificationType.Error, "Motor Uyarısı", 4000);
-            log?.Invoke($"[Motor Tanı] {code} — {operation}: {message} ({target})");
+            Show(msg, isWarning ? NotificationType.Warning : NotificationType.Error, RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.EngineWarning.Title"), 4000);
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.EngineDiag.Log"), code, operation, message, target));
         }
 
         /// <summary>Publishes structured build/package failures to toast, notification list and log.</summary>
@@ -142,11 +142,11 @@ namespace RowlEngine.Editor.Services
                         break;
                     case BuildDiagnosticSeverity.Warning:
                         ToastService.Instance.Show(message, ToastType.Warning, 5000);
-                        ShowWarning(message, "Build Uyarısı", 5000);
+                        ShowWarning(message, RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.BuildWarning.Title"), 5000);
                         break;
                     default:
                         ToastService.Instance.Show(message, ToastType.Error, 7000);
-                        ShowError(message, "Build Hatası", 7000);
+                        ShowError(message, RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.BuildError.Title"), 7000);
                         break;
                 }
             });
@@ -171,17 +171,17 @@ namespace RowlEngine.Editor.Services
             _lastAudioDeviceAvailable = deviceAvailable;
             if (!deviceAvailable)
             {
-                const string msg = "Ses cihazı kayboldu — sessiz moda geçildi, çalma niyeti korunuyor.";
+                string msg = RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.AudioLost.Message");
                 ToastService.Instance.Show(msg, ToastType.Warning, 4000);
-                ShowWarning(msg, "Ses Cihazı");
-                log?.Invoke("[Ses] Cihaz kaybı algılandı; motor sessiz fallback + niyet korumasında.");
+                ShowWarning(msg, RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.AudioDevice.Title"));
+                log?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.AudioLost.Log"));
             }
             else
             {
-                const string msg = "Ses cihazı geri geldi — çıkış yeniden açıldı.";
+                string msg = RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.AudioBack.Message");
                 ToastService.Instance.Show(msg, ToastType.Success, 4000);
-                ShowSuccess(msg, "Ses Cihazı");
-                log?.Invoke("[Ses] Cihaz geri geldi; çıkış akışları yeniden kuruldu.");
+                ShowSuccess(msg, RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.AudioDevice.Title"));
+                log?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Notify.AudioBack.Log"));
             }
             return true;
         }

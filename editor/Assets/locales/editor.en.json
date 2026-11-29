@@ -924,6 +924,381 @@
     "Dialog.ProjectFolder.Title": {
       "text": "Choose project folder"
     },
+    "Common.Browse": {
+      "text": "Browse"
+    },
+    "Validation.Badge.Warning": {
+      "text": "Warning: {0}"
+    },
+    "Validation.Badge.Error": {
+      "text": "Error: {0}"
+    },
+    "Toast.Kind.Success": {
+      "text": "Success"
+    },
+    "Toast.Kind.Warning": {
+      "text": "Warning"
+    },
+    "Provenance.Converter": {
+      "text": "Converter: {0} {1}"
+    },
+    "Provenance.OutputHash": {
+      "text": "Output SHA-256: {0}"
+    },
+    "Build.Log.PackageDone": {
+      "text": "Package [VFS PACKAGE] .rowlpkg created successfully:\n  Location: {0}"
+    },
+    "Build.Log.PackageFailed": {
+      "text": "Package build failed: {0}"
+    },
+    "Layout.Assist.CharacterCentered": {
+      "text": "Character centered (X: {0:0}, Y: {1:0})"
+    },
+    "Layout.Assist.BackgroundCentered": {
+      "text": "Background centered (X: {0:0}, Y: {1:0})"
+    },
+    "Notify.EngineWarning.Title": {
+      "text": "Engine Warning"
+    },
+    "Notify.EngineDiag.Log": {
+      "text": "[Engine Diagnostic] {0} — {1}: {2} ({3})"
+    },
+    "Notify.BuildWarning.Title": {
+      "text": "Build Warning"
+    },
+    "Notify.BuildError.Title": {
+      "text": "Build Error"
+    },
+    "Notify.AudioLost.Message": {
+      "text": "Audio device lost — switched to silent mode, playback intent is kept."
+    },
+    "Notify.AudioDevice.Title": {
+      "text": "Audio Device"
+    },
+    "Notify.AudioLost.Log": {
+      "text": "[Audio] Device loss detected; engine in silent fallback with intent kept."
+    },
+    "Notify.AudioBack.Message": {
+      "text": "Audio device is back — output reopened."
+    },
+    "Notify.AudioBack.Log": {
+      "text": "[Audio] Device is back; output streams rebuilt."
+    },
+    "Slot.Delete.Title": {
+      "text": "Delete Save Slot"
+    },
+    "Slot.Delete.Message": {
+      "text": "The save in slot {0} will be permanently deleted."
+    },
+    "Project.Log.FolderOpened": {
+      "text": "Project folder opened: {0}"
+    },
+    "Project.Log.FolderOpenFailed": {
+      "text": "Could not open folder: {0}"
+    },
+    "Project.Log.SaveAsDone": {
+      "text": "[SAVE AS] Project copied successfully: {0}"
+    },
+    "Project.Log.SaveAsError": {
+      "text": "Save As error: {0}"
+    },
+    "Project.Log.NoValidProject": {
+      "text": "No valid Rowl Engine project was found in the selected folder."
+    },
+    "Project.Log.ExpectedLayout": {
+      "text": "   Expected layout: [FolderName]/Assets/json/full_story_graph.json"
+    },
+    "Project.Error.NoValidProject": {
+      "text": "No valid Rowl Engine project was found."
+    },
+    "Project.Log.Opened": {
+      "text": "[PROJECT OPENED] {0}"
+    },
+    "Project.Log.GraphLoadFailed": {
+      "text": "Could not load story graph: {0}"
+    },
+    "Project.Error.GraphLoadFailed": {
+      "text": "Could not load story graph."
+    },
+    "AssetRule.OutsideAssets": {
+      "text": "Asset '{0}' points outside the project Assets folder; use an Assets-relative path."
+    },
+    "AssetRule.PendingConversion": {
+      "text": "Asset '{0}' is waiting for {1} conversion (output not on disk; it is converted on import)."
+    },
+    "AssetRule.Unsupported": {
+      "text": "Asset '{0}' is in unsupported '{1}' format. Accepted: PNG/JPEG/BMP/TGA, WAV/OGG, TTF/OTF."
+    },
+    "AssetRule.CaseMismatch": {
+      "text": "Asset '{0}' does not match exactly ('{1}' was found with different letter case). Paths are case-sensitive."
+    },
+    "AssetRule.NotFound": {
+      "text": "Asset '{0}' was not found."
+    },
+    "Schema.NodeTitle": {
+      "text": "Title"
+    },
+    "Schema.NodeTitle.Hint": {
+      "text": "Node title (should not be empty)"
+    },
+    "Schema.NodeChapter": {
+      "text": "Chapter"
+    },
+    "Schema.NodeChapter.Hint": {
+      "text": "Save/load boundary (empty = undefined)"
+    },
+    "Schema.Speaker": {
+      "text": "Speaker"
+    },
+    "Schema.ContentId.Hint": {
+      "text": "UUID format (8-4-4-4-12); must be unique across nodes"
+    },
+    "Schema.SpeakerFontSize": {
+      "text": "Speaker Font Size"
+    },
+    "Schema.SpeakerColor": {
+      "text": "Speaker Color"
+    },
+    "Schema.BoxOpacity": {
+      "text": "Box Opacity"
+    },
+    "Schema.TextSpeed": {
+      "text": "Typewriter Speed (ms/character)"
+    },
+    "Schema.BlipVolume": {
+      "text": "Blip Volume"
+    },
+    "Schema.BlipSound.Hint": {
+      "text": "Empty = procedural synth blip"
+    },
+    "Schema.BackgroundTexture": {
+      "text": "Background Image"
+    },
+    "Schema.Opacity": {
+      "text": "Opacity"
+    },
+    "Schema.Scale": {
+      "text": "Scale"
+    },
+    "Schema.CharacterSprite": {
+      "text": "Character Image"
+    },
+    "Schema.Optional.Hint": {
+      "text": "Can be left empty"
+    },
+    "Schema.BgmTrack": {
+      "text": "BGM Track"
+    },
+    "Schema.SfxTrack": {
+      "text": "SFX Track"
+    },
+    "Schema.ChoiceText": {
+      "text": "Option Text"
+    },
+    "Schema.ChoiceTarget": {
+      "text": "Option Target"
+    },
+    "Schema.ChoiceTarget.Hint": {
+      "text": "Target node id (0 = not connected)"
+    },
+    "Schema.ScriptPath.Hint": {
+      "text": "Empty = only inline code runs"
+    },
+    "Validation.EmptyTitle": {
+      "text": "Node #{0} has an empty title; it is hard to find on the canvas and in search."
+    },
+    "Validation.Disconnected": {
+      "text": "Node #{0} is not connected; wire it into the story flow."
+    },
+    "Validation.EmptyDialogue": {
+      "text": "Node #{0} has empty dialogue text."
+    },
+    "Validation.EmptySpeaker": {
+      "text": "Node #{0} has an empty speaker."
+    },
+    "Validation.BadContentId": {
+      "text": "Node #{0} content_id '{1}' is invalid; UUID format (8-4-4-4-12) expected."
+    },
+    "Validation.EmptyChoiceText": {
+      "text": "Node #{0} has a choice with empty button text."
+    },
+    "Validation.ChoiceUnrouted": {
+      "text": "Node #{0} choice '{1}' is not connected to a target node (target 0)."
+    },
+    "Validation.ChoiceDeletedTarget": {
+      "text": "Node #{0} choice '{1}' points to a deleted node (target {2})."
+    },
+    "Validation.ComponentIssue": {
+      "text": "Node #{0}: {1} ({2})."
+    },
+    "Validation.DuplicateContentId": {
+      "text": "Node #{0} carries duplicate content_id '{1}' (first used by node #{2}); every dialogue needs a unique id."
+    },
+    "Loc.Log.SourceSynced": {
+      "text": "[Localization] '{0}' source catalog synced with the graph ({1} rows)."
+    },
+    "Loc.Log.SourceChanged": {
+      "text": "[Localization] In the '{0}' translation the source of {1} rows changed ('Changed' in the Localization Desk)."
+    },
+    "Loc.Log.SyncFailed": {
+      "text": "[Localization] Source catalog sync failed: {0}"
+    },
+    "Convert.SourceMissing": {
+      "text": "Source not found: '{0}'."
+    },
+    "Convert.SourceHashFailed": {
+      "text": "Could not read source hash ({0})."
+    },
+    "Convert.SkippedUpToDate": {
+      "text": "Skipped (up to date): '{0}'."
+    },
+    "Convert.Log.Converted": {
+      "text": "Converted: {0} -> {1}"
+    },
+    "Convert.Converted": {
+      "text": "Converted: '{0}'."
+    },
+    "Convert.UnknownTool": {
+      "text": "Unknown converter: '{0}'."
+    },
+    "Convert.AudioDecodeNoOutput": {
+      "text": "Audio decode produced no output ('{0}')."
+    },
+    "Convert.PcmHashFailed": {
+      "text": "Could not read PCM hash ({0})."
+    },
+    "Convert.MoveFailed": {
+      "text": "Could not move output into place ({0}): '{1}'."
+    },
+    "Convert.Timeout": {
+      "text": "Converter timed out ({0:F0}s): '{1}'."
+    },
+    "Convert.Cancelled": {
+      "text": "Conversion cancelled."
+    },
+    "Convert.ToolMissing": {
+      "text": "{0} not found ('{1}'). Set the tool path with ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH."
+    },
+    "Convert.StartFailed": {
+      "text": "Could not start converter ('{0}'): {1}: {2}. "
+    },
+    "Convert.StartFailed.Hint": {
+      "text": "Set the tool path with ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH."
+    },
+    "Convert.ExitCode": {
+      "text": "Converter exit code {0}: '{1}'. stderr: {2}"
+    },
+    "Convert.ToolStepDone": {
+      "text": "Tool step done."
+    },
+    "Convert.NoOutput": {
+      "text": "Converter produced no output: '{0}'."
+    },
+    "Convert.NoSidecar": {
+      "text": "Converter did not write a sidecar: '{0}'."
+    },
+    "Convert.OutputHashFailed": {
+      "text": "Could not read output hash ({0}); output treated as unsafe."
+    },
+    "Convert.SidecarSourceMismatch": {
+      "text": "Sidecar source hash mismatch: '{0}'."
+    },
+    "Convert.SidecarOutputMismatch": {
+      "text": "Sidecar output hash mismatch: '{0}'."
+    },
+    "Convert.SidecarToolMismatch": {
+      "text": "Sidecar tool name mismatch ('{0}' != '{1}')."
+    },
+    "Convert.Empty": {
+      "text": "(empty)"
+    },
+    "Convert.ScanFailed": {
+      "text": "Could not scan SourceAssets ({0}); conversion skipped."
+    },
+    "Prefetch.Log.NoDir": {
+      "text": "[Play] Chapter feed skipped: directory missing ({0})."
+    },
+    "Prefetch.Log.NoIndex": {
+      "text": "[Play] Chapter feed skipped: {0} missing."
+    },
+    "Prefetch.Log.IndexUnreadable": {
+      "text": "[Play] Chapter feed: index unreadable, continuing with files."
+    },
+    "Prefetch.Log.IndexCorrupt": {
+      "text": "[Play] Chapter feed: index corrupt, skipped; continuing with files."
+    },
+    "Prefetch.Log.IndexForwardFailed": {
+      "text": "[Play] Chapter feed: index forward failed."
+    },
+    "Prefetch.Log.CorruptChapter": {
+      "text": "[Play] Chapter feed: corrupt chapter skipped ({0})."
+    },
+    "Prefetch.Log.ChapterRejected": {
+      "text": "[Play] Chapter feed: chapter file rejected ({0})."
+    },
+    "Prefetch.Log.ForwardFailed": {
+      "text": "[Play] Chapter feed: forward failed ({0})."
+    },
+    "Build.Report.PackageDone": {
+      "text": "Package [VFS PACKAGE] .rowlpkg created successfully: {0}"
+    },
+    "Project.Error.EmptyName": {
+      "text": "Project name cannot be empty."
+    },
+    "Project.Error.BadName": {
+      "text": "Project name contains invalid characters."
+    },
+    "Project.Error.CreateDir": {
+      "text": "Could not create target folder: {0}"
+    },
+    "Project.Error.Exists": {
+      "text": "A project folder with this name already exists."
+    },
+    "Project.Error.Create": {
+      "text": "Project creation error: {0}"
+    },
+    "Project.Log.LeftoverRemoved": {
+      "text": "[CLEANUP] Removed half-finished temporary entry: {0}"
+    },
+    "SaveAs.Error.NoTarget": {
+      "text": "No target folder given."
+    },
+    "SaveAs.Error.NotEmpty": {
+      "text": "Target folder exists and is not empty; nothing was overwritten: "
+    },
+    "SaveAs.Error.IsFile": {
+      "text": "Target path is a file; could not create folder: "
+    },
+    "SaveAs.Done": {
+      "text": "Project copied successfully."
+    },
+    "Search.Field.Title": {
+      "text": "Title"
+    },
+    "Search.Field.Speaker": {
+      "text": "Speaker"
+    },
+    "Search.Field.ChoiceOption": {
+      "text": "Option"
+    },
+    "Search.Field.ContentId": {
+      "text": "Content ID"
+    },
+    "Search.Field.Variable": {
+      "text": "Variable"
+    },
+    "Search.Field.Condition": {
+      "text": "Condition"
+    },
+    "Search.Field.NodeKind": {
+      "text": "Kind"
+    },
+    "Graph.Log.WireDragCancelled": {
+      "text": "Undo: wire drag cancelled (no change)."
+    },
+    "Graph.Log.DragCancelled": {
+      "text": "Undo: drag cancelled, nodes returned to their start positions."
+    },
     "Hierarchy.Create": {
       "text": "Create"
     },

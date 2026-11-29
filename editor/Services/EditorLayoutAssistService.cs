@@ -33,14 +33,14 @@ namespace RowlEngine.Editor.Services
             {
                 charComp.X = (1920 - charComp.Width) / 2.0;
                 charComp.Y = 1080 - charComp.Height - 30; // ground baseline
-                elementDescription = $"Karakter ortaya hizalandı (X: {charComp.X:0}, Y: {charComp.Y:0})";
+                elementDescription = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Layout.Assist.CharacterCentered"), charComp.X, charComp.Y);
                 return true;
             }
             if (bgComp != null)
             {
                 bgComp.X = (1920 - bgComp.Width) / 2.0;
                 bgComp.Y = (1080 - bgComp.Height) / 2.0;
-                elementDescription = $"Arka plan merkeze hizalandı (X: {bgComp.X:0}, Y: {bgComp.Y:0})";
+                elementDescription = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Layout.Assist.BackgroundCentered"), bgComp.X, bgComp.Y);
                 return true;
             }
             return false;

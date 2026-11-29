@@ -275,11 +275,11 @@ namespace RowlEngine.Editor.Services.Inspector
             // Node-level rules.
             if (string.IsNullOrWhiteSpace(node.Title))
                 Add(node, InspectorFieldDescriptor.Keys.NodeTitle, false,
-                    $"Düğüm #{node.Id} başlığı boş; tuvalde ve aramada bulunması zorlaşır.");
+                    string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.EmptyTitle"), node.Id));
             int degree = DegreeOf(node.Id);
             if (_nodes is not null && _nodes.Count > 1 && degree == 0)
                 Add(node, InspectorFieldDescriptor.Keys.NodePorts, false,
-                    $"Düğüm #{node.Id} bağlantısız; hikâye akışına kabloyla bağlayın.");
+                    string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.Disconnected"), node.Id));
 
             foreach (var dialogue in node.AllComponents.OfType<DialogueComponentViewModel>())
             {
@@ -287,16 +287,16 @@ namespace RowlEngine.Editor.Services.Inspector
                     continue;
                 if (string.IsNullOrWhiteSpace(dialogue.DialogueText))
                     Add(node, InspectorFieldDescriptor.Keys.DialogueText, false,
-                        $"Düğüm #{node.Id} diyalog metni boş.");
+                        string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.EmptyDialogue"), node.Id));
                 else if (string.IsNullOrWhiteSpace(dialogue.Speaker))
                     Add(node, InspectorFieldDescriptor.Keys.DialogueSpeaker, false,
-                        $"Düğüm #{node.Id} konuşmacısı boş.");
+                        string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.EmptySpeaker"), node.Id));
                 string raw = dialogue.ContentId ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(raw))
                     continue;
                 if (ContentIdService.Normalize(raw) is null)
                     Add(node, InspectorFieldDescriptor.Keys.DialogueContentId, true,
-                        $"Düğüm #{node.Id} content_id '{raw}' geçersiz; UUID biçimi (8-4-4-4-12) bekleniyor.");
+                        string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.BadContentId"), node.Id, raw));
             }
 
             foreach (var choice in node.AllComponents.OfType<ChoiceComponentViewModel>())
@@ -309,13 +309,13 @@ namespace RowlEngine.Editor.Services.Inspector
                         continue;
                     if (string.IsNullOrWhiteSpace(option.Text))
                         Add(node, InspectorFieldDescriptor.Keys.ChoiceOptionText, false,
-                            $"Düğüm #{node.Id} seçeneğinin düğme metni boş.");
+                            string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.EmptyChoiceText"), node.Id));
                     if (option.TargetNodeId == 0)
                         Add(node, InspectorFieldDescriptor.Keys.ChoiceOptionTarget, true,
-                            $"Düğüm #{node.Id} seçeneği '{option.Text}' hedef düğüme bağlı değil (hedef 0).");
+                            string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.ChoiceUnrouted"), node.Id, option.Text));
                     else if (!NodeExists(option.TargetNodeId))
                         Add(node, InspectorFieldDescriptor.Keys.ChoiceOptionTarget, true,
-                            $"Düğüm #{node.Id} seçeneği '{option.Text}' silinmiş bir düğüme bağlı (hedef {option.TargetNodeId}).");
+                            string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.ChoiceDeletedTarget"), node.Id, option.Text, option.TargetNodeId));
                 }
             }
 
@@ -345,7 +345,7 @@ namespace RowlEngine.Editor.Services.Inspector
                         _assetsPathProvider?.Invoke());
                     if (message is not null)
                         Add(node, AssetFieldKey(component.TypeKey, pair.Key), true,
-                            $"Düğüm #{node.Id}: {message} ({component.DisplayName}).");
+                            string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.ComponentIssue"), node.Id, message, component.DisplayName));
                 }
             }
 
@@ -434,7 +434,7 @@ namespace RowlEngine.Editor.Services.Inspector
                 foreach (var owner in owners.Where(n => n.Id != first).OrderBy(n => n.Id))
                 {
                     var issue = new ProjectValidationIssue(true,
-                        $"Düğüm #{owner.Id} mükerrer content_id '{normalized}' taşıyor (ilk kullanım düğüm #{first}); her diyalog tekil kimlik ister.",
+                        string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.DuplicateContentId"), owner.Id, normalized, first),
                         owner.Id);
                     var entry = new Entry(
                         issue, InspectorFieldDescriptor.Keys.DialogueContentId, owner.Id, normalized);
@@ -508,7 +508,7 @@ namespace RowlEngine.Editor.Services.Inspector
                     continue;
                 if (keepDuplicates &&
                     _entries[i].FieldKey == InspectorFieldDescriptor.Keys.DialogueContentId &&
-                    _entries[i].Issue.Message.Contains("mükerrer", StringComparison.Ordinal))
+                    _entries[i].DedupKey is not null)
                     continue;
                 RemoveEntryAt(i);
             }

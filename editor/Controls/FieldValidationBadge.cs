@@ -107,7 +107,7 @@ namespace RowlEngine.Editor.Controls
                     break;
                 }
             }
-            _label.Text = first.IsError ? $"Hata: {first.Message}" : $"Uyarı: {first.Message}";
+            _label.Text = first.IsError ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.Badge.Error"), first.Message) : string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Validation.Badge.Warning"), first.Message);
             bool isError = first.IsError;
             // Zemin ile metin aynı renkti → mesaj okunmuyordu. Soluk durum zemini
             // + aynı aileden açık metin (Faz 1 / K3).

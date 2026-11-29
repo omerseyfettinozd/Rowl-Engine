@@ -924,6 +924,381 @@
     "Dialog.ProjectFolder.Title": {
       "text": "Proje klasörünü seç"
     },
+    "Common.Browse": {
+      "text": "Gözat"
+    },
+    "Validation.Badge.Warning": {
+      "text": "Uyarı: {0}"
+    },
+    "Validation.Badge.Error": {
+      "text": "Hata: {0}"
+    },
+    "Toast.Kind.Success": {
+      "text": "Başarılı"
+    },
+    "Toast.Kind.Warning": {
+      "text": "Uyarı"
+    },
+    "Provenance.Converter": {
+      "text": "Dönüştürücü: {0} {1}"
+    },
+    "Provenance.OutputHash": {
+      "text": "Çıktı SHA-256: {0}"
+    },
+    "Build.Log.PackageDone": {
+      "text": "Paket [VFS PAKET] .rowlpkg başarıyla oluşturuldu:\n  Konum: {0}"
+    },
+    "Build.Log.PackageFailed": {
+      "text": "Paket oluşturma başarısız: {0}"
+    },
+    "Layout.Assist.CharacterCentered": {
+      "text": "Karakter ortaya hizalandı (X: {0:0}, Y: {1:0})"
+    },
+    "Layout.Assist.BackgroundCentered": {
+      "text": "Arka plan merkeze hizalandı (X: {0:0}, Y: {1:0})"
+    },
+    "Notify.EngineWarning.Title": {
+      "text": "Motor Uyarısı"
+    },
+    "Notify.EngineDiag.Log": {
+      "text": "[Motor Tanı] {0} — {1}: {2} ({3})"
+    },
+    "Notify.BuildWarning.Title": {
+      "text": "Build Uyarısı"
+    },
+    "Notify.BuildError.Title": {
+      "text": "Build Hatası"
+    },
+    "Notify.AudioLost.Message": {
+      "text": "Ses cihazı kayboldu — sessiz moda geçildi, çalma niyeti korunuyor."
+    },
+    "Notify.AudioDevice.Title": {
+      "text": "Ses Cihazı"
+    },
+    "Notify.AudioLost.Log": {
+      "text": "[Ses] Cihaz kaybı algılandı; motor sessiz fallback + niyet korumasında."
+    },
+    "Notify.AudioBack.Message": {
+      "text": "Ses cihazı geri geldi — çıkış yeniden açıldı."
+    },
+    "Notify.AudioBack.Log": {
+      "text": "[Ses] Cihaz geri geldi; çıkış akışları yeniden kuruldu."
+    },
+    "Slot.Delete.Title": {
+      "text": "Kayıt Slotunu Sil"
+    },
+    "Slot.Delete.Message": {
+      "text": "Slot {0} içindeki kayıt kalıcı olarak silinecek."
+    },
+    "Project.Log.FolderOpened": {
+      "text": "Proje klasörü açıldı: {0}"
+    },
+    "Project.Log.FolderOpenFailed": {
+      "text": "Klasör açılamadı: {0}"
+    },
+    "Project.Log.SaveAsDone": {
+      "text": "[FARKLI KAYDET] Proje başarıyla kopyalandı: {0}"
+    },
+    "Project.Log.SaveAsError": {
+      "text": "Farklı kaydetme hatası: {0}"
+    },
+    "Project.Log.NoValidProject": {
+      "text": "Seçilen klasörde geçerli bir Rowl Engine projesi bulunamadı."
+    },
+    "Project.Log.ExpectedLayout": {
+      "text": "   Beklenen yapı: [KlasörAdı]/Assets/json/full_story_graph.json"
+    },
+    "Project.Error.NoValidProject": {
+      "text": "Geçerli bir Rowl Engine projesi bulunamadı."
+    },
+    "Project.Log.Opened": {
+      "text": "[PROJE AÇILDI] {0}"
+    },
+    "Project.Log.GraphLoadFailed": {
+      "text": "Hikaye grafiği yüklenemedi: {0}"
+    },
+    "Project.Error.GraphLoadFailed": {
+      "text": "Hikaye grafiği yüklenemedi."
+    },
+    "AssetRule.OutsideAssets": {
+      "text": "Varlık '{0}' proje Assets dizini dışını gösteriyor; Assets-göreli yol kullanın."
+    },
+    "AssetRule.PendingConversion": {
+      "text": "Varlık '{0}' {1} dönüştürülmeyi bekliyor (çıktı diskte yok; import sırasında dönüştürülür)."
+    },
+    "AssetRule.Unsupported": {
+      "text": "Varlık '{0}' desteklenmeyen '{1}' biçiminde. Kabul: PNG/JPEG/BMP/TGA, WAV/OGG, TTF/OTF."
+    },
+    "AssetRule.CaseMismatch": {
+      "text": "Varlık '{0}' birebir eşleşmiyor ('{1}' farklı harf büyüklüğünde bulundu). Yollar büyük/küçük harfe duyarlıdır."
+    },
+    "AssetRule.NotFound": {
+      "text": "Varlık '{0}' bulunamadı."
+    },
+    "Schema.NodeTitle": {
+      "text": "Başlık"
+    },
+    "Schema.NodeTitle.Hint": {
+      "text": "Düğüm başlığı (boş bırakılmamalı)"
+    },
+    "Schema.NodeChapter": {
+      "text": "Bölüm"
+    },
+    "Schema.NodeChapter.Hint": {
+      "text": "Kayıt/yükleme sınırı (boş = tanımsız)"
+    },
+    "Schema.Speaker": {
+      "text": "Konuşmacı"
+    },
+    "Schema.ContentId.Hint": {
+      "text": "UUID biçimi (8-4-4-4-12); düğümler arasında tekil olmalı"
+    },
+    "Schema.SpeakerFontSize": {
+      "text": "Konuşmacı Yazı Boyutu"
+    },
+    "Schema.SpeakerColor": {
+      "text": "Konuşmacı Rengi"
+    },
+    "Schema.BoxOpacity": {
+      "text": "Kutu Opaklığı"
+    },
+    "Schema.TextSpeed": {
+      "text": "Daktilo Hızı (ms/karakter)"
+    },
+    "Schema.BlipVolume": {
+      "text": "Blip Ses Düzeyi"
+    },
+    "Schema.BlipSound.Hint": {
+      "text": "Boşsa prosedürel synth blip"
+    },
+    "Schema.BackgroundTexture": {
+      "text": "Arka Plan Görseli"
+    },
+    "Schema.Opacity": {
+      "text": "Opaklık"
+    },
+    "Schema.Scale": {
+      "text": "Ölçek"
+    },
+    "Schema.CharacterSprite": {
+      "text": "Karakter Görseli"
+    },
+    "Schema.Optional.Hint": {
+      "text": "Boş bırakılabilir"
+    },
+    "Schema.BgmTrack": {
+      "text": "BGM Parçası"
+    },
+    "Schema.SfxTrack": {
+      "text": "SFX Parçası"
+    },
+    "Schema.ChoiceText": {
+      "text": "Seçenek Metni"
+    },
+    "Schema.ChoiceTarget": {
+      "text": "Seçenek Hedefi"
+    },
+    "Schema.ChoiceTarget.Hint": {
+      "text": "Hedef düğüm kimliği (0 = bağlı değil)"
+    },
+    "Schema.ScriptPath.Hint": {
+      "text": "Boşsa yalnızca satır-içi kod çalışır"
+    },
+    "Validation.EmptyTitle": {
+      "text": "Düğüm #{0} başlığı boş; tuvalde ve aramada bulunması zorlaşır."
+    },
+    "Validation.Disconnected": {
+      "text": "Düğüm #{0} bağlantısız; hikâye akışına kabloyla bağlayın."
+    },
+    "Validation.EmptyDialogue": {
+      "text": "Düğüm #{0} diyalog metni boş."
+    },
+    "Validation.EmptySpeaker": {
+      "text": "Düğüm #{0} konuşmacısı boş."
+    },
+    "Validation.BadContentId": {
+      "text": "Düğüm #{0} content_id '{1}' geçersiz; UUID biçimi (8-4-4-4-12) bekleniyor."
+    },
+    "Validation.EmptyChoiceText": {
+      "text": "Düğüm #{0} seçeneğinin düğme metni boş."
+    },
+    "Validation.ChoiceUnrouted": {
+      "text": "Düğüm #{0} seçeneği '{1}' hedef düğüme bağlı değil (hedef 0)."
+    },
+    "Validation.ChoiceDeletedTarget": {
+      "text": "Düğüm #{0} seçeneği '{1}' silinmiş bir düğüme bağlı (hedef {2})."
+    },
+    "Validation.ComponentIssue": {
+      "text": "Düğüm #{0}: {1} ({2})."
+    },
+    "Validation.DuplicateContentId": {
+      "text": "Düğüm #{0} mükerrer content_id '{1}' taşıyor (ilk kullanım düğüm #{2}); her diyalog tekil kimlik ister."
+    },
+    "Loc.Log.SourceSynced": {
+      "text": "[Localization] '{0}' kaynak kataloğu graph'la eşitlendi ({1} satır)."
+    },
+    "Loc.Log.SourceChanged": {
+      "text": "[Localization] '{0}' çevirisinde {1} satırın kaynağı değişti (Çeviri Masası'nda 'Değişmiş')."
+    },
+    "Loc.Log.SyncFailed": {
+      "text": "[Localization] Kaynak katalog eşitlenemedi: {0}"
+    },
+    "Convert.SourceMissing": {
+      "text": "Kaynak bulunamadı: '{0}'."
+    },
+    "Convert.SourceHashFailed": {
+      "text": "Kaynak hash'i okunamadı ({0})."
+    },
+    "Convert.SkippedUpToDate": {
+      "text": "Atlandı (güncel): '{0}'."
+    },
+    "Convert.Log.Converted": {
+      "text": "Dönüştürüldü: {0} -> {1}"
+    },
+    "Convert.Converted": {
+      "text": "Dönüştürüldü: '{0}'."
+    },
+    "Convert.UnknownTool": {
+      "text": "Bilinmeyen dönüştürücü: '{0}'."
+    },
+    "Convert.AudioDecodeNoOutput": {
+      "text": "Ses decode çıktısı üretilmedi ('{0}')."
+    },
+    "Convert.PcmHashFailed": {
+      "text": "PCM hash'i okunamadı ({0})."
+    },
+    "Convert.MoveFailed": {
+      "text": "Çıktı yerine taşınamadı ({0}): '{1}'."
+    },
+    "Convert.Timeout": {
+      "text": "Dönüştürücü zaman aşımı ({0:F0}s): '{1}'."
+    },
+    "Convert.Cancelled": {
+      "text": "Dönüştürme iptal edildi."
+    },
+    "Convert.ToolMissing": {
+      "text": "{0} bulunamadı ('{1}'). ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH ile araç yolunu verin."
+    },
+    "Convert.StartFailed": {
+      "text": "Dönüştürücü başlatılamadı ('{0}'): {1}: {2}. "
+    },
+    "Convert.StartFailed.Hint": {
+      "text": "ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH ile araç yolunu verin."
+    },
+    "Convert.ExitCode": {
+      "text": "Dönüştürücü çıkış kodu {0}: '{1}'. stderr: {2}"
+    },
+    "Convert.ToolStepDone": {
+      "text": "Araç adımı tamam."
+    },
+    "Convert.NoOutput": {
+      "text": "Dönüştürücü çıktı üretmedi: '{0}'."
+    },
+    "Convert.NoSidecar": {
+      "text": "Dönüştürücü sidecar yazmadı: '{0}'."
+    },
+    "Convert.OutputHashFailed": {
+      "text": "Çıktı hash'i okunamadı ({0}); çıktı güvensiz sayıldı."
+    },
+    "Convert.SidecarSourceMismatch": {
+      "text": "Sidecar kaynak hash'i uyuşmuyor: '{0}'."
+    },
+    "Convert.SidecarOutputMismatch": {
+      "text": "Sidecar çıktı hash'i uyuşmuyor: '{0}'."
+    },
+    "Convert.SidecarToolMismatch": {
+      "text": "Sidecar araç adı uyuşmuyor ('{0}' != '{1}')."
+    },
+    "Convert.Empty": {
+      "text": "(boş)"
+    },
+    "Convert.ScanFailed": {
+      "text": "SourceAssets taranamadı ({0}); dönüştürme atlandı."
+    },
+    "Prefetch.Log.NoDir": {
+      "text": "[Play] Chapter feed atlandı: dizin yok ({0})."
+    },
+    "Prefetch.Log.NoIndex": {
+      "text": "[Play] Chapter feed atlandı: {0} yok."
+    },
+    "Prefetch.Log.IndexUnreadable": {
+      "text": "[Play] Chapter feed: index okunamadı, dosyalarla devam ediliyor."
+    },
+    "Prefetch.Log.IndexCorrupt": {
+      "text": "[Play] Chapter feed: index bozuk, atlandı; dosyalarla devam ediliyor."
+    },
+    "Prefetch.Log.IndexForwardFailed": {
+      "text": "[Play] Chapter feed: index forward başarısız."
+    },
+    "Prefetch.Log.CorruptChapter": {
+      "text": "[Play] Chapter feed: bozuk bölüm atlandı ({0})."
+    },
+    "Prefetch.Log.ChapterRejected": {
+      "text": "[Play] Chapter feed: bölüm dosyası reddedildi ({0})."
+    },
+    "Prefetch.Log.ForwardFailed": {
+      "text": "[Play] Chapter feed: forward başarısız ({0})."
+    },
+    "Build.Report.PackageDone": {
+      "text": "Paket [VFS PAKET] .rowlpkg başarıyla oluşturuldu: {0}"
+    },
+    "Project.Error.EmptyName": {
+      "text": "Proje adı boş olamaz."
+    },
+    "Project.Error.BadName": {
+      "text": "Proje adı geçersiz karakterler içeriyor."
+    },
+    "Project.Error.CreateDir": {
+      "text": "Hedef dizin oluşturulamadı: {0}"
+    },
+    "Project.Error.Exists": {
+      "text": "Bu isimde bir proje klasörü zaten mevcut."
+    },
+    "Project.Error.Create": {
+      "text": "Proje oluşturma hatası: {0}"
+    },
+    "Project.Log.LeftoverRemoved": {
+      "text": "[TEMİZLİK] Yarım kalmış geçici girdi silindi: {0}"
+    },
+    "SaveAs.Error.NoTarget": {
+      "text": "Hedef klasör belirtilmedi."
+    },
+    "SaveAs.Error.NotEmpty": {
+      "text": "Hedef klasör zaten var ve boş değil; üzerine yazılmadı: "
+    },
+    "SaveAs.Error.IsFile": {
+      "text": "Hedef yol bir dosya; klasör oluşturulamadı: "
+    },
+    "SaveAs.Done": {
+      "text": "Proje başarıyla kopyalandı."
+    },
+    "Search.Field.Title": {
+      "text": "Başlık"
+    },
+    "Search.Field.Speaker": {
+      "text": "Konuşmacı"
+    },
+    "Search.Field.ChoiceOption": {
+      "text": "Seçenek"
+    },
+    "Search.Field.ContentId": {
+      "text": "İçerik Kimliği"
+    },
+    "Search.Field.Variable": {
+      "text": "Değişken"
+    },
+    "Search.Field.Condition": {
+      "text": "Koşul"
+    },
+    "Search.Field.NodeKind": {
+      "text": "Tür"
+    },
+    "Graph.Log.WireDragCancelled": {
+      "text": "Geri Al: Kablo çekme iptal edildi (değişiklik yok)."
+    },
+    "Graph.Log.DragCancelled": {
+      "text": "Geri Al: Sürükleme iptal edildi, düğümler başlangıç konumuna döndü."
+    },
     "Hierarchy.Create": {
       "text": "Oluştur"
     },

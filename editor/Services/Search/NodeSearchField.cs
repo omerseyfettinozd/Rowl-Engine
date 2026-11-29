@@ -25,18 +25,18 @@ public static class NodeSearchFieldLabels
 {
     public static string Label(NodeSearchField field) => field switch
     {
-        NodeSearchField.Title => "Başlık",
+        NodeSearchField.Title => RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.Field.Title"),
         NodeSearchField.NodeId => "Kimlik",
-        NodeSearchField.Speaker => "Konuşmacı",
+        NodeSearchField.Speaker => RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.Field.Speaker"),
         NodeSearchField.DialogueText => "Diyalog",
-        NodeSearchField.ChoiceOption => "Seçenek",
-        NodeSearchField.ContentId => "İçerik Kimliği",
-        NodeSearchField.Variable => "Değişken",
-        NodeSearchField.Condition => "Koşul",
+        NodeSearchField.ChoiceOption => RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.Field.ChoiceOption"),
+        NodeSearchField.ContentId => RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.Field.ContentId"),
+        NodeSearchField.Variable => RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.Field.Variable"),
+        NodeSearchField.Condition => RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.Field.Condition"),
         NodeSearchField.Asset => "Asset",
         NodeSearchField.Script => "Script",
         NodeSearchField.ColorTag => "Renk Etiketi",
-        NodeSearchField.NodeKind => "Tür",
+        NodeSearchField.NodeKind => RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.Field.NodeKind"),
         _ => field.ToString(),
     };
 

@@ -28,7 +28,7 @@ namespace RowlEngine.Editor.Services.Inspector
                 return null;
             string reference = asset.Trim();
             if (IsOutsideProjectPath(reference))
-                return $"Varlık '{reference}' proje Assets dizini dışını gösteriyor; Assets-göreli yol kullanın.";
+                return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("AssetRule.OutsideAssets"), reference);
             string ext = Path.GetExtension(reference.Replace('\\', '/'));
             if (MediaFormatCatalog.IsConverterPendingExtension(ext))
             {
@@ -49,10 +49,10 @@ namespace RowlEngine.Editor.Services.Inspector
                 }
                 if (TryResolveOnDisk(reference, assetsRoot, MediaConverterService.ConvertedOutputCandidates(reference)))
                     return null;
-                return $"Varlık '{reference}' {ext.ToLowerInvariant()} dönüştürülmeyi bekliyor (çıktı diskte yok; import sırasında dönüştürülür).";
+                return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("AssetRule.PendingConversion"), reference, ext.ToLowerInvariant());
             }
             if (MediaFormatCatalog.IsKnownUnsupportedMediaExtension(ext))
-                return $"Varlık '{reference}' desteklenmeyen '{ext.ToLowerInvariant()}' biçiminde. Kabul: PNG/JPEG/BMP/TGA, WAV/OGG, TTF/OTF.";
+                return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("AssetRule.Unsupported"), reference, ext.ToLowerInvariant());
             string normalized = reference.Replace('\\', '/');
             string[] candidates =
             {
@@ -64,12 +64,12 @@ namespace RowlEngine.Editor.Services.Inspector
             string? insensitiveHit = candidates
                 .FirstOrDefault(c => insensitivePaths.Contains(c));
             if (insensitiveHit is not null)
-                return $"Varlık '{reference}' birebir eşleşmiyor ('{insensitiveHit}' farklı harf büyüklüğünde bulundu). Yollar büyük/küçük harfe duyarlıdır.";
+                return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("AssetRule.CaseMismatch"), reference, insensitiveHit);
             // Fallback for files added after the last index refresh (import
             // mid-session): a direct hit clears the badge without a rescan.
             if (TryResolveOnDisk(assetsRoot, candidates))
                 return null;
-            return $"Varlık '{reference}' bulunamadı.";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("AssetRule.NotFound"), reference);
         }
 
         private static bool TryResolveOnDisk(string? assetsRoot, IEnumerable<string> candidates)
