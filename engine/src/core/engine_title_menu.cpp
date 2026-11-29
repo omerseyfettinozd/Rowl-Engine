@@ -225,7 +225,7 @@ void Engine::ensureSlotCache() const {
             info.state = PauseSlotInfo::State::Corrupt;
             // One line per bad file, not one per menu opening (the cache is rebuilt often).
             const std::string key = std::to_string(slot) + "|" + std::to_string(fileSize) + "|" +
-                                    std::to_string(writeTime.time_since_epoch().count());
+                                    std::to_string(static_cast<long long>(writeTime.time_since_epoch().count()));
             if (m_reportedBadSlots.insert(key).second) {
                 ROWL_LOG_WARN("[Player] Save slot #" + std::to_string(slot) +
                               " is damaged (shown as 'bozuk'; reported once per file state).");
@@ -242,7 +242,7 @@ void Engine::ensureSlotCache() const {
             info.playtimeSeconds = preview.playtimeSeconds;
             info.hasThumbnail = preview.hasThumbnail;
             info.thumbnailStamp = preview.savedAt + "|" + std::to_string(fileSize) + "|" +
-                                  std::to_string(writeTime.time_since_epoch().count());
+                                  std::to_string(static_cast<long long>(writeTime.time_since_epoch().count()));
             // ISO-8601 UTC strings order lexicographically; equal stamps fall
             // back to the file write time, then keep the lower slot.
             if (m_continueSlot < 0 || info.savedAt > m_continueSavedAt ||

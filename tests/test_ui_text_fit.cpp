@@ -175,6 +175,14 @@ Frame grab(RowlEngineHandle h, uint32_t w, uint32_t hgt) {
     return f;
 }
 
+// Project root whose Assets/fonts/default.ttf is the shipped default font. Without a
+// project the window falls back to the first system font it finds (Liberation Sans
+// on one machine, DejaVu Sans on the CI runner), and the ink counts below are
+// font-dependent: at 1280x720 @100% the name is ~13 px tall and "Eleni" has 63
+// fully white pixels in Liberation but 32 in DejaVu. Mounting the project font
+// makes the frames identical on every machine.
+fs::path gProjectDir;
+
 struct Scene {
     RowlEngineHandle h = nullptr;
     Rowl::Core::Engine* engine = nullptr;
@@ -187,6 +195,7 @@ struct Scene {
     void open(const fs::path& graph, uint32_t w, uint32_t hgt, float textScale) {
         h = RowlEngine_Create();
         req(h && RowlEngine_Init(h, w, hgt, 0) == 1, "engine init failed");
+        RowlEngine_SetProjectDirectory(h, gProjectDir.string().c_str());
         RowlEngine_LoadStoryGraph(h, graph.string().c_str());
         engine = Rowl::Core::testEngineFromHandle(h);
         req(engine != nullptr, "no engine behind the handle");
@@ -455,6 +464,12 @@ void test_ui_text_fit() {
     const fs::path dir = fs::temp_directory_path() / "rowl_ui_text_fit";
     std::error_code ec;
     fs::create_directories(dir, ec);
+    gProjectDir = dir / "project";
+    fs::create_directories(gProjectDir / "Assets" / "fonts", ec);
+    fs::copy_file("Assets/fonts/default.ttf", gProjectDir / "Assets" / "fonts" / "default.ttf",
+                  fs::copy_options::overwrite_existing, ec);
+    req(!ec && fs::is_regular_file(gProjectDir / "Assets" / "fonts" / "default.ttf"),
+        "could not stage the project font (run from the source root)");
     pureDecisions();
     speakerTagFrames(dir);
     choiceFrames(dir);

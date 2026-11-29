@@ -85,6 +85,15 @@ bool mapKey(uint32_t key, Type& outType, int32_t& outSlot) {
 }  // namespace
 
 int main() {
+    // Asserts below expect the Turkish player UI ("Duraklatıldı"). A project
+    // without declared locales follows the system language, so pin it the same
+    // way rowl_tests does (test_main.cpp); otherwise an en_US CI runner gets
+    // "Paused" and the lock fails for reasons unrelated to the extraction.
+#ifdef _WIN32
+    _putenv_s("ROWL_SYSTEM_LOCALE", "tr");
+#else
+    ::setenv("ROWL_SYSTEM_LOCALE", "tr", 1);
+#endif
     TEST_SECTION("W8-d dort cikarim parite kilidi");
 
     // ── Bacak (2): keymap tablosu ──

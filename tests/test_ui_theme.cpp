@@ -338,7 +338,7 @@ struct Options {
     std::string theme;       // ui_theme.json text; empty = no file
     Story story = Story::Plain;
     bool catalog = false;    // extras.json with 2 locked gallery items + 2 achievements
-    bool fonts = false;      // copies the bundled fonts into the project as fonts/{regular,bold}.ttf
+    bool fonts = false;      // also copies the bundled fonts as fonts/{regular,bold}.ttf (default.ttf always)
 };
 
 // Story::Plain   node 1: dialogue (speaker "Ana", writes NO style key) + 2 options (A writes none, B writes
@@ -402,11 +402,15 @@ struct Rig {
         writeBytes(game / "Assets" / "json" / "full_story_graph.json", buildGraph(options.story));
         if (!options.theme.empty()) writeBytes(game / "Assets" / "json" / "ui_theme.json", options.theme);
         if (options.catalog) writeBytes(game / "Assets" / "json" / "extras.json", catalogText());
+        // Every rig draws with the shipped default font: without it the window falls back to
+        // the first system font it finds (Liberation Sans here, DejaVu Sans on the CI runner)
+        // and glyph-adjacent probes (e.g. the focus bar edge, where left-aligned option text
+        // starts) read different pixels per machine.
+        fs::create_directories(game / "Assets" / "fonts");
+        fs::copy_file("Assets/fonts/default.ttf", game / "Assets" / "fonts" / "default.ttf");
         if (options.fonts) {
-            fs::create_directories(game / "Assets" / "fonts");
             fs::copy_file("Assets/fonts/default.ttf", game / "Assets" / "fonts" / "regular.ttf");
             fs::copy_file("Assets/fonts/default_bold.ttf", game / "Assets" / "fonts" / "bold.ttf");
-            fs::copy_file("Assets/fonts/default.ttf", game / "Assets" / "fonts" / "default.ttf");
         }
         h = RowlEngine_Create();
         req(h && RowlEngine_Init(h, kW, kH, 0) == 1, "engine init failed");
