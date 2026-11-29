@@ -1,0 +1,10 @@
+[package]
+name = "ma-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+common = { path = "../common" }
+# miniaudio 0.11.26 (kamu malı / MIT-0) + stb_vorbis; bağlama katmanı MIT.
+maudio-sys = { version = "=0.1.10", features = ["vorbis"] }

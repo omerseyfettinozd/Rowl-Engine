@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["common", "kira-spike", "rodio-spike", "cpal-spike"]
+members = ["common", "kira-spike", "rodio-spike", "cpal-spike", "ma-spike"]
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,3 @@
+RESULT decode vorbis/lewton x_realtime=492 (10 dk dosya)
+RESULT decode opus/opus-decoder(rust 0.1.1) x_realtime=2 (30 sn dosya; 10 dk dosya 120 sn'de bitmedi)
+RESULT decode opus/libopus x_realtime=436 (30 sn dosya)

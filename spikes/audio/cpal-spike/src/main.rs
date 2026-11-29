@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use common::{Audio, Ch, Tap};
@@ -57,6 +58,7 @@ struct Mixer {
     duck: Smooth,
     sr: f32,
     tap: Option<Tap>,
+    mute: bool,
 }
 
 impl Mixer {
@@ -95,6 +97,7 @@ impl Mixer {
             l *= master;
             r *= master;
             if let Some(t) = &mut self.tap { t.push(l, r); }
+            if self.mute { l = 0.0; r = 0.0; }
             frame[0] = l;
             if channels > 1 { frame[1] = r; }
             for x in frame.iter_mut().skip(2) { *x = 0.0; }
@@ -112,28 +115,48 @@ impl Mixer {
     }
 }
 
-/// OGG'yi akışla çöz: başlığı ve ilk paketi çağıran iş parçacığında hazırla, kalanı arka planda.
+/// Akış çözücüsü: Vorbis (lewton) ya da Opus (common::opus_file).
+enum StreamDec {
+    Vorbis(OggStreamReader<BufReader<File>>, usize, bool),
+    Opus(common::opus_file::OpusFile),
+}
+impl StreamDec {
+    fn open(path: &Path, looped: bool) -> Self {
+        if common::is_opus(path) {
+            StreamDec::Opus(common::opus_file::OpusFile::open(path, looped).expect("opus açılamadı"))
+        } else {
+            let r = OggStreamReader::new(BufReader::new(File::open(path).expect("dosya yok"))).expect("ogg değil");
+            let ch = r.ident_hdr.audio_channels as usize;
+            StreamDec::Vorbis(r, ch, looped)
+        }
+    }
+    /// Bir paket çöz, `pending`e stereo ekle. Bitti → false.
+    fn fill(&mut self, pending: &mut Vec<f32>) -> bool {
+        match self {
+            StreamDec::Opus(f) => match f.next_stereo() { Some(s) => { pending.extend_from_slice(s); true } None => false },
+            StreamDec::Vorbis(rdr, chans, looped) => match rdr.read_dec_packet_itl() {
+                Ok(Some(p)) => {
+                    for f in p.chunks(*chans) {
+                        let l = f[0] as f32 / 32768.0;
+                        pending.push(l);
+                        pending.push(if *chans > 1 { f[1] as f32 / 32768.0 } else { l });
+                    }
+                    true
+                }
+                _ if *looped => rdr.seek_absgp_pg(0).is_ok(),
+                _ => false,
+            },
+        }
+    }
+}
+
+/// Akışla çöz: başlığı ve ilk paketi çağıran iş parçacığında hazırla, kalanı arka planda.
 fn open_stream(path: &Path, looped: bool) -> rtrb::Consumer<f32> {
-    let mut rdr = OggStreamReader::new(BufReader::new(File::open(path).expect("dosya yok"))).expect("ogg değil");
-    let chans = rdr.ident_hdr.audio_channels as usize;
+    let mut rdr = StreamDec::open(path, looped);
     // ~0,25 sn tampon: bellek dosya boyutundan bağımsız.
     let (mut prod, cons) = rtrb::RingBuffer::<f32>::new(common::SR as usize / 2);
     let mut pending: Vec<f32> = Vec::new();
-    let fill = move |rdr: &mut OggStreamReader<BufReader<File>>, pending: &mut Vec<f32>| -> bool {
-        match rdr.read_dec_packet_itl() {
-            Ok(Some(p)) => {
-                for f in p.chunks(chans) {
-                    let l = f[0] as f32 / 32768.0;
-                    let r = if chans > 1 { f[1] as f32 / 32768.0 } else { l };
-                    pending.push(l);
-                    pending.push(r);
-                }
-                true
-            }
-            _ if looped => rdr.seek_absgp_pg(0).is_ok(),
-            _ => false,
-        }
-    };
+    let fill = |rdr: &mut StreamDec, pending: &mut Vec<f32>| rdr.fill(pending);
     // İlk veriyi hemen üret (başlama gecikmesi için).
     while pending.is_empty() && fill(&mut rdr, &mut pending) {}
     let flush = |prod: &mut rtrb::Producer<f32>, pending: &mut Vec<f32>| {
@@ -185,6 +208,7 @@ struct Own {
     trash: rtrb::Consumer<Box<Voice>>,
     next_id: u32,
     bgm: Option<u32>,
+    xruns: Arc<AtomicU64>,
     sfx: Vec<Arc<[f32]>>, voice: Arc<[f32]>, ui: Arc<[f32]>,
 }
 
@@ -201,21 +225,23 @@ impl Own {
         let (trash_p, trash_c) = rtrb::RingBuffer::new(256);
         let mut m = Mixer {
             voices: Vec::with_capacity(64), cmds: cmd_c, trash: trash_p,
-            ch: [Smooth::new(1.0); NCH], duck: Smooth::new(1.0), sr: common::SR as f32, tap,
+            ch: [Smooth::new(1.0); NCH], duck: Smooth::new(1.0), sr: common::SR as f32, tap, mute: common::muted(),
         };
         let mut first = true;
+        let xruns = Arc::new(AtomicU64::new(0));
+        let xr2 = xruns.clone();
         let stream = dev.build_output_stream::<f32, _, _>(
             config,
             move |out: &mut [f32], _| {
                 if first { first = false; eprintln!("  cpal geri çağrı: {} kare", out.len() / 2); }
                 m.render(out, 2)
             },
-            |e| eprintln!("ses hatası: {e}"),
+            move |e| { if e.kind() == cpal::ErrorKind::Xrun { xr2.fetch_add(1, Ordering::Relaxed); } else { eprintln!("ses hatası: {e}"); } },
             None,
         ).expect("akış kurulamadı");
         stream.play().unwrap();
         Own {
-            _stream: stream, cmds: cmd_p, trash: trash_c, next_id: 1, bgm: None,
+            _stream: stream, cmds: cmd_p, trash: trash_c, next_id: 1, bgm: None, xruns,
             sfx: (0..8).map(|i| decode_clip(&common::sfx_path(i))).collect(),
             voice: decode_clip(&common::asset("voice.ogg")),
             ui: decode_clip(&common::asset("ui.ogg")),
@@ -233,7 +259,7 @@ impl Own {
         self.send(Cmd::Play(Box::new(Voice { id, ch: ci(ch), src, gain, stop_at_zero: false, probe })));
         id
     }
-    fn clip(&mut self, ch: Ch, data: Arc<[f32]>) { self.play(ch, Src::Clip { data, pos: 0 }, Duration::ZERO, false); }
+    fn clip(&mut self, ch: Ch, data: Arc<[f32]>) { self.play(ch, Src::Clip { data, pos: 0 }, Duration::ZERO, ch == Ch::Sfx); }
 }
 
 impl Audio for Own {
@@ -261,6 +287,7 @@ impl Audio for Own {
     }
     fn duck(&mut self, on: bool) { self.send(Cmd::Duck { to: if on { 0.3 } else { 1.0 }, secs: 0.3 }); }
     fn shutdown(&mut self) { std::thread::sleep(Duration::from_millis(200)); }
+    fn xruns(&self) -> Option<u64> { Some(self.xruns.load(Ordering::Relaxed)) }
 }
 
 fn main() {

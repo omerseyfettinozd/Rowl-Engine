@@ -24,4 +24,11 @@ ff -f lavfi -i "aevalsrc='0.3*sin(2*PI*1500*t)*exp(-60*t)*min(1\,t*400)':s=48000
 mkdir -p gen
 ff -stream_loop -1 -i music_a.ogg -t 30 "${enc[@]}" gen/long_30s.ogg
 ff -stream_loop -1 -i music_a.ogg -t 600 "${enc[@]}" gen/long_10min.ogg
-ls -la . gen
+
+# Opus sürümleri (libopus ile kodlanır; Ogg Opus kabı, 48 kHz)
+openc=(-c:a libopus -b:a 64k -ar 48000)
+ff -i music_a.ogg -c:a libopus -b:a 24k -ar 48000 music_a.opus
+ff -i music_b.ogg -c:a libopus -b:a 24k -ar 48000 music_b.opus
+ff -i gen/long_30s.ogg "${openc[@]}" gen/long_30s.opus
+ff -i gen/long_10min.ogg "${openc[@]}" gen/long_10min.opus
+ls -la *.opus gen/*.opus

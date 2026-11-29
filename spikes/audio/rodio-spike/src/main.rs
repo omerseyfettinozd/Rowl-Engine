@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::BufReader;
 use std::num::NonZero;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -16,8 +17,9 @@ use rodio::{ChannelCount, Decoder, MixerDeviceSink, Player, SampleRate, Source};
 
 type Clip = Buffered<Decoder<BufReader<File>>>;
 
-/// Örnek geçirgen sargı: müzik yolu sondası ya da son karışım kaydı.
-struct Wrap<S> { inner: S, tap: Option<Tap>, probe: bool, l: f32, odd: bool }
+/// Örnek geçirgen sargı: müzik yolu sondası ya da son karışım kaydı (+ sessiz kip).
+struct Wrap<S> { inner: S, tap: Option<Tap>, probe: bool, l: f32, odd: bool, mute: bool }
+fn wrap<S>(inner: S, probe: bool) -> Wrap<S> { Wrap { inner, tap: None, probe, l: 0.0, odd: false, mute: false } }
 impl<S: Source> Iterator for Wrap<S> {
     type Item = f32;
     fn next(&mut self) -> Option<f32> {
@@ -27,8 +29,30 @@ impl<S: Source> Iterator for Wrap<S> {
             if self.odd { t.push(self.l, s); } else { self.l = s; }
             self.odd = !self.odd;
         }
-        Some(s)
+        Some(if self.mute { 0.0 } else { s })
     }
+}
+
+/// Ogg Opus → rodio Source (rodio'nun Symphonia'sı Opus çözemez).
+struct OpusSrc { f: common::opus_file::OpusFile, buf: Vec<f32>, pos: usize }
+impl Iterator for OpusSrc {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        if self.pos >= self.buf.len() {
+            let s = self.f.next_stereo()?;
+            self.buf.clear();
+            self.buf.extend_from_slice(s);
+            self.pos = 0;
+        }
+        self.pos += 1;
+        Some(self.buf[self.pos - 1])
+    }
+}
+impl Source for OpusSrc {
+    fn current_span_len(&self) -> Option<usize> { None }
+    fn channels(&self) -> ChannelCount { NonZero::new(2).unwrap() }
+    fn sample_rate(&self) -> SampleRate { NonZero::new(common::SR).unwrap() }
+    fn total_duration(&self) -> Option<Duration> { None }
 }
 impl<S: Source> Source for Wrap<S> {
     fn current_span_len(&self) -> Option<usize> { self.inner.current_span_len() }
@@ -67,6 +91,7 @@ struct Rodio {
     ctl: Arc<Mutex<Ctl>>,
     sfx: Mixer, voice: Mixer, amb: Mixer, ui: Mixer,
     sfx_clips: Vec<Clip>, voice_clip: Clip, ui_clip: Clip,
+    xruns: Arc<AtomicU64>,
 }
 
 fn open(p: &Path) -> BufReader<File> { BufReader::new(File::open(p).expect("dosya açılamadı")) }
@@ -74,7 +99,10 @@ fn clip(p: &Path) -> Clip { Decoder::try_from(File::open(p).unwrap()).expect("ç
 
 impl Rodio {
     fn new(tap: Option<Tap>) -> Self {
-        let mut b = rodio::DeviceSinkBuilder::from_default_device().expect("ses aygıtı yok");
+        let xr = Arc::new(AtomicU64::new(0));
+        let xr2 = xr.clone();
+        let mut b = rodio::DeviceSinkBuilder::from_default_device().expect("ses aygıtı yok")
+            .with_error_callback(move |e| { if e.kind() == rodio::CpalErrorKind::Xrun { xr2.fetch_add(1, Ordering::Relaxed); } });
         if let Some(n) = common::buf_frames() { b = b.with_buffer_size(rodio::cpal::BufferSize::Fixed(n)); }
         let mut sink = b.open_stream().expect("akış açılamadı");
         eprintln!("  rodio aygıt tamponu: {:?}", sink.config().buffer_size());
@@ -82,10 +110,12 @@ impl Rodio {
         let two = NonZero::new(2).unwrap();
         let sr = NonZero::new(common::SR).unwrap();
         let (top, top_src) = mixer::mixer(two, sr);
-        sink.mixer().add(Wrap { inner: top_src, tap, probe: false, l: 0.0, odd: false });
+        sink.mixer().add(Wrap { inner: top_src, tap, probe: false, l: 0.0, odd: false, mute: common::muted() });
         let mut chan_players = Vec::new();
         let mut chan = |c: Ch| {
             let (m, src) = mixer::mixer(two, sr);
+            // Boş karıştırıcı Player'dan düşer (rodio belgesi): sonsuz sessiz kaynakla canlı tut.
+            m.add(rodio::source::Zero::new(two, sr));
             let (p, out) = Player::new();
             p.append(src);
             top.add(out);
@@ -111,7 +141,7 @@ impl Rodio {
             sfx_clips: (0..8).map(|i| clip(&common::sfx_path(i))).collect(),
             voice_clip: clip(&common::asset("voice.ogg")),
             ui_clip: clip(&common::asset("ui.ogg")),
-            _sink: sink, top, ctl, sfx, voice, amb, ui,
+            _sink: sink, top, ctl, sfx, voice, amb, ui, xruns: xr,
         }
     }
 }
@@ -119,7 +149,6 @@ impl Rodio {
 impl Audio for Rodio {
     fn name(&self) -> &'static str { "rodio" }
     fn play_bgm(&mut self, path: &Path, fade: Duration) {
-        let dec = Decoder::new_looped(open(path)).expect("akış açılamadı");
         let (p, out) = Player::new();
         let mut c = self.ctl.lock().unwrap();
         let now = Instant::now();
@@ -128,7 +157,12 @@ impl Audio for Rodio {
         let mut r = Ramp::fixed(if fade.is_zero() { 1.0 } else { 0.0 });
         r.go(1.0, fade);
         p.set_volume(r.value(now) * g);
-        p.append(Wrap { inner: dec, tap: None, probe: true, l: 0.0, odd: false });
+        if common::is_opus(path) {
+            let f = common::opus_file::OpusFile::open(path, true).expect("opus açılamadı");
+            p.append(wrap(OpusSrc { f, buf: Vec::new(), pos: 0 }, true));
+        } else {
+            p.append(wrap(Decoder::new_looped(open(path)).expect("akış açılamadı"), true));
+        }
         self.top.add(out);
         c.bgm.push((p, r));
     }
@@ -137,7 +171,7 @@ impl Audio for Rodio {
         if fade.is_zero() { for (p, _) in c.bgm.drain(..) { p.stop(); } }
         else { for (_, r) in c.bgm.iter_mut() { r.go(0.0, fade); } }
     }
-    fn play_sfx(&mut self, idx: usize) { self.sfx.add(self.sfx_clips[idx].clone()); }
+    fn play_sfx(&mut self, idx: usize) { self.sfx.add(wrap(self.sfx_clips[idx].clone(), true)); }
     fn play_voice(&mut self) { self.voice.add(self.voice_clip.clone()); }
     fn play_ui(&mut self) { self.ui.add(self.ui_clip.clone()); }
     fn play_ambience_loop(&mut self) {
@@ -148,6 +182,7 @@ impl Audio for Rodio {
         self.ctl.lock().unwrap().duck.go(if on { 0.3 } else { 1.0 }, Duration::from_millis(300));
     }
     fn shutdown(&mut self) { std::thread::sleep(Duration::from_millis(200)); }
+    fn xruns(&self) -> Option<u64> { Some(self.xruns.load(Ordering::Relaxed)) }
 }
 
 fn main() {

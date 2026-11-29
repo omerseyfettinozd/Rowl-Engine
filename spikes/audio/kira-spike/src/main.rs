@@ -42,6 +42,34 @@ impl Effect for TapFx {
     }
 }
 
+/// Ogg Opus → kira akış çözücüsü (kira'nın Symphonia'sı Opus çözemez).
+struct OpusDec(common::opus_file::OpusFile);
+impl kira::sound::streaming::Decoder for OpusDec {
+    type Error = std::io::Error;
+    fn sample_rate(&self) -> u32 { common::SR }
+    fn num_frames(&self) -> usize { self.0.total_frames() }
+    fn decode(&mut self) -> Result<Vec<Frame>, Self::Error> {
+        Ok(match self.0.next_stereo() {
+            Some(s) => s.chunks(2).map(|f| Frame { left: f[0], right: f[1] }).collect(),
+            None => Vec::new(),
+        })
+    }
+    fn seek(&mut self, _index: usize) -> Result<usize, Self::Error> {
+        self.0.rewind()?; // deneme: yalnız başa sarma (döngü için yeterli)
+        Ok(0)
+    }
+}
+
+enum Bgm {
+    Vorbis(StreamingSoundHandle<FromFileError>),
+    Opus(StreamingSoundHandle<std::io::Error>),
+}
+impl Bgm {
+    fn stop(&mut self, t: Tween) {
+        match self { Bgm::Vorbis(h) => h.stop(t), Bgm::Opus(h) => h.stop(t) }
+    }
+}
+
 struct Kira {
     _mgr: AudioManager<DefaultBackend>,
     master: TrackHandle,
@@ -51,7 +79,7 @@ struct Kira {
     amb: TrackHandle,
     ui: TrackHandle,
     duck: VolumeControlHandle,
-    cur_bgm: Option<StreamingSoundHandle<FromFileError>>,
+    cur_bgm: Option<Bgm>,
     sfx_data: Vec<StaticSoundData>,
     voice_data: StaticSoundData,
     ui_data: StaticSoundData,
@@ -61,6 +89,7 @@ impl Kira {
     fn new(tap: Option<Tap>) -> Self {
         let mut main = MainTrackBuilder::new();
         if let Some(t) = tap { main.add_built_effect(Box::new(TapFx(t))); }
+        if common::muted() { main = main.volume(Decibels::SILENCE); } // ana iz kazancı etkiden (kayıttan) sonra uygulanır
         let mut mgr = AudioManager::<DefaultBackend>::new(AudioManagerSettings {
             main_track_builder: main,
             backend_settings: kira::backend::cpal::CpalBackendSettings {
@@ -78,7 +107,7 @@ impl Kira {
         bgm_b.add_effect(ProbeB);
         let duck = bgm_b.add_effect(VolumeControlBuilder::new(Decibels::IDENTITY));
         let bgm = master.add_sub_track(bgm_b).unwrap();
-        let sfx = master.add_sub_track(TrackBuilder::new()).unwrap();
+        let sfx = master.add_sub_track(TrackBuilder::new().with_effect(ProbeB)).unwrap();
         let voice = master.add_sub_track(TrackBuilder::new()).unwrap();
         let amb = master.add_sub_track(TrackBuilder::new()).unwrap();
         let ui = master.add_sub_track(TrackBuilder::new()).unwrap();
@@ -102,9 +131,15 @@ impl Audio for Kira {
     fn name(&self) -> &'static str { "kira" }
     fn play_bgm(&mut self, path: &Path, fade: Duration) {
         if let Some(mut old) = self.cur_bgm.take() { old.stop(tw(fade)); }
-        let mut data = StreamingSoundData::from_file(path).expect("akış açılamadı").loop_region(..);
-        if !fade.is_zero() { data = data.fade_in_tween(tw(fade)); }
-        self.cur_bgm = Some(self.bgm.play(data).expect("çalınamadı"));
+        let fin = if fade.is_zero() { None } else { Some(tw(fade)) };
+        self.cur_bgm = Some(if common::is_opus(path) {
+            let f = common::opus_file::OpusFile::open(path, false).expect("opus açılamadı");
+            let data = StreamingSoundData::from_decoder(OpusDec(f)).loop_region(..).fade_in_tween(fin);
+            Bgm::Opus(self.bgm.play(data).expect("çalınamadı"))
+        } else {
+            let data = StreamingSoundData::from_file(path).expect("akış açılamadı").loop_region(..).fade_in_tween(fin);
+            Bgm::Vorbis(self.bgm.play(data).expect("çalınamadı"))
+        });
     }
     fn stop_bgm(&mut self, fade: Duration) {
         if let Some(mut old) = self.cur_bgm.take() { old.stop(tw(fade)); }

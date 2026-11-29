@@ -1,0 +1,17 @@
+== kira-spike [x86_64-unknown-linux-gnu] crates=52 own_unsafe=0 dep_unsafe_lines=6297 dep_C_lines=556903
+   en çok unsafe: alsa-sys:2490, glam:919, libc:800, alsa:761, bytemuck:323, cpal:196
+   C kodu: opusic-sys:556902, alsa-sys:1
+   lisans dışı: yok
+== rodio-spike [x86_64-unknown-linux-gnu] crates=53 own_unsafe=0 dep_unsafe_lines=5595 dep_C_lines=556903
+   en çok unsafe: alsa-sys:2490, libc:800, alsa:761, bytemuck:323, cpal:196, encoding_rs:180
+   C kodu: opusic-sys:556902, alsa-sys:1
+   lisans dışı: yok
+== cpal-spike [x86_64-unknown-linux-gnu] crates=33 own_unsafe=0 dep_unsafe_lines=4858 dep_C_lines=556903
+   en çok unsafe: alsa-sys:2490, libc:800, alsa:761, cpal:196, opusic-sys:104, syn:81
+   C kodu: opusic-sys:556902, alsa-sys:1
+   lisans dışı: yok
+== ma-spike [x86_64-unknown-linux-gnu] crates=28 own_unsafe=28 dep_unsafe_lines=607 dep_C_lines=777291
+   en çok unsafe: opusic-sys:104, syn:81, syn:71, sharded-slab:61, rtrb:58, once_cell:47
+   C kodu: opusic-sys:556902, maudio-sys:220389
+   lisans dışı: yok
+== common own_unsafe=0

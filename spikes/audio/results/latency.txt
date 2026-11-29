@@ -1,22 +1,14 @@
-== kira buf=default
-  ilk deneme: çağrı 5.24 ms, ilk örnek 10.56 ms
-RESULT kira latency_ms min=2.08 median=7.28 p90=11.31 max=11.51 (n=20)
-== kira buf=256
-  ilk deneme: çağrı 1.59 ms, ilk örnek 2.10 ms
-RESULT kira latency_ms min=1.83 median=4.39 p90=6.20 max=6.30 (n=20)
-== rodio buf=default
-  rodio aygıt tamponu: Fixed(2048)
-  ilk deneme: çağrı 1.03 ms, ilk örnek 41.13 ms
-RESULT rodio latency_ms min=15.24 median=28.87 p90=39.70 max=41.13 (n=20)
-== rodio buf=256
-  rodio aygıt tamponu: Fixed(256)
-  ilk deneme: çağrı 1.05 ms, ilk örnek 3.16 ms
-RESULT rodio latency_ms min=1.07 median=3.60 p90=5.92 max=6.05 (n=20)
-== cpal buf=default
-  cpal geri çağrı: 512 kare
-  ilk deneme: çağrı 1.36 ms, ilk örnek 9.54 ms
-RESULT cpal+own latency_ms min=1.88 median=7.20 p90=11.18 max=11.55 (n=20)
-== cpal buf=256
-  cpal geri çağrı: 256 kare
-  ilk deneme: çağrı 1.44 ms, ilk örnek 4.42 ms
-RESULT cpal+own latency_ms min=1.63 median=4.42 p90=5.83 max=6.97 (n=20)
+RESULT kira latency_bgm file=long_10min.ogg buf=None ms min=2.06 median=7.10 p90=11.55 max=11.57 (n=20)
+RESULT kira latency_bgm file=long_10min.opus buf=None ms min=0.55 median=6.06 p90=9.89 max=10.29 (n=20)
+RESULT kira latency_sfx file=assets buf=None ms min=0.74 median=6.09 p90=9.99 max=10.16 (n=20)
+RESULT kira latency_bgm file=long_10min.ogg buf=Some(256) ms min=1.80 median=4.37 p90=6.23 max=6.29 (n=20)
+RESULT kira latency_bgm file=long_10min.opus buf=Some(256) ms min=0.44 median=3.12 p90=4.89 max=4.96 (n=20)
+RESULT kira latency_sfx file=assets buf=Some(256) ms min=0.44 median=3.25 p90=4.85 max=4.99 (n=20)
+RESULT rodio latency_bgm file=long_10min.ogg buf=None ms min=1.54 median=27.47 p90=38.31 max=39.77 (n=20)
+RESULT rodio latency_bgm file=long_10min.opus buf=None ms min=15.08 median=27.41 p90=38.25 max=39.71 (n=20)
+RESULT rodio latency_ms: ölçülemedi
+RESULT rodio latency_bgm file=long_10min.ogg buf=Some(256) ms min=1.10 median=3.85 p90=6.18 max=6.20 (n=20)
+RESULT rodio latency_bgm file=long_10min.opus buf=Some(256) ms min=0.53 median=3.26 p90=5.04 max=5.14 (n=20)
+RESULT rodio latency_ms: ölçülemedi
+RESULT cpal+own latency_bgm file=long_10min.ogg buf=None ms min=2.02 median=7.06 p90=11.30 max=11.65 (n=20)
+RESULT cpal+own latency_bgm file=long_10min.opus buf=None ms min=0.65 median=5.92 p90=9.89 max=10.30 (n=20)
