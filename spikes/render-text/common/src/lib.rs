@@ -96,6 +96,8 @@ pub struct TextStats {
     pub raster_us: f64,
     pub lines: usize,
     pub glyphs: usize,
+    /// Durum bazlı dizgi süreleri + yedek yazı tipi/sağdan sola doğrulaması (JSON parçası).
+    pub cases_json: String,
 }
 
 pub struct Assets {
@@ -175,6 +177,54 @@ pub fn font_system(assets: &Assets) -> FontSystem {
     FontSystem::new_with_locale_and_db("tr-TR".into(), db)
 }
 
+/// K5: her yazı durumu ayrı ölçülür; yedek yazı tipi ve sağdan sola seviyesi doğrulanır.
+fn measure_cases(fs: &mut FontSystem) -> String {
+    let cases: [(&str, &str); 4] = [
+        ("tr", "Işığı söndür, çğıöşü! İĞÜŞÖÇ ığüşöç"),
+        ("ar_rtl", "مرحبا بالعالم، كيف حالك اليوم؟"),
+        ("emoji", "😀🎉🌙✨👍🏽👨‍👩‍👧"),
+        ("mixed", TEXT),
+    ];
+    let mut out = Vec::new();
+    for (name, text) in cases {
+        let mut v: Vec<f64> = (0..200)
+            .map(|_| {
+                let t = Instant::now();
+                std::hint::black_box(layout(fs, text));
+                t.elapsed().as_secs_f64() * 1e6
+            })
+            .collect();
+        let buf = layout(fs, text);
+        let mut fonts: Vec<String> = Vec::new();
+        let (mut rtl_glyphs, mut glyphs, mut notdef) = (0, 0, 0);
+        for run in buf.layout_runs() {
+            for g in run.glyphs {
+                glyphs += 1;
+                if g.level.is_rtl() {
+                    rtl_glyphs += 1;
+                }
+                if g.glyph_id == 0 {
+                    notdef += 1;
+                }
+                let fam = fs
+                    .db()
+                    .face(g.font_id)
+                    .map_or("?".to_string(), |f| f.families[0].0.clone());
+                if !fonts.contains(&fam) {
+                    fonts.push(fam);
+                }
+            }
+        }
+        out.push(format!(
+            "\"{name}\": {{\"median_us\": {:.1}, \"p99_us\": {:.1}, \"glyphs\": {glyphs}, \"rtl_glyphs\": {rtl_glyphs}, \"notdef\": {notdef}, \"fonts\": {:?}}}",
+            percentile(&mut v, 0.5),
+            percentile(&mut v, 0.99),
+            fonts
+        ));
+    }
+    format!("{{{}}}", out.join(", "))
+}
+
 fn percentile(v: &mut [f64], p: f64) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     v[((v.len() as f64 - 1.0) * p).round() as usize]
@@ -203,6 +253,13 @@ impl Scene {
             .collect();
         stats.layout_warm_median_us = percentile(&mut warm, 0.5);
         stats.layout_warm_p99_us = percentile(&mut warm, 0.99);
+        stats.cases_json = measure_cases(&mut fs);
+        tracing::info!(
+            target: "rowl.text",
+            cold_us = stats.layout_cold_us,
+            warm_median_us = stats.layout_warm_median_us,
+            "text.layout"
+        );
 
         // Glifleri atlasa bas (raf paketleme).
         let t = Instant::now();
@@ -405,7 +462,7 @@ impl Recorder {
              \"fps_mean\": {:.1},\n  \"frame_work_mean_ms\": {wm:.4},\n  \"frame_work_p99_ms\": {wp99:.4},\n  \
              \"startup_in_process_ms\": {startup_ms:.2},\n  \"startup_from_exec_ms\": {},\n  \
              \"font_load_us\": {:.1},\n  \"layout_cold_us\": {:.1},\n  \"layout_warm_median_us\": {:.1},\n  \
-             \"layout_warm_p99_us\": {:.1},\n  \"glyph_raster_us\": {:.1},\n  \"lines\": {},\n  \"glyphs\": {}{extra}\n}}\n",
+             \"layout_warm_p99_us\": {:.1},\n  \"glyph_raster_us\": {:.1},\n  \"lines\": {},\n  \"glyphs\": {},\n  \"text_cases\": {}{extra}\n}}\n",
             surface.0,
             surface.1,
             fr.len(),
@@ -417,7 +474,8 @@ impl Recorder {
             text.layout_warm_p99_us,
             text.raster_us,
             text.lines,
-            text.glyphs
+            text.glyphs,
+            text.cases_json
         )
     }
 }
@@ -427,4 +485,11 @@ pub fn since_exec_ms() -> Option<f64> {
     let t0: u128 = std::env::var("RT_T0_NS").ok()?.parse().ok()?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
     Some((now.saturating_sub(t0)) as f64 / 1e6)
+}
+
+/// Telemetri kancası (K11): olaylar `tracing` ile yayılır; `RT_TRACE=1` ise stderr'e JSON satırı.
+pub fn init_tracing() {
+    if std::env::var("RT_TRACE").is_ok_and(|v| v == "1") {
+        let _ = tracing_subscriber::fmt().json().with_writer(std::io::stderr).try_init();
+    }
 }

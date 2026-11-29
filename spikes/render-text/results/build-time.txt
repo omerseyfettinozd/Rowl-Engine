@@ -1,0 +1,2 @@
+wgpu-app clean release build: 68.9 s
+sdl-app clean release build: 22.1 s

@@ -7,14 +7,14 @@ cargo build --release -q
 R=results; S=screenshots; mkdir -p "$R" "$S"
 for b in wgpu sdl; do
   bin=./target/release/rt-$b
-  # 1) Sınırsız (Immediate) — gerçek kare maliyeti; 5 koşu × 10 sn.
-  for i in 1 2 3 4 5; do
+  # 1) Sınırsız (Immediate) — gerçek kare maliyeti; 3 koşu × 10 sn.
+  for i in 1 2 3; do
     RT_SECONDS=10 RT_OUT="$R/$b-unthrottled-$i.json" RT_T0_NS=$(date +%s%N) "$bin"
   done
   # 2) Dikey eşitlemeli (ekran 300 Hz) — gerçek oynatma koşulu.
   RT_VSYNC=1 RT_SECONDS=10 RT_OUT="$R/$b-vsync.json" RT_T0_NS=$(date +%s%N) "$bin"
   # 3) Soğuk sayılmayan ama ayrı açılış koşuları (1 sn).
-  for i in 1 2 3 4 5; do
+  for i in 1 2 3; do
     RT_SECONDS=1 RT_OUT="$R/$b-startup-$i.json" RT_T0_NS=$(date +%s%N) "$bin"
   done
   # 4) Ekran görüntüleri: zaman sabitlenir, pencere grim ile yakalanır.
@@ -26,4 +26,7 @@ for b in wgpu sdl; do
     wait $pid
   done
 done
+# Depoya JPEG olarak girer (PNG ~1,8 MB/adet).
+python3 -c "from PIL import Image;import glob
+for f in glob.glob(\"$S/*.png\"): Image.open(f).convert(\"RGB\").save(f[:-4]+\".jpg\",quality=88)"
 ls -la target/release/rt-wgpu target/release/rt-sdl

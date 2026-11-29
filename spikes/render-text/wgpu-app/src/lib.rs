@@ -56,6 +56,7 @@ impl App {
         .unwrap();
         let info = adapter.get_info();
         let adapter_name = format!("{} ({:?})", info.name, info.backend);
+        tracing::info!(target: "rowl.render", adapter = %adapter_name, "gpu.adapter");
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: None,
             required_limits: wgpu::Limits::downlevel_webgl2_defaults()
@@ -233,6 +234,7 @@ impl App {
             self.t_first = Some(now);
             self.startup_ms = (now - self.t_main).as_secs_f64() * 1e3;
             self.startup_exec_ms = common::since_exec_ms();
+            tracing::info!(target: "rowl.render", startup_ms = self.startup_ms, "frame.first");
         } else {
             self.rec.work_ms.push((now - t_work).as_secs_f64() * 1e3);
             self.rec.frames_ms.push((now - self.last_present.unwrap()).as_secs_f64() * 1e3);
@@ -247,8 +249,9 @@ impl App {
                 self.startup_ms,
                 self.startup_exec_ms,
                 &scene.text_stats,
-                &format!(",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2}", self.scene_ms, self.gpu_ms),
+                &format!(",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\"", self.scene_ms, self.gpu_ms, g.config.present_mode),
             );
+            tracing::info!(target: "rowl.render", frames = self.rec.frames_ms.len(), "run.end");
             emit(&rep);
             el.exit();
             return;
@@ -312,6 +315,7 @@ impl ApplicationHandler for App {
 
 pub fn run(ev: EventLoop<()>) {
     let t_main = Instant::now();
+    common::init_tracing();
     let seconds = std::env::var("RT_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(10.0);
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     let mut app = App {

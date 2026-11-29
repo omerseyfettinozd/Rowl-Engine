@@ -17,6 +17,7 @@ const MAX_VERTS: usize = 64 * 1024;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t_main = Instant::now();
+    common::init_tracing();
     let seconds: f64 = std::env::var("RT_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(10.0);
     let vsync = std::env::var("RT_VSYNC").is_ok_and(|v| v == "1");
 
@@ -139,6 +140,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_size((MAX_VERTS * size_of::<Vertex>()) as u32)
         .with_usage(TransferBufferUsage::UPLOAD)
         .build()?;
+    tracing::info!(target: "rowl.render", adapter = %dev_name, driver = %driver, "gpu.adapter");
     let gpu_ms = t.elapsed().as_secs_f64() * 1e3;
 
     let mut events = sdl.event_pump()?;
@@ -200,6 +202,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 t_first = Some(now);
                 startup_ms = (now - t_main).as_secs_f64() * 1e3;
                 startup_exec_ms = common::since_exec_ms();
+                tracing::info!(target: "rowl.render", startup_ms, "frame.first");
             }
             Some(_) => {
                 rec.work_ms.push((now - t_work).as_secs_f64() * 1e3);
@@ -212,6 +215,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    tracing::info!(target: "rowl.render", frames = rec.frames_ms.len(), "run.end");
     let (w, h) = window.size_in_pixels();
     let rep = rec.report(
         "sdl3-gpu",

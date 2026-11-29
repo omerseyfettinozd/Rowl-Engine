@@ -1,13 +1,15 @@
 [package]
 name = "sdl-app"
+version = "0.1.0"
+edition = "2024"
+publish = false
 
 [[bin]]
 name = "rt-sdl"
 path = "src/main.rs"
-version = "0.1.0"
-edition = "2024"
 
 [dependencies]
 bytemuck = "1.25.2"
 common = { version = "0.1.0", path = "../common" }
 sdl3 = "0.23"
+tracing = "0.1.44"
