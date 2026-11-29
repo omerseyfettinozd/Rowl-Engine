@@ -71,7 +71,7 @@ Arapça + `؟` seviye 1, `»` seviye 0 (sağda) — Unicode Bidi kuralına uygun
 | İkili (strip) | 11,6 MB | 3,4 MB + `libSDL3.so` 4,8 MB (sistemden) |
 | Temiz `--release` derleme (32 iş parçacığı) | 68.9 sn | 22.1 sn |
 | Bağımlılık sayısı (Linux) | 158 | 69 |
-| `unsafe` satırı — bizim kod | 1 (`#[unsafe(no_mangle)]`, Android girişi) | 2 blok (sürücü/cihaz adı için ham SDL çağrısı) |
+| `unsafe` satırı — bizim kod | 4 (Android girişi `no_mangle` + `__system_property_get` ayar okuma) | 2 blok (sürücü/cihaz adı için ham SDL çağrısı) |
 | `unsafe` satırı — bağımlılıklar | 36 082 (ash 8 797, linux-raw-sys, glow, wgpu-hal…) | 6 025 + SDL'in C kodu (sayılmadı, tümü güvensiz) |
 | Lisans dışı bağımlılık | yok | yok |
 
@@ -92,11 +92,63 @@ Göz kontrolü: iki arka uç piksel düzeyinde aynı sahneyi veriyor; metin doğ
 | macOS aarch64 | `cargo check` geçti | `cargo check` geçti |
 | iOS aarch64 | `cargo check` geçti | `cargo check` geçti |
 | Web `wasm32-unknown-unknown` | `cargo check` geçti (WebGPU + WebGL2 arka uçları var; `Instant` yerine `web-time` gerekir) | **derlenmiyor** (`sdl3-sys` libc türleri yok; SDL web'de yalnız Emscripten) |
-| Android aarch64 | APK derlendi (`scripts/android.sh`, NativeActivity, Java yok; 19,9 MB, 10 MB'ı emoji yazı tipi) | denenmedi (SDL Java katmanı + Android için SDL derlemesi gerekir) |
+| Android aarch64 | Honor'da ölçüldü (aşağıda); APK `scripts/android.sh`, NativeActivity, Java yok; 19,9 MB | denenmedi (SDL Java katmanı + Android için SDL derlemesi gerekir) |
 
-## Android — ölçülmedi
-Ölçüm anında `adb devices` boştu: ne Honor ne Redmi bağlıydı. APK hazır; telefon bağlanınca
-`scripts/android.sh run` her bağlı cihazda kurar, açar ve şunları yazar:
-`results/android-<model>.txt` (kare süresi, açılış, dizgi — `RT_REPORT` günlüğü),
-`results/android-<model>-amstart.txt` (`am start -W` açılış), `results/android-<model>-meminfo.txt`
-(bellek), `screenshots/android-<model>.png`.
+## Android — Honor (üst-orta)
+Cihaz: Honor DNY-NX9, Snapdragon 7 Gen 3 (Adreno 720, Vulkan), 12 GB RAM, Android 16; ekran
+2736×1264 @ 120 Hz. Bu cihaz K26 alt sınırından **güçlüdür**; sonuçlar bilgi verir, alt sınır kanıtı
+sayılmaz. **Xiaomi Redmi (alt uç) ölçülmedi** — bugün bağlanamadı.
+
+Komut: `scripts/android.sh build && scripts/android_measure.sh <seri> honor`. Süre ve vsync
+`adb shell setprop debug.rt.seconds|debug.rt.vsync` ile verilir. Sahne 1920×1080 sanal uzaydan
+yerel çözünürlüğe (2736×1264) gerilerek çizilir. Kare sayacı uygulamanın kendisi; NativeActivity
+Vulkan ile çizdiği için `dumpsys gfxinfo` HWUI karelerini görmez.
+Ham veri: `results/android-honor/`.
+
+| Ölçüm | Değer |
+|---|---|
+| Kare, vsync 120 Hz (ort / p99) | 8,33 / 10,98 ms (120 FPS); askı testi koşusunda p99 12,03 ms |
+| Kare, sınırsız (3 koşu, ort / p99) | 2,33–2,41 / 5,58–5,79 ms (~425 FPS) |
+| Açılış: `am start -W` TotalTime (5 koşu) | 264–455 ms (ilki soğuk 455) |
+| Açılış: süreç → ilk sunulan kare (5 koşu) | medyan 609 ms; en kötü 1063 ms (ilk, soğuk) |
+| — sahne kurulumu (ölçüm yükü ~100 ms dahil) | 196–666 ms |
+| — pencere + GPU kurulumu | 144–260 ms |
+| Bellek, `dumpsys meminfo` TOTAL PSS | vsync 144 MB; sınırsız 156–157 MB |
+| — PSS kırılımı (vsync) | Graphics 75 MB, Native Heap 41 MB, Code 21 MB, Java 2 MB |
+| APK | 19,9 MB (10 MB emoji yazı tipi + görseller gömülü) |
+| Askı / devam | 2 kez (ana ekran → geri; ekran kapat → aç); her seferinde yüzey ve GPU yeniden kuruldu, çizim döndü (devamdan sonra 1744 kare). Ekran görüntüleri `screenshots/android-honor-after-*.jpg` |
+
+| Metin (cosmic-text, sıcak medyan / p99) | Honor | Masaüstü |
+|---|---|---|
+| Türkçe | 18 / 20–59 µs | 16 / 21 µs |
+| Arapça (sağdan sola) | 51 / 154–483 µs | 35 / 43 µs |
+| Emoji | 27 / 49–182 µs | 22 / 27 µs |
+| Karışık paragraf | 172–179 µs / 1,8–2,9 ms | 106 / 141 µs |
+| Soğuk ilk dizgi | 0,76–5,8 ms | 0,51 ms |
+
+p99'daki sıçramalar büyük/küçük çekirdek geçişlerinden (200 tekrarlık kısa döngü); ortanca kararlı.
+Glifler, RTL seviyeleri ve yedek yazı tipi masaüstüyle aynı; notdef 0. Ekran görüntüsü:
+`screenshots/android-honor.jpg`.
+
+## K26 bütçe karşılaştırması (`docs/design/butceler.md`)
+| Bütçe | Sınıf | Eşik | wgpu ölçümü | Sonuç |
+|---|---|---|---|---|
+| Kare p99 | Masaüstü | ≤ 8 ms | 1,11 ms (geliştirme makinesi, referans değil) | geçti* |
+| Kare p99 | Honor | ≤ 16,6 ms | 10,98 ms (vsync 120 Hz) | geçti |
+| Açılış → ilk kare | Masaüstü | ≤ 1,0 sn | 0,38 sn | geçti* |
+| Açılış → ilk kare | Honor | ≤ 2,0 sn | medyan 0,61, en kötü 1,06 sn | geçti |
+| Bellek çekirdek | Masaüstü | ≤ 150 MB | RSS 168 MB (NVIDIA sürücüsü dahil) | **aştı** (RSS ≠ PSS; tekrar ölçülmeli) |
+| Bellek çekirdek | Honor | ≤ 120 MB | PSS 144–157 MB | **aştı** |
+| APK (içerik hariç) | Android | ≤ 25 MB | 19,9 MB (içerik dahil) | geçti |
+| Masaüstü çalışma zamanı | Masaüstü | ≤ 40 MB | 11,6 MB | geçti |
+| Temiz derleme | Geliştirme | ≤ 3 dk | 69 sn | geçti |
+| Durağan ekranda çizim yok | Hepsi | — | deneme her kare çiziyor | uygulanmadı (ürün işi) |
+| Web wasm (gzip) | Web | ≤ 8 MB | ölçülmedi | — |
+| Redmi (alt uç) | — | — | ölçülmedi | — |
+
+\* Geliştirme makinesi referans masaüstü değildir; referans (tümleşik GPU) ölçümü ayrıca gerekir.
+
+Bellek aşımının nedenleri (deneme kodundan): dokuların CPU kopyaları GPU'ya yüklendikten sonra
+bırakılmıyor (16 MB RGBA atlas + görseller), atlas 2048² RGBA (maske glifleri için R8 yeterli),
+takas zinciri yerel 2736×1264 çözünürlükte üçlü tampon (~41 MB), 10 MB emoji yazı tipi bellekte.
+Bunlar ürün kodunda düzeltilebilir; çizim katmanının kendisinden gelen bir sınır görülmedi.

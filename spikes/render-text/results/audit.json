@@ -2,7 +2,7 @@
   "wgpu-app": {
     "crates": 158,
     "unsafe_lines_deps": 36082,
-    "unsafe_lines_own": 1,
+    "unsafe_lines_own": 4,
     "top_unsafe": [
       "ash 0.38.0+1.3.281: 8797",
       "linux-raw-sys 0.12.1: 6932",

@@ -35,6 +35,9 @@ struct App {
     unthrottled: bool,
     scene_ms: f64,
     gpu_ms: f64,
+    resumes: u32,
+    skip_next: bool,
+    frames_after_resume: u64,
 }
 
 const MAX_VERTS: u64 = 64 * 1024;
@@ -68,7 +71,7 @@ impl App {
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
         let format = caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(caps.formats[0]);
-        let vsync = std::env::var("RT_VSYNC").is_ok_and(|v| v == "1");
+        let vsync = cfg_var("RT_VSYNC").is_some_and(|v| v == "1");
         log::info!("present modes: {:?}", caps.present_modes);
         eprintln!("present modes: {:?}", caps.present_modes);
         let immediate = caps.present_modes.contains(&wgpu::PresentMode::Immediate);
@@ -235,9 +238,16 @@ impl App {
             self.startup_ms = (now - self.t_main).as_secs_f64() * 1e3;
             self.startup_exec_ms = common::since_exec_ms();
             tracing::info!(target: "rowl.render", startup_ms = self.startup_ms, "frame.first");
+        } else if self.skip_next {
+            // Askıdan dönüşteki ilk kare: aradaki boşluk kare süresi değildir.
+            self.skip_next = false;
+            log::info!("RT_EVENT first frame after resume #{}", self.resumes);
         } else {
             self.rec.work_ms.push((now - t_work).as_secs_f64() * 1e3);
             self.rec.frames_ms.push((now - self.last_present.unwrap()).as_secs_f64() * 1e3);
+            if self.resumes > 0 {
+                self.frames_after_resume += 1;
+            }
         }
         self.last_present = Some(now);
 
@@ -249,7 +259,7 @@ impl App {
                 self.startup_ms,
                 self.startup_exec_ms,
                 &scene.text_stats,
-                &format!(",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\"", self.scene_ms, self.gpu_ms, g.config.present_mode),
+                &format!(",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\",\n  \"resumes\": {},\n  \"frames_after_resume\": {}", self.scene_ms, self.gpu_ms, g.config.present_mode, self.resumes, self.frames_after_resume),
             );
             tracing::info!(target: "rowl.render", frames = self.rec.frames_ms.len(), "run.end");
             emit(&rep);
@@ -260,6 +270,26 @@ impl App {
             g.window.request_redraw();
         }
     }
+}
+
+/// Ayar: önce ortam değişkeni; Android'de `adb shell setprop debug.rt.<ad> <değer>`.
+fn cfg_var(name: &str) -> Option<String> {
+    if let Ok(v) = std::env::var(name) {
+        return Some(v);
+    }
+    #[cfg(target_os = "android")]
+    {
+        unsafe extern "C" {
+            fn __system_property_get(name: *const std::ffi::c_char, value: *mut std::ffi::c_char) -> i32;
+        }
+        let key = std::ffi::CString::new(format!("debug.rt.{}", name.trim_start_matches("RT_").to_lowercase())).ok()?;
+        let mut buf = [0 as std::ffi::c_char; 92];
+        let n = unsafe { __system_property_get(key.as_ptr(), buf.as_mut_ptr()) };
+        if n > 0 {
+            return Some(unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }.to_string_lossy().into_owned());
+        }
+    }
+    None
 }
 
 fn emit(rep: &str) {
@@ -278,6 +308,12 @@ impl ApplicationHandler for App {
             self.scene_ms = t.elapsed().as_secs_f64() * 1e3;
         }
         if self.gpu.is_none() {
+            if self.t_first.is_some() {
+                self.resumes += 1;
+                self.skip_next = true;
+                log::info!("RT_EVENT resumed #{}", self.resumes);
+                tracing::info!(target: "rowl.render", n = self.resumes, "app.resumed");
+            }
             let t = Instant::now();
             self.init_gpu(el);
             self.gpu_ms = t.elapsed().as_secs_f64() * 1e3;
@@ -294,6 +330,8 @@ impl ApplicationHandler for App {
     }
 
     fn suspended(&mut self, _el: &ActiveEventLoop) {
+        log::info!("RT_EVENT suspended");
+        tracing::info!(target: "rowl.render", "app.suspended");
         self.gpu = None;
     }
 
@@ -316,7 +354,7 @@ impl ApplicationHandler for App {
 pub fn run(ev: EventLoop<()>) {
     let t_main = Instant::now();
     common::init_tracing();
-    let seconds = std::env::var("RT_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(10.0);
+    let seconds = cfg_var("RT_SECONDS").and_then(|s| s.parse().ok()).unwrap_or(10.0);
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     let mut app = App {
         t_main,
@@ -332,7 +370,10 @@ pub fn run(ev: EventLoop<()>) {
         instance,
         scene_ms: 0.0,
         gpu_ms: 0.0,
-        unthrottled: !std::env::var("RT_VSYNC").is_ok_and(|v| v == "1"),
+        resumes: 0,
+        skip_next: false,
+        frames_after_resume: 0,
+        unthrottled: !cfg_var("RT_VSYNC").is_some_and(|v| v == "1"),
     };
     ev.run_app(&mut app).unwrap();
 }

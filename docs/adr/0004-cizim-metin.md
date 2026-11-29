@@ -27,7 +27,7 @@ solma; kutuda Türkçe + Arapça (sağdan sola) + emoji içeren paragraf, daktil
 kaydırma. Sahne ve metin kodu ortak (`common/`); iki arka uç aynı köşe dizisini çizer.
 `tracing` ile `text.layout`, `gpu.adapter`, `frame.first`, `run.end` olayları yayılır (K11 kancası).
 
-Eşikler: K26 bütçe sayıları henüz yazılmadı; aşağıda ham ölçüm var, eşik karşılaştırması K26'dan sonra yapılır.
+Eşikler: K26 bütçeleri (`docs/design/butceler.md`). Karşılaştırma aşağıda ve `MEASURE.md`'de.
 
 ## Ölçümler (Linux, RTX 5070 Laptop, Vulkan, gerçek pencere, `--release`)
 | Ölçüm | wgpu + winit | SDL3 GPU |
@@ -40,8 +40,9 @@ Eşikler: K26 bütçe sayıları henüz yazılmadı; aşağıda ham ölçüm var
 | Bellek, en yüksek RSS (masaüstü) | 168 MB | 170 MB |
 | İkili boyutu (strip) | 11,6 MB | 3,4 MB + libSDL3.so 4,8 MB |
 | Temiz `--release` derleme | 68.9 sn | 22.1 sn |
-| `unsafe` satırı: bizim kod / bağımlılıklar | 1 / 36 082 | 2 / 6 025 + SDL'in C kodu (tümü güvensiz) |
-| Android (aarch64) | APK derlendi (19,9 MB); **ölçülmedi** — telefon bağlı değildi | Denenmedi (SDL Java katmanı + Android için SDL derlemesi gerekir) |
+| `unsafe` satırı: bizim kod / bağımlılıklar | 4 / 36 082 | 2 / 6 025 + SDL'in C kodu (tümü güvensiz) |
+| Android — Honor (üst-orta), vsync 120 Hz | kare 8,33 / p99 10,98 ms; açılış medyan 0,61 sn; PSS 144 MB; askı/devam çalışıyor | Denenmedi (SDL Java katmanı + Android için SDL derlemesi gerekir) |
+| Android — Redmi (alt uç) | **ölçülmedi** (bağlanamadı) | — |
 | Windows / macOS / iOS / web | exe derlendi / check / check / check | check / check / check / **derlenmiyor** |
 
 | Metin (cosmic-text, sıcak medyan) | Süre | Yazı tipleri | Not |
@@ -55,12 +56,27 @@ Eşikler: K26 bütçe sayıları henüz yazılmadı; aşağıda ham ölçüm var
 Göz kontrolü: `spikes/render-text/screenshots/` — Türkçe harfler, Arapça bitişik ve doğru yönde,
 tırnaklar doğru tarafta, emoji renkli; daktilo Arapçayı sağdan sola açıyor; solma doğru.
 
+## K26 bütçe karşılaştırması (wgpu)
+| Bütçe | Eşik | Ölçüm | Sonuç |
+|---|---|---|---|
+| Kare p99, Honor | ≤ 16,6 ms | 10,98 ms | geçti |
+| Açılış, Honor | ≤ 2,0 sn | 0,61 sn (en kötü 1,06) | geçti |
+| Bellek çekirdek, Honor | ≤ 120 MB | PSS 144–157 MB | **aştı** |
+| Kare p99 / açılış, masaüstü | ≤ 8 ms / ≤ 1,0 sn | 1,11 ms / 0,38 sn (geliştirme makinesi) | geçti (referans makinede ölçülmeli) |
+| Bellek, masaüstü | ≤ 150 MB | RSS 168 MB (sürücü dahil) | **aştı** |
+| APK / masaüstü ikili | ≤ 25 / ≤ 40 MB | 19,9 / 11,6 MB | geçti |
+| Temiz derleme | ≤ 3 dk | 69 sn | geçti |
+
+Bellek aşımı deneme kodundan: doku CPU kopyaları bırakılmıyor, atlas 16 MB RGBA, takas zinciri yerel
+2736×1264'te, emoji yazı tipi 10 MB. Ürün kodunda düzeltilebilir; seçimi değiştiren bir sınır değil.
+Alt uç (Redmi) ve referans masaüstü ölçülmedi.
+
 ## Puan tablosu — K4 (çizim)
 | Ölçüt (ağırlık) | wgpu + winit | SDL3 GPU |
 |---|---|---|
 | Hız (×3) | 5 → 15 | 4 → 12 (kare eşit, GPU kurulumu 120 ms yavaş) |
 | Mod / genişletme (×3) | 5 → 15 (WGSL çalışma anında derlenir ve doğrulanır; mod gölgelendiricisi tek dilde) | 3 → 9 (her arka uç için önceden derlenmiş SPIR-V/MSL/DXIL; mod için ek araç gerekir) |
-| Bellek güvenliği (×2) | 4 → 8 (güvenli API, doğrulama katmanı; bizim kodda 1 satır) | 3 → 6 (sarmalayıcı eksik: ham çağrı gerekti, eşleme RAII değil; altında C) |
+| Bellek güvenliği (×2) | 4 → 8 (güvenli API, doğrulama katmanı; bizim kodda yalnız Android girişi) | 3 → 6 (sarmalayıcı eksik: ham çağrı gerekti, eşleme RAII değil; altında C) |
 | Olgunluk ve bakım (×2) | 5 → 10 (çok etkin; Firefox, Bevy) | 3 → 6 (SDL olgun, Rust GPU sarmalayıcısı 0.x ve genç) |
 | Kullanım kolaylığı (×1) | 4 (sürümler arası API kırılıyor) | 3 (gölgelendirici derleme adımı, ham çağrılar) |
 | Derleme süresi ve ikili boyutu (×1) | 3 | 4 |
@@ -88,10 +104,10 @@ devamı, swash, unicode-bidi, fontdb) kurulu. Elle yolda bidi, satır kaydırma,
 ## Sonuçlar
 - İyi: Tek Rust yığını; LGPL yok; web oyuncusu wgpu'nun WebGPU/WebGL2 yoluyla açık; metin ve çizim kodu platformdan bağımsız.
 - Kötü: wgpu yılda birkaç büyük sürüm çıkarıyor ve her birinde API kırıyor; sürüm sabitlenmeli; ikili daha büyük (11,6 MB). Renkli emoji yazı tipi 10 MB — mobil paket bütçesinde (K26) ayrıca düşünülmeli.
-- Risk: Android ve iOS'ta gerçek cihaz ölçümü yok. Redmi (alt uç) Vulkan'ı zayıfsa wgpu GL (GLES 3) yoluna düşer; bu yol ölçülmeli.
+- Risk: Android'de yalnız üst-orta Honor ölçüldü; Redmi (alt uç) ve iOS'ta ölçüm yok. Redmi'nin Vulkan'ı zayıfsa wgpu GL (GLES 3) yoluna düşer; bu yol ölçülmeli. Bellek bütçesi (120 MB) için doku/atlas yönetimi baştan tasarlanmalı.
 - Web'de `std::time::Instant` çalışmaz; ürün kodunda `web-time` gibi bir katman gerekir.
 
 ## Yeniden bakma koşulu
-- Android (Honor, Redmi) ölçümü 60 FPS'i ya da K26 bütçesini tutmazsa.
+- Redmi ölçümü 30 FPS'i ya da K26 alt uç bütçesini tutmazsa; bellek düzeltmelerinden sonra Honor PSS'i 120 MB'ın altına inmezse.
 - wgpu'nun GLES yolu Redmi'de çalışmazsa.
 - cosmic-text bakımı durursa ya da K35 (ruby, dikey yazı) gereksinimini karşılamazsa.
