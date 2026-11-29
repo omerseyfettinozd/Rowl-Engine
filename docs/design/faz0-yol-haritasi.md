@@ -111,7 +111,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler. iOS ayrı süreç izin vermez; bunu da hesaba kat | K3, K25 | ana | S1 |
 | K24 | Sahne görünümünü editöre gömme | wgpu dokusunu Avalonia'ya paylaşma · kare kopyalama · ayrı pencere | ⬜ **En büyük teknik risk**; telefonda da çalışmalı. Erken denenmeli (`spikes/embed-view/`) | K4, K12, K23 | ana | S1 |
 | K25 | iOS kısıtları | iOS JIT'e izin vermez: Luau JIT kapalı, WASM için yorumlayıcı (wasmtime Pulley · wasmi). App Store / Play kuralları (indirilen kod, mod) | ⬜ K7 ve K8'i etkiler | K7, K8, K23 | ana | S1 |
-| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | 🟡 **Hedef seçildi (Chaple):** 3–4 yıllık orta seviye Android (ör. 4 GB RAM, Vulkan 1.1, Android 10+). **Test cihazları (karar 23):** Honor (orta) ve Xiaomi Redmi (eski, alt uç; model ve RAM adb ile doğrulanacak). **Kalan:** bütçe sayıları (`PERFORMANCE_BUDGETS.md`'den başlanır); her denemenin eşiği buradan türetilir | — | ana + Chaple | S1 |
+| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | 🟡 **Hedef seçildi (Chaple):** 3–4 yıllık orta seviye Android (ör. 4 GB RAM, Vulkan 1.1, Android 10+). **Test cihazları (karar 23):** Honor (orta) ve Xiaomi Redmi (eski, alt uç; model ve RAM adb ile doğrulanacak). **Karar 23b:** oyun Redmi'de de **çalışmak zorunda** (eşik); editör Redmi'de ölçülür ve mümkünse çalıştırılır, eşik orta seviyeye göre. **Kalan:** bütçe sayıları (`PERFORMANCE_BUDGETS.md`'den başlanır); her denemenin eşiği buradan türetilir | — | ana + Chaple | S1 |
 | K27 | Kullanıcı ve deneyim tasarımı | Kimin için (yeni başlayan yazar, sanatçı, modcu)? Rakip analizi (Ren'Py, Naninovel, TyranoBuilder, Godot). Editör tasarım dili, ilk açılış deneyimi, şablonlar | 🟡 **Hedef kullanıcı seçildi (Chaple):** önce kod bilmeyen yazar; sanatçı ve modcu ileri seçeneklerle. **Kalan:** rakip analizi, ilk açılış deneyimi, şablonlar | K22 | ana + Chaple | S2 |
 | K28 | Editör eklentileri ve canlı yenileme | Editörün C# eklentilerle genişlemesi; dosya değişince oyunun canlı yenilenmesi (oynarken düzenleme) | ⬜ Yaratıcılık katmanı | K10, K33 | — | S3 |
 | K29 | Sürüm kontrolü ve iş birliği | Editörde git ile çalışma; çakışma çözümü (sahne başına dosya bunu kolaylaştırır) | ⬜ | K1 | — | S3 |
@@ -317,6 +317,10 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 21 | Silinmiş sahne | Onaylandı: yazarın yönlendirmesi → geçilen son sahne → bölüm başı; etkiler iki kez çalışmaz |
 | 22 | Koşulu tutmayan seçenek | Onaylandı: varsayılan gizli, yazar isterse kilitli + ipucu; hepsi kapalıysa yedek |
 | 23 | Test cihazları | Honor + Chaple'ın eski Xiaomi Redmi telefonu (alt uç) |
+| 23b | Eski Redmi'de ne beklenir | Oyun çalışmak zorunda (eşik). Editör ölçülür, mümkünse çalışır; her adımda en iyi optimizasyon hedeflenir |
+| 24 | Hedef kullanıcı | Önce kod bilmeyen yazar; modcu İleri kip, Luau, JSON Schema ve K33 (S2) ile beslenir |
+
+**Tur tamamlandı (2026-11-29):** Mevcut 24 kararın hepsi gözden geçirildi. Açık kalanlar ölçüme bağlandı: K41 editör dili, ADR 0001 dosya biçimi, K6 ses.
 
 ## 12. İş modeli ve Rowl'un lisansı (K21, karar 5)
 **Gelir (Chaple, Aseprite örneği):**
