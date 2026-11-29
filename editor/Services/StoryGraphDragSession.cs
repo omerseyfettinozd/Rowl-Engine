@@ -47,7 +47,7 @@ namespace RowlEngine.Editor.Services
             _sourceNode = sourceNode;
             _optionId = optionId;
             _removedConn = removedConn;
-            return new Point(sourceNode.X + 265, sourceNode.Y + sourceNode.GetOutputPortY(optionId));
+            return new Point(sourceNode.X + NodeViewModel.OutputPortX, sourceNode.Y + sourceNode.GetOutputPortY(optionId));
         }
 
         /// <summary>

@@ -455,10 +455,16 @@ public sealed class InspectorSceneViewModelTests
             Assert.False(insp.IsObjectScoped);
             Assert.Same(bg, insp.Background);
             Assert.Same(hero, insp.Character);
-            Assert.True(insp.ShowVisualSection);
+            // Sahne görünümü: bileşen kartları yok, nesne listesi var.
+            Assert.True(insp.IsSceneView);
+            Assert.False(insp.ShowVisualSection);
+            Assert.Equal(new[] { "Arka plan", "Kahraman", "Rakip" }.Length, insp.SceneObjects.Count);
+            Assert.Equal("Rakip", insp.SceneObjects[2].Name);
 
-            // İkinci karakter seçilince Denetçi onu gösterir (eskiden hep ilk karakter).
-            hvm.SelectObject(rivalObj);
+            // Nesne listesinden tıklamak hiyerarşide seçer; ikinci karakter seçilince Denetçi
+            // onu gösterir (eskiden hep ilk karakter).
+            insp.SceneObjects[2].SelectCommand.Execute(null);
+            Assert.Same(rivalObj, hvm.SelectedObject);
             Assert.True(insp.IsObjectScoped);
             Assert.Equal("Rakip", insp.ScopeObjectName);
             Assert.Same(rival, insp.Character);

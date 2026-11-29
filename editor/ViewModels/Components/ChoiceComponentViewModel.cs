@@ -17,7 +17,12 @@ namespace RowlEngine.Editor.ViewModels.Components
     {
         [ObservableProperty] private string _optionId = Guid.NewGuid().ToString("N")[..12];
         [ObservableProperty] private string _text = "New choice";
-        [ObservableProperty] private ulong _targetNodeId;
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsRouted))]
+        private ulong _targetNodeId;
+
+        /// <summary>Düğüm kartında dolu (bağlı) / içi boş (bağlanmamış) boncuk.</summary>
+        public bool IsRouted => TargetNodeId != 0;
         [ObservableProperty] private string _condition = "true";
         [ObservableProperty] private bool _isEnabled = true;
 

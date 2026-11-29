@@ -1293,6 +1293,84 @@
     "Inspector.Scene.ObjectNoSections": {
       "text": "Bu nesnede henüz bileşen yok. Aşağıdaki Gelişmiş ayarlardan bileşen ekleyebilirsin."
     },
+    "Inspector.Scope.Label": {
+      "text": "Kapsam"
+    },
+    "Inspector.Scope.Scene": {
+      "text": "Sahne"
+    },
+    "Inspector.Scope.NoObject": {
+      "text": "Nesne seçilmedi"
+    },
+    "Inspector.Scene.Active": {
+      "text": "Etkin"
+    },
+    "Inspector.Scene.AddObject": {
+      "text": "Nesne ekle"
+    },
+    "Inspector.Scene.AddBackground": {
+      "text": "Arka plan"
+    },
+    "Inspector.Scene.AddCharacter": {
+      "text": "Karakter"
+    },
+    "Inspector.Scene.AddDialogue": {
+      "text": "Diyalog"
+    },
+    "Inspector.Scene.AddAudio": {
+      "text": "Ses"
+    },
+    "Inspector.Scene.AddChoiceObject": {
+      "text": "Seçim"
+    },
+    "Inspector.Scene.AddTransition": {
+      "text": "Geçiş"
+    },
+    "Inspector.Scene.AddCamera": {
+      "text": "Kamera"
+    },
+    "Inspector.Scene.ObjectsLabel": {
+      "text": "SAHNEDEKİ NESNELER"
+    },
+    "Inspector.Scene.NoObjects": {
+      "text": "Bu sahnede henüz nesne yok."
+    },
+    "Inspector.Scene.SettingsLabel": {
+      "text": "SAHNE AYARLARI"
+    },
+    "Inspector.Scene.SettingMusic": {
+      "text": "Müzik"
+    },
+    "Inspector.Scene.SettingTransition": {
+      "text": "Geçiş"
+    },
+    "Inspector.Scene.SettingCamera": {
+      "text": "Kamera"
+    },
+    "Inspector.Scene.SettingNone": {
+      "text": "Yok"
+    },
+    "Inspector.Scene.ObjectCount": {
+      "text": "{0} nesne"
+    },
+    "Inspector.Scene.ChoiceCount": {
+      "text": "{0} seçim"
+    },
+    "Inspector.Scene.EmptyObject": {
+      "text": "Boş nesne"
+    },
+    "Inspector.Scene.ComponentCount": {
+      "text": "{0} bileşen"
+    },
+    "Inspector.Card.Menu": {
+      "text": "Bileşen menüsü"
+    },
+    "Inspector.Card.Remove": {
+      "text": "Bileşeni kaldır"
+    },
+    "Inspector.Card.Enabled": {
+      "text": "Bileşen etkin"
+    },
     "Inspector.Scene.NoCamera": {
       "text": "Henüz kamera yok."
     },

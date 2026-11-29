@@ -43,9 +43,9 @@ namespace RowlEngine.Editor.ViewModels
         {
             if (SourceNode == null || TargetNode == null) return;
             // Choice edges begin at the exact option port, not a generic node output.
-            StartPoint = new Point(SourceNode.X + 265, SourceNode.Y + SourceNode.GetOutputPortY(OptionId));
-            // Left input pin center: Target Card X + 10, Y + 60
-            EndPoint = new Point(TargetNode.X + 10, TargetNode.Y + 60);
+            // Boncuklar kart kenarının üstünde durur (kart X+10..X+250).
+            StartPoint = new Point(SourceNode.X + NodeViewModel.OutputPortX, SourceNode.Y + SourceNode.GetOutputPortY(OptionId));
+            EndPoint = new Point(TargetNode.X + NodeViewModel.InputPortX, TargetNode.Y + 60);
         }
     }
 }

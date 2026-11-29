@@ -1293,6 +1293,84 @@
     "Inspector.Scene.ObjectNoSections": {
       "text": "This object has no components yet. Add one from Advanced settings below."
     },
+    "Inspector.Scope.Label": {
+      "text": "Scope"
+    },
+    "Inspector.Scope.Scene": {
+      "text": "Scene"
+    },
+    "Inspector.Scope.NoObject": {
+      "text": "No object selected"
+    },
+    "Inspector.Scene.Active": {
+      "text": "Active"
+    },
+    "Inspector.Scene.AddObject": {
+      "text": "Add object"
+    },
+    "Inspector.Scene.AddBackground": {
+      "text": "Background"
+    },
+    "Inspector.Scene.AddCharacter": {
+      "text": "Character"
+    },
+    "Inspector.Scene.AddDialogue": {
+      "text": "Dialogue"
+    },
+    "Inspector.Scene.AddAudio": {
+      "text": "Audio"
+    },
+    "Inspector.Scene.AddChoiceObject": {
+      "text": "Choice"
+    },
+    "Inspector.Scene.AddTransition": {
+      "text": "Transition"
+    },
+    "Inspector.Scene.AddCamera": {
+      "text": "Camera"
+    },
+    "Inspector.Scene.ObjectsLabel": {
+      "text": "OBJECTS IN SCENE"
+    },
+    "Inspector.Scene.NoObjects": {
+      "text": "This scene has no objects yet."
+    },
+    "Inspector.Scene.SettingsLabel": {
+      "text": "SCENE SETTINGS"
+    },
+    "Inspector.Scene.SettingMusic": {
+      "text": "Music"
+    },
+    "Inspector.Scene.SettingTransition": {
+      "text": "Transition"
+    },
+    "Inspector.Scene.SettingCamera": {
+      "text": "Camera"
+    },
+    "Inspector.Scene.SettingNone": {
+      "text": "None"
+    },
+    "Inspector.Scene.ObjectCount": {
+      "text": "{0} objects"
+    },
+    "Inspector.Scene.ChoiceCount": {
+      "text": "{0} choices"
+    },
+    "Inspector.Scene.EmptyObject": {
+      "text": "Empty object"
+    },
+    "Inspector.Scene.ComponentCount": {
+      "text": "{0} components"
+    },
+    "Inspector.Card.Menu": {
+      "text": "Component menu"
+    },
+    "Inspector.Card.Remove": {
+      "text": "Remove component"
+    },
+    "Inspector.Card.Enabled": {
+      "text": "Component enabled"
+    },
     "Inspector.Scene.NoCamera": {
       "text": "No camera yet."
     },

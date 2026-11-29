@@ -71,6 +71,27 @@ public static class RowlEyeFixtureFactory
                 foreach (var n in vm.Nodes) { n.IsSelected = true; vm.SelectedNodes.Add(n); }
                 break;
         }
+        // Düğüm kartı seçim satırları elle denetimi (ROWL_EYE_CHOICES=1): ilk düğüme 3 seçim; ilki ikinci
+        // düğüme bağlı (dolu boncuk), diğerleri bağlantısız (içi boş). İkinci düğüme fazladan gelen bağlantı
+        // giriş rozetini gösterir. Golden koşusu dokunmaz.
+        if (Environment.GetEnvironmentVariable("ROWL_EYE_CHOICES") == "1" && vm.Nodes.Count > 1)
+        {
+            var src = vm.Nodes[0];
+            var dst = vm.Nodes[1];
+            var choice = src.CreateObject("Seçim").AddComponent<RowlEngine.Editor.ViewModels.Components.ChoiceComponentViewModel>();
+            choice.Options.Clear();
+            var routed = new RowlEngine.Editor.ViewModels.Components.ChoiceOptionViewModel { Text = "Kuleye çık, lambaya bak", TargetNodeId = dst.Id };
+            choice.Options.Add(routed);
+            choice.Options.Add(new RowlEngine.Editor.ViewModels.Components.ChoiceOptionViewModel { Text = "Limana in, haber al" });
+            choice.Options.Add(new RowlEngine.Editor.ViewModels.Components.ChoiceOptionViewModel { Text = "Feneri söndür ve bekle" });
+            vm.Connections.Add(new ConnectionViewModel(src, dst, routed.OptionId));
+        }
+        // Denetçi nesne görünümü elle denetimi (ROWL_EYE_SELECT_OBJECT=<sıra>): seçili düğümün o nesnesi seçilir.
+        if (int.TryParse(Environment.GetEnvironmentVariable("ROWL_EYE_SELECT_OBJECT"), out int objIndex)
+            && vm.SelectedNode is { } selNode && objIndex >= 0 && objIndex < selNode.Objects.Count)
+        {
+            vm.HierarchyViewModel.SelectObject(selNode.Objects[objIndex]);
+        }
         // Faz 9 F1: Sorunlar paneli örnek satırları (ROWL_EYE_ISSUES=1): düğümlü hata, varlıklı uyarı, hedefsiz uyarı.
         if (Environment.GetEnvironmentVariable("ROWL_EYE_ISSUES") == "1")
         {

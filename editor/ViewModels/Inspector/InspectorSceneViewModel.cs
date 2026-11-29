@@ -378,6 +378,11 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(ShowChoiceSection)); OnPropertyChanged(nameof(ShowAudioSection));
         OnPropertyChanged(nameof(ShowTransitionSection)); OnPropertyChanged(nameof(ShowAddTransition));
         OnPropertyChanged(nameof(ShowAddCamera)); OnPropertyChanged(nameof(ShowNoSectionsHint));
+        OnPropertyChanged(nameof(IsSceneView)); OnPropertyChanged(nameof(SceneSummary));
+        OnPropertyChanged(nameof(SceneObjects)); OnPropertyChanged(nameof(HasSceneObjects));
+        OnPropertyChanged(nameof(SceneSettings)); OnPropertyChanged(nameof(HasSceneSettings));
+        OnPropertyChanged(nameof(ScopeObjectTitle)); OnPropertyChanged(nameof(ScopeObjectSummary));
+        OnPropertyChanged(nameof(ScopeObjectActive)); OnPropertyChanged(nameof(SpeakerComponent));
     }
 
     // ── Durum ──
@@ -406,19 +411,143 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
     public string ScopeObjectName => ScopeObject?.Name ?? string.Empty;
 
     // Nesne seçiliyken yalnız o nesnenin sahip olduğu bölümler görünür; "ekle" satırları gizlenir.
-    public bool ShowSpeakerSection => !IsObjectScoped || HasDialogue || HasCharacter;
+    // Unity gibi: bileşen kartları yalnız nesne seçiliyken görünür; sahne görünümünde nesne
+    // listesi, seçimler ve sahne ayarları özeti vardır.
+    public bool ShowSpeakerSection => IsObjectScoped && (HasDialogue || HasCharacter);
     public bool ShowSpeakerBlock => HasDialogue || (IsObjectScoped && HasCharacter);
     public bool ShowAddDialogue => !HasDialogue && !IsObjectScoped;
     public bool ShowAddCharacter => !HasCharacter && !IsObjectScoped;
-    public bool ShowLineSection => !IsObjectScoped || HasDialogue;
-    public bool ShowVisualSection => !IsObjectScoped || HasBackground;
+    public bool ShowLineSection => IsObjectScoped && HasDialogue;
+    public bool ShowVisualSection => IsObjectScoped && HasBackground;
     public bool ShowChoiceSection => !IsObjectScoped || HasChoice;
-    public bool ShowAudioSection => !IsObjectScoped || HasAudio;
-    public bool ShowTransitionSection => !IsObjectScoped || HasTransition || HasCamera;
+    public bool ShowAudioSection => IsObjectScoped && HasAudio;
+    public bool ShowTransitionSection => IsObjectScoped && (HasTransition || HasCamera);
     public bool ShowAddTransition => !HasTransition && !IsObjectScoped;
     public bool ShowAddCamera => !HasCamera && !IsObjectScoped;
     public bool ShowNoSectionsHint => IsObjectScoped &&
         !(HasDialogue || HasCharacter || HasBackground || HasChoice || HasAudio || HasTransition || HasCamera);
+
+    public bool IsSceneView => !IsObjectScoped;
+
+    // ── Sahne görünümü ──
+
+    /// <summary>"Ana Bölüm · 3 nesne · 2 seçim".</summary>
+    public string SceneSummary
+    {
+        get
+        {
+            var node = Node;
+            if (node is null) return string.Empty;
+            var parts = new List<string> { ChapterLabel };
+            parts.Add(string.Format(EditorStrings.T("Inspector.Scene.ObjectCount", "{0} nesne", "{0} objects"), node.Objects.Count));
+            int choices = node.ChoiceOptions.Count;
+            if (choices > 0)
+                parts.Add(string.Format(EditorStrings.T("Inspector.Scene.ChoiceCount", "{0} seçim", "{0} choices"), choices));
+            return string.Join(" · ", parts);
+        }
+    }
+
+    /// <summary>Sahnedeki nesneler: tıklanınca hiyerarşide seçilir (Denetçi o nesneye geçer).</summary>
+    public IReadOnlyList<SceneObjectRow> SceneObjects =>
+        Node is null
+            ? Array.Empty<SceneObjectRow>()
+            : Node.Objects.Select(o => new SceneObjectRow(o, SelectObject)).ToList();
+
+    public bool HasSceneObjects => Node is not null && Node.Objects.Count > 0;
+
+    /// <summary>Sahne ayarları özeti (müzik, geçiş, kamera); satıra tıklamak o nesneyi seçer.</summary>
+    public IReadOnlyList<SceneSettingRow> SceneSettings
+    {
+        get
+        {
+            var rows = new List<SceneSettingRow>();
+            if (_audio is not null)
+                rows.Add(new SceneSettingRow(EditorStrings.T("Inspector.Scene.SettingMusic", "Müzik", "Music"),
+                    HasMusic ? MusicLabel : EditorStrings.T("Inspector.Scene.SettingNone", "Yok", "None"),
+                    OwnerOf(_audio), SelectObject));
+            if (_transition is not null)
+            {
+                string kind = TransitionChoices.FirstOrDefault(c => c.Kind == TransitionKind)?.Label ?? TransitionKind;
+                string len = EditorStrings.T("Inspector.Scene.Duration" + Length);
+                rows.Add(new SceneSettingRow(EditorStrings.T("Inspector.Scene.SettingTransition", "Geçiş", "Transition"),
+                    kind + " · " + len, OwnerOf(_transition), SelectObject));
+            }
+            if (_camera is not null)
+                rows.Add(new SceneSettingRow(EditorStrings.T("Inspector.Scene.SettingCamera", "Kamera", "Camera"),
+                    EditorStrings.T("Inspector.Scene.Camera" + CameraMove) + " · " + EditorStrings.T("Inspector.Scene.Shake" + CameraShake),
+                    OwnerOf(_camera), SelectObject));
+            return rows;
+        }
+    }
+
+    public bool HasSceneSettings => _audio is not null || _transition is not null || _camera is not null;
+
+    private FrameObjectViewModel? OwnerOf(NodeComponentViewModel component) =>
+        _currentNode?.Objects.FirstOrDefault(o => o.Components.Contains(component));
+
+    private void SelectObject(FrameObjectViewModel? obj)
+    {
+        if (obj is null || _hierarchy is null) return;
+        _hierarchy.SelectObject(obj);
+    }
+
+    // ── Nesne görünümü başlığı ──
+
+    /// <summary>Seçili nesnenin adı (iki yönlü).</summary>
+    public string ScopeObjectTitle
+    {
+        get => ScopeObject?.Name ?? string.Empty;
+        set { var o = ScopeObject; if (o is not null && !string.IsNullOrWhiteSpace(value)) o.Name = value; }
+    }
+
+    /// <summary>"Karakter · 1 bileşen".</summary>
+    public string ScopeObjectSummary
+    {
+        get
+        {
+            var o = ScopeObject;
+            if (o is null) return string.Empty;
+            string kind = o.Components.FirstOrDefault()?.DisplayName
+                ?? EditorStrings.T("Inspector.Scene.EmptyObject", "Boş nesne", "Empty object");
+            return kind + " · " + string.Format(
+                EditorStrings.T("Inspector.Scene.ComponentCount", "{0} bileşen", "{0} components"), o.Components.Count);
+        }
+    }
+
+    /// <summary>Nesne etkin mi (iki yönlü).</summary>
+    public bool ScopeObjectActive
+    {
+        get => ScopeObject?.IsActive ?? false;
+        set { var o = ScopeObject; if (o is not null) o.IsActive = value; }
+    }
+
+    /// <summary>Konuşan kartının bileşeni: diyalog, yoksa karakter (kart başlığındaki etkin kutusu).</summary>
+    public NodeComponentViewModel? SpeakerComponent => (NodeComponentViewModel?)_dialogue ?? _character;
+
+    /// <summary>Kart menüsü: bu türdeki bileşeni seçili nesneden kaldırır.</summary>
+    [RelayCommand]
+    private void RemoveComponent(string? kind)
+    {
+        NodeComponentViewModel? target = kind?.ToLowerInvariant() switch
+        {
+            "speaker" => SpeakerComponent,
+            "dialogue" => _dialogue,
+            "character" => _character,
+            "background" => _background,
+            "choice" => _choice,
+            "audio" => _audio,
+            "transition" => _transition,
+            "camera" => _camera,
+            _ => null,
+        };
+        var owner = target is null ? null : OwnerOf(target);
+        if (target is null || owner is null) return;
+        owner.RemoveComponent(target);
+        _main.ScheduleSave();
+        FindSections();
+        RebuildChoiceRows();
+        RefreshAll();
+    }
 
     /// <summary>Nesne seçimini bırakıp sahnenin tamamını gösterir.</summary>
     [RelayCommand]
@@ -1229,4 +1358,48 @@ public sealed record ChapterSummary(string Title, int Count);
 public sealed record TransitionChoice(string Kind, string Key)
 {
     public string Label => EditorStrings.T(Key);
+}
+
+/// <summary>Sahne görünümünde bir nesne satırı.</summary>
+public sealed class SceneObjectRow
+{
+    private readonly Action<FrameObjectViewModel?> _select;
+
+    public SceneObjectRow(FrameObjectViewModel obj, Action<FrameObjectViewModel?> select)
+    {
+        Object = obj;
+        _select = select;
+        SelectCommand = new RelayCommand(() => _select(Object));
+    }
+
+    public FrameObjectViewModel Object { get; }
+    public string Name => Object.Name;
+
+    /// <summary>"Arka plan · fener_gece" gibi kısa özet: bileşen adları.</summary>
+    public string Summary => Object.Components.Count == 0
+        ? EditorStrings.T("Inspector.Scene.EmptyObject", "Boş nesne", "Empty object")
+        : string.Join(" · ", Object.Components.Select(c => c.DisplayName));
+
+    public Bitmap? Thumbnail =>
+        Object.Components.OfType<BackgroundComponentViewModel>().FirstOrDefault()?.TextureBitmap
+        ?? Object.Components.OfType<CharacterComponentViewModel>().FirstOrDefault()?.SpriteBitmap;
+
+    public bool HasThumbnail => Thumbnail is not null;
+    public bool IsInactive => !Object.IsActive;
+    public IRelayCommand SelectCommand { get; }
+}
+
+/// <summary>Sahne ayarları özet satırı (müzik, geçiş, kamera).</summary>
+public sealed class SceneSettingRow
+{
+    public SceneSettingRow(string label, string value, FrameObjectViewModel? owner, Action<FrameObjectViewModel?> select)
+    {
+        Label = label;
+        Value = value;
+        SelectCommand = new RelayCommand(() => select(owner));
+    }
+
+    public string Label { get; }
+    public string Value { get; }
+    public IRelayCommand SelectCommand { get; }
 }
