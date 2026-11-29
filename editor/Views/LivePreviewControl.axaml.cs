@@ -658,7 +658,7 @@ namespace RowlEngine.Editor.Views
                 snappedX = VirtualCanvasWidth - width;
                 snappedHorizontally = true;
                 guideLineX = VirtualCanvasWidth;
-                snapInfo += "Sağ Kenar (1920) ";
+                snapInfo += RowlEngine.Editor.Services.Strings.EditorStrings.T("Snap.RightEdge");
             }
             // 4. Safe Margin Left (60)
             else if (Math.Abs(rawX - 60.0) < SnapThreshold)
@@ -666,7 +666,7 @@ namespace RowlEngine.Editor.Views
                 snappedX = 60.0;
                 snappedHorizontally = true;
                 guideLineX = 60.0;
-                snapInfo += "Kenar Payı (60) ";
+                snapInfo += RowlEngine.Editor.Services.Strings.EditorStrings.T("Snap.MarginLeft");
             }
             // 5. Safe Margin Right (1920 - width - 60)
             else if (Math.Abs(rawX - (VirtualCanvasWidth - width - 60.0)) < SnapThreshold)
@@ -674,7 +674,7 @@ namespace RowlEngine.Editor.Views
                 snappedX = VirtualCanvasWidth - width - 60.0;
                 snappedHorizontally = true;
                 guideLineX = VirtualCanvasWidth - 60.0;
-                snapInfo += "Kenar Payı (1860) ";
+                snapInfo += RowlEngine.Editor.Services.Strings.EditorStrings.T("Snap.MarginRight");
             }
 
             // Y AXIS SNAPPING
@@ -684,7 +684,7 @@ namespace RowlEngine.Editor.Views
                 snappedY = 0.0;
                 snappedVertically = true;
                 guideLineY = 0.0;
-                snapInfo += "Üst Kenar (0) ";
+                snapInfo += RowlEngine.Editor.Services.Strings.EditorStrings.T("Snap.TopEdge");
             }
             // 2. Canvas Vertical Center ((1080 - height) / 2)
             else if (Math.Abs(rawY - ((VirtualCanvasHeight - height) / 2.0)) < SnapThreshold)
@@ -708,7 +708,7 @@ namespace RowlEngine.Editor.Views
                 snappedY = VirtualCanvasHeight - height - 30.0;
                 snappedVertically = true;
                 guideLineY = VirtualCanvasHeight - 30.0;
-                snapInfo += "Zemin Çizgisi ";
+                snapInfo += RowlEngine.Editor.Services.Strings.EditorStrings.T("Snap.GroundLine");
             }
 
             UpdateSnapVisuals(snappedHorizontally, guideLineX, snappedVertically, guideLineY, snapInfo.Trim(), snappedX, snappedY);

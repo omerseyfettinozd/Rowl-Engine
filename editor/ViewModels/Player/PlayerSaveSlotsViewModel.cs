@@ -32,7 +32,7 @@ public sealed class PlayerSaveSlotEntry
     public int Index { get; }
     public string Label => $"Slot {Index + 1}";
     public bool Occupied => Metadata is not null;
-    public string State => Occupied ? "Dolu" : "Boş";
+    public string State => Occupied ? RowlEngine.Editor.Services.Strings.EditorStrings.T("Slot.State.Occupied") : RowlEngine.Editor.Services.Strings.EditorStrings.T("Slot.State.Empty");
     public string SavedAt => Metadata?.SavedAt ?? string.Empty;
     public string Chapter => Metadata?.ChapterTitle ?? string.Empty;
     public string Summary => Metadata?.Summary ?? string.Empty;

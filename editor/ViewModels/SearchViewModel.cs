@@ -147,8 +147,8 @@ namespace RowlEngine.Editor.ViewModels
             StatusText = result.TotalCount == 0 && (filter.IsEmpty && string.IsNullOrWhiteSpace(_query))
                 ? string.Empty
                 : result.TotalCount == 0
-                    ? "Sonuç bulunamadı"
-                    : $"{result.TotalCount} sonuç · {result.ElapsedMs:F1} ms";
+                    ? RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.NoResults")
+                    : string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Search.ResultCount"), result.TotalCount, result.ElapsedMs);
         }
 
         /// <summary>Resets query, filters, selection, highlight and dimming.</summary>

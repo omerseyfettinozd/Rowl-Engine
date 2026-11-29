@@ -242,7 +242,7 @@ namespace RowlEngine.Editor.ViewModels
             AllComponents.OfType<ChoiceComponentViewModel>().SelectMany(choice => choice.Options).ToList();
 
         public bool HasChoices => ChoiceOptions.Count > 0;
-        public string ComponentSummary => $"{Components.Count} BİLEŞEN";
+        public string ComponentSummary => string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Node.ComponentSummary"), Components.Count);
         // ── Kart geometrisi (NodeControl.axaml ile aynı sabitler) ──
         /// <summary>Üst bölüm (tip satırı, başlık, diyalog) yüksekliği.</summary>
         public const double CardHeaderHeight = 104;

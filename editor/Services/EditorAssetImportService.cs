@@ -104,7 +104,7 @@ public static class EditorAssetImportService
             string fileName = Path.GetFileName(fullPath);
             if (MediaFormatCatalog.RequiresExplicitRejection(fileName))
             {
-                log?.Invoke($"Import rejected: {MediaFormatCatalog.RejectionMessage(fileName)}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Rejected"), MediaFormatCatalog.RejectionMessage(fileName)));
                 progress?.Report(new ImportProgress(i + 1, total, fileName));
                 continue;
             }
@@ -131,7 +131,7 @@ public static class EditorAssetImportService
                 }
                 if (conversion.Outcome == MediaConverterService.ConversionOutcome.Failed)
                 {
-                    log?.Invoke($"Import conversion failed: {conversion.Message}");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.ConversionFailed"), conversion.Message));
                     failures?.Add(new ImportFailure(fileName, conversion.Message));
                     progress?.Report(new ImportProgress(i + 1, total, fileName));
                     continue;
@@ -155,7 +155,7 @@ public static class EditorAssetImportService
             // Kaynak = hedef ise dokunma (eski davranış).
             if (string.Equals(Path.GetFullPath(fullPath), Path.GetFullPath(destPath), StringComparison.OrdinalIgnoreCase))
             {
-                log?.Invoke($"Imported Asset: {fileName} -> Assets/{relativeLog}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Imported"), fileName, relativeLog));
                 imported.Add(relativeLog);
                 progress?.Report(new ImportProgress(i + 1, total, fileName));
                 continue;
@@ -164,7 +164,7 @@ public static class EditorAssetImportService
             if (!File.Exists(destPath))
             {
                 CopyFileAtomic(fullPath, destPath, cancellationToken);
-                log?.Invoke($"Imported Asset: {fileName} -> Assets/{relativeLog}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Imported"), fileName, relativeLog));
                 imported.Add(relativeLog);
                 progress?.Report(new ImportProgress(i + 1, total, fileName));
                 continue;
@@ -172,7 +172,7 @@ public static class EditorAssetImportService
 
             if (FilesHaveSameContent(fullPath, destPath))
             {
-                log?.Invoke($"Import skipped (identical): {fileName} -> Assets/{relativeLog}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.SkippedIdentical"), fileName, relativeLog));
                 imported.Add(relativeLog);
                 progress?.Report(new ImportProgress(i + 1, total, fileName));
                 continue;
@@ -200,7 +200,7 @@ public static class EditorAssetImportService
             {
                 case ImportConflictChoice.Overwrite:
                     CopyFileAtomic(fullPath, destPath, cancellationToken);
-                    log?.Invoke($"Imported Asset: {fileName} -> Assets/{relativeLog}");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Imported"), fileName, relativeLog));
                     imported.Add(relativeLog);
                     break;
                 case ImportConflictChoice.KeepBoth:
@@ -208,11 +208,11 @@ public static class EditorAssetImportService
                     string newDest = Path.Combine(targetDir, newName);
                     CopyFileAtomic(fullPath, newDest, cancellationToken);
                     string newRelative = string.IsNullOrEmpty(subDir) ? newName : $"{subDir}/{newName}";
-                    log?.Invoke($"Imported Asset: {fileName} -> Assets/{newRelative}");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Imported"), fileName, newRelative));
                     imported.Add(newRelative);
                     break;
                 default:
-                    log?.Invoke($"Import skipped (kept existing): {fileName} -> Assets/{relativeLog}");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.SkippedKept"), fileName, relativeLog));
                     break;
             }
             progress?.Report(new ImportProgress(i + 1, total, fileName));
@@ -327,7 +327,7 @@ public static class EditorAssetImportService
         if (!File.Exists(fullPath)) return string.Empty;
         if (MediaFormatCatalog.RequiresExplicitRejection(fullPath))
         {
-            log?.Invoke($"Import rejected: {MediaFormatCatalog.RejectionMessage(Path.GetFileName(fullPath))}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Rejected"), MediaFormatCatalog.RejectionMessage(Path.GetFileName(fullPath))));
             return string.Empty;
         }
         if (MediaConverterService.TryGetConversionTarget(
@@ -339,10 +339,10 @@ public static class EditorAssetImportService
                 .GetAwaiter().GetResult();
             if (conversion.Outcome == MediaConverterService.ConversionOutcome.Failed)
             {
-                log?.Invoke($"Import conversion failed: {conversion.Message}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.ConversionFailed"), conversion.Message));
                 return string.Empty;
             }
-            log?.Invoke($"Auto-imported image (converted) '{outputName}' into Assets/{outDir}/");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.AutoImageConverted"), outputName, outDir));
             return outputName;
         }
 
@@ -354,23 +354,23 @@ public static class EditorAssetImportService
 
         if (string.Equals(Path.GetFullPath(fullPath), Path.GetFullPath(destPath), StringComparison.OrdinalIgnoreCase))
         {
-            log?.Invoke($"Auto-imported image '{fileName}' into Assets/images/");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.AutoImage"), fileName));
             return fileName;
         }
         if (!File.Exists(destPath))
         {
             CopyFileAtomic(fullPath, destPath, CancellationToken.None);
-            log?.Invoke($"Auto-imported image '{fileName}' into Assets/images/");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.AutoImage"), fileName));
             return fileName;
         }
         if (FilesHaveSameContent(fullPath, destPath))
         {
-            log?.Invoke($"Import skipped (identical): {fileName} -> Assets/images/{fileName}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.SkippedIdenticalImage"), fileName, fileName));
             return fileName;
         }
         string newName = UniqueName(imagesDir, fileName);
         CopyFileAtomic(fullPath, Path.Combine(imagesDir, newName), CancellationToken.None);
-        log?.Invoke($"Imported Asset: {fileName} -> Assets/images/{newName}");
+        log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.ImportedImage"), fileName, newName));
         return newName;
     }
 
@@ -386,7 +386,7 @@ public static class EditorAssetImportService
         if (!File.Exists(fullPath)) return string.Empty;
         if (MediaFormatCatalog.RequiresExplicitRejection(fullPath))
         {
-            log?.Invoke($"Import rejected: {MediaFormatCatalog.RejectionMessage(Path.GetFileName(fullPath))}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Rejected"), MediaFormatCatalog.RejectionMessage(Path.GetFileName(fullPath))));
             return string.Empty;
         }
         if (MediaConverterService.TryGetConversionTarget(
@@ -398,10 +398,10 @@ public static class EditorAssetImportService
                 .GetAwaiter().GetResult();
             if (conversion.Outcome == MediaConverterService.ConversionOutcome.Failed)
             {
-                log?.Invoke($"Import conversion failed: {conversion.Message}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.ConversionFailed"), conversion.Message));
                 return string.Empty;
             }
-            log?.Invoke($"Auto-imported audio (converted) '{outputName}' into Assets/{outDir}/");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.AutoAudioConverted"), outputName, outDir));
             return outputName;
         }
 
@@ -413,23 +413,23 @@ public static class EditorAssetImportService
 
         if (string.Equals(Path.GetFullPath(fullPath), Path.GetFullPath(destPath), StringComparison.OrdinalIgnoreCase))
         {
-            log?.Invoke($"Auto-imported audio '{fileName}' into Assets/audio/");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.AutoAudio"), fileName));
             return fileName;
         }
         if (!File.Exists(destPath))
         {
             CopyFileAtomic(fullPath, destPath, CancellationToken.None);
-            log?.Invoke($"Auto-imported audio '{fileName}' into Assets/audio/");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.AutoAudio"), fileName));
             return fileName;
         }
         if (FilesHaveSameContent(fullPath, destPath))
         {
-            log?.Invoke($"Import skipped (identical): {fileName} -> Assets/audio/{fileName}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.SkippedIdenticalAudio"), fileName, fileName));
             return fileName;
         }
         string newName = UniqueName(audioDir, fileName);
         CopyFileAtomic(fullPath, Path.Combine(audioDir, newName), CancellationToken.None);
-        log?.Invoke($"Imported Asset: {fileName} -> Assets/audio/{newName}");
+        log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.ImportedAudio"), fileName, newName));
         return newName;
     }
 }

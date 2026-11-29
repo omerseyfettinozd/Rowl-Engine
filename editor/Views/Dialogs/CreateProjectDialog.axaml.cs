@@ -57,12 +57,12 @@ namespace RowlEngine.Editor.Views.Dialogs
 
                     if (string.IsNullOrWhiteSpace(name))
                     {
-                        if (errorText != null) { errorText.Text = "Proje adı boş olamaz."; errorText.IsVisible = true; }
+                        if (errorText != null) { errorText.Text = RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.EmptyName"); errorText.IsVisible = true; }
                         return;
                     }
                     if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
                     {
-                        if (errorText != null) { errorText.Text = "Geçersiz hedef klasör."; errorText.IsVisible = true; }
+                        if (errorText != null) { errorText.Text = RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.BadTargetFolder"); errorText.IsVisible = true; }
                         return;
                     }
 

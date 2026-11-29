@@ -153,7 +153,7 @@ namespace RowlEngine.Editor.ViewModels
 
             SelectedObject = newObj;
             IsCreateObjectMenuOpen = false;
-            MainViewModel.AppendLog($"Created {newObj.Name} in Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.Created"), newObj.Name, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -204,7 +204,7 @@ namespace RowlEngine.Editor.ViewModels
                 SelectedObject = null;
             }
 
-            MainViewModel.AppendLog($"Deleted object '{name}' from Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.Deleted"), name, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -217,7 +217,7 @@ namespace RowlEngine.Editor.ViewModels
             var copy = CurrentNode.DuplicateObject(target);
             SelectedObject = copy;
 
-            MainViewModel.AppendLog($"Duplicated object '{target.Name}' in Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.Duplicated"), target.Name, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -257,7 +257,7 @@ namespace RowlEngine.Editor.ViewModels
             }
             SelectedObjects.Clear();
             SelectedObject = null;
-            MainViewModel.AppendLog($"Batch deleted {count} object(s) from Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.BatchDeleted"), count, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -277,7 +277,7 @@ namespace RowlEngine.Editor.ViewModels
             SelectedObjects.Clear();
             foreach (var copy in copies) SelectedObjects.Add(copy);
             SelectedObject = copies.LastOrDefault();
-            MainViewModel.AppendLog($"Batch duplicated {copies.Count} object(s) in Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.BatchDuplicated"), copies.Count, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -292,7 +292,7 @@ namespace RowlEngine.Editor.ViewModels
             {
                 UndoRedoService.Instance.RecordAction(new ObjectToggleAction(targets));
             }
-            MainViewModel.AppendLog($"Batch toggled visibility of {count} object(s)");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.BatchToggled"), count));
             MainViewModel.ScheduleSave();
         }
 

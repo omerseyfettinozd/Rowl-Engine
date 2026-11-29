@@ -39,7 +39,7 @@ namespace RowlEngine.Editor.Services
                     out var readError))
             {
                 if (!string.IsNullOrEmpty(readError))
-                    log?.Invoke($"Failed to read story graph: {readError}");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.ReadFailed"), readError));
                 return false;
             }
 
@@ -57,7 +57,7 @@ namespace RowlEngine.Editor.Services
                         if (loadResult.FormatVersion > GraphStructureLimits.CurrentVersion)
                             notifyUser?.Invoke(loadResult.ErrorMessage ?? string.Empty);
                         if (!string.IsNullOrEmpty(loadResult.ErrorMessage))
-                            log?.Invoke($"Failed to load story graph: {loadResult.ErrorMessage}");
+                            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.LoadFailed"), loadResult.ErrorMessage));
                         return false;
                     }
 
@@ -101,7 +101,7 @@ namespace RowlEngine.Editor.Services
                         foreach (var node in previousNodes) nodes.Add(node);
                         foreach (var connection in previousConnections) connections.Add(connection);
                         UpdateStartNodeState(nodes, connections);
-                        log?.Invoke($"Structure state could not be applied, load rolled back: {structureEx.Message}");
+                        log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.StructureRolledBack"), structureEx.Message));
                         return false;
                     }
 
@@ -111,7 +111,7 @@ namespace RowlEngine.Editor.Services
                         selectNodeQuiet(startNode);
                     }
 
-                    log?.Invoke($"Loaded story graph from {filePath} ({nodes.Count} nodes, {connections.Count} connections, format v{loadResult.FormatVersion})");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.Loaded"), filePath, nodes.Count, connections.Count, loadResult.FormatVersion));
                     return true;
                 }
             }
@@ -123,7 +123,7 @@ namespace RowlEngine.Editor.Services
                 foreach (var node in previousNodes) nodes.Add(node);
                 foreach (var connection in previousConnections) connections.Add(connection);
                 UpdateStartNodeState(nodes, connections);
-                log?.Invoke($"Failed to load story graph: {ex.Message}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.LoadFailed"), ex.Message));
                 return false;
             }
         }

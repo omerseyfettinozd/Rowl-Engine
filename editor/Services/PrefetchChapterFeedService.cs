@@ -122,7 +122,7 @@ public static class PrefetchChapterFeedService
                     if (rc == 0)
                         forwarded++;
                     else
-                        log?.Invoke($"[Play] Chapter feed: index reddedildi ({(NativeBridge.ResultCode)rc}).");
+                        log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.IndexRejected"), (NativeBridge.ResultCode)rc));
                 }
                 catch (Exception)
                 {

@@ -46,13 +46,13 @@ public static class StoryGraphDocumentWriter
             }
             catch (Exception cleanupEx)
             {
-                log?.Invoke($"Legacy graph copy could not be removed: {cleanupEx.Message}");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.LegacyCopyNotRemoved"), cleanupEx.Message));
             }
             return true;
         }
         catch (Exception ex)
         {
-            log?.Invoke($"Failed to save story graph: {ex.Message}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.SaveFailed"), ex.Message));
             return false;
         }
     }
@@ -72,7 +72,7 @@ public static class StoryGraphDocumentWriter
         }
         catch (Exception ex)
         {
-            log?.Invoke($"Failed to save active_story.json: {ex.Message}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.ActiveSaveFailed"), ex.Message));
             return false;
         }
     }

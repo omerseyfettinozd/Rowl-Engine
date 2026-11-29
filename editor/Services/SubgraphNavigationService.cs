@@ -30,8 +30,9 @@ namespace RowlEngine.Editor.Services
     {
         /// <summary>Grafik konum çubuğundaki kök adı (yerelleştirilmiş: "Kök").</summary>
         public static string RootTitle => RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Root", "Kök", "Root");
-        /// <summary>Bölüm süzgecinde "tümü" seçeneği (yerelleştirilmiş).</summary>
-        public static string AllChaptersLabel => RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.AllChapters");
+        /// <summary>Bölüm süzgecinde "tümü" seçeneğinin iç değeri; ekranda CanonicalLabelConverter
+        /// etkin dile çevirir (dil değişince seçim bozulmasın diye değer sabittir).</summary>
+        public const string AllChaptersLabel = "Tümü";
 
         private readonly List<SubgraphDefinition> _definitions = new();
         private readonly Dictionary<ulong, string> _memberToSubgraph = new();
@@ -39,6 +40,11 @@ namespace RowlEngine.Editor.Services
         private readonly Dictionary<string, string> _chapterTitleToId = new(StringComparer.Ordinal);
 
         private ObservableCollection<NodeViewModel>? _nodes;
+
+        public SubgraphNavigationService()
+        {
+            RowlEngine.Editor.Services.Strings.EditorStrings.Instance.PropertyChanged += OnEditorLanguageChanged;
+        }
 
         /// <summary>Depth stack of entered subgraph ids (outermost first).</summary>
         public ObservableCollection<string> DepthStack { get; } = new();
@@ -110,6 +116,13 @@ namespace RowlEngine.Editor.Services
         }
 
         /// <summary>Known chapter titles for the filter dropdown.</summary>
+        /// <summary>Dil değişince konum çubuğundaki "Kök" yeniden yazılır.</summary>
+        private void OnEditorLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(RowlEngine.Editor.Services.Strings.EditorStrings.Language))
+                RebuildCrumbs();
+        }
+
         public void SetAvailableChapters(IEnumerable<ChapterDefinition> chapters)
         {
             var keep = ChapterFilterOption;

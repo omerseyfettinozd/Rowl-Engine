@@ -52,7 +52,7 @@ namespace RowlEngine.Editor.ViewModels
             UndoRedoService.Instance.RecordAction(new AddNodeUndoAction(this, node));
             UpdateStartNodeState();
             ScheduleSave();
-            AppendLog($"Added node #{nextId} from library template '{template.Title}'");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Library.Log.NodeAdded"), nextId, template.Title));
             if (result.SkippedComponentTypes.Count > 0)
                 AppendLog($"[Library] Skipped unknown component type(s): {string.Join(", ", result.SkippedComponentTypes)}");
             return node;

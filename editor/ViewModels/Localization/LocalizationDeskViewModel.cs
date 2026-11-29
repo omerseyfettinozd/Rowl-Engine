@@ -100,7 +100,7 @@ public partial class LocalizationDeskViewModel : ViewModelBase
         _allRows = rows;
         ApplyViewFilter();
         var (translated, missing, changed) = TranslationStatusService.CountStates(_allRows);
-        StatusLine = $"{_allRows.Count} satır: {translated} çevrilmiş, {missing} eksik, {changed} değişmiş" +
+        StatusLine = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Status"), _allRows.Count, translated, missing, changed) +
             (inventoryError is not null ? $" — {inventoryError}" : string.Empty) +
             (catalogError is not null ? $" — {catalogError}" : string.Empty);
         if (SelectedRow is not null)
@@ -140,7 +140,7 @@ public partial class LocalizationDeskViewModel : ViewModelBase
         if (error is not null)
             StatusLine += $" — {error}";
         else
-            StatusLine += " — kaydedildi";
+            StatusLine += RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Saved");
     }
 
     /// <summary>Serializes the current rows for a spreadsheet round trip.</summary>
@@ -151,11 +151,11 @@ public partial class LocalizationDeskViewModel : ViewModelBase
     {
         ImportResult result = TranslationExchangeService.TryImportCsv(csv, _allRows);
         if (!result.Accepted)
-            return $"İçe aktarma reddedildi: {result.Error}";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Import.Rejected"), result.Error);
         ApplyViewFilter();
         RefreshCountsOnly();
-        return $"{result.UpdatedCount} satır güncellendi" +
-            (result.SkippedUnknownCount > 0 ? $", {result.SkippedUnknownCount} bilinmeyen anahtar atlandı" : string.Empty);
+        return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Import.Updated"), result.UpdatedCount) +
+            (result.SkippedUnknownCount > 0 ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Import.SkippedUnknown"), result.SkippedUnknownCount) : string.Empty);
     }
 
     /// <summary>Serializes the current rows as a catalog JSON document.</summary>
@@ -172,7 +172,7 @@ public partial class LocalizationDeskViewModel : ViewModelBase
         var inventory = TranslationInventoryService.BuildInventory(_projectRoot, out string? error);
         if (error is not null && inventory.Count == 0)
         {
-            StatusLine += $" — pseudo üretilemedi: {error}";
+            StatusLine += string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Pseudo.Failed"), error);
             return;
         }
         try
@@ -182,11 +182,11 @@ public partial class LocalizationDeskViewModel : ViewModelBase
             string json = PseudoLocaleGenerator.GenerateCatalog(inventory);
             ProjectFileSystem.WriteAllTextAtomically(
                 Path.Combine(localesDir, PseudoLocaleGenerator.PseudoFileName), json);
-            StatusLine += $" — pseudo katalog yazıldı ({PseudoLocaleGenerator.PseudoFileName})";
+            StatusLine += string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Pseudo.Written"), PseudoLocaleGenerator.PseudoFileName);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            StatusLine += $" — pseudo yazılamadı: {exception.Message}";
+            StatusLine += string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Pseudo.WriteFailed"), exception.Message);
         }
     }
 
@@ -202,7 +202,7 @@ public partial class LocalizationDeskViewModel : ViewModelBase
     private void RefreshCountsOnly()
     {
         var (translated, missing, changed) = TranslationStatusService.CountStates(_allRows);
-        StatusLine = $"{_allRows.Count} satır: {translated} çevrilmiş, {missing} eksik, {changed} değişmiş";
+        StatusLine = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Status"), _allRows.Count, translated, missing, changed);
     }
 
     private static IReadOnlyList<string> LoadAvailableLocales(string projectRoot)
