@@ -13,7 +13,8 @@
 |---|---|---|---|
 | **Masaüstü (geliştirme)** | Chaple'ın dizüstüsü: Ryzen 9 8940HX + RTX 5070 Laptop | Oyun + editör | Çok güçlü; **referans değil**. Burada ölçülen değerler orta sınıfa oranlanmadan eşik sayılmaz |
 | **Masaüstü (referans)** | 4–5 yıllık, tümleşik GPU'lu dizüstü (ör. Intel Iris Xe / Radeon Vega) | Oyun + editör | Cihaz yoksa geliştirme makinesinde tümleşik GPU seçilir ya da CPU sınırlanır |
-| **Orta Android (alt sınır, K26)** | Honor (Chaple'ın telefonu) | Oyun + editör (telefonda önce sade kip) | 3–4 yıllık orta seviye: ~4 GB RAM, Vulkan 1.1, Android 10+ |
+| **Orta Android (alt sınır, K26)** | **Gerçek cihaz yok.** Emülatörde 4 GB RAM ve 4 çekirdekle taklit edilir | Oyun + editör (telefonda önce sade kip) | 3–4 yıllık orta seviye: ~4 GB RAM, Vulkan 1.1, Android 10+ |
+| **Üst-orta Android** | Honor DNY-NX9 (Chaple'ın telefonu): Snapdragon 7 Gen 3, 12 GB RAM, Android 16. adb ile doğrulandı (2026-11-29) | Oyun + editör | K26 alt sınırından **güçlü**. Ölçümleri bilgi verir ama alt sınır kanıtı sayılmaz. Honor sütunundaki eşikler bu sınıf için geçerlidir |
 | **Alt uç Android** | Chaple'ın eski Xiaomi Redmi'si (model ve RAM adb ile doğrulanacak; 2026-11-29'da bağlı değildi) | **Oyun zorunlu**; editör mümkünse | Karar 23b. Muhtemelen 2–3 GB RAM, giriş seviyesi GPU |
 | **Tablet** | Yok (Android emülatöründe tablet boyutu) | Oyun + editör tam | Gerçek tablet sonra |
 | **iOS** | Yok | Oyun + editör | Faz 0'da yalnız derleme kanıtı (K20, K25) |
@@ -21,7 +22,7 @@
 
 ## 2. Oyun (oyuncu) bütçeleri
 
-| Ölçü | Masaüstü ref. | Orta Android (Honor) | Alt uç (Redmi) | Web | Neden |
+| Ölçü | Masaüstü ref. | Orta Android (alt sınır; Honor'da da) | Alt uç (Redmi) | Web | Neden |
 |---|---|---|---|---|---|
 | Kare süresi p99 (hareketli sahne) | ≤ 8 ms | ≤ 16,6 ms (60 fps) | ≤ 33,3 ms (30 fps) | ≤ 16,6 ms | Görsel romanda hareket az. 60 fps rahat olmalı; alt uçta 30 fps kabul |
 | Durağan ekranda çizim | Değişiklik yoksa çizim yok | Aynı | Aynı | Aynı | Pil: metin okunurken GPU boşta |
@@ -74,6 +75,7 @@
 - Faz 1'den sonra bu sayılar CI'da `criterion` + cihaz ölçümleriyle korunur. Eşik yükseltmek yalnız Chaple onayı ve gerekçeli ADR ile olur.
 
 ## 6. Açık noktalar
+- Orta sınıf için gerçek cihaz yok: Honor güçlü, Redmi zayıf. Arada emülatör taklidi kullanılır; ileride ikinci el orta bir telefon düşünülebilir.
 - Redmi'nin tam modeli, RAM'i ve GPU'su: telefon adb ile bağlanınca `getprop ro.product.model` ve `dumpsys meminfo` ile doğrulanacak; alt uç sütunu buna göre düzeltilecek.
 - Referans masaüstü cihazı yok: tümleşik GPU yolu ya da sınırlandırılmış CPU ile taklit edilecek.
 - Tablet ve iOS için gerçek cihaz yok.
