@@ -69,7 +69,7 @@ MyGame/
 | Ne | Biçim | Not |
 |---|---|---|
 | Proje / oyun | UUID | Bugünkü `project_uuid` korunur; kayıt-oyun eşleşmesi bununla yapılır |
-| Bölüm, sahne, nesne, bileşen | UUID v7 | Zamana göre sıralanır; birleştirmede çakışmaz |
+| Bölüm, sahne, nesne, bileşen | UUID v7 | Zamana göre sıralanır; birleştirmede çakışmaz. Motor çalışırken 32 bit kısa sayıya çevirir (karar 13); dosyada ve kayıtta hep UUID |
 | Seçenek, akış kenarı | UUID v7 | Bugünkü `option_id` metni `label` alanına iner |
 | Diyalog satırı (`content_id`) | UUID | **Bugünkü değer aynen korunur.** Profildeki "okundu" kümesi ve çeviriler bozulmasın |
 | Bileşen türü | `ad.alan.tür` metni | Yerleşikler `rowl.dialogue`; modlar `yazar.mod.tur` |

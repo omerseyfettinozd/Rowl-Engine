@@ -1,6 +1,6 @@
 # ADR 0001 — Proje ve kayıt dosyalarının biçimi
 
-- **Durum:** Önerildi
+- **Durum:** Yeniden açıldı (karar 14, 2026-11-29): Chaple ölçüm istiyor. `spikes/format/` sonuçlarıyla güncellenecek
 - **Tarih:** 2026-11-29
 - **Tasarım:** `docs/design/veri-modeli.md`
 

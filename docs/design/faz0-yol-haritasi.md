@@ -19,6 +19,7 @@
 1. **Motor Rust ile yazılır**, parça parça taşınır. **Editör C#/Avalonia** ile kalır. Bellek hatası kabul edilmez.
 2. **Her cihaz, hem oyun hem editör:**
    - Hedef cihazlar: Linux, Windows, macOS, Android, iOS (bilgisayar, tablet, telefon).
+   - **Web (karar 9a):** Oyun tarayıcıda da oynanır (itch.io, yazarın sitesi). Editörün web sürümü sonra ayrıca karara bağlanır. Ses, iş parçacığı ve dosya kararları web'i de hesaba katar.
    - Oyuncu oyunu, geliştirici editörü her birinde eksiksiz kullanır.
    - **Editör kademeli gelir (karar 3):** PC ve tablette baştan tam; telefonda önce sade kip (metin, seçim, sınama), sonra tam.
    - Test şimdilik hep Linux'ta yapılır. Ama her kod taşınabilir yazılır; 5 platform desteği her kararda eleme ölçütüdür.
@@ -85,14 +86,14 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 
 | # | Konu | Adaylar (öneri **kalın**) | Durum | Bağlı | Sahip | Sıra |
 |---|---|---|---|---|---|---|
-| K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. **Kalan:** Chaple onayı | — | ana | S1 |
+| K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**, karar 14 ile ölçüme yeniden açıldı: `spikes/format/`). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. **Kalan:** Chaple onayı | — | ana | S1 |
 | K2 | ECS temeli | **bevy_ecs** · hecs · flecs | 🟡 Ölçüldü, hepsi eşiği geçti (`spikes/ecs`). **Eksik:** temiz derleme süresi, `MEASURE.md`, ADR 0002 | K1, K32 | ana | S1 |
 | K3 | Editör–motor köprüsü | **csbindgen** · cbindgen · uniffi | ⏸ Kod var, ölçüm yok. Dal `claude/xenodochial-liskov-8536d9`. **Eksik:** ölçüm, iOS statik bağlantı, hata/panik/iş parçacığı sözleşmesi (§5a) | K23 | alt-K3 | S1 |
 | K4 | Çizim | **wgpu** · SDL3 GPU | ⏸ wgpu: kare 0,29 ms, açılış 0,39 sn. **Eksik:** SDL3 ve Android ölçümü. Dal `claude/great-taussig-12bc62` | K26 | alt-K4 | S1 |
 | K5 | Metin | **cosmic-text** · swash + rustybuzz | ⏸ Dizgi 0,10 ms (K4 dalında). **Eksik:** sağdan sola, yedek yazı tipi, emoji ölçümü | K4, K35 | alt-K4 | S1 |
 | K6 | Ses | kira · rodio · cpal · miniaudio (C, kamu malı) + çözücüler: Symphonia (MPL) · libopus (BSD) · lewton. **Opus desteği şart** | ⏸ Kod var, gecikme/bellek kısmi, senaryo ölçümü boş. **Eksik:** senaryo, Android gecikmesi. Dal `claude/competent-poincare-2c6958` | K26 | alt-K6 | S1 |
 | K7 | Betik dili | **Luau** · Lua 5.4 (mlua) | ⬜ Başlamadı. Deneme `spikes/script/`. iOS'ta derlenmesi ve JIT'siz hızı da ölçülür | K25, K34 | ana | S1 |
-| K8 | İleri eklenti (WASM) | **wasmtime** | ⏸ Faz 5'e ertelendi; K2 ve K3 bunu engellemeyecek | K25, K33 | — | S3 |
+| K8 | İleri eklenti (WASM) | **wasmtime** | ⬜ **Karar 10:** Faz 0'da küçük deneme (`spikes/wasm/`: wasmtime ↔ wasmi, iOS'ta yorumlayıcı hızı) + ADR; asıl yapım Faz 5. Mimari şimdiden buna uygun kurulur | K25, K33 | — | S3 |
 | K9 | Pencere yerleştirme | **Dock** · mevcut | ⏸ Panel kaydı yazıldı. **Eksik:** ölçüm, Chaple'ın gerçek pencerede denemesi, mobil davranış (K12). Dal `claude/determined-hellman-085b9e` | K10, K12 | alt-K9 | S2 |
 | K10 | Editör modül sınırları | Tasarım | ⬜ `docs/design/editor-modulleri.md` | K31, K36 | ana | S2 |
 | K11 | Telemetri | **tracing** + JSONL · OpenTelemetry | 🟡 **Biçim seçildi (karar 4):** `tracing` → JSONL, OpenTelemetry veri modeli ve adlarıyla (span + olay + ölçü). Ajanların sorgulayabileceği yerel bir araç da eklenir (`telemetri.md` §8). **Eksik:** deneme (`spikes/telemetry/`) | K31 | ana | S2 |
@@ -104,7 +105,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K17 | Giriş ve erişilebilirlik | Giriş eşleme (dokunma, kol), ekran okuyucu (**AccessKit**, MIT/Apache), yüksek karşıtlık, yazı boyutu | ⬜ Bugünkü motorda erişilebilirlik var; kaybolmamalı | K13 | — | S3 |
 | K18 | Yerelleştirme | Bugünkü `content_id` katalogları · **Fluent** (MIT/Apache, çoğul ve cinsiyet desteği) | ⬜ Editör TR/EN de buna bağlanır | K1, K35 | — | S3 |
 | K19 | İş parçacığı ve zamanlama | Tek ana döngü + iş havuzu (**rayon**) · async | ⬜ Mobil askıya alma uyumu | K2, K3 | — | S2 |
-| K20 | Derleme, dağıtım, CI | Cargo çalışma alanı, **cargo-ndk** (Android), xcframework (iOS), çapraz derleme | ⬜ Test önce Linux; diğerleri "derleniyor" kapısı | K31 | — | S2 |
+| K20 | Derleme, dağıtım, CI | Cargo çalışma alanı, **cargo-ndk** (Android), xcframework (iOS), wasm (web oyuncu), çapraz derleme | ⬜ Test önce Linux; diğerleri "derleniyor" kapısı | K31 | — | S2 |
 | K21 | Rowl'un kendi lisansı ve iş modeli | MIT/Apache · ücretli · karma | ✅ **Karar (Chaple, karar 5):** karma model (§12). Motor MIT/Apache; editör kaynağı görünür + gecikmeli MIT; gelir: Steam ve mağaza satışı, ek paketler, varlık mağazası komisyonu. **Kalan:** hukuki metin (Faz 4 öncesi) | K38 | Chaple | S2 |
 | K22 | **Mevcut özellik envanteri** | Bugünkü motor ve editördeki her özelliğin listesi: galeri, müzik odası, başarımlar, geçmiş (backlog), otomatik/atla, bölümler, profil, erişilebilirlik, çeviri masası, çökme günlüğü, kayıt yuvaları… Her biri için: yeni motorda nerede, hangi fazda | ⬜ **Hiçbir şey sessizce kaybolmamalı.** Kaynak: `docs/*_CONTRACT.md` ve `IMPLEMENTATION_STATUS.md` | — | ana | S1 |
 | K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler. iOS ayrı süreç izin vermez; bunu da hesaba kat | K3, K25 | ana | S1 |
@@ -144,6 +145,8 @@ Konuya özel eklemeler:
 - **K9:** Ölçüm, yerleşimi kaydedip geri yükleme, telefon boyutunda davranış, Chaple'ın gerçek pencerede denemesi.
 
 ## 6. Her karara uygulanan ortak politikalar
+**Kapsam (karar 11):** Bu politikalar **ürün koduna** uygulanır. Denemeler (`spikes/`) atılabilir koddur; onlarda yalnız lisans denetimi zorunludur. Denemeden ürüne taşınan her satır bütün politikalardan geçer.
+
 - **Güvenlik:**
   - `unsafe` kod yalnız işaretli küçük modüllerde durur; her `unsafe` bir `SAFETY:` açıklaması taşır.
   - `#![deny(unsafe_code)]` varsayılan olarak açık.
@@ -231,7 +234,12 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 | Belgeler ile kod ayrışır | Yanlış karar | Tek ana belge; her ADR'de ölçüm kanıtı; vault kopyası her güncellemede eşitlenir |
 
 ## 7d. Kapsam dışı (şimdilik, bilerek)
-Oyun konsolları (Switch, PlayStation, Xbox: kapalı SDK'lar), çok oyunculu ağ, 3B. Gerekirse ayrı karar.
+- **Oyun konsolları** (Switch, PlayStation, Xbox: kapalı SDK'lar): şimdi yapılmaz, ama **yol kapanmaz** (karar 9b). Motor konsolu engelleyen bir şey varsaymaz:
+  - platform katmanı ayrı durur,
+  - JIT'e dayanılmaz,
+  - sabit bellek bütçesiyle çalışılabilir.
+  İleride bir ortakla eklenebilir.
+- Çok oyunculu ağ, 3B. Gerekirse ayrı karar.
 
 ## 8. Açık sorular (Chaple)
 - **K31:** Yeni kod aynı repoda (`rowl2/`) mı, ayrı repoda mı?
@@ -294,6 +302,13 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 6 | Yerleşik = mod | Aynı kayıt defteri + derlenmiş tür: yerleşikler ve Rust eklentileri gerçek tür (en hızlı), Luau modları dinamik. Şema ↔ tür uyumu otomatik testle korunur |
 | 7 | Yazar özelleştirir | Hazır temalar ve şablonlar + Basit/İleri kip |
 | 8 | Karar süreci | Bütün konular tam süreçten geçer (aday → deneme → ölçüm → eşik → ADR → onay). Faz 0 uzar; kilometre taşı kuralı izler |
+| 9 | Kapsam: web ve konsol | Oyun web'de de oynanır, editörün web sürümü sonra. Konsol dışarıda, ama yolu kapanmaz (§7d) |
+| 10 | WASM eklentisi | Faz 0'da küçük deneme + ADR, asıl yapım Faz 5 |
+| 12 | Yazarın gördüğü | Basit kipte yazar dili (sahne, karakter, konuşma, seçim, müzik); İleri kipte bileşenler (K27, K36) |
+| 11 | Kod kalitesi kuralları | Ürün kodunda tam; denemelerde yalnız lisans denetimi (§6) |
+| 13 | Kimlikler | Dosyada ve kayıtta UUID v7; motor çalışırken bunları 32 bit kısa sayılara çevirir (hız + bellek) |
+| 14 | Dosya biçimi | Chaple: "En iyisi JSON mu, ölçelim." ADR 0001 yeniden açıldı. Deneme `spikes/format/`: JSON · RON · TOML · ikili (postcard · MessagePack). Ölçüt: okuma hızı (Android dahil), boyut, git farkı, iki dilde araç |
+| 15 | Bileşen şemaları | Şemalar standart JSON Schema olarak da otomatik yayınlanır; modcular dış editörlerde tamamlama ve hata denetimi alır |
 
 ## 12. İş modeli ve Rowl'un lisansı (K21, karar 5)
 **Gelir (Chaple, Aseprite örneği):**
