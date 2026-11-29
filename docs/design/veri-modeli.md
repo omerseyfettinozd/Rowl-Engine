@@ -178,7 +178,12 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
   ] }
 ```
 
-- **Türler:** `bool`, `int`, `float`, `string`.
+- **Türler (karar 16: hepsi Faz 1'de):**
+  - Temel: `bool`, `int`, `float`, `string`.
+  - `list<T>`: ör. envanter `["anahtar", "fener"]`.
+  - `map<string,T>`: ör. ilişki puanları `{ "margot": 5, "evelyn": 3 }`.
+  - Koşullar bunları okuyabilir (`has(inventory, "anahtar")`, `affinity.margot >= 5`). `rowl.set_variables` için ek işlemler: `push`, `remove`, `set_key`.
+  - Editörün Denetçi'si de Faz 1'de liste ve sözlük düzenler.
 - **Kapsam:**
   - `game` (varsayılan): kayda yazılır.
   - `persistent`: oyunlar arası kalır (açılan sonlar, galeri) ve profile yazılır.
@@ -233,6 +238,13 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
 Bütün grafın parmak izine dayalı **kilit kaldırılır.** Kimlik kontrolü yalnız `game_id` ile yapılır.
 
 **Geri sarma (rollback):** Bugün sınırlı sayıda tam durum kopyası saklanıyor (K=4). Bunun yerine **fark kayıtları** tutulur: değişen değişkenler ve bileşen durumları. Böylece aynı boyutta çok daha uzun bir geri sarma geçmişi tutulur. Sınır ayarlanabilir; varsayılan 50 adım.
+- **Karar 18:** Geri sarma geçmişi kayda yazılır (`rollback` alanı). Kayıt yüklendikten sonra da geri sarılabilir. Adım sayısını yazar ayarlar.
+
+**Kayıt koruması (karar 17):**
+- Varsayılan: imzasız, okunur JSON. Oyuncu dostudur, hata ayıklaması kolaydır.
+- Yazar isterse kayıtları imzalatır (`project.rowl.json` → `save_signing: true`).
+  - İmza oyuna özel bir anahtarla yapılır.
+  - Değiştirilmiş kayıt yine yüklenir ama "değiştirilmiş" diye işaretlenir. Bu oturumda başarımlar ve platform istatistikleri kapanır (K38).
 
 ## 10. Paket ve modlar (özet; ayrıntı K8/Faz 5)
 
@@ -305,6 +317,10 @@ Bugünkü `full_story_graph.json` (v4, 3 düğüm) yeni modele taşındı. **Kay
 - **Belirlenimci:** Aynı girdi her seferinde aynı çıktıyı verir (UUIDv5). Dönüştürücü iki kez çalıştırılıp çıktılar bayt bayt karşılaştırılarak test edilir.
 - **Kayıtlar:** düğüm kimliği UUIDv5 ile sahneye eşlenir. Değişkenler `variables.json`'daki türlere dönüştürülür. Ses seviyeleri profile taşınır (profilde değer yoksa).
 - **Rapor:** dönüştürülemeyen her şey satır satır listelenir; sessizce atılan hiçbir şey olmaz.
+- **Editörde tek tık (karar 19):**
+  - Yazar eski bir projeyi açınca editör dönüştürmeyi önerir.
+  - Önce raporu ve öncesi/sonrası önizlemesini gösterir; yazar onaylayınca dönüştürür.
+  - Aynı dönüştürücü komut satırı aracı olarak da durur (ajanlar ve toplu iş için).
 
 ## 13. Kararlar: derin analiz (2026-11-29)
 Chaple 3 soruyu "en iyi yol neyse onu yapalım" diye bıraktı. Her biri için seçenekler, ölçütler ve karar aşağıda.

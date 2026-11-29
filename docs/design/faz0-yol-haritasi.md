@@ -309,6 +309,10 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 13 | Kimlikler | Dosyada ve kayıtta UUID v7; motor çalışırken bunları 32 bit kısa sayılara çevirir (hız + bellek) |
 | 14 | Dosya biçimi | Chaple: "En iyisi JSON mu, ölçelim." ADR 0001 yeniden açıldı. Deneme `spikes/format/`: JSON · RON · TOML · ikili (postcard · MessagePack). Ölçüt: okuma hızı (Android dahil), boyut, git farkı, iki dilde araç |
 | 15 | Bileşen şemaları | Şemalar standart JSON Schema olarak da otomatik yayınlanır; modcular dış editörlerde tamamlama ve hata denetimi alır |
+| 16 | Değişken türleri | Liste ve sözlük dahil hepsi Faz 1'de (veri-modeli §8) |
+| 17 | Kayıt koruması | Varsayılan imzasız; yazar isterse imza. Değiştirilmiş kayıt yüklenir ama başarımlar kapanır |
+| 18 | Geri sarma | Geçmiş kayda yazılır; yüklemeden sonra da geri sarılır; adım sayısını yazar ayarlar |
+| 19 | Eski proje dönüşümü | Editörde tek tık + rapor ve önizleme; komut satırı aracı da var |
 
 ## 12. İş modeli ve Rowl'un lisansı (K21, karar 5)
 **Gelir (Chaple, Aseprite örneği):**
