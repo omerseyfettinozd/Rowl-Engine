@@ -1,0 +1,14 @@
+[package]
+name = "common"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+# Varlıkları ikiliye göm (Android için; masaüstü dosyadan okur).
+embed = []
+
+[dependencies]
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+bytemuck = { version = "1", features = ["derive"] }

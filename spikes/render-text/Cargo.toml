@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["common", "wgpu-app", "sdl-app"]
+
+[workspace.dependencies]
+cosmic-text = "0.19"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
