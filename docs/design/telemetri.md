@@ -86,3 +86,16 @@ Oyuncu verisi KVKK/GDPR kapsamındadır. Bu yüzden:
 1. **Şimdilik yerel.** Geliştirme yalnız bu bilgisayarda yapılıyor. Olaylar yerel JSONL dosyasına ve yerel toplayıcıya gider. Telefondaki olaylar `adb` ile çekilir. Ağ üzerinden dışarı hiçbir şey gönderilmez.
 2. **İleride uzak sunucu kesin eklenecek.** Bu yüzden olay biçimi ve gönderici, uzak bir hedef eklenebilecek şekilde tasarlanır (`Sink` arayüzü: dosya / yerel / uzak). Uzak hedef ve gizlilik metni o zaman yazılır.
 3. Test kullanıcılarından veri toplama konusu uzak sunucuyla birlikte ele alınacak.
+
+## 7. Geliştirici telemetrisi ile yazarın oyuncu analitiği ayrı (3. tarama)
+Bu belge **geliştirici telemetrisini** anlatır: motorun ve editörün sağlığı, bize (Chaple ve ajanlara) gelir. Yazarların isteyebileceği **oyuncu analitiği** ayrı bir konudur. Örnek: "oyuncuların yüzde kaçı A seçeneğini seçti".
+
+| | Geliştirici telemetrisi | Yazarın oyuncu analitiği |
+|---|---|---|
+| Kim için | Rowl geliştiricileri | Oyunun yazarı |
+| İçerik | Performans, hata, çökme, editör eylemleri | Seçim oranları, bölüm bitirme, oyun süresi |
+| Varsayılan | Geliştirmede açık, oyuncu sürümünde kapalı | Kapalı; yazar açarsa oyuncudan ayrıca rıza alınır |
+| Nereye | Rowl toplayıcısı (şimdilik yerel) | Yazarın seçtiği hedef (ileride) |
+
+- İkisi aynı `tracing` olay biçimini ve `Sink` arayüzünü kullanabilir. Ancak **ayrı kanallardır**: bir kanalın verisi diğerine akmaz.
+- Oyuncu analitiği K38 (platform hizmetleri) ve uzak sunucu kararıyla birlikte ele alınır. Faz 0'da yalnız bu ayrım kayda geçer.

@@ -37,6 +37,17 @@ MyGame/
       chapter.json           # bölüm: id, başlık, başlangıç sahnesi, sıra
       yol-ayrimi.scene.json  # sahne başına bir dosya
       cayir.scene.json
+  characters/
+    margot.character.json    # karakter tanımı: ad (content_id), renk, ifadeler/pozlar → görsel, ses (blip/seslendirme)
+  styles/
+    default.style.json       # metin kutusu, ad etiketi, seçim düğmesi stilleri (çerçeve resmi, yazı tipi, renk)
+  ui/
+    title.screen.json        # oyun içi arayüz ekranları: başlık, duraklatma, tercihler, kayıt yuvaları… (K13)
+    theme.json               # oyunun genel teması (yazar özelleştirir)
+  extras/
+    achievements.json        # başarımlar (koşul + persistent değişken)
+    gallery.json             # galeri girdileri (görsel + açılma koşulu)
+    music-room.json          # müzik odası parçaları
   schemas/                   # projeye özel bileşen şemaları (isteğe bağlı)
   scripts/                   # Luau betikleri
   locales/tr.json, en.json   # content_id → metin (bugünkü katalog formatı korunur)
@@ -46,6 +57,11 @@ MyGame/
 
 - Dosya adı yalnız okunurluk içindir. Bağlantılar hep UUID ile kurulur; dosya adını değiştirmek hiçbir şeyi bozmaz.
 - Sahne başına ayrı dosya olunca git farkları küçük kalır, iki kişi aynı anda farklı sahnelerde çalışabilir. Bölüm de tek başına yüklenebilir.
+- **Eklenti (3. tarama, önerildi):**
+  - `ref:character` alanları `characters/` altındaki tanımlara bağlanır.
+  - Kutu stili ref'leri `styles/` altındaki dosyalara bağlanır.
+  - `ui/` dosyalarının biçimi K13 kararıyla, `extras/` dosyalarının içeriği ise K22 envanteriyle kesinleşir.
+  - Her dosya `"format": "rowl.<tür>/1"` ve UUID taşır.
 
 ## 4. Kimlikler
 
