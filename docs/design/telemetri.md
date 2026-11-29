@@ -1,6 +1,6 @@
 # K11: Telemetri ve olay toplama (taslak)
 
-- **Durum:** Taslak. Deneme yapılacak, Chaple onaylayacak.
+- **Durum:** Taslak. Hedef kararı verildi (şimdilik yerel, §6); deneme yapılacak.
 - **Tarih:** 2026-11-29
 - **Kural (Chaple):** "Motorda olan her türlü aktivite geliştirme aşamasında bir veridir; sürekli toplanıp bize ulaşmalı."
 
@@ -82,6 +82,7 @@ Oyuncu verisi KVKK/GDPR kapsamındadır. Bu yüzden:
   - Çökmede veri kaybı yok.
   - Dosya boyutu sınırlı (varsayılan 50 MB, eskiler silinir).
 
-## 6. Açık sorular (Chaple)
-1. "Bize ulaşsın" ne demek: geliştirmede yalnız yerel makine ve telefon (adb) yeterli mi, yoksa bir uzak toplayıcı sunucusu mu istiyoruz?
-2. Test kullanıcılarından (arkadaşlar, beta) veri toplamak ister misin? İstiyorsan bir sunucu ve gizlilik metni gerekir.
+## 6. Kararlar (Chaple, 2026-11-29)
+1. **Şimdilik yerel.** Geliştirme yalnız bu bilgisayarda yapılıyor. Olaylar yerel JSONL dosyasına ve yerel toplayıcıya gider. Telefondaki olaylar `adb` ile çekilir. Ağ üzerinden dışarı hiçbir şey gönderilmez.
+2. **İleride uzak sunucu kesin eklenecek.** Bu yüzden olay biçimi ve gönderici, uzak bir hedef eklenebilecek şekilde tasarlanır (`Sink` arayüzü: dosya / yerel / uzak). Uzak hedef ve gizlilik metni o zaman yazılır.
+3. Test kullanıcılarından veri toplama konusu uzak sunucuyla birlikte ele alınacak.
