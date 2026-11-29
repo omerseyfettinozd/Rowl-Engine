@@ -8,7 +8,7 @@ Son söz Chaple'ındır: durum "Önerildi" olarak yazılır, Chaple onaylayınca
 
 **Eleme (biri bile tutmazsa aday elenir)**
 - Ticari kullanım serbest: MIT, Apache-2.0, zlib, BSD, kamu malı. GPL ve statik bağlanan LGPL elenir.
-- **Her cihaz:** Linux, Windows, macOS, Android ve iOS üzerinde çalışabilir (derlenir ve resmi/etkin desteği var). Denemede yalnız Linux test edilir; diğerleri belgeden ve CI/derleme hedefinden doğrulanır, "ölçülmedi" diye açıkça yazılır.
+- **Her cihaz (oyun + editör):** Oyunu oynatan motor da, editör tarafı da Linux, Windows, macOS, Android ve iOS üzerinde çalışabilir (derlenir ve resmi/etkin desteği var). Denemede yalnız Linux test edilir; diğerleri belgeden ve CI/derleme hedefinden doğrulanır, "ölçülmedi" diye açıkça yazılır.
 - **Gözlemlenebilir:** Telemetri kancası takılabilir (süre, hata, olay); kara kutu değil. Bkz. `docs/design/telemetri.md`.
 
 **Puanlama (1–5, ağırlıklı)**
