@@ -119,35 +119,35 @@ namespace RowlEngine.Editor.ViewModels
             switch (typeKey?.ToLowerInvariant())
             {
                 case "background":
-                    newObj = CurrentNode.CreateObject("Background");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Background"));
                     newObj.AddComponent<BackgroundComponentViewModel>();
                     break;
                 case "character":
-                    newObj = CurrentNode.CreateObject("Character");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Character"));
                     newObj.AddComponent<CharacterComponentViewModel>();
                     break;
                 case "dialogue":
-                    newObj = CurrentNode.CreateObject("Dialogue Box");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Dialogue"));
                     newObj.AddComponent<DialogueComponentViewModel>();
                     break;
                 case "audio":
-                    newObj = CurrentNode.CreateObject("Audio");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Audio"));
                     newObj.AddComponent<AudioComponentViewModel>();
                     break;
                 case "choice":
-                    newObj = CurrentNode.CreateObject("Choice");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Choice"));
                     newObj.AddComponent<ChoiceComponentViewModel>();
                     break;
                 case "transition":
-                    newObj = CurrentNode.CreateObject("Transition");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Transition"));
                     newObj.AddComponent<TransitionComponentViewModel>();
                     break;
                 case "camera":
-                    newObj = CurrentNode.CreateObject("Camera");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Camera"));
                     newObj.AddComponent<CameraComponentViewModel>();
                     break;
                 default:
-                    newObj = CurrentNode.CreateObject("New GameObject");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Empty"));
                     break;
             }
 

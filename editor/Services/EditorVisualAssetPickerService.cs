@@ -77,7 +77,7 @@ public static class EditorVisualAssetPickerService
 
             var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Select Image Asset (Will auto-copy to project Assets/images)",
+                Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.PickImage.Title"),
                 SuggestedStartLocation = startFolder,
                 AllowMultiple = false,
                 FileTypeFilter = new[]

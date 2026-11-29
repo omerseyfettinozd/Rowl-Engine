@@ -28,8 +28,10 @@ namespace RowlEngine.Editor.Services
     /// </summary>
     public partial class SubgraphNavigationService : ObservableObject
     {
-        public const string RootTitle = "Root";
-        public const string AllChaptersLabel = "Tümü";
+        /// <summary>Grafik konum çubuğundaki kök adı (yerelleştirilmiş: "Kök").</summary>
+        public static string RootTitle => RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Root", "Kök", "Root");
+        /// <summary>Bölüm süzgecinde "tümü" seçeneği (yerelleştirilmiş).</summary>
+        public static string AllChaptersLabel => RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.AllChapters");
 
         private readonly List<SubgraphDefinition> _definitions = new();
         private readonly Dictionary<ulong, string> _memberToSubgraph = new();

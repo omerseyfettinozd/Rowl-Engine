@@ -864,6 +864,66 @@
     "View.Mode.Play": {
       "text": "Play"
     },
+    "Graph.Root": {
+      "text": "Root"
+    },
+    "Menu.Undo.Tip": {
+      "text": "Undo (Ctrl+Z)"
+    },
+    "Menu.Redo.Tip": {
+      "text": "Redo (Ctrl+Y)"
+    },
+    "Object.Default.Background": {
+      "text": "Background"
+    },
+    "Object.Default.Character": {
+      "text": "Character"
+    },
+    "Object.Default.Dialogue": {
+      "text": "Dialogue Box"
+    },
+    "Object.Default.Audio": {
+      "text": "Audio"
+    },
+    "Object.Default.Choice": {
+      "text": "Choice"
+    },
+    "Object.Default.Transition": {
+      "text": "Transition"
+    },
+    "Object.Default.Camera": {
+      "text": "Camera"
+    },
+    "Object.Default.Empty": {
+      "text": "New Object"
+    },
+    "Object.Summary.Empty": {
+      "text": "Empty object"
+    },
+    "Object.Summary.Components": {
+      "text": "{0} components"
+    },
+    "Chapter.Default": {
+      "text": "Main Chapter"
+    },
+    "Graph.AllChapters": {
+      "text": "All"
+    },
+    "Dialog.ImportAssets.Title": {
+      "text": "Import asset files into the project"
+    },
+    "Dialog.PickAudio.Title": {
+      "text": "Select {0} audio track (copied into Assets/audio)"
+    },
+    "Dialog.PickImage.Title": {
+      "text": "Select image (copied into Assets/images)"
+    },
+    "Dialog.PackageOutput.Title": {
+      "text": "Choose package (.rowlpkg) output folder"
+    },
+    "Dialog.ProjectFolder.Title": {
+      "text": "Choose project folder"
+    },
     "Hierarchy.Create": {
       "text": "Create"
     },

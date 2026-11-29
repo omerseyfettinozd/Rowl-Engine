@@ -24,7 +24,7 @@ internal static class EditorDialogService
         if (window == null) return null;
         return await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import Asset Files into Rowl Engine Project",
+            Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.ImportAssets.Title"),
             AllowMultiple = true
         });
     }

@@ -35,6 +35,8 @@ namespace RowlEngine.Editor.Services
 
         /// <summary>Title of the implicit default chapter.</summary>
         public const string DefaultChapterTitle = "Ana Bölüm";
+        /// <summary>Ekranda gösterilen varsayılan bölüm adı (dosyaya yazılan değer değişmez).</summary>
+        public static string DefaultChapterDisplayTitle => RowlEngine.Editor.Services.Strings.EditorStrings.T("Chapter.Default");
 
         public const string IndexFileName = "chapter_index.json";
 

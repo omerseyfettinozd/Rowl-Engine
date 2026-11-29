@@ -37,6 +37,22 @@
         <!-- Üst çubuk: 56 px, AppBackground, markasız ortalanmış kapsül -->
         <Border Grid.Row="0" Background="{DynamicResource AppBackground}" Height="56" Padding="0,4">
             <Grid ColumnDefinitions="*,Auto,*">
+                <!-- Sol: görünür geri al / yinele (sade arayüz; menüde de var). -->
+                <StackPanel x:Name="UndoRedoBar" Grid.Column="0" Orientation="Horizontal" Spacing="2"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <Button Classes="capsuleIcon" Command="{Binding UndoCommand}" IsEnabled="{Binding UndoRedo.CanUndo}"
+                            ToolTip.Tip="{l:T Menu.Undo.Tip}" AutomationProperties.Name="{l:T Menu.Undo}">
+                        <Path Data="M9,14 L4,9 L9,4 M4,9 H15 A5,5 0 0 1 15,19 H12" Width="15" Height="15" Stretch="Uniform"
+                              StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" Fill="Transparent"
+                              Stroke="{Binding $parent[Button].Foreground}"/>
+                    </Button>
+                    <Button Classes="capsuleIcon" Command="{Binding RedoCommand}" IsEnabled="{Binding UndoRedo.CanRedo}"
+                            ToolTip.Tip="{l:T Menu.Redo.Tip}" AutomationProperties.Name="{l:T Menu.Redo}">
+                        <Path Data="M15,14 L20,9 L15,4 M20,9 H9 A5,5 0 0 0 9,19 H12" Width="15" Height="15" Stretch="Uniform"
+                              StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" Fill="Transparent"
+                              Stroke="{Binding $parent[Button].Foreground}"/>
+                    </Button>
+                </StackPanel>
                 <!-- Kapsül (prototip .view-switcher): görünümler | taşıma | Araçlar · Diğer -->
                 <Border x:Name="TopCapsule" Grid.Column="1"
                         Background="{DynamicResource ToolbarButtonBg}"

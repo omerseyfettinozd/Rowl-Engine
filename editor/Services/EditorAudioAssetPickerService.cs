@@ -83,7 +83,7 @@ public static class EditorAudioAssetPickerService
 
             var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = $"Select {(trackType.Equals("bgm", StringComparison.OrdinalIgnoreCase) ? "BGM" : "SFX")} Audio Track (Will auto-copy to Assets/audio)",
+                Title = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.PickAudio.Title"), trackType.Equals("bgm", StringComparison.OrdinalIgnoreCase) ? "BGM" : "SFX"),
                 SuggestedStartLocation = startFolder,
                 AllowMultiple = false,
                 FileTypeFilter = new[]

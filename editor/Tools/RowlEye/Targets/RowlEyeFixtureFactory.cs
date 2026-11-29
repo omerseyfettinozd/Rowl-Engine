@@ -59,6 +59,10 @@ public static class RowlEyeFixtureFactory
         if (double.TryParse(Environment.GetEnvironmentVariable("ROWL_EYE_UI_SCALE"),
                 System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double uiScale))
             RowlEngine.Editor.Services.EditorUiScale.Apply(uiScale);
+        // İki dil elle denetimi (ROWL_EYE_LANG=en | tr); golden koşusu dokunmaz.
+        string? eyeLang = Environment.GetEnvironmentVariable("ROWL_EYE_LANG");
+        if (!string.IsNullOrWhiteSpace(eyeLang))
+            RowlEngine.Editor.Services.Strings.EditorStrings.Instance.SetLanguage(eyeLang);
         // Faz 10: Denetçi kipleri elle denetim (ROWL_EYE_SELECT=none | multi); golden koşusu dokunmaz.
         switch (Environment.GetEnvironmentVariable("ROWL_EYE_SELECT"))
         {

@@ -2740,7 +2740,7 @@ namespace RowlEngine.Editor.ViewModels
                 {
                     var folders = await window.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
                     {
-                        Title = "Paket (.rowlpkg) Çıktı Klasörünü Seçin",
+                        Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.PackageOutput.Title"),
                         AllowMultiple = false
                     });
 

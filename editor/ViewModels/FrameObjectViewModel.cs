@@ -62,9 +62,9 @@ namespace RowlEngine.Editor.ViewModels
         {
             get
             {
-                if (Components.Count == 0) return "Empty Object";
+                if (Components.Count == 0) return RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Summary.Empty");
                 if (Components.Count == 1) return Components[0].DisplayName;
-                return $"{Components.Count} Components";
+                return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Summary.Components"), Components.Count);
             }
         }
 

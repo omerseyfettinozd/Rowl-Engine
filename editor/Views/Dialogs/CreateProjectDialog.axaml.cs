@@ -30,7 +30,7 @@ namespace RowlEngine.Editor.Views.Dialogs
                     {
                         var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
                         {
-                            Title = "Proje Klasörünü Seçin",
+                            Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.ProjectFolder.Title"),
                             AllowMultiple = false
                         });
                         if (folders.Count > 0 && folderBox != null)

@@ -583,7 +583,7 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
     private string ChapterTitle(string? chapterId)
     {
         if (string.IsNullOrEmpty(chapterId))
-            return ChapterStorageService.DefaultChapterTitle;
+            return ChapterStorageService.DefaultChapterDisplayTitle;
         var def = _main.Chapters.Definitions.FirstOrDefault(c => string.Equals(c.Id, chapterId, StringComparison.Ordinal));
         return def is null ? chapterId : (!string.IsNullOrEmpty(def.Title) ? def.Title : def.Id);
     }
@@ -891,21 +891,21 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         }
         else if (k == "choice")
         {
-            var obj = node.CreateObject("Choice");
+            var obj = node.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Choice"));
             obj.AddComponent<ChoiceComponentViewModel>();
             SelectCreated(obj);
             _main.ScheduleSave();
         }
         else if (k == "transition")
         {
-            var obj = node.CreateObject("Transition");
+            var obj = node.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Transition"));
             obj.AddComponent<TransitionComponentViewModel>();
             SelectCreated(obj);
             _main.ScheduleSave();
         }
         else if (k == "camera")
         {
-            var obj = node.CreateObject("Camera");
+            var obj = node.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Camera"));
             obj.AddComponent<CameraComponentViewModel>();
             SelectCreated(obj);
             _main.ScheduleSave();
@@ -1232,7 +1232,7 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
             {
                 string title;
                 if (string.IsNullOrEmpty(g.Key))
-                    title = ChapterStorageService.DefaultChapterTitle;
+                    title = ChapterStorageService.DefaultChapterDisplayTitle;
                 else
                 {
                     var def = _main.Chapters.Definitions.FirstOrDefault(c => string.Equals(c.Id, g.Key, StringComparison.Ordinal));

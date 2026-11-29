@@ -275,7 +275,7 @@ public sealed class EditorGroupsSubgraphsChaptersSlice3Tests
         Assert.True(nav.Enter("sg2"));
         Assert.Equal(2, nav.Depth);
         Assert.Equal(
-            new[] { "Root", "Trial", "Inner" },
+            new[] { SubgraphNavigationService.RootTitle, "Trial", "Inner" },
             nav.Crumbs.Select(c => c.Title).ToList());
         Assert.True(nav.GoToDepth(1));
         Assert.Equal("sg1", nav.CurrentSubgraphId);
@@ -305,7 +305,7 @@ public sealed class EditorGroupsSubgraphsChaptersSlice3Tests
             new List<ChapterDefinition> { new("ch1", "Chapter 1", 0, string.Empty, null) }));
         Assert.True(nav.Enter("sg1"));
         Assert.Equal(
-            new[] { "Root", "Chapter 1", "Trial" },
+            new[] { SubgraphNavigationService.RootTitle, "Chapter 1", "Trial" },
             nav.Crumbs.Select(c => c.Title).ToList());
         // Chapter segment reuses stack depth 0 (filter kept, depth cleared).
         Assert.Equal(
@@ -314,7 +314,7 @@ public sealed class EditorGroupsSubgraphsChaptersSlice3Tests
         Assert.Equal(new[] { 0, 0, 1 }, nav.Crumbs.Select(c => c.Depth).ToList());
         nav.GoToRoot();
         Assert.Single(nav.Crumbs);
-        Assert.Equal("Root", nav.Crumbs[0].Title);
+        Assert.Equal(SubgraphNavigationService.RootTitle, nav.Crumbs[0].Title);
     }
 
     [Fact]
@@ -617,7 +617,7 @@ public sealed class EditorGroupsSubgraphsChaptersSlice3Tests
         Assert.Single(vm.Subgraphs.Definitions);
         Assert.Single(vm.Chapters.Definitions);
         // No filter active: crumbs show root only; the chapter is offered.
-        Assert.Equal(new[] { "Root" },
+        Assert.Equal(new[] { SubgraphNavigationService.RootTitle },
             vm.Subgraphs.Crumbs.Select(c => c.Title).ToList());
         Assert.Contains("Arrivals", vm.Subgraphs.AvailableChapterOptions);
 

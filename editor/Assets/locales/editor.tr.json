@@ -7,7 +7,7 @@
       "text": "ROWL"
     },
     "App.Brand.Tagline": {
-      "text": "STORY STUDIO"
+      "text": "HİKÂYE STÜDYOSU"
     },
     "App.Window.Title": {
       "text": "Rowl Engine Editor"
@@ -241,10 +241,10 @@
       "text": "Katman opaklığı"
     },
     "Component.Background.ParallaxX": {
-      "text": "Parallax X"
+      "text": "Paralaks X"
     },
     "Component.Background.ParallaxY": {
-      "text": "Parallax Y"
+      "text": "Paralaks Y"
     },
     "Component.Background.ResetRotation.Tip": {
       "text": "Dönüşü sıfırla (0°)"
@@ -361,7 +361,7 @@
       "text": "Karakter Spritesı"
     },
     "Component.Character.Layers.Accessory": {
-      "text": "Accessory"
+      "text": "Aksesuar"
     },
     "Component.Character.Layers.Body": {
       "text": "Body (boşsa üstteki sprite kullanılır)"
@@ -370,10 +370,10 @@
       "text": "Expression (seçim önizlemeye atomik uygulanır)"
     },
     "Component.Character.Layers.Face": {
-      "text": "Face"
+      "text": "Yüz"
     },
     "Component.Character.Layers.Outfit": {
-      "text": "Outfit"
+      "text": "Kıyafet"
     },
     "Component.Character.Layers.Title": {
       "text": "KATMANLAR (LAYERS — body < face < outfit < accessory)"
@@ -864,6 +864,66 @@
     "View.Mode.Play": {
       "text": "Oyna"
     },
+    "Graph.Root": {
+      "text": "Kök"
+    },
+    "Menu.Undo.Tip": {
+      "text": "Geri al (Ctrl+Z)"
+    },
+    "Menu.Redo.Tip": {
+      "text": "Yinele (Ctrl+Y)"
+    },
+    "Object.Default.Background": {
+      "text": "Arka Plan"
+    },
+    "Object.Default.Character": {
+      "text": "Karakter"
+    },
+    "Object.Default.Dialogue": {
+      "text": "Diyalog Kutusu"
+    },
+    "Object.Default.Audio": {
+      "text": "Ses"
+    },
+    "Object.Default.Choice": {
+      "text": "Seçim"
+    },
+    "Object.Default.Transition": {
+      "text": "Geçiş"
+    },
+    "Object.Default.Camera": {
+      "text": "Kamera"
+    },
+    "Object.Default.Empty": {
+      "text": "Yeni Nesne"
+    },
+    "Object.Summary.Empty": {
+      "text": "Boş nesne"
+    },
+    "Object.Summary.Components": {
+      "text": "{0} bileşen"
+    },
+    "Chapter.Default": {
+      "text": "Ana Bölüm"
+    },
+    "Graph.AllChapters": {
+      "text": "Tümü"
+    },
+    "Dialog.ImportAssets.Title": {
+      "text": "Projeye varlık dosyaları aktar"
+    },
+    "Dialog.PickAudio.Title": {
+      "text": "{0} ses parçası seç (Assets/audio içine kopyalanır)"
+    },
+    "Dialog.PickImage.Title": {
+      "text": "Resim seç (Assets/images içine kopyalanır)"
+    },
+    "Dialog.PackageOutput.Title": {
+      "text": "Paket (.rowlpkg) çıktı klasörünü seç"
+    },
+    "Dialog.ProjectFolder.Title": {
+      "text": "Proje klasörünü seç"
+    },
     "Hierarchy.Create": {
       "text": "Oluştur"
     },
@@ -913,7 +973,7 @@
       "text": "ROWL"
     },
     "Hub.BrandStudio": {
-      "text": "STORY STUDIO"
+      "text": "HİKÂYE STÜDYOSU"
     },
     "Hub.ChangeCover": {
       "text": "Kapak Değiştir"
@@ -1714,22 +1774,22 @@
       "text": "Kütüphane kaydı güncellendi."
     },
     "LivePreview.Background.ResizeTooltip": {
-      "text": "Resize Background"
+      "text": "Arka planı boyutlandır"
     },
     "LivePreview.Background.RotateTooltip": {
-      "text": "Rotate Background (Drag to Rotate, Right-Click to Reset)"
+      "text": "Arka planı döndür"
     },
     "LivePreview.Character.DimSeparator": {
       "text": "x"
     },
     "LivePreview.Character.Label": {
-      "text": "Character"
+      "text": "Karakter"
     },
     "LivePreview.Character.ResizeTooltip": {
-      "text": "Resize Character"
+      "text": "Karakteri boyutlandır"
     },
     "LivePreview.Character.RotateTooltip": {
-      "text": "Rotate Character (Drag to Rotate, Right-Click to Reset)"
+      "text": "Karakteri döndür"
     },
     "LivePreview.ContextMenu.CenterDialogueBox": {
       "text": "Diyalog Kutusunu Ortala"
@@ -1759,22 +1819,22 @@
       "text": "x"
     },
     "LivePreview.Dialogue.Label": {
-      "text": "Dialogue Box"
+      "text": "Diyalog kutusu"
     },
     "LivePreview.Dialogue.ResizeBottomLeft": {
-      "text": "Resize Bottom-Left"
+      "text": "Sol alttan boyutlandır"
     },
     "LivePreview.Dialogue.ResizeBottomRight": {
-      "text": "Resize Bottom-Right"
+      "text": "Sağ alttan boyutlandır"
     },
     "LivePreview.Dialogue.ResizeTopLeft": {
-      "text": "Resize Top-Left"
+      "text": "Sol üstten boyutlandır"
     },
     "LivePreview.Dialogue.ResizeTopRight": {
-      "text": "Resize Top-Right"
+      "text": "Sağ üstten boyutlandır"
     },
     "LivePreview.SnapBadge.Snapped": {
-      "text": "Snapped"
+      "text": "Hizalandı"
     },
     "LivePreview.VuMeter.Left": {
       "text": "L"
@@ -1981,22 +2041,22 @@
       "text": "Araçlar"
     },
     "Node.Add": {
-      "text": "+ Node"
+      "text": "+ Düğüm"
     },
     "Node.Add.Tip": {
-      "text": "Yeni Node ekle (Ctrl+N)"
+      "text": "Yeni düğüm ekle (Ctrl+N)"
     },
     "Node.Delete": {
       "text": "Sil"
     },
     "Node.Delete.Tip": {
-      "text": "Seçili Node'u sil (Delete)"
+      "text": "Seçili düğümü sil (Delete)"
     },
     "Node.Disconnect": {
       "text": "Bağlantıyı Kes"
     },
     "Node.Disconnect.Tip": {
-      "text": "Seçili Node bağlantılarını kes"
+      "text": "Seçili düğümün bağlantılarını kes"
     },
     "Node.Group": {
       "text": "+ Grup"
@@ -2014,16 +2074,16 @@
       "text": "SEÇİM"
     },
     "NodeControl.ChoiceOutputTooltip": {
-      "text": "Choice output — drag to its target node"
+      "text": "Seçim çıkışı — hedef düğüme sürükle"
     },
     "NodeControl.Dialog": {
       "text": "DİYALOG"
     },
     "NodeControl.FlowInputTooltip": {
-      "text": "Flow Input Pin (Left Click: Drag Cable / Right Click: Disconnect)"
+      "text": "Giriş boncuğu (sol tık: kablo sürükle / sağ tık: bağlantıyı kes)"
     },
     "NodeControl.FlowOutputTooltip": {
-      "text": "Flow Output Pin"
+      "text": "Çıkış boncuğu"
     },
     "NodeControl.Node": {
       "text": "DÜĞÜM"
@@ -2122,28 +2182,28 @@
       "text": "Kayıt Slotları"
     },
     "Panel.Store": {
-      "text": "Assets Store"
+      "text": "Varlık Mağazası"
     },
     "Player.Backlog.Back": {
       "text": "Geri"
     },
     "Player.Hud.Auto": {
-      "text": "Auto"
+      "text": "Otomatik"
     },
     "Player.Hud.Load": {
-      "text": "Load"
+      "text": "Yükle"
     },
     "Player.Hud.Log": {
-      "text": "Log"
+      "text": "Geçmiş"
     },
     "Player.Hud.Menu": {
-      "text": "Menu"
+      "text": "Menü"
     },
     "Player.Hud.Save": {
-      "text": "Save"
+      "text": "Kaydet"
     },
     "Player.Hud.Skip": {
-      "text": "Skip"
+      "text": "Atla"
     },
     "Player.Pause.ExitGame": {
       "text": "Oyundan Çık"
@@ -2365,7 +2425,7 @@
       "text": "Platformlar:"
     },
     "Settings.About.Tagline": {
-      "text": "Visual Novel & Interactive Storytelling Engine"
+      "text": "Görsel roman ve etkileşimli hikâye motoru"
     },
     "Settings.About.Version": {
       "text": "Sürüm:"
@@ -2458,19 +2518,19 @@
       "text": "Build Al"
     },
     "Settings.Shortcut.DeleteNode": {
-      "text": "Seçili Node Sil"
+      "text": "Seçili düğümü sil"
     },
     "Settings.Shortcut.Fullscreen": {
       "text": "Tam Ekran"
     },
     "Settings.Shortcut.NewNode": {
-      "text": "Yeni Node Ekle"
+      "text": "Yeni düğüm ekle"
     },
     "Settings.Shortcut.OpenHub": {
       "text": "Hub'ı Aç"
     },
     "Settings.Shortcut.PlayMode": {
-      "text": "Play Mode"
+      "text": "Oynatma kipi"
     },
     "Settings.Shortcut.QuickSearch": {
       "text": "Hızlı Arama"
@@ -2629,7 +2689,7 @@
       "text": "Yakında gelecek"
     },
     "Store.Name": {
-      "text": "Assets Store"
+      "text": "Varlık Mağazası"
     },
     "Translation.State.Changed": {
       "text": "Değişti"
@@ -2656,7 +2716,7 @@
       "text": "Oyun önizlemesi (sağ tık: bağımsız pencere)"
     },
     "View.Node": {
-      "text": "Node"
+      "text": "Düğüm"
     },
     "View.Node.Tip": {
       "text": "Hikâye akışı (düğüm grafiği)"
