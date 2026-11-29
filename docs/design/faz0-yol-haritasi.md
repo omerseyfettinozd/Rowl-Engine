@@ -81,7 +81,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 
 | # | Konu | Adaylar (öneri **kalın**) | Durum | Bağlı | Sahip | Sıra |
 |---|---|---|---|---|---|---|
-| K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'te Chaple'a 3 soru | — | ana | S1 |
+| K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. **Kalan:** Chaple onayı | — | ana | S1 |
 | K2 | ECS temeli | **bevy_ecs** · hecs · flecs | 🟡 Ölçüldü, hepsi eşiği geçti (`spikes/ecs`). **Eksik:** temiz derleme süresi, `MEASURE.md`, ADR 0002 | K1, K32 | ana | S1 |
 | K3 | Editör–motor köprüsü | **csbindgen** · cbindgen · uniffi | ⏸ Kod var, ölçüm yok. Dal `claude/xenodochial-liskov-8536d9`. **Eksik:** ölçüm, iOS statik bağlantı, hata/panik/iş parçacığı sözleşmesi (§5a) | K23 | alt-K3 | S1 |
 | K4 | Çizim | **wgpu** · SDL3 GPU | ⏸ wgpu: kare 0,29 ms, açılış 0,39 sn. **Eksik:** SDL3 ve Android ölçümü. Dal `claude/great-taussig-12bc62` | K26 | alt-K4 | S1 |
@@ -106,11 +106,11 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler. iOS ayrı süreç izin vermez; bunu da hesaba kat | K3, K25 | ana | S1 |
 | K24 | Sahne görünümünü editöre gömme | wgpu dokusunu Avalonia'ya paylaşma · kare kopyalama · ayrı pencere | ⬜ **En büyük teknik risk**; telefonda da çalışmalı. Erken denenmeli (`spikes/embed-view/`) | K4, K12, K23 | ana | S1 |
 | K25 | iOS kısıtları | iOS JIT'e izin vermez: Luau JIT kapalı, WASM için yorumlayıcı (wasmtime Pulley · wasmi). App Store / Play kuralları (indirilen kod, mod) | ⬜ K7 ve K8'i etkiler | K7, K8, K23 | ana | S1 |
-| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | ⬜ Bugünkü `PERFORMANCE_BUDGETS.md`'den başlanır; her denemenin eşiği buradan türetilir | — | ana + Chaple | S1 |
-| K27 | Kullanıcı ve deneyim tasarımı | Kimin için (yeni başlayan yazar, sanatçı, modcu)? Rakip analizi (Ren'Py, Naninovel, TyranoBuilder, Godot). Editör tasarım dili, ilk açılış deneyimi, şablonlar | ⬜ "Kolay ve eğlenceli" bunun ölçüsü | K22 | ana + Chaple | S2 |
+| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | 🟡 **Hedef seçildi (Chaple):** 3–4 yıllık orta seviye Android (ör. 4 GB RAM, Vulkan 1.1, Android 10+). **Kalan:** bütçe sayıları (`PERFORMANCE_BUDGETS.md`'den başlanır); her denemenin eşiği buradan türetilir | — | ana + Chaple | S1 |
+| K27 | Kullanıcı ve deneyim tasarımı | Kimin için (yeni başlayan yazar, sanatçı, modcu)? Rakip analizi (Ren'Py, Naninovel, TyranoBuilder, Godot). Editör tasarım dili, ilk açılış deneyimi, şablonlar | 🟡 **Hedef kullanıcı seçildi (Chaple):** önce kod bilmeyen yazar; sanatçı ve modcu ileri seçeneklerle. **Kalan:** rakip analizi, ilk açılış deneyimi, şablonlar | K22 | ana + Chaple | S2 |
 | K28 | Editör eklentileri ve canlı yenileme | Editörün C# eklentilerle genişlemesi; dosya değişince oyunun canlı yenilenmesi (oynarken düzenleme) | ⬜ Yaratıcılık katmanı | K10, K33 | — | S3 |
 | K29 | Sürüm kontrolü ve iş birliği | Editörde git ile çalışma; çakışma çözümü (sahne başına dosya bunu kolaylaştırır) | ⬜ | K1 | — | S3 |
-| K30 | **Geçiş stratejisi** | **Ayrı yeni motor + eski motor bakım modunda + dönüştürücüyle geçiş** · eski C++ motorun içine Rust parçaları tek tek takmak | ⬜ **Karar Chaple'da**, ayrıntı §9 | K22, K23 | Chaple | S1 |
+| K30 | **Geçiş stratejisi** | **Ayrı yeni motor + eski motor bakım modunda + dönüştürücüyle geçiş** · eski C++ motorun içine Rust parçaları tek tek takmak | ✅ **Karar (Chaple):** ayrı yeni motor. Eski motor dokunulmaz yedeğe alındı (§9) | K22, K23 | Chaple | S1 |
 | K31 | Kod düzeni ve repo | **Aynı repo, yeni kök `rowl2/` (Cargo çalışma alanı + .NET çözümü)** · ayrı repo | ⬜ Crate listesi, bağımlılık kuralının zorlanması (`cargo-deny` bans + crate başına izinli bağımlılık listesi), dal stratejisi | K30 | ana | S1 |
 | K32 | Motor modül sınırları | Tasarım: dal başına crate, sistem arayüzleri (trait), kayıt defteri, olay yolu | ⬜ `docs/design/motor-modulleri.md`. "Yerleşik = mod" kuralının kodda uygulanışı burada yazılır | K2, K31 | ana | S1 |
 | K33 | Mod API'si ve kararlılık sözleşmesi | Mod bildirimi (manifest), **semver** API sürümü, izinler, bağımlılık ve çakışma çözümü, dağıtım (dosya · mağaza atölyesi) | ⬜ | K32, K34 | ana | S2 |
@@ -177,8 +177,8 @@ Konuya özel eklemeler:
 Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok 2 alt oturum çalışır (kota).
 
 1. **Chaple kararları:**
-   - Önce K30 (geçiş stratejisi), çünkü K31 ve faz haritası buna bağlı.
-   - Sonra K1'in 3 sorusu, K26 (en zayıf cihaz), K21, K27 ve §8'deki diğer sorular.
+   - ✅ K30 (ayrı yeni motor), K26 hedef cihaz, K27 hedef kullanıcı verildi; K1 soruları analizle karara bağlandı.
+   - Kalanlar: K1 kararlarının onayı, K31, faz haritası, K21 ve §8'deki diğer sorular.
 2. **S1 belgeleri (ana oturum):**
    - K22 envanteri,
    - K31 kod düzeni,
@@ -224,33 +224,37 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 Oyun konsolları (Switch, PlayStation, Xbox: kapalı SDK'lar), çok oyunculu ağ, 3B. Gerekirse ayrı karar.
 
 ## 8. Açık sorular (Chaple)
-- **K30 geçiş stratejisi:** Ayrı yeni motor + eski motor bakım modunda mı, yoksa eski motorun içine Rust parçaları tek tek mi takılsın? (§9)
 - **K31:** Yeni kod aynı repoda (`rowl2/`) mı, ayrı repoda mı?
 - **Faz haritası (§10):** Faz sırası uygun mu?
-- **K1:**
-  - Sahne başına ayrı dosya mı?
-  - Silinmiş bir sahneye denk gelen kayıtta en yakın sahneden devam mı?
-  - Koşulu tutmayan seçenek gizlensin mi?
+- **K1:** §13'teki analiz ve kararlar uygun mu?
 - **K21:** Rowl'un kendi lisansı ne olacak (açık kaynak mı, ücretli mi)?
 - **Web:** Tarayıcıda oynama ve düzenleme de istiyor musun? Avalonia ve wgpu ikisi de web'i destekliyor.
 - **Bulut:** Kayıtların cihazlar arasında eşitlenmesi ileride istenir mi? (K38)
-- **K26:** Desteklenecek en zayıf cihaz ne olsun (ör. 3–4 yıllık orta seviye Android)?
-- **K27:** Rowl'u en çok kim kullanacak: hiç kod bilmeyen yazar mı, sanatçı mı, modcu mu?
 - **Açık PR'lar:** #20 (D03–D07, oyuncu teması) ve #21 (editör Hiyerarşi/Denetçi, iki dil) eski motora birleşsin mi?
 - **Zaman:** Faz 0 için bir hedef tarih ya da kota bütçesi var mı?
 
 ## 9. Geçiş stratejisi (K30)
 **Sorun:** Belgenin bazı yerleri "parça parça taşınır", bazı yerleri "temiz yeniden yapım" diyor. Bu ikisi farklı işler.
 
-| | A: Ayrı yeni motor (öneri) | B: Eski motorun içine Rust parçalar |
+| | A: Ayrı yeni motor (seçildi) | B: Eski motorun içine Rust parçalar |
 |---|---|---|
 | Nasıl | Yeni motor `rowl2/` altında sıfırdan, yeni veri modeliyle kurulur. Eski motor çalışmaya devam eder. Proje dönüştürücüyle geçilir | C++ motor yerinde kalır; ses, metin gibi parçalar tek tek Rust ile değiştirilir |
 | Veri modeli | Yeni model (K1) baştan kullanılır | Eski `StoryNode` düzleştirmesi uzun süre kalır; K1 en sona kalır |
 | Risk | Uzun süre iki motor; özellik eşitliği ancak Faz 2 sonunda | C++ ve Rust arasında çifte köprü; bellek hatası riski sürer |
 | "Parça parça" anlamı | Fazlar parça parça ilerler (önce çekirdek, sonra sistemler, sonra editör) | Kod parça parça değişir |
 
-**Önerilen uygulama (A seçilirse):**
-- **Eski motor bakım modunda:** Yeni özellik eklenmez, yalnız hata düzeltilir. Bu, K30 onaylandığı gün başlar.
+**Karar (Chaple, 2026-11-29): A — ayrı yeni motor.** Önce eski motorun bugünkü hâli dokunulmaz bir yere yedeklendi:
+- **GitHub etiketleri:**
+  - `eski-motor/main-2026-11-29` → `cd899fb`
+  - `eski-motor/pr20-2026-11-29` → `0021af2`
+  - `eski-motor/pr21-2026-11-29` → `a954126`
+- **Yerel salt okunur kopya:** `~/Yedekler/rowl-engine-eski-motor-2026-11-29/`
+  - Bütün dalların git bundle'ı (doğrulandı).
+  - Ana checkout'taki commitlenmemiş değişiklikler.
+  - Geri yükleme notu: `BENIOKU.md`.
+
+**Uygulama:**
+- **Eski motor bakım modunda:** Yeni özellik eklenmez, yalnız hata düzeltilir. 2026-11-29 itibarıyla geçerli.
 - **Açık PR'lar:** #20 ve #21 eski motorda kalır. Birleştirme kararı Chaple'da; birleşirse içlerindeki tasarım dersleri (sade arayüz, iki dil) K22 ve K27'ye işlenir.
 - **Dönüştürücü:** İlk sürümü Faz 1'de yazılır (`samples/first_light` altın dosya testi). Tam sürüm eski motor emekli olmadan önce biter.
 - **Emeklilik:** Eski motor, yeni motor K22 envanterinde eşitliğe ulaştığında ve Chaple onayladığında emekli olur.

@@ -1,6 +1,6 @@
 # K1 — Veri modeli ve kayıt formatı (Faz 0)
 
-- **Durum:** Önerildi (Chaple onayı bekliyor)
+- **Durum:** Önerildi. §13'teki 3 soru derin analizle karara bağlandı (Chaple, 2026-11-29: "en iyi yol neyse onu yapalım")
 - **Tarih:** 2026-11-29
 - **İlgili:** `docs/adr/0001-veri-bicimi.md`, `docs/DATA_FORMATS_AND_MIGRATION.md` (bugünkü formatlar)
 
@@ -30,7 +30,8 @@ Yeni modelde editör, motor, kayıt ve modlar **tek bir model** kullanır: sahne
 
 ```
 MyGame/
-  project.rowl.json          # bildirim: kimlik, ad, sürüm, başlangıç sahnesi, çözünürlük, diller, modlar
+  project.rowl.json          # bildirim: kimlik, ad, sürüm, başlangıç sahnesi, çözünürlük, diller, modlar, revision
+  redirects.json             # silinen sahne → kayıtların gideceği sahne (yazar belirler, §13.2)
   variables.json             # değişken bildirimleri (tür + varsayılan + kapsam)
   chapters/
     01-sabah/
@@ -125,7 +126,7 @@ Nesne kimlikleri (`"bg1"`) de `"obj:" + düğüm + ":" + eski_id` ile aynı yold
 | `background` | `rowl.transform` + `rowl.sprite` | görsel, sığdırma (`cover`/`contain`/`stretch`), renk tonu |
 | `character` | `rowl.transform` + `rowl.sprite` + `rowl.character` | karakter tanımı (ad, renk), ifade/poz, giriş/çıkış animasyonu. **Sahne başına karakter sınırı kalkar** |
 | `dialogue` (+`speaker`, `dialogue_box`) | `rowl.dialogue` | konuşan (karakter ref veya metin), satırlar `[ {content_id, text, voice?} ]`, daktilo, hız, otomatik ilerleme, kutu stili ref |
-| `choice` | `rowl.choice` | `options: [ {id, content_id, text, to, when?, label} ]`. `when` yanlışsa seçenek gizlenir ya da soluk görünür (`hidden`/`disabled`) |
+| `choice` | `rowl.choice` | `options: [ {id, content_id, text, to, when?, label, if_false?, locked_hint?, always?} ]`. `when` yanlışsa seçenek gizlenir ya da kilitli görünür (`if_false: hidden/locked`). Ayrıntı §13.3 |
 | `audio` | `rowl.music` + `rowl.sound` | müzik: parça, geçiş türü/süresi, döngü. Efekt: dosya, gecikme, kanal. **Ses seviyesi bileşende değil, profilde** |
 | `variable` | `rowl.set_variables` | `ops: [ {var, op: set/add/sub/toggle, value} ]`. Sahneye girişte çalışır |
 | `condition` | kaldırılır | `flow.next[].when` ve `choice.options[].when` |
@@ -223,7 +224,7 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
 | `format` bizden yeni | Salt okunur; yüklenmez, dosyaya dokunulmaz |
 | Sahne var, satır var | Kaldığı yerden devam |
 | Sahne var, satır silinmiş | `line_index` en yakın satıra kırpılır |
-| Sahne silinmiş | `trail` geriye doğru taranır; hâlâ var olan son sahneden devam edilir. Hiçbiri yoksa bölüm başı, o da yoksa oyun başı. Oyuncuya kısa bir not gösterilir: "Hikâye güncellendi, en yakın noktadan devam ediliyor" |
+| Sahne silinmiş | Önce `redirects.json` (yazarın seçtiği sahne). Yoksa `trail` geriye doğru taranır; hâlâ var olan son sahneden devam edilir. Hiçbiri yoksa bölüm başı, o da yoksa oyun başı. Oyuncuya kısa bir not gösterilir: "Hikâye güncellendi, en yakın noktadan devam ediliyor". Geri dönülen sahnenin giriş etkileri yeniden çalışmaz (§13.2) |
 | Değişken silinmiş / eklenmiş | Silinen atılır; eklenen varsayılanı alır |
 | Değişken türü değişmiş | Dönüştürülebiliyorsa dönüştürülür (`"10"` → `10`), yoksa varsayılan |
 | Bileşen/nesne silinmiş | `state` kaydı atılır |
@@ -305,8 +306,74 @@ Bugünkü `full_story_graph.json` (v4, 3 düğüm) yeni modele taşındı. **Kay
 - **Kayıtlar:** düğüm kimliği UUIDv5 ile sahneye eşlenir. Değişkenler `variables.json`'daki türlere dönüştürülür. Ses seviyeleri profile taşınır (profilde değer yoksa).
 - **Rapor:** dönüştürülemeyen her şey satır satır listelenir; sessizce atılan hiçbir şey olmaz.
 
-## 13. Açık sorular (Chaple)
+## 13. Kararlar: derin analiz (2026-11-29)
+Chaple 3 soruyu "en iyi yol neyse onu yapalım" diye bıraktı. Her biri için seçenekler, ölçütler ve karar aşağıda.
 
-1. **Sahne başına dosya:** Önerim bu. Alternatif bölüm başına tek dosya.
-2. **Silinmiş sahneye denk gelen kayıt:** Önerim "en yakın var olan sahneden devam + kısa not". Alternatif: oyuncuya sormak.
-3. **Seçenek koşulu yanlışsa:** Varsayılan önerim "gizle", yazar seçenek bazında "soluk göster" seçebilir.
+### 13.1 Proje dosyaları nasıl bölünsün?
+**Seçenekler:**
+- A: Sahne başına bir dosya.
+- B: Bölüm başına bir dosya.
+- C: Bütün hikâye tek dosyada (bugünkü `full_story_graph.json`).
+
+| Ölçüt | A: Sahne başına | B: Bölüm başına | C: Tek dosya |
+|---|---|---|---|
+| Git farkı ve birleştirme (K29) | En küçük fark; iki kişi farklı sahnede çakışmaz | Aynı bölümde çalışan iki kişi çakışır | Her değişiklik aynı dosyada; çakışma sık |
+| Editör kaydı | Yalnız değişen sahne yazılır | Bütün bölüm yazılır | Her seferinde bütün proje yazılır; büyük projede yavaş |
+| Telefonda bellek | Sahne ya da bölüm tek başına açılır | Bölüm tek başına açılır | Hepsi belleğe girer |
+| Mod katmanı (UUID ile üzerine yazma) | Dosya = birim; çok kolay | Mod bütün bölümü kopyalamak zorunda kalır | Zor |
+| Çok dosyaya dokunan değişiklikte tutarlılık | Risk: bir kısmı yazılıp yarıda kalabilir | Daha az risk | Tek atomik yazma |
+| Dosya sayısı | Binlerce küçük dosya olabilir; Android SAF yavaş | Az | 1 |
+
+**Riskler ve önlemler (A seçilirse):**
+- **Yarıda kalan kayıt:** Editör bir "kaydetme işlemi" kullanır:
+  - değişen bütün dosyaları önce `.tmp` olarak yazar,
+  - sonra sırayla adlarını değiştirir,
+  - en son `project.rowl.json` içindeki `revision` sayacını artırır.
+  Açılışta yarım `.tmp` bulunursa işlem tamamlanır ya da geri alınır.
+- **Değişiklikler çoğunlukla tek dosyaya dokunur:** Bağlantılar yalnız **çıkan** tarafta, kaynak sahnede saklanır; gelen bağlantı tutulmaz. Sahne adını değiştirmek de başka dosyaya dokunmaz (UUID).
+- **Çok sayıda dosya:** Oyuncu sürümünde sorun olmaz, çünkü dışa aktarmada hepsi tek `.rowlpkg` paketine girer. Telefondaki editör projeyi uygulamanın kendi klasöründe tutar, SAF yalnız içe/dışa aktarmada kullanılır.
+
+**Karar: A — sahne başına bir dosya**, yukarıdaki üç önlemle birlikte. Unity, Godot ve Naninovel de kaynakta dosyayı böyle küçük birimlere böler.
+
+### 13.2 Kayıttaki sahne silinmişse ne olsun?
+**Seçenekler:**
+- A: `trail` ile en yakın var olan sahneden devam etmek ve kısa bir not göstermek (ilk öneri).
+- B: Oyuncuya sormak.
+- C: Yazarın yönlendirmesi + A yedek olarak.
+
+**Analiz:**
+- **B kötü:** Oyuncu hikâyenin yapısını bilmez; "hangi sahneden devam?" sorusunu cevaplayamaz.
+- **A'nın açığı:** Yazar sahneyi çoğu zaman bir başkasıyla **değiştirmek** için siler. En doğru yeri yalnız yazar bilir. `trail` geriye dönmek oyuncuya aynı sahneleri yeniden oynatabilir.
+- **Gizli hata:** Geri dönülen sahnenin giriş etkileri (`rowl.set_variables`, ör. "altın +10") yeniden çalışırsa değişkenler iki kez uygulanır.
+
+**Karar: C — katmanlı yedekleme.** Sıra şöyle:
+1. **Yazarın yönlendirmesi (`redirects.json`):**
+   - Editör, yayımlanmış bir sürümde bulunan bir sahne silinirken yazara "Bu sahnedeki kayıtlar nereye gitsin?" diye sorar.
+   - Önerdiği seçenek, silinen sahnenin yerine bağlanan sahnedir.
+   - Cevap `redirects.json` dosyasına `eski-uuid → yeni-uuid` olarak yazılır. Zincirleme yönlendirme çözülür; döngü olursa editörün denetleyicisi uyarır.
+2. **`trail`:** Geriye doğru taranır; hâlâ var olan son sahne bulunur.
+3. **Bölüm başı**, o da yoksa **oyun başı**.
+4. **Oyuncuya kısa bir not:** "Hikâye güncellendi, en yakın noktadan devam ediliyor." Not çeviri kataloğundan gelir. Telemetriye `save.fallback` olayı düşer.
+
+**Kural:** Yedek bir sahneye dönülünce sahnenin **giriş etkileri yeniden çalışmaz.** Kayıttaki değişkenler zaten o etkileri içeriyor; oyun, sahnenin ilk satırından "yüklenmiş" olarak devam eder.
+
+### 13.3 Koşulu tutmayan seçenek ne olsun?
+**Seçenekler:**
+- A: Hep gizle.
+- B: Hep kilitli (soluk) göster.
+- C: Seçenek başına yazar seçer; projede bir varsayılan olur.
+
+**Analiz:**
+- **Gizlemenin artısı:** Gizlenen seçenek sürprizi korur.
+- **Kilitli göstermenin artısı:** Kilitli seçenek oyuncuyu yeniden oynamaya teşvik eder ("parayla açılır" ipucu).
+- **Türün geleneği:** İkisi de yaygın. Ren'Py varsayılan olarak gizler; birçok oyun kilitli seçeneği ipucuyla gösterir. Tek doğru yok, demek ki karar yazarındır (kural 6: yazar özelleştirir).
+- **Gizli hata:** Bütün seçeneklerin koşulu yanlışsa oyun takılır.
+
+**Karar: C.**
+- Seçenekte `if_false: "hidden" | "locked"` alanı bulunur. Projenin varsayılanı `hidden`'dır (`project.rowl.json`).
+- `locked` seçeneğe isteğe bağlı bir **kilit ipucu** eklenebilir (`locked_hint`, çevrilir; ör. "10 altın gerekir").
+- **Hepsi yanlışsa:**
+  - Editörün denetleyicisi bu durum mümkünse uyarır.
+  - Çalışma anında sırayla şunlar denenir: önce `always: true` işaretli seçenek, yoksa sahnenin `flow.next` kenarları, o da yoksa ilk seçenek. Bu durumda telemetriye `choice.all_false` uyarısı düşer.
+- **Koşulun değerlendirilme anı:** Koşul, menünün göründüğü an değerlendirilir; sahneye giriş anı kullanılmaz.
+- **Erişilebilirlik:** Ekran okuyucu kilitli seçeneği "kilitli" diye ve ipucuyla birlikte okur.
