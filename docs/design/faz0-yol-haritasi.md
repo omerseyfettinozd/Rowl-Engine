@@ -89,7 +89,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**, karar 14 ile ölçüme yeniden açıldı: `spikes/format/`). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. Chaple onayladı (karar 20–22) | — | ana | S1 |
 | K2 | ECS temeli | **bevy_ecs** · hecs · flecs | 🟡 Ölçüldü, hepsi eşiği geçti (`spikes/ecs`). **Eksik:** temiz derleme süresi, `MEASURE.md`, ADR 0002 | K1, K32 | ana | S1 |
 | K3 | Editör–motor köprüsü | **csbindgen** · cbindgen · uniffi | ⏸ Kod var, ölçüm yok. Dal `claude/xenodochial-liskov-8536d9`. **Eksik:** ölçüm, iOS statik bağlantı, hata/panik/iş parçacığı sözleşmesi (§5a) | K23 | alt-K3 | S1 |
-| K4 | Çizim | **wgpu** · SDL3 GPU | ⏸ wgpu: kare 0,29 ms, açılış 0,39 sn. **Eksik:** SDL3 ve Android ölçümü. Dal `claude/great-taussig-12bc62` | K26 | alt-K4 | S1 |
+| K4 | Çizim (+ gölgelendirici, art-işlem, parçacık) | **wgpu** · SDL3 GPU | ⏸ wgpu: kare 0,29 ms, açılış 0,39 sn. **Eksik:** SDL3 ve Android ölçümü. Dal `claude/great-taussig-12bc62` | K26 | alt-K4 | S1 |
 | K5 | Metin | **cosmic-text** · swash + rustybuzz | ⏸ Dizgi 0,10 ms (K4 dalında). **Eksik:** sağdan sola, yedek yazı tipi, emoji ölçümü | K4, K35 | alt-K4 | S1 |
 | K6 | Ses | kira · rodio · cpal · miniaudio (C, kamu malı) + çözücüler: Symphonia (MPL) · libopus (BSD) · lewton. **Opus desteği şart** | ⏸ Kod var, gecikme/bellek kısmi, senaryo ölçümü boş. **Eksik:** senaryo, Android gecikmesi. Dal `claude/competent-poincare-2c6958` | K26 | alt-K6 | S1 |
 | K7 | Betik dili | **Luau** · Lua 5.4 (mlua) | ⬜ Başlamadı. Deneme `spikes/script/`. iOS'ta derlenmesi ve JIT'siz hızı da ölçülür | K25, K34 | ana | S1 |
@@ -107,7 +107,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K19 | İş parçacığı ve zamanlama | Tek ana döngü + iş havuzu (**rayon**) · async | ⬜ Mobil askıya alma uyumu | K2, K3 | — | S2 |
 | K20 | Derleme, dağıtım, CI | Cargo çalışma alanı, **cargo-ndk** (Android), xcframework (iOS), wasm (web oyuncu), çapraz derleme | ⬜ Test önce Linux; diğerleri "derleniyor" kapısı | K31 | — | S2 |
 | K21 | Rowl'un kendi lisansı ve iş modeli | MIT/Apache · ücretli · karma | ✅ **Karar (Chaple, karar 5):** karma model (§12). Motor MIT/Apache; editör kaynağı görünür + gecikmeli MIT; gelir: Steam ve mağaza satışı, ek paketler, varlık mağazası komisyonu. **Kalan:** hukuki metin (Faz 4 öncesi) | K38 | Chaple | S2 |
-| K22 | **Mevcut özellik envanteri** | Bugünkü motor ve editördeki her özelliğin listesi: galeri, müzik odası, başarımlar, geçmiş (backlog), otomatik/atla, bölümler, profil, erişilebilirlik, çeviri masası, çökme günlüğü, kayıt yuvaları… Her biri için: yeni motorda nerede, hangi fazda | ⬜ **Hiçbir şey sessizce kaybolmamalı.** Kaynak: `docs/*_CONTRACT.md` ve `IMPLEMENTATION_STATUS.md` | — | ana | S1 |
+| K22 | **Mevcut özellik envanteri** | Bugünkü motor ve editördeki her özelliğin listesi: galeri, müzik odası, başarımlar, geçmiş (backlog), otomatik/atla, bölümler, profil, erişilebilirlik, çeviri masası, çökme günlüğü, kayıt yuvaları… Her biri için: yeni motorda nerede, hangi fazda | 📝 **Taslak yazıldı:** `docs/design/ozellik-envanteri.md`: 183 özellik (tam 120, kısmi 37, yalnız belgede 26), yeni motordaki yeri ve fazı; belge–kod çelişkileri. K42–K45 buradan çıktı. **Kalan:** satır satır doğrulama, Chaple'ın gözden geçirmesi | — | ana | S1 |
 | K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler. iOS ayrı süreç izin vermez; bunu da hesaba kat | K3, K25 | ana | S1 |
 | K24 | Sahne görünümünü editöre gömme | wgpu dokusunu Avalonia'ya paylaşma · kare kopyalama · ayrı pencere | ⬜ **En büyük teknik risk**; telefonda da çalışmalı. Erken denenmeli (`spikes/embed-view/`) | K4, K12, K23 | ana | S1 |
 | K25 | iOS kısıtları | iOS JIT'e izin vermez: Luau JIT kapalı, WASM için yorumlayıcı (wasmtime Pulley · wasmi). App Store / Play kuralları (indirilen kod, mod) | ⬜ K7 ve K8'i etkiler | K7, K8, K23 | ana | S1 |
@@ -127,6 +127,10 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K39 | Güncelleme ve yama | Oyun için fark paketi, editörün kendini güncellemesi, sürüm kanalları (kararlı / deneme) | ⬜ Kayıt uyumluluğu (K1) bununla birlikte düşünülür | K1, K34 | — | S3 |
 | K40 | Belgeler ve öğrenme | Yazar rehberi, şemadan otomatik modcu API belgesi, örnek projeler ve şablonlar, TR/EN | ⬜ | K27, K33 | — | S3 |
 | K41 | **Editör arayüz dili** | Avalonia (C#, bugünkü) · Rust arayüzü: **egui** · Makepad · Slint (lisansı kontrol edilecek) | ⬜ Karar 1'in açık kalan yarısı. Deneme `spikes/editor-ui/`: aynı mini editör (Hiyerarşi + Denetçi + uzun metin + sahne görünümü) iki yolda kurulur. Linux ve Honor telefonda ölçülür: Türkçe metin ve klavye (IME), ekran okuyucu, kare süresi, sahne gömme, geliştirme hızı | K3, K9, K10, K12, K24 | ana | S1 |
+| K42 | Ek içerik ve kilit açma | Galeri, müzik odası, başarımlar, açılan sonlar, bölüm seçme; yazar tanımı `extras/` + `persistent` değişkenler | ⬜ Eski motorda çoğu yalnız belgede (K22) | K1, K13, K38 | ana | S2 |
+| K43 | Görsel (blok) betik | Luau'ya derlenen blok editörü · yalnız düğüm grafiği · yok | ⬜ Kod bilmeyen yazar için (K27) | K7, K36, K41 | ana | S2 |
+| K44 | Oyun mekaniği genişletmeleri | Zamanlı seçim, noktala-tıkla, mini oyun: yerleşik · mod/eklenti | ⬜ | K7, K13, K33 | — | S3 |
+| K45 | Editörde yapay zekâ yardımcısı + öğreticiler | Yardımcı (yazım, tutarlılık, çeviri önerisi), etkileşimli öğretici, başlangıç şablonları | ⬜ Eski editörde yardımcı paneli var (K22) | K27, K36, K40 | — | S3 |
 
 ### 5a. Alt oturumlara iletilecek ek gereksinimler
 Her alt oturum briefine şunlar eklenir:
@@ -211,7 +215,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 7. Dikey dilim onaylanırsa **Faz 1** (çekirdek) başlar.
 
 ## 7b. Faz 0'ın çıkış ölçütü (ne zaman "bitti" deriz)
-- K1–K41'in her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
+- K1–K45'in her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
 - Dikey dilim Linux'ta ve Android'de çalışıyor, ölçümler K26 eşiklerinin altında, Chaple gerçek pencerede denedi.
 - K22 envanterinde her özelliğin bir yeri ve fazı var.
 - K30 geçiş stratejisi ve §10 faz haritası Chaple tarafından onaylandı.
