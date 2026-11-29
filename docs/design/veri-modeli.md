@@ -323,7 +323,7 @@ Bugünkü `full_story_graph.json` (v4, 3 düğüm) yeni modele taşındı. **Kay
   - Aynı dönüştürücü komut satırı aracı olarak da durur (ajanlar ve toplu iş için).
 
 ## 13. Kararlar: derin analiz (2026-11-29)
-Chaple 3 soruyu "en iyi yol neyse onu yapalım" diye bıraktı. Her biri için seçenekler, ölçütler ve karar aşağıda.
+Chaple 3 soruyu "en iyi yol neyse onu yapalım" diye bıraktı. Her biri için seçenekler, ölçütler ve karar aşağıda. **Chaple üçünü de onayladı (karar turu 20–22).**
 
 ### 13.1 Proje dosyaları nasıl bölünsün?
 **Seçenekler:**

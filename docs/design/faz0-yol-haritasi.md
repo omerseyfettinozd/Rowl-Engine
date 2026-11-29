@@ -86,7 +86,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 
 | # | Konu | Adaylar (öneri **kalın**) | Durum | Bağlı | Sahip | Sıra |
 |---|---|---|---|---|---|---|
-| K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**, karar 14 ile ölçüme yeniden açıldı: `spikes/format/`). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. **Kalan:** Chaple onayı | — | ana | S1 |
+| K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**, karar 14 ile ölçüme yeniden açıldı: `spikes/format/`). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. Chaple onayladı (karar 20–22) | — | ana | S1 |
 | K2 | ECS temeli | **bevy_ecs** · hecs · flecs | 🟡 Ölçüldü, hepsi eşiği geçti (`spikes/ecs`). **Eksik:** temiz derleme süresi, `MEASURE.md`, ADR 0002 | K1, K32 | ana | S1 |
 | K3 | Editör–motor köprüsü | **csbindgen** · cbindgen · uniffi | ⏸ Kod var, ölçüm yok. Dal `claude/xenodochial-liskov-8536d9`. **Eksik:** ölçüm, iOS statik bağlantı, hata/panik/iş parçacığı sözleşmesi (§5a) | K23 | alt-K3 | S1 |
 | K4 | Çizim | **wgpu** · SDL3 GPU | ⏸ wgpu: kare 0,29 ms, açılış 0,39 sn. **Eksik:** SDL3 ve Android ölçümü. Dal `claude/great-taussig-12bc62` | K26 | alt-K4 | S1 |
@@ -111,7 +111,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler. iOS ayrı süreç izin vermez; bunu da hesaba kat | K3, K25 | ana | S1 |
 | K24 | Sahne görünümünü editöre gömme | wgpu dokusunu Avalonia'ya paylaşma · kare kopyalama · ayrı pencere | ⬜ **En büyük teknik risk**; telefonda da çalışmalı. Erken denenmeli (`spikes/embed-view/`) | K4, K12, K23 | ana | S1 |
 | K25 | iOS kısıtları | iOS JIT'e izin vermez: Luau JIT kapalı, WASM için yorumlayıcı (wasmtime Pulley · wasmi). App Store / Play kuralları (indirilen kod, mod) | ⬜ K7 ve K8'i etkiler | K7, K8, K23 | ana | S1 |
-| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | 🟡 **Hedef seçildi (Chaple):** 3–4 yıllık orta seviye Android (ör. 4 GB RAM, Vulkan 1.1, Android 10+). **Kalan:** bütçe sayıları (`PERFORMANCE_BUDGETS.md`'den başlanır); her denemenin eşiği buradan türetilir | — | ana + Chaple | S1 |
+| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | 🟡 **Hedef seçildi (Chaple):** 3–4 yıllık orta seviye Android (ör. 4 GB RAM, Vulkan 1.1, Android 10+). **Test cihazları (karar 23):** Honor (orta) ve Xiaomi Redmi (eski, alt uç; model ve RAM adb ile doğrulanacak). **Kalan:** bütçe sayıları (`PERFORMANCE_BUDGETS.md`'den başlanır); her denemenin eşiği buradan türetilir | — | ana + Chaple | S1 |
 | K27 | Kullanıcı ve deneyim tasarımı | Kimin için (yeni başlayan yazar, sanatçı, modcu)? Rakip analizi (Ren'Py, Naninovel, TyranoBuilder, Godot). Editör tasarım dili, ilk açılış deneyimi, şablonlar | 🟡 **Hedef kullanıcı seçildi (Chaple):** önce kod bilmeyen yazar; sanatçı ve modcu ileri seçeneklerle. **Kalan:** rakip analizi, ilk açılış deneyimi, şablonlar | K22 | ana + Chaple | S2 |
 | K28 | Editör eklentileri ve canlı yenileme | Editörün C# eklentilerle genişlemesi; dosya değişince oyunun canlı yenilenmesi (oynarken düzenleme) | ⬜ Yaratıcılık katmanı | K10, K33 | — | S3 |
 | K29 | Sürüm kontrolü ve iş birliği | Editörde git ile çalışma; çakışma çözümü (sahne başına dosya bunu kolaylaştırır) | ⬜ | K1 | — | S3 |
@@ -313,6 +313,10 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 17 | Kayıt koruması | Varsayılan imzasız; yazar isterse imza. Değiştirilmiş kayıt yüklenir ama başarımlar kapanır |
 | 18 | Geri sarma | Geçmiş kayda yazılır; yüklemeden sonra da geri sarılır; adım sayısını yazar ayarlar |
 | 19 | Eski proje dönüşümü | Editörde tek tık + rapor ve önizleme; komut satırı aracı da var |
+| 20 | Sahne başına dosya | Onaylandı: geçici dosya + yeniden adlandırma ile güvenli kayıt; oyuncu sürümünde tek paket |
+| 21 | Silinmiş sahne | Onaylandı: yazarın yönlendirmesi → geçilen son sahne → bölüm başı; etkiler iki kez çalışmaz |
+| 22 | Koşulu tutmayan seçenek | Onaylandı: varsayılan gizli, yazar isterse kilitli + ipucu; hepsi kapalıysa yedek |
+| 23 | Test cihazları | Honor + Chaple'ın eski Xiaomi Redmi telefonu (alt uç) |
 
 ## 12. İş modeli ve Rowl'un lisansı (K21, karar 5)
 **Gelir (Chaple, Aseprite örneği):**
