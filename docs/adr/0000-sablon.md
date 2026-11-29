@@ -8,7 +8,8 @@ Son söz Chaple'ındır: durum "Önerildi" olarak yazılır, Chaple onaylayınca
 
 **Eleme (biri bile tutmazsa aday elenir)**
 - Ticari kullanım serbest: MIT, Apache-2.0, zlib, BSD, kamu malı. GPL ve statik bağlanan LGPL elenir.
-- Linux ve Android (aarch64) üzerinde çalışır.
+- **Her cihaz:** Linux, Windows, macOS, Android ve iOS üzerinde çalışabilir (derlenir ve resmi/etkin desteği var). Denemede yalnız Linux test edilir; diğerleri belgeden ve CI/derleme hedefinden doğrulanır, "ölçülmedi" diye açıkça yazılır.
+- **Gözlemlenebilir:** Telemetri kancası takılabilir (süre, hata, olay); kara kutu değil. Bkz. `docs/design/telemetri.md`.
 
 **Puanlama (1–5, ağırlıklı)**
 
