@@ -90,6 +90,14 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K19 | İş parçacığı ve zamanlama | Tek ana döngü + iş havuzu (**rayon**) · async | ⬜ Mobil askıya alma uyumu |
 | K20 | Derleme, dağıtım, CI | Cargo çalışma alanı, **cargo-ndk** (Android), xcframework (iOS), çapraz derleme | ⬜ Test önce Linux; diğerleri "derleniyor" kapısı |
 | K21 | Rowl'un kendi lisansı ve iş modeli | MIT/Apache · ücretli · karma | ⬜ **Karar Chaple'da** |
+| K22 | **Mevcut özellik envanteri** | Bugünkü motor ve editördeki her özelliğin listesi: galeri, müzik odası, başarımlar, geçmiş (backlog), otomatik/atla, bölümler, profil, erişilebilirlik, çeviri masası, çökme günlüğü, kayıt yuvaları… Her biri için: yeni motorda nerede, hangi fazda | ⬜ **Hiçbir şey sessizce kaybolmamalı** |
+| K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler |
+| K24 | Sahne görünümünü editöre gömme | wgpu dokusunu Avalonia'ya paylaşma · kare kopyalama · ayrı pencere | ⬜ **En büyük teknik risk**; telefonda da çalışmalı. Erken denenmeli |
+| K25 | iOS kısıtları | iOS JIT'e izin vermez: Luau JIT kapalı, WASM için yorumlayıcı (wasmtime Pulley · wasmi). App Store / Play kuralları (indirilen kod, mod) | ⬜ K7 ve K8'i etkiler |
+| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | ⬜ Eşikler buna göre yazılır |
+| K27 | Kullanıcı ve deneyim tasarımı | Kimin için (yeni başlayan yazar, sanatçı, modcu)? Rakip analizi (Ren'Py, Naninovel, TyranoBuilder, Godot). Editör tasarım dili, ilk açılış deneyimi, şablonlar | ⬜ "Kolay ve eğlenceli" bunun ölçüsü |
+| K28 | Editör eklentileri ve canlı yenileme | Editörün C# eklentilerle genişlemesi; dosya değişince oyunun canlı yenilenmesi (oynarken düzenleme) | ⬜ Yaratıcılık katmanı |
+| K29 | Sürüm kontrolü ve iş birliği | Editörde git ile çalışma; çakışma çözümü (sahne başına dosya bunu kolaylaştırır) | ⬜ |
 
 ## 6. Her karara uygulanan ortak politikalar
 - **Güvenlik:**
@@ -123,12 +131,31 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
    - Her biri kendi dalında yarım iş bıraktı. Ölçümleri tamamlayıp `MEASURE.md` ve ADR yazacak, `rewrite/faz0-kararlar` tabanlı PR açacak.
    - Briefe iki kuralı ekle: her cihaz (oyun + editör) ve telemetri kancası.
 3. Bu oturumda: K2 ADR'si, K7, K10, K11 denemesi, K12.
-4. Sonra K13–K20: her biri için en az bir sayfalık karar. K21 için Chaple'a sor.
+4. Öncelikli: K22 (envanter), K23 + K24 (editör–motor mimarisi, en büyük risk), K25 (iOS). Sonra K13–K20 ve K26–K29: her biri için en az bir sayfalık karar. K21 için Chaple'a sor.
 5. Chaple'ın onayını al: K1'deki 3 soru, K11 tamam, K21.
 6. **Dikey dilim:** kazanan parçalarla küçük bir oyun.
    - İçerik: 1 sahne, 2 karakter, diyalog, seçim, müzik, kaydet/yükle (hikâye değiştikten sonra yükleme de dahil), 1 Luau betiği, telemetri.
    - Çalışacağı yerler: Linux ve Android; editörden 1 alanı düzenleme.
 7. Dikey dilim onaylanırsa **Faz 1** (çekirdek) başlar.
+
+## 7b. Faz 0'ın çıkış ölçütü (ne zaman "bitti" deriz)
+- K1–K29'un her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
+- Dikey dilim Linux'ta ve Android'de çalışıyor, ölçümler eşiklerin altında, Chaple gerçek pencerede denedi.
+- K22 envanterinde her özelliğin bir yeri ve fazı var.
+- Risk listesi (aşağıda) güncel.
+
+## 7c. Risk listesi
+| Risk | Etki | Önlem |
+|---|---|---|
+| Sahne görünümünü editöre gömmek (K24) mobilde zor | Editör telefonda eksik kalır | İlk denenecek iş; olmazsa ayrı görünüm |
+| iOS JIT yasağı (K25) | Betik/WASM yavaşlar | Yorumlayıcı ölçülür; eşik ona göre |
+| Bevy sürüm kırılmaları (K2) | Bakım yükü | Sürüm sabitlenir, yükseltme planlı |
+| Tek geliştirici + ajan kotası | Takvim kayar | Paralel oturum sayısı kotaya göre; her oturum ara sonucu diske yazar |
+| Eski projelerin dönüşümü | Kullanıcı işi kaybolur | Belirlenimci dönüştürücü + altın dosya testleri |
+| Özellik kaybı (K22) | Gerileme | Envanter + her faz sonunda kontrol |
+
+## 7d. Kapsam dışı (şimdilik, bilerek)
+Oyun konsolları (Switch, PlayStation, Xbox: kapalı SDK'lar), çok oyunculu ağ, 3B. Gerekirse ayrı karar.
 
 ## 8. Açık sorular (Chaple)
 - **K1:**
@@ -138,3 +165,6 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 - **K21:** Rowl'un kendi lisansı ne olacak (açık kaynak mı, ücretli mi)?
 - **Web:** Tarayıcıda oynama ve düzenleme de istiyor musun? Avalonia ve wgpu ikisi de web'i destekliyor.
 - **Bulut:** Kayıtların cihazlar arasında eşitlenmesi ileride istenir mi?
+- **K26:** Desteklenecek en zayıf cihaz ne olsun (ör. 3–4 yıllık orta seviye Android)?
+- **K27:** Rowl'u en çok kim kullanacak: hiç kod bilmeyen yazar mı, sanatçı mı, modcu mu?
+- **Zaman:** Faz 0 için bir hedef tarih ya da kota bütçesi var mı?
