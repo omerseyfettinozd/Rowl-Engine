@@ -279,8 +279,9 @@ namespace RowlEngine.Editor.ViewModels
 
                 RebuildFilteredObjects();
 
-                // Auto-select first object or null
-                SelectedObject = CurrentNode?.Objects.FirstOrDefault();
+                // Unity gibi: düğüm (sahne) değişince nesne seçili gelmez; Denetçi sahnenin
+                // tamamını gösterir, hiyerarşide nesneye tıklanınca yalnız o nesneye daralır.
+                SelectedObject = null;
             }
         }
 

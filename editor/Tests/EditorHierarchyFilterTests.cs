@@ -58,6 +58,9 @@ public sealed class EditorHierarchyFilterTests : IDisposable
 
         var hvm = _vm.HierarchyViewModel;
         Assert.Equal(3, hvm.FilteredObjects.Count);
+        // Düğüm seçimi nesne seçmez (Unity gibi); hiyerarşide ilk nesneye tıklanır.
+        Assert.Null(hvm.SelectedObject);
+        hvm.SelectObject(node.Objects[0]);
         var selected = hvm.SelectedObject;
         Assert.NotNull(selected);
 

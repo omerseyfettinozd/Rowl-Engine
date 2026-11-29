@@ -723,6 +723,8 @@ namespace RowlEngine.Editor.ViewModels
             Subgraphs.ScopeChanged += (_, _) => NodeGraphViewModel.RefreshScope();
             LivePreviewViewModel = new LivePreviewViewModel(this);
             HierarchyViewModel = new HierarchyViewModel(this);
+            // Denetçi hiyerarşiden önce kurulur: seçili nesne bağlantısı burada kurulur.
+            InspectorScene.AttachHierarchy(HierarchyViewModel);
 
             _smoothTimer = new EditorUiTimer(
                 TimeSpan.FromMilliseconds(16),

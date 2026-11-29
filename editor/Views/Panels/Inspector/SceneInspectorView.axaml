@@ -201,15 +201,34 @@
         <TextBlock Text="{Binding ChapterLabel}" FontSize="{DynamicResource FontSizeSmall}"
                    Foreground="{DynamicResource MutedText}" Margin="0,2,0,0" />
 
+        <!-- Hiyerarşide seçili nesne: Denetçi yalnız onun bileşenlerini gösterir (Unity gibi). -->
+        <DockPanel x:Name="ScopeObjectRow" IsVisible="{Binding IsObjectScoped}" Margin="0,12,0,0">
+          <Button DockPanel.Dock="Right" Classes="text"
+                  Content="{l:T Inspector.Scene.ShowWholeScene}"
+                  Command="{Binding ShowWholeSceneCommand}" />
+          <TextBlock FontSize="{DynamicResource FontSizeBody}"
+                     Foreground="{DynamicResource SecondaryText}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+            <Run Text="{l:T Inspector.Scene.ObjectLabel}" />
+            <Run Text="{Binding ScopeObjectName}" FontWeight="SemiBold"
+                 Foreground="{DynamicResource PrimaryText}" />
+          </TextBlock>
+        </DockPanel>
+        <TextBlock IsVisible="{Binding ShowNoSectionsHint}"
+                   Text="{l:T Inspector.Scene.ObjectNoSections}"
+                   FontSize="{DynamicResource FontSizeBody}"
+                   Foreground="{DynamicResource MutedText}"
+                   TextWrapping="Wrap" Margin="0,16,0,0" />
+
         <!-- Kim konusuyor? -->
-        <StackPanel Margin="0,24,0,0">
+        <StackPanel Margin="0,24,0,0" IsVisible="{Binding ShowSpeakerSection}">
           <Border Classes="separator" Height="1" Margin="0,0,0,24" />
           <TextBlock Text="{l:T Inspector.Scene.SpeakerQuestion}"
                      FontSize="{DynamicResource FontSizeBodyLarge}"
                      Foreground="{DynamicResource SecondaryText}"
                      FontWeight="Medium"
                      Margin="0,0,0,12" />
-          <StackPanel IsVisible="{Binding !HasDialogue}"
+          <StackPanel IsVisible="{Binding ShowAddDialogue}"
                       Orientation="Horizontal"
                       Spacing="8">
             <TextBlock Text="{l:T Inspector.Scene.NoDialogue}"
@@ -221,8 +240,8 @@
                     Command="{Binding AddSectionCommand}"
                     CommandParameter="dialogue" />
           </StackPanel>
-          <StackPanel IsVisible="{Binding HasDialogue}" Spacing="0">
-            <StackPanel Orientation="Horizontal" Spacing="12">
+          <StackPanel IsVisible="{Binding ShowSpeakerBlock}" Spacing="0">
+            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasDialogue}">
               <Grid Width="48" Height="48">
                 <Ellipse Width="48" Height="48" Fill="{DynamicResource SurfaceBackground}" />
                 <Image Width="48" Height="48"
@@ -243,7 +262,7 @@
                        VerticalAlignment="Center"
                        MinWidth="160" />
             </StackPanel>
-            <StackPanel IsVisible="{Binding !HasCharacter}"
+            <StackPanel IsVisible="{Binding ShowAddCharacter}"
                         Orientation="Horizontal"
                         Spacing="8"
                         Margin="0,14,0,0">
@@ -334,7 +353,7 @@
         </StackPanel>
 
         <!-- Ne diyor? -->
-        <StackPanel Margin="0,24,0,0">
+        <StackPanel Margin="0,24,0,0" IsVisible="{Binding ShowLineSection}">
           <Border Classes="separator" Height="1" Margin="0,0,0,24" />
           <TextBlock Text="{l:T Inspector.Scene.LineQuestion}"
                      FontSize="{DynamicResource FontSizeBodyLarge}"
@@ -385,7 +404,7 @@
         </StackPanel>
 
         <!-- Sahne nasil gorunuyor? -->
-        <StackPanel Margin="0,24,0,0">
+        <StackPanel Margin="0,24,0,0" IsVisible="{Binding ShowVisualSection}">
           <Border Classes="separator" Height="1" Margin="0,0,0,24" />
           <TextBlock Text="{l:T Inspector.Scene.VisualQuestion}"
                      FontSize="{DynamicResource FontSizeBodyLarge}"
@@ -475,7 +494,7 @@
         </StackPanel>
 
         <!-- Oyuncunun secimleri -->
-        <StackPanel Margin="0,24,0,0">
+        <StackPanel Margin="0,24,0,0" IsVisible="{Binding ShowChoiceSection}">
           <Border Classes="separator" Height="1" Margin="0,0,0,24" />
           <TextBlock Text="{l:T Inspector.Scene.ChoiceQuestion}"
                      FontSize="{DynamicResource FontSizeBodyLarge}"
@@ -562,7 +581,7 @@
         </StackPanel>
 
         <!-- Ses nasil? -->
-        <StackPanel Margin="0,24,0,0">
+        <StackPanel Margin="0,24,0,0" IsVisible="{Binding ShowAudioSection}">
           <Border Classes="separator" Height="1" Margin="0,0,0,24" />
           <TextBlock Text="{l:T Inspector.Scene.AudioQuestion}"
                      FontSize="{DynamicResource FontSizeBodyLarge}"
@@ -655,14 +674,14 @@
         </StackPanel>
 
         <!-- Gecis ve kamera -->
-        <StackPanel Margin="0,24,0,0">
+        <StackPanel Margin="0,24,0,0" IsVisible="{Binding ShowTransitionSection}">
           <Border Classes="separator" Height="1" Margin="0,0,0,24" />
           <TextBlock Text="{l:T Inspector.Scene.TransitionQuestion}"
                      FontSize="{DynamicResource FontSizeBodyLarge}"
                      Foreground="{DynamicResource SecondaryText}"
                      FontWeight="Medium"
                      Margin="0,0,0,12" />
-          <StackPanel IsVisible="{Binding !HasTransition}"
+          <StackPanel IsVisible="{Binding ShowAddTransition}"
                       Orientation="Horizontal"
                       Spacing="8">
             <TextBlock Text="{l:T Inspector.Scene.NoTransition}"
@@ -744,7 +763,7 @@
               </ContentControl>
             </Expander>
           </StackPanel>
-          <StackPanel IsVisible="{Binding !HasCamera}"
+          <StackPanel IsVisible="{Binding ShowAddCamera}"
                       Orientation="Horizontal"
                       Spacing="8"
                       Margin="0,14,0,0">

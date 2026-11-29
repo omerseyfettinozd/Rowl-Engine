@@ -48,6 +48,8 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
     private ChoiceComponentViewModel? _choiceSubscribed;
     private List<ChapterChoice>? _chapterChoices;
     private List<MusicChoice>? _musicChoices;
+    // Hiyerarşi bağlantısı: seçili nesne Denetçi'nin kapsamını belirler (Unity gibi).
+    private HierarchyViewModel? _hierarchy;
 
     public InspectorSceneViewModel(MainWindowViewModel main)
     {
@@ -61,6 +63,11 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
             dcc.CollectionChanged += OnChaptersChanged;
         _currentNode = ResolveSingle();
         SubscribeNode(_currentNode);
+        if (_main.HierarchyViewModel is { } h)
+        {
+            _hierarchy = h;
+            h.PropertyChanged += OnHierarchyPropertyChanged;
+        }
         FindSections();
         RebuildChoiceRows();
         if (Mode == InspectorMode.Single && _currentNode is not null)
@@ -84,6 +91,9 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         if (_main.Chapters?.Definitions is INotifyCollectionChanged dcc)
             dcc.CollectionChanged -= OnChaptersChanged;
         UnsubscribeNode(_currentNode);
+        if (_hierarchy is not null)
+            _hierarchy.PropertyChanged -= OnHierarchyPropertyChanged;
+        _hierarchy = null;
         DetachRows();
         if (_choiceSubscribed is not null)
             _choiceSubscribed.Options.CollectionChanged -= OnChoiceOptionsChanged;
@@ -98,6 +108,31 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         if (e.PropertyName == nameof(MainWindowViewModel.SelectedNode))
             HandleSelectionChanged();
+    }
+
+    /// <summary>
+    /// Hiyerarşi ana pencereden sonra kurulur; ana pencere onu buraya bağlar.
+    /// Seçili nesne değişince Denetçi o nesnenin bileşenlerini gösterir.
+    /// </summary>
+    public void AttachHierarchy(HierarchyViewModel? hierarchy)
+    {
+        if (_disposed || ReferenceEquals(_hierarchy, hierarchy)) return;
+        if (_hierarchy is not null)
+            _hierarchy.PropertyChanged -= OnHierarchyPropertyChanged;
+        _hierarchy = hierarchy;
+        if (_hierarchy is not null)
+            _hierarchy.PropertyChanged += OnHierarchyPropertyChanged;
+        FindSections();
+        RebuildChoiceRows();
+        RefreshAll();
+    }
+
+    private void OnHierarchyPropertyChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_disposed || e.PropertyName != nameof(HierarchyViewModel.SelectedObject)) return;
+        FindSections();
+        RebuildChoiceRows();
+        RefreshAll();
     }
 
     private void OnSelectedNodesChanged(object? s, NotifyCollectionChangedEventArgs e) => HandleSelectionChanged();
@@ -259,7 +294,13 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
             _audio = null; _transition = null; _camera = null;
             return;
         }
-        var all = _currentNode.AllComponents;
+        // Kök neden: bölümler düğümün tüm nesnelerinden "türün ilki" diye seçiliyordu; hiyerarşide
+        // hangi nesne seçilirse seçilsin Denetçi aynı bileşeni gösteriyordu. Nesne seçiliyse yalnız
+        // onun bileşenleri; seçim yoksa düğümün tamamı (sahne özeti).
+        var scope = ScopeObject;
+        IEnumerable<NodeComponentViewModel> all = scope is not null
+            ? scope.Components
+            : _currentNode.AllComponents;
         _dialogue = all.OfType<DialogueComponentViewModel>().FirstOrDefault();
         _character = all.OfType<CharacterComponentViewModel>().FirstOrDefault();
         _background = all.OfType<BackgroundComponentViewModel>().FirstOrDefault();
@@ -329,6 +370,14 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         RefreshMusicChoices(); OnPropertyChanged(nameof(MultiMusicChoice));
         OnPropertyChanged(nameof(HasMultiAudio)); OnPropertyChanged(nameof(MultiMusicHint));
         OnPropertyChanged(nameof(ChapterSummaries)); OnPropertyChanged(nameof(LastEdited));
+        OnPropertyChanged(nameof(ScopeObject)); OnPropertyChanged(nameof(IsObjectScoped));
+        OnPropertyChanged(nameof(ScopeObjectName));
+        OnPropertyChanged(nameof(ShowSpeakerSection)); OnPropertyChanged(nameof(ShowSpeakerBlock));
+        OnPropertyChanged(nameof(ShowAddDialogue)); OnPropertyChanged(nameof(ShowAddCharacter));
+        OnPropertyChanged(nameof(ShowLineSection)); OnPropertyChanged(nameof(ShowVisualSection));
+        OnPropertyChanged(nameof(ShowChoiceSection)); OnPropertyChanged(nameof(ShowAudioSection));
+        OnPropertyChanged(nameof(ShowTransitionSection)); OnPropertyChanged(nameof(ShowAddTransition));
+        OnPropertyChanged(nameof(ShowAddCamera)); OnPropertyChanged(nameof(ShowNoSectionsHint));
     }
 
     // ── Durum ──
@@ -338,6 +387,42 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         _main.SelectedNode is not null ? InspectorMode.Single : InspectorMode.Empty;
 
     public NodeViewModel? Node => Mode == InspectorMode.Single ? _main.SelectedNode : null;
+
+    // ── Hiyerarşi kapsamı ──
+
+    /// <summary>Hiyerarşide seçili ve bu düğüme ait nesne; yoksa null (sahnenin tamamı).</summary>
+    public FrameObjectViewModel? ScopeObject
+    {
+        get
+        {
+            var obj = _hierarchy?.SelectedObject;
+            return obj is not null && _currentNode is not null && _currentNode.Objects.Contains(obj)
+                ? obj
+                : null;
+        }
+    }
+
+    public bool IsObjectScoped => ScopeObject is not null;
+    public string ScopeObjectName => ScopeObject?.Name ?? string.Empty;
+
+    // Nesne seçiliyken yalnız o nesnenin sahip olduğu bölümler görünür; "ekle" satırları gizlenir.
+    public bool ShowSpeakerSection => !IsObjectScoped || HasDialogue || HasCharacter;
+    public bool ShowSpeakerBlock => HasDialogue || (IsObjectScoped && HasCharacter);
+    public bool ShowAddDialogue => !HasDialogue && !IsObjectScoped;
+    public bool ShowAddCharacter => !HasCharacter && !IsObjectScoped;
+    public bool ShowLineSection => !IsObjectScoped || HasDialogue;
+    public bool ShowVisualSection => !IsObjectScoped || HasBackground;
+    public bool ShowChoiceSection => !IsObjectScoped || HasChoice;
+    public bool ShowAudioSection => !IsObjectScoped || HasAudio;
+    public bool ShowTransitionSection => !IsObjectScoped || HasTransition || HasCamera;
+    public bool ShowAddTransition => !HasTransition && !IsObjectScoped;
+    public bool ShowAddCamera => !HasCamera && !IsObjectScoped;
+    public bool ShowNoSectionsHint => IsObjectScoped &&
+        !(HasDialogue || HasCharacter || HasBackground || HasChoice || HasAudio || HasTransition || HasCamera);
+
+    /// <summary>Nesne seçimini bırakıp sahnenin tamamını gösterir.</summary>
+    [RelayCommand]
+    private void ShowWholeScene() => _hierarchy?.ClearObjectSelection();
 
     public string Title
     {
@@ -642,6 +727,12 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
 
     // ── Bölüm ekleme ──
 
+    // Yeni nesne hiyerarşide seçilir (diyalog/arka plan/karakter/ses yolu zaten böyle).
+    private void SelectCreated(FrameObjectViewModel obj)
+    {
+        if (_hierarchy is not null) _hierarchy.SelectedObject = obj;
+    }
+
     [RelayCommand]
     private void AddSection(string? kind)
     {
@@ -655,17 +746,23 @@ public sealed partial class InspectorSceneViewModel : ViewModelBase, IDisposable
         }
         else if (k == "choice")
         {
-            node.CreateObject("Choice").AddComponent<ChoiceComponentViewModel>();
+            var obj = node.CreateObject("Choice");
+            obj.AddComponent<ChoiceComponentViewModel>();
+            SelectCreated(obj);
             _main.ScheduleSave();
         }
         else if (k == "transition")
         {
-            node.CreateObject("Transition").AddComponent<TransitionComponentViewModel>();
+            var obj = node.CreateObject("Transition");
+            obj.AddComponent<TransitionComponentViewModel>();
+            SelectCreated(obj);
             _main.ScheduleSave();
         }
         else if (k == "camera")
         {
-            node.CreateObject("Camera").AddComponent<CameraComponentViewModel>();
+            var obj = node.CreateObject("Camera");
+            obj.AddComponent<CameraComponentViewModel>();
+            SelectCreated(obj);
             _main.ScheduleSave();
         }
         else return;

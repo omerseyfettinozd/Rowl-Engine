@@ -1284,6 +1284,15 @@
     "Inspector.Scene.NoBackground": {
       "text": "Henüz arka plan yok."
     },
+    "Inspector.Scene.ShowWholeScene": {
+      "text": "Tüm sahne"
+    },
+    "Inspector.Scene.ObjectLabel": {
+      "text": "Nesne: "
+    },
+    "Inspector.Scene.ObjectNoSections": {
+      "text": "Bu nesnede henüz bileşen yok. Aşağıdaki Gelişmiş ayarlardan bileşen ekleyebilirsin."
+    },
     "Inspector.Scene.NoCamera": {
       "text": "Henüz kamera yok."
     },

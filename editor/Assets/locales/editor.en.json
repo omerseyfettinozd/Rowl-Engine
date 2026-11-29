@@ -1284,6 +1284,15 @@
     "Inspector.Scene.NoBackground": {
       "text": "No background yet."
     },
+    "Inspector.Scene.ShowWholeScene": {
+      "text": "Whole scene"
+    },
+    "Inspector.Scene.ObjectLabel": {
+      "text": "Object: "
+    },
+    "Inspector.Scene.ObjectNoSections": {
+      "text": "This object has no components yet. Add one from Advanced settings below."
+    },
     "Inspector.Scene.NoCamera": {
       "text": "No camera yet."
     },
