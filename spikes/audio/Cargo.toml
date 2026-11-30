@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["common", "kira-spike", "rodio-spike", "cpal-spike", "ma-spike"]
+members = ["common", "kira-spike", "rodio-spike", "cpal-spike", "ma-spike", "android"]
+# Android uygulaması yalnız `tools/android.sh` ile (aarch64-linux-android) derlenir.
+default-members = ["common", "kira-spike", "rodio-spike", "cpal-spike", "ma-spike"]
 
 [profile.release]
 opt-level = 3

@@ -6,7 +6,8 @@ publish = false
 
 [dependencies]
 rtrb = "=0.4.1"
-tracing = "=0.1.44"
+tracing = { version = "=0.1.44", features = ["log"] }
+log = "0.4"
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std"] }
 ogg = "=0.9.2"
 opus-decoder = "=0.1.1"

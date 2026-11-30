@@ -1,0 +1,18 @@
+[package]
+name = "audio-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+common = { path = "../common" }
+kira-spike = { path = "../kira-spike" }
+rodio-spike = { path = "../rodio-spike" }
+cpal-spike = { path = "../cpal-spike" }
+ma-spike = { path = "../ma-spike" }
+android-activity = { version = "=0.6.1", features = ["native-activity"] }
+android_logger = "=0.15.1"
+log = "0.4"

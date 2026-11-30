@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export ROWL_MUTE=1
-C=${*:-kira rodio cpal}
+C=${*:-kira rodio cpal ma}
 for b in $C; do
   bin=./target/release/$b-spike
   for buf in "" 256; do

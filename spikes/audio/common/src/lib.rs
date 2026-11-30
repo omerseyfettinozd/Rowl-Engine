@@ -3,6 +3,24 @@
 
 pub mod opus_file;
 
+/// Sonuç satırı: masaüstünde stdout, Android'de logcat (etiket RowlAudio).
+pub fn emit(line: String) {
+    #[cfg(target_os = "android")]
+    log::info!("{line}");
+    #[cfg(not(target_os = "android"))]
+    println!("{line}");
+}
+#[macro_export]
+macro_rules! out { ($($t:tt)*) => { $crate::emit(format!($($t)*)) } }
+
+/// Ortam değişkeni yerine kod içinden ayar (Android: set_var 2024'te unsafe).
+static CFG_ASSETS: OnceLock<PathBuf> = OnceLock::new();
+static CFG_MUTE: OnceLock<bool> = OnceLock::new();
+pub fn configure(assets: PathBuf, mute: bool) {
+    let _ = CFG_ASSETS.set(assets);
+    let _ = CFG_MUTE.set(mute);
+}
+
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -47,11 +65,14 @@ pub trait Audio {
 /// ROWL_MUTE=1 → aygıta sessizlik gider (kayıt/ölçüm sürer). Ölçümler hoparlörü kullanmaz.
 pub fn muted() -> bool {
     static M: OnceLock<bool> = OnceLock::new();
+    if let Some(m) = CFG_MUTE.get() { return *m; }
     *M.get_or_init(|| std::env::var("ROWL_MUTE").map(|v| v == "1").unwrap_or(false))
 }
 
 /// Telemetri: K11 olay adları (`audio.start`, `audio.underrun`, `audio.xrun`) stderr'e.
 pub fn init_tracing() {
+    #[cfg(target_os = "android")]
+    return; // Android: tracing `log` köprüsü → android_logger
     let _ = tracing_subscriber::fmt().with_writer(std::io::stderr).with_target(false).try_init();
 }
 
@@ -61,6 +82,7 @@ pub fn buf_frames() -> Option<u32> {
 }
 
 pub fn assets_dir() -> PathBuf {
+    if let Some(p) = CFG_ASSETS.get() { return p.clone(); }
     if let Ok(p) = std::env::var("ROWL_AUDIO_ASSETS") {
         return PathBuf::from(p);
     }
@@ -255,21 +277,21 @@ pub fn mode_latency(a: &mut dyn Audio, n: usize, what: &str, file: &str) {
                 v.push(d.as_secs_f64() * 1000.0);
                 tracing::info!(event = "audio.start", candidate = a.name(), kind = what, latency_ms = d.as_secs_f64() * 1e3);
                 if i == 0 {
-                    println!("  ilk deneme: çağrı {:.2} ms, ilk örnek {:.2} ms", call.as_secs_f64() * 1e3, d.as_secs_f64() * 1e3);
+                    out!("  ilk deneme: çağrı {:.2} ms, ilk örnek {:.2} ms", call.as_secs_f64() * 1e3, d.as_secs_f64() * 1e3);
                 }
             }
-            None => println!("  deneme {i}: 2 sn içinde örnek yok"),
+            None => out!("  deneme {i}: 2 sn içinde örnek yok"),
         }
     }
     a.stop_bgm(Duration::ZERO);
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     if v.is_empty() {
-        println!("RESULT {} latency_ms: ölçülemedi", a.name());
+        out!("RESULT {} latency_ms: ölçülemedi", a.name());
         return;
     }
     let med = v[v.len() / 2];
     let p90 = v[(v.len() * 9 / 10).min(v.len() - 1)];
-    println!(
+    out!(
         "RESULT {} latency_{} file={} buf={:?} ms min={:.2} median={:.2} p90={:.2} max={:.2} (n={})",
         a.name(), what, file.file_name().unwrap().to_string_lossy(), buf_frames(), v[0], med, p90, v[v.len() - 1], v.len()
     );
@@ -284,7 +306,7 @@ pub fn mode_memory(a: &mut dyn Audio, file: &str) {
     sleep(12.0);
     let after = proc_stats();
     a.stop_bgm(Duration::ZERO);
-    println!(
+    out!(
         "RESULT {} memory file={} file_kb={} rss_before_kb={} rss_kb={} hwm_kb={}",
         a.name(), file, size_kb, before.rss_kb, after.rss_kb, after.hwm_kb
     );
@@ -322,11 +344,26 @@ pub fn mode_soak(a: &mut dyn Audio, mut tap: TapReader, secs: f64, file: &str) {
     let x = a.xruns();
     if let Some(n) = x { if n > 0 { tracing::warn!(event = "audio.xrun", candidate = a.name(), count = n); } }
     let ps = proc_stats();
-    println!(
+    out!(
         "RESULT {} soak file={} secs={:.0} captured_s={:.1} decoder_gaps={} device_xruns={} cpu_pct={:.2} hwm_kb={}",
         a.name(), file, wall, frames as f64 / SR as f64, gaps,
         x.map(|n| n.to_string()).unwrap_or_else(|| "sunulmuyor".into()), cpu / wall * 100.0, ps.hwm_kb
     );
+    a.stop_bgm(Duration::ZERO);
+}
+
+/// Askıya alma testi: müziği çal, her saniye kaç kare karıştırıldığını yaz (`audio.flow`).
+/// Ekran kapanınca 0'a düşüp açılınca 48000'e dönmesi beklenir. `stop` true olunca biter.
+pub fn mode_flow_watch(a: &mut dyn Audio, mut tap: TapReader, stop: &std::sync::atomic::AtomicBool) {
+    a.play_bgm(&music("music_a"), Duration::ZERO);
+    let t0 = Instant::now();
+    while !stop.load(Ordering::Relaxed) {
+        sleep(1.0);
+        let n = tap.drain().len() / 2;
+        let nz = n > 0;
+        out!("FLOW {} t={:.0}s frames_last_s={} {}", a.name(), t0.elapsed().as_secs_f64(), n, if nz { "akıyor" } else { "DURDU" });
+        tracing::info!(event = "audio.flow", candidate = a.name(), frames = n);
+    }
     a.stop_bgm(Duration::ZERO);
 }
 
@@ -337,9 +374,9 @@ pub fn mode_decode_bench() {
     let mut r = lewton::inside_ogg::OggStreamReader::new(std::io::BufReader::new(std::fs::File::open(&v).unwrap())).unwrap();
     let mut n = 0usize;
     while let Ok(Some(p)) = r.read_dec_packet_itl() { n += p.len() / 2; }
-    println!("RESULT decode vorbis/lewton x_realtime={:.0} frames={}", n as f64 / 48_000.0 / t.elapsed().as_secs_f64(), n);
+    out!("RESULT decode vorbis/lewton x_realtime={:.0} frames={}", n as f64 / 48_000.0 / t.elapsed().as_secs_f64(), n);
     let (x, n) = opus_file::decode_bench(&asset("gen/long_10min.opus"));
-    println!("RESULT decode opus/{} x_realtime={:.0} frames={}", opus_file::backend_name(), x, n);
+    out!("RESULT decode opus/{} x_realtime={:.0} frames={}", opus_file::backend_name(), x, n);
 }
 
 /// Tam senaryo (dinleme + CPU + tık analizi). Zaman çizelgesi MEASURE.md'de.
@@ -385,20 +422,20 @@ pub fn mode_scenario(a: &mut dyn Audio, tap: Option<TapReader>, wav: Option<&Pat
     let wall = t_start.elapsed().as_secs_f64();
     let cpu = proc_stats().cpu_s - c0;
     a.shutdown();
-    println!(
+    out!(
         "RESULT {} scenario cpu_pct={:.2} (cpu_s={:.2} wall_s={:.2}, tek çekirdeğe göre)",
         a.name(), cpu / wall * 100.0, cpu, wall
     );
     if let Some(mut t) = tap {
         let st = t.drain();
         let r = click_analysis(&st, 0.05);
-        println!(
+        out!(
             "RESULT {} clicks d2_peak={:.4} at={:.3}s over_0.05={} captured_s={:.2}",
             a.name(), r.peak, r.peak_at_s, r.over_threshold, st.len() as f32 / 2.0 / SR as f32
         );
         if let Some(w) = wav {
             write_wav(w, &st).expect("wav");
-            println!("  çıkış kaydı: {}", w.display());
+            out!("  çıkış kaydı: {}", w.display());
         }
     }
 }
