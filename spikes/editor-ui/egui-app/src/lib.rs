@@ -51,7 +51,7 @@ fn default_layout() -> DockState<Panel> {
 #[derive(Default)]
 pub struct Options {
     #[cfg(target_os = "android")]
-    pub android_app: Option<eframe::egui::os::AndroidApp>,
+    pub android_app: Option<winit::platform::android::activity::AndroidApp>,
 }
 
 struct SceneView {
@@ -644,7 +644,7 @@ pub fn run(options: Options) -> eframe::Result {
 
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-fn android_main(app: eframe::egui::os::AndroidApp) {
+fn android_main(app: winit::platform::android::activity::AndroidApp) {
     android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("k41"));
     if let Err(e) = run(Options { android_app: Some(app) }) {
         log::error!("{e}");
