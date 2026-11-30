@@ -113,6 +113,14 @@ Ekran görüntüleri (gerçek pencere, grim): `screenshots/linux-{egui,avalonia,
   `MSBuildEnableWorkloadResolver=false` ile geçildi. Android için `~/.cache/k41-dotnet` altına .NET kopyası +
   `android` iş yükü kuruldu (silinebilir).
 
+## 5a. K24: kare kopyalama yerine GPU paylaşımı (fizibilite, **denenmedi**)
+- Avalonia 11.3 `Compositor.TryGetCompositionGpuInterop()` bu Linux'ta `VulkanOpaquePosixFileDescriptor`
+  görüntü ve semaforu bildiriyor (`results/interop.txt`). Genel API'deki diğer tanıtıcılar: D3D11 (Windows),
+  IOSurface (macOS). **Android için tanıtıcı (AHardwareBuffer) yok**: telefonda kare kopyalama kalır.
+- Gereken iş: wgpu dokusunu `wgpu-hal` ile dışa aktarılabilir Vulkan belleğinde oluşturmak, fd + semaforu
+  C arayüzünden vermek (`unsafe`, platform başına ayrı yol). egui'de bu iş yok: sahne aynı aygıtta dokudur.
+- Kopyalama maliyeti 1280×720'de 1,4–2,7 ms (bkz. §2); 4K panelde yaklaşık 9 kat piksel demektir.
+
 ## 6. Diğer platformlar (yalnız derleme kanıtı; `results/crosscheck.txt`)
 - egui + köprü `cargo check`: Windows (gnu, msvc), macOS arm64, iOS arm64 ✅. wasm: köprü/sahne ✅,
   egui-app ❌ (`run_native` web'de yok; `WebRunner` girişi yazılmadı).

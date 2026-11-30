@@ -74,6 +74,18 @@ public partial class App : Application
         var first = await Bench.FirstFrame(root);
         var inProcess = Stopwatch.GetElapsedTime(Started).TotalMilliseconds;
         Config.Report?.Invoke($"FIRST_FRAME {inProcess:F1}");
+        // K24: kare kopyalamadan GPU paylaşımı yapılabilir mi? Birleştiricinin bildirdiği tanıtıcılar.
+        if (Config.Get("interop") == "1")
+        {
+            var compositor = Avalonia.Rendering.Composition.ElementComposition.GetElementVisual(root)!.Compositor;
+            var gpu = await compositor.TryGetCompositionGpuInterop();
+            var line = gpu is null
+                ? "yok"
+                : $"images=[{string.Join(",", gpu.SupportedImageHandleTypes)}] semaphores=[{string.Join(",", gpu.SupportedSemaphoreTypes)}]";
+            Console.WriteLine("K41_INTEROP " + line);
+            Config.Report?.Invoke("INTEROP " + line);
+            close();
+        }
         if (Config.Get("bench") != "1") return;
         await Bench.Run(editor, top, root, show, first, inProcess);
         if (Config.Get("exit") != "0") close();
