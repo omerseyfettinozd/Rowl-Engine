@@ -173,6 +173,6 @@ Android oyuncu bütçesi 25 MB; Luau ~2,8 MB yer.
 - Uzun süre çalışma, GC duraklamaları, saldırgan bayt kodu (yükleyici yalnız metin kabul etmeli), bulanık test.
 
 ## Buradan devam
-1. Onay gelirse: `luau-analyze` + `luau-lsp` indir, `types/` örneğini denetle (`§5`).
+1. Onay gelirse: `luau-analyze` + `luau-lsp` indir; küçük bir `rowl.d.luau` + tür hatalı örnek yazıp denetle (`§5`).
 2. Onay gelirse: wasi-sdk ile `wasm32-unknown-unknown` derlemesi ve tarayıcıda küçük koşu (`§4`).
 3. macOS/iOS erişimi olunca `cargo build --target aarch64-apple-ios --features luau`.
