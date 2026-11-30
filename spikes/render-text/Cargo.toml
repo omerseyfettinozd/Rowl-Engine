@@ -1,0 +1,8 @@
+[workspace]
+resolver = "3"
+members = ["common", "wgpu-app", "sdl-app"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
