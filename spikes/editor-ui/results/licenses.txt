@@ -1,0 +1,4 @@
+Rust egui-app: 360 bağımlılık, liste dışı 1: ['epaint_default_fonts 0.37.0: (MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0']
+Rust native: 151 bağımlılık, liste dışı 0: []
+NuGet avalonia/Desktop/packages.lock.json: 38 paket, izinli {'MIT': 37}; elle bakılacak: ['avalonia.angle.windows.natives 2.1.25547.20250602: dosya:LICENSE']
+NuGet avalonia/Android/packages.lock.json: 75 paket, izinli {'MIT': 31, 'MIT AND Apache-2.0': 44}; elle bakılacak: []
