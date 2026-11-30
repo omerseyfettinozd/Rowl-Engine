@@ -136,27 +136,60 @@ Honor'daki "codegen" sayıları yalnız hatasız `bench` koşusundan; aynı ikil
 | `x86_64-pc-windows-msvc` | **Ölçülmedi** | — | — |
 | `aarch64-apple-ios` | **Ölçülmedi:** Apple SDK yok (`xcrun` bulunamadı) | aynı | aynı |
 | `aarch64-apple-darwin` | **Ölçülmedi** (aynı neden) | | |
-| `wasm32-unknown-unknown` | **Düz derleme başarısız** (`string.h` yok) | aynı | aynı |
+| `wasm32-unknown-unknown` | Düz derleme başarısız (`string.h` yok); **wasi-sdk ile derlendi, Chrome'da koştu** | JIT yok | Denenmedi |
 
-**Web:** mlua 0.12.3 belgesi (`docs/wasm32.md`) `wasm32-unknown-unknown`'ı bir WASI C çalışma zamanı (wasi-sdk) ile destekliyor: sayfanın WASI içe aktarmalarını sağlaması, tarayıcının Wasm istisnalarını desteklemesi ve ortak ayırıcı gerekiyor; JIT yok. Bu yol **burada denenmedi**: wasi-sdk (~192 MB) kurulu değil, indirmek için onay gerekiyor. wgpu/winit ile aynı pakette çalıştığı da kanıtlanmadı. Bu, ADR'nin en büyük açık riski.
+### Web: tek ikili çalışıyor (`web/`)
 
-### Web yolları (değerlendirme; derlenip koşulmadı)
+Luau + wgpu 30 (WebGL2) + wasm-bindgen 0.2.130, hedef `wasm32-unknown-unknown`, C çalışma zamanı wasi-sdk 34.
 
-Bu makinede `emcc`, wasi-sysroot, `luau-analyze` ve `luau-lsp` yok (dosya sistemi tarandı). İndirme onayı bekliyor.
+```bash
+cd web && WASI_SDK_PATH=… WASM_BINDGEN=… ./build.sh
+python3 -m http.server -d site 8765
+google-chrome-stable --headless=new --user-data-dir=<boş dizin> --use-angle=vulkan --ignore-gpu-blocklist --timeout=15000 --screenshot=web.png http://127.0.0.1:8765/
+```
 
-| Yol | wgpu ile aynı ikili (`wasm32-unknown-unknown`, ADR 0004) | Durum |
-|---|---|---|
-| `wasm32-unknown-unknown` + wasi-sdk C çalışma zamanı (`mlua/docs/wasm32.md`) | Hedef aynı, tek aday. WASI içe aktarmaları, ortak ayırıcı ve Wasm istisnaları gerekir; `wasm-bindgen` ile birlikte çalışacağı kanıtlanmadı | Denenmedi: wasi-sdk yok |
-| `wasm32-wasip1` + wasi-sdk | Farklı hedef: aynı ikili olamaz, ancak ayrı modül | Denenmedi |
-| `wasm32-unknown-emscripten` | Farklı hedef ve farklı JS yapıştırıcısı: aynı ikilide beklenmiyor (denenmedi) | Denenmedi: emsdk yok |
+Sonuç (Chrome, başsız, Linux; ekran görüntüsü `results/web-chrome.png`; Node 26'da da aynı):
 
-**Yedek:** Luau ayrı bir wasm modülü olur (emscripten ya da wasip1), wgpu'lu oyuncu onunla JavaScript üzerinden konuşur. Bedeli: her koşulda modül sınırı geçişi, değişkenlerin iki bellek arasında kopyalanması (toplu değerlendirme gerekir), ikinci indirme. Hiçbiri ölçülmedi.
+| Deneme | Sonuç |
+|---|---|
+| `io`, `os.execute`, `require`, `loadstring` | Yok |
+| Sonsuz döngü, `pcall`'lı döngü, desen geri izleme | 5,1–5,7 ms'de kesildi |
+| 200 MiB `string.rep` | Bellek hatası |
+| Salt okunur tablo, `error`, derin ve `__lt` özyineleme | Hata, VM sağlam |
+| Koşul | ortanca 2,2 µs, p99 3,5 µs (1000'lik küme ortalaması) |
+| wgpu | Aynı sayfada tuvali boyadı (`Gl` arka ucu); sonrasında Luau ikinci kez sorunsuz |
+| Boyut (Luau + wgpu + yapıştırıcı, `wasm-opt` yok) | 4,02 MB, gzip 1,35 MB (bütçe 8 MB). Yalnız mlua test modülü 1,66 MB |
+
+Gereken dört ek (hepsi `web/` içinde):
+1. `#[wasm_bindgen(start)]` içinde `__wasm_call_ctors()`. **Yoksa ilk çağrı sonsuz döngüye girer** (bağlayıcı her dışa aktarımda C++ kurucularını yeniden koşturur).
+2. Rust ile WASI libc için ortak ayırıcı.
+3. 8 WASI işlevinin JS karşılığı (`site/wasi.js`) ve bir `importmap`; kurucular saat sorduğu için bellek en başta verilmeli.
+4. Saat `performance.now()`'dan (`std::time::Instant` bu hedefte yok; motorun süre sınırı buna göre soyutlanmalı).
+
+Bu yol mlua'nın belgelediği yol (`docs/wasm32.md`); wasm-bindgen ile birlikte kullanımı belgede yok, burada denendi. Wasm istisnaları gerektirir: en düşük tarayıcı sürümleri, Firefox, Safari, Android tarayıcısı, WebGPU arka ucu ve winit döngüsü **denenmedi**. Dahili tarayıcı panelinde GPU olmadığı için orada wgpu açılamadı.
+
+`wasm32-unknown-emscripten` ve `wasm32-wasip1` yolları (emsdk indirildi) **denenmedi**: tek ikili yolu çalıştığı için gerekmedi; ikisi de wgpu'nun hedefinden farklı.
 
 Rhai (karşılaştırma): `cargo check` ile `wasm32-unknown-unknown` ve `aarch64-apple-ios` hedeflerinin ikisinde de C araç zinciri olmadan geçti.
 
-## 5. Tür denetimi ve araçlar
+## 5. Tür denetimi ve araçlar (`types/`)
 
-**Ölçülmedi.** `luau-analyze` ve `luau-lsp` kurulu değil; resmi sürümleri indirmek onay istiyor (`luau-ubuntu.zip` 7,9 MB, `luau-lsp-linux-x86_64.zip` 4,5 MB). `mlua` Luau'nun `Analysis` kısmını içermiyor. VS Code da kurulu değil.
+Resmi sürümler: Luau 0.748 `luau-analyze`, luau-lsp 1.70.1 (indirilen dosyaların SHA-256'sı GitHub'daki ile aynı). Tam çıktı: `types/output.txt`.
+
+`hatali.luau`'da 5 kasıtlı hata var:
+
+| Hata | `luau-analyze` | `luau-lsp analyze --definitions=rowl.d.luau` |
+|---|---|---|
+| Sayı alanına metin | Yakaladı | Yakaladı |
+| Alan adı yazım hatası (`gld`) | Yakaladı | Yakaladı |
+| API'ye yanlış tür (`rowl.say(sayı)`) | Hayır: `rowl`'u tanımıyor | Yakaladı |
+| Olmayan API (`rowl.sya`) | Hayır (aynı neden) | Yakaladı |
+| Metin listesinden sayı | Yakaladı | Yakaladı |
+
+- `luau-analyze` komut satırında motor tanım dosyası alamıyor; doğru betikte de "Unknown global 'rowl'" veriyor. Araç olarak **luau-lsp** kullanılmalı.
+- Tamamlama (LSP isteğiyle, `complete.py`): `state.` → `visits: number, gold: number`; `rowl.` → `say: (string) -> number, add: (number, number) -> number`.
+- VS Code kurulu değil: **eklenti arayüzü ve ekran görüntüsü denenmedi.** Aynı sunucunun yanıtı denendi.
+- Sürüm farkı: araçlar 0.748, gömülü VM 748 (`luau0-src`). Ürün sürümünde ikisi birlikte sabitlenmeli.
 
 ## 6. Boyut, derleme süresi, lisans, `unsafe`
 
@@ -178,13 +211,14 @@ Android oyuncu bütçesi 25 MB; Luau ~2,8 MB yer.
 ## Koşulmayanlar
 - Redmi (bağlı değil).
 - iOS ve macOS derlemesi (SDK yok).
-- Web: wasi-sdk'li derleme ve tarayıcıda çalıştırma.
+- Web: Firefox, Safari, telefon tarayıcısı, WebGPU, winit ile tam oyuncu; emscripten ve wasip1 yolları.
 - Windows MSVC.
-- `luau-analyze`, `luau-lsp`, VS Code tamamlama.
+- VS Code eklentisi (arayüz).
 - APK içinde ölçüm; orta sınıf emülatör.
 - Uzun süre çalışma, GC duraklamaları, saldırgan bayt kodu (yükleyici yalnız metin kabul etmeli), bulanık test.
 
 ## Buradan devam
-1. Onay gelirse: `luau-analyze` + `luau-lsp` indir; küçük bir `rowl.d.luau` + tür hatalı örnek yazıp denetle (`§5`).
-2. Onay gelirse: wasi-sdk ile `wasm32-unknown-unknown` derlemesi ve tarayıcıda küçük koşu (`§4`).
-3. macOS/iOS erişimi olunca `cargo build --target aarch64-apple-ios --features luau`.
+1. macOS/iOS erişimi olunca `cargo build --target aarch64-apple-ios --features luau`.
+2. Dikey dilimde web: winit + wgpu + betik aynı oyuncuda, Firefox ve telefon tarayıcısı.
+
+İndirilen araçlar depo dışında: `~/.cache/rowl-k7/` (silinebilir).

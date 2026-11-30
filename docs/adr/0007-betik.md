@@ -1,6 +1,6 @@
 # ADR 0007 — Betik dili: Luau (kod üretimi kapalı)
 
-- **Durum:** Önerildi (üç açık kanıtla, bkz. "Kabulden önce")
+- **Durum:** Önerildi (açık kanıt: iOS derlemesi, bkz. "Kabulden önce")
 - **Tarih:** 2026-11-30
 - **Deneme:** `spikes/script/` (ham sayılar: `MEASURE.md`)
 - **İlgili:** K7, K25, K34, K43
@@ -17,8 +17,8 @@ Modlar güvenilmeyen koddur. Eski C++ motor Lua 5.4 kullanıyor; korumalı alan�
 
 | Aday | Sürüm | Lisans | Eleme |
 |---|---|---|---|
-| **Luau** (`mlua`, `luau`) | Luau 748, mlua 0.12.3 | MIT | Geçti, **iOS ve web kanıtı eksik** |
-| Lua 5.4 (`mlua`, `lua54`) | 5.4.9 | MIT | Geçti, aynı iki eksik; 5 ms sert sınırı desen aramasında tutmuyor |
+| **Luau** (`mlua`, `luau`) | Luau 748, mlua 0.12.3 | MIT | Geçti; web kanıtlandı, **iOS kanıtı eksik** |
+| Lua 5.4 (`mlua`, `lua54`) | 5.4.9 | MIT | Geçti sayılmadı: iOS ve web kanıtı yok; 5 ms sert sınırı desen aramasında tutmuyor |
 | Rhai (masa başı) | 1.27.0 | MIT/Apache-2.0 | `wasm32-unknown-unknown` ve iOS `cargo check` geçti |
 | WASM eklentisi (masa başı, K8) | — | — | Ayrı katman |
 
@@ -63,13 +63,13 @@ Redmi ölçülmedi.
 | Mod / genişletme (×3) | 5 | 2 | Korumalı alan yerleşik ve denemelerde delinmedi; 5.4'te elle ve açık kaldı |
 | Bellek güvenliği (×2) | 2 | 2 | İkisi de C/C++ çekirdek, aynı `mlua` `unsafe` yüzeyi |
 | Olgunluk ve bakım (×2) | 5 | 5 | İkisi de olgun ve bakımlı (Luau'nun son sürümü 0.748) |
-| Kullanım kolaylığı (×1) | 4 | 3 | İsteğe bağlı türler; araçlar **bu denemede doğrulanmadı** |
+| Kullanım kolaylığı (×1) | 4 | 3 | İsteğe bağlı türler; luau-lsp 5/5 hatayı yakaladı ve tamamlama verdi |
 | Derleme süresi ve boyut (×1) | 2 | 4 | 49 sn / 2–2,8 MB ↔ 17 sn / 0,5–0,6 MB |
 | **Toplam / 60** | **47** | **39** | |
 
 Rhai ve WASM puanlanmadı (ölçülmediler).
 
-- **Rhai:** saf Rust, web ve iOS'ta sorunsuz derleniyor, korumalı alan sınırları yerleşik. Ama dili Lua değil, isteğe bağlı statik türleri yok, modcu için hazır bilgi birikimi az; hızı ölçülmedi. Web yolu kapanırsa ilk yedek.
+- **Rhai:** saf Rust, web ve iOS'ta C araç zinciri olmadan derleniyor, korumalı alan sınırları yerleşik. Ama dili Lua değil, isteğe bağlı statik türleri yok, modcu için hazır bilgi birikimi az; hızı ölçülmedi. Web ya da iOS yolu kapanırsa ilk yedek.
 - **WASM:** modcunun derleyici kurması gerekir; satır içi koşul ve kısa yazar betiği için uygun değil. İleri eklenti katmanı olarak K8'de.
 - **Saf Rust Luau portları** (`luau` 0.739 "luau-rs", `rustia` 0.2): web ve iOS sorununu kökten çözebilirler. İlki kendini "çok deneysel" diye tanımlıyor, ikisi de genç. Denenmedi; izlenir.
 
@@ -95,25 +95,32 @@ Rhai ve WASM puanlanmadı (ölçülmediler).
 - Bloklar **okunur Luau metni** üretir; ayrı bir çalışma motoru gerekmez, korumalı alan ve kota aynen geçerlidir.
 - Koşul blokları yalnız ifade üretir ve salt okunur ortamda çalışır.
 - Üretilen kodda sonsuz döngü de 5 ms'de kesilir.
-- Değişken türleri (`variables.json`) hem blokların yuva türleri hem de üretilecek `.d.luau` tanımları olabilir. Bu, `luau-analyze` doğrulandıktan sonra kesinleşir.
+- Değişken türleri (`variables.json`) hem blokların yuva türleri hem de üretilecek `.d.luau` tanımları olabilir. `luau-lsp` bu tanımlarla API hatalarını yakalıyor ve tamamlıyor; `luau-analyze` tek başına tanım dosyası alamıyor.
+
+## Web (karar 9a)
+
+Luau, wgpu ile **aynı `wasm32-unknown-unknown` ikilisinde** çalışıyor (wasi-sdk 34, wasm-bindgen; `spikes/script/web/`). Başsız Chrome'da korumalı alan denemeleri geçti, koşul p99 3,5 µs, wgpu (WebGL2) aynı sayfada çizdi; paket gzip'li 1,35 MB.
+
+Bedeli: `__wasm_call_ctors` bir kez çağrılmalı (yoksa asılır), ortak ayırıcı, 8 işlevlik WASI karşılığı, saat soyutlaması, Wasm istisnalarını destekleyen tarayıcı. Derleme hattına wasi-sdk eklenir (K20).
+
+**Yedek** (kullanılmadı): Luau ayrı wasm modülü olur ve oyuncuyla JavaScript üzerinden konuşur.
 
 ## Sonuçlar
 
 - **İyi:** Eski motorun elle yazılmış savunmalarının çoğu gereksiz kalır; koşullar hızlı; her platformda aynı yorumlayıcı.
 - **Kötü:** C++ çekirdeği (~74 bin satır) Rust güvenliği dışında; Android pakete `libc++_shared.so` girer; boyut ve derleme süresi Lua 5.4'ten büyük.
-- **Kabul edilen / açık risk:** **Web.** `wasm32-unknown-unknown` düz derlemede başarısız. `mlua` bunu wasi-sdk ile destekliyor, ama sayfanın WASI içe aktarmaları ve Wasm istisnaları gerekiyor; wgpu ile aynı pakette çalıştığı kanıtlanmadı. Lua 5.4 de aynı durumda.
-- **Web yedeği (denenmedi):** tek ikili yolu tutmazsa Luau ayrı wasm modülü olur ve oyuncuyla JavaScript üzerinden konuşur; koşullar toplu değerlendirilir. `emscripten` ve `wasip1` hedeflerinin wgpu ile aynı ikilide yaşaması beklenmiyor (`MEASURE.md` §4).
+- **Kabul edilen / açık risk:** iOS derlemesi kanıtlanmadı. Web yolu mlua'da belgeli ama wasm-bindgen ile birlikte kullanımı belgede yok; bakımını biz üstleniriz. Firefox, Safari ve telefon tarayıcısı denenmedi.
 - Eski Lua 5.4 betikleri Luau'da olduğu gibi çalışmayabilir (Luau'da `goto` ve ayrı tam sayı alt türü yok); dönüştürücü bunu denetlemeli. Denemede ölçülmedi.
 
 ## Kabulden önce
 
-1. Web: wasi-sdk ile `wasm32-unknown-unknown` derlemesi ve tarayıcıda koşan küçük örnek (indirme onayı gerekiyor).
-2. Araçlar: `luau-analyze` ve `luau-lsp` ile tür hatası ve tamamlama kanıtı (indirme onayı gerekiyor).
-3. iOS: `aarch64-apple-ios` derlemesi (Apple SDK'lı bir makine gerekiyor).
+1. iOS: `aarch64-apple-ios` derlemesi (Apple SDK'lı bir makine gerekiyor).
+
+Dikey dilimde kapanacak: winit + wgpu + betik aynı web oyuncusunda, Firefox ve telefon tarayıcısı.
 
 ## Yeniden bakma koşulu
 
-- Web derlemesi ya da tarayıcıda wgpu ile birlikte çalışma başarısız olursa (seçenekler: Luau'yu ayrı wasm modülü yapmak, saf Rust Luau portu, Rhai).
+- Web yolu bir mlua / wasi-sdk / wasm-bindgen yükseltmesinde ya da hedef tarayıcılardan birinde bozulursa (seçenekler: Luau'yu ayrı wasm modülü yapmak, saf Rust Luau portu, Rhai).
 - iOS derlemesi başarısız olursa.
 - Saf Rust bir Luau uygulaması kararlı sürüme ulaşırsa.
 - `mlua` bakımı durursa ya da lisans değişirse.
