@@ -13,6 +13,15 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use lewton::inside_ogg::OggStreamReader;
 
 const NCH: usize = 6;
+/// Tanı: geri çağrılar arası en uzun boşluk ve kare sayısı aralığı.
+pub static CB_MAX_GAP_US: AtomicU64 = AtomicU64::new(0);
+pub static CB_MAX_FRAMES: AtomicU64 = AtomicU64::new(0);
+pub static CB_MIN_FRAMES: AtomicU64 = AtomicU64::new(u64::MAX);
+pub fn cb_report() -> String {
+    format!("cpal geri çağrı: kare {}..{}, en uzun aralık {:.1} ms",
+        CB_MIN_FRAMES.load(Ordering::Relaxed), CB_MAX_FRAMES.load(Ordering::Relaxed),
+        CB_MAX_GAP_US.load(Ordering::Relaxed) as f64 / 1000.0)
+}
 fn ci(c: Ch) -> usize { common::CHANNELS.iter().position(|x| *x == c).unwrap() }
 
 /// Doğrusal kazanç rampası (örnek başına adım) → kazanç sıçraması olmaz, tık olmaz.
@@ -233,12 +242,18 @@ impl Own {
             ch: [Smooth::new(1.0); NCH], duck: Smooth::new(1.0), sr: common::SR as f32, tap, mute: common::muted(),
         };
         let mut first = true;
+        let mut last: Option<std::time::Instant> = None;
         let xruns = Arc::new(AtomicU64::new(0));
         let xr2 = xruns.clone();
         let stream = dev.build_output_stream::<f32, _, _>(
             config,
             move |out: &mut [f32], _| {
                 if first { first = false; eprintln!("  cpal geri çağrı: {} kare", out.len() / 2); }
+                let now = std::time::Instant::now();
+                if let Some(l) = last { CB_MAX_GAP_US.fetch_max((now - l).as_micros() as u64, Ordering::Relaxed); }
+                last = Some(now);
+                CB_MAX_FRAMES.fetch_max(out.len() as u64 / 2, Ordering::Relaxed);
+                CB_MIN_FRAMES.fetch_min(out.len() as u64 / 2, Ordering::Relaxed);
                 m.render(out, 2)
             },
             move |e| { if e.kind() == cpal::ErrorKind::Xrun { xr2.fetch_add(1, Ordering::Relaxed); } else { eprintln!("ses hatası: {e}"); } },

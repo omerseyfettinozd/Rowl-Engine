@@ -66,6 +66,11 @@ fn extract(app: &AndroidApp, dir: &std::path::Path) {
 fn run_plan(plan: String, stop: Arc<AtomicBool>) {
     for line in plan.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         let w: Vec<&str> = line.split_whitespace().collect();
+        if w[0] == "set" && w.get(1) == Some(&"buf") {
+            common::set_buf(w.get(2).and_then(|v| v.parse().ok()).unwrap_or(0));
+            common::emit(format!("STEP {line}"));
+            continue;
+        }
         let Some(make) = maker(w[0]) else { log::error!("bilinmeyen aday: {line}"); continue };
         let mode = w.get(1).copied().unwrap_or("latency");
         let arg = w.get(2).copied();
@@ -81,6 +86,7 @@ fn run_plan(plan: String, stop: Arc<AtomicBool>) {
             "flow" => common::mode_flow_watch(a.as_mut(), tap.unwrap(), &stop),
             _ => log::error!("bilinmeyen kip: {line}"),
         }
+        if w[0] == "cpal" { common::emit(format!("DIAG {}", cpal_spike::cb_report())); }
         drop(a);
         std::thread::sleep(Duration::from_millis(300));
     }

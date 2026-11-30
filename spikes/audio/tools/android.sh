@@ -46,12 +46,15 @@ run() {
   else
     adb shell rm -f /sdcard/Android/data/$PKG/files/plan.txt
   fi
+  adb shell am force-stop $PKG
   adb logcat -c
+  LOG=$OUT/logcat.txt
+  adb logcat -v brief -s RowlAudio:I > $LOG &
+  LP=$!
   adb shell am start -n $PKG/android.app.NativeActivity >/dev/null
-  adb logcat -v brief -s RowlAudio:I | while IFS= read -r l; do
-    echo "$l"
-    case "$l" in *PLAN_DONE*) break;; esac
-  done
+  until grep -q PLAN_DONE $LOG; do sleep 2; done
+  kill $LP
+  sed 's/^I\/RowlAudio( *[0-9]*): common: //' $LOG
 }
 
 case "${1:-build}" in

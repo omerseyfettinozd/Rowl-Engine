@@ -1,0 +1,2 @@
+  rodio aygıt tamponu: Fixed(2048)
+RESULT rodio soak file=gen/long_10min.opus secs=600 captured_s=600.2 decoder_gaps=0 device_xruns=0 cpu_pct=1.46 hwm_kb=21020

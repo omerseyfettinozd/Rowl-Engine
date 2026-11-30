@@ -1,0 +1,2 @@
+2026-11-30T09:55:32.090485Z  WARN event="audio.underrun" candidate="kira" at_s=599.9661875
+RESULT kira soak file=gen/long_10min.opus secs=600 captured_s=600.1 decoder_gaps=1 device_xruns=sunulmuyor cpu_pct=2.35 hwm_kb=26044

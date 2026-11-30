@@ -16,6 +16,9 @@ macro_rules! out { ($($t:tt)*) => { $crate::emit(format!($($t)*)) } }
 /// Ortam değişkeni yerine kod içinden ayar (Android: set_var 2024'te unsafe).
 static CFG_ASSETS: OnceLock<PathBuf> = OnceLock::new();
 static CFG_MUTE: OnceLock<bool> = OnceLock::new();
+static BUF_OVERRIDE: AtomicU64 = AtomicU64::new(0);
+/// Android planı: `set buf <kare>` (0 = adayın varsayılanı).
+pub fn set_buf(frames: u32) { BUF_OVERRIDE.store(frames as u64, Ordering::Relaxed); }
 pub fn configure(assets: PathBuf, mute: bool) {
     let _ = CFG_ASSETS.set(assets);
     let _ = CFG_MUTE.set(mute);
@@ -78,6 +81,8 @@ pub fn init_tracing() {
 
 /// ROWL_BUF=<kare> → sabit aygıt tamponu (üç adayda aynı); yoksa adayın varsayılanı.
 pub fn buf_frames() -> Option<u32> {
+    let o = BUF_OVERRIDE.load(Ordering::Relaxed);
+    if o != 0 { return Some(o as u32); }
     std::env::var("ROWL_BUF").ok().and_then(|v| v.parse().ok())
 }
 

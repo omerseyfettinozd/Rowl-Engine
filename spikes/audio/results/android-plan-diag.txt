@@ -1,0 +1,4 @@
+set buf 256
+cpal latency-sfx
+set buf 0
+cpal latency-sfx
