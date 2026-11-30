@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Avalonia" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Android" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="11.3.23" />
+    <PackageVersion Include="Dock.Avalonia" Version="11.3.12.1" />
+    <PackageVersion Include="Dock.Avalonia.Themes.Fluent" Version="11.3.12.1" />
+    <PackageVersion Include="Dock.Model.Mvvm" Version="11.3.12.1" />
+    <PackageVersion Include="Dock.Serializer.Newtonsoft" Version="11.3.12.1" />
+  </ItemGroup>
+</Project>
