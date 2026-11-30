@@ -1,0 +1,226 @@
+All files should be loaded. Notifying the device.
+results/android-plan-resume.txt: 1 file pushed, 0 skipped. 1.0 MB/s (51 bytes in 0.000s)
+[cpal] ekran kapanıyor
+[cpal] ekran açılıyor
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+[kira] ekran kapanıyor
+[kira] ekran açılıyor
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+[rodio] ekran kapanıyor
+[rodio] ekran açılıyor
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+[ma] ekran kapanıyor
+[ma] ekran açılıyor
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+STEP cpal flow 45
+LIFECYCLE start
+LIFECYCLE resume
+FLOW cpal+own t=1s frames_last_s=54144 akıyor
+FLOW cpal+own t=2s frames_last_s=48192 akıyor
+FLOW cpal+own t=3s frames_last_s=48000 akıyor
+FLOW cpal+own t=4s frames_last_s=48096 akıyor
+FLOW cpal+own t=5s frames_last_s=48096 akıyor
+FLOW cpal+own t=6s frames_last_s=48096 akıyor
+FLOW cpal+own t=7s frames_last_s=48096 akıyor
+FLOW cpal+own t=8s frames_last_s=48096 akıyor
+FLOW cpal+own t=9s frames_last_s=48096 akıyor
+LIFECYCLE pause
+LIFECYCLE stop
+FLOW cpal+own t=10s frames_last_s=48096 akıyor
+FLOW cpal+own t=11s frames_last_s=48000 akıyor
+FLOW cpal+own t=12s frames_last_s=48192 akıyor
+FLOW cpal+own t=13s frames_last_s=48000 akıyor
+FLOW cpal+own t=14s frames_last_s=48096 akıyor
+FLOW cpal+own t=15s frames_last_s=48096 akıyor
+FLOW cpal+own t=16s frames_last_s=48096 akıyor
+FLOW cpal+own t=17s frames_last_s=48096 akıyor
+FLOW cpal+own t=18s frames_last_s=48096 akıyor
+FLOW cpal+own t=19s frames_last_s=48000 akıyor
+FLOW cpal+own t=20s frames_last_s=48096 akıyor
+FLOW cpal+own t=21s frames_last_s=48096 akıyor
+FLOW cpal+own t=22s frames_last_s=45024 akıyor
+FLOW cpal+own t=23s frames_last_s=45024 akıyor
+LIFECYCLE start
+LIFECYCLE resume
+LIFECYCLE pause
+LIFECYCLE stop
+FLOW cpal+own t=24s frames_last_s=45024 akıyor
+FLOW cpal+own t=25s frames_last_s=48000 akıyor
+FLOW cpal+own t=26s frames_last_s=48096 akıyor
+FLOW cpal+own t=27s frames_last_s=48000 akıyor
+FLOW cpal+own t=28s frames_last_s=48096 akıyor
+FLOW cpal+own t=29s frames_last_s=48096 akıyor
+FLOW cpal+own t=30s frames_last_s=48096 akıyor
+FLOW cpal+own t=31s frames_last_s=48096 akıyor
+FLOW cpal+own t=32s frames_last_s=48096 akıyor
+FLOW cpal+own t=33s frames_last_s=48096 akıyor
+FLOW cpal+own t=34s frames_last_s=48000 akıyor
+FLOW cpal+own t=35s frames_last_s=48096 akıyor
+FLOW cpal+own t=36s frames_last_s=48096 akıyor
+FLOW cpal+own t=37s frames_last_s=48096 akıyor
+FLOW cpal+own t=38s frames_last_s=48096 akıyor
+FLOW cpal+own t=39s frames_last_s=48096 akıyor
+FLOW cpal+own t=40s frames_last_s=48096 akıyor
+FLOW cpal+own t=41s frames_last_s=48096 akıyor
+FLOW cpal+own t=42s frames_last_s=48000 akıyor
+FLOW cpal+own t=43s frames_last_s=48096 akıyor
+FLOW cpal+own t=44s frames_last_s=48096 akıyor
+FLOW cpal+own t=45s frames_last_s=48096 akıyor
+STEP kira flow 45
+FLOW kira t=1s frames_last_s=53184 akıyor
+FLOW kira t=2s frames_last_s=48096 akıyor
+FLOW kira t=3s frames_last_s=48096 akıyor
+FLOW kira t=4s frames_last_s=48192 akıyor
+FLOW kira t=5s frames_last_s=48096 akıyor
+FLOW kira t=6s frames_last_s=48096 akıyor
+FLOW kira t=7s frames_last_s=48000 akıyor
+FLOW kira t=8s frames_last_s=48096 akıyor
+FLOW kira t=9s frames_last_s=48096 akıyor
+FLOW kira t=10s frames_last_s=48096 akıyor
+FLOW kira t=11s frames_last_s=48096 akıyor
+FLOW kira t=12s frames_last_s=48096 akıyor
+FLOW kira t=13s frames_last_s=48096 akıyor
+FLOW kira t=14s frames_last_s=48096 akıyor
+FLOW kira t=15s frames_last_s=48096 akıyor
+FLOW kira t=16s frames_last_s=48096 akıyor
+FLOW kira t=17s frames_last_s=48096 akıyor
+FLOW kira t=18s frames_last_s=48096 akıyor
+FLOW kira t=19s frames_last_s=48096 akıyor
+FLOW kira t=20s frames_last_s=48096 akıyor
+FLOW kira t=21s frames_last_s=48000 akıyor
+FLOW kira t=22s frames_last_s=48096 akıyor
+FLOW kira t=23s frames_last_s=48096 akıyor
+LIFECYCLE start
+LIFECYCLE resume
+LIFECYCLE pause
+LIFECYCLE stop
+FLOW kira t=24s frames_last_s=48096 akıyor
+FLOW kira t=25s frames_last_s=48096 akıyor
+FLOW kira t=26s frames_last_s=48000 akıyor
+FLOW kira t=27s frames_last_s=48096 akıyor
+LIFECYCLE start
+LIFECYCLE resume
+FLOW kira t=28s frames_last_s=48096 akıyor
+FLOW kira t=29s frames_last_s=48096 akıyor
+FLOW kira t=30s frames_last_s=48096 akıyor
+FLOW kira t=31s frames_last_s=48096 akıyor
+FLOW kira t=32s frames_last_s=48096 akıyor
+FLOW kira t=33s frames_last_s=48096 akıyor
+FLOW kira t=34s frames_last_s=48096 akıyor
+FLOW kira t=35s frames_last_s=48000 akıyor
+FLOW kira t=36s frames_last_s=48096 akıyor
+FLOW kira t=37s frames_last_s=48096 akıyor
+FLOW kira t=38s frames_last_s=48096 akıyor
+FLOW kira t=39s frames_last_s=48096 akıyor
+FLOW kira t=40s frames_last_s=48000 akıyor
+FLOW kira t=41s frames_last_s=48096 akıyor
+FLOW kira t=42s frames_last_s=48096 akıyor
+FLOW kira t=43s frames_last_s=48096 akıyor
+FLOW kira t=44s frames_last_s=48096 akıyor
+FLOW kira t=45s frames_last_s=48000 akıyor
+STEP rodio flow 45
+FLOW rodio t=1s frames_last_s=49152 akıyor
+FLOW rodio t=2s frames_last_s=47719 akıyor
+FLOW rodio t=3s frames_last_s=48537 akıyor
+FLOW rodio t=4s frames_last_s=48418 akıyor
+FLOW rodio t=5s frames_last_s=47838 akıyor
+FLOW rodio t=6s frames_last_s=47507 akıyor
+FLOW rodio t=7s frames_last_s=48749 akıyor
+FLOW rodio t=8s frames_last_s=47104 akıyor
+FLOW rodio t=9s frames_last_s=49152 akıyor
+FLOW rodio t=10s frames_last_s=47104 akıyor
+LIFECYCLE pause
+LIFECYCLE stop
+FLOW rodio t=11s frames_last_s=45056 akıyor
+FLOW rodio t=12s frames_last_s=49152 akıyor
+FLOW rodio t=13s frames_last_s=47104 akıyor
+FLOW rodio t=14s frames_last_s=49152 akıyor
+FLOW rodio t=15s frames_last_s=47104 akıyor
+FLOW rodio t=16s frames_last_s=49152 akıyor
+FLOW rodio t=17s frames_last_s=47104 akıyor
+FLOW rodio t=18s frames_last_s=49152 akıyor
+FLOW rodio t=19s frames_last_s=47104 akıyor
+FLOW rodio t=20s frames_last_s=49152 akıyor
+FLOW rodio t=21s frames_last_s=47104 akıyor
+FLOW rodio t=22s frames_last_s=49152 akıyor
+FLOW rodio t=23s frames_last_s=47104 akıyor
+LIFECYCLE start
+LIFECYCLE resume
+LIFECYCLE pause
+LIFECYCLE stop
+FLOW rodio t=24s frames_last_s=49152 akıyor
+FLOW rodio t=25s frames_last_s=47104 akıyor
+FLOW rodio t=26s frames_last_s=49152 akıyor
+FLOW rodio t=27s frames_last_s=47104 akıyor
+FLOW rodio t=28s frames_last_s=47202 akıyor
+LIFECYCLE start
+LIFECYCLE resume
+FLOW rodio t=29s frames_last_s=49054 akıyor
+FLOW rodio t=30s frames_last_s=47232 akıyor
+FLOW rodio t=31s frames_last_s=49024 akıyor
+FLOW rodio t=32s frames_last_s=47104 akıyor
+FLOW rodio t=33s frames_last_s=49152 akıyor
+FLOW rodio t=34s frames_last_s=47104 akıyor
+FLOW rodio t=35s frames_last_s=49152 akıyor
+FLOW rodio t=36s frames_last_s=47104 akıyor
+FLOW rodio t=37s frames_last_s=49152 akıyor
+FLOW rodio t=38s frames_last_s=47104 akıyor
+FLOW rodio t=39s frames_last_s=49152 akıyor
+FLOW rodio t=40s frames_last_s=47104 akıyor
+FLOW rodio t=41s frames_last_s=49152 akıyor
+FLOW rodio t=42s frames_last_s=47104 akıyor
+FLOW rodio t=43s frames_last_s=49152 akıyor
+FLOW rodio t=44s frames_last_s=47104 akıyor
+FLOW rodio t=45s frames_last_s=49152 akıyor
+STEP ma flow 45
+FLOW miniaudio t=1s frames_last_s=50688 akıyor
+FLOW miniaudio t=2s frames_last_s=47616 akıyor
+FLOW miniaudio t=3s frames_last_s=49152 akıyor
+FLOW miniaudio t=4s frames_last_s=47616 akıyor
+FLOW miniaudio t=5s frames_last_s=47616 akıyor
+FLOW miniaudio t=6s frames_last_s=49152 akıyor
+FLOW miniaudio t=7s frames_last_s=47616 akıyor
+FLOW miniaudio t=8s frames_last_s=47616 akıyor
+FLOW miniaudio t=9s frames_last_s=49152 akıyor
+FLOW miniaudio t=10s frames_last_s=47616 akıyor
+LIFECYCLE pause
+LIFECYCLE stop
+FLOW miniaudio t=11s frames_last_s=47616 akıyor
+FLOW miniaudio t=12s frames_last_s=47616 akıyor
+FLOW miniaudio t=13s frames_last_s=49152 akıyor
+FLOW miniaudio t=14s frames_last_s=47616 akıyor
+FLOW miniaudio t=15s frames_last_s=47616 akıyor
+FLOW miniaudio t=16s frames_last_s=49152 akıyor
+FLOW miniaudio t=17s frames_last_s=47616 akıyor
+FLOW miniaudio t=18s frames_last_s=47616 akıyor
+FLOW miniaudio t=19s frames_last_s=49152 akıyor
+FLOW miniaudio t=20s frames_last_s=47616 akıyor
+FLOW miniaudio t=21s frames_last_s=47616 akıyor
+FLOW miniaudio t=22s frames_last_s=49152 akıyor
+FLOW miniaudio t=23s frames_last_s=47616 akıyor
+LIFECYCLE start
+LIFECYCLE resume
+LIFECYCLE pause
+LIFECYCLE stop
+FLOW miniaudio t=24s frames_last_s=47616 akıyor
+FLOW miniaudio t=25s frames_last_s=47616 akıyor
+FLOW miniaudio t=26s frames_last_s=49152 akıyor
+FLOW miniaudio t=27s frames_last_s=47616 akıyor
+FLOW miniaudio t=28s frames_last_s=47616 akıyor
+FLOW miniaudio t=29s frames_last_s=49152 akıyor
+FLOW miniaudio t=30s frames_last_s=47616 akıyor
+FLOW miniaudio t=31s frames_last_s=47616 akıyor
+FLOW miniaudio t=32s frames_last_s=49152 akıyor
+FLOW miniaudio t=33s frames_last_s=47616 akıyor
+FLOW miniaudio t=34s frames_last_s=47616 akıyor
+FLOW miniaudio t=35s frames_last_s=47616 akıyor
+FLOW miniaudio t=36s frames_last_s=49152 akıyor
+FLOW miniaudio t=37s frames_last_s=47616 akıyor
+FLOW miniaudio t=38s frames_last_s=47616 akıyor
+FLOW miniaudio t=39s frames_last_s=49152 akıyor
+FLOW miniaudio t=40s frames_last_s=47616 akıyor
+FLOW miniaudio t=41s frames_last_s=47616 akıyor
+FLOW miniaudio t=42s frames_last_s=49152 akıyor
+FLOW miniaudio t=43s frames_last_s=47616 akıyor
+FLOW miniaudio t=44s frames_last_s=47616 akıyor
+FLOW miniaudio t=45s frames_last_s=49152 akıyor

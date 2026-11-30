@@ -1,0 +1,18 @@
+[package]
+name = "ma-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+common = { path = "../common", default-features = false }
+# miniaudio 0.11.26 (kamu malı / MIT-0) + stb_vorbis; bağlama katmanı MIT.
+maudio-sys = { version = "=0.1.10", features = ["vorbis"] }
+
+[features]
+# libopus (C) varsayılan; kapalıyken saf Rust opus-decoder (platform derleme kanıtı için).
+default = ["libopus"]
+libopus = ["common/libopus"]

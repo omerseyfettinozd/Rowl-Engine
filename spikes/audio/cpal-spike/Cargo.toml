@@ -1,0 +1,19 @@
+[package]
+name = "cpal-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+common = { path = "../common", default-features = false }
+cpal = "=0.18.2"
+lewton = "=0.10.2"
+rtrb = "=0.4.1"
+
+[features]
+# libopus (C) varsayılan; kapalıyken saf Rust opus-decoder (platform derleme kanıtı için).
+default = ["libopus"]
+libopus = ["common/libopus"]

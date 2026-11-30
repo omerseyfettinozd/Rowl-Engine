@@ -1,0 +1,20 @@
+RESULT kira latency_bgm file=long_10min.opus buf=None ms min=2.20 median=6.64 p90=8.74 max=9.02 (n=20)
+RESULT kira latency_bgm file=long_10min.ogg buf=None ms min=3.05 median=7.49 p90=9.45 max=13.81 (n=20)
+RESULT kira latency_sfx file=audio buf=None ms min=0.15 median=1.43 p90=2.02 max=2.06 (n=20)
+RESULT rodio latency_bgm file=long_10min.opus buf=None ms min=4.73 median=26.63 p90=37.91 max=38.94 (n=20)
+RESULT rodio latency_bgm file=long_10min.ogg buf=None ms min=4.74 median=26.38 p90=37.84 max=39.42 (n=20)
+RESULT rodio latency_sfx file=audio buf=None ms min=13.35 median=29.15 p90=38.33 max=39.47 (n=20)
+RESULT cpal+own latency_bgm file=long_10min.opus buf=None ms min=2.25 median=5.01 p90=6.05 max=6.54 (n=20)
+DIAG cpal geri çağrı: kare 96..96, en uzun aralık 9.5 ms
+RESULT cpal+own latency_bgm file=long_10min.ogg buf=None ms min=6.17 median=6.96 p90=7.86 max=8.05 (n=20)
+DIAG cpal geri çağrı: kare 96..96, en uzun aralık 9.5 ms
+RESULT cpal+own latency_sfx file=audio buf=None ms min=0.15 median=0.80 p90=1.71 max=1.84 (n=20)
+DIAG cpal geri çağrı: kare 96..96, en uzun aralık 9.5 ms
+RESULT miniaudio latency_bgm file=long_10min.opus buf=None ms min=5.73 median=22.28 p90=34.99 max=36.00 (n=20)
+RESULT miniaudio latency_bgm file=long_10min.ogg buf=None ms min=25.05 median=38.83 p90=48.45 max=48.49 (n=20)
+RESULT miniaudio latency_sfx file=audio buf=None ms min=9.93 median=31.12 p90=40.66 max=41.02 (n=20)
+RESULT kira memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=194012 rss_kb=194012 hwm_kb=194012
+RESULT rodio memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=193772 rss_kb=193428 hwm_kb=194028
+RESULT cpal+own memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=194936 rss_kb=194936 hwm_kb=194936
+DIAG cpal geri çağrı: kare 96..96, en uzun aralık 9.5 ms
+RESULT miniaudio memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=191032 rss_kb=191108 hwm_kb=195028

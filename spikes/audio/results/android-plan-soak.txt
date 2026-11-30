@@ -1,0 +1,4 @@
+cpal soak 600 gen/long_10min.opus
+kira soak 120 gen/long_10min.opus
+rodio soak 120 gen/long_10min.opus
+ma soak 120 gen/long_10min.opus
