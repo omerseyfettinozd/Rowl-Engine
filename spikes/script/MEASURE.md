@@ -140,6 +140,18 @@ Honor'daki "codegen" sayıları yalnız hatasız `bench` koşusundan; aynı ikil
 
 **Web:** mlua 0.12.3 belgesi (`docs/wasm32.md`) `wasm32-unknown-unknown`'ı bir WASI C çalışma zamanı (wasi-sdk) ile destekliyor: sayfanın WASI içe aktarmalarını sağlaması, tarayıcının Wasm istisnalarını desteklemesi ve ortak ayırıcı gerekiyor; JIT yok. Bu yol **burada denenmedi**: wasi-sdk (~192 MB) kurulu değil, indirmek için onay gerekiyor. wgpu/winit ile aynı pakette çalıştığı da kanıtlanmadı. Bu, ADR'nin en büyük açık riski.
 
+### Web yolları (değerlendirme; derlenip koşulmadı)
+
+Bu makinede `emcc`, wasi-sysroot, `luau-analyze` ve `luau-lsp` yok (dosya sistemi tarandı). İndirme onayı bekliyor.
+
+| Yol | wgpu ile aynı ikili (`wasm32-unknown-unknown`, ADR 0004) | Durum |
+|---|---|---|
+| `wasm32-unknown-unknown` + wasi-sdk C çalışma zamanı (`mlua/docs/wasm32.md`) | Hedef aynı, tek aday. WASI içe aktarmaları, ortak ayırıcı ve Wasm istisnaları gerekir; `wasm-bindgen` ile birlikte çalışacağı kanıtlanmadı | Denenmedi: wasi-sdk yok |
+| `wasm32-wasip1` + wasi-sdk | Farklı hedef: aynı ikili olamaz, ancak ayrı modül | Denenmedi |
+| `wasm32-unknown-emscripten` | Farklı hedef ve farklı JS yapıştırıcısı: aynı ikilide beklenmiyor (denenmedi) | Denenmedi: emsdk yok |
+
+**Yedek:** Luau ayrı bir wasm modülü olur (emscripten ya da wasip1), wgpu'lu oyuncu onunla JavaScript üzerinden konuşur. Bedeli: her koşulda modül sınırı geçişi, değişkenlerin iki bellek arasında kopyalanması (toplu değerlendirme gerekir), ikinci indirme. Hiçbiri ölçülmedi.
+
 Rhai (karşılaştırma): `cargo check` ile `wasm32-unknown-unknown` ve `aarch64-apple-ios` hedeflerinin ikisinde de C araç zinciri olmadan geçti.
 
 ## 5. Tür denetimi ve araçlar

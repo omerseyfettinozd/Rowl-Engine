@@ -102,6 +102,7 @@ Rhai ve WASM puanlanmadı (ölçülmediler).
 - **İyi:** Eski motorun elle yazılmış savunmalarının çoğu gereksiz kalır; koşullar hızlı; her platformda aynı yorumlayıcı.
 - **Kötü:** C++ çekirdeği (~74 bin satır) Rust güvenliği dışında; Android pakete `libc++_shared.so` girer; boyut ve derleme süresi Lua 5.4'ten büyük.
 - **Kabul edilen / açık risk:** **Web.** `wasm32-unknown-unknown` düz derlemede başarısız. `mlua` bunu wasi-sdk ile destekliyor, ama sayfanın WASI içe aktarmaları ve Wasm istisnaları gerekiyor; wgpu ile aynı pakette çalıştığı kanıtlanmadı. Lua 5.4 de aynı durumda.
+- **Web yedeği (denenmedi):** tek ikili yolu tutmazsa Luau ayrı wasm modülü olur ve oyuncuyla JavaScript üzerinden konuşur; koşullar toplu değerlendirilir. `emscripten` ve `wasip1` hedeflerinin wgpu ile aynı ikilide yaşaması beklenmiyor (`MEASURE.md` §4).
 - Eski Lua 5.4 betikleri Luau'da olduğu gibi çalışmayabilir (Luau'da `goto` ve ayrı tam sayı alt türü yok); dönüştürücü bunu denetlemeli. Denemede ölçülmedi.
 
 ## Kabulden önce
