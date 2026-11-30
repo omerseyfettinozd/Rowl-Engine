@@ -1,0 +1,59 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 6277861 Realtime: 6277861
+
+** MEMINFO in pid 18565 [com.rowl.k41avalonia] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap   105841   105812        0        0   110464   116508   103591     8019
+  Dalvik Heap     1698     1628        0        0     9720     8934     2790     6144
+ Dalvik Other      678      652        0       12     1500                           
+        Stack      700      700        0        0      712                           
+       Ashmem       13        0        0        0      908                           
+      Gfx dev    23496    23496        0        0    23500                           
+    Other dev      103        0       28        0     1124                           
+     .so mmap    49956     2180    43092      440   102748                           
+    .jar mmap     1271        0       28        0    40908                           
+    .apk mmap      328        8      128        0     2564                           
+    .ttf mmap     5043        0     4368        0     6964                           
+    .dex mmap     5326        0     5316        0     6228                           
+    .oat mmap      375        0        0        0    14776                           
+    .art mmap     1525     1292       12        0    26504                           
+   Other mmap     1710        4     1032        0     4480                           
+   EGL mtrack    41304    41304        0        0    41304                           
+    GL mtrack     5520     5520        0        0     5520                           
+      Unknown    37351    37188      160       36    39032                           
+        TOTAL   282238   219784    54164      488   438956   125442   106381    14163
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     2932                          36224
+         Native Heap:   105812                         110464
+                Code:    55120                         174228
+               Stack:      700                            712
+            Graphics:    70320                          70324
+       Private Other:    39064
+              System:     8290
+             Unknown:                                   47004
+ 
+           TOTAL PSS:   282238            TOTAL RSS:   438956      TOTAL SWAP (KB):      488
+ 
+ Objects
+               Views:        9         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       34        AssetManagers:        0
+       Local Binders:       31        Proxy Binders:       93
+       Parcel memory:        9         Parcel count:       36
+    Death Recipients:        2             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     1174                            110
+ Other (nonmalloced):      135                             98
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 

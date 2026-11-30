@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.rowl.k41avalonia/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.rowl.k41avalonia/.MainActivity
+TotalTime: 1525
+WaitTime: 1532
+Complete

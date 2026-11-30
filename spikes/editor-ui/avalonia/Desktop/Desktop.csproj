@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>k41-avalonia</AssemblyName>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <!-- NativeAOT: Dock yerleşimini geri yükleme yansıma kullanıyor; kırpılırsa açılmıyor. -->
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Dock.Model" />
+    <TrimmerRootAssembly Include="Dock.Model.Mvvm" />
+    <TrimmerRootAssembly Include="Editor" />
+    <TrimmerRootAssembly Include="System.ObjectModel" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Editor/Editor.csproj" />
+    <PackageReference Include="Avalonia.Desktop" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../target/release/libk41_native.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="libk41_native.so" Condition="Exists('../../target/release/libk41_native.so')" />
+  </ItemGroup>
+</Project>
