@@ -359,10 +359,10 @@ pub fn mode_soak(a: &mut dyn Audio, mut tap: TapReader, secs: f64, file: &str) {
 
 /// Askıya alma testi: müziği çal, her saniye kaç kare karıştırıldığını yaz (`audio.flow`).
 /// Ekran kapanınca 0'a düşüp açılınca 48000'e dönmesi beklenir. `stop` true olunca biter.
-pub fn mode_flow_watch(a: &mut dyn Audio, mut tap: TapReader, stop: &std::sync::atomic::AtomicBool) {
+pub fn mode_flow_watch(a: &mut dyn Audio, mut tap: TapReader, stop: &std::sync::atomic::AtomicBool, secs: f64) {
     a.play_bgm(&music("music_a"), Duration::ZERO);
     let t0 = Instant::now();
-    while !stop.load(Ordering::Relaxed) {
+    while !stop.load(Ordering::Relaxed) && t0.elapsed().as_secs_f64() < secs {
         sleep(1.0);
         let n = tap.drain().len() / 2;
         let nz = n > 0;

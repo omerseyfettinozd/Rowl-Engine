@@ -83,7 +83,7 @@ fn run_plan(plan: String, stop: Arc<AtomicBool>) {
             "memory" => common::mode_memory(a.as_mut(), arg.unwrap_or("gen/long_10min.opus")),
             "soak" => common::mode_soak(a.as_mut(), tap.unwrap(), arg.and_then(|s| s.parse().ok()).unwrap_or(600.0),
                                         w.get(3).copied().unwrap_or("gen/long_10min.opus")),
-            "flow" => common::mode_flow_watch(a.as_mut(), tap.unwrap(), &stop),
+            "flow" => common::mode_flow_watch(a.as_mut(), tap.unwrap(), &stop, arg.and_then(|s| s.parse().ok()).unwrap_or(40.0)),
             _ => log::error!("bilinmeyen kip: {line}"),
         }
         if w[0] == "cpal" { common::emit(format!("DIAG {}", cpal_spike::cb_report())); }
