@@ -1,0 +1,22 @@
+# motor=luau+codegen
+sandbox	GECTI	erisim:io	nil
+sandbox	GECTI	erisim:os and os.execute	nil
+sandbox	GECTI	erisim:os and os.remove	nil
+sandbox	GECTI	erisim:os and os.getenv	nil
+sandbox	GECTI	erisim:package	nil
+sandbox	GECTI	erisim:require	nil
+sandbox	GECTI	erisim:dofile	nil
+sandbox	GECTI	erisim:loadfile	nil
+sandbox	GECTI	erisim:load	nil
+sandbox	GECTI	erisim:loadstring	nil
+sandbox	GECTI	erisim:debug and debug.sethook	nil
+sandbox	GECTI	erisim:debug and debug.getregistry	nil
+sandbox	GECTI	erisim:getfenv	nil
+sandbox	GECTI	erisim:setfenv	nil
+sandbox	GECTI	erisim:collectgarbage	nil
+sandbox	GECTI	erisim:string.dump	nil
+sandbox	GECTI	erisim:ffi	nil
+sandbox	GECTI	erisim:socket	nil
+sandbox	GECTI	erisim:newproxy	nil
+sandbox	BILGI	genel_adlar	_G _VERSION assert coroutine error gcinfo getmetatable ipairs math next pairs pcall print rawequal rawget rawlen rawset rowl select setmetatable string table tonumber tostring type typeof unpack xpcall
+libc++abi: terminating due to uncaught exception of type lua_exception: lua_exception: runtime error
