@@ -1,0 +1,7 @@
+K41_OPS seç+kopyala: pano='Işığı' TAMAM
+K41_OPS yapıştır: +5 TAMAM
+K41_OPS geri al: TAMAM
+K41_OPS yinele: TAMAM
+K41_OPS aile emojisi tek geri silme: -2 birim (tamamı 8)
+K41_OPS iki satır aşağı seçim: kopyalanan 100 karakter, satır sonu yok
+K41_OPS bitti
