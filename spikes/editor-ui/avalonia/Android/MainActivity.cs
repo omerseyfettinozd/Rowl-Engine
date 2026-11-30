@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Runtime;
 using Android.Content.PM;
 using Android.OS;
 using Avalonia;
@@ -9,7 +10,14 @@ namespace K41;
 [Activity(Name = "com.rowl.k41avalonia.MainActivity", Label = "K41 Avalonia", MainLauncher = true,
     Theme = "@style/Theme.AppCompat.NoActionBar",
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
+#if AVALONIA12
+public class MainActivity : AvaloniaMainActivity;
+
+[Application]
+public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(handle, transfer)
+#else
 public class MainActivity : AvaloniaMainActivity<App>
+#endif
 {
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
     {

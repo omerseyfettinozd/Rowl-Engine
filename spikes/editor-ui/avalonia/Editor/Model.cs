@@ -79,6 +79,8 @@ public sealed class Doc
             Groups.Add(new Group(g.GetProperty("title").GetString()!, fields));
         }
         var dialog = Resource("dialog.txt");
+        // Tanı: metin uzunluğunun etkisi (setprop debug.k41.chars / K41_CHARS).
+        if (int.TryParse(Config.Get("chars"), out var chars) && chars < dialog.Length) dialog = dialog[..chars];
         string[] names = ["Karakter", "Işık", "Kapı", "Ağaç", "Müzik", "Seçim", "Metin"];
         for (var i = 0; i < Scenes * PerScene; i++)
         {

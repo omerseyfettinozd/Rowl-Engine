@@ -69,7 +69,11 @@ pub struct Doc {
 impl Doc {
     pub fn new() -> Self {
         let schema: Schema = serde_json::from_str(include_str!("../../shared/schema.json")).expect("şema");
-        let dialog = include_str!("../../shared/dialog.txt");
+        let mut dialog = include_str!("../../shared/dialog.txt");
+        // Tanı: metin uzunluğunun etkisi (setprop debug.k41.chars / K41_CHARS).
+        if let Some(n) = crate::cfg("chars").and_then(|s| s.parse::<usize>().ok()) {
+            dialog = &dialog[..dialog.char_indices().nth(n).map_or(dialog.len(), |(i, _)| i)];
+        }
         let names = ["Karakter", "Işık", "Kapı", "Ağaç", "Müzik", "Seçim", "Metin"];
         let objects = (0..SCENES * PER_SCENE)
             .map(|i| {

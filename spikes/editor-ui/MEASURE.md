@@ -1,7 +1,6 @@
 # K41 ölçümü: editörün arayüz dili (Avalonia ↔ egui)
 
-> **Durum:** Linux bölümü tamam; Honor bölümü sürüyor. Yarıda kalırsa: `scripts/android-*.sh` ile APK'ları kur,
-> Honor'da §5'i doldur, sonra `docs/adr/0006-editor-arayuz-dili.md` ve PR.
+> **Durum:** Linux ve Honor ölçümleri tamam. Redmi **ölçülmedi** (bağlı değildi).
 
 ## 1. Ortam
 - Dizüstü: Ryzen 9 8940HX, RTX 5070 Laptop + Radeon 610M, 30 GB RAM; CachyOS, Hyprland (Wayland),
@@ -75,7 +74,7 @@ Köprü kare kopyalama süresi (1280×720, çizim + geri okuma + kopya): RTX 1,4
 | | Avalonia 11 | egui |
 |---|---|---|
 | Linux dağıtım | NativeAOT 64 MB (32 exe + 20 köprü + 12 Skia/HarfBuzz); ReadyToRun bağımsız 142 MB | tek dosya 34 MB |
-| Android APK (arm64) | 31 MB | 23 MB |
+| Android APK (arm64) | 11: 31 MB · 12: 33 MB (tam AOT 43 MB) | 23 MB |
 
 İki ikilide de gömülü yazı tipi + görseller (~11 MB) var. `results/build-time.txt` (yük ortalaması 8–13
 iken, o yüzden yüksek):
@@ -98,7 +97,7 @@ debug'da 2,6 sn.
 | Renkli emoji | ✅ renkli (ZWJ aile bazen tek renk) | ✅ | ❌ varsayılanda hiç yok; elle eklenince tek renk, 👨‍👩‍👧 ve ten rengi parçalanıyor |
 | Arapça (sağdan sola) | ✅ doğru | ✅ doğru | ❌ harfler bitişiyor ama **sözcük sırası ters** (bidi yok) |
 | Seç / kopyala / yapıştır / geri al | ✅ (XTEST ile) | sınanmadı | ✅ |
-| Gerçek IME (fcitx/ibus, ön düzenleme) | **ölçülmedi** (kurulu değil) | ölçülmedi | ölçülmedi |
+| Gerçek IME (fcitx/ibus, ön düzenleme) | **ölçülmedi** (kurulu değil) | ölçülmedi | ölçülmedi (Android: §5.5) |
 | AT-SPI ağacı | ❌ uygulama ağaçta hiç yok | ✅ 962 düğüm; giriş/kaydırıcı/liste rolleri ve adları (+ çok sayıda adsız "Border/Panel") | ✅ 142 düğüm; etiketli giriş, kaydırıcı, onay kutusu; ağaç yapısı yok, nesneler "toggle button" |
 
 Ağaçlar: `results/atspi-*.txt` (`scripts/atspi_dump.py`). Orca ile dinleme yapılmadı; ağaç varlığı dolaylı kanıttır.
@@ -112,6 +111,84 @@ Ekran görüntüleri (gerçek pencere, grim): `screenshots/linux-{egui,avalonia,
 - Bu makinede sistem .NET'inin iş yükü kaydı bozuk (`Workload set version 10.0.111.1 has missing manifests`);
   `MSBuildEnableWorkloadResolver=false` ile geçildi. Android için `~/.cache/k41-dotnet` altına .NET kopyası +
   `android` iş yükü kuruldu (silinebilir).
+
+## 5. Android: Honor DNY-NX9 (Snapdragon 7 Gen 3, Android 16; **üst-orta**, alt sınır kanıtı değil)
+Komut: `scripts/android-measure.sh <seri>` + `scripts/android-summary.py`; 3'er koşu; telefon dik, sade kip
+(tek panel + sekme). egui: Gradle + GameActivity. Avalonia: .NET android Release (profilli AOT).
+Ses denemesinin süreci ölçümler sırasında arka planda duruyor olabilirdi (ön planda değildi).
+
+### 5.1 Tam metin (5400 karakter)
+| ölçü | egui | Avalonia 11 | Avalonia 12 |
+|---|---|---|---|
+| first_frame_in_process_ms | 435.2 | 2085.1 | 2276.6 |
+| select_ms.median | 16.5 | 81.6 | 49.9 |
+| select_ms.p99 | 19.9 | 131.6 | 75.1 |
+| key_ms.median | 16.7 | 215.1 | 176.4 |
+| key_ms.p99 | 20.2 | 250.3 | 204.8 |
+| field_to_scene_ms.median | 16.6 | 32.7 | 32.9 |
+| field_to_scene_ms.p99 | 20.5 | 59.1 | 48.0 |
+| undo_ms.median | 16.5 | 32.8 | 33.1 |
+| scroll_frame_ms.median | 16.6 | 16.6 | 16.6 |
+| scroll_frame_ms.p99 | 20.5 | 69.5 | 19.9 |
+| frame_cpu_ms.median | 1.4 | — | — |
+| ui_thread_ms.key.median | — | 163.0 | 138.8 |
+| bridge_render_ms.median | — | 9.8 | 10.2 |
+| am start TotalTime (ms) | 227 | 2349 | 2369 |
+| bellek PSS, senaryo sonu (kB) | 129975 | 376687 | 383658 |
+| bellek PSS, boşta (kB) | 199822 | 289671 | 294725 |
+
+### 5.2 Kısa metin (500 karakter, `debug.k41.chars=500`)
+| ölçü | egui | Avalonia 11 | Avalonia 12 |
+|---|---|---|---|
+| first_frame_in_process_ms | 429.1 | 1933.9 | 2066.7 |
+| select_ms.median | 16.7 | 65.6 | 50.0 |
+| select_ms.p99 | 19.8 | 116.8 | 76.7 |
+| key_ms.median | 16.7 | 66.3 | 66.2 |
+| key_ms.p99 | 20.4 | 132.6 | 82.8 |
+| field_to_scene_ms.median | 16.7 | 32.7 | 33.0 |
+| field_to_scene_ms.p99 | 21.0 | 35.5 | 65.8 |
+| undo_ms.median | 16.5 | 32.8 | 33.0 |
+| scroll_frame_ms.median | 16.6 | 16.7 | 16.7 |
+| scroll_frame_ms.p99 | 20.4 | 71.8 | 18.9 |
+| frame_cpu_ms.median | 1.3 | — | — |
+| ui_thread_ms.key.median | — | 43.5 | 39.8 |
+| bridge_render_ms.median | — | 8.6 | 8.8 |
+| am start TotalTime (ms) | 218 | 2238 | 2163 |
+| bellek PSS, senaryo sonu (kB) | 121197 | 352889 | 366730 |
+| bellek PSS, boşta (kB) | 191842 | 275569 | 282238 |
+
+### 5.3 Avalonia 12 tam AOT (5400 karakter)
+Açılış `am start` 1,54 sn (profilli: 2,37), ilk kare 1,39 sn; **tuş → harf 170 ms (değişmedi)**, APK 43 MB.
+Yani tuş gecikmesi derlemeden değil, `TextBox`'ın uzun metni her tuşta baştan dizmesinden (500 karakterle
+düşmesi bunu destekliyor; profil alınmadı).
+
+### 5.4 `butceler.md` §3, "Orta Android (sade kip)" sütunu
+| Ölçü | Bütçe | egui | Avalonia 12 |
+|---|---|---|---|
+| Soğuk açılış | ≤ 4 sn | 0,44 ✅ | 2,3 ✅ (tam AOT 1,4) |
+| Tuş → harf, 5400 karakter | ≤ 33 ms | 17 (yalnız uygulama içinden verilen harf) | 176 ❌ |
+| Tuş → harf, 500 karakter | ≤ 33 ms | 17 | 66 ❌ |
+| Seçim → Denetçi | ≤ 80 ms | 17 ✅ | 50 ✅ (11: 82 ❌) |
+| Alan → sahne | ≤ 80 ms | 17 ✅ | 33 ✅ |
+| Geri al | ≤ 33 ms | 17 ✅ | 33 ⚠️ |
+| Bellek (PSS) | ≤ 400 MB | 130 ✅ | 384 ⚠️ sınırda |
+| APK | ≤ 120 MB | 23 ✅ | 33 ✅ |
+
+Kare kopyalama köprüsü telefonda 9–10 ms (1280×720).
+
+### 5.5 Gerçek klavye (SwiftKey), dokunma, ekran okuyucu
+| | egui | Avalonia 11 | Avalonia 12 |
+|---|---|---|---|
+| Ekran klavyesi açılıyor | ✅ | ✅ | ✅ |
+| **Klavyeden yazı uygulamaya ulaşıyor** | ❌ **hiçbir harf** (`adb input text` tuş olayları da; 0 girdi olayı) | ✅ ğ ü ş ö ç | ✅ ğ ü ş ö ç ı |
+| Dokunarak sekme, seçim, kaydırma | ✅ | ✅ | ✅ |
+| `uiautomator` ağacı (ekran okuyucunun gördüğü) | ❌ yalnız boş `SurfaceView` (7 düğüm) | ✅ adlar var; metin alanları `EditText` değil | ✅ adlar + `EditText` + metin içeriği |
+
+- TalkBack **açılmadı** (kullanıcının telefonunda sistem ayarı değiştirilmedi); ağaç dolaylı kanıttır.
+- Emoji klavyesinden yazma ve kopyala/yapıştır telefonda sınanmadı.
+- Dökümler `results/android-honor/*a11y*.xml` (`scripts/a11y-summary.py`), görüntüler `screenshots/honor-*.jpg`.
+- Avalonia 11'in `libSkiaSharp.so`su Android 16'nın 16 KB sayfa şartını karşılamıyor (derleme uyarısı XA0141);
+  12'de uyarı yok.
 
 ## 5a. K24: kare kopyalama yerine GPU paylaşımı (fizibilite, **denenmedi**)
 - Avalonia 11.3 `Compositor.TryGetCompositionGpuInterop()` bu Linux'ta `VulkanOpaquePosixFileDescriptor`

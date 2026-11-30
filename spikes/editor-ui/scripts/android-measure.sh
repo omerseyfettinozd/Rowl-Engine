@@ -3,11 +3,11 @@
 # Kullanım: scripts/android-measure.sh <seri>
 set -uo pipefail
 cd "$(dirname "$0")/.."
-A="adb -s $1"; R=results/android-honor; mkdir -p "$R" screenshots
-declare -A APK=([egui]=target/android/k41-egui.apk [avalonia]=target/android/k41-avalonia.apk)
-declare -A ACT=([egui]=com.rowl.k41egui/.MainActivity [avalonia]=com.rowl.k41avalonia/.MainActivity)
+A="adb -s $1"; R=${R:-results/android-honor}; mkdir -p "$R" screenshots
+declare -A APK=([egui]=target/android/k41-egui.apk [avalonia11]=target/android/k41-avalonia11.apk [avalonia12]=target/android/k41-avalonia12.apk)
+declare -A ACT=([egui]=com.rowl.k41egui/.MainActivity [avalonia11]=com.rowl.k41avalonia/.MainActivity [avalonia12]=com.rowl.k41avalonia/.MainActivity)
 $A shell input keyevent KEYCODE_WAKEUP
-for n in egui avalonia; do
+for n in ${NAMES:-egui avalonia11 avalonia12}; do
   P=${ACT[$n]%/*}
   $A install -r "${APK[$n]}" | tail -1
   $A shell setprop debug.k41.bench 0
@@ -18,7 +18,7 @@ for n in egui avalonia; do
     grep -h TotalTime "$R/$n-start-$i.txt"
   done
   $A shell dumpsys meminfo $P > "$R/$n-meminfo-idle.txt"
-  $A exec-out screencap -p > "screenshots/honor-$n.png"
+  $A exec-out screencap -p > "screenshots/honor-$n${SUF:-}.png"
   $A shell uiautomator dump /sdcard/k41.xml >/dev/null; $A exec-out cat /sdcard/k41.xml > "$R/$n-a11y.xml"; $A shell rm /sdcard/k41.xml
   # Otomatik senaryo
   for i in 1 2 3; do

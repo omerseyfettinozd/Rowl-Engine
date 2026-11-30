@@ -62,9 +62,24 @@ public sealed class SceneView : UserControl, IDisposable
         doc.FieldChanged += (_, _) => Render();
     }
 
+    private bool _dirty;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_dirty) Render();
+    }
+
     public unsafe void Render()
     {
         if (_scene == IntPtr.Zero) return;
+        // Görünmeyen sahne çizilmez (egui de yalnız gösterilen paneli çizer).
+        if (Parent is not null && TopLevel.GetTopLevel(this) is null)
+        {
+            _dirty = true;
+            return;
+        }
+        _dirty = false;
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var bitmap = _bitmaps[_next];
         _next ^= 1;

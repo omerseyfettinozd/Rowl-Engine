@@ -14,7 +14,7 @@ Kod atılabilir; üretim kodu değildir. Her klasör kendi Cargo çalışma alan
 | `editor-dock/` | K9 — pencere yerleştirme |
 | `telemetry/` | K11 — telemetri (henüz yok) |
 | `embed-view/` | K24 — sahne görünümünü editöre gömme (henüz yok) |
-| `editor-ui/` | K41 — editör arayüz dili: Avalonia ↔ Rust arayüzü (henüz yok) |
+| `editor-ui/` | K41 — editör arayüz dili: Avalonia ↔ egui (ADR 0006) |
 | `wasm/` | K8 — WASM eklentisi: wasmtime ↔ wasmi (henüz yok) |
 | `format/` | K1 / ADR 0001 — dosya biçimi: JSON · RON · TOML · ikili (henüz yok) |
 | `editor-mobile/` | K12 — editörün Android'de çalışması (henüz yok) |
