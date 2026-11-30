@@ -9,7 +9,15 @@ namespace K41;
 [Activity(Name = "com.rowl.k41text.MainActivity", Label = "K41 Metin", MainLauncher = true,
     Theme = "@style/Theme.AppCompat.NoActionBar",
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden)]
-public class MainActivity : AvaloniaMainActivity;
+public class MainActivity : AvaloniaMainActivity
+{
+    protected override void OnCreate(Android.OS.Bundle? state)
+    {
+        base.OnCreate(state);
+        // Ölçüm sürerken ekran sönmesin (telefon ayarı değiştirilmez).
+        Window!.AddFlags(Android.Views.WindowManagerFlags.KeepScreenOn);
+    }
+}
 
 [Application]
 public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(handle, transfer)
