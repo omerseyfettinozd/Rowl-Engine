@@ -1,0 +1,353 @@
+# Rowl yeniden yapım: Faz 0 yol haritası (ana belge)
+
+- **Tarih:** 2026-11-29 (3. tarama: K30–K40, geçiş stratejisi, faz haritası eklendi)
+- **Dal:** `rewrite/faz0-kararlar`
+- **Bu belge:** Faz 0'ın **tek kaynağıdır**. Yeni bir sohbette buradan başlanır. Eski plan dosyaları (`~/.claude/plans/…`) yalnız buraya yönlendirir.
+
+## 1. Hedef (Chaple'ın sözleriyle)
+"En mükemmel, en hızlı, en iyi, en güvenilir, en optimum program." Bunun parçaları:
+- en modüler,
+- en hızlı,
+- kullanımı kolay ve eğlenceli,
+- insanların yaratıcılığına açık,
+- **modlanabilir**,
+- **her cihazda eksiksiz.**
+
+İlke: **Düşünülmemiş yer bırakılmaz.** Her parça için bir karar kaydı (ADR) yazılır ya da "neden şimdi değil" açıkça belirtilir.
+
+## 2. Kalıcı kurallar
+1. **Motor Rust ile yazılır**, parça parça taşınır. **Editör C#/Avalonia** ile kalır. Bellek hatası kabul edilmez.
+2. **Her cihaz, hem oyun hem editör:**
+   - Hedef cihazlar: Linux, Windows, macOS, Android, iOS (bilgisayar, tablet, telefon).
+   - **Web (karar 9a):** Oyun tarayıcıda da oynanır (itch.io, yazarın sitesi). Editörün web sürümü sonra ayrıca karara bağlanır. Ses, iş parçacığı ve dosya kararları web'i de hesaba katar.
+   - Oyuncu oyunu, geliştirici editörü her birinde eksiksiz kullanır.
+   - **Editör kademeli gelir (karar 3):** PC ve tablette baştan tam; telefonda önce sade kip (metin, seçim, sınama), sonra tam.
+   - Test şimdilik hep Linux'ta yapılır. Ama her kod taşınabilir yazılır; 5 platform desteği her kararda eleme ölçütüdür.
+3. **Her etkinlik veridir:**
+   - Geliştirme sırasında motor ve editörün yaptığı her şey olay olarak toplanır. Hedef **şimdilik yerel**: dosya, yerel toplayıcı, telefon için adb.
+   - Uzak sunucu ileride kesin eklenecek; gönderici buna göre takılıp çıkarılabilir tasarlanır.
+   - Oyuncu sürümünde veri toplama varsayılan olarak kapalıdır; yalnız açık rızayla açılır.
+4. **Ticari serbestlik (karar 5b):**
+   - İzinli kütüphane lisansları: MIT, Apache-2.0, zlib, BSD-2/3, ISC, BSL-1.0, Unicode-3.0, CC0, kamu malı ve MPL-2.0. MPL dosya düzeyinde paylaşım ister; yalnız o kütüphanenin kendi dosyalarını değiştirirsek açarız.
+   - GPL ve LGPL elenir.
+   - Lisansın izinli olması seçim demek değildir: her kütüphane denemeyle ölçülerek seçilir.
+5. **Yerleşik = mod:** Motorun kendi bileşenleri, modlarla aynı şema ve kayıt defterini kullanır.
+6. **Yazar özelleştirir:** Oyuncunun gördüğü arayüz koda gömülmez; yazar editörden değiştirir.
+7. Kabul kanıta dayanır. Başsız sonuç gerçek pencere kabulü sayılmaz. Son söz Chaple'ındır.
+
+## 3. Neydik → ne oluyoruz → neden
+
+| Parça | Neydik | Ne oluyoruz | Neden |
+|---|---|---|---|
+| Motor dili | C++ | Rust | Bellek güvenliği; derleyici geri bildirimi |
+| Editör dili | C#/Avalonia | Aynı | Zaten güvenli; Avalonia mobil ve web'de de çalışıyor |
+| Yapı | Tek torba | Ayrı modüller, kesin sınırlar | Değişiklik başka yeri bozmasın |
+| Sahne modeli | Tek karakter, sabit alanlar | Sahne → nesne → bileşen | Sınırsız nesne; Unity tarzı Denetçi |
+| Denetçi | Elle yazılmış dev sayfa | Şemadan kurulan kartlar | Yeni bileşen = 1 dosya |
+| Pencereler | Kendi sistemimiz, akıcı değil | Dock + panel kaydı + uyarlanır yerleşim | Akıcı; telefona da uysun |
+| Kayıt | Tek harf değişince bozuluyor | Kalıcı kimlik + en yakın sahneden devam | Güncellemede oyuncu kaybı yok |
+| Değişkenler | Hepsi metin | Türlü | Doğru hesap ve koşul |
+| Ses | Dosyanın tamamı çözülüyor | Akışla çalma | Anında başlar, bellek şişmez |
+| Çizim | SDL3 | wgpu (aday) | Her cihaz, hızlı |
+| Metin | HarfBuzz + FriBidi (LGPL) | cosmic-text (aday) | Lisans riski kalkar |
+| Betik | Lua 5.4, 2 komut | Luau, geniş API (aday) | Güvenli ve yaratıcı |
+| Modlar | Yok | İçerik / betik / eklenti | Topluluk genişletebilsin |
+| Çıktı alma | Tek düğme + Python | Dışa aktarma ekranı | Her cihaza kolay çıktı |
+| Cihazlar | Pratikte Linux | Oyun + editör her cihazda | Herkes her yerde |
+| Veri toplama | Dağınık günlükler | Düzenli olaylar (yerel) | Veriyle geliştirme |
+
+## 4. Ağaç: üst-alt ilişkisi
+
+```
+Rowl (programın kendisi)
+├─ Platform (her cihaz)      pencere · dokunmatik/fare/klavye/kol · dosya/depo · yaşam döngüsü · ekran/DPI/yön
+├─ Çekirdek (Rust)           ortak araçlar · telemetri · dosya/paket/mod katmanı · sahne-nesne-bileşen · hikâye akışı · kayıt/profil
+├─ Sistemler (Rust)          çizim · metin · ses · betik · modlar · oyun içi arayüz · video · animasyon · oyun döngüsü
+├─ Köprü                     C arayüzü · C# bağlantısı
+└─ Editör (C#)               kabuk/paneller · seçim/geri alma · düğüm grafiği · hiyerarşi · denetçi · varlıklar · çeviri · çıktı alma
+```
+
+**Bağımlılık kuralı:** Bağlantı yalnız yukarıdan aşağı ya da aynı dal içinde kurulur. Paneller birbirini tanımaz; yalnız editör çekirdeğinin servisleriyle konuşur.
+
+## 5. Kararlar (K listesi)
+Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölçüm (`MEASURE.md`) → eşik → ADR (`docs/adr/NNNN-*.md`) → Chaple onayı. Şablon: `docs/adr/0000-sablon.md`.
+
+**Sütunlar:**
+- **Bağlı:** Bu kararın sonucunu bekleyen ya da ona girdi veren kararlar.
+- **Sahip:**
+  - `ana`: ana oturum,
+  - `alt-K3` gibi: ilgili alt oturum,
+  - `Chaple`: senin kararın,
+  - `—`: henüz atanmadı.
+- **Sıra:**
+  - **S1:** önce gelir; mimariyi belirler ya da en büyük riski taşır.
+  - **S2:** S1 bitince.
+  - **S3:** Faz 0'da en az bir sayfalık karar yazılır; ayrıntı ilgili fazda.
+
+| # | Konu | Adaylar (öneri **kalın**) | Durum | Bağlı | Sahip | Sıra |
+|---|---|---|---|---|---|---|
+| K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**, karar 14 ile ölçüme yeniden açıldı: `spikes/format/`). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. Chaple onayladı (karar 20–22) | — | ana | S1 |
+| K2 | ECS temeli | **bevy_ecs** · hecs · flecs | 🟡 Ölçüldü, hepsi eşiği geçti (`spikes/ecs`). **Eksik:** temiz derleme süresi, `MEASURE.md`, ADR 0002 | K1, K32 | ana | S1 |
+| K3 | Editör–motor köprüsü | **csbindgen** · cbindgen · uniffi | ⏸ Kod var, ölçüm yok. Dal `claude/xenodochial-liskov-8536d9`. **Eksik:** ölçüm, iOS statik bağlantı, hata/panik/iş parçacığı sözleşmesi (§5a) | K23 | alt-K3 | S1 |
+| K4 | Çizim (+ gölgelendirici, art-işlem, parçacık) | **wgpu** · SDL3 GPU | 🟡 **ADR 0004 önerildi (PR #23), şef doğruladı (2026-11-30):** wgpu. Honor (üst-orta): kare p99 11 ms (bütçe 16,6), açılış medyan 0,6 sn (bütçe 2), PSS 144 MB, askı/devam çalışıyor. SDL3 web'de derlenmiyor. **Kalan:** Redmi ölçümü, Chaple onayı | K26 | alt-K4 | S1 |
+| K5 | Metin | **cosmic-text** · swash + rustybuzz | 🟡 **ADR 0004 önerildi (PR #23):** cosmic-text. Türkçe 16 µs, Arapça 35 µs, emoji 22 µs (masaüstü); yedek yazı tipi doğru. **Kalan:** Redmi, Chaple onayı | K4, K35 | alt-K4 | S1 |
+| K6 | Ses | kira · rodio · cpal · miniaudio (C, kamu malı) + çözücüler: Symphonia (MPL) · libopus (BSD) · lewton. **Opus desteği şart** | ⏸ Kod var, gecikme/bellek kısmi, senaryo ölçümü boş. **Eksik:** senaryo, Android gecikmesi. Dal `claude/competent-poincare-2c6958` | K26 | alt-K6 | S1 |
+| K7 | Betik dili | **Luau** · Lua 5.4 (mlua) | ⬜ Başlamadı. Deneme `spikes/script/`. iOS'ta derlenmesi ve JIT'siz hızı da ölçülür | K25, K34 | ana | S1 |
+| K8 | İleri eklenti (WASM) | **wasmtime** | ⬜ **Karar 10:** Faz 0'da küçük deneme (`spikes/wasm/`: wasmtime ↔ wasmi, iOS'ta yorumlayıcı hızı) + ADR; asıl yapım Faz 5. Mimari şimdiden buna uygun kurulur | K25, K33 | — | S3 |
+| K9 | Pencere yerleştirme | **Dock** · mevcut | ⏸ Panel kaydı yazıldı. **Eksik:** ölçüm, Chaple'ın gerçek pencerede denemesi, mobil davranış (K12). Dal `claude/determined-hellman-085b9e` | K10, K12 | alt-K9 | S2 |
+| K10 | Editör modül sınırları | Tasarım | ⬜ `docs/design/editor-modulleri.md` | K31, K36 | ana | S2 |
+| K11 | Telemetri | **tracing** + JSONL · OpenTelemetry | 🟡 **Biçim seçildi (karar 4):** `tracing` → JSONL, OpenTelemetry veri modeli ve adlarıyla (span + olay + ölçü). Ajanların sorgulayabileceği yerel bir araç da eklenir (`telemetri.md` §8). **Eksik:** deneme (`spikes/telemetry/`) | K31 | ana | S2 |
+| K12 | Editörün her cihazda çalışması | Avalonia mobil + uyarlanır yerleşim | ⬜ Android'de editör dilimi denemesi | K9, K24 | ana | S2 |
+| K13 | Oyun içi arayüz (menü, metin kutusu, tema) | **taffy** (flex düzen) + veri tabanlı tema · kendi düzenimiz | ⬜ Yazar özelleştirir kuralı | K4, K5, K35 | ana | S3 |
+| K14 | Varlık hattı | Görsel (PNG/WebP/AVIF), mobil doku sıkıştırma (**KTX2/Basis**), atlas, ses formatları, önbellek, önceden yükleme | ⬜ | K4, K26 | ana | S3 |
+| K15 | Video (ara sahne) | AV1 (**dav1d**, BSD) · platform çözücüleri · ffmpeg (LGPL ⚠️ elenebilir) | ⬜ | K4, K6 | — | S3 |
+| K16 | Karakter animasyonu | Kendi katmanlı sprite + tween · Spine/Live2D (**özel lisans** ⚠️ yalnız eklenti olarak) | ⬜ | K2, K13 | — | S3 |
+| K17 | Giriş ve erişilebilirlik | Giriş eşleme (dokunma, kol), ekran okuyucu (**AccessKit**, MIT/Apache), yüksek karşıtlık, yazı boyutu | ⬜ Bugünkü motorda erişilebilirlik var; kaybolmamalı | K13 | — | S3 |
+| K18 | Yerelleştirme | Bugünkü `content_id` katalogları · **Fluent** (MIT/Apache, çoğul ve cinsiyet desteği) | ⬜ Editör TR/EN de buna bağlanır | K1, K35 | — | S3 |
+| K19 | İş parçacığı ve zamanlama | Tek ana döngü + iş havuzu (**rayon**) · async | ⬜ Mobil askıya alma uyumu | K2, K3 | — | S2 |
+| K20 | Derleme, dağıtım, CI | Cargo çalışma alanı, **cargo-ndk** (Android), xcframework (iOS), wasm (web oyuncu), çapraz derleme | ⬜ Test önce Linux; diğerleri "derleniyor" kapısı | K31 | — | S2 |
+| K21 | Rowl'un kendi lisansı ve iş modeli | MIT/Apache · ücretli · karma | ✅ **Karar (Chaple, karar 5):** karma model (§12). Motor MIT/Apache; editör kaynağı görünür + gecikmeli MIT; gelir: Steam ve mağaza satışı, ek paketler, varlık mağazası komisyonu. **Kalan:** hukuki metin (Faz 4 öncesi) | K38 | Chaple | S2 |
+| K22 | **Mevcut özellik envanteri** | Bugünkü motor ve editördeki her özelliğin listesi: galeri, müzik odası, başarımlar, geçmiş (backlog), otomatik/atla, bölümler, profil, erişilebilirlik, çeviri masası, çökme günlüğü, kayıt yuvaları… Her biri için: yeni motorda nerede, hangi fazda | 📝 **Taslak yazıldı:** `docs/design/ozellik-envanteri.md`: 183 özellik (tam 120, kısmi 37, yalnız belgede 26), yeni motordaki yeri ve fazı; belge–kod çelişkileri. K42–K45 buradan çıktı. **Kalan:** satır satır doğrulama, Chaple'ın gözden geçirmesi | — | ana | S1 |
+| K23 | Motor editörün içinde mi, ayrı süreçte mi? | Aynı süreç (FFI) · **ayrı süreç + IPC** (motor çökerse editör ayakta kalır) · karma | ⬜ K3'ü doğrudan etkiler. iOS ayrı süreç izin vermez; bunu da hesaba kat | K3, K25 | ana | S1 |
+| K24 | Sahne görünümünü editöre gömme | wgpu dokusunu Avalonia'ya paylaşma · kare kopyalama · ayrı pencere | ⬜ **En büyük teknik risk**; telefonda da çalışmalı. Erken denenmeli (`spikes/embed-view/`) | K4, K12, K23 | ana | S1 |
+| K25 | iOS kısıtları | iOS JIT'e izin vermez: Luau JIT kapalı, WASM için yorumlayıcı (wasmtime Pulley · wasmi). App Store / Play kuralları (indirilen kod, mod) | ⬜ K7 ve K8'i etkiler | K7, K8, K23 | ana | S1 |
+| K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | 🟡 **Hedef seçildi (Chaple):** 3–4 yıllık orta seviye Android (ör. 4 GB RAM, Vulkan 1.1, Android 10+). **Test cihazları (karar 23):** Honor (orta) ve Xiaomi Redmi (eski, alt uç; model ve RAM adb ile doğrulanacak). **Karar 23b:** oyun Redmi'de de **çalışmak zorunda** (eşik); editör Redmi'de ölçülür ve mümkünse çalıştırılır, eşik orta seviyeye göre. 📝 **Bütçe taslağı yazıldı:** `docs/design/butceler.md` (oyun, editör, boyut; cihaz sınıfı başına). **Kalan:** Redmi modelini doğrulamak, ölçümle kalibre etmek | — | ana + Chaple | S1 |
+| K27 | Kullanıcı ve deneyim tasarımı | Kimin için (yeni başlayan yazar, sanatçı, modcu)? Rakip analizi (Ren'Py, Naninovel, TyranoBuilder, Godot). Editör tasarım dili, ilk açılış deneyimi, şablonlar | 🟡 **Hedef kullanıcı seçildi (Chaple):** önce kod bilmeyen yazar; sanatçı ve modcu ileri seçeneklerle. **Kalan:** rakip analizi, ilk açılış deneyimi, şablonlar | K22 | ana + Chaple | S2 |
+| K28 | Editör eklentileri ve canlı yenileme | Editörün C# eklentilerle genişlemesi; dosya değişince oyunun canlı yenilenmesi (oynarken düzenleme) | ⬜ Yaratıcılık katmanı | K10, K33 | — | S3 |
+| K29 | Sürüm kontrolü ve iş birliği | Editörde git ile çalışma; çakışma çözümü (sahne başına dosya bunu kolaylaştırır) | ⬜ | K1 | — | S3 |
+| K30 | **Geçiş stratejisi** | **Ayrı yeni motor + eski motor bakım modunda + dönüştürücüyle geçiş** · eski C++ motorun içine Rust parçaları tek tek takmak | ✅ **Karar (Chaple):** ayrı yeni motor. Eski motor dokunulmaz yedeğe alındı (§9) | K22, K23 | Chaple | S1 |
+| K31 | Kod düzeni ve repo | **Aynı repo, yeni kök `rowl2/` (Cargo çalışma alanı + .NET çözümü)** · ayrı repo | 📝 **Yazıldı:** `docs/design/kod-duzeni.md`: `rowl2/` ağacı, crate listesi, katman tablosu + `cargo xtask check-layers`, lisans dosyaları, dal akışı. **Kalan:** K41'e bağlı editör kısmı, Chaple onayı | K30, K41 | ana | S1 |
+| K32 | Motor modül sınırları | Tasarım: dal başına crate, sistem arayüzleri (trait), kayıt defteri, olay yolu | ⬜ `docs/design/motor-modulleri.md`. "Yerleşik = mod" kuralının kodda uygulanışı burada yazılır | K2, K31 | ana | S1 |
+| K33 | Mod API'si ve kararlılık sözleşmesi | Mod bildirimi (manifest), **semver** API sürümü, izinler, bağımlılık ve çakışma çözümü, dağıtım (dosya · mağaza atölyesi) | ⬜ | K32, K34 | ana | S2 |
+| K34 | Paket ve korumalı alan güvenliği | İmza (**ed25519**), anahtar yönetimi, Luau CPU/bellek kotası, dosya ve ağ izinleri | ⬜ Bugünkü `PACKAGE_THREAT_MODEL.md` taşınır | K7 | ana | S2 |
+| K35 | Zengin metin işaretleme | Bugünkü etiketler (`RICH_TEXT_MARKUP_CONTRACT.md`) korunur · yeni sözdizimi | ⬜ Yedek yazı tipi, emoji, sağdan sola, ruby (Japonca okunuş) | K5 | ana | S2 |
+| K36 | Editör çekirdeği | Komut sistemi + geri alma (her alan), otomatik kayıt, proje denetleyici, genel arama, **hikâye hata ayıklayıcı** (kesme noktası, değişken izleme) | ⬜ Bugün Denetçi alan değişikliği geri alınamıyor | K10 | ana | S2 |
+| K37 | Ajan test ve gözlem altyapısı | RowlEye'ın yeni karşılığı: başsız oynatma, belirlenimci kare, görsel regresyon (altın kareler), **bütün dalları gezen hikâye botu** + kapsam raporu | ⬜ Dikey dilim ve Faz 1 bununla doğrulanır | K4, K11 | ana | S1 |
+| K38 | Platform hizmetleri | Başarım ve bulut kayıt (Steam, Google Play, Game Center), mağaza imzalama (APK, macOS notarization, App Store), Android SAF ve iOS dosya erişimi, uygulama içi satın alma | ⬜ Dosya erişimi Faz 1'de; diğerleri Faz 4 | K20, K21 | — | S3 |
+| K39 | Güncelleme ve yama | Oyun için fark paketi, editörün kendini güncellemesi, sürüm kanalları (kararlı / deneme) | ⬜ Kayıt uyumluluğu (K1) bununla birlikte düşünülür | K1, K34 | — | S3 |
+| K40 | Belgeler ve öğrenme | Yazar rehberi, şemadan otomatik modcu API belgesi, örnek projeler ve şablonlar, TR/EN | ⬜ | K27, K33 | — | S3 |
+| K41 | **Editör arayüz dili** | Avalonia (C#, bugünkü) · Rust arayüzü: **egui** · Makepad · Slint (lisansı kontrol edilecek) | ⏳ Deneme başladı (2026-11-30, oturum `k41-editor-ui`, Sonnet): Avalonia ↔ egui; Makepad/Slint masa başı. Deneme `spikes/editor-ui/`: aynı mini editör (Hiyerarşi + Denetçi + uzun metin + sahne görünümü) iki yolda kurulur. Linux ve Honor telefonda ölçülür: Türkçe metin ve klavye (IME), ekran okuyucu, kare süresi, sahne gömme, geliştirme hızı | K3, K9, K10, K12, K24 | ana | S1 |
+| K42 | Ek içerik ve kilit açma | Galeri, müzik odası, başarımlar, açılan sonlar, bölüm seçme; yazar tanımı `extras/` + `persistent` değişkenler | ⬜ Eski motorda çoğu yalnız belgede (K22) | K1, K13, K38 | ana | S2 |
+| K43 | Görsel (blok) betik | Luau'ya derlenen blok editörü · yalnız düğüm grafiği · yok | ⬜ Kod bilmeyen yazar için (K27) | K7, K36, K41 | ana | S2 |
+| K44 | Oyun mekaniği genişletmeleri | Zamanlı seçim, noktala-tıkla, mini oyun: yerleşik · mod/eklenti | ⬜ | K7, K13, K33 | — | S3 |
+| K45 | Editörde yapay zekâ yardımcısı + öğreticiler | Yardımcı (yazım, tutarlılık, çeviri önerisi), etkileşimli öğretici, başlangıç şablonları | ⬜ Eski editörde yardımcı paneli var (K22) | K27, K36, K40 | — | S3 |
+
+### 5a. Alt oturumlara iletilecek ek gereksinimler
+Her alt oturum briefine şunlar eklenir:
+- **Her cihaz:** 5 platform eleme ölçütüdür. Linux'ta ölçülür, diğerleri için en az "derleniyor mu" kanıtı ya da açık gerekçe yazılır.
+- **Telemetri kancası:** Deneme önemli olayları `tracing` ile yayar (K11 olay katalogu).
+- **Eşikler:** Eşikler K26 bütçelerinden türetilir; uydurma eşik yazılmaz.
+
+Konuya özel eklemeler:
+- **K3:**
+  - FFI hata sözleşmesi: Rust hatası → C hata kodu + son hata metni → C# istisnası.
+  - Her dış giriş noktası `catch_unwind` ile sarılır; panik sınırı geçemez.
+  - İş parçacığı sahipliği yazılır (hangi çağrı hangi iş parçacığından). Bugünkü `THREAD_CONTRACT_LEGACY_BRIDGE.md` dersleri kullanılır.
+  - Bellek sahipliği: kim ayırır, kim serbest bırakır.
+- **K4+K5:** SDL3 GPU ölçümü, Android ölçümü (Honor telefon, adb), sağdan sola ve emoji dizgisi.
+- **K6:** Senaryo ölçümü, Android gecikmesi, askıya alınıp devam edince sesin geri gelmesi.
+- **K9:** Ölçüm, yerleşimi kaydedip geri yükleme, telefon boyutunda davranış, Chaple'ın gerçek pencerede denemesi.
+
+## 6. Her karara uygulanan ortak politikalar
+**Kapsam (karar 11):** Bu politikalar **ürün koduna** uygulanır. Denemeler (`spikes/`) atılabilir koddur; onlarda yalnız lisans denetimi zorunludur. Denemeden ürüne taşınan her satır bütün politikalardan geçer.
+
+- **Güvenlik:**
+  - `unsafe` kod yalnız işaretli küçük modüllerde durur; her `unsafe` bir `SAFETY:` açıklaması taşır.
+  - `#![deny(unsafe_code)]` varsayılan olarak açık.
+  - `unsafe` içeren modüller `miri` ile test edilir.
+- **Lisans otomatik denetlenir:** `cargo-deny` izinli listesi §2 kural 4 ile aynıdır. Listede olmayan lisans gelirse derleme kırılır; tavsiye olarak bırakılmaz.
+- **Testler:**
+  - birim testleri,
+  - özellik testleri (`proptest`),
+  - **bulanık test** (`cargo-fuzz`): sahne, kayıt ve paket okuyucuları için,
+  - altın dosya testleri: eski proje → dönüştürücü → beklenen çıktı,
+  - ölçüm testleri (`criterion`): eşikler CI'da korunur.
+- **Kod kalitesi:** `clippy -D warnings`, `rustfmt`, ve hata türleri (`thiserror`). Panik yalnız gerçekten imkânsız durumlar için kullanılır.
+- **Güvenilirlik:**
+  - Kayıt dosyası atomik yazılır.
+  - Bozuk dosya karantinaya alınır.
+  - Yükleme hatasında oturum geri alınır.
+  - Paket imzası doğrulanır.
+  - Mod korumalı alanda çalışır.
+- **Mobil:**
+  - Askıya alınınca durum kaydedilir.
+  - Bellek baskısı olayı dinlenir.
+  - Pil dostu kare sınırı uygulanır.
+  - Dokunma hedefleri en az 44 px.
+- **Sürümleme:** Her dosyada `"format": "rowl.<tür>/<sürüm>"` bulunur. Eski projeler için belirlenimci bir dönüştürücü yazılır.
+- **Araç zinciri sabitlenir:**
+  - `rust-toolchain.toml` ile Rust sürümü sabitlenir, edition 2024 kullanılır, en düşük desteklenen sürüm (MSRV) yazılır.
+  - `global.json` ile .NET SDK sabitlenir, Avalonia sürümü merkezi paket yönetimiyle (`Directory.Packages.props`) tek yerde durur.
+  - Yükseltme planlıdır; kendiliğinden olmaz.
+- **Tedarik zinciri:**
+  - `cargo-audit`: bilinen açığı olan bağımlılık derlemeyi kırar.
+  - `cargo-vet`: yeni bağımlılık eklenince gözden geçirme kaydı istenir.
+  - `Cargo.lock` ve NuGet kilit dosyası repoda durur.
+- **Hata ve günlük:** Kullanıcıya giden hata metinleri çeviri kataloğundan gelir; iç hata kodları sabittir ve belgelenir.
+
+## 7. Sıradaki adımlar
+Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok 2 alt oturum çalışır (kota).
+
+**Kilometre taşı kuralı (karar 2):**
+- Tarih konmaz.
+- Her aşama bitince Chaple onayı alınır.
+- Bir aşama tahmininin 2 katını geçerse kapsam kısılır, uzatılmaz.
+
+1. **Chaple kararları:**
+   - ✅ K30 (ayrı yeni motor), K26 hedef cihaz, K27 hedef kullanıcı verildi; K1 soruları analizle karara bağlandı.
+   - Kalanlar: K1 kararlarının onayı, K31, faz haritası, K21 ve §8'deki diğer sorular.
+2. **S1 belgeleri (ana oturum):**
+   - K22 envanteri,
+   - K31 kod düzeni,
+   - K32 motor modülleri,
+   - K23 süreç kararı,
+   - K2 ADR 0002 (+ derleme süresi ölçümü),
+   - K37 ajan test altyapısı tasarımı.
+3. **S1 denemeleri:**
+   - Alt oturumlar: K3, K4+K5 ve K6 sürer; briefe §5a eklenir. Önce K3 ile K4+K5, sonra K6.
+   - Ana oturum: K41 editör arayüz dili denemesi (K24 sahne gömme bunun içinde ölçülür), K7 (iOS derlemesi dahil, K25).
+4. **S2:** K9, K10, K11 denemesi, K12, K19, K20, K21, K27, K33–K36.
+5. **S3:** Her konu için en az bir sayfalık karar: K8, K13–K18, K28, K29, K38–K40.
+6. **Dikey dilim:** kazanan parçalarla küçük bir oyun.
+   - İçerik: 1 sahne, 2 karakter, diyalog, seçim, müzik, kaydet/yükle (hikâye değiştikten sonra yükleme de dahil), 1 Luau betiği, telemetri.
+   - Çalışacağı yerler: Linux ve Android; editörden 1 alanı düzenleme.
+   - K37 hikâye botu dilimi baştan sona gezer.
+7. Dikey dilim onaylanırsa **Faz 1** (çekirdek) başlar.
+
+## 7b. Faz 0'ın çıkış ölçütü (ne zaman "bitti" deriz)
+- K1–K45'in her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
+- Dikey dilim Linux'ta ve Android'de çalışıyor, ölçümler K26 eşiklerinin altında, Chaple gerçek pencerede denedi.
+- K22 envanterinde her özelliğin bir yeri ve fazı var.
+- K30 geçiş stratejisi ve §10 faz haritası Chaple tarafından onaylandı.
+- Risk listesi (aşağıda) güncel.
+
+## 7c. Risk listesi
+| Risk | Etki | Önlem |
+|---|---|---|
+| Sahne görünümünü editöre gömmek (K24) mobilde zor | Editör telefonda eksik kalır | İlk denenecek iş; olmazsa ayrı görünüm |
+| iOS JIT yasağı (K25) | Betik/WASM yavaşlar | Yorumlayıcı ölçülür; eşik ona göre |
+| Bevy sürüm kırılmaları (K2) | Bakım yükü | Sürüm sabitlenir, yükseltme planlı |
+| Tek geliştirici + ajan kotası | Takvim kayar | Aynı anda en çok 2 alt oturum; her oturum ara sonucu diske yazar |
+| Eski projelerin dönüşümü | Kullanıcı işi kaybolur | Belirlenimci dönüştürücü + altın dosya testleri |
+| Özellik kaybı (K22) | Gerileme | Envanter + her faz sonunda kontrol |
+| Avalonia mobilde olgun değil (K12) | Editör telefonda eksik ya da yavaş | K12 denemesi erken; olmazsa telefonda sade editör kipi |
+| Luau'nun (mlua) iOS ve Android'de derlenmesi (K7) | Betik bir platformda çalışmaz | K7 denemesinde iki platform için derleme kanıtı |
+| wgpu Android sürücü farkları (K4) | Bazı telefonlarda bozuk çizim | K26 alt sınır cihazında deneme; GLES yedeği ölçülür |
+| Eski ve yeni motorun aynı anda bakımı (K30) | Emek ikiye bölünür | Eski motor bakım moduna alınır; yalnız hata düzeltmesi |
+| Rust öğrenme yükü | Chaple kodu okuyamaz, kararları denetleyemez | Sade kod, Türkçe açıklamalı ADR'ler, her crate için kısa README |
+| Belgeler ile kod ayrışır | Yanlış karar | Tek ana belge; her ADR'de ölçüm kanıtı; vault kopyası her güncellemede eşitlenir |
+
+## 7d. Kapsam dışı (şimdilik, bilerek)
+- **Oyun konsolları** (Switch, PlayStation, Xbox: kapalı SDK'lar): şimdi yapılmaz, ama **yol kapanmaz** (karar 9b). Motor konsolu engelleyen bir şey varsaymaz:
+  - platform katmanı ayrı durur,
+  - JIT'e dayanılmaz,
+  - sabit bellek bütçesiyle çalışılabilir.
+  İleride bir ortakla eklenebilir.
+- Çok oyunculu ağ, 3B. Gerekirse ayrı karar.
+
+## 8. Açık sorular (Chaple)
+- **K31:** Yeni kod aynı repoda (`rowl2/`) mı, ayrı repoda mı?
+- **Faz haritası (§10):** Faz sırası uygun mu?
+- **K1:** §13'teki analiz ve kararlar uygun mu?
+- **Web:** Tarayıcıda oynama ve düzenleme de istiyor musun? Avalonia ve wgpu ikisi de web'i destekliyor.
+- **Bulut:** Kayıtların cihazlar arasında eşitlenmesi ileride istenir mi? (K38)
+- **Açık PR'lar:** #20 (D03–D07, oyuncu teması) ve #21 (editör Hiyerarşi/Denetçi, iki dil) eski motora birleşsin mi?
+- **Zaman:** Faz 0 için bir hedef tarih ya da kota bütçesi var mı?
+
+## 9. Geçiş stratejisi (K30)
+**Sorun:** Belgenin bazı yerleri "parça parça taşınır", bazı yerleri "temiz yeniden yapım" diyor. Bu ikisi farklı işler.
+
+| | A: Ayrı yeni motor (seçildi) | B: Eski motorun içine Rust parçalar |
+|---|---|---|
+| Nasıl | Yeni motor `rowl2/` altında sıfırdan, yeni veri modeliyle kurulur. Eski motor çalışmaya devam eder. Proje dönüştürücüyle geçilir | C++ motor yerinde kalır; ses, metin gibi parçalar tek tek Rust ile değiştirilir |
+| Veri modeli | Yeni model (K1) baştan kullanılır | Eski `StoryNode` düzleştirmesi uzun süre kalır; K1 en sona kalır |
+| Risk | Uzun süre iki motor; özellik eşitliği ancak Faz 2 sonunda | C++ ve Rust arasında çifte köprü; bellek hatası riski sürer |
+| "Parça parça" anlamı | Fazlar parça parça ilerler (önce çekirdek, sonra sistemler, sonra editör) | Kod parça parça değişir |
+
+**Karar (Chaple, 2026-11-29): A — ayrı yeni motor.** Önce eski motorun bugünkü hâli dokunulmaz bir yere yedeklendi:
+- **GitHub etiketleri:**
+  - `eski-motor/main-2026-11-29` → `cd899fb`
+  - `eski-motor/pr20-2026-11-29` → `0021af2`
+  - `eski-motor/pr21-2026-11-29` → `a954126`
+- **Yerel salt okunur kopya:** `~/Yedekler/rowl-engine-eski-motor-2026-11-29/`
+  - Bütün dalların git bundle'ı (doğrulandı).
+  - Ana checkout'taki commitlenmemiş değişiklikler.
+  - Geri yükleme notu: `BENIOKU.md`.
+
+**Uygulama:**
+- **Eski motor bakım modunda:** Yeni özellik eklenmez, yalnız hata düzeltilir. 2026-11-29 itibarıyla geçerli.
+- **Açık PR'lar:** #20 ve #21 eski motorda kalır. Birleştirme kararı Chaple'da; birleşirse içlerindeki tasarım dersleri (sade arayüz, iki dil) K22 ve K27'ye işlenir.
+- **Dönüştürücü:** İlk sürümü Faz 1'de yazılır (`samples/first_light` altın dosya testi). Tam sürüm eski motor emekli olmadan önce biter.
+- **Emeklilik:** Eski motor, yeni motor K22 envanterinde eşitliğe ulaştığında ve Chaple onayladığında emekli olur.
+
+## 10. Faz haritası (öneri, Chaple onayı bekliyor)
+Faz numaraları diğer belgelerde de böyle kullanılır (ör. `telemetri.md` "çıktı alma ekranı Faz 4", K8 "Faz 5").
+
+| Faz | Kapsam | Dayandığı kararlar | Çıkış ölçütü |
+|---|---|---|---|
+| **0** | Kararlar + dikey dilim | K1–K40 | §7b |
+| **1 — Çekirdek** | Dosya/paket katmanı, veri modeli + şema kayıt defteri, ECS, hikâye akışı, kayıt/profil, telemetri, ajan test altyapısı, dönüştürücü ilk sürüm, platform dosya erişimi | K1, K2, K11, K31, K32, K34, K37, K38 (dosya) | `first_light` dönüştürülüp başsız oynanır; hikâye değişince kayıt yükleme testleri yeşil; hikâye botu bütün dalları gezer |
+| **2 — Sistemler** | Çizim, metin, ses, betik, oyun içi arayüz, animasyon, video, giriş, erişilebilirlik, yerelleştirme | K4–K7, K13–K19, K35 | Oyuncu uygulaması Linux ve Android'de K22 "oyuncu" listesinde eski motorla eşit |
+| **3 — Editör** | Köprü, panel sistemi, şemadan Denetçi, komut/geri alma, sahne görünümü gömme, canlı yenileme, editör her cihazda | K3, K9, K10, K12, K23, K24, K27, K28, K36 | K22 "editör" listesinde eşitlik; eski editör bakım moduna geçer |
+| **4 — Çıktı ve platformlar** | Dışa aktarma ekranı, Windows/macOS/iOS derleme, imzalama, mağazalar, güncelleme | K20, K38, K39 | 5 platformda paket alınır; iOS ve Windows'ta "çalışıyor" kanıtı |
+| **5 — Modlar** | Mod API, WASM eklenti, editör eklentileri, mod dağıtımı, iş birliği | K8, K29, K33 | Örnek bir mod (içerik + betik + eklenti) her platformda yüklenir |
+| **6 — Cila ve geçiş** | Belgeler, şablonlar, erişilebilirlik denetimi, eski motorun emekliye ayrılması | K21, K40 | Chaple onayı; eski motor emekli |
+
+## 11. Karar turu (Chaple ile tek tek gözden geçirme)
+Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sorulur.
+
+| # | Karar | Sonuç |
+|---|---|---|
+| 1 | Diller (motor Rust, editör C#) | Motor Rust kesin. **Editör dili ölçümle seçilecek:** K41 denemesi (Avalonia ↔ Rust arayüzü) |
+| 2 | Yeni motor için süre sınırı | Kilometre taşı kuralı (§7) |
+| 3 | Editör telefonda | Kademeli: PC ve tablette tam, telefonda önce sade kip (§2) |
+| 4 | Telemetri biçimi | Chaple: "her türlü veri lazım, en iyisini seç". Seçilen: `tracing` → OTel veri modelinde JSONL + ajan sorgu aracı (`telemetri.md` §8) |
+| 5 | Lisans ve gelir | Karma gelir modeli + kütüphane listesi genişletildi (MPL dahil); kütüphaneler ölçümle seçilir. Ayrıntı §12 |
+| 6 | Yerleşik = mod | Aynı kayıt defteri + derlenmiş tür: yerleşikler ve Rust eklentileri gerçek tür (en hızlı), Luau modları dinamik. Şema ↔ tür uyumu otomatik testle korunur |
+| 7 | Yazar özelleştirir | Hazır temalar ve şablonlar + Basit/İleri kip |
+| 8 | Karar süreci | Bütün konular tam süreçten geçer (aday → deneme → ölçüm → eşik → ADR → onay). Faz 0 uzar; kilometre taşı kuralı izler |
+| 9 | Kapsam: web ve konsol | Oyun web'de de oynanır, editörün web sürümü sonra. Konsol dışarıda, ama yolu kapanmaz (§7d) |
+| 10 | WASM eklentisi | Faz 0'da küçük deneme + ADR, asıl yapım Faz 5 |
+| 12 | Yazarın gördüğü | Basit kipte yazar dili (sahne, karakter, konuşma, seçim, müzik); İleri kipte bileşenler (K27, K36) |
+| 11 | Kod kalitesi kuralları | Ürün kodunda tam; denemelerde yalnız lisans denetimi (§6) |
+| 13 | Kimlikler | Dosyada ve kayıtta UUID v7; motor çalışırken bunları 32 bit kısa sayılara çevirir (hız + bellek) |
+| 14 | Dosya biçimi | Chaple: "En iyisi JSON mu, ölçelim." ADR 0001 yeniden açıldı. Deneme `spikes/format/`: JSON · RON · TOML · ikili (postcard · MessagePack). Ölçüt: okuma hızı (Android dahil), boyut, git farkı, iki dilde araç |
+| 15 | Bileşen şemaları | Şemalar standart JSON Schema olarak da otomatik yayınlanır; modcular dış editörlerde tamamlama ve hata denetimi alır |
+| 16 | Değişken türleri | Liste ve sözlük dahil hepsi Faz 1'de (veri-modeli §8) |
+| 17 | Kayıt koruması | Varsayılan imzasız; yazar isterse imza. Değiştirilmiş kayıt yüklenir ama başarımlar kapanır |
+| 18 | Geri sarma | Geçmiş kayda yazılır; yüklemeden sonra da geri sarılır; adım sayısını yazar ayarlar |
+| 19 | Eski proje dönüşümü | Editörde tek tık + rapor ve önizleme; komut satırı aracı da var |
+| 20 | Sahne başına dosya | Onaylandı: geçici dosya + yeniden adlandırma ile güvenli kayıt; oyuncu sürümünde tek paket |
+| 21 | Silinmiş sahne | Onaylandı: yazarın yönlendirmesi → geçilen son sahne → bölüm başı; etkiler iki kez çalışmaz |
+| 22 | Koşulu tutmayan seçenek | Onaylandı: varsayılan gizli, yazar isterse kilitli + ipucu; hepsi kapalıysa yedek |
+| 23 | Test cihazları | Honor + Chaple'ın eski Xiaomi Redmi telefonu (alt uç) |
+| 23b | Eski Redmi'de ne beklenir | Oyun çalışmak zorunda (eşik). Editör ölçülür, mümkünse çalışır; her adımda en iyi optimizasyon hedeflenir |
+| 24 | Hedef kullanıcı | Önce kod bilmeyen yazar; modcu İleri kip, Luau, JSON Schema ve K33 (S2) ile beslenir |
+
+**Tur tamamlandı (2026-11-29):** Mevcut 24 kararın hepsi gözden geçirildi. Açık kalanlar ölçüme bağlandı: K41 editör dili, ADR 0001 dosya biçimi, K6 ses.
+
+## 12. İş modeli ve Rowl'un lisansı (K21, karar 5)
+**Gelir (Chaple, Aseprite örneği):**
+- Editör Steam'de ve mobil mağazalarda satılır.
+- Ek paketler satılır: hazır görseller, ses efektleri, şablonlar.
+- **Varlık mağazası:** Herkes kendi paketini satar, Rowl komisyon alır. Bu K33 (modlar) ve K38 (platform hizmetleri) ile birlikte tasarlanır.
+- İleride bulut hizmetleri gelebilir: kayıt eşitleme, web'de yayınlama.
+
+**Lisans:**
+- **Motor (oyuncu çalışma zamanı): MIT/Apache-2.0.** Yazarların oyunları her mağazaya serbestçe çıkar. GPL App Store ile uyumsuz olduğu için elendi.
+- **Editör: kaynağı görünür + gecikmeli açık.** Önerilen kalıp **FSL-1.1-MIT** (Functional Source License):
+  - Kod herkese açık; okunabilir ve kişisel kullanım için derlenebilir.
+  - Rakip ürün olarak ya da ücretsiz yeniden dağıtılamaz.
+  - Her sürüm **2 yıl sonra kendiliğinden MIT olur.**
+  - Chaple dilerse eski sürümleri daha erken de açabilir (telif sahibi o).
+- **Katkılar:** Dış katkılar katkı anlaşmasıyla (CLA) alınır. Böylece lisansı değiştirme ve eski sürümleri açma hakkı Chaple'da kalır.
+
+**Korsan dağıtım (Chaple'ın sorusu: "nasıl takip edeceğim?"):**
+- Her kopyayı takip etmek mümkün değil; gerek de yok. Lisans hukuki bir araçtır. Yalnız büyük ve görünür dağıtımlara (GitHub, mağaza) kaldırma bildirimi (DMCA) gönderilir.
+- Asıl koruma değerdedir:
+  - Steam'den otomatik güncelleme ve imzalı resmî sürüm,
+  - hesaba bağlı varlık mağazası, ek paketler ve bulut hizmetleri.
+  Korsan kopya bunları alamaz.
+- Gelirin önemli kısmı (paketler, mağaza komisyonu) editörün lisansından bağımsızdır.
+- Lisans metinleri yayımdan önce bir hukukçuya okutulur (Faz 4 öncesi).
+
