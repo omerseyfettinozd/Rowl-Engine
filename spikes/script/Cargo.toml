@@ -1,0 +1,21 @@
+[package]
+name = "script-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+luau = ["mlua/luau"]
+jit = ["luau", "mlua/luau-jit"]
+lua54 = ["mlua/lua54"]
+
+[dependencies]
+mlua = { version = "=0.12.3", features = ["vendored"], optional = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[workspace]

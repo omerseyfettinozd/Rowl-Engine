@@ -10,7 +10,7 @@ Kod atılabilir; üretim kodu değildir. Her klasör kendi Cargo çalışma alan
 | `bridge/` | K3 — editör–motor köprüsü |
 | `render-text/` | K4 + K5 — çizim ve metin |
 | `audio/` | K6 — ses |
-| `script/` | K7 — betik dili (henüz yok) |
+| `script/` | K7 — betik dili: Luau ↔ Lua 5.4 (ADR 0007) |
 | `editor-dock/` | K9 — pencere yerleştirme |
 | `telemetry/` | K11 — telemetri (henüz yok) |
 | `embed-view/` | K24 — sahne görünümünü editöre gömme (henüz yok) |
