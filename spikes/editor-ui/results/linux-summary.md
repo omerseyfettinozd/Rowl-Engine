@@ -1,24 +1,24 @@
-| ölçü | linux-high-avalonia-aot | linux-high-avalonia-r2r | linux-high-egui | linux-low-avalonia-aot | linux-low-avalonia-r2r | linux-low-egui |
-|---|---|---|---|---|---|---|
-| first_frame_from_exec_ms | 568.9 | 1076.4 | 329.6 | 474.2 | 963.5 | 253.0 |
-| select_ms.median | 32.3 | 32.7 | 3.4 | 32.3 | 32.8 | 6.7 |
-| select_ms.p99 | 37.1 | 59.3 | 9.4 | 48.1 | 59.4 | 6.7 |
-| key_ms.median | 32.4 | 32.4 | 3.4 | 32.4 | 32.4 | 6.7 |
-| key_ms.p99 | 48.7 | 48.7 | 4.5 | 48.7 | 48.6 | 7.1 |
-| field_to_scene_ms.median | 32.3 | 32.2 | 3.4 | 32.2 | 32.2 | 6.7 |
-| field_to_scene_ms.p99 | 32.8 | 32.8 | 4.6 | 32.8 | 32.8 | 6.8 |
-| undo_ms.median | 32.3 | 32.2 | 3.4 | 32.2 | 32.3 | 6.7 |
-| scroll_frame_ms.median | 16.1 | 16.0 | 3.3 | 16.2 | 16.0 | 6.7 |
-| scroll_frame_ms.p99 | 16.7 | 16.8 | 6.5 | 16.7 | 16.7 | 7.7 |
-| baseline_ms.median | 32.5 | 32.6 | — | 32.5 | 32.5 | — |
-| frame_cpu_ms.median | — | — | 1.3 | — | — | 1.3 |
-| frame_cpu_ms.p99 | — | — | 2.5 | — | — | 2.4 |
-| ui_thread_ms.select.median | 9.6 | 15.0 | — | 10.7 | 15.9 | — |
-| ui_thread_ms.key.median | 14.6 | 12.4 | — | 15.5 | 13.6 | — |
-| ui_thread_ms.field.median | 1.5 | 1.6 | — | 2.9 | 2.9 | — |
-| draw_ms.baseline.median | 16.6 | 16.7 | — | 16.6 | 16.7 | — |
-| draw_ms.select.median | 16.7 | 16.8 | — | 16.7 | 16.9 | — |
-| draw_ms.key.median | 16.7 | 16.6 | — | 16.7 | 16.6 | — |
-| draw_ms.field.median | 16.5 | 16.4 | — | 16.5 | 16.4 | — |
-| bridge_render_ms.median | 1.4 | 1.4 | — | 2.7 | 2.7 | — |
-| rss_peak_kb | 535248.0 | 597104.0 | 235780.0 | 382088.0 | 439696.0 | 210708.0 |
+| ölçü | linux-high-avalonia-aot | linux-high-avalonia-r2r | linux-high-avalonia12-aot | linux-high-egui | linux-low-avalonia-aot | linux-low-avalonia-r2r | linux-low-egui |
+|---|---|---|---|---|---|---|---|
+| first_frame_from_exec_ms | 568.9 | 1076.4 | 564.7 | 329.6 | 474.2 | 963.5 | 253.0 |
+| select_ms.median | 32.3 | 32.7 | 25.1 | 3.4 | 32.3 | 32.8 | 6.7 |
+| select_ms.p99 | 37.1 | 59.3 | 35.1 | 9.4 | 48.1 | 59.4 | 6.7 |
+| key_ms.median | 32.4 | 32.4 | 22.4 | 3.4 | 32.4 | 32.4 | 6.7 |
+| key_ms.p99 | 48.7 | 48.7 | 30.6 | 4.5 | 48.7 | 48.6 | 7.1 |
+| field_to_scene_ms.median | 32.3 | 32.2 | 10.0 | 3.4 | 32.2 | 32.2 | 6.7 |
+| field_to_scene_ms.p99 | 32.8 | 32.8 | 14.7 | 4.6 | 32.8 | 32.8 | 6.8 |
+| undo_ms.median | 32.3 | 32.2 | 10.0 | 3.4 | 32.2 | 32.3 | 6.7 |
+| scroll_frame_ms.median | 16.1 | 16.0 | 3.3 | 3.3 | 16.2 | 16.0 | 6.7 |
+| scroll_frame_ms.p99 | 16.7 | 16.8 | 5.6 | 6.5 | 16.7 | 16.7 | 7.7 |
+| baseline_ms.median | 32.5 | 32.6 | 6.0 | — | 32.5 | 32.5 | — |
+| frame_cpu_ms.median | — | — | — | 1.3 | — | — | 1.3 |
+| frame_cpu_ms.p99 | — | — | — | 2.5 | — | — | 2.4 |
+| ui_thread_ms.select.median | 9.6 | 15.0 | 12.1 | — | 10.7 | 15.9 | — |
+| ui_thread_ms.key.median | 14.6 | 12.4 | 13.0 | — | 15.5 | 13.6 | — |
+| ui_thread_ms.field.median | 1.5 | 1.6 | 2.1 | — | 2.9 | 2.9 | — |
+| draw_ms.baseline.median | 16.6 | 16.7 | 3.2 | — | 16.6 | 16.7 | — |
+| draw_ms.select.median | 16.7 | 16.8 | 12.9 | — | 16.7 | 16.9 | — |
+| draw_ms.key.median | 16.7 | 16.6 | 15.7 | — | 16.7 | 16.6 | — |
+| draw_ms.field.median | 16.5 | 16.4 | 3.2 | — | 16.5 | 16.4 | — |
+| bridge_render_ms.median | 1.4 | 1.4 | 1.7 | — | 2.7 | 2.7 | — |
+| rss_peak_kb | 535248.0 | 597104.0 | 538324.0 | 235780.0 | 382088.0 | 439696.0 | 210708.0 |

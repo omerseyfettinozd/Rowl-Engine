@@ -43,6 +43,8 @@ public sealed class PanelHost : Decorator
 {
     public PanelHost(Control panel)
     {
+        // Ekran okuyucu ağacı ilk bağlanışta kurulur: boşta olan panel hemen yerleştirilir.
+        if (panel.Parent is null) Child = panel;
         AttachedToVisualTree += (_, _) =>
         {
             if (ReferenceEquals(Child, panel)) return;

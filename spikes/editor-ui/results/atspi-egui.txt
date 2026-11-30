@@ -1,0 +1,16 @@
+uygulama ağaçta: True düğüm: 142
+  toggle button: 71 ['▼ Sahne 1', 'Karakter 1', 'Işık 2']
+  label: 26 ['Rowl mini editör (egui)', '1000 nesne', 'Karakter 1']
+  button: 10 ['Yerleşimi sıfırla', 'Geri al', 'Yinele']
+  spin button: 8 ['Yazı boyutu', 'Konum X', 'Konum Y']
+  slider: 5 ['Yazı boyutu', 'Konum X', 'Ölçek']
+  page tab: 4 ['Hiyerarşi', 'Denetçi', 'Sahne']
+  entry: 4 ['Konuşan', 'Karakter adı']
+  separator: 3 
+  check box: 3 ['Adı göster', 'Görünür', 'Aynala']
+  scroll bar: 2 
+  combo box: 2 ['İfade', 'Arka plan']
+  application: 1 ['k41-egui']
+  frame: 1 
+  panel: 1 
+  image: 1 ['Sahne görünümü']
