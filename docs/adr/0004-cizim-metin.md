@@ -1,6 +1,6 @@
 # ADR 0004 — Çizim (K4) ve metin (K5)
 
-- **Durum:** Önerildi
+- **Durum:** Kabul edildi (Chaple, 2026-11-30). Kalan: Redmi ölçümü; kötü çıkarsa yeniden açılır
 - **Tarih:** 2026-11-29
 - **Deneme:** `spikes/render-text/` (ölçüm ayrıntısı `MEASURE.md`)
 

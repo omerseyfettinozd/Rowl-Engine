@@ -1,6 +1,6 @@
 # ADR 0007 — Betik dili: Luau (kod üretimi kapalı)
 
-- **Durum:** Önerildi (açık kanıt: iOS derlemesi, bkz. "Kabulden önce")
+- **Durum:** Kabul edildi (Chaple, 2026-11-30). Açık kanıt: iOS derlemesi Faz 4'te (Mac/bulut), bkz. "Kabulden önce"
 - **Tarih:** 2026-11-30
 - **Deneme:** `spikes/script/` (ham sayılar: `MEASURE.md`)
 - **İlgili:** K7, K25, K34, K43

@@ -1,6 +1,6 @@
 # ADR 0006 — Editörün arayüz dili (K41)
 
-- **Durum:** Önerildi
+- **Durum:** Kabul edildi, koşullu (Chaple, 2026-11-30): metin gecikmesi ek denemesi (`spikes/editor-text/`) 33 ms bütçesini tutmazsa yeniden açılır
 - **Tarih:** 2026-11-30
 - **Deneme:** `spikes/editor-ui/` (sayılar ve yöntem: `MEASURE.md`)
 
