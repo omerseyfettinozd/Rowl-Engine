@@ -348,6 +348,13 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 - **Varlık mağazası:** Herkes kendi paketini satar, Rowl komisyon alır. Bu K33 (modlar) ve K38 (platform hizmetleri) ile birlikte tasarlanır.
 - İleride bulut hizmetleri gelebilir: kayıt eşitleme, web'de yayınlama.
 
+**Olası seçenek — karar değil (Chaple, 2026-12-05): ücretsiz motor + ücretli hazır bulut hizmetleri**
+- Motor ve editör ücretsiz olabilir; gelir, sunucu gerektiren **hazır** hizmetlerin aboneliğinden gelir. Ücretsiz kademe belli bir sınıra kadar (ör. aylık oyuncu sayısı, veri saklama süresi); üstü ücretli.
+- **İsteyen kendisi kurar:** her hizmetin açık arayüzü var; yazar kendi sunucusunu bağlar, ücret ödemez. Ücret yalnız bizim hazır paketimize. Veri standart biçimde (OpenTelemetry) ve her an dışa aktarılabilir; kilitleme yok.
+- Aday hizmetler: oyuncu verisinin geliştirici paneline gelmesi (analitik), çökme raporları, platformdan bağımsız bulut kayıt (karar 27), **Mac'siz iOS derleme**, yayından sonra güncelleme dağıtımı (K39), web'de yayınlama.
+- Bağlı: K11 telemetri, K48 işletme, K49 sunucu ve maliyet; KVKK/GDPR'de "veri işleyen" sorumluluğu.
+- Bugünkü "editör satılır" modeliyle birlikte ya da onun yerine olabilir; Chaple ile ayrıca konuşulacak.
+
 **Lisans:**
 - **Motor (oyuncu çalışma zamanı): MIT/Apache-2.0.** Yazarların oyunları her mağazaya serbestçe çıkar. GPL App Store ile uyumsuz olduğu için elendi.
 - **Editör: kaynağı görünür + gecikmeli açık.** Önerilen kalıp **FSL-1.1-MIT** (Functional Source License):
