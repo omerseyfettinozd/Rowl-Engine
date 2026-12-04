@@ -113,7 +113,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K25 | iOS kısıtları | iOS JIT'e izin vermez: Luau JIT kapalı, WASM için yorumlayıcı (wasmtime Pulley · wasmi). App Store / Play kuralları (indirilen kod, mod) | ⬜ K7 ve K8'i etkiler | K7, K8, K23 | ana | S1 |
 | K26 | Hedef cihaz alt sınırı ve bütçeler | En zayıf desteklenen telefon/tablet; RAM, uygulama boyutu, pil, açılış süresi bütçeleri | 🟡 **Hedef seçildi (Chaple):** 3–4 yıllık orta seviye Android (ör. 4 GB RAM, Vulkan 1.1, Android 10+). **Test cihazları (karar 23):** Honor (orta) ve Xiaomi Redmi (eski, alt uç; model ve RAM adb ile doğrulanacak). **Karar 23b:** oyun Redmi'de de **çalışmak zorunda** (eşik); editör Redmi'de ölçülür ve mümkünse çalıştırılır, eşik orta seviyeye göre. 📝 **Bütçe taslağı yazıldı:** `docs/design/butceler.md` (oyun, editör, boyut; cihaz sınıfı başına). **Kalan:** Redmi modelini doğrulamak, ölçümle kalibre etmek | — | ana + Chaple | S1 |
 | K27 | Kullanıcı ve deneyim tasarımı | Kimin için (yeni başlayan yazar, sanatçı, modcu)? Rakip analizi (Ren'Py, Naninovel, TyranoBuilder, Godot). Editör tasarım dili, ilk açılış deneyimi, şablonlar | 🟡 **Hedef kullanıcı seçildi (Chaple):** önce kod bilmeyen yazar; sanatçı ve modcu ileri seçeneklerle. **Kalan:** rakip analizi, ilk açılış deneyimi, şablonlar | K22 | ana + Chaple | S2 |
-| K28 | Editör eklentileri ve canlı yenileme | Editörün C# eklentilerle genişlemesi; dosya değişince oyunun canlı yenilenmesi (oynarken düzenleme) | ⬜ Yaratıcılık katmanı | K10, K33 | — | S3 |
+| K28 | Editör eklentileri ve canlı yenileme | Editörün C# eklentilerle genişlemesi; dosya değişince oyunun canlı yenilenmesi (oynarken düzenleme) | ⬜ Yaratıcılık katmanı; oynarken düzenleme tasarımı §5b | K10, K33 | — | S3 |
 | K29 | Sürüm kontrolü ve iş birliği | Editörde git ile çalışma; çakışma çözümü (sahne başına dosya bunu kolaylaştırır) | ⬜ | K1 | — | S3 |
 | K30 | **Geçiş stratejisi** | **Ayrı yeni motor + eski motor bakım modunda + dönüştürücüyle geçiş** · eski C++ motorun içine Rust parçaları tek tek takmak | ✅ **Karar (Chaple):** ayrı yeni motor. Eski motor dokunulmaz yedeğe alındı (§9) | K22, K23 | Chaple | S1 |
 | K31 | Kod düzeni ve repo | **Aynı repo, yeni kök `rowl2/` (Cargo çalışma alanı + .NET çözümü)** · ayrı repo | 📝 **Yazıldı:** `docs/design/kod-duzeni.md`: `rowl2/` ağacı, crate listesi, katman tablosu + `cargo xtask check-layers`, lisans dosyaları, dal akışı. **Kalan:** K41'e bağlı editör kısmı, Chaple onayı | K30, K41 | ana | S1 |
@@ -121,7 +121,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K33 | Mod API'si ve kararlılık sözleşmesi | Mod bildirimi (manifest), **semver** API sürümü, izinler, bağımlılık ve çakışma çözümü, dağıtım (dosya · mağaza atölyesi) | ⬜ | K32, K34 | ana | S2 |
 | K34 | Paket ve korumalı alan güvenliği | İmza (**ed25519**), anahtar yönetimi, Luau CPU/bellek kotası, dosya ve ağ izinleri | ⬜ Bugünkü `PACKAGE_THREAT_MODEL.md` taşınır | K7 | ana | S2 |
 | K35 | Zengin metin işaretleme | Bugünkü etiketler (`RICH_TEXT_MARKUP_CONTRACT.md`) korunur · yeni sözdizimi | ⬜ Yedek yazı tipi, emoji, sağdan sola, ruby (Japonca okunuş) | K5 | ana | S2 |
-| K36 | Editör çekirdeği | Komut sistemi + geri alma (her alan), otomatik kayıt, proje denetleyici, genel arama, **hikâye hata ayıklayıcı** (kesme noktası, değişken izleme) | ⬜ Bugün Denetçi alan değişikliği geri alınamıyor | K10 | ana | S2 |
+| K36 | Editör çekirdeği | Komut sistemi + geri alma (her alan), otomatik kayıt, proje denetleyici, genel arama, **hikâye hata ayıklayıcı** (kesme noktası, değişken izleme) | ⬜ Tasarım notu §5b (oyna modu, kalıcı geçmiş, deneme dalı). Bugün Denetçi alan değişikliği geri alınamıyor | K10 | ana | S2 |
 | K37 | Ajan test ve gözlem altyapısı | RowlEye'ın yeni karşılığı: başsız oynatma, belirlenimci kare, görsel regresyon (altın kareler), **bütün dalları gezen hikâye botu** + kapsam raporu | ⬜ Dikey dilim ve Faz 1 bununla doğrulanır | K4, K11 | ana | S1 |
 | K38 | Platform hizmetleri | Başarım ve bulut kayıt (Steam, Google Play, Game Center), mağaza imzalama (APK, macOS notarization, App Store), Android SAF ve iOS dosya erişimi, uygulama içi satın alma | ⬜ Dosya erişimi Faz 1'de; diğerleri Faz 4 | K20, K21 | — | S3 |
 | K39 | Güncelleme ve yama | Oyun için fark paketi, editörün kendini güncellemesi, sürüm kanalları (kararlı / deneme) | ⬜ Kayıt uyumluluğu (K1) bununla birlikte düşünülür | K1, K34 | — | S3 |
@@ -159,6 +159,28 @@ Konuya özel eklemeler:
 - **K4+K5:** SDL3 GPU ölçümü, Android ölçümü (Honor telefon, adb), sağdan sola ve emoji dizgisi.
 - **K6:** Senaryo ölçümü, Android gecikmesi, askıya alınıp devam edince sesin geri gelmesi.
 - **K9:** Ölçüm, yerleşimi kaydedip geri yükleme, telefon boyutunda davranış, Chaple'ın gerçek pencerede denemesi.
+
+### 5b. Tasarım notları: Oyna modu ve otomatik kayıt (Chaple, 2026-12-05)
+Öneri niteliğinde; K23, K24, K28, K36 ADR'leri yazılırken temel alınır. Yapım Faz 3.
+
+**Oyna modu** (K23, K24, K28, K36; eski editörde ED-24)
+- **Aynı motor:** Editörde oynatılan oyun, oyuncu sürümüyle aynı motordur; ayrı "editör motoru" yok.
+- **Başlangıç noktaları:** baştan · bu sahneden · seçili satırdan. **Test profili:** başlangıç değişkenleri önceden ayarlanır (ör. "altın = 50").
+- **Oynarken düzenleme:** Proje verisi (metin, görsel, sahne) değişikliği anında projeye yazılır ve çalışan oyun o sahneyi canlı yeniler (K28). Oyun durumu (değişkenler, kayıt, konum) yalnız oyunda yaşar, Durdur'da atılır. Unity'deki "oynarken yapılan değişiklik kaybolur" sorunu yok.
+- **Hata ayıklama (K36):** düğüme kesme noktası, değişken izleme ve elle değiştirme, adım adım ilerleme, geri sarma (karar 18), hızlandırma, okunanı atlama. Oyun olayları telemetriye düşer (K11); yazar ve ajanlar "seçenek neden görünmedi?" sorusunu buradan cevaplar.
+- **Görüntü (K24):** masaüstünde editör paneli ya da ayrı pencere; telefonda tam ekran.
+- **Süreç (K23) önerisi — karma:** masaüstü ve Android'de oyun ayrı süreçte (çökerse editör ayakta kalır); iOS ayrı sürece izin vermez, orada aynı süreç + `catch_unwind`. Kesin karar K23 ölçümüyle.
+- **Olası ek:** editörden USB ya da yerel ağdaki telefonda oyna; değişiklikler telefona canlı gider.
+
+**Proje kaydı ve geçmiş** (K36; K29 ile ilişkili; dosya düzeni K1 §13.1)
+- **"Kaydedilmemiş değişiklik" yok:** Her değişiklik komut sisteminden geçer ve hemen diske yazılır (geçici dosya + yeniden adlandırma). Çökme ya da elektrik kesintisinde en çok son birkaç saniye kaybolur; açılışta kurtarma otomatik. **Elle kayıt** = isimli kayıt noktası (ör. "bölüm 3 bitti").
+- **Kalıcı geçmiş:** `.rowl/history/`, içerik özetiyle adreslenen depo (git nesneleri gibi). Değişmeyen sahne ya da görsel tekrar saklanmaz. **Geri alma yığını kapatıp açınca da sürer.**
+- **Otomatik kayıt noktaları:** çalışırken birkaç dakikada bir, kapanışta ve riskli işlemlerden önce (sahne silme, mod kurma, yapay zekâ / ajan değişikliği, dönüştürme).
+- **Geçmiş paneli:** zaman çizelgesi (otomatik + isimli noktalar, ne değişti). "1 saat önceye dön" → önce fark önizlemesi; geri dönüşün kendisi de geri alınabilir. Bütün proje ya da **yalnız bir sahne** geri döndürülebilir.
+- **Deneme dalı:** "Deneme başlat" → değişiklikler ayrı tutulur; "Vazgeç" tek tıkla öncesine döner, "Kabul et" projeye geçirir. Yazar git bilmek zorunda değil.
+- **Saklama:** son 1 gün her değişiklik, son 1 hafta saatlik, son 1 ay günlük; isimli noktalar hiç silinmez; boyut sınırı ayarlanır (telefonda daha düşük).
+- **Git (K29):** Yerel geçmiş git olmadan çalışır (telefonda git yok). Git, iş birliği ve paylaşım için ayrı ve isteğe bağlı katman.
+- Geçmiş deposunun biçimi proje dosya düzenini etkilediği için K36 karar sayfasında Faz 0'da yazılır.
 
 ## 6. Her karara uygulanan ortak politikalar
 **Kapsam (karar 11):** Bu politikalar **ürün koduna** uygulanır. Denemeler (`spikes/`) atılabilir koddur; onlarda yalnız lisans denetimi zorunludur. Denemeden ürüne taşınan her satır bütün politikalardan geçer.
