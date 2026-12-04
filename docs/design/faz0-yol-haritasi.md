@@ -284,7 +284,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 
 **Uygulama:**
 - **Eski motor bakım modunda:** Yeni özellik eklenmez, yalnız hata düzeltilir. 2026-11-29 itibarıyla geçerli.
-- **Açık PR'lar:** #20 ve #21 eski motorda kalır. Birleştirme kararı Chaple'da; birleşirse içlerindeki tasarım dersleri (sade arayüz, iki dil) K22 ve K27'ye işlenir.
+- **Eski PR'lar (karar 28, 2026-12-05):** #21 eski motorun `main` dalına birleştirildi, #20 kapatıldı. #21'deki tasarım dersleri (sade arayüz, iki dil) K22 ve K27'ye işlenir.
 - **Dönüştürücü:** İlk sürümü Faz 1'de yazılır (`samples/first_light` altın dosya testi). Tam sürüm eski motor emekli olmadan önce biter.
 - **Emeklilik:** Eski motor, yeni motor K22 envanterinde eşitliğe ulaştığında ve Chaple onayladığında emekli olur.
 
