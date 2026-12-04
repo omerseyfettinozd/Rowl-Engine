@@ -253,13 +253,14 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 - Çok oyunculu ağ, 3B. Gerekirse ayrı karar.
 
 ## 8. Açık sorular (Chaple)
-- **K31:** Yeni kod aynı repoda (`rowl2/`) mı, ayrı repoda mı?
-- **Faz haritası (§10):** Faz sırası uygun mu?
-- **K1:** §13'teki analiz ve kararlar uygun mu?
-- **Web:** Tarayıcıda oynama ve düzenleme de istiyor musun? Avalonia ve wgpu ikisi de web'i destekliyor.
-- **Bulut:** Kayıtların cihazlar arasında eşitlenmesi ileride istenir mi? (K38)
-- **Açık PR'lar:** #20 (D03–D07, oyuncu teması) ve #21 (editör Hiyerarşi/Denetçi, iki dil) eski motora birleşsin mi?
-- **Zaman:** Faz 0 için bir hedef tarih ya da kota bütçesi var mı?
+**2026-12-05: hepsi cevaplandı.**
+- **K31:** Aynı repo, `rowl2/` ✅ (karar 25).
+- **Faz haritası (§10):** Sıra onaylandı ✅ (karar 26).
+- **K1 §13:** Karar turunda onaylanmıştı (karar 20–22).
+- **Web:** Karar 9: oyun web'de de, editörün web sürümü sonra.
+- **Bulut:** Şimdilik yalnız platform bulutları; ileride kendi sunucumuz (karar 27).
+- **Açık PR'lar:** #21 eski motorun `main` dalına birleştirildi, #20 kapatıldı (karar 28).
+- **Zaman:** Hedef tarih yok; kilometre taşı kuralı (karar 29).
 
 ## 9. Geçiş stratejisi (K30)
 **Sorun:** Belgenin bazı yerleri "parça parça taşınır", bazı yerleri "temiz yeniden yapım" diyor. Bu ikisi farklı işler.
@@ -287,7 +288,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 - **Dönüştürücü:** İlk sürümü Faz 1'de yazılır (`samples/first_light` altın dosya testi). Tam sürüm eski motor emekli olmadan önce biter.
 - **Emeklilik:** Eski motor, yeni motor K22 envanterinde eşitliğe ulaştığında ve Chaple onayladığında emekli olur.
 
-## 10. Faz haritası (öneri, Chaple onayı bekliyor)
+## 10. Faz haritası (Chaple onayladı, 2026-12-05)
 Faz numaraları diğer belgelerde de böyle kullanılır (ör. `telemetri.md` "çıktı alma ekranı Faz 4", K8 "Faz 5").
 
 | Faz | Kapsam | Dayandığı kararlar | Çıkış ölçütü |
@@ -330,6 +331,11 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 23 | Test cihazları | Honor + Chaple'ın eski Xiaomi Redmi telefonu (alt uç) |
 | 23b | Eski Redmi'de ne beklenir | Oyun çalışmak zorunda (eşik). Editör ölçülür, mümkünse çalışır; her adımda en iyi optimizasyon hedeflenir |
 | 24 | Hedef kullanıcı | Önce kod bilmeyen yazar; modcu İleri kip, Luau, JSON Schema ve K33 (S2) ile beslenir |
+| 25 | K31 repo | Aynı repo, yeni kök `rowl2/` (2026-12-05) |
+| 26 | Faz haritası | §10 sırası onaylandı: Çekirdek → Sistemler → Editör → Platformlar → Modlar → Cila (2026-12-05) |
+| 27 | Bulut kayıt | Şimdilik yalnız platform bulutları (Steam Cloud, Google Play) — Faz 4, K38. İleride kendi sunucumuz (K49): üyelik satılırsa platformdan bağımsız bulut kayıt üyelik özelliği olur. Kayıt biçimi buna şimdiden uygun tasarlanır (2026-12-05) |
+| 28 | Eski motor PR'ları | #21 (Hiyerarşi/Denetçi) `main`'e birleştirildi; #20 (D03–D07, kırmızı FreeType testi) kapatıldı, dal duruyor (2026-12-05) |
+| 29 | Faz 0 zamanı | Hedef tarih ya da kota sınırı yok; kilometre taşı kuralı (§7) (2026-12-05) |
 
 **Tur tamamlandı (2026-11-29):** Mevcut 24 kararın hepsi gözden geçirildi. Açık kalanlar ölçüme bağlandı: K41 editör dili, ADR 0001 dosya biçimi, K6 ses.
 
