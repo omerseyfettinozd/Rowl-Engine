@@ -119,29 +119,73 @@ namespace RowlEngine.Editor.ViewModels
             switch (typeKey?.ToLowerInvariant())
             {
                 case "background":
-                    newObj = CurrentNode.CreateObject("Background");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Background"));
                     newObj.AddComponent<BackgroundComponentViewModel>();
                     break;
                 case "character":
-                    newObj = CurrentNode.CreateObject("Character");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Character"));
                     newObj.AddComponent<CharacterComponentViewModel>();
                     break;
                 case "dialogue":
-                    newObj = CurrentNode.CreateObject("Dialogue Box");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Dialogue"));
                     newObj.AddComponent<DialogueComponentViewModel>();
                     break;
                 case "audio":
-                    newObj = CurrentNode.CreateObject("Audio");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Audio"));
                     newObj.AddComponent<AudioComponentViewModel>();
                     break;
+                case "choice":
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Choice"));
+                    newObj.AddComponent<ChoiceComponentViewModel>();
+                    break;
+                case "transition":
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Transition"));
+                    newObj.AddComponent<TransitionComponentViewModel>();
+                    break;
+                case "camera":
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Camera"));
+                    newObj.AddComponent<CameraComponentViewModel>();
+                    break;
                 default:
-                    newObj = CurrentNode.CreateObject("New GameObject");
+                    newObj = CurrentNode.CreateObject(RowlEngine.Editor.Services.Strings.EditorStrings.T("Object.Default.Empty"));
                     break;
             }
 
             SelectedObject = newObj;
             IsCreateObjectMenuOpen = false;
-            MainViewModel.AppendLog($"Created {newObj.Name} in Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.Created"), newObj.Name, CurrentNode.Id));
+            MainViewModel.ScheduleSave();
+        }
+
+        /// <summary>Hiyerarşi satırındaki göz: nesneyi etkin/devre dışı yapar (geri alınabilir).</summary>
+        [RelayCommand]
+        public void ToggleObjectActive(FrameObjectViewModel? obj)
+        {
+            var target = obj ?? SelectedObject;
+            if (target == null) return;
+            target.IsActive = !target.IsActive;
+            UndoRedoService.Instance.RecordAction(new ObjectToggleAction(new[] { target }));
+            MainViewModel.ScheduleSave();
+        }
+
+        /// <summary>Satır içi yeniden adlandırmayı başlatır (F2 / menü).</summary>
+        [RelayCommand]
+        public void BeginRenameObject(FrameObjectViewModel? obj)
+        {
+            var target = obj ?? SelectedObject;
+            if (target == null) return;
+            foreach (var other in CurrentNode?.Objects ?? Enumerable.Empty<FrameObjectViewModel>())
+                if (!ReferenceEquals(other, target)) other.IsRenaming = false;
+            target.IsRenaming = true;
+        }
+
+        /// <summary>Yeniden adlandırmayı bitirir; boş ad eski adı korur.</summary>
+        public void CommitRename(FrameObjectViewModel obj, string? newName)
+        {
+            obj.IsRenaming = false;
+            string name = (newName ?? string.Empty).Trim();
+            if (name.Length == 0 || name == obj.Name) return;
+            obj.Name = name;
             MainViewModel.ScheduleSave();
         }
 
@@ -156,10 +200,11 @@ namespace RowlEngine.Editor.ViewModels
 
             if (SelectedObject == target)
             {
-                SelectedObject = CurrentNode.Objects.FirstOrDefault();
+                // Unity gibi: silinen seçimin yerine başka nesne seçilmez (Denetçi düğüme döner).
+                SelectedObject = null;
             }
 
-            MainViewModel.AppendLog($"Deleted object '{name}' from Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.Deleted"), name, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -172,7 +217,7 @@ namespace RowlEngine.Editor.ViewModels
             var copy = CurrentNode.DuplicateObject(target);
             SelectedObject = copy;
 
-            MainViewModel.AppendLog($"Duplicated object '{target.Name}' in Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.Duplicated"), target.Name, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -211,8 +256,8 @@ namespace RowlEngine.Editor.ViewModels
                 UndoRedoService.Instance.RecordAction(new ObjectDeleteAction(CurrentNode, removedWithIndex));
             }
             SelectedObjects.Clear();
-            SelectedObject = CurrentNode.Objects.FirstOrDefault();
-            MainViewModel.AppendLog($"Batch deleted {count} object(s) from Node #{CurrentNode.Id}");
+            SelectedObject = null;
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.BatchDeleted"), count, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -232,7 +277,7 @@ namespace RowlEngine.Editor.ViewModels
             SelectedObjects.Clear();
             foreach (var copy in copies) SelectedObjects.Add(copy);
             SelectedObject = copies.LastOrDefault();
-            MainViewModel.AppendLog($"Batch duplicated {copies.Count} object(s) in Node #{CurrentNode.Id}");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.BatchDuplicated"), copies.Count, CurrentNode.Id));
             MainViewModel.ScheduleSave();
         }
 
@@ -247,7 +292,7 @@ namespace RowlEngine.Editor.ViewModels
             {
                 UndoRedoService.Instance.RecordAction(new ObjectToggleAction(targets));
             }
-            MainViewModel.AppendLog($"Batch toggled visibility of {count} object(s)");
+            MainViewModel.AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Hierarchy.Log.BatchToggled"), count));
             MainViewModel.ScheduleSave();
         }
 
@@ -279,8 +324,9 @@ namespace RowlEngine.Editor.ViewModels
 
                 RebuildFilteredObjects();
 
-                // Auto-select first object or null
-                SelectedObject = CurrentNode?.Objects.FirstOrDefault();
+                // Unity gibi: düğüm (sahne) değişince nesne seçili gelmez; Denetçi sahnenin
+                // tamamını gösterir, hiyerarşide nesneye tıklanınca yalnız o nesneye daralır.
+                SelectedObject = null;
             }
         }
 

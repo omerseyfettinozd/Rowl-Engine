@@ -39,7 +39,7 @@ namespace RowlEngine.Editor.Views.Localization
                 {
                     var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                     {
-                        Title = "CSV Çeviri İçe Aktar",
+                        Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Import.Title"),
                         AllowMultiple = false,
                         FileTypeFilter = new[] { new FilePickerFileType("CSV files") { Patterns = new[] { "*.csv" } } },
                     });
@@ -59,7 +59,7 @@ namespace RowlEngine.Editor.Views.Localization
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Çeviri Dışa Aktar",
+                Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("LocDesk.Export.Title"),
                 SuggestedFileName = suggestedName,
                 FileTypeChoices = new[] { new FilePickerFileType(filterName) { Patterns = new[] { pattern } } },
             });

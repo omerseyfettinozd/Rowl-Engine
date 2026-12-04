@@ -6,8 +6,7 @@
              x:Class="RowlEngine.Editor.Views.NodeControl"
              x:DataType="vm:NodeViewModel"
              ClipToBounds="False">
-    <!-- UserControl kendi 300 px sınırında kırpıyordu: kartın sağındaki seçim etiketleri
-         ("Answer the signal") ~30 px'de kesilip "Answe" görünüyordu. -->
+    <!-- Boncuklar kart kenarından 5 px taşar; kırpılmasın. -->
 
     <Canvas Width="300" Height="{Binding NodeCardHeight}" Background="Transparent" ClipToBounds="False" Opacity="{Binding FilterOpacity}">
         <!-- renk etiketi şeridi (yoksa gizli) -->
@@ -18,14 +17,16 @@
                 IsVisible="{Binding IsSubgraphBoundary}" ToolTip.Tip="{l:T NodeControl.SubgraphBorderTooltip}">
             <TextBlock Text="{Binding SubgraphBadge}" FontSize="9" Foreground="{DynamicResource PrimaryText}" FontWeight="Bold"/>
         </Border>
-        <!-- kart gövdesi (prototip .story-node) -->
+        <!-- kart gövdesi (prototip .story-node). Geometri NodeViewModel sabitleriyle aynı:
+             üst bölüm 104 px, her seçim satırı 30 px, alt satır 45 px. Seçimler kartın İÇİNDE
+             birer satırdır; boncuklar o satırın ortasında, kart kenarının üstünde durur. -->
         <Border Canvas.Left="10" Canvas.Top="0" Width="240" Height="{Binding NodeCardHeight}"
                 Background="{DynamicResource NodeCardBg}" BorderBrush="{Binding BorderColor}" BorderThickness="1" CornerRadius="12"
-                Padding="15" BoxShadow="0 10 40 0 #33000000" ToolTip.Tip="{Binding ComponentSummary}">
+                BoxShadow="0 10 40 0 #33000000" ToolTip.Tip="{Binding ComponentSummary}">
             <DockPanel LastChildFill="True">
-                <!-- tip satırı (prototip .story-node: kimlik numarası gösterilmez; kimlik Denetçi'de ve aramada) -->
-                <DockPanel DockPanel.Dock="Top" LastChildFill="False" VerticalAlignment="Center">
-                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <!-- üst bölüm: tip satırı + başlık + diyalog (kenarlık 1 + 15 + 89 = 105: ilk seçim satırı burada başlar) -->
+                <StackPanel DockPanel.Dock="Top" Height="89" Margin="15,15,15,0" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                         <Ellipse Width="4" Height="4" Fill="{DynamicResource PrimaryText}" VerticalAlignment="Center"/>
                         <TextBlock Text="{l:T NodeControl.Start}" IsVisible="{Binding IsStartNode}" FontSize="8" Foreground="{DynamicResource NodeKindText}" LetterSpacing="1" VerticalAlignment="Center"/>
                         <TextBlock Text="{l:T NodeControl.Node}" IsVisible="{Binding !IsStartNode}" FontSize="8" Foreground="{DynamicResource NodeKindText}" LetterSpacing="1" VerticalAlignment="Center"/>
@@ -34,48 +35,64 @@
                             <TextBlock Text="{l:T NodeControl.Choice}" FontSize="8" Foreground="{DynamicResource NodeKindText}" LetterSpacing="1" VerticalAlignment="Center"/>
                         </StackPanel>
                     </StackPanel>
-                </DockPanel>
-                <!-- alt satır (alta yaslı) -->
-                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource NodeFooterLine}" BorderThickness="0,1,0,0" Padding="0,9,0,0" Margin="0,8,0,0" VerticalAlignment="Bottom">
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource PrimaryText}" LetterSpacing="-0.3" Margin="0,10,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding DialogueText}" FontSize="10" Foreground="{DynamicResource MutedText}" LineHeight="16.5" Margin="0,4,0,0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <!-- alt satır: konuşan (45 px, alt kenarlık dahil) -->
+                <Border DockPanel.Dock="Bottom" Height="43" BorderBrush="{DynamicResource NodeFooterLine}" BorderThickness="0,1,0,0" Padding="15,0,15,0">
                     <DockPanel LastChildFill="True" VerticalAlignment="Center">
                         <Path DockPanel.Dock="Right" Data="M5,12 h14 M13,6 l6,6 l-6,6" Stroke="{DynamicResource NodeFooterText}" StrokeThickness="1.5" Fill="Transparent" Width="12" Height="12" Stretch="Uniform" VerticalAlignment="Center"/>
                         <TextBlock Text="{Binding Speaker}" FontSize="9" Foreground="{DynamicResource NodeFooterText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
                 </Border>
-                <!-- başlık + diyalog -->
-                <StackPanel VerticalAlignment="Top">
-                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource PrimaryText}" LetterSpacing="-0.3" Margin="0,14,0,0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding DialogueText}" FontSize="10" Foreground="{DynamicResource MutedText}" LineHeight="16.5" Margin="0,7,0,0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
+                <!-- seçim satırları (kartın içinde) -->
+                <Border IsVisible="{Binding HasChoices}" BorderBrush="{DynamicResource NodeFooterLine}" BorderThickness="0,1,0,0" VerticalAlignment="Top">
+                    <ItemsControl Name="ChoiceRows" ItemsSource="{Binding ChoiceOptions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="comp:ChoiceOptionViewModel">
+                                <Border Height="30" Padding="15,0,20,0" BorderBrush="{DynamicResource NodeFooterLine}" BorderThickness="0,0,0,1">
+                                    <DockPanel LastChildFill="True" VerticalAlignment="Center">
+                                        <Path DockPanel.Dock="Left" Data="M5,12 h14 M13,6 l6,6 l-6,6" Stroke="{DynamicResource MutedText}" StrokeThickness="1.5" Fill="Transparent" Width="9" Height="9" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Classes="choiceRowLabel" Text="{Binding Text}" ToolTip.Tip="{Binding Text}" FontSize="11"
+                                                   Foreground="{DynamicResource SecondaryText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
             </DockPanel>
         </Border>
 
-        <!-- sol giriş pini (merkez X+10, Y+60 korunur) -->
+        <!-- sol giriş boncuğu (merkez X+10, Y+60: kart sol kenarının üstünde). Birden fazla gelen
+             bağlantı tek boncukta toplanır; sayı rozeti gösterilir. -->
         <Border Name="InputPinHandle" Canvas.Left="-5" Canvas.Top="45" Width="30" Height="30" Background="Transparent" Cursor="Hand" ToolTip.Tip="{l:T NodeControl.FlowInputTooltip}">
             <Ellipse Width="10" Height="10" Fill="{DynamicResource NodeCardBg}" Stroke="{DynamicResource NodePortStroke}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
+        <Border Name="IncomingCountBadge" Canvas.Left="3" Canvas.Top="36" IsVisible="{Binding HasManyIncoming}" IsHitTestVisible="False"
+                Background="{DynamicResource SecondaryText}" CornerRadius="7" Padding="4,0" MinWidth="14" Height="14">
+            <TextBlock Text="{Binding IncomingCount}" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource NodeCardBg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
 
-        <!-- varsayılan çıkış (düz düğümler) -->
-        <Border Name="OutputPinHandle" IsVisible="{Binding !HasChoices}" Canvas.Left="250" Canvas.Top="45" Width="30" Height="30" Background="Transparent" Cursor="Hand" ToolTip.Tip="{l:T NodeControl.FlowOutputTooltip}">
+        <!-- varsayılan çıkış (düz düğümler): merkez X+250, Y+60 (kart sağ kenarının üstünde) -->
+        <Border Name="OutputPinHandle" IsVisible="{Binding !HasChoices}" Canvas.Left="235" Canvas.Top="45" Width="30" Height="30" Background="Transparent" Cursor="Hand" ToolTip.Tip="{l:T NodeControl.FlowOutputTooltip}">
             <Ellipse Width="10" Height="10" Fill="{DynamicResource NodeCardBg}" Stroke="{DynamicResource NodePortStroke}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
 
-        <!-- seçim çıkışları (seçimli düğümler). Nokta, telin çıktığı yerde (X+265; bkz.
-             ConnectionViewModel) ve düz çıkışla aynı sütunda durur. Etiket noktanın sağında,
-             telin üstünde; tam metin ipucunda. Eskiden nokta X+323'teydi: tel etiketin
-             içinden çıkıyor, yakın düğümde etiket sonraki düğümün giriş ucuna biniyordu. -->
-        <ItemsControl ItemsSource="{Binding ChoiceOptions}" Canvas.Left="250" Canvas.Top="45" ClipToBounds="False">
+        <!-- seçim çıkış boncukları: her biri kendi satırının ortasında (Y = 105 + 15 + 30·i), kart
+             kenarının üstünde (X+250; bkz. NodeViewModel.GetOutputPortY / OutputPortX). Dolu = bağlı,
+             içi boş = henüz bağlanmamış seçim. Yazı kartın içindeki satırda; dışarıda etiket yok. -->
+        <ItemsControl ItemsSource="{Binding ChoiceOptions}" Canvas.Left="235" Canvas.Top="105" ClipToBounds="False">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><StackPanel Spacing="0"/></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="comp:ChoiceOptionViewModel">
-                    <Border Tag="{Binding OptionId}" Width="30" Height="30" Background="Transparent" Cursor="Hand" ClipToBounds="False" ToolTip.Tip="{l:T NodeControl.ChoiceOutputTooltip}">
-                        <Canvas Width="30" Height="30" ClipToBounds="False">
-                            <Ellipse Canvas.Left="10" Canvas.Top="10" Width="10" Height="10" Fill="{DynamicResource NodePortStroke}"/>
-                            <TextBlock Classes="choicePortLabel" Canvas.Left="22" Canvas.Top="0" MaxWidth="84" Text="{Binding Text}" ToolTip.Tip="{Binding Text}"
-                                       FontSize="9" Foreground="{DynamicResource MutedText}" TextTrimming="CharacterEllipsis"/>
-                        </Canvas>
+                    <Border Tag="{Binding OptionId}" Width="30" Height="30" Background="Transparent" Cursor="Hand" ToolTip.Tip="{Binding Text}">
+                        <Panel Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse Width="10" Height="10" Fill="{DynamicResource NodePortStroke}" IsVisible="{Binding IsRouted}"/>
+                            <Ellipse Width="10" Height="10" Fill="{DynamicResource NodeCardBg}" Stroke="{DynamicResource BorderSubtle}" StrokeThickness="1.5" IsVisible="{Binding !IsRouted}"/>
+                        </Panel>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

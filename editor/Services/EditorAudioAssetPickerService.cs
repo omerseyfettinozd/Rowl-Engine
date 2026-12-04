@@ -40,12 +40,12 @@ public static class EditorAudioAssetPickerService
         if (normalizedType == "bgm")
         {
             component.BgmTrack = fileName;
-            logAction?.Invoke($"Selected BGM track '{fileName}' for Audio Component");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Picker.Log.Bgm"), fileName));
         }
         else if (normalizedType == "sfx")
         {
             component.SfxTrack = fileName;
-            logAction?.Invoke($"Selected SFX track '{fileName}' for Audio Component");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Picker.Log.Sfx"), fileName));
         }
         else
         {
@@ -83,7 +83,7 @@ public static class EditorAudioAssetPickerService
 
             var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = $"Select {(trackType.Equals("bgm", StringComparison.OrdinalIgnoreCase) ? "BGM" : "SFX")} Audio Track (Will auto-copy to Assets/audio)",
+                Title = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.PickAudio.Title"), trackType.Equals("bgm", StringComparison.OrdinalIgnoreCase) ? "BGM" : "SFX"),
                 SuggestedStartLocation = startFolder,
                 AllowMultiple = false,
                 FileTypeFilter = new[]
@@ -109,7 +109,7 @@ public static class EditorAudioAssetPickerService
         }
         catch (Exception ex)
         {
-            logAction?.Invoke($"Failed to pick audio file: {ex.Message}");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Picker.Log.AudioFailed"), ex.Message));
         }
     }
 }

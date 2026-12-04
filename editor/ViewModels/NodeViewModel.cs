@@ -242,13 +242,49 @@ namespace RowlEngine.Editor.ViewModels
             AllComponents.OfType<ChoiceComponentViewModel>().SelectMany(choice => choice.Options).ToList();
 
         public bool HasChoices => ChoiceOptions.Count > 0;
-        public string ComponentSummary => $"{Components.Count} BİLEŞEN";
-        /// <summary>Kart yüksekliği: prototip .story-node 150 px (tip satırı + 2 satır başlık/diyalog + alt satır
-        /// 15 px dolguyla ~144 px tutar); seçenek pinleri (60 + 30·i) daha uzun kart isterse o kazanır.</summary>
-        public double NodeCardHeight => Math.Max(150, 52 + (ChoiceOptions.Count * 30));
+        public string ComponentSummary => string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Node.ComponentSummary"), Components.Count);
+        // ── Kart geometrisi (NodeControl.axaml ile aynı sabitler) ──
+        /// <summary>Üst bölüm (tip satırı, başlık, diyalog) yüksekliği.</summary>
+        public const double CardHeaderHeight = 104;
+        /// <summary>Kartın içindeki her seçim satırının yüksekliği.</summary>
+        public const double ChoiceRowHeight = 30;
+        /// <summary>Alt satır (konuşan) yüksekliği.</summary>
+        public const double CardFooterHeight = 45;
+        /// <summary>Seçim satırlarının başladığı Y (üst bölüm + 1 px ayırıcı).</summary>
+        public const double ChoiceRowsTop = CardHeaderHeight + 1;
+
+        /// <summary>Kart yüksekliği: seçimsiz kart 150 px; seçimler kartın içinde birer satırdır,
+        /// kart satır sayısı kadar uzar (boncuk ya da yazı kartın dışına taşmaz).</summary>
+        public double NodeCardHeight => HasChoices
+            ? ChoiceRowsTop + (ChoiceOptions.Count * ChoiceRowHeight) + CardFooterHeight
+            : 150;
         public bool ChoiceDataChanged => true;
+        /// <summary>Çıkış boncuğunun merkez Y'si: düz çıkış 60; seçim boncuğu kendi satırının ortası.</summary>
         public double GetOutputPortY(string optionId) => string.IsNullOrEmpty(optionId)
-            ? 60 : 60 + (Math.Max(0, ChoiceOptions.ToList().FindIndex(option => option.OptionId == optionId)) * 30);
+            ? 60
+            : ChoiceRowsTop + (ChoiceRowHeight / 2) +
+              (Math.Max(0, ChoiceOptions.ToList().FindIndex(option => option.OptionId == optionId)) * ChoiceRowHeight);
+
+        /// <summary>Kart kenarındaki boncukların X'i (kart 10..250; boncuk merkezi kenarın üstünde).</summary>
+        public const double OutputPortX = 250;
+        public const double InputPortX = 10;
+
+        private int _incomingCount;
+        /// <summary>Bu düğüme gelen bağlantı sayısı (tek giriş boncuğunda toplanır).</summary>
+        public int IncomingCount
+        {
+            get => _incomingCount;
+            set
+            {
+                if (_incomingCount == value) return;
+                _incomingCount = value;
+                OnPropertyChanged(nameof(IncomingCount));
+                OnPropertyChanged(nameof(HasManyIncoming));
+                OnPropertyChanged(nameof(HasIncoming));
+            }
+        }
+        public bool HasIncoming => _incomingCount > 0;
+        public bool HasManyIncoming => _incomingCount > 1;
 
         /// <summary>
         /// Dedicated ObservableCollection of active Character components for smooth UI binding without tree rebuilds.

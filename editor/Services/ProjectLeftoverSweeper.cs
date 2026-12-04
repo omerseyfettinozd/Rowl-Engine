@@ -94,6 +94,6 @@ internal static class ProjectLeftoverSweeper
     private static void Record(string path, List<string> removed, Action<string>? log)
     {
         removed.Add(path);
-        log?.Invoke($"[TEMİZLİK] Yarım kalmış geçici girdi silindi: {path}");
+        log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.LeftoverRemoved"), path));
     }
 }

@@ -74,15 +74,15 @@ public static class SourceCatalogSyncService
                 {
                     written++;
                     log?.Invoke(isDefault
-                        ? $"[Localization] '{locale}' kaynak kataloğu graph'la eşitlendi ({touched} satır)."
-                        : $"[Localization] '{locale}' çevirisinde {touched} satırın kaynağı değişti (Çeviri Masası'nda 'Değişmiş').");
+                        ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Loc.Log.SourceSynced"), locale, touched)
+                        : string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Loc.Log.SourceChanged"), locale, touched));
                 }
             }
             return written;
         }
         catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
         {
-            log?.Invoke($"[Localization] Kaynak katalog eşitlenemedi: {exception.Message}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Loc.Log.SyncFailed"), exception.Message));
             return 0;
         }
     }

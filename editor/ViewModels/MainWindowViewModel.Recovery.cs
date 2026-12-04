@@ -40,7 +40,7 @@ namespace RowlEngine.Editor.ViewModels
                 {
                     // Kurtarma dosyaları silinmez; teklif yalnız bu oturumda kapanır.
                     RecoveryOffer = null;
-                    AppendLog("Kurtarma teklifi bu oturum için yoksayıldı (kurtarma dosyaları korunuyor).");
+                    AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Recovery.Log.Ignored"));
                 });
         }
 
@@ -60,7 +60,7 @@ namespace RowlEngine.Editor.ViewModels
             }
             catch (System.Exception ex)
             {
-                AppendLog($"Failed to import asset: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.AssetFailed"), ex.Message));
             }
         }
     }

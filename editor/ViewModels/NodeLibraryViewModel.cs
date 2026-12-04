@@ -711,7 +711,7 @@ public partial class NodeLibraryViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            try { _main.AppendLog("[Library] Add failed: " + ex.Message); } catch { }
+            try { _main.AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Library.Log.AddFailed") + ex.Message); } catch { }
         }
     }
 
@@ -725,7 +725,7 @@ public partial class NodeLibraryViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            try { _main.AppendLog("[Library] Add failed: " + ex.Message); } catch { }
+            try { _main.AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Library.Log.AddFailed") + ex.Message); } catch { }
         }
     }
 
@@ -753,7 +753,7 @@ public partial class NodeLibraryViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            try { _main.AppendLog("[Library] Capture failed: " + ex.Message); } catch { }
+            try { _main.AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Library.Log.CaptureFailed") + ex.Message); } catch { }
             return;
         }
         ApplyOperation(
@@ -779,7 +779,7 @@ public partial class NodeLibraryViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            try { _main.AppendLog("[Library] Capture failed: " + ex.Message); } catch { }
+            try { _main.AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Library.Log.CaptureFailed") + ex.Message); } catch { }
             return;
         }
         ApplyOperation(
@@ -826,7 +826,7 @@ public partial class NodeLibraryViewModel : ObservableObject, IDisposable
                 try { failMsg = EditorStrings.T("Library.Toast.SaveFailed", "Kütüphane dosyasına yazılamadı.", "Could not write the library file."); }
                 catch { failMsg = ex.Message; }
                 try { _main.Toast.Show(failMsg, ToastType.Error); } catch { }
-                try { _main.AppendLog("[Library] Save failed: " + ex.Message); } catch { }
+                try { _main.AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Library.Log.SaveFailed") + ex.Message); } catch { }
             }
         }
         if (!string.IsNullOrEmpty(successKey))

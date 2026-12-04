@@ -6,7 +6,7 @@ namespace RowlEngine.Editor.Views.Dialogs
 {
     public partial class ConfirmDialog : Window
     {
-        public ConfirmDialog() : this("Onay", "Bu işlemi onaylıyor musunuz?") { }
+        public ConfirmDialog() : this(RowlEngine.Editor.Services.Strings.EditorStrings.T("Confirm.Title"), RowlEngine.Editor.Services.Strings.EditorStrings.T("Confirm.Message")) { }
 
         public ConfirmDialog(string title, string message, string confirmText = "Evet", bool isDestructive = false)
         {

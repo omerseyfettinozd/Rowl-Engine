@@ -117,13 +117,13 @@ public partial class AssetImportViewModel : ObservableObject
         catch (OperationCanceledException)
         {
             LastResultText = EditorStrings.T("Import.Result.Cancelled");
-            try { log?.Invoke("Import cancelled."); } catch { }
+            try { log?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Cancelled")); } catch { }
             return Array.Empty<string>();
         }
         catch (Exception ex)
         {
             LastResultText = string.Format(CultureInfo.CurrentCulture, EditorStrings.T("Import.Result.Failed"), ex.Message);
-            try { log?.Invoke("Import failed: " + ex.Message); } catch { }
+            try { log?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Failed") + ex.Message); } catch { }
             return Array.Empty<string>();
         }
         finally

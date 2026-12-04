@@ -430,4 +430,68 @@ public sealed class InspectorSceneViewModelTests
             finally { insp.Dispose(); }
         });
     }
+
+    [Fact]
+    public void HierarchySelection_ScopesInspectorToThatObject()
+    {
+        using var s = new Scope("HierarchyScope");
+        Dispatcher.UIThread.Invoke(() =>
+        {
+            var vm = s.Vm;
+            var node = new NodeViewModel(1, "A", 0, 0, bare: true);
+            vm.Nodes.Add(node);
+            var bgObj = node.CreateObject("Arka plan");
+            var bg = bgObj.AddComponent<BackgroundComponentViewModel>();
+            var heroObj = node.CreateObject("Kahraman");
+            var hero = heroObj.AddComponent<CharacterComponentViewModel>();
+            var rivalObj = node.CreateObject("Rakip");
+            var rival = rivalObj.AddComponent<CharacterComponentViewModel>();
+            vm.SelectedNode = node;
+            var insp = vm.InspectorScene;
+            var hvm = vm.HierarchyViewModel;
+
+            // Düğüm seçimi nesne seçmez: Denetçi sahnenin tamamını gösterir.
+            Assert.Null(hvm.SelectedObject);
+            Assert.False(insp.IsObjectScoped);
+            Assert.Same(bg, insp.Background);
+            Assert.Same(hero, insp.Character);
+            // Sahne görünümü: bileşen kartları yok, nesne listesi var.
+            Assert.True(insp.IsSceneView);
+            Assert.False(insp.ShowVisualSection);
+            Assert.Equal(new[] { "Arka plan", "Kahraman", "Rakip" }.Length, insp.SceneObjects.Count);
+            Assert.Equal("Rakip", insp.SceneObjects[2].Name);
+
+            // Nesne listesinden tıklamak hiyerarşide seçer; ikinci karakter seçilince Denetçi
+            // onu gösterir (eskiden hep ilk karakter).
+            insp.SceneObjects[2].SelectCommand.Execute(null);
+            Assert.Same(rivalObj, hvm.SelectedObject);
+            Assert.True(insp.IsObjectScoped);
+            Assert.Equal("Rakip", insp.ScopeObjectName);
+            Assert.Same(rival, insp.Character);
+            Assert.Null(insp.Background);
+            Assert.False(insp.ShowVisualSection);
+            Assert.True(insp.ShowSpeakerSection);
+            Assert.True(insp.ShowSpeakerBlock);
+            Assert.False(insp.ShowAddDialogue);
+
+            // Arka plan nesnesi: yalnız görsel bölümü.
+            hvm.SelectObject(bgObj);
+            Assert.Same(bg, insp.Background);
+            Assert.Null(insp.Character);
+            Assert.False(insp.ShowSpeakerSection);
+            Assert.True(insp.ShowVisualSection);
+
+            // Bileşensiz nesne: ipucu görünür.
+            var empty = node.CreateObject("Boş");
+            hvm.SelectObject(empty);
+            Assert.True(insp.ShowNoSectionsHint);
+
+            // "Tüm sahne" seçimi bırakır.
+            insp.ShowWholeSceneCommand.Execute(null);
+            Assert.Null(hvm.SelectedObject);
+            Assert.False(insp.IsObjectScoped);
+            Assert.Same(hero, insp.Character);
+            Assert.Same(bg, insp.Background);
+        });
+    }
 }

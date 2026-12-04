@@ -100,7 +100,7 @@ public static class ProjectBuildService
         var validation = ProjectValidationService.Validate(nodes, connections, assetsPath, startNodeId);
         onValidationIssues?.Invoke(validation);
         foreach (var issue in validation)
-            log?.Invoke($"[BUILD CHECK] {issue.Message}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Log.Check"), issue.Message));
 
         if (validation.Any(issue => issue.IsError))
         {
@@ -208,7 +208,7 @@ public static class ProjectBuildService
             }
 
             File.Move(stagingPackage, fullOutput, overwrite: true);
-            Report($"Paket [VFS PAKET] .rowlpkg başarıyla oluşturuldu: {fullOutput}");
+            Report(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Report.PackageDone"), fullOutput));
             return new(true, false, fullOutput, "Package created successfully.", processResult.StandardOutput);
         }
         catch (OperationCanceledException)
@@ -307,7 +307,7 @@ public static class ProjectBuildService
         try
         {
             token.ThrowIfCancellationRequested(); Directory.CreateDirectory(staging);
-            Report("[BUILD 1/4] Assets are being packaged...");
+            Report(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Step1"));
             string packagePath = Path.Combine(staging, "Assets", "packages", "game.rowlpkg");
             RunCanonicalPackageTool(repoRoot, assetsPath, packagePath, token, Report, sourceManifest);
             if (File.Exists(sourceManifest)) File.Copy(sourceManifest, Path.Combine(staging, "project.rowlproj"));
@@ -317,7 +317,7 @@ public static class ProjectBuildService
             File.Copy(noticesSource, Path.Combine(staging, "THIRD_PARTY_NOTICES.md"));
             token.ThrowIfCancellationRequested();
 
-            Report("[BUILD 2/4] Native runtime is being copied...");
+            Report(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Step2"));
             string exe = OperatingSystem.IsWindows() ? "RowlGame.exe" : "RowlGame";
             string targetPlayer = Path.Combine(staging, exe);
             File.Copy(player, targetPlayer);
@@ -329,13 +329,13 @@ public static class ProjectBuildService
             }
             token.ThrowIfCancellationRequested();
 
-            Report("[BUILD 3/4] Launchers are being created...");
+            Report(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Step3"));
             ProjectFileSystem.WriteAllTextAtomically(Path.Combine(staging, "run_game.sh"), "#!/bin/bash\nSCRIPT_DIR=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\nexport LD_LIBRARY_PATH=\"$SCRIPT_DIR:$LD_LIBRARY_PATH\"\ncd \"$SCRIPT_DIR\" || exit 1\nexec \"$SCRIPT_DIR/RowlGame\" \"$@\"\n");
             ProjectFileSystem.WriteAllTextAtomically(Path.Combine(staging, "run_game.bat"), "@echo off\r\ncd /d \"%~dp0\"\r\nRowlGame.exe %*\r\n");
             if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) File.SetUnixFileMode(Path.Combine(staging, "run_game.sh"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
             token.ThrowIfCancellationRequested();
 
-            Report("[BUILD 4/4] Release manifest is being verified...");
+            Report(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Step4"));
             Directory.CreateDirectory(Path.Combine(staging, "mods"));
             ProjectFileSystem.WriteAllTextAtomically(Path.Combine(staging, "mods", "README.md"),
                 "# Rowl Engine mods\n\nPlace an asset here using its package-relative path to override it. For example, `images/hero.png` overrides `images/hero.png` in `Assets/packages/game.rowlpkg`.\n");
@@ -343,7 +343,7 @@ public static class ProjectBuildService
                 "ROWL ENGINE — STANDALONE GAME RELEASE\n\nRun ./run_game.sh on Linux/macOS or run_game.bat on Windows.\n\nAssets/packages/game.rowlpkg is the canonical game content. Put an asset in mods/ with the same relative path to override it.\n");
             RunReleaseVerifier(repoRoot, staging, token, Report);
             Directory.Move(staging, output);
-            Report($"Build complete: {output}");
+            Report(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Complete"), output));
             return new(true, false, output, "Build complete.");
         }
         catch (OperationCanceledException)

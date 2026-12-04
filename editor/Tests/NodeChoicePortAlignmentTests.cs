@@ -39,10 +39,10 @@ public sealed class NodeChoicePortAlignmentTests
                 {
                     var port = control.GetVisualDescendants().OfType<Border>()
                         .Single(b => Equals(b.Tag, option.OptionId));
-                    var dot = port.GetVisualDescendants().OfType<Ellipse>().Single();
+                    var dot = port.GetVisualDescendants().OfType<Ellipse>().Single(e => e.IsVisible);
                     var center = dot.TranslatePoint(new Point(dot.Bounds.Width / 2, dot.Bounds.Height / 2), control)
                         ?? throw new System.Exception("nokta konumu çözülemedi");
-                    Assert.Equal(265, center.X, 1);
+                    Assert.Equal(NodeViewModel.OutputPortX, center.X, 1);
                     Assert.Equal(node.GetOutputPortY(option.OptionId), center.Y, 1);
                 }
             }

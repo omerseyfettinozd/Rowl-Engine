@@ -109,7 +109,7 @@ namespace RowlEngine.Editor.ViewModels
             : OperatingSystem.IsMacOS() ? "macOS"
             : "Linux";
         public string BuildButtonText => $"{CurrentBuildTarget} Build";
-        public string BuildButtonTooltip => $"Bu host için bağımsız oyun çıktısı üret (Ctrl+B)";
+        public string BuildButtonTooltip => RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Tooltip");
 
         [RelayCommand]
         private async Task OpenSettings()
@@ -131,7 +131,7 @@ namespace RowlEngine.Editor.ViewModels
             if (UndoRedo.CanUndo)
             {
                 UndoRedo.Undo();
-                Toast.Show($"Geri Al: {UndoRedo.UndoDescription}", ToastType.Info, 1500);
+                Toast.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Undo.Toast"), UndoRedo.UndoDescription), ToastType.Info, 1500);
             }
         }
 
@@ -141,7 +141,7 @@ namespace RowlEngine.Editor.ViewModels
             if (UndoRedo.CanRedo)
             {
                 UndoRedo.Redo();
-                Toast.Show($"Yinele: {UndoRedo.RedoDescription}", ToastType.Info, 1500);
+                Toast.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Redo.Toast"), UndoRedo.RedoDescription), ToastType.Info, 1500);
             }
         }
 
@@ -232,6 +232,9 @@ namespace RowlEngine.Editor.ViewModels
             line.Contains("hata", StringComparison.OrdinalIgnoreCase) ||
             line.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
             line.Contains("başarısız", StringComparison.OrdinalIgnoreCase) ||
+            // Türkçe "-(y)amadı / -(y)emedi" (yüklenemedi, okunamadı, kaydedilemedi): başarısızlık.
+            line.Contains("emedi", StringComparison.OrdinalIgnoreCase) ||
+            line.Contains("amadı", StringComparison.OrdinalIgnoreCase) ||
             line.Contains("exception", StringComparison.OrdinalIgnoreCase);
 
         private static bool IsLogWarningLine(string line) =>
@@ -464,7 +467,7 @@ namespace RowlEngine.Editor.ViewModels
         public bool IsSplitScreenHorizontal => SplitScreenMode == 1;
         public bool IsSplitScreenVertical => SplitScreenMode == 2;
 
-        public string SplitScreenButtonText => SplitScreenMode > 0 ? $"Bölünmüş: {(SplitScreenMode == 1 ? "H" : "V")}" : "Bölünmüş Ekran";
+        public string SplitScreenButtonText => SplitScreenMode > 0 ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("SplitScreen.Active"), SplitScreenMode == 1 ? "H" : "V") : RowlEngine.Editor.Services.Strings.EditorStrings.T("SplitScreen.Off");
         public string SplitScreenButtonColor => SplitScreenMode > 0
             ? ThemeFallbackColors.BrushHex("PrimaryText", ThemeFallbackColors.Text)
             : ThemeFallbackColors.BrushHex("ToolbarButtonBg", ThemeFallbackColors.Surface);
@@ -684,7 +687,7 @@ namespace RowlEngine.Editor.ViewModels
             {
                 CurrentProjectPath = projectPath;
                 ProjectRoot = projectPath;
-                StatusText = $"Proje yüklendi: {Path.GetFileName(projectPath)}";
+                StatusText = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Status.ProjectLoaded"), Path.GetFileName(projectPath));
             }
             else
             {
@@ -723,6 +726,8 @@ namespace RowlEngine.Editor.ViewModels
             Subgraphs.ScopeChanged += (_, _) => NodeGraphViewModel.RefreshScope();
             LivePreviewViewModel = new LivePreviewViewModel(this);
             HierarchyViewModel = new HierarchyViewModel(this);
+            // Denetçi hiyerarşiden önce kurulur: seçili nesne bağlantısı burada kurulur.
+            InspectorScene.AttachHierarchy(HierarchyViewModel);
 
             _smoothTimer = new EditorUiTimer(
                 TimeSpan.FromMilliseconds(16),
@@ -732,19 +737,19 @@ namespace RowlEngine.Editor.ViewModels
             AudioComponentViewModel.GlobalPreviewAudioAction = (assetPath, channelType, filterType) =>
             {
                 EngineHost.PlayAudio(assetPath, channelType, filterType);
-                AppendLog($"Ses önizlemesi başlatıldı: '{assetPath}' (Kanal: {channelType}, Filtre: {filterType})");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Audio.Log.PreviewStarted"), assetPath, channelType, filterType));
             };
 
             AudioComponentViewModel.GlobalStopAudioAction = () =>
             {
                 EngineHost.StopBgm();
-                AppendLog("Ses önizlemesi durduruldu.");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Audio.Log.PreviewStopped"));
             };
 
             DialogueComponentViewModel.GlobalPreviewVoiceBlipAction = (soundPath, pitch, volume, channelType) =>
             {
                 EngineHost.PlayVoiceBlip(soundPath, pitch, volume, channelType);
-                AppendLog($"Karakter ses blip önizlemesi: '{soundPath}' (Pitch: {pitch:F2}x, Vol: {volume:P0}, Kanal: {channelType})");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Audio.Log.BlipPreview"), soundPath, pitch, volume, channelType));
             };
 
             EngineHost.AudioTelemetryPolled += (pL, pR, rL, rR) =>
@@ -809,7 +814,7 @@ namespace RowlEngine.Editor.ViewModels
             if (status.DirtyFlagPresent && status.CanonicalOk)
             {
                 CrashRecoveryService.ClearDirty(AssetsJsonPath);
-                AppendLog("Önceki oturum kaydedilmeden kapandı; son tamamlanan kayıt sağlam.");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Recovery.Log.UncleanExit"));
             }
             else if (!status.CanonicalOk && (status.HasLastGood || status.JournalEntries > 0))
             {
@@ -817,7 +822,7 @@ namespace RowlEngine.Editor.ViewModels
                     offer is not null)
                 {
                     OfferRecovery(offer, status.CanonicalError);
-                    AppendLog($"Proje dosyası bozuk/eksik ({status.CanonicalError}); kurtarma hazır ({offer.Source}, {offer.NodeCount} düğüm). Kurtarma kartından geri yükleyin.");
+                    AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Recovery.Log.Ready"), status.CanonicalError, offer.Source, offer.NodeCount));
                 }
             }
         }
@@ -831,12 +836,12 @@ namespace RowlEngine.Editor.ViewModels
             if (CrashRecoveryService.RestoreOfferToCanonical(AssetsJsonPath, PendingRecoveryOffer) &&
                 LoadFullStoryGraphFile())
             {
-                AppendLog($"Kurtarma uygulandı ({PendingRecoveryOffer.Source}, {PendingRecoveryOffer.NodeCount} düğüm).");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Recovery.Log.Applied"), PendingRecoveryOffer.Source, PendingRecoveryOffer.NodeCount));
                 PendingRecoveryOffer = null;
             }
             else
             {
-                AppendLog("Kurtarma uygulanamadı.");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Recovery.Log.Failed"));
             }
         }
 
@@ -922,7 +927,7 @@ namespace RowlEngine.Editor.ViewModels
             WireStartPoint = _dragSession.StartWireDrag(sourceNode, optionId);
             WireEndPoint = pinPos;
             IsDraggingWire = true;
-            AppendLog($"Started drawing wire from Green Output Pin of Node #{sourceNode.Id}...");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.WireStarted"), sourceNode.Id));
         }
 
         public void StartUnplugWireDrag(NodeViewModel sourceNode, Point mousePos, string optionId = "", ConnectionViewModel? removedConn = null)
@@ -930,7 +935,7 @@ namespace RowlEngine.Editor.ViewModels
             WireStartPoint = _dragSession.StartWireDrag(sourceNode, optionId, removedConn);
             WireEndPoint = mousePos;
             IsDraggingWire = true;
-            AppendLog($"Unplugged cable from Node #{sourceNode.Id}, re-routing wire...");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.WireUnplugged"), sourceNode.Id));
         }
 
         public void UpdateWireDrag(Point currentMousePos)
@@ -971,7 +976,7 @@ namespace RowlEngine.Editor.ViewModels
                 SelectedNode = newNode;
                 UpdateStartNodeState();
                 ScheduleSave();
-                AppendLog($"Created Node #{newNode.Id} on empty drop + connected from #{srcNode.Id}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.CreatedOnDrop"), newNode.Id, srcNode.Id));
             }
         }
 
@@ -1034,7 +1039,7 @@ namespace RowlEngine.Editor.ViewModels
             {
                 UndoRedoService.Instance.RecordAction(new DisconnectCablesUndoAction(Connections, removed, UpdateStartNodeState));
                 ScheduleSave();
-                AppendLog($"Disconnected {count} incoming cable(s) from Node #{node.Id}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.DisconnectedIn"), count, node.Id));
             }
         }
 
@@ -1047,7 +1052,7 @@ namespace RowlEngine.Editor.ViewModels
             {
                 UndoRedoService.Instance.RecordAction(new DisconnectCablesUndoAction(Connections, removed, UpdateStartNodeState));
                 ScheduleSave();
-                AppendLog($"Disconnected {count} outgoing cable(s) from Node #{node.Id}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.DisconnectedOut"), count, node.Id));
             }
         }
 
@@ -1071,7 +1076,7 @@ namespace RowlEngine.Editor.ViewModels
             {
                 UndoRedoService.Instance.RecordAction(new DisconnectCablesUndoAction(Connections, removed, UpdateStartNodeState));
                 ScheduleSave();
-                AppendLog($"Disconnected all {count} cable(s) attached to Node #{node.Id}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.DisconnectedAll"), count, node.Id));
             }
         }
 
@@ -1095,7 +1100,7 @@ namespace RowlEngine.Editor.ViewModels
                 .ToList();
             StoryGraphCanvasService.DeleteNode(node, Nodes, Connections, SetChoiceTarget);
             UndoRedoService.Instance.RecordAction(new DeleteNodeUndoAction(this, node, attached));
-            AppendLog($"Deleted Node #{node.Id} ({node.Title})");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.NodeDeleted"), node.Id, node.Title));
             SelectedNode = Nodes.FirstOrDefault();
             UpdateStartNodeState();
         }
@@ -1107,7 +1112,7 @@ namespace RowlEngine.Editor.ViewModels
             var newNode = AddNodeAt(spawnX, spawnY);
             UndoRedoService.Instance.RecordAction(new AddNodeUndoAction(this, newNode));
             UpdateStartNodeState();
-            AppendLog($"Added new node #{newNode.Id} at visible screen center ({spawnX:F0}, {spawnY:F0})");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.NodeAdded"), newNode.Id, spawnX, spawnY));
         }
 
         public NodeViewModel AddNodeAt(double worldX, double worldY)
@@ -1124,8 +1129,8 @@ namespace RowlEngine.Editor.ViewModels
         [RelayCommand]
         public async Task ConnectEngineAsync()
         {
-            StatusText = "Initializing embedded C++ Engine...";
-            AppendLog("[Engine] Starting embedded RowlEngineCore library...");
+            StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Status.Initializing");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Log.Starting"));
 
             // Dilim-6b worker tasması: eski sahte-asenkron (Task.Yield +
             // UI thread'inde blok native init) yerine gerçek worker.
@@ -1139,29 +1144,29 @@ namespace RowlEngine.Editor.ViewModels
             IsConnected = success;
             if (!success)
             {
-                StatusText = "Engine Init Failed — Check that libRowlEngineCore.so is built.";
-                AppendLog("[Engine] RowlEngineCore initialization failed. Run: cmake --build build");
+                StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Status.InitFailed");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Log.InitFailed"));
                 return;
             }
 
             // Proje Initialize içinde Init ile aynı turda bağlanır. Motor
             // daha önce başka bir yoldan (önizleme) başlatıldıysa ya da
             // farklı bir köke bağlıysa burada bağlanır; ret sessiz kalmaz.
-            StatusText = "Mounting project VFS...";
+            StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Status.Mounting");
             if (!string.Equals(EngineHost.MountedProjectRoot, projectRoot, StringComparison.Ordinal))
                 await Task.Run(() => EngineHost.SetProjectDirectoryChecked(projectRoot, out _));
             if (!string.Equals(EngineHost.MountedProjectRoot, projectRoot, StringComparison.Ordinal))
             {
                 string detail = EngineHost.LastProjectMountError;
-                AppendLog($"[HATA] Proje motora bağlanamadı: {detail}");
-                NotifyError($"Proje motora bağlanamadı; Oyun panelinde resimler görünmeyebilir ({detail}).", "Motor");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Log.MountFailed"), detail));
+                NotifyError(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Notify.MountFailed"), detail), "Motor");
             }
 
-            StatusText = "Applying player settings...";
+            StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Status.ApplyingSettings");
             await Task.Run(() => ApplyPlayerSettingsToEngine());
 
-            StatusText = "Engine Ready — Embedded C++ Runtime Active";
-            AppendLog($"[Engine] RowlEngineCore mounted isolated project: {ProjectRoot}");
+            StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Status.Ready");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Log.Mounted"), ProjectRoot));
 
             // Push the currently selected node to the engine immediately
             if (SelectedNode != null)
@@ -1331,13 +1336,13 @@ namespace RowlEngine.Editor.ViewModels
                     : new List<NodeViewModel>());
             if (picked.Count == 0)
             {
-                AppendLog("Grup için önce düğüm seçin.");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Group.Log.SelectFirst"));
                 return;
             }
             var group = Groups.CreateFromNodes(
                 $"Grup {Groups.Groups.Count + 1}", CanvasGroupViewModel.DefaultColor, picked);
             UndoRedoService.Instance.RecordAction(new GroupCreateAction(Groups, group));
-            AppendLog($"Grup oluşturuldu: '{group.Title}' ({picked.Count} düğüm).");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Group.Log.Created"), group.Title, picked.Count));
         }
 
         /// <summary>Enters the subgraph owning the selected node.</summary>
@@ -1424,11 +1429,11 @@ namespace RowlEngine.Editor.ViewModels
                     Nodes, Connections, GetStartNode()?.Id ?? 101, CurrentStructure());
                 var written = ChapterStorageService.Split(
                     json, Path.Combine(AssetsJsonPath, "chapters"));
-                AppendLog($"Bölümlere ayrıldı: {string.Join(", ", written)}.");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Chapter.Log.Split"), string.Join(", ", written)));
             }
             catch (Exception ex)
             {
-                AppendLog($"Bölümlere ayırma başarısız: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Chapter.Log.SplitFailed"), ex.Message));
             }
         }
 
@@ -1447,11 +1452,11 @@ namespace RowlEngine.Editor.ViewModels
                 ProjectFileSystem.WriteAllTextAtomically(
                     Path.Combine(AssetsJsonPath, "full_story_graph.json"), merged);
                 if (LoadFullStoryGraphFile())
-                    AppendLog("Bölümler birleştirildi ve tuval yenilendi.");
+                    AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Chapter.Log.Merged"));
             }
             catch (Exception ex)
             {
-                AppendLog($"Bölüm birleştirme başarısız: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Chapter.Log.MergeFailed"), ex.Message));
             }
         }
 
@@ -1469,7 +1474,7 @@ namespace RowlEngine.Editor.ViewModels
         {
             if (SelectedNode == null) return;
             EditorLayoutAssistService.PresetDialogueBox(SelectedNode, "Square");
-            AppendLog($"Set Dialogue Box to Square (500x500) for Node #{SelectedNode.Id}");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Layout.Log.DialogueSquare"), SelectedNode.Id));
         }
 
         [RelayCommand]
@@ -1477,7 +1482,7 @@ namespace RowlEngine.Editor.ViewModels
         {
             if (SelectedNode == null) return;
             EditorLayoutAssistService.PresetDialogueBox(SelectedNode, "Standard");
-            AppendLog($"Reset Dialogue Box to Standard Banner (1760x180) for Node #{SelectedNode.Id}");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Layout.Log.DialogueBanner"), SelectedNode.Id));
         }
 
         [RelayCommand]
@@ -1485,7 +1490,7 @@ namespace RowlEngine.Editor.ViewModels
         {
             if (SelectedNode == null) return;
             EditorLayoutAssistService.FitBackgroundToScreen(SelectedNode);
-            AppendLog($"Reset Background to Fullscreen Canvas (1920x1080) for Node #{SelectedNode.Id}");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Layout.Log.BackgroundFull"), SelectedNode.Id));
         }
 
         [RelayCommand]
@@ -1493,7 +1498,7 @@ namespace RowlEngine.Editor.ViewModels
         {
             if (SelectedNode == null) return;
             EditorLayoutAssistService.ResetCharacterDimensions(SelectedNode);
-            AppendLog($"Reset Character Sprite size to Default (360x540) for Node #{SelectedNode.Id}");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Layout.Log.CharacterDefault"), SelectedNode.Id));
         }
 
         [RelayCommand]
@@ -1504,7 +1509,7 @@ namespace RowlEngine.Editor.ViewModels
 
             if (SelectedNode == null)
             {
-                AppendLog("[Hot-Reload] No node selected.");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("HotReload.Log.NoNode"));
                 return;
             }
 
@@ -1514,7 +1519,7 @@ namespace RowlEngine.Editor.ViewModels
                 await ConnectEngineAsync();
                 if (!EngineHost.IsInitialized)
                 {
-                    AppendLog("[Hot-Reload] Engine not running. Build libRowlEngineCore first.");
+                    AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("HotReload.Log.NoEngine"));
                     return;
                 }
             }
@@ -1525,7 +1530,7 @@ namespace RowlEngine.Editor.ViewModels
             // Also reload the full graph so the engine picks up connection changes
             EditorSceneSyncService.ReloadStoryGraphIntoEngine(EngineHost, AssetsJsonPath);
 
-            AppendLog($"[Hot-Reload] Scene pushed directly to engine (P/Invoke) — Node #{SelectedNode.Id}");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("HotReload.Log.Pushed"), SelectedNode.Id));
             IsConnected = true;
         }
 
@@ -1596,7 +1601,7 @@ namespace RowlEngine.Editor.ViewModels
         {
             if (!CanStepStandalone) return;
             EngineHost.Step(1f / 60f);
-            AppendLog("[Play] Stepped one frame (1/60s)");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Play.Log.Stepped"));
         }
 
         /// <summary>
@@ -1652,15 +1657,15 @@ namespace RowlEngine.Editor.ViewModels
                     EngineHost.SetEditorFrozen(false);
                     PlayButtonText = "Stop";
                     PlayButtonColor = ThemeFallbackColors.BrushHex("PlayButtonRedColor", ThemeFallbackColors.Surface);
-                    StatusText = "Offscreen Play Mode Active";
+                    StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Play.Status.Active");
                 }
             }
             catch (Exception ex)
             {
                 IsPlayingStandalone = false;
-                StatusText = "Oyun başlatılamadı — ayrıntı Günlük'te";
-                AppendLog($"[HATA] Oyun başlatılamadı: {ex.Message}");
-                NotifyError($"Oyun başlatılamadı: {ex.Message}", "Oynat");
+                StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Play.Status.StartFailed");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Play.Log.StartFailed"), ex.Message));
+                NotifyError(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Play.Notify.StartFailed"), ex.Message), RowlEngine.Editor.Services.Strings.EditorStrings.T("Play.Notify.Title"));
             }
         }
 
@@ -1678,14 +1683,14 @@ namespace RowlEngine.Editor.ViewModels
             EngineHost.SetEditorFrozen(false);
             PlayButtonText = "Play";
             PlayButtonColor = ThemeFallbackColors.BrushHex("PlayButtonGreenColor", ThemeFallbackColors.Surface);
-            StatusText = "Engine Ready — Offscreen C++ Runtime Active";
+            StatusText = RowlEngine.Editor.Services.Strings.EditorStrings.T("Engine.Status.ReadyOffscreen");
         }
 
         public void SelectNode(NodeViewModel node, bool addToSelection = false)
         {
             EditorSelectionCoordinator.SelectNode(node, addToSelection, Nodes, SelectedNodes, p => SelectedNode = p);
             ScheduleSave();
-            AppendLog($"Selected Node #{node.Id} ({node.Title}) [Total: {SelectedNodes.Count}]");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Select.Log.Added"), node.Id, node.Title, SelectedNodes.Count));
         }
 
         /// <summary>
@@ -1694,28 +1699,28 @@ namespace RowlEngine.Editor.ViewModels
         public void SelectNodeQuiet(NodeViewModel node, bool addToSelection = false)
         {
             EditorSelectionCoordinator.SelectNode(node, addToSelection, Nodes, SelectedNodes, p => SelectedNode = p);
-            AppendLog($"Selected Node #{node.Id} ({node.Title})");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Select.Log.Selected"), node.Id, node.Title));
         }
 
         [RelayCommand]
         public void SelectAllNodes()
         {
             EditorSelectionCoordinator.SelectAllNodes(Nodes, SelectedNodes, p => SelectedNode = p);
-            AppendLog($"Selected all {SelectedNodes.Count} node(s)");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Select.Log.All"), SelectedNodes.Count));
         }
 
         [RelayCommand]
         public void ClearNodeSelection()
         {
             EditorSelectionCoordinator.ClearNodeSelection(Nodes, SelectedNodes, p => SelectedNode = p);
-            AppendLog("Cleared node selection");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Select.Log.Cleared"));
         }
 
         [RelayCommand]
         public void InvertNodeSelection()
         {
             EditorSelectionCoordinator.InvertNodeSelection(Nodes, SelectedNodes, p => SelectedNode = p);
-            AppendLog($"Inverted node selection [Now selected: {SelectedNodes.Count}]");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Select.Log.Inverted"), SelectedNodes.Count));
         }
 
         public void StartSelectionBox(Point startPoint)
@@ -1774,7 +1779,7 @@ namespace RowlEngine.Editor.ViewModels
             }
             UpdateStartNodeState();
             ScheduleSave();
-            AppendLog($"Batch deleted {deletedCount} node(s)");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.BatchDeleted"), deletedCount));
         }
 
         [RelayCommand]
@@ -1796,7 +1801,7 @@ namespace RowlEngine.Editor.ViewModels
             SelectedNode = clones.LastOrDefault();
             UpdateStartNodeState();
             ScheduleSave();
-            AppendLog($"Batch duplicated {clones.Count} node(s) with internal wires preserved");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.BatchDuplicated"), clones.Count));
         }
 
         // MS-5: canvas clipboard (Ctrl+C / Ctrl+V)
@@ -1822,7 +1827,7 @@ namespace RowlEngine.Editor.ViewModels
             _pasteOffsetX = 40.0;
             _pasteOffsetY = 40.0;
             if (_nodeClipboard.Count > 0)
-                AppendLog($"Copied {_nodeClipboard.Count} node(s) to clipboard");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.Copied"), _nodeClipboard.Count));
         }
 
         /// <summary>
@@ -1852,7 +1857,7 @@ namespace RowlEngine.Editor.ViewModels
 
             UpdateStartNodeState();
             ScheduleSave();
-            AppendLog($"Pasted {clones.Count} node(s) from clipboard");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.Pasted"), clones.Count));
         }
 
         // MS-5: arrow-key nudge
@@ -1884,7 +1889,7 @@ namespace RowlEngine.Editor.ViewModels
                 EditorBatchOperationService.BatchAlignNodes(targets, alignment);
                 UndoRedoService.Instance.RecordAction(new MoveNodesAction(before, SnapshotNodePositions(targets)));
                 ScheduleSave();
-                AppendLog($"Aligned {targets.Count} node(s) to {alignment}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.Aligned"), targets.Count, alignment));
             }
         }
 
@@ -1899,7 +1904,7 @@ namespace RowlEngine.Editor.ViewModels
                 EditorBatchOperationService.BatchDistributeNodes(targets, distribution);
                 UndoRedoService.Instance.RecordAction(new MoveNodesAction(before, SnapshotNodePositions(targets)));
                 ScheduleSave();
-                AppendLog($"Distributed {targets.Count} node(s) {distribution}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.Distributed"), targets.Count, distribution));
             }
         }
 
@@ -2204,7 +2209,7 @@ namespace RowlEngine.Editor.ViewModels
         public void ToggleSnapAssist()
         {
             IsSnapAssistEnabled = !IsSnapAssistEnabled;
-            AppendLog($"Snap Assist: {(IsSnapAssistEnabled ? "AÇIK (ENABLED)" : "KAPALI (DISABLED)")}");
+            AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Snap.Log.Toggled"), RowlEngine.Editor.Services.Strings.EditorStrings.T(IsSnapAssistEnabled ? "Common.On" : "Common.Off")));
         }
 
         /// <summary>
@@ -2218,7 +2223,7 @@ namespace RowlEngine.Editor.ViewModels
             ScheduleSave();
             if (EngineHost.IsInitialized)
                 PushSceneToEngine(SelectedNode);
-            AppendLog("OBS Assist: Arka plan 1920x1080 ekrana tam oturtuldu (Fitted to Screen)");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assist.Log.BackgroundFit"));
         }
 
         [RelayCommand]
@@ -2242,7 +2247,7 @@ namespace RowlEngine.Editor.ViewModels
             ScheduleSave();
             if (EngineHost.IsInitialized)
                 PushSceneToEngine(SelectedNode);
-            AppendLog("OBS Assist: Karakterler zemin hizasına oturtuldu (Ground Baseline)");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assist.Log.GroundBaseline"));
         }
 
         [RelayCommand]
@@ -2253,7 +2258,7 @@ namespace RowlEngine.Editor.ViewModels
             ScheduleSave();
             if (EngineHost.IsInitialized && SelectedNode != null)
                 PushSceneToEngine(SelectedNode);
-            AppendLog("OBS Assist: Karakter boyutu standart orana sıfırlandı (600x900)");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assist.Log.CharacterSize"));
         }
 
         [RelayCommand]
@@ -2262,9 +2267,9 @@ namespace RowlEngine.Editor.ViewModels
             if (SelectedNode == null) return;
             EditorLayoutAssistService.PresetDialogueBox(SelectedNode, preset);
             if (preset == "BottomBanner")
-                AppendLog("OBS Assist: Diyalog kutusu alt banner olarak ayarlandı (1720x220)");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assist.Log.DialogueBanner"));
             else if (preset == "Center")
-                AppendLog("OBS Assist: Diyalog kutusu merkeze hizalandı");
+                AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assist.Log.DialogueCentered"));
             ScheduleSave();
             if (EngineHost.IsInitialized)
                 PushSceneToEngine(SelectedNode);
@@ -2278,7 +2283,7 @@ namespace RowlEngine.Editor.ViewModels
             ScheduleSave();
             if (EngineHost.IsInitialized)
                 PushSceneToEngine(SelectedNode);
-            AppendLog("OBS Assist: Sahne rotasyonları sıfırlandı (Rotation Reset)");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assist.Log.RotationReset"));
         }
         // PROJECT MANAGEMENT & BUILD EXPORT PIPELINE
 
@@ -2321,7 +2326,7 @@ namespace RowlEngine.Editor.ViewModels
             }
             catch (Exception ex)
             {
-                AppendLog($"Kayıt anlık görüntüsü alınamadı: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Save.Log.SnapshotFailed"), ex.Message));
                 ReportSaveFailure(ex.Message);
                 return false;
             }
@@ -2334,7 +2339,7 @@ namespace RowlEngine.Editor.ViewModels
                 Volatile.Write(ref _saveCompletedSequence, sequence);
                 IsProjectDirty = false;
                 ReportSaveSuccess();
-                AppendLog($"[PROJE KAYDEDİLDİ] {Nodes.Count} düğüm ve tüm bileşenler başarıyla kaydedildi ({DateTime.Now:HH:mm:ss})");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Save.Log.Saved"), Nodes.Count, DateTime.Now));
             }
             else if (outcome.Status != SaveWriteStatus.Superseded) // devralınan kayıt hata değil
             {
@@ -2358,7 +2363,7 @@ namespace RowlEngine.Editor.ViewModels
             }
             catch (Exception ex)
             {
-                AppendLog($"Kayıt anlık görüntüsü alınamadı: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Save.Log.SnapshotFailed"), ex.Message));
                 ReportSaveFailure(ex.Message);
                 return Task.CompletedTask;
             }
@@ -2381,7 +2386,7 @@ namespace RowlEngine.Editor.ViewModels
                     string message = ex.Message;
                     Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                     {
-                        AppendLog($"Arka plan kayıt başarısız: {message}");
+                        AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Save.Log.BackgroundFailed"), message));
                         ReportSaveFailure(SaveFailureClassifier.Describe(ex) ?? message);
                     });
                     return;
@@ -2396,12 +2401,12 @@ namespace RowlEngine.Editor.ViewModels
                     {
                         IsProjectDirty = false;
                         ReportSaveSuccess();
-                        AppendLog($"[PROJE KAYDEDİLDİ] {nodeCount} düğüm ve tüm bileşenler başarıyla kaydedildi ({DateTime.Now:HH:mm:ss})");
+                        AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Save.Log.Saved"), nodeCount, DateTime.Now));
                     }
                     else
                     {
                         // Faz 8 C2: önceden sessizdi — yazılamayan kayıt artık görünür.
-                        AppendLog("Arka plan kayıt yazılamadı.");
+                        AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Save.Log.BackgroundWriteFailed"));
                         ReportSaveFailure(SaveFailureClassifier.ReasonFor(outcome));
                     }
                 });
@@ -2434,19 +2439,19 @@ namespace RowlEngine.Editor.ViewModels
                 if (!await ResolveUnsavedChangesAsync(window)) return;
 
                 string? selectedDir = await EditorDialogService.PickFolderAsync(
-                    "Proje Klasörünü Seçin (Assets/ içeren klasör)");
+                    RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.OpenProject.Title"));
 
                 if (selectedDir == null)
                 {
-                    AppendLog("Proje açma iptal edildi.");
+                    AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.OpenCancelled"));
                     return;
                 }
 
                 // Önce hedefi doğrula — geçersiz klasörde oturuma dokunulmaz.
                 if (!ProjectOpenCoordinator.TryResolve(selectedDir, out var target) || target == null)
                 {
-                    AppendLog("Seçilen klasörde geçerli bir Rowl Engine projesi bulunamadı.");
-                    AppendLog("   Beklenen yapı: [KlasörAdı]/Assets/json/full_story_graph.json");
+                    AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.NoValidProject"));
+                    AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.ExpectedLayout"));
                     return;
                 }
 
@@ -2467,8 +2472,8 @@ namespace RowlEngine.Editor.ViewModels
                 // önceki proje motorda ve editörde aynen durur, restore gerekmez.
                 if (EngineHost.IsInitialized && !EngineHost.SetProjectDirectoryChecked(target.RootPath, out string remountDetail))
                 {
-                    AppendLog($"[HATA] Proje motor mount edilemedi: {remountDetail}");
-                    NotifyError($"Proje motor mount edilemedi ({remountDetail}).", "Proje Aç");
+                    AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.MountFailed"), remountDetail));
+                    NotifyError(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Notify.MountFailed"), remountDetail), RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Notify.OpenTitle"));
                     return;
                 }
 
@@ -2498,7 +2503,7 @@ namespace RowlEngine.Editor.ViewModels
                     ProjectRuntimeSettings = ProjectRuntimeSettingsService.Load(Path.Combine(ProjectRoot, "project.rowlproj"));
                     LoadProjectRuntimeSettingsIntoEditor();
                     SaveSlotsViewModel.Refresh();
-                    AppendLog($"   {Nodes.Count} düğüm, {Connections.Count} bağlantı yüklendi.");
+                    AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.Loaded"), Nodes.Count, Connections.Count));
 
                     // Select first node if available
                     if (Nodes.Count > 0)
@@ -2507,7 +2512,7 @@ namespace RowlEngine.Editor.ViewModels
             }
             catch (Exception ex)
             {
-                AppendLog($"Proje açma hatası: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.OpenError"), ex.Message));
             }
         }
 
@@ -2523,7 +2528,7 @@ namespace RowlEngine.Editor.ViewModels
                 if (EditorDialogService.GetMainWindow() == null) return;
 
                 string? selectedDir = await EditorDialogService.PickFolderAsync(
-                    "Projeyi Farklı Kaydet (Hedef Klasör Seçin)");
+                    RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.SaveAs.Title"));
 
                 if (selectedDir != null)
                 {
@@ -2539,13 +2544,13 @@ namespace RowlEngine.Editor.ViewModels
                 }
                 else
                 {
-                    AppendLog("Farklı kaydetme iptal edildi.");
+                    AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.SaveAsCancelled"));
                     return;
                 }
             }
             catch (Exception ex)
             {
-                AppendLog($"Farklı kaydetme hatası: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.SaveAsError"), ex.Message));
                 OperationStatus.Fail(OperationKind.SaveAs, ex.Message);
             }
         }
@@ -2582,7 +2587,7 @@ namespace RowlEngine.Editor.ViewModels
                 if (window != null)
                 {
                     string? pickedDir = await EditorDialogService.PickFolderAsync(
-                        "Build Al: Dağıtım / Çıktı Klasörünü Seçin");
+                        RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.BuildOutput.Title"));
 
                     if (pickedDir != null)
                     {
@@ -2590,7 +2595,7 @@ namespace RowlEngine.Editor.ViewModels
                     }
                     else
                     {
-                        AppendLog("Build işlemi iptal edildi.");
+                        AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Log.Cancelled"));
                         return;
                     }
                 }
@@ -2629,7 +2634,7 @@ namespace RowlEngine.Editor.ViewModels
             }
             catch (Exception ex)
             {
-                AppendLog($"Build işlemi sırasında hata oluştu: {ex.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Build.Log.Error"), ex.Message));
                 OperationStatus.Fail(OperationKind.Export, ex.Message);
             }
             finally
@@ -2686,11 +2691,11 @@ namespace RowlEngine.Editor.ViewModels
             catch (Exception ex)
             {
                 ApplyLintResults(new[] { new ProjectValidationIssue(false,
-                    $"Lint anlık görüntüsü oluşturulamadı: {ex.Message}") });
+                    string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Lint.SnapshotFailed"), ex.Message)) });
                 return;
             }
             string assetsPath = AssetsPath;
-            AppendLog("Ara: [GRAPH LINT] Arka plan taraması başladı...");
+            AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Lint.Log.Started"));
             _ = Task.Run(() =>
             {
                 IReadOnlyList<ProjectValidationIssue> issues;
@@ -2701,7 +2706,7 @@ namespace RowlEngine.Editor.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    issues = new[] { new ProjectValidationIssue(false, $"Lint kesintiye uğradı: {ex.Message}") };
+                    issues = new[] { new ProjectValidationIssue(false, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Lint.Interrupted"), ex.Message)) };
                 }
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => ApplyLintResults(issues));
             });
@@ -2712,9 +2717,9 @@ namespace RowlEngine.Editor.ViewModels
             ProjectIssuesViewModel.SetIssues(issues);
             IsProjectIssuesPanelVisible = true;
             BottomPanelActiveTab = 4;
-            if (issues.Count == 0) AppendLog("[GRAPH CHECK] No blocking asset or route issues found.");
+            if (issues.Count == 0) AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Lint.Log.NoIssues"));
             foreach (var issue in issues)
-                AppendLog($"{(issue.IsError ? "Hata" : "Uyarı")} [GRAPH CHECK] {issue.Message}");
+                AppendLog(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T(issue.IsError ? "Lint.Log.Error" : "Lint.Log.Warning"), issue.Message));
         }
 
         /// <summary>
@@ -2738,7 +2743,7 @@ namespace RowlEngine.Editor.ViewModels
                 {
                     var folders = await window.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
                     {
-                        Title = "Paket (.rowlpkg) Çıktı Klasörünü Seçin",
+                        Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.PackageOutput.Title"),
                         AllowMultiple = false
                     });
 
@@ -2748,13 +2753,13 @@ namespace RowlEngine.Editor.ViewModels
                     }
                     else
                     {
-                        AppendLog("Paket oluşturma iptal edildi.");
+                        AppendLog(RowlEngine.Editor.Services.Strings.EditorStrings.T("Package.Log.Cancelled"));
                         return;
                     }
                 }
 
                 IsBuilding = true;
-                BuildProgress = "Paketleme başlatılıyor...";
+                BuildProgress = RowlEngine.Editor.Services.Strings.EditorStrings.T("Package.Progress.Starting");
                 _buildCancellation = new CancellationTokenSource();
                 var result = await EditorBuildCoordinator.PackageAssetsAsync(
                     MainWindowViewModel.AssetsPath,
@@ -2765,7 +2770,7 @@ namespace RowlEngine.Editor.ViewModels
                 if (result.Succeeded)
                 {
                     AssetBrowserViewModel.RefreshAssets();
-                    NotificationService.ShowSuccess("Asset paketi başarıyla oluşturuldu.", "Paketleme");
+                    NotificationService.ShowSuccess(RowlEngine.Editor.Services.Strings.EditorStrings.T("Package.Notify.Done"), RowlEngine.Editor.Services.Strings.EditorStrings.T("Package.Notify.Title"));
                 }
             }
             catch (Exception ex)

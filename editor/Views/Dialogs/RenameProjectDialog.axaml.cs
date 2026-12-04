@@ -7,7 +7,7 @@ namespace RowlEngine.Editor.Views.Dialogs
         public RenameProjectDialog() : this("") { }
 
         public RenameProjectDialog(string currentName)
-            : this(currentName, "Projeyi Yeniden Adlandır", "Yeni Proje Adı", "Proje adı boş olamaz.")
+            : this(currentName, RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Rename.Title"), RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Rename.Label"), RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.EmptyName"))
         {
         }
 

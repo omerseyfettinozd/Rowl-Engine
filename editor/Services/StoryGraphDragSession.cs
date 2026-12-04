@@ -47,7 +47,7 @@ namespace RowlEngine.Editor.Services
             _sourceNode = sourceNode;
             _optionId = optionId;
             _removedConn = removedConn;
-            return new Point(sourceNode.X + 265, sourceNode.Y + sourceNode.GetOutputPortY(optionId));
+            return new Point(sourceNode.X + NodeViewModel.OutputPortX, sourceNode.Y + sourceNode.GetOutputPortY(optionId));
         }
 
         /// <summary>
@@ -154,7 +154,7 @@ namespace RowlEngine.Editor.Services
             }
 
             updateStartNodeState?.Invoke();
-            log("Geri Al: Kablo çekme iptal edildi (değişiklik yok).");
+            log(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.WireDragCancelled"));
         }
 
         /// <summary>
@@ -183,7 +183,7 @@ namespace RowlEngine.Editor.Services
                 node.X = pos.X;
                 node.Y = pos.Y;
             }
-            log("Geri Al: Sürükleme iptal edildi, düğümler başlangıç konumuna döndü.");
+            log(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.DragCancelled"));
         }
 
         /// <summary>

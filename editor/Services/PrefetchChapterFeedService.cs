@@ -88,25 +88,25 @@ public static class PrefetchChapterFeedService
             string chaptersDir = Path.Combine(assetsJsonPath, ChaptersDirName);
             if (!Directory.Exists(chaptersDir))
             {
-                log?.Invoke($"[Play] Chapter feed atlandı: dizin yok ({ChaptersDirName}).");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.NoDir"), ChaptersDirName));
                 return 0;
             }
 
             string indexPath = Path.Combine(chaptersDir, ChapterStorageService.IndexFileName);
             if (!File.Exists(indexPath))
             {
-                log?.Invoke($"[Play] Chapter feed atlandı: {ChapterStorageService.IndexFileName} yok.");
+                log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.NoIndex"), ChapterStorageService.IndexFileName));
                 return 0;
             }
 
             string? indexJson = TryReadText(indexPath);
             if (string.IsNullOrWhiteSpace(indexJson))
             {
-                log?.Invoke($"[Play] Chapter feed: index okunamadı, dosyalarla devam ediliyor.");
+                log?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.IndexUnreadable"));
             }
             else if (!IsJsonObject(indexJson))
             {
-                log?.Invoke($"[Play] Chapter feed: index bozuk, atlandı; dosyalarla devam ediliyor.");
+                log?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.IndexCorrupt"));
                 indexJson = null;
             }
 
@@ -122,11 +122,11 @@ public static class PrefetchChapterFeedService
                     if (rc == 0)
                         forwarded++;
                     else
-                        log?.Invoke($"[Play] Chapter feed: index reddedildi ({(NativeBridge.ResultCode)rc}).");
+                        log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.IndexRejected"), (NativeBridge.ResultCode)rc));
                 }
                 catch (Exception)
                 {
-                    log?.Invoke($"[Play] Chapter feed: index forward başarısız.");
+                    log?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.IndexForwardFailed"));
                 }
             }
 
@@ -152,7 +152,7 @@ public static class PrefetchChapterFeedService
                 if (string.IsNullOrWhiteSpace(chapterJson) ||
                     !IsChapterFileValid(chapterJson))
                 {
-                    log?.Invoke($"[Play] Chapter feed: bozuk bölüm atlandı ({Path.GetFileName(file)}).");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.CorruptChapter"), Path.GetFileName(file)));
                     continue;
                 }
                 try
@@ -164,11 +164,11 @@ public static class PrefetchChapterFeedService
                     if (rc == 0)
                         forwarded++;
                     else
-                        log?.Invoke($"[Play] Chapter feed: bölüm dosyası reddedildi ({(NativeBridge.ResultCode)rc}).");
+                        log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.ChapterRejected"), (NativeBridge.ResultCode)rc));
                 }
                 catch (Exception)
                 {
-                    log?.Invoke($"[Play] Chapter feed: forward başarısız ({Path.GetFileName(file)}).");
+                    log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Prefetch.Log.ForwardFailed"), Path.GetFileName(file)));
                 }
             }
 

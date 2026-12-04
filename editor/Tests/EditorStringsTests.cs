@@ -24,6 +24,34 @@ public sealed class EditorStringsTests
         Assert.Equal(tr, en);
     }
 
+    /// <summary>
+    /// İki dil kapısı: her anahtarın TR ve EN metni aynı {n} yer tutucularını taşır
+    /// (string.Format bir dilde fazladan delikle çökmesin), İngilizce katalogda Türkçe
+    /// harf kalmaz (yalnız dilin kendi adı hariç).
+    /// </summary>
+    [Fact]
+    public void Catalogs_PlaceholdersMatch_AndEnglishHasNoTurkish()
+    {
+        var strings = new EditorStrings();
+        var hole = new Regex(@"\{(\d+)(?:[:,][^}]*)?\}");
+        var turkish = new Regex("[çğıöşüÇĞİÖŞÜ]");
+        var problems = new List<string>();
+        foreach (string key in strings.KeysOf("tr"))
+        {
+            strings.SetLanguage("tr");
+            string tr = strings.Get(key);
+            strings.SetLanguage("en");
+            string en = strings.Get(key);
+            var trHoles = hole.Matches(tr).Select(m => m.Groups[1].Value).Distinct().OrderBy(v => v).ToArray();
+            var enHoles = hole.Matches(en).Select(m => m.Groups[1].Value).Distinct().OrderBy(v => v).ToArray();
+            if (!trHoles.SequenceEqual(enHoles))
+                problems.Add($"{key}: tr [{string.Join(",", trHoles)}] en [{string.Join(",", enHoles)}]");
+            if (key != "Language.tr" && turkish.IsMatch(en))
+                problems.Add($"{key}: en metninde Türkçe harf: {en}");
+        }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
     [Fact]
     public void Get_FallsBackAndNeverThrows()
     {

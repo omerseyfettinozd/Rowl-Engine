@@ -61,6 +61,10 @@ public sealed class SceneInspectorViewTests : IDisposable
                 var node = _vm.Nodes.First(n => n.AllComponents.Any(c => c is RowlEngine.Editor.ViewModels.Components.CharacterComponentViewModel));
                 _vm.SelectedNode = node;
                 Dispatcher.UIThread.RunJobs();
+                // Unity gibi: karakter kartı karakter nesnesi seçilince görünür.
+                var characterObject = node.Objects.First(o => o.Components.Any(c => c is RowlEngine.Editor.ViewModels.Components.CharacterComponentViewModel));
+                _vm.HierarchyViewModel.SelectObject(characterObject);
+                Dispatcher.UIThread.RunJobs();
 
                 var scene = window.GetVisualDescendants().OfType<SceneInspectorView>().Single();
                 Assert.True(scene.IsEffectivelyVisible);
@@ -71,6 +75,7 @@ public sealed class SceneInspectorViewTests : IDisposable
 
                 var left = scene.GetVisualDescendants().OfType<RadioButton>()
                     .Single(r => r.GroupName == "Placement" && r.Content is string text && text == RowlEngine.Editor.Services.Strings.EditorStrings.T("Inspector.Scene.PlacementLeft"));
+                Assert.True(left.IsEffectivelyVisible);
                 left.IsChecked = true;
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(StagePlacement.Left, _vm.InspectorScene.Placement);
@@ -200,6 +205,10 @@ public sealed class SceneInspectorViewTests : IDisposable
             try
             {
                 var first = _vm.Nodes.First();
+                // Düğüm görünümü kısa: kaydırılabilsin diye ilk düğüme uzun bir seçim listesi eklenir.
+                var longChoice = first.CreateObject("Seçim").AddComponent<RowlEngine.Editor.ViewModels.Components.ChoiceComponentViewModel>();
+                for (int i = 0; i < 16; i++)
+                    longChoice.Options.Add(new RowlEngine.Editor.ViewModels.Components.ChoiceOptionViewModel { Text = "Seçenek " + i });
                 var second = new NodeViewModel(9201, "B", 400, 0, bare: true);
                 second.CreateObject("Dialogue").AddComponent<DialogueComponentViewModel>();
                 // Seçili geçiş kartı: ListBox seçili öğeyi görünür yapmak için dış kaydırmayı

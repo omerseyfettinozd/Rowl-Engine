@@ -204,7 +204,7 @@ public sealed class EditorMediaConverterSliceTests
         Assert.DoesNotContain(
             Directory.EnumerateFiles(project.Assets, "*", SearchOption.AllDirectories),
             f => f.EndsWith(".gif") || f.EndsWith(".mp3") || f.EndsWith(".webp"));
-        Assert.Contains(logLines, l => l.Contains("fun.gif") && l.Contains("Import rejected"));
+        Assert.Contains(logLines, l => l.Contains("fun.gif") && l.Contains(RowlEngine.Editor.Services.Strings.EditorStrings.T("Import.Log.Rejected").Split(':')[0]));
     }
 
     [Fact]

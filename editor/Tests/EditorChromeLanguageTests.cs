@@ -33,7 +33,7 @@ namespace RowlEngine.Editor
                 {
                     "Hiyerarşi", "Denetçi", "Konsol", "Varlıklar",
                     "Diyalog Geçmişi", "Kayıt Slotları", "Sorunlar",
-                    "Düğüm kütüphanesi", "Lua editörü", "Assets Store"
+                    "Düğüm kütüphanesi", "Lua editörü", "Varlık Mağazası"
                 };
                 string[] expectedIds = new[]
                 {

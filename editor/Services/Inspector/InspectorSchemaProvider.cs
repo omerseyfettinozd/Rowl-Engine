@@ -20,13 +20,13 @@ namespace RowlEngine.Editor.Services.Inspector
             new ReadOnlyCollection<InspectorFieldDescriptor>(new[]
             {
                 new InspectorFieldDescriptor(
-                    InspectorFieldDescriptor.Keys.NodeTitle, "Başlık",
+                    InspectorFieldDescriptor.Keys.NodeTitle, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.NodeTitle"),
                     InspectorFieldKind.Text, "node",
-                    Hint: "Düğüm başlığı (boş bırakılmamalı)"),
+                    Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.NodeTitle.Hint")),
                 new InspectorFieldDescriptor(
-                    InspectorFieldDescriptor.Keys.NodeChapter, "Bölüm",
+                    InspectorFieldDescriptor.Keys.NodeChapter, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.NodeChapter"),
                     InspectorFieldKind.Chapter, "node",
-                    Hint: "Kayıt/yükleme sınırı (boş = tanımsız)"),
+                    Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.NodeChapter.Hint")),
             });
 
         private static readonly Dictionary<string, IReadOnlyList<InspectorFieldDescriptor>> Schemas =
@@ -35,7 +35,7 @@ namespace RowlEngine.Editor.Services.Inspector
                 ["dialogue"] = new ReadOnlyCollection<InspectorFieldDescriptor>(new[]
                 {
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.DialogueSpeaker, "Konuşmacı",
+                        InspectorFieldDescriptor.Keys.DialogueSpeaker, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.Speaker"),
                         InspectorFieldKind.Text, "dialogue"),
                     new InspectorFieldDescriptor(
                         InspectorFieldDescriptor.Keys.DialogueText, "Diyalog Metni",
@@ -43,15 +43,15 @@ namespace RowlEngine.Editor.Services.Inspector
                     new InspectorFieldDescriptor(
                         InspectorFieldDescriptor.Keys.DialogueContentId, "Content ID",
                         InspectorFieldKind.Text, "dialogue",
-                        Hint: "UUID biçimi (8-4-4-4-12); düğümler arasında tekil olmalı"),
+                        Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.ContentId.Hint")),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.DialogueSpeakerFontSize, "Konuşmacı Yazı Boyutu",
+                        InspectorFieldDescriptor.Keys.DialogueSpeakerFontSize, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.SpeakerFontSize"),
                         InspectorFieldKind.Range, "dialogue", Min: 10, Max: 64, Step: 2),
                     new InspectorFieldDescriptor(
                         InspectorFieldDescriptor.Keys.DialogueFontSize, "Metin Boyutu",
                         InspectorFieldKind.Range, "dialogue", Min: 12, Max: 64, Step: 2),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.DialogueSpeakerColor, "Konuşmacı Rengi",
+                        InspectorFieldDescriptor.Keys.DialogueSpeakerColor, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.SpeakerColor"),
                         InspectorFieldKind.Color, "dialogue"),
                     new InspectorFieldDescriptor(
                         InspectorFieldDescriptor.Keys.DialogueTextColor, "Metin Rengi",
@@ -60,70 +60,70 @@ namespace RowlEngine.Editor.Services.Inspector
                         InspectorFieldDescriptor.Keys.DialogueBoxColor, "Kutu Rengi",
                         InspectorFieldKind.Color, "dialogue"),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.DialogueBoxOpacity, "Kutu Opaklığı",
+                        InspectorFieldDescriptor.Keys.DialogueBoxOpacity, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.BoxOpacity"),
                         InspectorFieldKind.Range, "dialogue", Min: 0, Max: 1, Step: 0.05),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.DialogueTextSpeed, "Daktilo Hızı (ms/karakter)",
+                        InspectorFieldDescriptor.Keys.DialogueTextSpeed, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.TextSpeed"),
                         InspectorFieldKind.Range, "dialogue", Min: 5, Max: 100, Step: 5),
                     new InspectorFieldDescriptor(
                         InspectorFieldDescriptor.Keys.DialogueBlipPitch, "Blip Perdesi",
                         InspectorFieldKind.Range, "dialogue", Min: 0.5, Max: 2.0, Step: 0.05),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.DialogueBlipVolume, "Blip Ses Düzeyi",
+                        InspectorFieldDescriptor.Keys.DialogueBlipVolume, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.BlipVolume"),
                         InspectorFieldKind.Range, "dialogue", Min: 0, Max: 1, Step: 0.05),
                     new InspectorFieldDescriptor(
                         InspectorFieldDescriptor.Keys.DialogueBlipSound, "Blip Sesi",
                         InspectorFieldKind.Asset, "dialogue",
                         AssetKind: InspectorAssetKind.Audio,
-                        Hint: "Boşsa prosedürel synth blip"),
+                        Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.BlipSound.Hint")),
                 }),
                 ["background"] = new ReadOnlyCollection<InspectorFieldDescriptor>(new[]
                 {
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.BackgroundTexture, "Arka Plan Görseli",
+                        InspectorFieldDescriptor.Keys.BackgroundTexture, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.BackgroundTexture"),
                         InspectorFieldKind.Asset, "background",
                         AssetKind: InspectorAssetKind.Image),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.BackgroundOpacity, "Opaklık",
+                        InspectorFieldDescriptor.Keys.BackgroundOpacity, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.Opacity"),
                         InspectorFieldKind.Range, "background", Min: 0, Max: 1, Step: 0.05),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.BackgroundScale, "Ölçek",
+                        InspectorFieldDescriptor.Keys.BackgroundScale, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.Scale"),
                         InspectorFieldKind.Range, "background", Min: 0.1, Max: 5.0, Step: 0.1),
                 }),
                 ["character"] = new ReadOnlyCollection<InspectorFieldDescriptor>(new[]
                 {
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.CharacterSprite, "Karakter Görseli",
+                        InspectorFieldDescriptor.Keys.CharacterSprite, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.CharacterSprite"),
                         InspectorFieldKind.Asset, "character",
                         AssetKind: InspectorAssetKind.Image),
                     new InspectorFieldDescriptor(
                         InspectorFieldDescriptor.Keys.CharacterVoiceBlip, "Ses Blip'i",
                         InspectorFieldKind.Asset, "character",
                         AssetKind: InspectorAssetKind.Audio,
-                        Hint: "Boş bırakılabilir"),
+                        Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.Optional.Hint")),
                 }),
                 ["audio"] = new ReadOnlyCollection<InspectorFieldDescriptor>(new[]
                 {
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.AudioBgmTrack, "BGM Parçası",
+                        InspectorFieldDescriptor.Keys.AudioBgmTrack, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.BgmTrack"),
                         InspectorFieldKind.Asset, "audio",
                         AssetKind: InspectorAssetKind.Audio,
-                        Hint: "Boş bırakılabilir"),
+                        Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.Optional.Hint")),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.AudioSfxTrack, "SFX Parçası",
+                        InspectorFieldDescriptor.Keys.AudioSfxTrack, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.SfxTrack"),
                         InspectorFieldKind.Asset, "audio",
                         AssetKind: InspectorAssetKind.Audio,
-                        Hint: "Boş bırakılabilir"),
+                        Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.Optional.Hint")),
                 }),
                 ["choice"] = new ReadOnlyCollection<InspectorFieldDescriptor>(new[]
                 {
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.ChoiceOptionText, "Seçenek Metni",
+                        InspectorFieldDescriptor.Keys.ChoiceOptionText, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.ChoiceText"),
                         InspectorFieldKind.Text, "choice"),
                     new InspectorFieldDescriptor(
-                        InspectorFieldDescriptor.Keys.ChoiceOptionTarget, "Seçenek Hedefi",
+                        InspectorFieldDescriptor.Keys.ChoiceOptionTarget, RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.ChoiceTarget"),
                         InspectorFieldKind.Text, "choice",
-                        Hint: "Hedef düğüm kimliği (0 = bağlı değil)"),
+                        Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.ChoiceTarget.Hint")),
                 }),
                 ["script"] = new ReadOnlyCollection<InspectorFieldDescriptor>(new[]
                 {
@@ -131,7 +131,7 @@ namespace RowlEngine.Editor.Services.Inspector
                         InspectorFieldDescriptor.Keys.ScriptPath, "Betik Yolu",
                         InspectorFieldKind.Asset, "script",
                         AssetKind: InspectorAssetKind.Script,
-                        Hint: "Boşsa yalnızca satır-içi kod çalışır"),
+                        Hint: RowlEngine.Editor.Services.Strings.EditorStrings.T("Schema.ScriptPath.Hint")),
                 }),
             };
 

@@ -479,7 +479,7 @@ internal static class StoryGraphSaveService
         }
         catch (Exception ex)
         {
-            log?.Invoke($"Failed to save story graph: {ex.Message}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.SaveFailed"), ex.Message));
             return new SaveWriteResult(SaveWriteStatus.Failed, ex);
         }
     }
@@ -509,7 +509,7 @@ internal static class StoryGraphSaveService
         }
         catch (Exception ex)
         {
-            log?.Invoke($"Legacy graph copy could not be removed: {ex.Message}");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Graph.Log.LegacyCopyNotRemoved"), ex.Message));
         }
     }
 }

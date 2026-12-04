@@ -93,7 +93,7 @@ internal static class EditorMs5UxTests
         int connsBefore = mainVm.Connections.Count;
         UndoBaseline(out bool canUndoBefore, out string descBefore);
 
-        mainVm.StartWireDrag(src, new Point(src.X + 265, src.Y + 60));
+        mainVm.StartWireDrag(src, new Point(src.X + NodeViewModel.OutputPortX, src.Y + 60));
         if (!mainVm.IsDraggingWire)
             throw new Exception("StartWireDrag did not arm a wire drag.");
         mainVm.CancelWireDrag();

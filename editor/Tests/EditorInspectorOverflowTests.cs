@@ -56,6 +56,8 @@ public sealed class EditorInspectorOverflowTests : IDisposable
         var node = new NodeViewModel(903, "InspectorNode", 0, 0, bare: true);
         var original = node.CreateObject("Kahraman");
         _vm.SelectedNode = node;
+        Assert.False(_vm.InspectorViewModel.HasSelectedObject);
+        _vm.HierarchyViewModel.SelectObject(original);
         Assert.True(_vm.InspectorViewModel.HasSelectedObject);
 
         // "..." menüsünün tetikleyeceği komutlar gerçekten çalışır.
@@ -91,8 +93,9 @@ public sealed class EditorInspectorOverflowTests : IDisposable
         Console.WriteLine("\n[Test 43]: Unity kromu Dilim G3 — inspector overflow lock...");
         var previous = mainVm.SelectedNode;
         var node = new NodeViewModel(904, "InspectorMenuNode", 0, 0, bare: true);
-        node.CreateObject("Menü Nesnesi");
+        var menuObject = node.CreateObject("Menü Nesnesi");
         mainVm.SelectedNode = node;
+        mainVm.HierarchyViewModel.SelectObject(menuObject);
         try
         {
             if (!mainVm.InspectorViewModel.HasSelectedObject)

@@ -102,6 +102,17 @@
     <Color x:Key="StatusBarBgColor">#0A0A0B</Color>
     <SolidColorBrush x:Key="StatusBarBg" Color="{DynamicResource StatusBarBgColor}"/>
 
+    <!-- ── Hiyerarşi tür noktaları (tüm temalarda aynı) ──────────────────── -->
+    <SolidColorBrush x:Key="HierarchyKind.background" Color="#4A6FA5"/>
+    <SolidColorBrush x:Key="HierarchyKind.character" Color="#C99A5B"/>
+    <SolidColorBrush x:Key="HierarchyKind.dialogue" Color="#8C8C93"/>
+    <SolidColorBrush x:Key="HierarchyKind.audio" Color="#6FA58C"/>
+    <SolidColorBrush x:Key="HierarchyKind.choice" Color="#B07CC6"/>
+    <SolidColorBrush x:Key="HierarchyKind.transition" Color="#7C8FC6"/>
+    <SolidColorBrush x:Key="HierarchyKind.camera" Color="#7C8FC6"/>
+    <SolidColorBrush x:Key="HierarchyKind.empty" Color="#4A4A52"/>
+    <SolidColorBrush x:Key="HierarchyKind.other" Color="#85858B"/>
+
     <!-- ── Node Graph ──────────────────────────────────────────────────── -->
     <Color x:Key="NodeCardBgColor">#19191D</Color>
     <Color x:Key="NodeHeaderBgColor">#202023</Color>

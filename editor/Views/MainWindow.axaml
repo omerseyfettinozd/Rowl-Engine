@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:strings="using:RowlEngine.Editor.Services.Strings"
         xmlns:vm="using:RowlEngine.Editor.ViewModels"
         xmlns:views="using:RowlEngine.Editor.Views"
         xmlns:panels="using:RowlEngine.Editor.Views.Panels"
@@ -37,6 +38,22 @@
         <!-- Üst çubuk: 56 px, AppBackground, markasız ortalanmış kapsül -->
         <Border Grid.Row="0" Background="{DynamicResource AppBackground}" Height="56" Padding="0,4">
             <Grid ColumnDefinitions="*,Auto,*">
+                <!-- Sol: görünür geri al / yinele (sade arayüz; menüde de var). -->
+                <StackPanel x:Name="UndoRedoBar" Grid.Column="0" Orientation="Horizontal" Spacing="2"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <Button Classes="capsuleIcon" Command="{Binding UndoCommand}" IsEnabled="{Binding UndoRedo.CanUndo}"
+                            ToolTip.Tip="{l:T Menu.Undo.Tip}" AutomationProperties.Name="{l:T Menu.Undo}">
+                        <Path Data="M9,14 L4,9 L9,4 M4,9 H15 A5,5 0 0 1 15,19 H12" Width="15" Height="15" Stretch="Uniform"
+                              StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" Fill="Transparent"
+                              Stroke="{Binding $parent[Button].Foreground}"/>
+                    </Button>
+                    <Button Classes="capsuleIcon" Command="{Binding RedoCommand}" IsEnabled="{Binding UndoRedo.CanRedo}"
+                            ToolTip.Tip="{l:T Menu.Redo.Tip}" AutomationProperties.Name="{l:T Menu.Redo}">
+                        <Path Data="M15,14 L20,9 L15,4 M20,9 H9 A5,5 0 0 0 9,19 H12" Width="15" Height="15" Stretch="Uniform"
+                              StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" Fill="Transparent"
+                              Stroke="{Binding $parent[Button].Foreground}"/>
+                    </Button>
+                </StackPanel>
                 <!-- Kapsül (prototip .view-switcher): görünümler | taşıma | Araçlar · Diğer -->
                 <Border x:Name="TopCapsule" Grid.Column="1"
                         Background="{DynamicResource ToolbarButtonBg}"
@@ -44,45 +61,48 @@
                         CornerRadius="14" Padding="2"
                         VerticalAlignment="Center" HorizontalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                        <!-- Görünüm düğmeleri: simge + etkin noktası -->
+                        <!-- Görünüm düğmeleri: Hikâye · Sahne · Oyna (simge + yazı + etkin noktası) -->
                         <StackPanel x:Name="CenterViewTabs" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                            <Button Classes="capsule" Classes.active="{Binding IsNodeGraphActive}" Command="{Binding ShowPanelCommand}" CommandParameter="NodeGraph"
+                            <Button Classes="capsule labeled" Classes.active="{Binding IsNodeGraphActive}" Command="{Binding ShowPanelCommand}" CommandParameter="NodeGraph"
                                     ToolTip.Tip="{l:T View.Node.Tip}">
-                                <Grid Width="32" Height="32">
+                                <StackPanel Orientation="Horizontal" Spacing="7" Height="32">
                                     <Path Data="M4,4 h6 v6 h-6 Z M14,14 h6 v6 h-6 Z M10,7 h3 a2,2 0 0 1 2,2 v5"
-                                          Width="18" Height="18" Stretch="Uniform"
+                                          Width="15" Height="15" Stretch="Uniform"
                                           StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
                                           Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Ellipse Width="3" Height="3" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{Binding SceneTabBrush}"/>
-                                </Grid>
+                                    <TextBlock Text="{l:T View.Mode.Story}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeBody}" FontWeight="Medium" Foreground="{Binding $parent[Button].Foreground}"/>
+                                    <Ellipse Width="4" Height="4" VerticalAlignment="Center" Fill="{Binding SceneTabBrush}"/>
+                                </StackPanel>
                             </Button>
-                            <Button Classes="capsule" Classes.active="{Binding IsEnginePreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="EnginePreview"
-                                    ToolTip.Tip="{l:T View.Game.Tip}">
-                                <Grid Width="32" Height="32">
-                                    <Path Data="M3,5 h18 v12 h-18 Z M8,21 h8 M10,8.5 L15,11 L10,13.5 Z"
-                                          Width="18" Height="18" Stretch="Uniform"
+                            <Button Classes="capsule labeled" Classes.active="{Binding IsPreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="Preview"
+                                    ToolTip.Tip="{l:T View.SceneEdit.Tip}">
+                                <StackPanel Orientation="Horizontal" Spacing="7" Height="32">
+                                    <Path Data="M4,4 h4 M4,4 v4 M20,4 h-4 M20,4 v4 M4,20 v-4 M4,20 h4 M11,11 L19,14 L15.5,15.5 L14,19 Z"
+                                          Width="15" Height="15" Stretch="Uniform"
                                           StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
                                           Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Ellipse Width="3" Height="3" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{Binding GameTabBrush}"/>
-                                </Grid>
+                                    <TextBlock Text="{l:T View.Mode.Scene}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeBody}" FontWeight="Medium" Foreground="{Binding $parent[Button].Foreground}"/>
+                                    <Ellipse Width="4" Height="4" VerticalAlignment="Center" Fill="{Binding PreviewTabBrush}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="capsule labeled" Classes.active="{Binding IsEnginePreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="EnginePreview"
+                                    ToolTip.Tip="{l:T View.Game.Tip}">
+                                <StackPanel Orientation="Horizontal" Spacing="7" Height="32">
+                                    <Path Data="M3,5 h18 v12 h-18 Z M8,21 h8 M10,8.5 L15,11 L10,13.5 Z"
+                                          Width="15" Height="15" Stretch="Uniform"
+                                          StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
+                                          Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{l:T View.Mode.Play}" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeBody}" FontWeight="Medium" Foreground="{Binding $parent[Button].Foreground}"/>
+                                    <Ellipse Width="4" Height="4" VerticalAlignment="Center" Fill="{Binding GameTabBrush}"/>
+                                </StackPanel>
                                 <Button.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="{l:T Menu.OpenInSeparateWindow}" Command="{Binding OpenPlayerWindowCommand}"/>
                                     </ContextMenu>
                                 </Button.ContextMenu>
-                            </Button>
-                            <Button Classes="capsule" Classes.active="{Binding IsPreviewActive}" Command="{Binding ShowPanelCommand}" CommandParameter="Preview"
-                                    ToolTip.Tip="{l:T View.SceneEdit.Tip}">
-                                <Grid Width="32" Height="32">
-                                    <Path Data="M4,4 h4 M4,4 v4 M20,4 h-4 M20,4 v4 M4,20 v-4 M4,20 h4 M11,11 L19,14 L15.5,15.5 L14,19 Z"
-                                          Width="18" Height="18" Stretch="Uniform"
-                                          StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
-                                          Fill="Transparent" Stroke="{Binding $parent[Button].Foreground}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Ellipse Width="3" Height="3" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{Binding PreviewTabBrush}"/>
-                                </Grid>
                             </Button>
                         </StackPanel>
 
@@ -293,7 +313,7 @@
                                     <ComboBox ItemsSource="{Binding Subgraphs.AvailableChapterOptions}"
                                               SelectedItem="{Binding Subgraphs.ChapterFilterOption}"
                                               FontSize="11" MinWidth="90" Background="Transparent" BorderThickness="0"
-                                              ToolTip.Tip="{l:T Graph.Chapter.Tip}"/>
+                                              ToolTip.Tip="{l:T Graph.Chapter.Tip}"><ComboBox.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock><TextBlock.Text><MultiBinding Converter="{x:Static views:CanonicalLabelConverter.Instance}"><Binding/><Binding Source="{x:Static strings:EditorStrings.Instance}" Path="Language"/></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                                 </StackPanel>
                             </Border>
 
@@ -407,11 +427,11 @@
                     <!-- Filtre çubuğu: tür / konuşmacı / renk etiketi -->
                     <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*" VerticalAlignment="Center">
                         <TextBlock Grid.Column="0" Text="{l:T Search.Filter.Kind}" Foreground="{DynamicResource MutedText}" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding Search.AvailableNodeKinds}" SelectedItem="{Binding Search.SelectedNodeKind}" FontSize="11" Margin="0,0,8,0"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Search.AvailableNodeKinds}" SelectedItem="{Binding Search.SelectedNodeKind}" FontSize="11" Margin="0,0,8,0"><ComboBox.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock><TextBlock.Text><MultiBinding Converter="{x:Static views:CanonicalLabelConverter.Instance}"><Binding/><Binding Source="{x:Static strings:EditorStrings.Instance}" Path="Language"/></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                         <TextBlock Grid.Column="2" Text="{l:T Search.Filter.Speaker}" Foreground="{DynamicResource MutedText}" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <ComboBox Grid.Column="3" ItemsSource="{Binding Search.AvailableSpeakers}" SelectedItem="{Binding Search.SelectedSpeaker}" FontSize="11" Margin="0,0,8,0"/>
+                        <ComboBox Grid.Column="3" ItemsSource="{Binding Search.AvailableSpeakers}" SelectedItem="{Binding Search.SelectedSpeaker}" FontSize="11" Margin="0,0,8,0"><ComboBox.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock><TextBlock.Text><MultiBinding Converter="{x:Static views:CanonicalLabelConverter.Instance}"><Binding/><Binding Source="{x:Static strings:EditorStrings.Instance}" Path="Language"/></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                         <TextBlock Grid.Column="4" Text="{l:T Search.Filter.Color}" Foreground="{DynamicResource MutedText}" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <ComboBox Grid.Column="5" ItemsSource="{Binding Search.AvailableColorTags}" SelectedItem="{Binding Search.SelectedColorTag}" FontSize="11"/>
+                        <ComboBox Grid.Column="5" ItemsSource="{Binding Search.AvailableColorTags}" SelectedItem="{Binding Search.SelectedColorTag}" FontSize="11"><ComboBox.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock><TextBlock.Text><MultiBinding Converter="{x:Static views:CanonicalLabelConverter.Instance}"><Binding/><Binding Source="{x:Static strings:EditorStrings.Instance}" Path="Language"/></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                     </Grid>
                     <!-- Sonuç listesi: başlık + alan rozeti + metin kesiti -->
                     <ListBox ItemsSource="{Binding Search.Results}"

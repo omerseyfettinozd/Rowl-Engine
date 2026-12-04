@@ -80,8 +80,8 @@ public static class EditorProjectLifecycleCoordinator
         if (window == null) return false;
 
         var dialog = new ConfirmDialog(
-            "Kayıt Slotunu Sil",
-            $"Slot {slotIndex + 1} içindeki kayıt kalıcı olarak silinecek.",
+            RowlEngine.Editor.Services.Strings.EditorStrings.T("Slot.Delete.Title"),
+            string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Slot.Delete.Message"), slotIndex + 1),
             "Sil",
             true);
 
@@ -102,12 +102,12 @@ public static class EditorProjectLifecycleCoordinator
             else if (OperatingSystem.IsMacOS())
                 Process.Start("open", projectRoot);
 
-            logAction?.Invoke($"Proje klasörü açıldı: {projectRoot}");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.FolderOpened"), projectRoot));
             return true;
         }
         catch (Exception ex)
         {
-            logAction?.Invoke($"Klasör açılamadı: {ex.Message}");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.FolderOpenFailed"), ex.Message));
             return false;
         }
     }
@@ -161,18 +161,18 @@ public static class EditorProjectLifecycleCoordinator
 
             if (result.Succeeded)
             {
-                logAction?.Invoke($"[FARKLI KAYDET] Proje başarıyla kopyalandı: {targetDirectory}");
+                logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.SaveAsDone"), targetDirectory));
             }
             else
             {
-                logAction?.Invoke($"Farklı kaydetme hatası: {result.Message}");
+                logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.SaveAsError"), result.Message));
             }
 
             return result;
         }
         catch (Exception ex)
         {
-            logAction?.Invoke($"Farklı kaydetme hatası: {ex.Message}");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.SaveAsError"), ex.Message));
             return new SaveAsResult(false, targetDirectory, ex.Message);
         }
     }
@@ -194,9 +194,9 @@ public static class EditorProjectLifecycleCoordinator
     {
         if (!ProjectOpenCoordinator.TryResolve(selectedDirectory, out var project))
         {
-            logAction?.Invoke("Seçilen klasörde geçerli bir Rowl Engine projesi bulunamadı.");
-            logAction?.Invoke("   Beklenen yapı: [KlasörAdı]/Assets/json/full_story_graph.json");
-            return new ProjectOpenResult(false, null, "Geçerli bir Rowl Engine projesi bulunamadı.");
+            logAction?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.NoValidProject"));
+            logAction?.Invoke(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.ExpectedLayout"));
+            return new ProjectOpenResult(false, null, RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.NoValidProject"));
         }
 
         bool loaded = ProjectOpenCoordinator.Switch(
@@ -212,13 +212,13 @@ public static class EditorProjectLifecycleCoordinator
 
         if (loaded)
         {
-            logAction?.Invoke($"[PROJE AÇILDI] {project!.RootPath}");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.Opened"), project!.RootPath));
             return new ProjectOpenResult(true, project!.RootPath, null);
         }
         else
         {
-            logAction?.Invoke($"Hikaye grafiği yüklenemedi: {project!.GraphFilePath}");
-            return new ProjectOpenResult(false, project!.RootPath, "Hikaye grafiği yüklenemedi.");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Log.GraphLoadFailed"), project!.GraphFilePath));
+            return new ProjectOpenResult(false, project!.RootPath, RowlEngine.Editor.Services.Strings.EditorStrings.T("Project.Error.GraphLoadFailed"));
         }
     }
 }

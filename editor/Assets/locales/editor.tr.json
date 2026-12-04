@@ -7,7 +7,7 @@
       "text": "ROWL"
     },
     "App.Brand.Tagline": {
-      "text": "STORY STUDIO"
+      "text": "HİKÂYE STÜDYOSU"
     },
     "App.Window.Title": {
       "text": "Rowl Engine Editor"
@@ -241,10 +241,10 @@
       "text": "Katman opaklığı"
     },
     "Component.Background.ParallaxX": {
-      "text": "Parallax X"
+      "text": "Paralaks X"
     },
     "Component.Background.ParallaxY": {
-      "text": "Parallax Y"
+      "text": "Paralaks Y"
     },
     "Component.Background.ResetRotation.Tip": {
       "text": "Dönüşü sıfırla (0°)"
@@ -361,7 +361,7 @@
       "text": "Karakter Spritesı"
     },
     "Component.Character.Layers.Accessory": {
-      "text": "Accessory"
+      "text": "Aksesuar"
     },
     "Component.Character.Layers.Body": {
       "text": "Body (boşsa üstteki sprite kullanılır)"
@@ -370,10 +370,10 @@
       "text": "Expression (seçim önizlemeye atomik uygulanır)"
     },
     "Component.Character.Layers.Face": {
-      "text": "Face"
+      "text": "Yüz"
     },
     "Component.Character.Layers.Outfit": {
-      "text": "Outfit"
+      "text": "Kıyafet"
     },
     "Component.Character.Layers.Title": {
       "text": "KATMANLAR (LAYERS — body < face < outfit < accessory)"
@@ -822,6 +822,1158 @@
     "Graph.ZoomOut": {
       "text": "Uzaklaştır"
     },
+    "Hierarchy.AddObject": {
+      "text": "+ Nesne"
+    },
+    "Hierarchy.Create.Choice": {
+      "text": "Seçim"
+    },
+    "Hierarchy.Create.Transition": {
+      "text": "Geçiş"
+    },
+    "Hierarchy.Create.Camera": {
+      "text": "Kamera"
+    },
+    "Hierarchy.Rename": {
+      "text": "Yeniden adlandır"
+    },
+    "Hierarchy.ToggleActive": {
+      "text": "Etkin / devre dışı"
+    },
+    "Hierarchy.EmptyPrompt": {
+      "text": "Bu düğüm boş. Ne ekleyelim?"
+    },
+    "Hierarchy.EmptyHint.Background": {
+      "text": "Sahnenin resmi"
+    },
+    "Hierarchy.EmptyHint.Character": {
+      "text": "Sahnede duran biri"
+    },
+    "Hierarchy.EmptyHint.Dialogue": {
+      "text": "Kim ne söylüyor"
+    },
+    "Hierarchy.NoNodeTitle": {
+      "text": "Bir düğüm seç"
+    },
+    "View.Mode.Story": {
+      "text": "Hikâye"
+    },
+    "View.Mode.Scene": {
+      "text": "Sahne"
+    },
+    "View.Mode.Play": {
+      "text": "Oyna"
+    },
+    "Graph.Root": {
+      "text": "Kök"
+    },
+    "Menu.Undo.Tip": {
+      "text": "Geri al (Ctrl+Z)"
+    },
+    "Menu.Redo.Tip": {
+      "text": "Yinele (Ctrl+Y)"
+    },
+    "Object.Default.Background": {
+      "text": "Arka Plan"
+    },
+    "Object.Default.Character": {
+      "text": "Karakter"
+    },
+    "Object.Default.Dialogue": {
+      "text": "Diyalog Kutusu"
+    },
+    "Object.Default.Audio": {
+      "text": "Ses"
+    },
+    "Object.Default.Choice": {
+      "text": "Seçim"
+    },
+    "Object.Default.Transition": {
+      "text": "Geçiş"
+    },
+    "Object.Default.Camera": {
+      "text": "Kamera"
+    },
+    "Object.Default.Empty": {
+      "text": "Yeni Nesne"
+    },
+    "Object.Summary.Empty": {
+      "text": "Boş nesne"
+    },
+    "Object.Summary.Components": {
+      "text": "{0} bileşen"
+    },
+    "Chapter.Default": {
+      "text": "Ana Bölüm"
+    },
+    "Graph.AllChapters": {
+      "text": "Tümü"
+    },
+    "Dialog.ImportAssets.Title": {
+      "text": "Projeye varlık dosyaları aktar"
+    },
+    "Dialog.PickAudio.Title": {
+      "text": "{0} ses parçası seç (Assets/audio içine kopyalanır)"
+    },
+    "Dialog.PickImage.Title": {
+      "text": "Resim seç (Assets/images içine kopyalanır)"
+    },
+    "Dialog.PackageOutput.Title": {
+      "text": "Paket (.rowlpkg) çıktı klasörünü seç"
+    },
+    "Dialog.ProjectFolder.Title": {
+      "text": "Proje klasörünü seç"
+    },
+    "Common.Browse": {
+      "text": "Gözat"
+    },
+    "Validation.Badge.Warning": {
+      "text": "Uyarı: {0}"
+    },
+    "Validation.Badge.Error": {
+      "text": "Hata: {0}"
+    },
+    "Toast.Kind.Success": {
+      "text": "Başarılı"
+    },
+    "Toast.Kind.Warning": {
+      "text": "Uyarı"
+    },
+    "Provenance.Converter": {
+      "text": "Dönüştürücü: {0} {1}"
+    },
+    "Provenance.OutputHash": {
+      "text": "Çıktı SHA-256: {0}"
+    },
+    "Build.Log.PackageDone": {
+      "text": "Paket [VFS PAKET] .rowlpkg başarıyla oluşturuldu:\n  Konum: {0}"
+    },
+    "Build.Log.PackageFailed": {
+      "text": "Paket oluşturma başarısız: {0}"
+    },
+    "Layout.Assist.CharacterCentered": {
+      "text": "Karakter ortaya hizalandı (X: {0:0}, Y: {1:0})"
+    },
+    "Layout.Assist.BackgroundCentered": {
+      "text": "Arka plan merkeze hizalandı (X: {0:0}, Y: {1:0})"
+    },
+    "Notify.EngineWarning.Title": {
+      "text": "Motor Uyarısı"
+    },
+    "Notify.EngineDiag.Log": {
+      "text": "[Motor Tanı] {0} — {1}: {2} ({3})"
+    },
+    "Notify.BuildWarning.Title": {
+      "text": "Build Uyarısı"
+    },
+    "Notify.BuildError.Title": {
+      "text": "Build Hatası"
+    },
+    "Notify.AudioLost.Message": {
+      "text": "Ses cihazı kayboldu — sessiz moda geçildi, çalma niyeti korunuyor."
+    },
+    "Notify.AudioDevice.Title": {
+      "text": "Ses Cihazı"
+    },
+    "Notify.AudioLost.Log": {
+      "text": "[Ses] Cihaz kaybı algılandı; motor sessiz fallback + niyet korumasında."
+    },
+    "Notify.AudioBack.Message": {
+      "text": "Ses cihazı geri geldi — çıkış yeniden açıldı."
+    },
+    "Notify.AudioBack.Log": {
+      "text": "[Ses] Cihaz geri geldi; çıkış akışları yeniden kuruldu."
+    },
+    "Slot.Delete.Title": {
+      "text": "Kayıt Slotunu Sil"
+    },
+    "Slot.Delete.Message": {
+      "text": "Slot {0} içindeki kayıt kalıcı olarak silinecek."
+    },
+    "Project.Log.FolderOpened": {
+      "text": "Proje klasörü açıldı: {0}"
+    },
+    "Project.Log.FolderOpenFailed": {
+      "text": "Klasör açılamadı: {0}"
+    },
+    "Project.Log.SaveAsDone": {
+      "text": "[FARKLI KAYDET] Proje başarıyla kopyalandı: {0}"
+    },
+    "Project.Log.SaveAsError": {
+      "text": "Farklı kaydetme hatası: {0}"
+    },
+    "Project.Log.NoValidProject": {
+      "text": "Seçilen klasörde geçerli bir Rowl Engine projesi bulunamadı."
+    },
+    "Project.Log.ExpectedLayout": {
+      "text": "   Beklenen yapı: [KlasörAdı]/Assets/json/full_story_graph.json"
+    },
+    "Project.Error.NoValidProject": {
+      "text": "Geçerli bir Rowl Engine projesi bulunamadı."
+    },
+    "Project.Log.Opened": {
+      "text": "[PROJE AÇILDI] {0}"
+    },
+    "Project.Log.GraphLoadFailed": {
+      "text": "Hikaye grafiği yüklenemedi: {0}"
+    },
+    "Project.Error.GraphLoadFailed": {
+      "text": "Hikaye grafiği yüklenemedi."
+    },
+    "AssetRule.OutsideAssets": {
+      "text": "Varlık '{0}' proje Assets dizini dışını gösteriyor; Assets-göreli yol kullanın."
+    },
+    "AssetRule.PendingConversion": {
+      "text": "Varlık '{0}' {1} dönüştürülmeyi bekliyor (çıktı diskte yok; import sırasında dönüştürülür)."
+    },
+    "AssetRule.Unsupported": {
+      "text": "Varlık '{0}' desteklenmeyen '{1}' biçiminde. Kabul: PNG/JPEG/BMP/TGA, WAV/OGG, TTF/OTF."
+    },
+    "AssetRule.CaseMismatch": {
+      "text": "Varlık '{0}' birebir eşleşmiyor ('{1}' farklı harf büyüklüğünde bulundu). Yollar büyük/küçük harfe duyarlıdır."
+    },
+    "AssetRule.NotFound": {
+      "text": "Varlık '{0}' bulunamadı."
+    },
+    "Schema.NodeTitle": {
+      "text": "Başlık"
+    },
+    "Schema.NodeTitle.Hint": {
+      "text": "Düğüm başlığı (boş bırakılmamalı)"
+    },
+    "Schema.NodeChapter": {
+      "text": "Bölüm"
+    },
+    "Schema.NodeChapter.Hint": {
+      "text": "Kayıt/yükleme sınırı (boş = tanımsız)"
+    },
+    "Schema.Speaker": {
+      "text": "Konuşmacı"
+    },
+    "Schema.ContentId.Hint": {
+      "text": "UUID biçimi (8-4-4-4-12); düğümler arasında tekil olmalı"
+    },
+    "Schema.SpeakerFontSize": {
+      "text": "Konuşmacı Yazı Boyutu"
+    },
+    "Schema.SpeakerColor": {
+      "text": "Konuşmacı Rengi"
+    },
+    "Schema.BoxOpacity": {
+      "text": "Kutu Opaklığı"
+    },
+    "Schema.TextSpeed": {
+      "text": "Daktilo Hızı (ms/karakter)"
+    },
+    "Schema.BlipVolume": {
+      "text": "Blip Ses Düzeyi"
+    },
+    "Schema.BlipSound.Hint": {
+      "text": "Boşsa prosedürel synth blip"
+    },
+    "Schema.BackgroundTexture": {
+      "text": "Arka Plan Görseli"
+    },
+    "Schema.Opacity": {
+      "text": "Opaklık"
+    },
+    "Schema.Scale": {
+      "text": "Ölçek"
+    },
+    "Schema.CharacterSprite": {
+      "text": "Karakter Görseli"
+    },
+    "Schema.Optional.Hint": {
+      "text": "Boş bırakılabilir"
+    },
+    "Schema.BgmTrack": {
+      "text": "BGM Parçası"
+    },
+    "Schema.SfxTrack": {
+      "text": "SFX Parçası"
+    },
+    "Schema.ChoiceText": {
+      "text": "Seçenek Metni"
+    },
+    "Schema.ChoiceTarget": {
+      "text": "Seçenek Hedefi"
+    },
+    "Schema.ChoiceTarget.Hint": {
+      "text": "Hedef düğüm kimliği (0 = bağlı değil)"
+    },
+    "Schema.ScriptPath.Hint": {
+      "text": "Boşsa yalnızca satır-içi kod çalışır"
+    },
+    "Validation.EmptyTitle": {
+      "text": "Düğüm #{0} başlığı boş; tuvalde ve aramada bulunması zorlaşır."
+    },
+    "Validation.Disconnected": {
+      "text": "Düğüm #{0} bağlantısız; hikâye akışına kabloyla bağlayın."
+    },
+    "Validation.EmptyDialogue": {
+      "text": "Düğüm #{0} diyalog metni boş."
+    },
+    "Validation.EmptySpeaker": {
+      "text": "Düğüm #{0} konuşmacısı boş."
+    },
+    "Validation.BadContentId": {
+      "text": "Düğüm #{0} content_id '{1}' geçersiz; UUID biçimi (8-4-4-4-12) bekleniyor."
+    },
+    "Validation.EmptyChoiceText": {
+      "text": "Düğüm #{0} seçeneğinin düğme metni boş."
+    },
+    "Validation.ChoiceUnrouted": {
+      "text": "Düğüm #{0} seçeneği '{1}' hedef düğüme bağlı değil (hedef 0)."
+    },
+    "Validation.ChoiceDeletedTarget": {
+      "text": "Düğüm #{0} seçeneği '{1}' silinmiş bir düğüme bağlı (hedef {2})."
+    },
+    "Validation.ComponentIssue": {
+      "text": "Düğüm #{0}: {1} ({2})."
+    },
+    "Validation.DuplicateContentId": {
+      "text": "Düğüm #{0} mükerrer content_id '{1}' taşıyor (ilk kullanım düğüm #{2}); her diyalog tekil kimlik ister."
+    },
+    "Loc.Log.SourceSynced": {
+      "text": "[Localization] '{0}' kaynak kataloğu graph'la eşitlendi ({1} satır)."
+    },
+    "Loc.Log.SourceChanged": {
+      "text": "[Localization] '{0}' çevirisinde {1} satırın kaynağı değişti (Çeviri Masası'nda 'Değişmiş')."
+    },
+    "Loc.Log.SyncFailed": {
+      "text": "[Localization] Kaynak katalog eşitlenemedi: {0}"
+    },
+    "Convert.SourceMissing": {
+      "text": "Kaynak bulunamadı: '{0}'."
+    },
+    "Convert.SourceHashFailed": {
+      "text": "Kaynak hash'i okunamadı ({0})."
+    },
+    "Convert.SkippedUpToDate": {
+      "text": "Atlandı (güncel): '{0}'."
+    },
+    "Convert.Log.Converted": {
+      "text": "Dönüştürüldü: {0} -> {1}"
+    },
+    "Convert.Converted": {
+      "text": "Dönüştürüldü: '{0}'."
+    },
+    "Convert.UnknownTool": {
+      "text": "Bilinmeyen dönüştürücü: '{0}'."
+    },
+    "Convert.AudioDecodeNoOutput": {
+      "text": "Ses decode çıktısı üretilmedi ('{0}')."
+    },
+    "Convert.PcmHashFailed": {
+      "text": "PCM hash'i okunamadı ({0})."
+    },
+    "Convert.MoveFailed": {
+      "text": "Çıktı yerine taşınamadı ({0}): '{1}'."
+    },
+    "Convert.Timeout": {
+      "text": "Dönüştürücü zaman aşımı ({0:F0}s): '{1}'."
+    },
+    "Convert.Cancelled": {
+      "text": "Dönüştürme iptal edildi."
+    },
+    "Convert.ToolMissing": {
+      "text": "{0} bulunamadı ('{1}'). ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH ile araç yolunu verin."
+    },
+    "Convert.StartFailed": {
+      "text": "Dönüştürücü başlatılamadı ('{0}'): {1}: {2}. "
+    },
+    "Convert.StartFailed.Hint": {
+      "text": "ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH ile araç yolunu verin."
+    },
+    "Convert.ExitCode": {
+      "text": "Dönüştürücü çıkış kodu {0}: '{1}'. stderr: {2}"
+    },
+    "Convert.ToolStepDone": {
+      "text": "Araç adımı tamam."
+    },
+    "Convert.NoOutput": {
+      "text": "Dönüştürücü çıktı üretmedi: '{0}'."
+    },
+    "Convert.NoSidecar": {
+      "text": "Dönüştürücü sidecar yazmadı: '{0}'."
+    },
+    "Convert.OutputHashFailed": {
+      "text": "Çıktı hash'i okunamadı ({0}); çıktı güvensiz sayıldı."
+    },
+    "Convert.SidecarSourceMismatch": {
+      "text": "Sidecar kaynak hash'i uyuşmuyor: '{0}'."
+    },
+    "Convert.SidecarOutputMismatch": {
+      "text": "Sidecar çıktı hash'i uyuşmuyor: '{0}'."
+    },
+    "Convert.SidecarToolMismatch": {
+      "text": "Sidecar araç adı uyuşmuyor ('{0}' != '{1}')."
+    },
+    "Convert.Empty": {
+      "text": "(boş)"
+    },
+    "Convert.ScanFailed": {
+      "text": "SourceAssets taranamadı ({0}); dönüştürme atlandı."
+    },
+    "Prefetch.Log.NoDir": {
+      "text": "[Play] Chapter feed atlandı: dizin yok ({0})."
+    },
+    "Prefetch.Log.NoIndex": {
+      "text": "[Play] Chapter feed atlandı: {0} yok."
+    },
+    "Prefetch.Log.IndexUnreadable": {
+      "text": "[Play] Chapter feed: index okunamadı, dosyalarla devam ediliyor."
+    },
+    "Prefetch.Log.IndexCorrupt": {
+      "text": "[Play] Chapter feed: index bozuk, atlandı; dosyalarla devam ediliyor."
+    },
+    "Prefetch.Log.IndexForwardFailed": {
+      "text": "[Play] Chapter feed: index forward başarısız."
+    },
+    "Prefetch.Log.CorruptChapter": {
+      "text": "[Play] Chapter feed: bozuk bölüm atlandı ({0})."
+    },
+    "Prefetch.Log.ChapterRejected": {
+      "text": "[Play] Chapter feed: bölüm dosyası reddedildi ({0})."
+    },
+    "Prefetch.Log.ForwardFailed": {
+      "text": "[Play] Chapter feed: forward başarısız ({0})."
+    },
+    "Build.Report.PackageDone": {
+      "text": "Paket [VFS PAKET] .rowlpkg başarıyla oluşturuldu: {0}"
+    },
+    "Project.Error.EmptyName": {
+      "text": "Proje adı boş olamaz."
+    },
+    "Project.Error.BadName": {
+      "text": "Proje adı geçersiz karakterler içeriyor."
+    },
+    "Project.Error.CreateDir": {
+      "text": "Hedef dizin oluşturulamadı: {0}"
+    },
+    "Project.Error.Exists": {
+      "text": "Bu isimde bir proje klasörü zaten mevcut."
+    },
+    "Project.Error.Create": {
+      "text": "Proje oluşturma hatası: {0}"
+    },
+    "Project.Log.LeftoverRemoved": {
+      "text": "[TEMİZLİK] Yarım kalmış geçici girdi silindi: {0}"
+    },
+    "SaveAs.Error.NoTarget": {
+      "text": "Hedef klasör belirtilmedi."
+    },
+    "SaveAs.Error.NotEmpty": {
+      "text": "Hedef klasör zaten var ve boş değil; üzerine yazılmadı: "
+    },
+    "SaveAs.Error.IsFile": {
+      "text": "Hedef yol bir dosya; klasör oluşturulamadı: "
+    },
+    "SaveAs.Done": {
+      "text": "Proje başarıyla kopyalandı."
+    },
+    "Search.Field.Title": {
+      "text": "Başlık"
+    },
+    "Search.Field.Speaker": {
+      "text": "Konuşmacı"
+    },
+    "Search.Field.ChoiceOption": {
+      "text": "Seçenek"
+    },
+    "Search.Field.ContentId": {
+      "text": "İçerik Kimliği"
+    },
+    "Search.Field.Variable": {
+      "text": "Değişken"
+    },
+    "Search.Field.Condition": {
+      "text": "Koşul"
+    },
+    "Search.Field.NodeKind": {
+      "text": "Tür"
+    },
+    "Graph.Log.WireDragCancelled": {
+      "text": "Geri Al: Kablo çekme iptal edildi (değişiklik yok)."
+    },
+    "Graph.Log.DragCancelled": {
+      "text": "Geri Al: Sürükleme iptal edildi, düğümler başlangıç konumuna döndü."
+    },
+    "Assets.Toast.EmptyName": {
+      "text": "Varlık adı boş olamaz."
+    },
+    "Assets.Toast.InvalidName": {
+      "text": "Geçersiz ad: '{0}'"
+    },
+    "Assets.Error.RenameFailed": {
+      "text": "Varlık yeniden adlandırılamadı: {0}"
+    },
+    "Assets.MissingGroup": {
+      "text": "Kayıp Dosyalar"
+    },
+    "Assets.MissingAsset.Title": {
+      "text": "Kayıp Varlık"
+    },
+    "Assets.Status.Results": {
+      "text": "{0} sonuç"
+    },
+    "Assets.Status.Items": {
+      "text": "{0} öğe"
+    },
+    "Assets.Status.HiddenSystem": {
+      "text": " · {0} sistem dosyası gizli"
+    },
+    "Assets.Grid.Showing": {
+      "text": "{0}/{1} gösteriliyor"
+    },
+    "Assets.Error.OperationFailed": {
+      "text": "Varlık işlemi başarısız ({0}): {1}"
+    },
+    "Assets.Browser.Title": {
+      "text": "Varlık Tarayıcı"
+    },
+    "Assets.Op.WatcherStart": {
+      "text": "izleyici başlatma ({0})"
+    },
+    "Assets.Op.WatcherError": {
+      "text": "izleyici hatası"
+    },
+    "Assets.Toast.InvalidFolderName": {
+      "text": "Geçersiz klasör adı: '{0}'"
+    },
+    "Assets.Toast.Created": {
+      "text": "'{0}' oluşturuldu."
+    },
+    "Assets.Op.CreateFolder": {
+      "text": "klasör oluşturma"
+    },
+    "Assets.NewFolder.Empty": {
+      "text": "Klasör adı boş olamaz."
+    },
+    "Assets.NewFolder.Label": {
+      "text": "Klasör Adı"
+    },
+    "Assets.NewFolder.Default": {
+      "text": "Yeni Klasör"
+    },
+    "Assets.Delete.FileTitle": {
+      "text": "Dosyayı Sil"
+    },
+    "Assets.Delete.FolderTitle": {
+      "text": "Klasörü Sil"
+    },
+    "Assets.Delete.FolderConfirm": {
+      "text": "'{0}' klasörünü ve içindeki {1} öğeyi silmek istediğinize emin misiniz?"
+    },
+    "Assets.Delete.FileConfirm": {
+      "text": "'{0}' dosyasını silmek istediğinize emin misiniz?"
+    },
+    "Assets.Op.Delete": {
+      "text": "varlık silme"
+    },
+    "LocDesk.Status": {
+      "text": "{0} satır: {1} çevrilmiş, {2} eksik, {3} değişmiş"
+    },
+    "LocDesk.Import.Rejected": {
+      "text": "İçe aktarma reddedildi: {0}"
+    },
+    "LocDesk.Import.Updated": {
+      "text": "{0} satır güncellendi"
+    },
+    "LocDesk.Import.SkippedUnknown": {
+      "text": ", {0} bilinmeyen anahtar atlandı"
+    },
+    "LocDesk.Pseudo.Failed": {
+      "text": " — pseudo üretilemedi: {0}"
+    },
+    "LocDesk.Pseudo.Written": {
+      "text": " — pseudo katalog yazıldı ({0})"
+    },
+    "LocDesk.Pseudo.WriteFailed": {
+      "text": " — pseudo yazılamadı: {0}"
+    },
+    "Recovery.Log.Ignored": {
+      "text": "Kurtarma teklifi bu oturum için yoksayıldı (kurtarma dosyaları korunuyor)."
+    },
+    "Build.Tooltip": {
+      "text": "Bu host için bağımsız oyun çıktısı üret (Ctrl+B)"
+    },
+    "Status.ProjectLoaded": {
+      "text": "Proje yüklendi: {0}"
+    },
+    "Audio.Log.PreviewStarted": {
+      "text": "Ses önizlemesi başlatıldı: '{0}' (Kanal: {1}, Filtre: {2})"
+    },
+    "Audio.Log.PreviewStopped": {
+      "text": "Ses önizlemesi durduruldu."
+    },
+    "Audio.Log.BlipPreview": {
+      "text": "Karakter ses blip önizlemesi: '{0}' (Pitch: {1:F2}x, Vol: {2:P0}, Kanal: {3})"
+    },
+    "Recovery.Log.UncleanExit": {
+      "text": "Önceki oturum kaydedilmeden kapandı; son tamamlanan kayıt sağlam."
+    },
+    "Recovery.Log.Ready": {
+      "text": "Proje dosyası bozuk/eksik ({0}); kurtarma hazır ({1}, {2} düğüm). Kurtarma kartından geri yükleyin."
+    },
+    "Recovery.Log.Applied": {
+      "text": "Kurtarma uygulandı ({0}, {1} düğüm)."
+    },
+    "Recovery.Log.Failed": {
+      "text": "Kurtarma uygulanamadı."
+    },
+    "Engine.Log.MountFailed": {
+      "text": "[HATA] Proje motora bağlanamadı: {0}"
+    },
+    "Engine.Notify.MountFailed": {
+      "text": "Proje motora bağlanamadı; Oyun panelinde resimler görünmeyebilir ({0})."
+    },
+    "Group.Log.SelectFirst": {
+      "text": "Grup için önce düğüm seçin."
+    },
+    "Group.Log.Created": {
+      "text": "Grup oluşturuldu: '{0}' ({1} düğüm)."
+    },
+    "Chapter.Log.SplitFailed": {
+      "text": "Bölümlere ayırma başarısız: {0}"
+    },
+    "Chapter.Log.Merged": {
+      "text": "Bölümler birleştirildi ve tuval yenilendi."
+    },
+    "Chapter.Log.MergeFailed": {
+      "text": "Bölüm birleştirme başarısız: {0}"
+    },
+    "Play.Status.StartFailed": {
+      "text": "Oyun başlatılamadı — ayrıntı Günlük'te"
+    },
+    "Play.Log.StartFailed": {
+      "text": "[HATA] Oyun başlatılamadı: {0}"
+    },
+    "Play.Notify.Title": {
+      "text": "Oynat"
+    },
+    "Play.Notify.StartFailed": {
+      "text": "Oyun başlatılamadı: {0}"
+    },
+    "Assist.Log.GroundBaseline": {
+      "text": "OBS Assist: Karakterler zemin hizasına oturtuldu (Ground Baseline)"
+    },
+    "Assist.Log.CharacterSize": {
+      "text": "OBS Assist: Karakter boyutu standart orana sıfırlandı (600x900)"
+    },
+    "Assist.Log.DialogueBanner": {
+      "text": "OBS Assist: Diyalog kutusu alt banner olarak ayarlandı (1720x220)"
+    },
+    "Assist.Log.DialogueCentered": {
+      "text": "OBS Assist: Diyalog kutusu merkeze hizalandı"
+    },
+    "Assist.Log.RotationReset": {
+      "text": "OBS Assist: Sahne rotasyonları sıfırlandı (Rotation Reset)"
+    },
+    "Save.Log.SnapshotFailed": {
+      "text": "Kayıt anlık görüntüsü alınamadı: {0}"
+    },
+    "Save.Log.Saved": {
+      "text": "[PROJE KAYDEDİLDİ] {0} düğüm ve tüm bileşenler başarıyla kaydedildi ({1:HH:mm:ss})"
+    },
+    "Save.Log.BackgroundFailed": {
+      "text": "Arka plan kayıt başarısız: {0}"
+    },
+    "Save.Log.BackgroundWriteFailed": {
+      "text": "Arka plan kayıt yazılamadı."
+    },
+    "Dialog.OpenProject.Title": {
+      "text": "Proje Klasörünü Seçin (Assets/ içeren klasör)"
+    },
+    "Project.Log.OpenCancelled": {
+      "text": "Proje açma iptal edildi."
+    },
+    "Project.Notify.OpenTitle": {
+      "text": "Proje Aç"
+    },
+    "Project.Notify.MountFailed": {
+      "text": "Proje motor mount edilemedi ({0})."
+    },
+    "Project.Log.Loaded": {
+      "text": "   {0} düğüm, {1} bağlantı yüklendi."
+    },
+    "Project.Log.OpenError": {
+      "text": "Proje açma hatası: {0}"
+    },
+    "Dialog.SaveAs.Title": {
+      "text": "Projeyi Farklı Kaydet (Hedef Klasör Seçin)"
+    },
+    "Project.Log.SaveAsCancelled": {
+      "text": "Farklı kaydetme iptal edildi."
+    },
+    "Dialog.BuildOutput.Title": {
+      "text": "Build Al: Dağıtım / Çıktı Klasörünü Seçin"
+    },
+    "Build.Log.Cancelled": {
+      "text": "Build işlemi iptal edildi."
+    },
+    "Build.Log.Error": {
+      "text": "Build işlemi sırasında hata oluştu: {0}"
+    },
+    "Lint.SnapshotFailed": {
+      "text": "Lint anlık görüntüsü oluşturulamadı: {0}"
+    },
+    "Lint.Log.Started": {
+      "text": "Ara: [GRAPH LINT] Arka plan taraması başladı..."
+    },
+    "Lint.Interrupted": {
+      "text": "Lint kesintiye uğradı: {0}"
+    },
+    "Package.Log.Cancelled": {
+      "text": "Paket oluşturma iptal edildi."
+    },
+    "Package.Progress.Starting": {
+      "text": "Paketleme başlatılıyor..."
+    },
+    "Package.Notify.Title": {
+      "text": "Paketleme"
+    },
+    "Package.Notify.Done": {
+      "text": "Asset paketi başarıyla oluşturuldu."
+    },
+    "Node.ComponentSummary": {
+      "text": "{0} BİLEŞEN"
+    },
+    "Slot.State.Empty": {
+      "text": "Boş"
+    },
+    "Slot.State.Occupied": {
+      "text": "Dolu"
+    },
+    "Slot.Log.Loaded": {
+      "text": "Oyun slotu {0} yüklendi."
+    },
+    "Slot.Log.SceneKept": {
+      "text": "; çalışan sahne korundu."
+    },
+    "Slot.Log.LoadFailed": {
+      "text": "Oyun slotu {0} yüklenemedi"
+    },
+    "Search.NoResults": {
+      "text": "Sonuç bulunamadı"
+    },
+    "Search.ResultCount": {
+      "text": "{0} sonuç · {1:F1} ms"
+    },
+    "Confirm.Message": {
+      "text": "Bu işlemi onaylıyor musunuz?"
+    },
+    "Confirm.Title": {
+      "text": "Onay"
+    },
+    "Project.Error.BadTargetFolder": {
+      "text": "Geçersiz hedef klasör."
+    },
+    "Project.Rename.Label": {
+      "text": "Yeni Proje Adı"
+    },
+    "Project.Rename.Title": {
+      "text": "Projeyi Yeniden Adlandır"
+    },
+    "Snap.RightEdge": {
+      "text": "Sağ Kenar (1920) "
+    },
+    "Snap.MarginLeft": {
+      "text": "Kenar Payı (60) "
+    },
+    "Snap.MarginRight": {
+      "text": "Kenar Payı (1860) "
+    },
+    "Snap.TopEdge": {
+      "text": "Üst Kenar (0) "
+    },
+    "Snap.GroundLine": {
+      "text": "Zemin Çizgisi "
+    },
+    "LocDesk.Import.Title": {
+      "text": "CSV Çeviri İçe Aktar"
+    },
+    "LocDesk.Export.Title": {
+      "text": "Çeviri Dışa Aktar"
+    },
+    "SplitScreen.Active": {
+      "text": "Bölünmüş: {0}"
+    },
+    "SplitScreen.Off": {
+      "text": "Bölünmüş Ekran"
+    },
+    "Chapter.Log.Split": {
+      "text": "Bölümlere ayrıldı: {0}."
+    },
+    "Assets.Missing.Message": {
+      "text": "{0} varlık diskte bulunamadı: {1}"
+    },
+    "Canon.All": {
+      "text": "Tümü"
+    },
+    "Canon.Image": {
+      "text": "Görsel"
+    },
+    "Canon.Audio": {
+      "text": "Ses"
+    },
+    "Canon.Script": {
+      "text": "Betik"
+    },
+    "Canon.Package": {
+      "text": "Paket"
+    },
+    "Canon.Folder": {
+      "text": "Klasör"
+    },
+    "Canon.File": {
+      "text": "Dosya"
+    },
+    "Canon.Choice": {
+      "text": "Seçim"
+    },
+    "Canon.Camera": {
+      "text": "Kamera"
+    },
+    "Canon.Transition": {
+      "text": "Geçiş"
+    },
+    "Canon.Condition": {
+      "text": "Koşul"
+    },
+    "Canon.Variable": {
+      "text": "Değişken"
+    },
+    "Canon.Dialogue": {
+      "text": "Diyalog"
+    },
+    "Canon.Character": {
+      "text": "Karakter"
+    },
+    "Canon.Jump": {
+      "text": "Atlama"
+    },
+    "Canon.Theme.BoneDark": {
+      "text": "Kemik Beyazı (Karanlık)"
+    },
+    "Canon.Theme.OledBlack": {
+      "text": "Saf Siyah (OLED)"
+    },
+    "Import.Log.Rejected": {
+      "text": "İçe aktarma reddedildi: {0}"
+    },
+    "Import.Log.ConversionFailed": {
+      "text": "İçe aktarma dönüştürmesi başarısız: {0}"
+    },
+    "Import.Log.Imported": {
+      "text": "Varlık içe aktarıldı: {0} -> Assets/{1}"
+    },
+    "Import.Log.SkippedIdentical": {
+      "text": "İçe aktarma atlandı (aynı dosya): {0} -> Assets/{1}"
+    },
+    "Import.Log.SkippedKept": {
+      "text": "İçe aktarma atlandı (mevcut korundu): {0} -> Assets/{1}"
+    },
+    "Import.Log.AutoImageConverted": {
+      "text": "Resim otomatik aktarıldı (dönüştürüldü) '{0}' -> Assets/{1}/"
+    },
+    "Import.Log.AutoImage": {
+      "text": "Resim otomatik aktarıldı '{0}' -> Assets/images/"
+    },
+    "Import.Log.SkippedIdenticalImage": {
+      "text": "İçe aktarma atlandı (aynı dosya): {0} -> Assets/images/{1}"
+    },
+    "Import.Log.ImportedImage": {
+      "text": "Varlık içe aktarıldı: {0} -> Assets/images/{1}"
+    },
+    "Import.Log.AutoAudioConverted": {
+      "text": "Ses otomatik aktarıldı (dönüştürüldü) '{0}' -> Assets/{1}/"
+    },
+    "Import.Log.AutoAudio": {
+      "text": "Ses otomatik aktarıldı '{0}' -> Assets/audio/"
+    },
+    "Import.Log.SkippedIdenticalAudio": {
+      "text": "İçe aktarma atlandı (aynı dosya): {0} -> Assets/audio/{1}"
+    },
+    "Import.Log.ImportedAudio": {
+      "text": "Varlık içe aktarıldı: {0} -> Assets/audio/{1}"
+    },
+    "Picker.Log.Bgm": {
+      "text": "Ses bileşeni için BGM parçası seçildi: '{0}'"
+    },
+    "Picker.Log.Sfx": {
+      "text": "Ses bileşeni için SFX parçası seçildi: '{0}'"
+    },
+    "Picker.Log.AudioFailed": {
+      "text": "Ses dosyası seçilemedi: {0}"
+    },
+    "Component.Log.Added": {
+      "text": "{0} bileşeni '{1}' nesnesine eklendi (Düğüm #{2})"
+    },
+    "Component.Log.Unknown": {
+      "text": "Bilinmeyen bileşen türü: {0}"
+    },
+    "Component.Log.Removed": {
+      "text": "{0} bileşeni Düğüm #{1} içinden kaldırıldı"
+    },
+    "Sync.Log.Fallback": {
+      "text": "Bileşen tabanlı sahne eşitlemesi başarısız, eski yönteme düşülüyor: {0}"
+    },
+    "Picker.Log.Sprite": {
+      "text": "Karakter bileşeni için görsel seçildi: '{0}' (Assets/images içine kopyalandı)"
+    },
+    "Picker.Log.Texture": {
+      "text": "Arka plan bileşeni için görsel seçildi: '{0}' (Assets/images içine kopyalandı)"
+    },
+    "Picker.Log.ImageFailed": {
+      "text": "Resim dosyası seçilemedi: {0}"
+    },
+    "Prefetch.Log.IndexRejected": {
+      "text": "[Play] Chapter feed: index reddedildi ({0})."
+    },
+    "Build.Log.Check": {
+      "text": "[BUILD KONTROL] {0}"
+    },
+    "Build.Step1": {
+      "text": "[BUILD 1/4] Varlıklar paketleniyor..."
+    },
+    "Build.Step2": {
+      "text": "[BUILD 2/4] Yerel çalışma zamanı kopyalanıyor..."
+    },
+    "Build.Step3": {
+      "text": "[BUILD 3/4] Başlatıcılar oluşturuluyor..."
+    },
+    "Build.Step4": {
+      "text": "[BUILD 4/4] Sürüm bildirimi doğrulanıyor..."
+    },
+    "Build.Complete": {
+      "text": "Build tamamlandı: {0}"
+    },
+    "Graph.Log.LegacyCopyNotRemoved": {
+      "text": "Eski grafik kopyası silinemedi: {0}"
+    },
+    "Graph.Log.SaveFailed": {
+      "text": "Hikâye grafiği kaydedilemedi: {0}"
+    },
+    "Graph.Log.ActiveSaveFailed": {
+      "text": "active_story.json kaydedilemedi: {0}"
+    },
+    "Graph.Log.ReadFailed": {
+      "text": "Hikâye grafiği okunamadı: {0}"
+    },
+    "Graph.Log.LoadFailed": {
+      "text": "Hikâye grafiği yüklenemedi: {0}"
+    },
+    "Graph.Log.StructureRolledBack": {
+      "text": "Yapı durumu uygulanamadı, yükleme geri alındı: {0}"
+    },
+    "Graph.Log.Loaded": {
+      "text": "Hikâye grafiği yüklendi: {0} ({1} düğüm, {2} bağlantı, biçim v{3})"
+    },
+    "Assets.Toast.Exists": {
+      "text": "'{0}' zaten mevcut."
+    },
+    "Assets.Toast.Deleted": {
+      "text": "'{0}' silindi."
+    },
+    "Import.Log.Cancelled": {
+      "text": "İçe aktarma iptal edildi."
+    },
+    "Import.Log.Failed": {
+      "text": "İçe aktarma başarısız: "
+    },
+    "Hierarchy.Log.Created": {
+      "text": "{0} oluşturuldu (Düğüm #{1})"
+    },
+    "Hierarchy.Log.Deleted": {
+      "text": "'{0}' nesnesi silindi (Düğüm #{1})"
+    },
+    "Hierarchy.Log.Duplicated": {
+      "text": "'{0}' nesnesi çoğaltıldı (Düğüm #{1})"
+    },
+    "Hierarchy.Log.BatchDeleted": {
+      "text": "{0} nesne silindi (Düğüm #{1})"
+    },
+    "Hierarchy.Log.BatchDuplicated": {
+      "text": "{0} nesne çoğaltıldı (Düğüm #{1})"
+    },
+    "Hierarchy.Log.BatchToggled": {
+      "text": "{0} nesnenin etkinliği değiştirildi"
+    },
+    "LocDesk.Saved": {
+      "text": " — kaydedildi"
+    },
+    "Library.Log.NodeAdded": {
+      "text": "Kütüphane şablonundan düğüm #{0} eklendi: '{1}'"
+    },
+    "Import.Log.AssetFailed": {
+      "text": "Varlık içe aktarılamadı: {0}"
+    },
+    "Undo.Toast": {
+      "text": "Geri Al: {0}"
+    },
+    "Redo.Toast": {
+      "text": "Yinele: {0}"
+    },
+    "Graph.Log.WireStarted": {
+      "text": "Düğüm #{0} çıkışından kablo çekiliyor..."
+    },
+    "Graph.Log.WireUnplugged": {
+      "text": "Düğüm #{0} kablosu söküldü, yeniden yönlendiriliyor..."
+    },
+    "Graph.Log.CreatedOnDrop": {
+      "text": "Boşluğa bırakınca Düğüm #{0} oluşturuldu ve #{1} ile bağlandı"
+    },
+    "Graph.Log.DisconnectedIn": {
+      "text": "Düğüm #{1} için {0} gelen kablo kesildi"
+    },
+    "Graph.Log.DisconnectedOut": {
+      "text": "Düğüm #{1} için {0} giden kablo kesildi"
+    },
+    "Graph.Log.DisconnectedAll": {
+      "text": "Düğüm #{1} için {0} kablonun tümü kesildi"
+    },
+    "Graph.Log.NodeDeleted": {
+      "text": "Düğüm #{0} silindi ({1})"
+    },
+    "Graph.Log.NodeAdded": {
+      "text": "Yeni düğüm #{0} ekran ortasına eklendi ({1:F0}, {2:F0})"
+    },
+    "Engine.Status.Initializing": {
+      "text": "Gömülü C++ motoru başlatılıyor..."
+    },
+    "Engine.Log.Starting": {
+      "text": "[Motor] Gömülü RowlEngineCore kütüphanesi başlatılıyor..."
+    },
+    "Engine.Status.InitFailed": {
+      "text": "Motor başlatılamadı — libRowlEngineCore.so derlenmiş mi kontrol edin."
+    },
+    "Engine.Log.InitFailed": {
+      "text": "[Motor] RowlEngineCore başlatılamadı. Çalıştırın: cmake --build build"
+    },
+    "Engine.Status.Mounting": {
+      "text": "Proje VFS bağlanıyor..."
+    },
+    "Engine.Status.ApplyingSettings": {
+      "text": "Oyuncu ayarları uygulanıyor..."
+    },
+    "Engine.Status.Ready": {
+      "text": "Motor hazır — gömülü C++ çalışma zamanı etkin"
+    },
+    "Engine.Log.Mounted": {
+      "text": "[Motor] RowlEngineCore yalıtılmış projeyi bağladı: {0}"
+    },
+    "Layout.Log.DialogueSquare": {
+      "text": "Diyalog kutusu kareye ayarlandı (500x500), Düğüm #{0}"
+    },
+    "Layout.Log.DialogueBanner": {
+      "text": "Diyalog kutusu standart banta sıfırlandı (1760x180), Düğüm #{0}"
+    },
+    "Layout.Log.BackgroundFull": {
+      "text": "Arka plan tam ekrana sıfırlandı (1920x1080), Düğüm #{0}"
+    },
+    "Layout.Log.CharacterDefault": {
+      "text": "Karakter boyutu varsayılana sıfırlandı (360x540), Düğüm #{0}"
+    },
+    "HotReload.Log.NoNode": {
+      "text": "[Anında yükleme] Düğüm seçili değil."
+    },
+    "HotReload.Log.NoEngine": {
+      "text": "[Anında yükleme] Motor çalışmıyor. Önce libRowlEngineCore derleyin."
+    },
+    "HotReload.Log.Pushed": {
+      "text": "[Anında yükleme] Sahne doğrudan motora gönderildi (P/Invoke) — Düğüm #{0}"
+    },
+    "Play.Log.Stepped": {
+      "text": "[Oyna] Bir kare ilerletildi (1/60 sn)"
+    },
+    "Play.Status.Active": {
+      "text": "Ekran dışı oynatma kipi etkin"
+    },
+    "Engine.Status.ReadyOffscreen": {
+      "text": "Motor hazır — ekran dışı C++ çalışma zamanı etkin"
+    },
+    "Select.Log.Added": {
+      "text": "Düğüm #{0} seçildi ({1}) [Toplam: {2}]"
+    },
+    "Select.Log.Selected": {
+      "text": "Düğüm #{0} seçildi ({1})"
+    },
+    "Select.Log.All": {
+      "text": "{0} düğümün tümü seçildi"
+    },
+    "Select.Log.Cleared": {
+      "text": "Düğüm seçimi temizlendi"
+    },
+    "Select.Log.Inverted": {
+      "text": "Düğüm seçimi tersine çevrildi [Şimdi seçili: {0}]"
+    },
+    "Graph.Log.BatchDeleted": {
+      "text": "{0} düğüm silindi"
+    },
+    "Graph.Log.BatchDuplicated": {
+      "text": "{0} düğüm iç kablolarıyla çoğaltıldı"
+    },
+    "Graph.Log.Copied": {
+      "text": "{0} düğüm panoya kopyalandı"
+    },
+    "Graph.Log.Pasted": {
+      "text": "Panodan {0} düğüm yapıştırıldı"
+    },
+    "Graph.Log.Aligned": {
+      "text": "{0} düğüm hizalandı: {1}"
+    },
+    "Graph.Log.Distributed": {
+      "text": "{0} düğüm dağıtıldı: {1}"
+    },
+    "Assist.Log.BackgroundFit": {
+      "text": "OBS Assist: Arka plan 1920x1080 ekrana tam oturtuldu (Fitted to Screen)"
+    },
+    "Project.Log.MountFailed": {
+      "text": "[HATA] Proje motor mount edilemedi: {0}"
+    },
+    "Lint.Log.NoIssues": {
+      "text": "[GRAPH CHECK] Engelleyici varlık ya da rota sorunu bulunmadı."
+    },
+    "Library.Log.AddFailed": {
+      "text": "[Kütüphane] Ekleme başarısız: "
+    },
+    "Library.Log.CaptureFailed": {
+      "text": "[Kütüphane] Yakalama başarısız: "
+    },
+    "Library.Log.SaveFailed": {
+      "text": "[Kütüphane] Kaydetme başarısız: "
+    },
+    "Slot.Log.Saved": {
+      "text": "Oyun slotu {0} kaydedildi."
+    },
+    "Slot.Log.Deleted": {
+      "text": "Oyun slotu {0} silindi."
+    },
+    "Slot.Log.DeleteFailed": {
+      "text": "Oyun slotu {0} silinemedi."
+    },
+    "Snap.Log.Toggled": {
+      "text": "Hizalama yardımı: {0}"
+    },
+    "Common.On": {
+      "text": "AÇIK"
+    },
+    "Common.Off": {
+      "text": "KAPALI"
+    },
+    "Lint.Log.Error": {
+      "text": "Hata [GRAPH CHECK] {0}"
+    },
+    "Lint.Log.Warning": {
+      "text": "Uyarı [GRAPH CHECK] {0}"
+    },
+    "Assets.View.List": {
+      "text": "Liste"
+    },
+    "Assets.View.Grid": {
+      "text": "Izgara"
+    },
     "Hierarchy.Create": {
       "text": "Oluştur"
     },
@@ -862,16 +2014,16 @@
       "text": "Ara: nesne adı"
     },
     "Hierarchy.SelectNode": {
-      "text": "Grafikten bir Node seç"
+      "text": "Ortadaki grafikten bir düğüme tıkla; nesneleri burada görünür."
     },
     "Hierarchy.SelectedNode": {
-      "text": "SEÇİLİ NODE"
+      "text": "DÜĞÜM"
     },
     "Hub.BrandRowl": {
       "text": "ROWL"
     },
     "Hub.BrandStudio": {
-      "text": "STORY STUDIO"
+      "text": "HİKÂYE STÜDYOSU"
     },
     "Hub.ChangeCover": {
       "text": "Kapak Değiştir"
@@ -1284,6 +2436,105 @@
     "Inspector.Scene.NoBackground": {
       "text": "Henüz arka plan yok."
     },
+    "Inspector.Scene.ShowWholeScene": {
+      "text": "Tüm sahne"
+    },
+    "Inspector.Scene.ObjectLabel": {
+      "text": "Nesne: "
+    },
+    "Inspector.Scene.ObjectNoSections": {
+      "text": "Bu nesnede henüz bileşen yok. Aşağıdaki Gelişmiş ayarlardan bileşen ekleyebilirsin."
+    },
+    "Inspector.Scope.Label": {
+      "text": "Kapsam"
+    },
+    "Inspector.Scope.Scene": {
+      "text": "Sahne"
+    },
+    "Inspector.Scope.NoObject": {
+      "text": "Nesne seçilmedi"
+    },
+    "Inspector.Scene.Active": {
+      "text": "Etkin"
+    },
+    "Inspector.Scene.AddObject": {
+      "text": "Nesne ekle"
+    },
+    "Inspector.Scene.AddBackground": {
+      "text": "Arka plan"
+    },
+    "Inspector.Scene.AddCharacter": {
+      "text": "Karakter"
+    },
+    "Inspector.Scene.AddDialogue": {
+      "text": "Diyalog"
+    },
+    "Inspector.Scene.AddAudio": {
+      "text": "Ses"
+    },
+    "Inspector.Scene.AddChoiceObject": {
+      "text": "Seçim"
+    },
+    "Inspector.Scene.AddTransition": {
+      "text": "Geçiş"
+    },
+    "Inspector.Scene.AddCamera": {
+      "text": "Kamera"
+    },
+    "Inspector.Scene.ObjectsLabel": {
+      "text": "SAHNEDEKİ NESNELER"
+    },
+    "Inspector.Scene.NoObjects": {
+      "text": "Bu sahnede henüz nesne yok."
+    },
+    "Inspector.Scene.SettingsLabel": {
+      "text": "SAHNE AYARLARI"
+    },
+    "Inspector.Scene.SettingMusic": {
+      "text": "Müzik"
+    },
+    "Inspector.Scene.SettingTransition": {
+      "text": "Geçiş"
+    },
+    "Inspector.Scene.SettingCamera": {
+      "text": "Kamera"
+    },
+    "Inspector.Scene.SettingNone": {
+      "text": "Yok"
+    },
+    "Inspector.Scene.ObjectCount": {
+      "text": "{0} nesne"
+    },
+    "Inspector.Scene.ChoiceCount": {
+      "text": "{0} seçim"
+    },
+    "Inspector.Scene.EmptyObject": {
+      "text": "Boş nesne"
+    },
+    "Inspector.Scene.ComponentCount": {
+      "text": "{0} bileşen"
+    },
+    "Inspector.Card.Menu": {
+      "text": "Bileşen menüsü"
+    },
+    "Inspector.Card.Remove": {
+      "text": "Bileşeni kaldır"
+    },
+    "Inspector.Card.Enabled": {
+      "text": "Bileşen etkin"
+    },
+    "Inspector.Scope.Node": {
+      "text": "Düğüm"
+    },
+    "Inspector.Scene.WhatHappens": {
+      "text": "NE OLUYOR?"
+    },
+    "Inspector.Scene.OpenDialogue": {
+      "text": "Diyalog nesnesini aç"
+    },
+    "Inspector.Scene.AtmosphereLabel": {
+      "text": "ATMOSFER"
+    },
     "Inspector.Scene.NoCamera": {
       "text": "Henüz kamera yok."
     },
@@ -1573,22 +2824,22 @@
       "text": "Kütüphane kaydı güncellendi."
     },
     "LivePreview.Background.ResizeTooltip": {
-      "text": "Resize Background"
+      "text": "Arka planı boyutlandır"
     },
     "LivePreview.Background.RotateTooltip": {
-      "text": "Rotate Background (Drag to Rotate, Right-Click to Reset)"
+      "text": "Arka planı döndür"
     },
     "LivePreview.Character.DimSeparator": {
       "text": "x"
     },
     "LivePreview.Character.Label": {
-      "text": "Character"
+      "text": "Karakter"
     },
     "LivePreview.Character.ResizeTooltip": {
-      "text": "Resize Character"
+      "text": "Karakteri boyutlandır"
     },
     "LivePreview.Character.RotateTooltip": {
-      "text": "Rotate Character (Drag to Rotate, Right-Click to Reset)"
+      "text": "Karakteri döndür"
     },
     "LivePreview.ContextMenu.CenterDialogueBox": {
       "text": "Diyalog Kutusunu Ortala"
@@ -1618,22 +2869,22 @@
       "text": "x"
     },
     "LivePreview.Dialogue.Label": {
-      "text": "Dialogue Box"
+      "text": "Diyalog kutusu"
     },
     "LivePreview.Dialogue.ResizeBottomLeft": {
-      "text": "Resize Bottom-Left"
+      "text": "Sol alttan boyutlandır"
     },
     "LivePreview.Dialogue.ResizeBottomRight": {
-      "text": "Resize Bottom-Right"
+      "text": "Sağ alttan boyutlandır"
     },
     "LivePreview.Dialogue.ResizeTopLeft": {
-      "text": "Resize Top-Left"
+      "text": "Sol üstten boyutlandır"
     },
     "LivePreview.Dialogue.ResizeTopRight": {
-      "text": "Resize Top-Right"
+      "text": "Sağ üstten boyutlandır"
     },
     "LivePreview.SnapBadge.Snapped": {
-      "text": "Snapped"
+      "text": "Hizalandı"
     },
     "LivePreview.VuMeter.Left": {
       "text": "L"
@@ -1840,22 +3091,22 @@
       "text": "Araçlar"
     },
     "Node.Add": {
-      "text": "+ Node"
+      "text": "+ Düğüm"
     },
     "Node.Add.Tip": {
-      "text": "Yeni Node ekle (Ctrl+N)"
+      "text": "Yeni düğüm ekle (Ctrl+N)"
     },
     "Node.Delete": {
       "text": "Sil"
     },
     "Node.Delete.Tip": {
-      "text": "Seçili Node'u sil (Delete)"
+      "text": "Seçili düğümü sil (Delete)"
     },
     "Node.Disconnect": {
       "text": "Bağlantıyı Kes"
     },
     "Node.Disconnect.Tip": {
-      "text": "Seçili Node bağlantılarını kes"
+      "text": "Seçili düğümün bağlantılarını kes"
     },
     "Node.Group": {
       "text": "+ Grup"
@@ -1873,16 +3124,16 @@
       "text": "SEÇİM"
     },
     "NodeControl.ChoiceOutputTooltip": {
-      "text": "Choice output — drag to its target node"
+      "text": "Seçim çıkışı — hedef düğüme sürükle"
     },
     "NodeControl.Dialog": {
       "text": "DİYALOG"
     },
     "NodeControl.FlowInputTooltip": {
-      "text": "Flow Input Pin (Left Click: Drag Cable / Right Click: Disconnect)"
+      "text": "Giriş boncuğu (sol tık: kablo sürükle / sağ tık: bağlantıyı kes)"
     },
     "NodeControl.FlowOutputTooltip": {
-      "text": "Flow Output Pin"
+      "text": "Çıkış boncuğu"
     },
     "NodeControl.Node": {
       "text": "DÜĞÜM"
@@ -1981,28 +3232,28 @@
       "text": "Kayıt Slotları"
     },
     "Panel.Store": {
-      "text": "Assets Store"
+      "text": "Varlık Mağazası"
     },
     "Player.Backlog.Back": {
       "text": "Geri"
     },
     "Player.Hud.Auto": {
-      "text": "Auto"
+      "text": "Otomatik"
     },
     "Player.Hud.Load": {
-      "text": "Load"
+      "text": "Yükle"
     },
     "Player.Hud.Log": {
-      "text": "Log"
+      "text": "Geçmiş"
     },
     "Player.Hud.Menu": {
-      "text": "Menu"
+      "text": "Menü"
     },
     "Player.Hud.Save": {
-      "text": "Save"
+      "text": "Kaydet"
     },
     "Player.Hud.Skip": {
-      "text": "Skip"
+      "text": "Atla"
     },
     "Player.Pause.ExitGame": {
       "text": "Oyundan Çık"
@@ -2224,7 +3475,7 @@
       "text": "Platformlar:"
     },
     "Settings.About.Tagline": {
-      "text": "Visual Novel & Interactive Storytelling Engine"
+      "text": "Görsel roman ve etkileşimli hikâye motoru"
     },
     "Settings.About.Version": {
       "text": "Sürüm:"
@@ -2317,19 +3568,19 @@
       "text": "Build Al"
     },
     "Settings.Shortcut.DeleteNode": {
-      "text": "Seçili Node Sil"
+      "text": "Seçili düğümü sil"
     },
     "Settings.Shortcut.Fullscreen": {
       "text": "Tam Ekran"
     },
     "Settings.Shortcut.NewNode": {
-      "text": "Yeni Node Ekle"
+      "text": "Yeni düğüm ekle"
     },
     "Settings.Shortcut.OpenHub": {
       "text": "Hub'ı Aç"
     },
     "Settings.Shortcut.PlayMode": {
-      "text": "Play Mode"
+      "text": "Oynatma kipi"
     },
     "Settings.Shortcut.QuickSearch": {
       "text": "Hızlı Arama"
@@ -2488,7 +3739,7 @@
       "text": "Yakında gelecek"
     },
     "Store.Name": {
-      "text": "Assets Store"
+      "text": "Varlık Mağazası"
     },
     "Translation.State.Changed": {
       "text": "Değişti"
@@ -2515,7 +3766,7 @@
       "text": "Oyun önizlemesi (sağ tık: bağımsız pencere)"
     },
     "View.Node": {
-      "text": "Node"
+      "text": "Düğüm"
     },
     "View.Node.Tip": {
       "text": "Hikâye akışı (düğüm grafiği)"

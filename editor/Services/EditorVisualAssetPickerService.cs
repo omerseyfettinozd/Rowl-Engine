@@ -39,7 +39,7 @@ public static class EditorVisualAssetPickerService
         {
             charComp.Sprite = fileName;
             charComp.RefreshBitmap();
-            logAction?.Invoke($"Selected Sprite '{fileName}' for Character Component (Auto-copied to Assets/images)");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Picker.Log.Sprite"), fileName));
             return true;
         }
 
@@ -47,7 +47,7 @@ public static class EditorVisualAssetPickerService
         {
             bgComp.Texture = fileName;
             bgComp.RefreshBitmap();
-            logAction?.Invoke($"Selected Texture '{fileName}' for Background Component (Auto-copied to Assets/images)");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Picker.Log.Texture"), fileName));
             return true;
         }
 
@@ -77,7 +77,7 @@ public static class EditorVisualAssetPickerService
 
             var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Select Image Asset (Will auto-copy to project Assets/images)",
+                Title = RowlEngine.Editor.Services.Strings.EditorStrings.T("Dialog.PickImage.Title"),
                 SuggestedStartLocation = startFolder,
                 AllowMultiple = false,
                 FileTypeFilter = new[]
@@ -104,7 +104,7 @@ public static class EditorVisualAssetPickerService
         }
         catch (Exception ex)
         {
-            logAction?.Invoke($"Failed to pick image file: {ex.Message}");
+            logAction?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Picker.Log.ImageFailed"), ex.Message));
         }
     }
 }

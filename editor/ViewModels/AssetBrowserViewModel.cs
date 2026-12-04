@@ -94,7 +94,7 @@ namespace RowlEngine.Editor.ViewModels
             // Faz 4: sessiz-return dalları kullanıcıya bildirilir.
             if (string.IsNullOrWhiteSpace(EditingName))
             {
-                try { ToastService.Instance.Show("Varlık adı boş olamaz.", ToastType.Warning, 4000); } catch { }
+                try { ToastService.Instance.Show(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Toast.EmptyName"), ToastType.Warning, 4000); } catch { }
                 return;
             }
             if (EditingName.Trim() == Name)
@@ -110,7 +110,7 @@ namespace RowlEngine.Editor.ViewModels
                 string newName = EditingName.Trim();
                 if (newName.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0)
                 {
-                    try { ToastService.Instance.Show($"Geçersiz ad: '{newName}'", ToastType.Warning, 4000); } catch { }
+                    try { ToastService.Instance.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Toast.InvalidName"), newName), ToastType.Warning, 4000); } catch { }
                     return;
                 }
                 string newFullPath = System.IO.Path.Combine(parentDir, newName);
@@ -118,7 +118,7 @@ namespace RowlEngine.Editor.ViewModels
                 // Faz 4: hedef mevcutsa sessizce atlama; bildir.
                 if (System.IO.Directory.Exists(newFullPath) || System.IO.File.Exists(newFullPath))
                 {
-                    try { ToastService.Instance.Show($"'{newName}' zaten mevcut.", ToastType.Warning, 4000); } catch { }
+                    try { ToastService.Instance.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Toast.Exists"), newName), ToastType.Warning, 4000); } catch { }
                     return;
                 }
 
@@ -142,7 +142,7 @@ namespace RowlEngine.Editor.ViewModels
             catch (Exception ex)
             {
                 // MS-5: surface instead of swallowing silently.
-                string renameMsg = $"Varlık yeniden adlandırılamadı: {ex.Message}";
+                string renameMsg = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Error.RenameFailed"), ex.Message);
                 System.Diagnostics.Debug.WriteLine(renameMsg);
                 try { ToastService.Instance.Show(renameMsg, ToastType.Error, 5000); } catch { }
             }
@@ -305,6 +305,13 @@ namespace RowlEngine.Editor.ViewModels
             GridItemSize = MainViewModel.Settings.AssetGridItemSize;
             RefreshAssets();
             StartWatching();
+            // Dil değişince durum satırı ve görünüm düğmesi yeni dilde yazılır.
+            RowlEngine.Editor.Services.Strings.EditorStrings.Instance.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(RowlEngine.Editor.Services.Strings.EditorStrings.Language)) return;
+                OnPropertyChanged(nameof(AssetViewToggleText));
+                RefreshAssets();
+            };
         }
 
         public void RefreshAssets()
@@ -557,7 +564,7 @@ namespace RowlEngine.Editor.ViewModels
             var missingSet = new HashSet<string>(missing, StringComparer.OrdinalIgnoreCase);
             if (missing.Count > 0)
             {
-                var group = new AssetNodeViewModel("Kayıp Dosyalar", "__missing__", string.Empty, true)
+                var group = new AssetNodeViewModel(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.MissingGroup"), "__missing__", string.Empty, true)
                 {
                     IsExpanded = filterActive
                 };
@@ -577,11 +584,11 @@ namespace RowlEngine.Editor.ViewModels
 
             if (newlyMissing.Count > 0)
             {
-                string msg = $"{newlyMissing.Count} varlık diskte bulunamadı: {string.Join(", ", newlyMissing.Select(System.IO.Path.GetFileName))}";
+                string msg = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Missing.Message"), newlyMissing.Count, string.Join(", ", newlyMissing.Select(System.IO.Path.GetFileName)));
                 try
                 {
                     MainViewModel.AppendLog(msg);
-                    MainViewModel.NotificationService.ShowWarning(msg, "Kayıp Varlık");
+                    MainViewModel.NotificationService.ShowWarning(msg, RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.MissingAsset.Title"));
                     ToastService.Instance.Show(msg, ToastType.Warning, 5000);
                 }
                 catch (Exception ex)
@@ -597,9 +604,9 @@ namespace RowlEngine.Editor.ViewModels
             int shownFiles = filterActive ? PruneFilteredNodes(AssetTree) : _visibleFileCount;
             IsFilterNoMatch = filterActive && shownFiles == 0;
             StatusText = filterActive
-                ? $"{shownFiles} sonuç"
-                : $"{_visibleFileCount} öğe" +
-                  (_hiddenFileCount > 0 ? $" · {_hiddenFileCount} sistem dosyası gizli" : string.Empty);
+                ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Status.Results"), shownFiles)
+                : string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Status.Items"), _visibleFileCount) +
+                  (_hiddenFileCount > 0 ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Status.HiddenSystem"), _hiddenFileCount) : string.Empty);
             // Faz 6 Dilim 3: budama sonrası gezinme durumunu canlı ağaca bağla.
             ResolveFolderNavigation();
         }
@@ -676,7 +683,7 @@ namespace RowlEngine.Editor.ViewModels
         private bool _isGridView = true;
 
         /// <summary>Dilim G1: anahtar butonunun eylem metni (ızgaradayken "Liste").</summary>
-        public string AssetViewToggleText => IsGridView ? "Liste" : "Izgara";
+        public string AssetViewToggleText => RowlEngine.Editor.Services.Strings.EditorStrings.T(IsGridView ? "Assets.View.List" : "Assets.View.Grid");
 
         partial void OnIsGridViewChanged(bool value) => OnPropertyChanged(nameof(AssetViewToggleText));
 
@@ -739,8 +746,8 @@ namespace RowlEngine.Editor.ViewModels
             GridItemsStatus = total == 0
                 ? string.Empty
                 : shown < total
-                    ? $"{shown}/{total} gösteriliyor"
-                    : $"{total} öğe";
+                    ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Grid.Showing"), shown, total)
+                    : string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Status.Items"), total);
         }
 
         /// <summary>
@@ -979,12 +986,12 @@ namespace RowlEngine.Editor.ViewModels
         /// </summary>
         private void ReportAssetError(string operation, Exception ex)
         {
-            string msg = $"Varlık işlemi başarısız ({operation}): {ex.Message}";
+            string msg = string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Error.OperationFailed"), operation, ex.Message);
             System.Diagnostics.Debug.WriteLine(msg);
             try
             {
                 MainViewModel.AppendLog($"{msg}");
-                MainViewModel.NotifyError(msg, "Varlık Tarayıcı");
+                MainViewModel.NotifyError(msg, RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Browser.Title"));
                 ToastService.Instance.Show(msg, ToastType.Error, 5000);
             }
             catch (Exception reportEx)
@@ -1023,7 +1030,7 @@ namespace RowlEngine.Editor.ViewModels
                 }
                 catch (Exception ex)
                 {
-                    ReportAssetError($"izleyici başlatma ({dir})", ex);
+                    ReportAssetError(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Op.WatcherStart"), dir), ex);
                 }
             }
         }
@@ -1034,7 +1041,7 @@ namespace RowlEngine.Editor.ViewModels
 
         private void OnWatcherError(object? sender, ErrorEventArgs e)
         {
-            ReportAssetError("izleyici hatası", e.GetException() ?? new IOException("FileSystemWatcher error"));
+            ReportAssetError(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Op.WatcherError"), e.GetException() ?? new IOException("FileSystemWatcher error"));
             try { StartWatching(); } catch { }
         }
 
@@ -1217,14 +1224,14 @@ namespace RowlEngine.Editor.ViewModels
                 name = name.Trim();
                 if (name.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) >= 0)
                 {
-                    ToastService.Instance.Show($"Geçersiz klasör adı: '{name}'", ToastType.Warning, 4000);
+                    ToastService.Instance.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Toast.InvalidFolderName"), name), ToastType.Warning, 4000);
                     return;
                 }
 
                 string fullNewFolderPath = System.IO.Path.Combine(targetDir, name);
                 if (System.IO.Directory.Exists(fullNewFolderPath))
                 {
-                    ToastService.Instance.Show($"'{name}' zaten mevcut.", ToastType.Warning, 4000);
+                    ToastService.Instance.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Toast.Exists"), name), ToastType.Warning, 4000);
                     return;
                 }
 
@@ -1232,11 +1239,11 @@ namespace RowlEngine.Editor.ViewModels
                 System.IO.File.WriteAllText(System.IO.Path.Combine(fullNewFolderPath, ".gitkeep"), "");
 
                 RefreshAssets();
-                ToastService.Instance.Show($"'{name}' oluşturuldu.", ToastType.Info, 3000);
+                ToastService.Instance.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Toast.Created"), name), ToastType.Info, 3000);
             }
             catch (Exception ex)
             {
-                ReportAssetError("klasör oluşturma", ex);
+                ReportAssetError(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Op.CreateFolder"), ex);
             }
         }
 
@@ -1247,7 +1254,7 @@ namespace RowlEngine.Editor.ViewModels
             {
                 var window = EditorDialogService.GetMainWindow();
                 if (window == null) return suggested;
-                var dlg = new RenameProjectDialog(suggested, "Yeni Klasör", "Klasör Adı", "Klasör adı boş olamaz.");
+                var dlg = new RenameProjectDialog(suggested, RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.NewFolder.Default"), RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.NewFolder.Label"), RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.NewFolder.Empty"));
                 return await dlg.ShowDialog<string?>(window);
             }
             catch
@@ -1282,10 +1289,10 @@ namespace RowlEngine.Editor.ViewModels
                 }
                 catch { }
             }
-            string title = node.IsDirectory ? "Klasörü Sil" : "Dosyayı Sil";
+            string title = node.IsDirectory ? RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Delete.FolderTitle") : RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Delete.FileTitle");
             string message = node.IsDirectory
-                ? $"'{node.Name}' klasörünü ve içindeki {childCount} öğeyi silmek istediğinize emin misiniz?"
-                : $"'{node.Name}' dosyasını silmek istediğinize emin misiniz?";
+                ? string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Delete.FolderConfirm"), node.Name, childCount)
+                : string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Delete.FileConfirm"), node.Name);
             bool confirmed = ConfirmDeleteAsync != null
                 ? await ConfirmDeleteAsync(title, message)
                 : await ShowDeleteConfirmAsync(title, message);
@@ -1308,11 +1315,11 @@ namespace RowlEngine.Editor.ViewModels
                 }
                 SelectedNode = null;
                 RefreshAssets();
-                ToastService.Instance.Show($"'{node.Name}' silindi.", ToastType.Info, 3000);
+                ToastService.Instance.Show(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Toast.Deleted"), node.Name), ToastType.Info, 3000);
             }
             catch (Exception ex)
             {
-                ReportAssetError("varlık silme", ex);
+                ReportAssetError(RowlEngine.Editor.Services.Strings.EditorStrings.T("Assets.Op.Delete"), ex);
             }
         }
 

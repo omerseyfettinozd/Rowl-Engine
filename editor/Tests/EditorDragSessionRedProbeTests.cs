@@ -34,8 +34,8 @@ internal static class EditorDragSessionRedProbeTests
             throw new Exception("TryConnectWire failed to build the probe fixture.");
         connections.Remove(wire);
         Point start = session.StartWireDrag(src, string.Empty, wire);
-        if (Math.Abs(start.X - (src.X + 265)) > 0.001)
-            throw new Exception($"Wire start X wrong (got {start.X}, want {src.X + 265}).");
+        if (Math.Abs(start.X - (src.X + NodeViewModel.OutputPortX)) > 0.001)
+            throw new Exception($"Wire start X wrong (got {start.X}, want {src.X + NodeViewModel.OutputPortX}).");
         if (!session.IsWireDragActive)
             throw new Exception("StartWireDrag did not arm the session.");
         session.CancelWireDrag(connections, null, _ => { });

@@ -494,8 +494,16 @@ namespace RowlEngine.Editor.ViewModels
         private void RebuildIncidentMap()
         {
             _incident.Clear();
+            var incoming = new Dictionary<NodeViewModel, int>();
             foreach (var connection in MainViewModel.Connections)
+            {
                 IndexConnection(connection);
+                if (connection.TargetNode is { } target)
+                    incoming[target] = incoming.TryGetValue(target, out int n) ? n + 1 : 1;
+            }
+            // Giriş boncuğundaki sayı rozeti.
+            foreach (var node in MainViewModel.Nodes)
+                node.IncomingCount = incoming.TryGetValue(node, out int c) ? c : 0;
         }
 
         private void IndexConnection(ConnectionViewModel connection)

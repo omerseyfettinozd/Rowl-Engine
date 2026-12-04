@@ -310,7 +310,7 @@ public static class MediaConverterService
         options ??= new ConverterOptions();
         string outputRelative = Path.GetFileName(outputFullPath);
         if (!File.Exists(sourceFullPath))
-            return new(ConversionOutcome.Failed, outputRelative, $"Kaynak bulunamadı: '{sourceFullPath}'.");
+            return new(ConversionOutcome.Failed, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.SourceMissing"), sourceFullPath));
 
         string? directory = Path.GetDirectoryName(outputFullPath);
         if (!string.IsNullOrEmpty(directory))
@@ -326,12 +326,12 @@ public static class MediaConverterService
             }
             catch (Exception error)
             {
-                return new(ConversionOutcome.Failed, outputRelative, $"Kaynak hash'i okunamadı ({error.GetType().Name}).");
+                return new(ConversionOutcome.Failed, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.SourceHashFailed"), error.GetType().Name));
             }
             try
             {
                 if (IsSidecarFreshForHashes(outputFullPath, toolName, sourceHash))
-                    return new(ConversionOutcome.SkippedUpToDate, outputRelative, $"Atlandı (güncel): '{outputRelative}'.");
+                    return new(ConversionOutcome.SkippedUpToDate, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.SkippedUpToDate"), outputRelative));
             }
             catch (Exception)
             {
@@ -358,15 +358,15 @@ public static class MediaConverterService
             {
                 DeletePartFiles(part);
             }
-            log?.Invoke($"Dönüştürüldü: {Path.GetFileName(sourceFullPath)} -> {outputRelative}");
-            return new(ConversionOutcome.Converted, outputRelative, $"Dönüştürüldü: '{outputRelative}'.");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.Log.Converted"), Path.GetFileName(sourceFullPath), outputRelative));
+            return new(ConversionOutcome.Converted, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.Converted"), outputRelative));
         }
 
         if (string.Equals(toolName, OggToolName, StringComparison.Ordinal))
             return await ConvertAudioAsync(
                 sourceFullPath, outputFullPath, sidecarFullPath, options, log, cancellationToken, sourcePathStamp).ConfigureAwait(false);
 
-        return new(ConversionOutcome.Failed, outputRelative, $"Bilinmeyen dönüştürücü: '{toolName}'.");
+        return new(ConversionOutcome.Failed, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.UnknownTool"), toolName));
     }
 
     private static async Task<ConversionResult> ConvertAudioAsync(
@@ -392,7 +392,7 @@ public static class MediaConverterService
                     $"Ses decode edilemedi ('{ffmpegPath}'): {decode.Message}");
             if (!File.Exists(pcmTemp))
                 return new(ConversionOutcome.Failed, outputRelative,
-                    $"Ses decode çıktısı üretilmedi ('{ffmpegPath}').");
+                    string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.AudioDecodeNoOutput"), ffmpegPath));
 
             string pcmHash;
             try
@@ -401,12 +401,12 @@ public static class MediaConverterService
             }
             catch (Exception error)
             {
-                return new(ConversionOutcome.Failed, outputRelative, $"PCM hash'i okunamadı ({error.GetType().Name}).");
+                return new(ConversionOutcome.Failed, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.PcmHashFailed"), error.GetType().Name));
             }
             try
             {
                 if (IsSidecarFreshForHashes(outputFullPath, OggToolName, pcmHash))
-                    return new(ConversionOutcome.SkippedUpToDate, outputRelative, $"Atlandı (güncel): '{outputRelative}'.");
+                    return new(ConversionOutcome.SkippedUpToDate, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.SkippedUpToDate"), outputRelative));
             }
             catch (Exception)
             {
@@ -434,8 +434,8 @@ public static class MediaConverterService
             {
                 DeletePartFiles(part);
             }
-            log?.Invoke($"Dönüştürüldü: {Path.GetFileName(sourceFullPath)} -> {outputRelative}");
-            return new(ConversionOutcome.Converted, outputRelative, $"Dönüştürüldü: '{outputRelative}'.");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.Log.Converted"), Path.GetFileName(sourceFullPath), outputRelative));
+            return new(ConversionOutcome.Converted, outputRelative, string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.Converted"), outputRelative));
         }
         finally
         {
@@ -500,7 +500,7 @@ public static class MediaConverterService
         }
         catch (Exception error)
         {
-            return $"Çıktı yerine taşınamadı ({error.GetType().Name}): '{outputFullPath}'.";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.MoveFailed"), error.GetType().Name, outputFullPath);
         }
     }
 
@@ -524,39 +524,39 @@ public static class MediaConverterService
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return new(ConversionOutcome.Failed, Path.GetFileName(toolPath),
-                $"Dönüştürücü zaman aşımı ({timeout.TotalSeconds:F0}s): '{toolPath}'.");
+                string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.Timeout"), timeout.TotalSeconds, toolPath));
         }
         catch (OperationCanceledException)
         {
-            return new(ConversionOutcome.Failed, Path.GetFileName(toolPath), "Dönüştürme iptal edildi.");
+            return new(ConversionOutcome.Failed, Path.GetFileName(toolPath), RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.Cancelled"));
         }
         catch (System.ComponentModel.Win32Exception)
         {
             string tool = Path.GetFileName(toolPath);
             return new(ConversionOutcome.Failed, tool,
-                $"{tool} bulunamadı ('{toolPath}'). ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH ile araç yolunu verin.");
+                string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.ToolMissing"), tool, toolPath));
         }
         catch (Exception error)
         {
             return new(ConversionOutcome.Failed, Path.GetFileName(toolPath),
-                $"Dönüştürücü başlatılamadı ('{toolPath}'): {error.GetType().Name}: {error.Message}. " +
-                $"ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH ile araç yolunu verin.");
+                string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.StartFailed"), toolPath, error.GetType().Name, error.Message) +
+                RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.StartFailed.Hint"));
         }
         if (toolResult.ExitCode != 0)
             return new(ConversionOutcome.Failed, Path.GetFileName(toolPath),
-                $"Dönüştürücü çıkış kodu {toolResult.ExitCode}: '{toolPath}'. stderr: {FirstLine(toolResult.StandardError)}");
-        return new(ConversionOutcome.Converted, Path.GetFileName(toolPath), "Araç adımı tamam.");
+                string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.ExitCode"), toolResult.ExitCode, toolPath, FirstLine(toolResult.StandardError)));
+        return new(ConversionOutcome.Converted, Path.GetFileName(toolPath), RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.ToolStepDone"));
     }
 
     private static string? VerifyFreshOutput(
         string hashSourceFullPath, string hashSourceHash, string outputFullPath, string toolName)
     {
         if (!File.Exists(outputFullPath))
-            return $"Dönüştürücü çıktı üretmedi: '{outputFullPath}'.";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.NoOutput"), outputFullPath);
         string sidecarPath = SidecarPathForOutput(outputFullPath);
         MediaConversionProvenance? provenance = MediaConversionProvenance.TryReadFile(sidecarPath);
         if (provenance is null)
-            return $"Dönüştürücü sidecar yazmadı: '{sidecarPath}'.";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.NoSidecar"), sidecarPath);
         string outputHash;
         try
         {
@@ -564,14 +564,14 @@ public static class MediaConverterService
         }
         catch (Exception error)
         {
-            return $"Çıktı hash'i okunamadı ({error.GetType().Name}); çıktı güvensiz sayıldı.";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.OutputHashFailed"), error.GetType().Name);
         }
         if (!string.Equals(provenance.SourceSha256, hashSourceHash, StringComparison.OrdinalIgnoreCase))
-            return $"Sidecar kaynak hash'i uyuşmuyor: '{sidecarPath}'.";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.SidecarSourceMismatch"), sidecarPath);
         if (!string.Equals(provenance.OutputSha256, outputHash, StringComparison.OrdinalIgnoreCase))
-            return $"Sidecar çıktı hash'i uyuşmuyor: '{sidecarPath}'.";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.SidecarOutputMismatch"), sidecarPath);
         if (!string.Equals(provenance.ConverterName, toolName, StringComparison.Ordinal))
-            return $"Sidecar araç adı uyuşmuyor ('{provenance.ConverterName}' != '{toolName}').";
+            return string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.SidecarToolMismatch"), provenance.ConverterName, toolName);
         return null;
     }
 
@@ -582,7 +582,7 @@ public static class MediaConverterService
     private static string FirstLine(string text)
     {
         if (string.IsNullOrEmpty(text))
-            return "(boş)";
+            return RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.Empty");
         int newline = text.IndexOf('\n');
         string first = (newline < 0 ? text : text[..newline]).Trim();
         return first.Length > 200 ? first[..200] + "…" : first;
@@ -614,7 +614,7 @@ public static class MediaConverterService
         }
         catch (Exception error)
         {
-            log?.Invoke($"SourceAssets taranamadı ({error.GetType().Name}); dönüştürme atlandı.");
+            log?.Invoke(string.Format(RowlEngine.Editor.Services.Strings.EditorStrings.T("Convert.ScanFailed"), error.GetType().Name));
             return results;
         }
         Array.Sort(sources, StringComparer.Ordinal);

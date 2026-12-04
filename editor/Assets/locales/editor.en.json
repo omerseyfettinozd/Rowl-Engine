@@ -822,6 +822,1158 @@
     "Graph.ZoomOut": {
       "text": "Zoom out"
     },
+    "Hierarchy.AddObject": {
+      "text": "+ Object"
+    },
+    "Hierarchy.Create.Choice": {
+      "text": "Choice"
+    },
+    "Hierarchy.Create.Transition": {
+      "text": "Transition"
+    },
+    "Hierarchy.Create.Camera": {
+      "text": "Camera"
+    },
+    "Hierarchy.Rename": {
+      "text": "Rename"
+    },
+    "Hierarchy.ToggleActive": {
+      "text": "Enable / disable"
+    },
+    "Hierarchy.EmptyPrompt": {
+      "text": "This node is empty. What should we add?"
+    },
+    "Hierarchy.EmptyHint.Background": {
+      "text": "The scene's image"
+    },
+    "Hierarchy.EmptyHint.Character": {
+      "text": "Someone on stage"
+    },
+    "Hierarchy.EmptyHint.Dialogue": {
+      "text": "Who says what"
+    },
+    "Hierarchy.NoNodeTitle": {
+      "text": "Select a node"
+    },
+    "View.Mode.Story": {
+      "text": "Story"
+    },
+    "View.Mode.Scene": {
+      "text": "Scene"
+    },
+    "View.Mode.Play": {
+      "text": "Play"
+    },
+    "Graph.Root": {
+      "text": "Root"
+    },
+    "Menu.Undo.Tip": {
+      "text": "Undo (Ctrl+Z)"
+    },
+    "Menu.Redo.Tip": {
+      "text": "Redo (Ctrl+Y)"
+    },
+    "Object.Default.Background": {
+      "text": "Background"
+    },
+    "Object.Default.Character": {
+      "text": "Character"
+    },
+    "Object.Default.Dialogue": {
+      "text": "Dialogue Box"
+    },
+    "Object.Default.Audio": {
+      "text": "Audio"
+    },
+    "Object.Default.Choice": {
+      "text": "Choice"
+    },
+    "Object.Default.Transition": {
+      "text": "Transition"
+    },
+    "Object.Default.Camera": {
+      "text": "Camera"
+    },
+    "Object.Default.Empty": {
+      "text": "New Object"
+    },
+    "Object.Summary.Empty": {
+      "text": "Empty object"
+    },
+    "Object.Summary.Components": {
+      "text": "{0} components"
+    },
+    "Chapter.Default": {
+      "text": "Main Chapter"
+    },
+    "Graph.AllChapters": {
+      "text": "All"
+    },
+    "Dialog.ImportAssets.Title": {
+      "text": "Import asset files into the project"
+    },
+    "Dialog.PickAudio.Title": {
+      "text": "Select {0} audio track (copied into Assets/audio)"
+    },
+    "Dialog.PickImage.Title": {
+      "text": "Select image (copied into Assets/images)"
+    },
+    "Dialog.PackageOutput.Title": {
+      "text": "Choose package (.rowlpkg) output folder"
+    },
+    "Dialog.ProjectFolder.Title": {
+      "text": "Choose project folder"
+    },
+    "Common.Browse": {
+      "text": "Browse"
+    },
+    "Validation.Badge.Warning": {
+      "text": "Warning: {0}"
+    },
+    "Validation.Badge.Error": {
+      "text": "Error: {0}"
+    },
+    "Toast.Kind.Success": {
+      "text": "Success"
+    },
+    "Toast.Kind.Warning": {
+      "text": "Warning"
+    },
+    "Provenance.Converter": {
+      "text": "Converter: {0} {1}"
+    },
+    "Provenance.OutputHash": {
+      "text": "Output SHA-256: {0}"
+    },
+    "Build.Log.PackageDone": {
+      "text": "Package [VFS PACKAGE] .rowlpkg created successfully:\n  Location: {0}"
+    },
+    "Build.Log.PackageFailed": {
+      "text": "Package build failed: {0}"
+    },
+    "Layout.Assist.CharacterCentered": {
+      "text": "Character centered (X: {0:0}, Y: {1:0})"
+    },
+    "Layout.Assist.BackgroundCentered": {
+      "text": "Background centered (X: {0:0}, Y: {1:0})"
+    },
+    "Notify.EngineWarning.Title": {
+      "text": "Engine Warning"
+    },
+    "Notify.EngineDiag.Log": {
+      "text": "[Engine Diagnostic] {0} — {1}: {2} ({3})"
+    },
+    "Notify.BuildWarning.Title": {
+      "text": "Build Warning"
+    },
+    "Notify.BuildError.Title": {
+      "text": "Build Error"
+    },
+    "Notify.AudioLost.Message": {
+      "text": "Audio device lost — switched to silent mode, playback intent is kept."
+    },
+    "Notify.AudioDevice.Title": {
+      "text": "Audio Device"
+    },
+    "Notify.AudioLost.Log": {
+      "text": "[Audio] Device loss detected; engine in silent fallback with intent kept."
+    },
+    "Notify.AudioBack.Message": {
+      "text": "Audio device is back — output reopened."
+    },
+    "Notify.AudioBack.Log": {
+      "text": "[Audio] Device is back; output streams rebuilt."
+    },
+    "Slot.Delete.Title": {
+      "text": "Delete Save Slot"
+    },
+    "Slot.Delete.Message": {
+      "text": "The save in slot {0} will be permanently deleted."
+    },
+    "Project.Log.FolderOpened": {
+      "text": "Project folder opened: {0}"
+    },
+    "Project.Log.FolderOpenFailed": {
+      "text": "Could not open folder: {0}"
+    },
+    "Project.Log.SaveAsDone": {
+      "text": "[SAVE AS] Project copied successfully: {0}"
+    },
+    "Project.Log.SaveAsError": {
+      "text": "Save As error: {0}"
+    },
+    "Project.Log.NoValidProject": {
+      "text": "No valid Rowl Engine project was found in the selected folder."
+    },
+    "Project.Log.ExpectedLayout": {
+      "text": "   Expected layout: [FolderName]/Assets/json/full_story_graph.json"
+    },
+    "Project.Error.NoValidProject": {
+      "text": "No valid Rowl Engine project was found."
+    },
+    "Project.Log.Opened": {
+      "text": "[PROJECT OPENED] {0}"
+    },
+    "Project.Log.GraphLoadFailed": {
+      "text": "Could not load story graph: {0}"
+    },
+    "Project.Error.GraphLoadFailed": {
+      "text": "Could not load story graph."
+    },
+    "AssetRule.OutsideAssets": {
+      "text": "Asset '{0}' points outside the project Assets folder; use an Assets-relative path."
+    },
+    "AssetRule.PendingConversion": {
+      "text": "Asset '{0}' is waiting for {1} conversion (output not on disk; it is converted on import)."
+    },
+    "AssetRule.Unsupported": {
+      "text": "Asset '{0}' is in unsupported '{1}' format. Accepted: PNG/JPEG/BMP/TGA, WAV/OGG, TTF/OTF."
+    },
+    "AssetRule.CaseMismatch": {
+      "text": "Asset '{0}' does not match exactly ('{1}' was found with different letter case). Paths are case-sensitive."
+    },
+    "AssetRule.NotFound": {
+      "text": "Asset '{0}' was not found."
+    },
+    "Schema.NodeTitle": {
+      "text": "Title"
+    },
+    "Schema.NodeTitle.Hint": {
+      "text": "Node title (should not be empty)"
+    },
+    "Schema.NodeChapter": {
+      "text": "Chapter"
+    },
+    "Schema.NodeChapter.Hint": {
+      "text": "Save/load boundary (empty = undefined)"
+    },
+    "Schema.Speaker": {
+      "text": "Speaker"
+    },
+    "Schema.ContentId.Hint": {
+      "text": "UUID format (8-4-4-4-12); must be unique across nodes"
+    },
+    "Schema.SpeakerFontSize": {
+      "text": "Speaker Font Size"
+    },
+    "Schema.SpeakerColor": {
+      "text": "Speaker Color"
+    },
+    "Schema.BoxOpacity": {
+      "text": "Box Opacity"
+    },
+    "Schema.TextSpeed": {
+      "text": "Typewriter Speed (ms/character)"
+    },
+    "Schema.BlipVolume": {
+      "text": "Blip Volume"
+    },
+    "Schema.BlipSound.Hint": {
+      "text": "Empty = procedural synth blip"
+    },
+    "Schema.BackgroundTexture": {
+      "text": "Background Image"
+    },
+    "Schema.Opacity": {
+      "text": "Opacity"
+    },
+    "Schema.Scale": {
+      "text": "Scale"
+    },
+    "Schema.CharacterSprite": {
+      "text": "Character Image"
+    },
+    "Schema.Optional.Hint": {
+      "text": "Can be left empty"
+    },
+    "Schema.BgmTrack": {
+      "text": "BGM Track"
+    },
+    "Schema.SfxTrack": {
+      "text": "SFX Track"
+    },
+    "Schema.ChoiceText": {
+      "text": "Option Text"
+    },
+    "Schema.ChoiceTarget": {
+      "text": "Option Target"
+    },
+    "Schema.ChoiceTarget.Hint": {
+      "text": "Target node id (0 = not connected)"
+    },
+    "Schema.ScriptPath.Hint": {
+      "text": "Empty = only inline code runs"
+    },
+    "Validation.EmptyTitle": {
+      "text": "Node #{0} has an empty title; it is hard to find on the canvas and in search."
+    },
+    "Validation.Disconnected": {
+      "text": "Node #{0} is not connected; wire it into the story flow."
+    },
+    "Validation.EmptyDialogue": {
+      "text": "Node #{0} has empty dialogue text."
+    },
+    "Validation.EmptySpeaker": {
+      "text": "Node #{0} has an empty speaker."
+    },
+    "Validation.BadContentId": {
+      "text": "Node #{0} content_id '{1}' is invalid; UUID format (8-4-4-4-12) expected."
+    },
+    "Validation.EmptyChoiceText": {
+      "text": "Node #{0} has a choice with empty button text."
+    },
+    "Validation.ChoiceUnrouted": {
+      "text": "Node #{0} choice '{1}' is not connected to a target node (target 0)."
+    },
+    "Validation.ChoiceDeletedTarget": {
+      "text": "Node #{0} choice '{1}' points to a deleted node (target {2})."
+    },
+    "Validation.ComponentIssue": {
+      "text": "Node #{0}: {1} ({2})."
+    },
+    "Validation.DuplicateContentId": {
+      "text": "Node #{0} carries duplicate content_id '{1}' (first used by node #{2}); every dialogue needs a unique id."
+    },
+    "Loc.Log.SourceSynced": {
+      "text": "[Localization] '{0}' source catalog synced with the graph ({1} rows)."
+    },
+    "Loc.Log.SourceChanged": {
+      "text": "[Localization] In the '{0}' translation the source of {1} rows changed ('Changed' in the Localization Desk)."
+    },
+    "Loc.Log.SyncFailed": {
+      "text": "[Localization] Source catalog sync failed: {0}"
+    },
+    "Convert.SourceMissing": {
+      "text": "Source not found: '{0}'."
+    },
+    "Convert.SourceHashFailed": {
+      "text": "Could not read source hash ({0})."
+    },
+    "Convert.SkippedUpToDate": {
+      "text": "Skipped (up to date): '{0}'."
+    },
+    "Convert.Log.Converted": {
+      "text": "Converted: {0} -> {1}"
+    },
+    "Convert.Converted": {
+      "text": "Converted: '{0}'."
+    },
+    "Convert.UnknownTool": {
+      "text": "Unknown converter: '{0}'."
+    },
+    "Convert.AudioDecodeNoOutput": {
+      "text": "Audio decode produced no output ('{0}')."
+    },
+    "Convert.PcmHashFailed": {
+      "text": "Could not read PCM hash ({0})."
+    },
+    "Convert.MoveFailed": {
+      "text": "Could not move output into place ({0}): '{1}'."
+    },
+    "Convert.Timeout": {
+      "text": "Converter timed out ({0:F0}s): '{1}'."
+    },
+    "Convert.Cancelled": {
+      "text": "Conversion cancelled."
+    },
+    "Convert.ToolMissing": {
+      "text": "{0} not found ('{1}'). Set the tool path with ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH."
+    },
+    "Convert.StartFailed": {
+      "text": "Could not start converter ('{0}'): {1}: {2}. "
+    },
+    "Convert.StartFailed.Hint": {
+      "text": "Set the tool path with ROWL_OGGENC_PATH / ROWL_WEBP2PNG_PATH / FFMPEG_PATH."
+    },
+    "Convert.ExitCode": {
+      "text": "Converter exit code {0}: '{1}'. stderr: {2}"
+    },
+    "Convert.ToolStepDone": {
+      "text": "Tool step done."
+    },
+    "Convert.NoOutput": {
+      "text": "Converter produced no output: '{0}'."
+    },
+    "Convert.NoSidecar": {
+      "text": "Converter did not write a sidecar: '{0}'."
+    },
+    "Convert.OutputHashFailed": {
+      "text": "Could not read output hash ({0}); output treated as unsafe."
+    },
+    "Convert.SidecarSourceMismatch": {
+      "text": "Sidecar source hash mismatch: '{0}'."
+    },
+    "Convert.SidecarOutputMismatch": {
+      "text": "Sidecar output hash mismatch: '{0}'."
+    },
+    "Convert.SidecarToolMismatch": {
+      "text": "Sidecar tool name mismatch ('{0}' != '{1}')."
+    },
+    "Convert.Empty": {
+      "text": "(empty)"
+    },
+    "Convert.ScanFailed": {
+      "text": "Could not scan SourceAssets ({0}); conversion skipped."
+    },
+    "Prefetch.Log.NoDir": {
+      "text": "[Play] Chapter feed skipped: directory missing ({0})."
+    },
+    "Prefetch.Log.NoIndex": {
+      "text": "[Play] Chapter feed skipped: {0} missing."
+    },
+    "Prefetch.Log.IndexUnreadable": {
+      "text": "[Play] Chapter feed: index unreadable, continuing with files."
+    },
+    "Prefetch.Log.IndexCorrupt": {
+      "text": "[Play] Chapter feed: index corrupt, skipped; continuing with files."
+    },
+    "Prefetch.Log.IndexForwardFailed": {
+      "text": "[Play] Chapter feed: index forward failed."
+    },
+    "Prefetch.Log.CorruptChapter": {
+      "text": "[Play] Chapter feed: corrupt chapter skipped ({0})."
+    },
+    "Prefetch.Log.ChapterRejected": {
+      "text": "[Play] Chapter feed: chapter file rejected ({0})."
+    },
+    "Prefetch.Log.ForwardFailed": {
+      "text": "[Play] Chapter feed: forward failed ({0})."
+    },
+    "Build.Report.PackageDone": {
+      "text": "Package [VFS PACKAGE] .rowlpkg created successfully: {0}"
+    },
+    "Project.Error.EmptyName": {
+      "text": "Project name cannot be empty."
+    },
+    "Project.Error.BadName": {
+      "text": "Project name contains invalid characters."
+    },
+    "Project.Error.CreateDir": {
+      "text": "Could not create target folder: {0}"
+    },
+    "Project.Error.Exists": {
+      "text": "A project folder with this name already exists."
+    },
+    "Project.Error.Create": {
+      "text": "Project creation error: {0}"
+    },
+    "Project.Log.LeftoverRemoved": {
+      "text": "[CLEANUP] Removed half-finished temporary entry: {0}"
+    },
+    "SaveAs.Error.NoTarget": {
+      "text": "No target folder given."
+    },
+    "SaveAs.Error.NotEmpty": {
+      "text": "Target folder exists and is not empty; nothing was overwritten: "
+    },
+    "SaveAs.Error.IsFile": {
+      "text": "Target path is a file; could not create folder: "
+    },
+    "SaveAs.Done": {
+      "text": "Project copied successfully."
+    },
+    "Search.Field.Title": {
+      "text": "Title"
+    },
+    "Search.Field.Speaker": {
+      "text": "Speaker"
+    },
+    "Search.Field.ChoiceOption": {
+      "text": "Option"
+    },
+    "Search.Field.ContentId": {
+      "text": "Content ID"
+    },
+    "Search.Field.Variable": {
+      "text": "Variable"
+    },
+    "Search.Field.Condition": {
+      "text": "Condition"
+    },
+    "Search.Field.NodeKind": {
+      "text": "Kind"
+    },
+    "Graph.Log.WireDragCancelled": {
+      "text": "Undo: wire drag cancelled (no change)."
+    },
+    "Graph.Log.DragCancelled": {
+      "text": "Undo: drag cancelled, nodes returned to their start positions."
+    },
+    "Assets.Toast.EmptyName": {
+      "text": "Asset name cannot be empty."
+    },
+    "Assets.Toast.InvalidName": {
+      "text": "Invalid name: '{0}'"
+    },
+    "Assets.Error.RenameFailed": {
+      "text": "Could not rename asset: {0}"
+    },
+    "Assets.MissingGroup": {
+      "text": "Missing Files"
+    },
+    "Assets.MissingAsset.Title": {
+      "text": "Missing Asset"
+    },
+    "Assets.Status.Results": {
+      "text": "{0} results"
+    },
+    "Assets.Status.Items": {
+      "text": "{0} items"
+    },
+    "Assets.Status.HiddenSystem": {
+      "text": " · {0} system files hidden"
+    },
+    "Assets.Grid.Showing": {
+      "text": "showing {0}/{1}"
+    },
+    "Assets.Error.OperationFailed": {
+      "text": "Asset operation failed ({0}): {1}"
+    },
+    "Assets.Browser.Title": {
+      "text": "Asset Browser"
+    },
+    "Assets.Op.WatcherStart": {
+      "text": "watcher start ({0})"
+    },
+    "Assets.Op.WatcherError": {
+      "text": "watcher error"
+    },
+    "Assets.Toast.InvalidFolderName": {
+      "text": "Invalid folder name: '{0}'"
+    },
+    "Assets.Toast.Created": {
+      "text": "'{0}' created."
+    },
+    "Assets.Op.CreateFolder": {
+      "text": "create folder"
+    },
+    "Assets.NewFolder.Empty": {
+      "text": "Folder name cannot be empty."
+    },
+    "Assets.NewFolder.Label": {
+      "text": "Folder Name"
+    },
+    "Assets.NewFolder.Default": {
+      "text": "New Folder"
+    },
+    "Assets.Delete.FileTitle": {
+      "text": "Delete File"
+    },
+    "Assets.Delete.FolderTitle": {
+      "text": "Delete Folder"
+    },
+    "Assets.Delete.FolderConfirm": {
+      "text": "Are you sure you want to delete the folder '{0}' and the {1} items in it?"
+    },
+    "Assets.Delete.FileConfirm": {
+      "text": "Are you sure you want to delete the file '{0}'?"
+    },
+    "Assets.Op.Delete": {
+      "text": "delete asset"
+    },
+    "LocDesk.Status": {
+      "text": "{0} rows: {1} translated, {2} missing, {3} changed"
+    },
+    "LocDesk.Import.Rejected": {
+      "text": "Import rejected: {0}"
+    },
+    "LocDesk.Import.Updated": {
+      "text": "{0} rows updated"
+    },
+    "LocDesk.Import.SkippedUnknown": {
+      "text": ", {0} unknown keys skipped"
+    },
+    "LocDesk.Pseudo.Failed": {
+      "text": " — pseudo could not be generated: {0}"
+    },
+    "LocDesk.Pseudo.Written": {
+      "text": " — pseudo catalog written ({0})"
+    },
+    "LocDesk.Pseudo.WriteFailed": {
+      "text": " — pseudo could not be written: {0}"
+    },
+    "Recovery.Log.Ignored": {
+      "text": "Recovery offer ignored for this session (recovery files are kept)."
+    },
+    "Build.Tooltip": {
+      "text": "Build a standalone game for this host (Ctrl+B)"
+    },
+    "Status.ProjectLoaded": {
+      "text": "Project loaded: {0}"
+    },
+    "Audio.Log.PreviewStarted": {
+      "text": "Audio preview started: '{0}' (Channel: {1}, Filter: {2})"
+    },
+    "Audio.Log.PreviewStopped": {
+      "text": "Audio preview stopped."
+    },
+    "Audio.Log.BlipPreview": {
+      "text": "Character voice blip preview: '{0}' (Pitch: {1:F2}x, Vol: {2:P0}, Channel: {3})"
+    },
+    "Recovery.Log.UncleanExit": {
+      "text": "The previous session closed without saving; the last completed save is intact."
+    },
+    "Recovery.Log.Ready": {
+      "text": "Project file is corrupt/missing ({0}); recovery ready ({1}, {2} nodes). Restore from the recovery card."
+    },
+    "Recovery.Log.Applied": {
+      "text": "Recovery applied ({0}, {1} nodes)."
+    },
+    "Recovery.Log.Failed": {
+      "text": "Recovery could not be applied."
+    },
+    "Engine.Log.MountFailed": {
+      "text": "[ERROR] Project could not be attached to the engine: {0}"
+    },
+    "Engine.Notify.MountFailed": {
+      "text": "Project could not be attached to the engine; images may not show in the Game panel ({0})."
+    },
+    "Group.Log.SelectFirst": {
+      "text": "Select nodes first to make a group."
+    },
+    "Group.Log.Created": {
+      "text": "Group created: '{0}' ({1} nodes)."
+    },
+    "Chapter.Log.SplitFailed": {
+      "text": "Chapter split failed: {0}"
+    },
+    "Chapter.Log.Merged": {
+      "text": "Chapters merged and canvas refreshed."
+    },
+    "Chapter.Log.MergeFailed": {
+      "text": "Chapter merge failed: {0}"
+    },
+    "Play.Status.StartFailed": {
+      "text": "Game could not start — details in the Log"
+    },
+    "Play.Log.StartFailed": {
+      "text": "[ERROR] Game could not start: {0}"
+    },
+    "Play.Notify.Title": {
+      "text": "Play"
+    },
+    "Play.Notify.StartFailed": {
+      "text": "Game could not start: {0}"
+    },
+    "Assist.Log.GroundBaseline": {
+      "text": "OBS Assist: characters placed on the ground line (Ground Baseline)"
+    },
+    "Assist.Log.CharacterSize": {
+      "text": "OBS Assist: character size reset to the standard ratio (600x900)"
+    },
+    "Assist.Log.DialogueBanner": {
+      "text": "OBS Assist: dialogue box set as a bottom banner (1720x220)"
+    },
+    "Assist.Log.DialogueCentered": {
+      "text": "OBS Assist: dialogue box centered"
+    },
+    "Assist.Log.RotationReset": {
+      "text": "OBS Assist: scene rotations reset (Rotation Reset)"
+    },
+    "Save.Log.SnapshotFailed": {
+      "text": "Could not take a save snapshot: {0}"
+    },
+    "Save.Log.Saved": {
+      "text": "[PROJECT SAVED] {0} nodes and all components saved successfully ({1:HH:mm:ss})"
+    },
+    "Save.Log.BackgroundFailed": {
+      "text": "Background save failed: {0}"
+    },
+    "Save.Log.BackgroundWriteFailed": {
+      "text": "Background save could not be written."
+    },
+    "Dialog.OpenProject.Title": {
+      "text": "Choose project folder (the folder containing Assets/)"
+    },
+    "Project.Log.OpenCancelled": {
+      "text": "Opening the project was cancelled."
+    },
+    "Project.Notify.OpenTitle": {
+      "text": "Open Project"
+    },
+    "Project.Notify.MountFailed": {
+      "text": "Project could not be mounted in the engine ({0})."
+    },
+    "Project.Log.Loaded": {
+      "text": "   {0} nodes, {1} connections loaded."
+    },
+    "Project.Log.OpenError": {
+      "text": "Project open error: {0}"
+    },
+    "Dialog.SaveAs.Title": {
+      "text": "Save Project As (choose target folder)"
+    },
+    "Project.Log.SaveAsCancelled": {
+      "text": "Save As was cancelled."
+    },
+    "Dialog.BuildOutput.Title": {
+      "text": "Build: choose distribution / output folder"
+    },
+    "Build.Log.Cancelled": {
+      "text": "Build cancelled."
+    },
+    "Build.Log.Error": {
+      "text": "An error occurred during build: {0}"
+    },
+    "Lint.SnapshotFailed": {
+      "text": "Could not create lint snapshot: {0}"
+    },
+    "Lint.Log.Started": {
+      "text": "Search: [GRAPH LINT] background scan started..."
+    },
+    "Lint.Interrupted": {
+      "text": "Lint was interrupted: {0}"
+    },
+    "Package.Log.Cancelled": {
+      "text": "Package build cancelled."
+    },
+    "Package.Progress.Starting": {
+      "text": "Starting packaging..."
+    },
+    "Package.Notify.Title": {
+      "text": "Packaging"
+    },
+    "Package.Notify.Done": {
+      "text": "Asset package created successfully."
+    },
+    "Node.ComponentSummary": {
+      "text": "{0} COMPONENTS"
+    },
+    "Slot.State.Empty": {
+      "text": "Empty"
+    },
+    "Slot.State.Occupied": {
+      "text": "Occupied"
+    },
+    "Slot.Log.Loaded": {
+      "text": "Game slot {0} loaded."
+    },
+    "Slot.Log.SceneKept": {
+      "text": "; the running scene was kept."
+    },
+    "Slot.Log.LoadFailed": {
+      "text": "Game slot {0} could not be loaded"
+    },
+    "Search.NoResults": {
+      "text": "No results"
+    },
+    "Search.ResultCount": {
+      "text": "{0} results · {1:F1} ms"
+    },
+    "Confirm.Message": {
+      "text": "Do you confirm this action?"
+    },
+    "Confirm.Title": {
+      "text": "Confirm"
+    },
+    "Project.Error.BadTargetFolder": {
+      "text": "Invalid target folder."
+    },
+    "Project.Rename.Label": {
+      "text": "New Project Name"
+    },
+    "Project.Rename.Title": {
+      "text": "Rename Project"
+    },
+    "Snap.RightEdge": {
+      "text": "Right Edge (1920) "
+    },
+    "Snap.MarginLeft": {
+      "text": "Margin (60) "
+    },
+    "Snap.MarginRight": {
+      "text": "Margin (1860) "
+    },
+    "Snap.TopEdge": {
+      "text": "Top Edge (0) "
+    },
+    "Snap.GroundLine": {
+      "text": "Ground Line "
+    },
+    "LocDesk.Import.Title": {
+      "text": "Import CSV Translation"
+    },
+    "LocDesk.Export.Title": {
+      "text": "Export Translation"
+    },
+    "SplitScreen.Active": {
+      "text": "Split: {0}"
+    },
+    "SplitScreen.Off": {
+      "text": "Split Screen"
+    },
+    "Chapter.Log.Split": {
+      "text": "Split into chapters: {0}."
+    },
+    "Assets.Missing.Message": {
+      "text": "{0} assets were not found on disk: {1}"
+    },
+    "Canon.All": {
+      "text": "All"
+    },
+    "Canon.Image": {
+      "text": "Image"
+    },
+    "Canon.Audio": {
+      "text": "Audio"
+    },
+    "Canon.Script": {
+      "text": "Script"
+    },
+    "Canon.Package": {
+      "text": "Package"
+    },
+    "Canon.Folder": {
+      "text": "Folder"
+    },
+    "Canon.File": {
+      "text": "File"
+    },
+    "Canon.Choice": {
+      "text": "Choice"
+    },
+    "Canon.Camera": {
+      "text": "Camera"
+    },
+    "Canon.Transition": {
+      "text": "Transition"
+    },
+    "Canon.Condition": {
+      "text": "Condition"
+    },
+    "Canon.Variable": {
+      "text": "Variable"
+    },
+    "Canon.Dialogue": {
+      "text": "Dialogue"
+    },
+    "Canon.Character": {
+      "text": "Character"
+    },
+    "Canon.Jump": {
+      "text": "Jump"
+    },
+    "Canon.Theme.BoneDark": {
+      "text": "Bone White (Dark)"
+    },
+    "Canon.Theme.OledBlack": {
+      "text": "Pure Black (OLED)"
+    },
+    "Import.Log.Rejected": {
+      "text": "Import rejected: {0}"
+    },
+    "Import.Log.ConversionFailed": {
+      "text": "Import conversion failed: {0}"
+    },
+    "Import.Log.Imported": {
+      "text": "Imported Asset: {0} -> Assets/{1}"
+    },
+    "Import.Log.SkippedIdentical": {
+      "text": "Import skipped (identical): {0} -> Assets/{1}"
+    },
+    "Import.Log.SkippedKept": {
+      "text": "Import skipped (kept existing): {0} -> Assets/{1}"
+    },
+    "Import.Log.AutoImageConverted": {
+      "text": "Auto-imported image (converted) '{0}' into Assets/{1}/"
+    },
+    "Import.Log.AutoImage": {
+      "text": "Auto-imported image '{0}' into Assets/images/"
+    },
+    "Import.Log.SkippedIdenticalImage": {
+      "text": "Import skipped (identical): {0} -> Assets/images/{1}"
+    },
+    "Import.Log.ImportedImage": {
+      "text": "Imported Asset: {0} -> Assets/images/{1}"
+    },
+    "Import.Log.AutoAudioConverted": {
+      "text": "Auto-imported audio (converted) '{0}' into Assets/{1}/"
+    },
+    "Import.Log.AutoAudio": {
+      "text": "Auto-imported audio '{0}' into Assets/audio/"
+    },
+    "Import.Log.SkippedIdenticalAudio": {
+      "text": "Import skipped (identical): {0} -> Assets/audio/{1}"
+    },
+    "Import.Log.ImportedAudio": {
+      "text": "Imported Asset: {0} -> Assets/audio/{1}"
+    },
+    "Picker.Log.Bgm": {
+      "text": "Selected BGM track '{0}' for Audio Component"
+    },
+    "Picker.Log.Sfx": {
+      "text": "Selected SFX track '{0}' for Audio Component"
+    },
+    "Picker.Log.AudioFailed": {
+      "text": "Failed to pick audio file: {0}"
+    },
+    "Component.Log.Added": {
+      "text": "Added {0} component to '{1}' in Node #{2}"
+    },
+    "Component.Log.Unknown": {
+      "text": "Unknown component type: {0}"
+    },
+    "Component.Log.Removed": {
+      "text": "Removed {0} component from Node #{1}"
+    },
+    "Sync.Log.Fallback": {
+      "text": "Component-based scene sync failed, falling back to legacy: {0}"
+    },
+    "Picker.Log.Sprite": {
+      "text": "Selected Sprite '{0}' for Character Component (Auto-copied to Assets/images)"
+    },
+    "Picker.Log.Texture": {
+      "text": "Selected Texture '{0}' for Background Component (Auto-copied to Assets/images)"
+    },
+    "Picker.Log.ImageFailed": {
+      "text": "Failed to pick image file: {0}"
+    },
+    "Prefetch.Log.IndexRejected": {
+      "text": "[Play] Chapter feed: index rejected ({0})."
+    },
+    "Build.Log.Check": {
+      "text": "[BUILD CHECK] {0}"
+    },
+    "Build.Step1": {
+      "text": "[BUILD 1/4] Assets are being packaged..."
+    },
+    "Build.Step2": {
+      "text": "[BUILD 2/4] Native runtime is being copied..."
+    },
+    "Build.Step3": {
+      "text": "[BUILD 3/4] Launchers are being created..."
+    },
+    "Build.Step4": {
+      "text": "[BUILD 4/4] Release manifest is being verified..."
+    },
+    "Build.Complete": {
+      "text": "Build complete: {0}"
+    },
+    "Graph.Log.LegacyCopyNotRemoved": {
+      "text": "Legacy graph copy could not be removed: {0}"
+    },
+    "Graph.Log.SaveFailed": {
+      "text": "Failed to save story graph: {0}"
+    },
+    "Graph.Log.ActiveSaveFailed": {
+      "text": "Failed to save active_story.json: {0}"
+    },
+    "Graph.Log.ReadFailed": {
+      "text": "Failed to read story graph: {0}"
+    },
+    "Graph.Log.LoadFailed": {
+      "text": "Failed to load story graph: {0}"
+    },
+    "Graph.Log.StructureRolledBack": {
+      "text": "Structure state could not be applied, load rolled back: {0}"
+    },
+    "Graph.Log.Loaded": {
+      "text": "Loaded story graph from {0} ({1} nodes, {2} connections, format v{3})"
+    },
+    "Assets.Toast.Exists": {
+      "text": "'{0}' already exists."
+    },
+    "Assets.Toast.Deleted": {
+      "text": "'{0}' deleted."
+    },
+    "Import.Log.Cancelled": {
+      "text": "Import cancelled."
+    },
+    "Import.Log.Failed": {
+      "text": "Import failed: "
+    },
+    "Hierarchy.Log.Created": {
+      "text": "Created {0} in Node #{1}"
+    },
+    "Hierarchy.Log.Deleted": {
+      "text": "Deleted object '{0}' from Node #{1}"
+    },
+    "Hierarchy.Log.Duplicated": {
+      "text": "Duplicated object '{0}' in Node #{1}"
+    },
+    "Hierarchy.Log.BatchDeleted": {
+      "text": "Batch deleted {0} object(s) from Node #{1}"
+    },
+    "Hierarchy.Log.BatchDuplicated": {
+      "text": "Batch duplicated {0} object(s) in Node #{1}"
+    },
+    "Hierarchy.Log.BatchToggled": {
+      "text": "Batch toggled visibility of {0} object(s)"
+    },
+    "LocDesk.Saved": {
+      "text": " — saved"
+    },
+    "Library.Log.NodeAdded": {
+      "text": "Added node #{0} from library template '{1}'"
+    },
+    "Import.Log.AssetFailed": {
+      "text": "Failed to import asset: {0}"
+    },
+    "Undo.Toast": {
+      "text": "Undo: {0}"
+    },
+    "Redo.Toast": {
+      "text": "Redo: {0}"
+    },
+    "Graph.Log.WireStarted": {
+      "text": "Started drawing wire from Green Output Pin of Node #{0}..."
+    },
+    "Graph.Log.WireUnplugged": {
+      "text": "Unplugged cable from Node #{0}, re-routing wire..."
+    },
+    "Graph.Log.CreatedOnDrop": {
+      "text": "Created Node #{0} on empty drop + connected from #{1}"
+    },
+    "Graph.Log.DisconnectedIn": {
+      "text": "Disconnected {0} incoming cable(s) from Node #{1}"
+    },
+    "Graph.Log.DisconnectedOut": {
+      "text": "Disconnected {0} outgoing cable(s) from Node #{1}"
+    },
+    "Graph.Log.DisconnectedAll": {
+      "text": "Disconnected all {0} cable(s) attached to Node #{1}"
+    },
+    "Graph.Log.NodeDeleted": {
+      "text": "Deleted Node #{0} ({1})"
+    },
+    "Graph.Log.NodeAdded": {
+      "text": "Added new node #{0} at visible screen center ({1:F0}, {2:F0})"
+    },
+    "Engine.Status.Initializing": {
+      "text": "Initializing embedded C++ Engine..."
+    },
+    "Engine.Log.Starting": {
+      "text": "[Engine] Starting embedded RowlEngineCore library..."
+    },
+    "Engine.Status.InitFailed": {
+      "text": "Engine Init Failed — Check that libRowlEngineCore.so is built."
+    },
+    "Engine.Log.InitFailed": {
+      "text": "[Engine] RowlEngineCore initialization failed. Run: cmake --build build"
+    },
+    "Engine.Status.Mounting": {
+      "text": "Mounting project VFS..."
+    },
+    "Engine.Status.ApplyingSettings": {
+      "text": "Applying player settings..."
+    },
+    "Engine.Status.Ready": {
+      "text": "Engine Ready — Embedded C++ Runtime Active"
+    },
+    "Engine.Log.Mounted": {
+      "text": "[Engine] RowlEngineCore mounted isolated project: {0}"
+    },
+    "Layout.Log.DialogueSquare": {
+      "text": "Set Dialogue Box to Square (500x500) for Node #{0}"
+    },
+    "Layout.Log.DialogueBanner": {
+      "text": "Reset Dialogue Box to Standard Banner (1760x180) for Node #{0}"
+    },
+    "Layout.Log.BackgroundFull": {
+      "text": "Reset Background to Fullscreen Canvas (1920x1080) for Node #{0}"
+    },
+    "Layout.Log.CharacterDefault": {
+      "text": "Reset Character Sprite size to Default (360x540) for Node #{0}"
+    },
+    "HotReload.Log.NoNode": {
+      "text": "[Hot-Reload] No node selected."
+    },
+    "HotReload.Log.NoEngine": {
+      "text": "[Hot-Reload] Engine not running. Build libRowlEngineCore first."
+    },
+    "HotReload.Log.Pushed": {
+      "text": "[Hot-Reload] Scene pushed directly to engine (P/Invoke) — Node #{0}"
+    },
+    "Play.Log.Stepped": {
+      "text": "[Play] Stepped one frame (1/60s)"
+    },
+    "Play.Status.Active": {
+      "text": "Offscreen Play Mode Active"
+    },
+    "Engine.Status.ReadyOffscreen": {
+      "text": "Engine Ready — Offscreen C++ Runtime Active"
+    },
+    "Select.Log.Added": {
+      "text": "Selected Node #{0} ({1}) [Total: {2}]"
+    },
+    "Select.Log.Selected": {
+      "text": "Selected Node #{0} ({1})"
+    },
+    "Select.Log.All": {
+      "text": "Selected all {0} node(s)"
+    },
+    "Select.Log.Cleared": {
+      "text": "Cleared node selection"
+    },
+    "Select.Log.Inverted": {
+      "text": "Inverted node selection [Now selected: {0}]"
+    },
+    "Graph.Log.BatchDeleted": {
+      "text": "Batch deleted {0} node(s)"
+    },
+    "Graph.Log.BatchDuplicated": {
+      "text": "Batch duplicated {0} node(s) with internal wires preserved"
+    },
+    "Graph.Log.Copied": {
+      "text": "Copied {0} node(s) to clipboard"
+    },
+    "Graph.Log.Pasted": {
+      "text": "Pasted {0} node(s) from clipboard"
+    },
+    "Graph.Log.Aligned": {
+      "text": "Aligned {0} node(s) to {1}"
+    },
+    "Graph.Log.Distributed": {
+      "text": "Distributed {0} node(s) {1}"
+    },
+    "Assist.Log.BackgroundFit": {
+      "text": "OBS Assist: background fitted to the 1920x1080 screen (Fitted to Screen)"
+    },
+    "Project.Log.MountFailed": {
+      "text": "[ERROR] Project could not be mounted in the engine: {0}"
+    },
+    "Lint.Log.NoIssues": {
+      "text": "[GRAPH CHECK] No blocking asset or route issues found."
+    },
+    "Library.Log.AddFailed": {
+      "text": "[Library] Add failed: "
+    },
+    "Library.Log.CaptureFailed": {
+      "text": "[Library] Capture failed: "
+    },
+    "Library.Log.SaveFailed": {
+      "text": "[Library] Save failed: "
+    },
+    "Slot.Log.Saved": {
+      "text": "Game slot {0} saved."
+    },
+    "Slot.Log.Deleted": {
+      "text": "Game slot {0} deleted."
+    },
+    "Slot.Log.DeleteFailed": {
+      "text": "Game slot {0} could not be deleted."
+    },
+    "Snap.Log.Toggled": {
+      "text": "Snap Assist: {0}"
+    },
+    "Common.On": {
+      "text": "ON"
+    },
+    "Common.Off": {
+      "text": "OFF"
+    },
+    "Lint.Log.Error": {
+      "text": "Error [GRAPH CHECK] {0}"
+    },
+    "Lint.Log.Warning": {
+      "text": "Warning [GRAPH CHECK] {0}"
+    },
+    "Assets.View.List": {
+      "text": "List"
+    },
+    "Assets.View.Grid": {
+      "text": "Grid"
+    },
     "Hierarchy.Create": {
       "text": "Create"
     },
@@ -862,10 +2014,10 @@
       "text": "Search: object name"
     },
     "Hierarchy.SelectNode": {
-      "text": "Select a node from the graph"
+      "text": "Click a node in the graph; its objects appear here."
     },
     "Hierarchy.SelectedNode": {
-      "text": "SELECTED NODE"
+      "text": "NODE"
     },
     "Hub.BrandRowl": {
       "text": "ROWL"
@@ -1283,6 +2435,105 @@
     },
     "Inspector.Scene.NoBackground": {
       "text": "No background yet."
+    },
+    "Inspector.Scene.ShowWholeScene": {
+      "text": "Whole scene"
+    },
+    "Inspector.Scene.ObjectLabel": {
+      "text": "Object: "
+    },
+    "Inspector.Scene.ObjectNoSections": {
+      "text": "This object has no components yet. Add one from Advanced settings below."
+    },
+    "Inspector.Scope.Label": {
+      "text": "Scope"
+    },
+    "Inspector.Scope.Scene": {
+      "text": "Scene"
+    },
+    "Inspector.Scope.NoObject": {
+      "text": "No object selected"
+    },
+    "Inspector.Scene.Active": {
+      "text": "Active"
+    },
+    "Inspector.Scene.AddObject": {
+      "text": "Add object"
+    },
+    "Inspector.Scene.AddBackground": {
+      "text": "Background"
+    },
+    "Inspector.Scene.AddCharacter": {
+      "text": "Character"
+    },
+    "Inspector.Scene.AddDialogue": {
+      "text": "Dialogue"
+    },
+    "Inspector.Scene.AddAudio": {
+      "text": "Audio"
+    },
+    "Inspector.Scene.AddChoiceObject": {
+      "text": "Choice"
+    },
+    "Inspector.Scene.AddTransition": {
+      "text": "Transition"
+    },
+    "Inspector.Scene.AddCamera": {
+      "text": "Camera"
+    },
+    "Inspector.Scene.ObjectsLabel": {
+      "text": "OBJECTS IN SCENE"
+    },
+    "Inspector.Scene.NoObjects": {
+      "text": "This scene has no objects yet."
+    },
+    "Inspector.Scene.SettingsLabel": {
+      "text": "SCENE SETTINGS"
+    },
+    "Inspector.Scene.SettingMusic": {
+      "text": "Music"
+    },
+    "Inspector.Scene.SettingTransition": {
+      "text": "Transition"
+    },
+    "Inspector.Scene.SettingCamera": {
+      "text": "Camera"
+    },
+    "Inspector.Scene.SettingNone": {
+      "text": "None"
+    },
+    "Inspector.Scene.ObjectCount": {
+      "text": "{0} objects"
+    },
+    "Inspector.Scene.ChoiceCount": {
+      "text": "{0} choices"
+    },
+    "Inspector.Scene.EmptyObject": {
+      "text": "Empty object"
+    },
+    "Inspector.Scene.ComponentCount": {
+      "text": "{0} components"
+    },
+    "Inspector.Card.Menu": {
+      "text": "Component menu"
+    },
+    "Inspector.Card.Remove": {
+      "text": "Remove component"
+    },
+    "Inspector.Card.Enabled": {
+      "text": "Component enabled"
+    },
+    "Inspector.Scope.Node": {
+      "text": "Node"
+    },
+    "Inspector.Scene.WhatHappens": {
+      "text": "WHAT HAPPENS?"
+    },
+    "Inspector.Scene.OpenDialogue": {
+      "text": "Open the dialogue object"
+    },
+    "Inspector.Scene.AtmosphereLabel": {
+      "text": "ATMOSPHERE"
     },
     "Inspector.Scene.NoCamera": {
       "text": "No camera yet."
