@@ -131,6 +131,13 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K43 | Görsel (blok) betik | Luau'ya derlenen blok editörü · yalnız düğüm grafiği · yok | ⬜ Kod bilmeyen yazar için (K27) | K7, K36, K41 | ana | S2 |
 | K44 | Oyun mekaniği genişletmeleri | Zamanlı seçim, noktala-tıkla, mini oyun: yerleşik · mod/eklenti | ⬜ | K7, K13, K33 | — | S3 |
 | K45 | Editörde yapay zekâ yardımcısı + öğreticiler | Yardımcı (yazım, tutarlılık, çeviri önerisi), etkileşimli öğretici, başlangıç şablonları | ⬜ Eski editörde yardımcı paneli var (K22) | K27, K36, K40 | — | S3 |
+| K46 | Oyun varlıklarını koruma | Paket içinde şifreleme ya da karıştırma (yazarın resim/sesi kolayca çıkarılamasın) · koruma yok, yalnız lisans uyarısı. Gerçekçi hedef: "sıradan çıkarmayı zorlaştırmak", tam koruma değil | ⬜ **Eklendi 2026-12-05 (Chaple onayı).** Paket biçimini etkiler, erken düşünülmeli | K1, K14, K34 | ana | S2 |
+| K47 | Mağaza içerik kuralları | Yaş derecelendirmesi (IARC), Google Play / App Store yetişkin içerik kuralları, Steam yapay zekâ içerik beyanı; editörün yazara yardımı (içerik etiketleri, dışa aktarmada uyarı) | ⬜ **Eklendi 2026-12-05** | K20, K38 | — | S3 |
+| K48 | Varlık mağazası ve mod atölyesinin işletme tarafı | Ödeme altyapısı, KDV/vergi, şirket, iade; telif ihlali şikâyeti (takedown); yüklenen mod ve varlıklarda zararlı kod ve çalıntı içerik denetimi | ⬜ **Eklendi 2026-12-05.** Teknik taraf K33/K34'te; bu satır işletme ve hukuk | K21, K33, K34 | Chaple | S3 |
+| K49 | Sunucu altyapısı ve maliyeti | Telemetri toplayıcı, mod atölyesi, varlık mağazası, kullanıcı hesapları: kim barındırır, aylık maliyet, kimlik doğrulama, yedekleme | ⬜ **Eklendi 2026-12-05.** `telemetri.md` yalnız "ileride" diyor | K11, K33, K48 | — | S3 |
+| K50 | "Rowl" adı ve marka | Ad tescilli mi, başkası kullanıyor mu; marka başvurusu (Steam yayınından önce) | ⬜ **Eklendi 2026-12-05** | K21 | Chaple | S3 |
+| K51 | Motorla gelen varlıkların lisansı | Varsayılan yazı tipleri, arayüz sesleri, örnek resim/projelerin lisans listesi ve otomatik denetimi (kod için `cargo-deny` var, varlıklar için yok) | ⬜ **Eklendi 2026-12-05** | K14, K21, K40 | — | S3 |
+| K52 | Gerçek yazarla erken deneme | Hedef kullanıcı (K27) ile Faz 3 içinde 1–2 gerçek yazarın editörü denemesi: görev listesi, gözlem, telemetri; bulgular editör tasarımına geri döner | ⬜ **Eklendi 2026-12-05 (Chaple onayı).** Bugünkü planda ilk gerçek kullanıcı ancak Faz 6'da | K27, K36, K37 | ana | S2 |
 
 ### 5a. Alt oturumlara iletilecek ek gereksinimler
 Her alt oturum briefine şunlar eklenir:
@@ -215,7 +222,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 7. Dikey dilim onaylanırsa **Faz 1** (çekirdek) başlar.
 
 ## 7b. Faz 0'ın çıkış ölçütü (ne zaman "bitti" deriz)
-- K1–K45'in her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
+- K1–K52'nin her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
 - Dikey dilim Linux'ta ve Android'de çalışıyor, ölçümler K26 eşiklerinin altında, Chaple gerçek pencerede denedi.
 - K22 envanterinde her özelliğin bir yeri ve fazı var.
 - K30 geçiş stratejisi ve §10 faz haritası Chaple tarafından onaylandı.
