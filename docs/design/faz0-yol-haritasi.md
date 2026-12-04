@@ -139,6 +139,10 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K51 | Motorla gelen varlıkların lisansı | Varsayılan yazı tipleri, arayüz sesleri, örnek resim/projelerin lisans listesi ve otomatik denetimi (kod için `cargo-deny` var, varlıklar için yok) | ⬜ **Eklendi 2026-12-05** | K14, K21, K40 | — | S3 |
 | K52 | Gerçek yazarla erken deneme | Hedef kullanıcı (K27) ile Faz 3 içinde 1–2 gerçek yazarın editörü denemesi: görev listesi, gözlem, telemetri; bulgular editör tasarımına geri döner | ⬜ **Eklendi 2026-12-05 (Chaple onayı).** Bugünkü planda ilk gerçek kullanıcı ancak Faz 6'da | K27, K36, K37 | ana | S2 |
 | K53 | Oyun içi reklam ve satın alma (eklenti) | Motorda ortak `ads` / satın alma arayüzü; platform bağlayıcıları ayrı eklenti (Android/iOS: AdMob · AppLovin MAX · Unity LevelPlay; web: H5 Games Ads; Steam'de oyun içi reklam yasak olabilir, doğrulanacak). Editörde reklam ayarları + hikâyede "Reklam noktası" düğümü, sıklık sınırı, kötü kullanım uyarıları; reklam yüklenemezse oyun devam eder. GDPR izin ekranı (UMP), iOS ATT, COPPA / Play aile kuralları; telemetri rızasıyla tek ekran | ⬜ **Eklendi 2026-12-05 — olası, karar değil.** Reklam düğümü ve rıza veri modelini etkiler; Faz 0'da bir sayfa, yapım Faz 4–5 | K1, K11, K33, K38 | — | S3 |
+| K54 | Topluluk ve destek | Discord / forum, editörün içinden tek tıkla hata bildirme (telemetri ve çökme günlüğü ekli, yazar onayıyla), herkese açık yol haritası, katkı rehberi | ⬜ **Eklendi 2026-12-05 (Chaple onayı)** | K11, K40, K52 | — | S3 |
+| K55 | Tanıtım ve yayın planı | Web sitesi, geliştirme günlüğü, fragman, Steam sayfası + istek listesi (yayından aylar önce), ilk duyurunun zamanı, mağaza sayfası metinleri (TR/EN) | ⬜ **Eklendi 2026-12-05 (Chaple onayı)** | K21, K50, K57 | Chaple | S3 |
+| K56 | Açık beta / erken erişim programı | K52 ile kararlı 1.0.0 arası: katılımcılar, sürüm kanalı (K39), hata sıralama, sürüm notları, geri bildirim döngüsü | ⬜ **Eklendi 2026-12-05 (Chaple onayı)** | K39, K52, K54 | — | S3 |
+| K57 | Vitrin oyunu | Rowl ile yapılmış kısa, kaliteli örnek oyun: motoru kanıtlar, video serisinde (K40) ve tanıtımda (K55) kullanılır, gerçek kullanımda hataları yakalar. Planı erken yapılır, motor ihtiyaçlarını yönlendirir | ⬜ **Eklendi 2026-12-05 (Chaple onayı)** | K22, K27, K40, K55 | — | S2 |
 
 ### 5a. Alt oturumlara iletilecek ek gereksinimler
 Her alt oturum briefine şunlar eklenir:
@@ -223,7 +227,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 7. Dikey dilim onaylanırsa **Faz 1** (çekirdek) başlar.
 
 ## 7b. Faz 0'ın çıkış ölçütü (ne zaman "bitti" deriz)
-- K1–K52'nin her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
+- K1–K57'nin her biri için ya kabul edilmiş bir ADR var ya da "neden sonraya kaldı" yazılı.
 - Dikey dilim Linux'ta ve Android'de çalışıyor, ölçümler K26 eşiklerinin altında, Chaple gerçek pencerede denedi.
 - K22 envanterinde her özelliğin bir yeri ve fazı var.
 - K30 geçiş stratejisi ve §10 faz haritası Chaple tarafından onaylandı.
