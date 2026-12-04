@@ -138,6 +138,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | K50 | "Rowl" adı ve marka | Ad tescilli mi, başkası kullanıyor mu; marka başvurusu (Steam yayınından önce) | ⬜ **Eklendi 2026-12-05** | K21 | Chaple | S3 |
 | K51 | Motorla gelen varlıkların lisansı | Varsayılan yazı tipleri, arayüz sesleri, örnek resim/projelerin lisans listesi ve otomatik denetimi (kod için `cargo-deny` var, varlıklar için yok) | ⬜ **Eklendi 2026-12-05** | K14, K21, K40 | — | S3 |
 | K52 | Gerçek yazarla erken deneme | Hedef kullanıcı (K27) ile Faz 3 içinde 1–2 gerçek yazarın editörü denemesi: görev listesi, gözlem, telemetri; bulgular editör tasarımına geri döner | ⬜ **Eklendi 2026-12-05 (Chaple onayı).** Bugünkü planda ilk gerçek kullanıcı ancak Faz 6'da | K27, K36, K37 | ana | S2 |
+| K53 | Oyun içi reklam ve satın alma (eklenti) | Motorda ortak `ads` / satın alma arayüzü; platform bağlayıcıları ayrı eklenti (Android/iOS: AdMob · AppLovin MAX · Unity LevelPlay; web: H5 Games Ads; Steam'de oyun içi reklam yasak olabilir, doğrulanacak). Editörde reklam ayarları + hikâyede "Reklam noktası" düğümü, sıklık sınırı, kötü kullanım uyarıları; reklam yüklenemezse oyun devam eder. GDPR izin ekranı (UMP), iOS ATT, COPPA / Play aile kuralları; telemetri rızasıyla tek ekran | ⬜ **Eklendi 2026-12-05 — olası, karar değil.** Reklam düğümü ve rıza veri modelini etkiler; Faz 0'da bir sayfa, yapım Faz 4–5 | K1, K11, K33, K38 | — | S3 |
 
 ### 5a. Alt oturumlara iletilecek ek gereksinimler
 Her alt oturum briefine şunlar eklenir:
@@ -348,12 +349,35 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 - **Varlık mağazası:** Herkes kendi paketini satar, Rowl komisyon alır. Bu K33 (modlar) ve K38 (platform hizmetleri) ile birlikte tasarlanır.
 - İleride bulut hizmetleri gelebilir: kayıt eşitleme, web'de yayınlama.
 
-**Olası seçenek — karar değil (Chaple, 2026-12-05): ücretsiz motor + ücretli hazır bulut hizmetleri**
-- Motor ve editör ücretsiz olabilir; gelir, sunucu gerektiren **hazır** hizmetlerin aboneliğinden gelir. Ücretsiz kademe belli bir sınıra kadar (ör. aylık oyuncu sayısı, veri saklama süresi); üstü ücretli.
-- **İsteyen kendisi kurar:** her hizmetin açık arayüzü var; yazar kendi sunucusunu bağlar, ücret ödemez. Ücret yalnız bizim hazır paketimize. Veri standart biçimde (OpenTelemetry) ve her an dışa aktarılabilir; kilitleme yok.
-- Aday hizmetler: oyuncu verisinin geliştirici paneline gelmesi (analitik), çökme raporları, platformdan bağımsız bulut kayıt (karar 27), **Mac'siz iOS derleme**, yayından sonra güncelleme dağıtımı (K39), web'de yayınlama.
-- Bağlı: K11 telemetri, K48 işletme, K49 sunucu ve maliyet; KVKK/GDPR'de "veri işleyen" sorumluluğu.
-- Bugünkü "editör satılır" modeliyle birlikte ya da onun yerine olabilir; Chaple ile ayrıca konuşulacak.
+**Olası para kazanma modelleri — hiçbiri karar değil (Chaple, 2026-12-05)**
+Hepsi aday olarak kaydedildi; birlikte de kullanılabilirler. Yukarıdaki "Gelir" (karar 5) bugünkü plan olarak kalır, bu liste onun yanında değerlendirilir. Örnekler bilgi amaçlıdır; karar öncesi güncel hâlleri kontrol edilir.
+
+*Rowl'un geliri:*
+| # | Model | Örnek | Not |
+|---|---|---|---|
+| G1 | Editörü satmak (Steam, mobil mağazalar) | Aseprite | Bugünkü plan (karar 5) |
+| G2 | Ücretsiz araç + Steam'de "destekçi sürümü" | Krita | Kitle toplarken küçük gelir |
+| G3 | Bağış: GitHub Sponsors / Patreon / kurumsal fon | Ren'Py, Godot, Blender | Büyük kitle olmadan küçük kalır |
+| G4 | Ücretsiz motor + ücretli **hazır** bulut hizmetleri (abonelik, ücretsiz kademe sınırlı) | Unity Gaming Services, W4 Games | İsteyen kendi sunucusunu kurar, ücret yalnız hazır pakete; veri standart biçimde ve dışa aktarılabilir. Adaylar: oyuncu verisi → geliştirici paneli (analitik), çökme raporları, platformdan bağımsız bulut kayıt (karar 27), **Mac'siz iOS derleme**, güncelleme dağıtımı (K39), web'de yayınlama |
+| G5 | Ek paketler: şablon, görsel, ses | Blender Studio | Bugünkü planda da var |
+| G6 | Varlık mağazası komisyonu | Unity Asset Store, Fab | Ancak kitle büyüyünce işler; K48 |
+| G7 | Ticari kullanım / yayın lisansı (kişisel ücretsiz, ticari yayın ücretli) | GameMaker | Motor MIT olduğu için yalnız editörde uygulanabilir |
+| G8 | Gelir sınırını geçen oyundan pay | Unreal | Takibi zor; tek geliştirici için ağır |
+| G9 | Hazır reklam yönetimi hizmeti (çoklu ağ, raporlar) | — | G4'ün parçası olabilir |
+| G10 | Destek, özel geliştirme, konsol aktarımı | W4 Games | Talep gelince |
+
+*Yazarın oyunundan kazanması (motorun sunacağı araçlar):*
+| # | Model | Not |
+|---|---|---|
+| Y1 | Oyunu ücretli satmak | Mağazanın kendi sistemi |
+| Y2 | Oyun içi satın alma (bölüm, kostüm, ek hikâye) | K38; K42 ek içerikle bağlantılı |
+| Y3 | **Oyun içi reklam** (eklenti, K53) | Ödüllü / ara / afiş; gelir doğrudan yazarın reklam hesabına |
+| Y4 | Bölüm bölüm satış / sezon bileti | Y2'nin özel hâli |
+| Y5 | Patreon tarzı erken erişim kanalı | Sürüm kanalları (K39) ile |
+
+*Kaçınılacaklar (dersler):* sonradan kural değiştirmek ya da yükleme başına ücret (Unity 2023), oyunlara zorunlu reklam, reklam gelirinden habersiz pay almak.
+
+*Engeller (karar öncesi çözülecek):* ödeme altyapısı (Stripe Türkiye şirketlerini kabul etmiyor olabilir; Paddle / Lemon Squeezy gibi aracı satıcılar), şirket ve vergi (genç girişimci istisnası mali müşavirle doğrulanır), sunucu maliyeti ve hizmetin kesintisiz olması (K49), KVKK/GDPR'de "veri işleyen" sorumluluğu, pazar küçük ve Ren'Py ücretsiz.
 
 **Lisans:**
 - **Motor (oyuncu çalışma zamanı): MIT/Apache-2.0.** Yazarların oyunları her mağazaya serbestçe çıkar. GPL App Store ile uyumsuz olduğu için elendi.
