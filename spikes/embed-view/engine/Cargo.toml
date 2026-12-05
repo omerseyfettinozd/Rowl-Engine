@@ -1,0 +1,22 @@
+[package]
+name = "rowl_embed"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "rowl_embed"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Varlıkları ikiliye göm (Android için; masaüstü dosyadan okur).
+embed = ["common/embed"]
+
+[dependencies]
+common = { path = "../../render-text/common", features = ["embed"] }
+wgpu = "30"
+pollster = "1"
+bytemuck = "1"
+
+[build-dependencies]
+csbindgen = "=1.9.8"
