@@ -12,8 +12,7 @@
 
 **Kaldı**
 1. `lines` kipinde Honor "ortada yazma" hatası: 5400'de 100 harften 25'i, 20000'de 27'si ulaştı (aşağıda).
-2. Honor: gerçek klavye (SwiftKey IME) ile yazma ve dokunarak seçme. 2026-12-05'te yarıda kaldı: telefon
-   kullanımdaydı. `debug.k41.show focus` ile klavye açılıyor (`mInputShown=true`); harf girişi denenmedi.
+2. 60 Hz ölçüm serisi (Honor ayarından 60 Hz seçilmeli; adb ile değişmiyor).
 3. Redmi: **ölçülmedi** (bağlı değildi).
 
 ## Ek ölçümler (2026-12-05, Honor)
@@ -43,6 +42,16 @@ bu tahmin, 60 Hz'de ölçülmedi.
 **Seç / kopyala / yapıştır / geri al** (`debug.k41.show ops`, `results/android-honor-extra/ops-*.txt`): üç kipte de
 TAMAM; çökme yok. Aile emojisi tek geri silmede -2 birim (Linux'taki gibi). İki satır aşağı seçim: AvaloniaEdit 128
 karakter + satır sonu; TextBox ve satır satır 51 karakter, satır sonu yok.
+
+**Gerçek klavye (SwiftKey, Türkçe Q) ile yazma** (`debug.k41.show focus`, imleç metin başında, tuşlara dokunarak
+"ışık " yazıldı; `screenshots/honor-ime-*.jpg`, iki kez tekrarlandı):
+- TextBox ve satır satır: doğru → `ışık [1] Işığı…`.
+- **AvaloniaEdit: BOZUK** → `ıışış1ık ] Işığı…` (harfler çoğalıyor, `[` siliniyor, `1` kelimenin içine giriyor).
+  Her seferinde aynı. IME birleştirme (composition) AvaloniaEdit'in Android yolunda doğru işlenmiyor.
+
+**Dokunarak seçme** (`screenshots/honor-select-*.jpg`):
+- TextBox: uzun basınca kelime seçiliyor, tutamaçlar ve Kes / Kopyala / Yapıştır menüsü çıkıyor.
+- **AvaloniaEdit: seçim YOK** (uzun basma da sürükleme de bir şey seçmiyor).
 
 **Lisanslar** (`results/licenses.txt`): masaüstü 30 paket (29 MIT, ANGLE BSD-3-Clause), Android 79 paket (MIT /
 MIT + Apache-2.0). Hepsi izinli.
