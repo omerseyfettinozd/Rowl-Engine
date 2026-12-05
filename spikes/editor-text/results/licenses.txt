@@ -1,0 +1,3 @@
+NuGet Desktop/packages.lock.json: 30 paket, izinli {'MIT': 29}; elle bakılacak: ['avalonia.angle.windows.natives 2.1.27548.20260419: dosya:LICENSE']
+NuGet Android/packages.lock.json: 79 paket, izinli {'MIT': 19, 'MIT AND Apache-2.0': 60}; elle bakılacak: []
+Elle bakıldı (2026-12-05): avalonia.angle.windows.natives LICENSE = BSD-3-Clause (ANGLE Project Authors), izinli.
