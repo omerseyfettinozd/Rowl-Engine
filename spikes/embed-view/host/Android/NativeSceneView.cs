@@ -86,12 +86,50 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
-        var context = (parent as AndroidViewControlHandle)?.View.Context ?? Android.App.Application.Context;
+        var parentView = (parent as AndroidViewControlHandle)?.View;
+        var context = parentView?.Context ?? Android.App.Application.Context;
         _surfaceView = new SurfaceView(context);
+        if (Config.Get("zfix") == "1" && parentView is not null)
+            RaiseAvaloniaSurface(parentView);
         _surfaceView.Holder!.SetFixedSize((int)_width, (int)_height);
         _callback = new SurfaceCallback(this);
         _surfaceView.Holder.AddCallback(_callback);
         return new AndroidViewControlHandle(_surfaceView);
+    }
+
+    /// <summary>
+    /// Avalonia Android kendi içeriğini ayrı bir SurfaceView'e çizer; bizim SurfaceView'imiz de
+    /// pencerenin altında aynı z'de (-2) durur ve aralarındaki sıra tanımsız → editör öğeleri sahnenin
+    /// altında kalıyordu. Çözüm denemesi: Avalonia'nın yüzeyini "media overlay" (z=-1, bizimkinin üstü,
+    /// pencerenin altı) ve saydam yap; sahne bölgesinde Avalonia arka planı boş olduğundan sahne görünür.
+    /// </summary>
+    private void RaiseAvaloniaSurface(View start)
+    {
+        // AvaloniaView'i bul (start ya da ataları), içindeki SurfaceView'leri yükselt.
+        View? v = start;
+        while (v is not null)
+        {
+            if (v is ViewGroup g && Raise(g)) return;
+            v = v.Parent as View;
+        }
+
+        bool Raise(ViewGroup g)
+        {
+            var found = false;
+            for (var i = 0; i < g.ChildCount; i++)
+            {
+                var c = g.GetChildAt(i);
+                if (c is SurfaceView sv && !ReferenceEquals(sv, _surfaceView))
+                {
+                    sv.SetZOrderMediaOverlay(true);
+                    sv.Holder?.SetFormat(Android.Graphics.Format.Translucent);
+                    Config.Report?.Invoke($"K24_ZFIX {sv.GetType().Name}");
+                    found = true;
+                }
+                else if (c is ViewGroup cg && Raise(cg)) found = true;
+            }
+            return found;
+        }
     }
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)

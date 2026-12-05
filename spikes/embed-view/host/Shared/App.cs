@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using K24;
@@ -50,13 +51,65 @@ public partial class App : Application
             Child = statusText
         };
 
+        // overlay=1: sahnenin ÜSTÜNE editör öğeleri (düğme + yarı saydam "tutamaç" kutusu).
+        // Soru: yerel kipte (SurfaceView ayrı katman) Avalonia öğeleri sahnenin üstünde görünür mü,
+        // dokunuşlar Avalonia'ya ulaşır mı? Tıklama/dokunuş logcat'e K24_CLICK / K24_PTR olarak yazılır.
+        Control sceneArea = viewControl;
+        if (Config.Get("overlay") == "1")
+        {
+            var clicks = 0;
+            var button = new Button
+            {
+                Content = "Düğme",
+                Margin = new Thickness(40, 30, 0, 0),
+                Width = 110, Height = 44,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Background = Brushes.Orange, Foreground = Brushes.Black,
+            };
+            button.Click += (_, _) => { clicks++; Report($"K24_CLICK {clicks}"); };
+            var handle = new Border
+            {
+                Margin = new Thickness(200, 60, 0, 0),
+                Width = 80, Height = 80,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Background = new SolidColorBrush(Color.FromArgb(128, 255, 0, 0)),
+                BorderBrush = Brushes.Lime, BorderThickness = new Thickness(3),
+            };
+            // Saydam arka plan: NativeControlHost hiçbir şey çizmediği için isabet testinde görünmez;
+            // Transparent fırça isabet alır → sahneye dokunuş Avalonia'ya ulaşır (tutamaç sürükleme vb.).
+            var grid = new Grid { Background = Brushes.Transparent, Children = { viewControl, handle, button } };
+            grid.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+            {
+                var pt = e.GetPosition(grid);
+                Report($"K24_PTR {pt.X:F0},{pt.Y:F0} src={(e.Source as Control)?.GetType().Name}");
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            sceneArea = grid;
+        }
+
         var root = new DockPanel
         {
-            Children = { bar, viewControl }
+            Children = { bar, sceneArea }
         };
         DockPanel.SetDock(bar, Dock.Top);
         viewControl.VerticalAlignment = VerticalAlignment.Stretch;
         viewControl.HorizontalAlignment = HorizontalAlignment.Stretch;
+
+        if (Config.Get("zfix") == "1")
+        {
+            // Avalonia yüzeyi sahnenin üstüne alınınca sahne yalnız saydam bölgeden görünür.
+            root.AttachedToVisualTree += (_, _) =>
+            {
+                if (TopLevel.GetTopLevel(root) is { } tl)
+                {
+                    // Pencere saydamlığı İSTENMEZ (yoksa arkadaki ana ekran görünür); yalnız Avalonia
+                    // yüzeyinin arka planı saydam, pencerenin kendi arka planı opak kalır.
+                    tl.Background = Brushes.Transparent;
+                    Report($"K24_TRANSPARENCY {tl.ActualTransparencyLevel}");
+                }
+            };
+        }
 
         var lifetime = Application.Current!.ApplicationLifetime;
         if (lifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -94,6 +147,12 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void Report(string line)
+    {
+        Console.WriteLine(line);
+        Config.Report?.Invoke(line);
     }
 
     private static async Task StartBench(ISceneView view, TopLevel topLevel, double seconds, bool bench)
