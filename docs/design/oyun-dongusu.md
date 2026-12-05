@@ -1,6 +1,6 @@
 # K19: Oyun döngüsü, iş parçacıkları ve zamanlama
 
-- **Durum:** Öneri. Chaple onayı bekliyor.
+- **Durum:** **Kabul edildi (Chaple, 2026-12-06).**
 - **Deneme:** `spikes/runtime/` (`looptest`). Ham sayılar: `spikes/runtime/MEASURE.md`.
 - **İlgili:** K2 (bevy_ecs, `rowl-scene`), K3 (render), K11 (telemetri), K26 (bütçeler), K32 (modül aşamaları), K37 (başsız oynatma, sanal saat).
 

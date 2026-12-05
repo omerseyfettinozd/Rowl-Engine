@@ -1,6 +1,6 @@
 # K11: Telemetri ve olay toplama
 
-- **Durum:** Deneme yapıldı (`spikes/runtime/`, §9). Chaple onayı bekliyor.
+- **Durum:** **Kabul edildi (Chaple, 2026-12-06).** Deneme `spikes/runtime/` (§9).
 - **Tarih:** 2026-11-29
 - **Kural (Chaple):** "Motorda olan her türlü aktivite geliştirme aşamasında bir veridir; sürekli toplanıp bize ulaşmalı."
 
