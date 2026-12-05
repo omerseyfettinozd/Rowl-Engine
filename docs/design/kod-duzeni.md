@@ -1,12 +1,16 @@
 # K31: Kod düzeni ve repo
 
-- **Durum:** Önerildi (Dalga 1). Editör kısmı K41 sonucuna bağlı.
-- **Tarih:** 2026-11-29
+- **Durum:** Önerildi. Editör kısmı K41 (ADR 0006), K3/K23 (ADR 0003) ve K24 (ADR 0008) kararlarıyla tamamlandı (2026-12-05); Chaple onayı bekliyor.
+- **Tarih:** 2026-11-29, güncelleme 2026-12-05
 - **Dayandığı kararlar:**
   - K30: ayrı yeni motor, eski motor bakım modunda.
   - Karar 5: motor MIT/Apache, editör FSL-1.1-MIT.
   - Karar 6: yerleşik = mod, aynı kayıt defteri.
   - Karar 11: kalite kuralları ürün kodunda tam.
+  - ADR 0003: köprü `csbindgen`, editör ve motor aynı süreçte.
+  - ADR 0006: editör C# / .NET 10 + Avalonia 12.
+  - ADR 0008: sahne görünümü Android'de native, masaüstünde copy; tek `ISceneView`.
+  - K26: alt sınır Android 9 (API 28), GLES yedeği.
 
 ## 1. Neden
 Eski motorda yapı tek torbaydı: `MainWindowViewModel` 2828 satır, bileşen türleri 23 yerde elle yazılmış. Yeni motorda her parçanın sınırı **derleyici ve CI tarafından** korunur; yalnız belgeye bırakılmaz.
@@ -58,7 +62,9 @@ rowl2/
       rowl-l10n           # yerelleştirme (K18)
       rowl-runtime        # oyun döngüsü: sistemleri bir araya getirir (K19)
     bridge/
-      rowl-ffi            # C arayüzü; yalnız editör C# kalırsa (K41, K3)
+      rowl-editor-core    # editörün Rust tarafı: sahne düzenleme komutları, geri al/yinele (K36),
+                          # denetçi verisi, sahne görünümü (ISceneView'ın motor yarısı, K24)
+      rowl-ffi            # ince C arayüzü (extern "C"); csbindgen ile C#, cbindgen ile rowl.h üretir (ADR 0003)
     tools/
       rowl-convert        # eski proje ve kayıt dönüştürücü (karar 19)
       rowl-pack           # paketleyici / dışa aktarma çekirdeği
@@ -69,15 +75,44 @@ rowl2/
     rowl-player-android
     rowl-player-ios
     rowl-player-web
-  editor/                 # K41'e göre: C# çözümü (Avalonia) ya da Rust crate'leri
+  editor/                 # C# / .NET 10 + Avalonia 12 çözümü (ADR 0006) — ağaç §3a
   schemas/                # yerleşik bileşen şemaları (rowl.*.json)
   tests/golden/           # altın dosyalar: eski proje → dönüştürücü → beklenen çıktı
   fuzz/                   # cargo-fuzz hedefleri: sahne, kayıt, paket okuyucuları
   benches/                # criterion ölçümleri; eşikler docs/design/butceler.md
 ```
 
+- Faz 0 deneme kodu (`spikes/`) `rowl2/`'ye **taşınmaz**; ürün kodu kurallara uyarak yeniden yazılır, denemeler ölçüm kanıtı olarak kalır.
 - Bir crate **tek iş** yapar. Bir crate 5 bin satırı geçerse bölünmesi değerlendirilir.
 - Mod ve eklenti API'si (K33) `rowl-schema` ve `rowl-script` üzerinden açılır. Modcu iç crate'lere dokunmaz.
+
+## 3a. Editör ağacı (`rowl2/editor/`)
+
+```
+rowl2/editor/
+  LICENSE                 # FSL-1.1-MIT (karar 5)
+  Rowl.Editor.slnx
+  Directory.Build.props   # net10.0, Nullable, TreatWarningsAsErrors, çözümleyiciler; Avalonia 12 sürümü tek yerde
+  src/
+    Rowl.Bridge/          # csbindgen'in ürettiği NativeMethods.g.cs + güvenli sarmalayıcı:
+                          # BridgeException(Code, Message), tutamaklar, tampon büyütme, [UnmanagedCallersOnly] geri çağrılar
+    Rowl.Editor.Core/     # ViewModel'ler, komutlar, panel kayıt defteri (K9, K10), proje modeli — Avalonia'ya BAĞIMLI DEĞİL
+    Rowl.Editor.UI/       # Avalonia 12 görünümleri, Dock, tema (K27); ISceneView arayüzü + CopySceneView
+    Rowl.Editor.Desktop/  # masaüstü giriş noktası; uzun metin AvaloniaEdit (ADR 0006)
+    Rowl.Editor.Android/  # Android giriş noktası; NativeSceneView (SurfaceView + zfix, ADR 0008), uzun metin yerel EditText
+    Rowl.Editor.iOS/      # Faz 4 (CAMetalLayer native görünüm hedefi)
+  tests/
+    Rowl.Bridge.Tests/        # köprü sözleşmesi: hata kodları, panik sonrası kapanma, BufferTooSmall
+    Rowl.Editor.Core.Tests/   # ViewModel ve komut testleri (Avalonia'sız, hızlı)
+    Rowl.Editor.UITests/      # Avalonia.Headless ile arayüz testleri
+  scripts/
+    android-checks.sh     # ADR 0008 hız dışı denetimleri; Avalonia sürümü her değiştiğinde koşulur
+```
+
+- **Katman kuralı (C#):** `Core` → yalnız `Bridge`; `UI` → `Core` + `Bridge`; giriş noktaları (`Desktop`, `Android`, `iOS`) → `UI`. Platforma özgü kod yalnız giriş noktalarında. `cargo xtask check-layers` `.csproj` içindeki `ProjectReference` ve `PackageReference` (ör. `Core`'da Avalonia yasak) satırlarını da denetler.
+- **Üretilen kod:** `rowl-ffi`'nin `build.rs`'i `NativeMethods.g.cs` ve `include/rowl.h` dosyalarını üretir; ikisi de repoya girer. CI yeniden üretip `git diff --exit-code` ile farkı yakalar (C# ile Rust sözleşmesi hiç kopmaz).
+- **Yerel kütüphane paketleme:** `cargo xtask android` → `cargo ndk` ile `arm64-v8a` (`minSdk 28`, K26); `armeabi-v7a` K26 açık noktası. `.so` dosyaları `Rowl.Editor.Android` ve `rowl-player-android` tarafından alınır. Masaüstünde `cargo xtask desktop` → `librowl_ffi.{so,dll,dylib}`.
+- **Aynı süreç kuralları (ADR 0003):** release profilinde `panic = "abort"` yasak; motor tutamağının tek sahibi motor iş parçacığı, editör çağrıları kuyrukla gider.
 
 ## 4. Bağımlılık kuralı nasıl zorlanır
 Katmanlar, alttan üste:
@@ -88,13 +123,13 @@ Katmanlar, alttan üste:
 | 1 core | `rowl-util` → `rowl-telemetry` → `rowl-vfs`, `rowl-schema`, `rowl-frame` → `rowl-scene` → `rowl-module` → `rowl-story` → `rowl-save` | 0 + kendi katmanında solundakiler |
 | 2 systems | `rowl-render`, `rowl-text`, `rowl-audio`, … | 0, 1; **birbirini kullanmaz**. Ortak ihtiyaç 1'e iner ya da `rowl-runtime` bağlar |
 | 3 runtime | `rowl-runtime` | 0, 1, 2 |
-| 4 bridge / tools | `rowl-ffi`, `rowl-convert`, … | 0–3 |
+| 4 bridge / tools | `rowl-editor-core` → `rowl-ffi`; `rowl-convert`, … | 0–3 (+ kendi katmanında solundakiler) |
 | 5 apps / editor | `rowl-player-*`, editör | 0–4 |
 
 **Zorlama:**
 - `cargo xtask check-layers` komutu `cargo metadata` çıktısını `layers.toml` ile karşılaştırır. Yukarı doğru ya da yanlara (sistemden sisteme) bir bağlantı varsa **CI kırılır**.
 - `deny.toml` dış bağımlılıkları denetler: izinli lisanslar ve yasaklı crate'ler. Ayrıca aynı kütüphanenin iki sürümü gelirse uyarı verir.
-- Her crate `#![deny(unsafe_code)]` ile başlar. `unsafe` yalnız `layers.toml` içinde `unsafe_allowed = true` işaretli crate'lerde olur (ör. `rowl-ffi`, `rowl-platform`). Her `unsafe` bloğunun bir `// SAFETY:` açıklaması olur; `clippy::undocumented_unsafe_blocks` bunu zorlar.
+- Her crate `#![deny(unsafe_code)]` ile başlar. `unsafe` yalnız `layers.toml` içinde `unsafe_allowed = true` işaretli crate'lerde olur (ör. `rowl-ffi`, `rowl-platform`; `rowl-render` yalnız yüzey oluşturma için — `create_surface_unsafe`, `ANativeWindow`; `rowl-audio` yalnız libopus bağlaması için). Liste kısa tutulur, her ekleme gerekçeyle `layers.toml`'a yazılır. Her `unsafe` bloğunun bir `// SAFETY:` açıklaması olur; `clippy::undocumented_unsafe_blocks` bunu zorlar.
 
 ## 5. Lisanslar repoda nasıl durur
 - Bugünkü kök `LICENSE` dosyası **MIT**. Eski motor ve eski editör MIT olarak yayımlanmış durumda; geçmiş sürümler öyle kalır.
@@ -119,6 +154,7 @@ Katmanlar, alttan üste:
 - **Sürüm etiketleri:** Yeni motor için `rowl2-v0.x` biçimi kullanılır. 1.0 kararı Chaple'dadır.
 
 ## 8. Açık noktalar
-- **K41:** `rowl2/editor/` C# mı, Rust mı olacak? `rowl-ffi` crate'inin gerekip gerekmediği de buna bağlı.
+- ~~**K41:** `rowl2/editor/` C# mı, Rust mı?~~ ✅ C# / Avalonia 12 (ADR 0006); `rowl-ffi` gerekli (ADR 0003). Ağaç §3a.
+- **Oyna modu süreci (ADR 0003/0008):** ayrı süreç seçeneği açık; karar K28/K36. Ayrı süreç gelirse `apps/` altına ek bir giriş noktası eklenir, ağaç değişmez.
 - **K2 (ECS) ve K32 (motor modülleri):** ✅ kesinleşti — bkz. `motor-modulleri.md` (bevy_ecs yalnız `rowl-scene` içinde; yeni `rowl-module`, `rowl-frame`).
 - **Kod yorumlarının dili:** Öneri İngilizce; Chaple Türkçe isterse değişir.
