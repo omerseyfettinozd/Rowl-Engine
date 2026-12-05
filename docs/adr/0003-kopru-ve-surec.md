@@ -1,6 +1,6 @@
 # ADR 0003 — Editör–motor köprüsü ve süreç düzeni (K3 + K23)
 
-- **Durum:** Önerildi (Chaple onaylayınca "Kabul edildi" olur)
+- **Durum:** Kabul edildi (Chaple, 2026-12-05). Açık kanıt: iOS bağlama, Redmi; bkz. "Kabulden önce"
 - **Tarih:** 2026-12-05
 - **Deneme:** `spikes/bridge/` (ham sayılar: `MEASURE.md`)
 - **İlgili:** K3, K23, K19, K24, K25, K11
@@ -89,7 +89,7 @@ Gerekçeler:
 - **Olgunluk:** `a` (Cysharp) etkin bakımlıdır; `b` (`cbindgen`) çok yaygındır; `c`'nin C# üreticisi üçüncü taraftır ve belirli bir `uniffi` sürümüne kilitlidir.
 - **Derleme ve ikili boyutu:** Android `.so` boyutu `a` ve `b`'de `668 KB`, `c`'de `805 KB` (+ `2359` satır üretilmiş C#) oldu.
 
-## Karar (öneri)
+## Karar
 
 - **K3 (köprü):** **(a) `csbindgen` (`1.9.8`)** seçilir. Aynı `extern "C"` yüzeyinden `cbindgen` (`0.29.4`) ile C başlık dosyası da üretilir (belgeleme ve ileride C/Swift barındırıcıları için), ancak C# bağlaması `csbindgen`'den gelir. `uniffi` elenmez ama hız ve GC yükü nedeniyle seçilmez.
 - **K23 (süreç düzeni):** Editör ile motor çekirdeği (sahne düzenleme, şema, denetçi) **aynı süreçte**, FFI ile çalışır. Gerekçe: IPC `~7000` kat yavaştır, denetçi gibi sık çağrılar bir kareyi tek başına doldurur, iOS ayrı sürece izin vermez ve tek yol her cihazda aynı kodun çalışmasını sağlar.
