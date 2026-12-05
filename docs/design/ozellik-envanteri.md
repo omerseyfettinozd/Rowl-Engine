@@ -1,8 +1,16 @@
 # K22 — Eski motor + editör özellik envanteri
 
-- **Durum:** Taslak (Dalga 1). Eski kod ve belgeler bir Sonnet ajanıyla tarandı; şef örnekleme yaparak doğruladı (2026-11-29).
+- **Durum:** **Doğrulandı (2026-12-06)**; Chaple'ın gözden geçirmesi bekleniyor. Eski kod ve belgeler bir Sonnet ajanıyla tarandı; şef örnekleme yaparak doğruladı (2026-11-29).
   - Doğrulanan iddialar: `condition` bileşenini motor işlemiyor; `parity_presenter` hiçbir yerden çağrılmıyor; oyun kumandası kodu yok.
-  - Diğer satırlar kanıt sütunundaki `dosya:satır` ile kontrol edilmeli. Faz sonu kontrollerinde bu liste esas alınır.
+  - **Satır satır doğrulama (2026-12-06):**
+    - Kontrol edilen: 6 bölümün 181 tablo satırı (§7 özeti satır sayımına göre düzeltildi: önce 183 / kısmi 37 yazıyordu). İşçi modeller (9router/bedava) her satırın kanıt dosyasını açıp durum ve iddiayı kodla karşılaştırdı.
+    - Şef örneklemesi: rastgele 6 "doğru" satır yerinde doğrulandı, hepsi tuttu.
+    - İtiraz edilen 6 satırın şef incelemesi:
+      - **PL-08:** kanıt satırı kaymış, düzeltildi.
+      - **PL-11, ED-02:** işçi yanıldı; tablo zaten "kısmi" diyor ve doğru.
+      - **ED-03:** işçi "ters seçim yok" dedi; `EditorSelectionCoordinator.InvertNodeSelection` ve testi var, tablo doğru.
+      - **GT-01:** ses telemetrisi var (tabloda yazılı), genel olay telemetrisi yok; "yalnız belgede" korunur.
+    - Faz sonu kontrollerinde bu liste esas alınır.
 - **Tarih:** 2026-11-29 (taranan kod: `cd899fb` + Faz 0 dalı)
 - **Kural:** Yeni motorda hiçbir özellik sessizce kaybolmaz. Bir özellik bilerek bırakılacaksa burada "bırakıldı + neden" yazılır.
 
@@ -212,7 +220,7 @@ Okuma kılavuzu:
 | PL-05 Android arm64 | Deneysel APK (NDK, Gradle'sız), tek gerçek cihaz (2026-10-23), kayıt/profil `<files>/data`; sürüm imzalı paket yok | `packaging/android/*`; `docs/PLATFORM_SUPPORT.md` | kısmi | K38 | 4 |
 | PL-06 iOS | Yalnız `Info.plist` + betik iskeleti, hiç çalıştırılmadı | `packaging/ios/*`; `docs/PLATFORM_SUPPORT.md` | yalnız belgede | K38 | 4 |
 | PL-07 Platform ana bilgisayarı soyutlaması | `PlatformHost`: varlık akışı, yazılabilir kayıt/profil yolu, yaşam döngüsü, girdi olayları, çizim yüzeyi, ses odağı; varsayılanlar masaüstü | `engine/src/platform/platform_host.cpp`; `engine/include/rowl/platform/platform_host.hpp`; `tests/test_platform_host.cpp` | tam | K38 | 1 |
-| PL-08 Kullanıcı veri dizini | Linux `XDG_DATA_HOME`, Windows `LocalAppData`, macOS `Application Support`; oyun başına `games/<id>/{saves,profile}` | `engine/src/platform/user_data_directories.cpp:34`; `game_data_layout.cpp` | tam | K38 + K1 | 1 |
+| PL-08 Kullanıcı veri dizini | Linux `XDG_DATA_HOME`, Windows `LocalAppData`, macOS `Application Support`; oyun başına `games/<id>/{saves,profile}` | `engine/src/platform/user_data_directories.cpp:31-99`; `engine/src/state/game_data_layout.cpp:92-99,228-231` | tam | K38 + K1 | 1 |
 | PL-09 Çok çalışma örneği | Aynı süreçte birden çok motor tutamacı; SDL video/ses kira yönetimi; pencere olayları kimliğe göre | `engine/src/platform/sdl_subsystem_lease.cpp`; `sdl_event_dispatcher.cpp`; `docs/PLATFORM_SUPPORT.md` "Multi-runtime" | tam | K24 + K38 | 2 |
 | PL-10 Çizim yedek kuralı | SDL/CPU yazı çizimi temel; GPU-MSDF yalnız Linux, isteğe bağlı | `docs/PLATFORM_SUPPORT.md` "Renderer rule"; `CMakeLists.txt` | tam | K4 | 4 |
 | PL-11 Düşük cihaz bütçesi | Kare/bellek/başlangıç ölçütü hedefleri belgelenmiş; ölçüm betikleri var; ölçülmüş eşik ve düşük cihaz kapısı yok | `docs/PLATFORM_SUPPORT.md` "Low-end performance rule"; `tools/run_native_benchmarks.sh` | kısmi | K37 + K38 | 6 |
@@ -238,17 +246,17 @@ Okuma kılavuzu:
 
 ## 7. Özet
 
-Toplam **183** özellik satırı: **tam 120 · kısmi 37 · yalnız belgede 26**.
+Toplam **181** özellik satırı: **tam 120 · kısmi 35 · yalnız belgede 26**.
 
 | Grup | Toplam | tam | kısmi | yalnız belgede |
 |---|---:|---:|---:|---:|
-| Oyuncu (OY) | 73 | 42 | 20 | 11 |
+| Oyuncu (OY) | 71 | 42 | 18 | 11 |
 | Hikâye/betik (HK) | 22 | 15 | 2 | 5 |
 | Varlık/paket (VP) | 20 | 12 | 4 | 4 |
 | Editör (ED) | 44 | 36 | 5 | 3 |
 | Platform (PL) | 12 | 6 | 5 | 1 |
 | Geliştirici araçları (GT) | 12 | 9 | 1 | 2 |
-| **Toplam** | **183** | **120** | **37** | **26** |
+| **Toplam** | **181** | **120** | **35** | **26** |
 
 Not: "tam" yalnız kodda var ve test/kapıya bağlı demektir. Gerçek cihaz/GUI kanıtı ayrıdır (Windows, macOS, Android satırlarında "kısmi" yazılı).
 
