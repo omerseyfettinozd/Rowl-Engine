@@ -1,0 +1,13 @@
+[package]
+name = "rowl_bridge_ipc"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rowl_bridge_ipc"
+path = "src/main.rs"
+
+[dependencies]
+bridge_core = { path = "../core" }

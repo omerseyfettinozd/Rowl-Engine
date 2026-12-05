@@ -1,0 +1,5 @@
+language = "C"
+include_guard = "ROWL_BRIDGE_H"
+autogen_warning = "/* cbindgen ile üretildi; elle düzenleme. */"
+[enum]
+prefix_with_name = true
