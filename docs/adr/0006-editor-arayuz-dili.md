@@ -113,12 +113,14 @@ gecikme ve açılışta egui'nin gerisinde, Android'de metin gecikmesi. Kabul ed
 - **Sonuç özeti:**
   - **Honor DNY-NX9 (120 Hz, ortanca tuş → harf):** `TextBox` 500'de 24,9 ms iken 5400'de 82,9 ms, 20000'de 253,9 ms oldu. `AvaloniaEdit` her uzunlukta 16,5–16,8 ms (p99: 25,9–34,3 ms; 100/100 harf) verdi. Satır başına `TextBox` başta 16,6 ms verdi ancak 5400 ve 20000'de ortada yazmada harf kaçırdı (25/100 ve 27/100; geçersiz) ve kaydırma p99'u 20000'de 35,5 ms'ye çıktı.
   - **Linux (geliştirme makinesi, ortanca):** `AvaloniaEdit` her uzunlukta 6,7 ms (satır satır 6,0 ms) ile ≤ 16 ms bütçesinin altında kaldı; `TextBox` 5400'de 16,7 ms, 20000'de 45 ms'ye çıktı.
-- **Koşul durumu:** Avalonia 12 kararının metin gecikmesi koşulu **`AvaloniaEdit` ile sağlandı, standart `TextBox` ile sağlanmadı.** Honor 120 Hz'de ölçüldü (16,6 ms ≈ 2 kare). Aynı gün PR #25 APK kalibrasyonu: aynı APK 30 Kasım'da (60 Hz) ~2 kat yavaştı; 60 Hz orta sınıf telefonda AvaloniaEdit ~33 ms (bütçe sınırında) beklenir, ölçülmedi.
-- **Öneri (Chaple onayına):** Uzun metin alanlarında `AvaloniaEdit 12.0.0` kullanılması, standart `TextBox`'ın kısa alanlarla sınırlandırılması ve satır başına `TextBox` yaklaşımının elenmesi önerilir.
+- **Koşul durumu:** Avalonia 12 kararının metin gecikmesi koşulu **`AvaloniaEdit` ile sağlandı, standart `TextBox` ile sağlanmadı.** Honor 120 Hz'de ölçüldü (16,6 ms ≈ 2 kare). Aynı gün PR #25 APK kalibrasyonu: aynı APK 30 Kasım'da (60 Hz) ~2 kat yavaştı; Honor 60 Hz'de de ölçüldü: AvaloniaEdit ortanca 33,1–33,3 ms (bütçe sınırında, p99 49–58 ms), TextBox 49 / 130 / 310 ms.
+- **Öneri (Chaple onayına):** Hız için AvaloniaEdit tek aday, ama Android'de klavye, dokunarak seçme ve ekran okuyucu eksik. Ya AvaloniaEdit'in Android girişi düzeltilir (IME + dokunma + erişilebilirlik; iş tahmini ayrıca), ya kısa alanlarda TextBox kalır ve uzun metin için başka yol aranır. Satır satır yaklaşımı (ortada yazma hatası, ortak seçim/geri al yok) elenir.
 - **Açık riskler:**
   - `AvaloniaEdit`'te pano yavaşken yapıştırma bitmeden gelen geri al uygulamayı çökertti (`There are no open undo groups`, `EditingCommandHandler.OnPaste`; Linux'ta odaksız XWayland panosunda görüldü).
   - Aile emojisi (`👨‍👩‍👧`) tek geri silmede üç kipte de parçalanıyor (-2 birim).
   - **Ekran okuyucu:** Honor `uiautomator dump`'ta `AvaloniaEdit` metni vermiyor (yalnız "Diyalog metni" adı; odaklanamaz, düzenlenebilir rolü yok). TextBox veriyor. Erişilebilirlik eşlemesi ek iş.
-  - Gerçek IME (SwiftKey) ile yazma ve dokunarak seçme denenmedi. Seç/kopyala/yapıştır/geri al uygulama içi tuşlarla Honor'da üç kipte TAMAM; TR/emoji/Arapça doğru çiziliyor.
+  - **Gerçek klavye (SwiftKey) AvaloniaEdit'te BOZUK:** "ışık " yazınca metin `ıışış1ık ]` oluyor (iki denemede aynı); TextBox ve satır satır doğru. Android IME birleştirmesi AvaloniaEdit'te düzeltilmeden kullanılamaz.
+  - **Dokunarak seçme AvaloniaEdit'te YOK** (uzun basma / sürükleme); TextBox'ta kelime seçimi ve Kes/Kopyala/Yapıştır menüsü var.
+  - Seç/kopyala/yapıştır/geri al uygulama içi tuşlarla Honor'da üç kipte TAMAM; TR/emoji/Arapça doğru çiziliyor.
   - Redmi ölçülmedi; Honor üst-orta sınıf bir cihaz.
   - Lisanslar: tüm paketler MIT / Apache-2.0 / BSD-3 (izinli).
