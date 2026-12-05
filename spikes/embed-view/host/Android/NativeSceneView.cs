@@ -33,12 +33,18 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
     private float _markerX = 0.5f;
     private bool _markerDirty;
     private readonly long _t0 = Stopwatch.GetTimestamp();
+    private static int s_nextId;
+    private static readonly HashSet<SurfaceView?> s_sceneSurfaces = new();
+    private readonly int _id = ++s_nextId;
+    private int _surfW, _surfH, _createdCount;
 
     public NativeSceneView(uint width, uint height)
     {
         _width = width;
         _height = height;
     }
+
+    public byte[] Snapshot() => Bridge.Snapshot(_handle, PixelWidth, PixelHeight);
 
     public string Mode => "native";
     public uint PixelWidth => _width;
@@ -89,6 +95,7 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
         var parentView = (parent as AndroidViewControlHandle)?.View;
         var context = parentView?.Context ?? Android.App.Application.Context;
         _surfaceView = new SurfaceView(context);
+        lock (s_sceneSurfaces) s_sceneSurfaces.Add(_surfaceView);
         if (Config.Get("zfix") == "1" && parentView is not null)
             RaiseAvaloniaSurface(parentView);
         _surfaceView.Holder!.SetFixedSize((int)_width, (int)_height);
@@ -119,7 +126,9 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
             for (var i = 0; i < g.ChildCount; i++)
             {
                 var c = g.GetChildAt(i);
-                if (c is SurfaceView sv && !ReferenceEquals(sv, _surfaceView))
+                // Sahne yüzeyleri (bu ve diğer NativeSceneView'ler) atlanır; yalnız Avalonia'nınki yükselir.
+                bool isScene; lock (s_sceneSurfaces) isScene = s_sceneSurfaces.Contains(c as SurfaceView);
+                if (c is SurfaceView sv && !isScene)
                 {
                     sv.SetZOrderMediaOverlay(true);
                     sv.Holder?.SetFormat(Android.Graphics.Format.Translucent);
@@ -136,6 +145,7 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
     {
         StopAndDestroy();
         if (_surfaceView is { } sv && _callback is { } cb) sv.Holder?.RemoveCallback(cb);
+        lock (s_sceneSurfaces) s_sceneSurfaces.Remove(_surfaceView);
         _surfaceView = null;
         base.DestroyNativeControlCore(control);
     }
@@ -154,6 +164,9 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
                     "rowl_view_create_android_surface");
             }
             _handle = h;
+            _createdCount++;
+            _surfW = (int)_width; _surfH = (int)_height;
+            Config.Report?.Invoke($"K24_SURFACE_CREATED id={_id} n={_createdCount}");
         }
         finally
         {
@@ -167,12 +180,15 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
 
     private void OnSurfaceChanged(int width, int height)
     {
+        _surfW = width; _surfH = height;
+        Config.Report?.Invoke($"K24_SURFACE_CHANGED id={_id} {width}x{height}");
         if (_handle != 0 && width > 0 && height > 0)
             Bridge.Check(NativeMethods.rowl_view_surface_resize(_handle, (uint)width, (uint)height), "rowl_view_surface_resize");
     }
 
     private void StopAndDestroy()
     {
+        if (_handle != 0) Config.Report?.Invoke($"K24_SURFACE_DESTROYED id={_id}");
         _running = false;
         if (_frameCallback is { } fc) Choreographer.Instance!.RemoveFrameCallback(fc);
         if (_handle != 0)
@@ -214,6 +230,8 @@ public sealed class NativeSceneView : NativeControlHost, ISceneView
         }
 
         OnFrame?.Invoke(new FrameSample(rafTs, timings.render_ms, timings.readback_ms, csMs));
+        if (timings.frame_index % 120 == 0)
+            Config.Report?.Invoke($"K24_ALIVE id={_id} frame={timings.frame_index} surface={_surfW}x{_surfH} created={_createdCount}");
         if (_running && _frameCallback is { } fc) Choreographer.Instance!.PostFrameCallback(fc);
     }
 

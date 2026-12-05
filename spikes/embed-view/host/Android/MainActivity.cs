@@ -17,6 +17,33 @@ public class MainActivity : AvaloniaMainActivity
         base.OnCreate(state);
         // Ölçüm sürerken ekran sönmesin
         Window!.AddFlags(WindowManagerFlags.KeepScreenOn);
+        // rotate=1: yalnız BU etkinliği yatay→dikey çevir (sistem döndürme ayarına dokunmaz).
+        if (Config.Get("rotate") == "1")
+        {
+            var handler = new Android.OS.Handler(Android.OS.Looper.MainLooper!);
+            handler.PostDelayed(() =>
+            {
+                RequestedOrientation = ScreenOrientation.Landscape;
+                Config.Report?.Invoke("K24_ROTATE landscape");
+            }, 3000);
+            handler.PostDelayed(() =>
+            {
+                RequestedOrientation = ScreenOrientation.Portrait;
+                Config.Report?.Invoke("K24_ROTATE portrait");
+            }, 6000);
+        }
+    }
+
+    protected override void OnPause()
+    {
+        Config.Report?.Invoke("K24_LIFECYCLE pause");
+        base.OnPause();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        Config.Report?.Invoke("K24_LIFECYCLE resume");
     }
 }
 
@@ -34,6 +61,7 @@ public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAn
         };
         Config.Report = line => Android.Util.Log.Info("k24", line);
         Config.NativeViewFactory = (w, h) => new NativeSceneView(w, h);
+        Config.SnapshotDir = Android.App.Application.Context.GetExternalFilesDir(null)?.AbsolutePath;
         return base.CustomizeAppBuilder(builder).WithInterFont();
     }
 }

@@ -106,6 +106,20 @@ internal static unsafe class Bridge
         }
     }
 
+    /// <summary>Tek kare yakalama (rowl_view_snapshot), RGBA8.</summary>
+    public static byte[] Snapshot(nuint handle, uint width, uint height)
+    {
+        var buf = new byte[width * height * 4];
+        unsafe
+        {
+            fixed (byte* p = buf)
+            {
+                Check(NativeMethods.rowl_view_snapshot(handle, 0f, p, (nuint)(width * 4), (nuint)buf.Length), "rowl_view_snapshot");
+            }
+        }
+        return buf;
+    }
+
     /// <summary>
     /// Sahneyi yok eder.
     /// </summary>

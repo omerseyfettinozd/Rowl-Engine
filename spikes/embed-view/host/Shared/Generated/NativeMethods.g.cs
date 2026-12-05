@@ -113,6 +113,17 @@ namespace Rowl.Embed.Generated
         [DllImport(__DllName, EntryPoint = "rowl_view_render_shared", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern RowlStatus rowl_view_render_shared(nuint handle, float t_seconds, RowlFrameTimings* @out);
 
+        /// <summary>
+        ///  C ABI: rowl_view_snapshot — her kipte çalışan tek kare yakalama (ekran görüntüsü, test aracı).
+        ///  Yerel/paylaşım kipinde sahne Avalonia'nın dışında çizildiği için Avalonia'nın kendi ekran
+        ///  görüntüsünde siyah görünür; bu işlev sahneyi geçici bir dokuya çizip RGBA8 (sRGB) olarak okur.
+        ///  Görüntülenen kareye dokunmaz; frame_index artmaz.
+        ///  # Safety
+        ///  `dst` `dst_cap` bayt yazılabilir olmalı.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_view_snapshot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_view_snapshot(nuint handle, float t_seconds, byte* dst, nuint dst_stride, nuint dst_cap);
+
 
     }
 

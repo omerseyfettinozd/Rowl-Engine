@@ -22,4 +22,6 @@ public interface ISceneView
     /// <summary>set_field → teslimden sonraki ilk vsync geri çağrısı (ms); kipte yoksa çağrılmaz.</summary>
     Action<double>? OnLatencyVsync { get; set; }
     void SetMarker(float x);
+    /// <summary>Sahnenin tek karesi (RGBA8, sRGB, satır = genişlik*4); her kipte çalışır.</summary>
+    byte[] Snapshot();
 }

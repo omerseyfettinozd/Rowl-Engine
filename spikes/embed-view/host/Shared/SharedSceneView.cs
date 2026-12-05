@@ -32,6 +32,8 @@ public sealed class SharedSceneView : Control, ISceneView
         _height = height;
     }
 
+    public byte[] Snapshot() => Bridge.Snapshot(_handle, PixelWidth, PixelHeight);
+
     public string Mode => "shared";
     public uint PixelWidth => _width;
     public uint PixelHeight => _height;

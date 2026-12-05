@@ -1,0 +1,21 @@
+== kip: native
+  ✅ öğeler-üstte: düğme sahnenin üstünde görünüyor (düğme=[222, 155, 54] sahne_ort=90 sahne_sapma=62 boyut=1264x2736)
+  ✅ sahne-görünür: sahne siyah değil
+Warning: Activity not started, its current task has been brought to the front
+  ✅ geri-dönüş: dönüşte sahne+düğme görünüyor (pause=1, yüzey oluşturma 1→2, dönüş sonrası ALIVE=9; düğme=[222, 155, 54] sahne_ort=90 sahne_sapma=62 boyut=1264x2736)
+  ✅ çizim-sürüyor: dönüşten sonra kare döngüsü çalışıyor
+  ✅ döndürme: 2 döndürme sonrası sahne+düğme var, çökme yok (döndürme=2, çökme=0; düğme=[222, 155, 54] sahne_ort=115 sahne_sapma=62 boyut=1264x2736)
+  ✅ menü-açıldı: açılır menü açık (görünürlük: results/android-checks/native-menu.png gözle)
+  ✅ motor-karesi: motorun tek karesi dolu (ortalama=96); Avalonia görüntüsü ortalama=0
+  ✅ iki-görünüm-öğeler: iki görünümde düğme üstte, sahne görünür (düğme=[222, 155, 54] sahne_ort=90 sahne_sapma=62 boyut=1264x2736)
+  ✅ iki-görünüm: iki yerel görünüm de çiziyor (aktif=2)
+== kip: copy
+  ✅ öğeler-üstte: düğme sahnenin üstünde görünüyor (düğme=[222, 155, 54] sahne_ort=89 sahne_sapma=62 boyut=1264x2736)
+  ✅ sahne-görünür: sahne siyah değil
+Warning: Activity not started, its current task has been brought to the front
+  ✅ geri-dönüş: dönüşte sahne+düğme görünüyor (pause=1, yüzey oluşturma 0→0, dönüş sonrası ALIVE=0; düğme=[222, 155, 54] sahne_ort=90 sahne_sapma=62 boyut=1264x2736)
+  ✅ döndürme: 2 döndürme sonrası sahne+düğme var, çökme yok (döndürme=2, çökme=0; düğme=[222, 155, 54] sahne_ort=97 sahne_sapma=58 boyut=1264x2736)
+  ✅ menü-açıldı: açılır menü açık (görünürlük: results/android-checks/copy-menu.png gözle)
+  ✅ motor-karesi: motorun tek karesi dolu (ortalama=96); Avalonia görüntüsü ortalama=71
+  ✅ iki-görünüm-öğeler: iki görünümde düğme üstte, sahne görünür (düğme=[222, 155, 54] sahne_ort=89 sahne_sapma=63 boyut=1264x2736)
+  ✅ iki-görünüm: iki kopya görünümü açıldı (görsel: results/android-checks/copy-iki.png)

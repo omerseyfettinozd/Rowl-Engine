@@ -1565,3 +1565,116 @@ pub unsafe extern "C" fn rowl_view_render_shared(
         RowlStatus::InvalidArgument
     }
 }
+
+/// C ABI: rowl_view_snapshot — her kipte çalışan tek kare yakalama (ekran görüntüsü, test aracı).
+/// Yerel/paylaşım kipinde sahne Avalonia'nın dışında çizildiği için Avalonia'nın kendi ekran
+/// görüntüsünde siyah görünür; bu işlev sahneyi geçici bir dokuya çizip RGBA8 (sRGB) olarak okur.
+/// Görüntülenen kareye dokunmaz; frame_index artmaz.
+/// # Safety
+/// `dst` `dst_cap` bayt yazılabilir olmalı.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_view_snapshot(
+    handle: usize,
+    t_seconds: f32,
+    dst: *mut u8,
+    dst_stride: usize,
+    dst_cap: usize,
+) -> RowlStatus {
+    guard(|| {
+        if dst.is_null() {
+            return Err(RowlStatus::InvalidArgument);
+        }
+        let mut reg = lock_registry();
+        let view = reg.views.get_mut(&handle).ok_or(RowlStatus::InvalidHandle)?;
+        let (width, height) = (view.width, view.height);
+        if dst_stride < width as usize * 4 || dst_cap < height as usize * dst_stride {
+            return Err(RowlStatus::BufferTooSmall);
+        }
+        // Boru hattı hedef biçime bağlı: yerel kipte yüzey biçimi, diğerlerinde Rgba8UnormSrgb.
+        let format = match &view.surface_mode {
+            #[cfg(target_os = "android")]
+            SurfaceMode::Native { surface_config, .. } => surface_config.format,
+            _ => wgpu::TextureFormat::Rgba8UnormSrgb,
+        };
+        let bgra = matches!(format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb);
+
+        view.frame.verts.clear();
+        view.frame.batches.clear();
+        view.scene.build_frame(t_seconds, &mut view.frame);
+        add_marker_quad(&mut view.frame, view.marker_x, width, height);
+        let vert_bytes = bytemuck::cast_slice(&view.frame.verts);
+        if vert_bytes.len() > view.vertex_buffer.size() as usize {
+            return Err(RowlStatus::BufferTooSmall);
+        }
+        view.queue.write_buffer(&view.vertex_buffer, 0, vert_bytes);
+
+        let texture = view.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("rowl_embed snapshot"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let tview = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let row = (width * 4).div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
+        let buffer = view.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("rowl_embed snapshot readback"),
+            size: (row * height) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut encoder = view.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("snapshot") });
+        {
+            let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("snapshot pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &tview,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+                    depth_slice: None,
+                })],
+                ..Default::default()
+            });
+            rpass.set_pipeline(&view.pipeline);
+            rpass.set_vertex_buffer(0, view.vertex_buffer.slice(..));
+            for batch in &view.frame.batches {
+                rpass.set_bind_group(0, &view.bind_groups[batch.tex], &[]);
+                rpass.draw(batch.first..batch.first + batch.count, 0..1);
+            }
+        }
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(height) },
+            },
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        );
+        view.queue.submit([encoder.finish()]);
+        let slice = buffer.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| { let _ = tx.send(r); });
+        view.device
+            .poll(wgpu::PollType::Wait { submission_index: None, timeout: None })
+            .map_err(|e| { set_last_error(format!("GPU bekleme: {e:?}")); RowlStatus::GpuError })?;
+        rx.recv()
+            .map_err(|_| RowlStatus::GpuError)?
+            .map_err(|e| { set_last_error(format!("GPU: {e:?}")); RowlStatus::GpuError })?;
+        {
+            let data = slice.get_mapped_range().map_err(|e| { set_last_error(format!("GPU: {e:?}")); RowlStatus::GpuError })?;
+            for y in 0..height as usize {
+                let src = &data[y * row as usize..y * row as usize + width as usize * 4];
+                let out = unsafe { std::slice::from_raw_parts_mut(dst.add(y * dst_stride), width as usize * 4) };
+                out.copy_from_slice(src);
+                if bgra {
+                    for px in out.chunks_exact_mut(4) { px.swap(0, 2); }
+                }
+            }
+        }
+        buffer.unmap();
+        Ok(())
+    })
+}

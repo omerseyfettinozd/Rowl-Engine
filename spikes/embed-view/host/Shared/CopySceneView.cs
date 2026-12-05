@@ -48,6 +48,8 @@ public sealed class CopySceneView : Control, ISceneView
     private FrameTimings _lastTimings;
     private long _pendingSetTs; // 0 = bekleyen değişiklik yok
 
+    public byte[] Snapshot() => Bridge.Snapshot(_handle, PixelWidth, PixelHeight);
+
     public string Mode => "copy";
 
     /// <summary>Her kare sonunda (UI iş parçacığı) çağrılır.</summary>
