@@ -1,6 +1,6 @@
-# K11: Telemetri ve olay toplama (taslak)
+# K11: Telemetri ve olay toplama
 
-- **Durum:** Taslak. Hedef kararı verildi (şimdilik yerel, §6); deneme yapılacak.
+- **Durum:** Deneme yapıldı (`spikes/runtime/`, §9). Chaple onayı bekliyor.
 - **Tarih:** 2026-11-29
 - **Kural (Chaple):** "Motorda olan her türlü aktivite geliştirme aşamasında bir veridir; sürekli toplanıp bize ulaşmalı."
 
@@ -48,7 +48,7 @@ toplayıcı ── özet + uyarı ──► Chaple / ajan (RowlEye üzerinden ok
   - `build`: sürüm,
   - `kind`: olay türü,
   - `data`: olaya özgü veri.
-- **Çökme:** Rust tarafında panic kancası, C kütüphanelerinin çökmesi için sinyal işleyici. Çöken süreç halka tamponu diske yazar; sonraki açılışta toplayıcıya gönderilir. Bugünkü `CRASH_LOG_CONTRACT.md` sözleşmesi temel alınır.
+- **Çökme:** Halka tampon bir **mmap dosyasıdır** (§9). Süreç panic, abort ya da segfault ile ölse de çekirdek sayfaları dosyaya yazar; sinyal işleyici gerekmez. Sonraki açılış halkayı okur, eksik kayıtları kurtarıp toplayıcıya gönderir. Yığın izi için panic kancası yine kurulur. Bugünkü `CRASH_LOG_CONTRACT.md` sözleşmesi temel alınır.
 - **Mobil:** Olaylar uygulamanın kendi veri klasörüne yazılır. Geliştirmede `adb` ile çekilir ya da yerel ağ üzerinden canlı akar.
 - **Yeniden kullanılacaklar:**
   - Bugünkü `engine/src/c_api_observability.cpp` uçları,
@@ -125,3 +125,41 @@ Chaple: "Her türlü veri çok lazım. Geliştirme için senin veriye ihtiyacın
 
 **Neden tam OpenTelemetry kütüphanesi değil:** Kütüphane ağır, telefonda ek yük getirir ve şu an sunucu yok. Veri modeli aynı olduğu için ileride geçiş maliyetsizdir.
 
+
+## 9. Deneme sonuçları (2026-12-06)
+Deneme: `spikes/runtime/` (`src/telemetry.rs`, `src/bin/telemetry.rs`). Ham sayılar: `spikes/runtime/MEASURE.md`.
+
+**Yapı:**
+- Kendi `tracing` katmanımız. Kayıt çağıran iş parçacığında bir kez JSON'a çevrilir.
+- Sonra iki yere kopyalanır:
+  1. 4 MB'lık mmap halka dosyası (`ring.bin`),
+  2. yazıcı iş parçacığının 20 ms'de bir `events-NNN.jsonl` dosyasına yazdığı tampon (50 MB'ta döner).
+- Her kaydın sırası `seq` alanında tutulur. Kurtarma bu alana göre sıralar ve tekilleştirir.
+
+**Eşiklerle karşılaştırma:**
+
+| Eşik (§5) | PC | Honor | Sonuç |
+|---|---|---|---|
+| Açık olay < 1 µs | 650–680 ns | 504 ns | ✅ |
+| Kapalı olay ölçülemeyecek kadar küçük | 1,3 ns | 0,8 ns | ✅ |
+| Saniyede 10 000 olay | %1 işlemci, kayıp 0 | %6,8 işlemci, kayıp 0 | ✅ |
+| Çökmede son 1000 olay | panic / abort / segfault 3/3 | 3/3 | ✅ |
+| Dosya boyutu sınırlı | 50 MB × 4 dosya | aynı | ✅ |
+| Android'de dosyaya yazıp `adb` ile çekmek | — | `/data/local/tmp`'te çalıştı | ✅ |
+
+- **Maliyet dağılımı** (PC):
+  - dağıtım 25 ns,
+  - saat okuma 70–80 ns,
+  - JSON yazımı ~400 ns,
+  - kopyalar < 10 ns.
+- `itoa`/`ryu` ve ara `String`'siz kaçış ile 940 ns'den 650 ns'ye indi.
+- **Gerekirse sonraki adım:** sıcak yolda yalnız ikili alanları kopyalayıp JSON'u yazıcı iş parçacığında üretmek.
+- **SQLite aracı:**
+  - 80 000 kayıt 270–360 ms'de aktarıldı.
+  - Örnek ajan sorguları 0,1–30 ms sürdü. Sorgular: en yavaş sahneler, hata/uyarı sayıları, decode payı, bir sahnenin süre geçmişi.
+  - MCP sunucusu bu sorguları aynen açar.
+- **`opentelemetry` crate'i denenmedi.** Veri modeli zaten aynı. Eşikler kendi katmanımızla karşılandı.
+
+**Öneri:**
+- `rowl-telemetry` crate'i bu katmanla yazılır.
+- Faz 1'de `rowl-telemetry-cli`: SQLite aktarımı, sorgular, MCP.
