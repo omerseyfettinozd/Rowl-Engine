@@ -1,6 +1,6 @@
 # K22 — Eski motor + editör özellik envanteri
 
-- **Durum:** **Doğrulandı (2026-12-06)**; Chaple'ın gözden geçirmesi bekleniyor. Eski kod ve belgeler bir Sonnet ajanıyla tarandı; şef örnekleme yaparak doğruladı (2026-11-29).
+- **Durum:** **Kabul edildi (Chaple, 2026-12-06)**; satır satır doğrulandı. Eski kod ve belgeler bir Sonnet ajanıyla tarandı; şef örnekleme yaparak doğruladı (2026-11-29).
   - Doğrulanan iddialar: `condition` bileşenini motor işlemiyor; `parity_presenter` hiçbir yerden çağrılmıyor; oyun kumandası kodu yok.
   - **Satır satır doğrulama (2026-12-06):**
     - Kontrol edilen: 6 bölümün 181 tablo satırı (§7 özeti satır sayımına göre düzeltildi: önce 183 / kısmi 37 yazıyordu). İşçi modeller (9router/bedava) her satırın kanıt dosyasını açıp durum ve iddiayı kodla karşılaştırdı.
