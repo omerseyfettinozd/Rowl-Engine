@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["core", "ffi", "uniffi"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.0"
+publish = false
+license = "MIT"
+
+[profile.release]
+debug = false
