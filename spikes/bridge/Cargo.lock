@@ -381,6 +381,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rowl_bridge_ipc"
+version = "0.0.0"
+dependencies = [
+ "bridge_core",
+]
+
+[[package]]
 name = "rowl_bridge_uniffi"
 version = "0.0.0"
 dependencies = [
