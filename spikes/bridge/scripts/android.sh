@@ -72,11 +72,10 @@ MODEL="$(adb -s "$SERIAL" shell getprop ro.product.model | tr -d '\r' | tr ' /' 
 echo "== $SERIAL ($MODEL)"
 
 mkdir -p results
-adb -s "$SERIAL" install
--r "$APK" >/dev/null
+adb -s "$SERIAL" install -r "$APK" >/dev/null
 adb -s "$SERIAL" logcat -c
-adb -s "$SERIAL" shell setprop debug.k3.only "${ONLY:-}"
-adb -s "$SERIAL" shell setprop debug.k3.n "${N:-}"
+adb -s "$SERIAL" shell setprop debug.k3.only "${ONLY:-x}" || true
+adb -s "$SERIAL" shell setprop debug.k3.n "${N:-1000000}" || true
 
 CANDIDATES=(a b c)
 if [ -n "${ONLY:-}" ]; then
