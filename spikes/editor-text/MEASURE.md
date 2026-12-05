@@ -1,7 +1,7 @@
 # K41 ek denemesi: uzun metinde tuş → harf (Avalonia 12)
 
 ## Nereden devam
-2026-12-05 itibarıyla Honor tam serisi tamamlandı. **Karar henüz verilmedi** (öneri ADR 0006 ekinde; kalibrasyon ve Redmi eksik).
+2026-12-05 itibarıyla Honor tam serisi ve ek ölçümler tamamlandı. **Karar henüz verilmedi** (öneri ADR 0006 ekinde; Redmi ve gerçek klavye eksik).
 
 **Yapıldı**
 - Üç kipli deneme uygulaması: `textbox` (kontrol), `edit` (AvaloniaEdit 12.0.0), `lines` (satır başına `TextBox`).
@@ -12,13 +12,40 @@
 
 **Kaldı**
 1. `lines` kipinde Honor "ortada yazma" hatası: 5400'de 100 harften 25'i, 20000'de 27'si ulaştı (aşağıda).
-2. Eski PR #25 APK'sı ile aynı gün kalibrasyon (henüz yapılmadı):
-   `…/worktrees/k41-editor-ui-3abd14/spikes/editor-ui/target/android/k41-avalonia12.apk`, paket `com.rowl.k41avalonia`,
-   `setprop debug.k41.chars 500|5400`, `debug.k41.bench 1`.
-3. Honor: ekran görüntüsü (TR/emoji/Arapça), gerçek klavye (IME) ile yazma, dokunarak seçme,
-   `uiautomator dump` (ekran okuyucu ağacı; AvaloniaEdit'te var mı bilinmiyor), `K41_SHOW=ops` (`debug.k41.show ops`).
-4. `scripts/licenses.py > results/licenses.txt` (koşulmadı).
-5. Redmi: **ölçülmedi**.
+2. Honor: gerçek klavye (SwiftKey IME) ile yazma ve dokunarak seçme. 2026-12-05'te yarıda kaldı: telefon
+   kullanımdaydı. `debug.k41.show focus` ile klavye açılıyor (`mInputShown=true`); harf girişi denenmedi.
+3. Redmi: **ölçülmedi** (bağlı değildi).
+
+## Ek ölçümler (2026-12-05, Honor)
+
+**Ekran yenileme.** Honor bugün 120 Hz'de (`peak/min/user_refresh_rate=120`; kaydırma karesi 8,3 ms). Tuş → harf
+16,6 ms ≈ 2 kare (120 Hz). 30 Kasım ölçümü 60 Hz'deydi (kaydırma karesi 16,6 ms).
+
+**PR #25 APK kalibrasyonu** (`k41-avalonia12.apk`, aynı senaryo, 3 koşu; `results/android-honor-calib/`):
+
+| uzunluk | 30 Kasım (60 Hz) | bugün (120 Hz) |
+|---|---|---|
+| 5400 | 174–177 ms | 91,6 / 95,4 / 93,6 ms |
+| 500 | 66 ms | 33,2–33,3 ms |
+
+Aynı APK bugün ~2 kat hızlı: fark ekran yenilemesinden. Bu deneme ile PR #25 sayıları ancak aynı Hz'de karşılaştırılır.
+60 Hz'lik orta sınıf telefonda tuş → harf yaklaşık iki katına çıkabilir (AvaloniaEdit ~33 ms, TextBox 5400'de ~170 ms);
+bu tahmin, 60 Hz'de ölçülmedi.
+
+**Ekran görüntüleri** (`screenshots/honor-*.jpg`, 500 karakter): Türkçe, emoji, Arapça üç kipte de doğru çiziliyor.
+
+**Ekran okuyucu ağacı** (`uiautomator dump`, `results/android-honor-extra/a11y-*.xml`):
+- TextBox: `EditText`, metnin tamamı görünüyor.
+- satır satır: her satır ayrı `EditText`, metin görünüyor.
+- **AvaloniaEdit: metin YOK.** `TextEditor` düğümü yalnız ad ("Diyalog metni") veriyor; odaklanamaz, düzenlenebilir
+  rolü yok. TalkBack kullanıcısı metni okuyamaz → ek iş (erişilebilirlik eşlemesi) gerekir.
+
+**Seç / kopyala / yapıştır / geri al** (`debug.k41.show ops`, `results/android-honor-extra/ops-*.txt`): üç kipte de
+TAMAM; çökme yok. Aile emojisi tek geri silmede -2 birim (Linux'taki gibi). İki satır aşağı seçim: AvaloniaEdit 128
+karakter + satır sonu; TextBox ve satır satır 51 karakter, satır sonu yok.
+
+**Lisanslar** (`results/licenses.txt`): masaüstü 30 paket (29 MIT, ANGLE BSD-3-Clause), Android 79 paket (MIT /
+MIT + Apache-2.0). Hepsi izinli.
 
 ## Honor DNY-NX9 (3 koşu, ms)
 
@@ -52,7 +79,7 @@
 - **Bütçe (orta Android ≤ 33 ms, ortanca):** `AvaloniaEdit` üç uzunlukta da bütçeyi tutuyor (16,5–16,8 ms; 100/100 harf). `TextBox` yalnız 500 karakterde bütçe içinde (24,9 / 25,0 ms), 5400 ve 20000'de bütçeyi aşıyor. `satır satır` başta yazmada 16,6 ms ile bütçede, ancak 5400 ve 20000'de ortada yazma geçersiz.
 - **`TextBox` uzunlukla büyüyor:** Tuş → harf ortancası 500'de 24,9 ms iken 5400'de 82,9 ms'ye, 20000'de 253,9 ms'ye çıkıyor; ilk kare süresi de 1481,7 ms'den 1780,1 ms'ye yükseliyor. `AvaloniaEdit`'te yazma süresi (16,5–16,8 ms) ve ilk kare (1551,0–1560,3 ms) uzunlukla neredeyse değişmiyor.
 - **`lines` (`satır satır`) hatası ve kaydırma p99'u:** 5400 ve 20000'de ortada yazmada 100 harften yalnız 25 ve 27'si işlendiği için ortada yazma sayıları geçersiz. Ayrıca kaydırma karesi p99'u uzunlukla bozuluyor (5400'de 21,4 ms, 20000'de 35,5 ms; diğer iki kipte 10,5–12,4 ms) ve 5400'de PSS belleği en yüksek (269 MB).
-- **60 Hz kare adımı uyarısı:** Honor DNY-NX9 üst-orta sınıf bir cihaz ve ekranı 60 Hz olduğundan ölçümler ~16,6 ms kare adımlarına (1 kare ≈ 16,6 ms, 2 kare ≈ 33 ms) oturuyor (`baseline_ms.median` 16,4–16,6 ms). Daha zayıf orta sınıf cihazlar (Redmi ölçülmedi) ve PR #25 APK kalibrasyonu olmadan gerçek güvenlik payı kesin değil.
+- **Kare adımı:** Honor 120 Hz'de ölçüldü (yukarıda "Ek ölçümler"); 16,6 ms ≈ 2 kare. 60 Hz telefonda sayılar büyük olasılıkla ~2 katına çıkar.
 
 ## Linux gözlemleri
 - Bütçe (masaüstü ≤ 16 ms, ortanca): AvaloniaEdit 6,7, satır satır 6,0 (her uzunlukta); TextBox 5400'de 16,7,
