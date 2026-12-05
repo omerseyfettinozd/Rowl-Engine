@@ -1,11 +1,41 @@
 # K26: Hedef cihazlar ve bütçeler
 
-- **Durum:** Taslak (Dalga 1). Sayılar ölçümle kalibre edilecek: her deneme sonucu bu tabloyla karşılaştırılır. Fark varsa ya kod düzelir ya da gerekçesiyle bu belge güncellenir.
-- **Tarih:** 2026-11-29
+- **Durum:** **Hedef kabul edildi (Chaple, 2026-12-05): seçenek A "Geniş"** (bkz. §0). Bütçe sayıları hâlâ taslak. Sayılar ölçümle kalibre edilecek: her deneme sonucu bu tabloyla karşılaştırılır. Fark varsa ya kod düzelir ya da gerekçesiyle bu belge güncellenir.
+- **Tarih:** 2026-11-29 (taslak), 2026-12-05 (hedef kararı)
 - **Kaynaklar:**
   - eski `PERFORMANCE_BUDGETS.md` (yalnız hedef kataloğuydu, ölçülmemişti),
   - K2 ve K4 ilk ölçümleri,
   - karar turu 3, 9a, 23 ve 23b.
+
+## 0. Hedef kararı (K26, 2026-12-05)
+
+**Seçilen: A — Geniş.** Desteklenen en zayıf telefon:
+- **3 GB RAM**,
+- **Android 9 (API 28)** ve üstü,
+- **Vulkan 1.1 varsa Vulkan, yoksa GLES 3.0** (wgpu GL arka ucu).
+
+Kapsam yaklaşık %95 Android cihaz. Seçenekler:
+- **A — Geniş** (seçilen): 3 GB, Android 9+, GLES yedeği. ~%95.
+- **B — Dengeli** (önceki taslak): 4 GB, Android 10+, Vulkan 1.1. ~%85–87.
+- **C — Dar:** 6 GB, Android 12+, Vulkan 1.1. Türkiye'de ~%70.
+
+Dayanak (2026-12-05 araştırması):
+- **Vulkan:**
+  - Android panosuna göre (Kasım 2025) cihazların ~%87'sinde Vulkan 1.1+ var.
+  - ~%4'ü yalnız 1.0.3 destekliyor.
+  - ~%9'unda Vulkan yok.
+  - Android 15'ten beri 1.1 zorunlu.
+- **Android sürümü:** Türkiye'de (StatCounter, Haziran 2026) Android 11 hâlâ ~%11,5. Android 12+ hedefi ~%15–20 kullanıcıyı dışarıda bırakır.
+- **Ucuz telefon satışı:**
+  - Dünyada en çok satan ucuzlarda 4 GB yaygın (Galaxy A07 4G: Helio G99, Mali-G57 MC2, 4 GB; 2026 Ç1 ilk 5).
+  - Bellek fiyatları yüzünden 2027'de ucuz telefonların yeniden 4 GB'a inmesi bekleniyor.
+- **Türkiye marka payı (StatCounter 2025):** Apple %22, Samsung %15, Xiaomi %12.
+
+Sonuçları:
+- **GLES yedeği zorunlu:** Vulkan'sız ya da yalnız Vulkan 1.0 olan cihazlarda wgpu GL arka ucu (GLES 3.0) çalışmak zorunda. K4 kalanına eklenir: GLES yolunda kare, açılış ve doğruluk ölçümü. Denetim betikleri (ör. `android-checks.sh`) her iki arka uçta koşulur.
+- **minSdk 28:** NDK hedefi zaten `aarch64-linux-android28`. Android 9'da olmayan API'ler (ör. `AChoreographer_postFrameCallback64` API 29) çalışma anında aranır ya da yedeklenir.
+- **Karar 23b aynen geçerli:** oyun alt sınırda çalışmak zorunda. Editör alt sınırda ölçülür, mümkünse çalışır; editör eşikleri orta sınıfa (4 GB) göredir.
+- **Açık soru:** 3 GB'lık eski telefonların bir kısmı yalnız 32 bit (armeabi-v7a) çalışır. Desteklenip desteklenmeyeceği ayrıca ölçülüp karara bağlanacak (bkz. §6).
 
 ## 1. Cihaz sınıfları
 
@@ -13,23 +43,23 @@
 |---|---|---|---|
 | **Masaüstü (geliştirme)** | Chaple'ın dizüstüsü: Ryzen 9 8940HX + RTX 5070 Laptop | Oyun + editör | Çok güçlü; **referans değil**. Burada ölçülen değerler orta sınıfa oranlanmadan eşik sayılmaz |
 | **Masaüstü (referans)** | 4–5 yıllık, tümleşik GPU'lu dizüstü (ör. Intel Iris Xe / Radeon Vega) | Oyun + editör | Cihaz yoksa geliştirme makinesinde tümleşik GPU seçilir ya da CPU sınırlanır |
-| **Orta Android (alt sınır, K26)** | **Gerçek cihaz yok.** Emülatörde 4 GB RAM ve 4 çekirdekle taklit edilir | Oyun + editör (telefonda önce sade kip) | 3–4 yıllık orta seviye: ~4 GB RAM, Vulkan 1.1, Android 10+ |
+| **Orta Android (ana hedef)** | **Gerçek cihaz yok.** Örnek: Galaxy A07 4G (Helio G99, Mali-G57 MC2, 4 GB). Emülatörde 4 GB RAM ve 4 çekirdekle taklit edilir | Oyun + editör (telefonda önce sade kip) | 3–4 yıllık orta seviye: ~4 GB RAM, Vulkan 1.1, Android 10+. Editör eşikleri bu sınıfa göre |
 | **Üst-orta Android** | Honor DNY-NX9 (Chaple'ın telefonu): Snapdragon 7 Gen 3, 12 GB RAM, Android 16. adb ile doğrulandı (2026-11-29) | Oyun + editör | K26 alt sınırından **güçlü**. Ölçümleri bilgi verir ama alt sınır kanıtı sayılmaz. Honor sütunundaki eşikler bu sınıf için geçerlidir |
-| **Alt uç Android** | Chaple'ın eski Xiaomi Redmi'si (model ve RAM adb ile doğrulanacak; 2026-11-29'da bağlı değildi) | **Oyun zorunlu**; editör mümkünse | Karar 23b. Muhtemelen 2–3 GB RAM, giriş seviyesi GPU |
+| **Alt sınır Android (K26, seçenek A)** | **Gerçek cihaz yok** (Redmi elde yok, 2026-12-05). Emülatörde 3 GB RAM + Android 9 + GLES (`-gpu swiftshader_indirect` / GL arka ucu zorla) ile taklit edilir | **Oyun zorunlu**; editör mümkünse | Karar 23b. 3 GB RAM, Android 9+, Vulkan yoksa GLES 3.0, giriş seviyesi GPU |
 | **Tablet** | Yok (Android emülatöründe tablet boyutu) | Oyun + editör tam | Gerçek tablet sonra |
 | **iOS** | Yok | Oyun + editör | Faz 0'da yalnız derleme kanıtı (K20, K25) |
 | **Web (oyuncu)** | Chromium + Firefox, masaüstü ve Android | Yalnız oyun | Karar 9a. WebGPU yoksa WebGL2 |
 
 ## 2. Oyun (oyuncu) bütçeleri
 
-| Ölçü | Masaüstü ref. | Orta Android (alt sınır; Honor'da da) | Alt uç (Redmi) | Web | Neden |
+| Ölçü | Masaüstü ref. | Orta Android (ana hedef; Honor'da da) | Alt sınır (3 GB, GLES olabilir) | Web | Neden |
 |---|---|---|---|---|---|
 | Kare süresi p99 (hareketli sahne) | ≤ 8 ms | ≤ 16,6 ms (60 fps) | ≤ 33,3 ms (30 fps) | ≤ 16,6 ms | Görsel romanda hareket az. 60 fps rahat olmalı; alt uçta 30 fps kabul |
 | Durağan ekranda çizim | Değişiklik yoksa çizim yok | Aynı | Aynı | Aynı | Pil: metin okunurken GPU boşta |
 | Açılış → ilk kare | ≤ 1,0 sn | ≤ 2,0 sn | ≤ 3,5 sn | ≤ 3,0 sn (indirme sonrası) | wgpu ilk ölçüm 0,39 sn (güçlü makine) |
 | Sahne değişimi (tıklama → yeni kare) | ≤ 100 ms | ≤ 200 ms | ≤ 300 ms | ≤ 200 ms | Bugün 70–180 ms ölçüldü (başsız). Önceden yükleme şart (K14) |
 | Tıklama → metin ilerlemesi | ≤ 16 ms | ≤ 33 ms | ≤ 50 ms | ≤ 33 ms | Oyuncunun "gecikme" hissettiği sınır |
-| Bellek tepe (oyun, içerik hariç çekirdek) | ≤ 150 MB | ≤ 120 MB | ≤ 80 MB | ≤ 120 MB | Redmi'de Android'in kendisi RAM'in yarısını kullanıyor |
+| Bellek tepe (oyun, içerik hariç çekirdek) | ≤ 150 MB | ≤ 120 MB | ≤ 80 MB | ≤ 120 MB | 3 GB'lık cihazda Android'in kendisi RAM'in yarısını kullanıyor |
 | Bellek tepe (tipik içerikle toplam) | ≤ 512 MB | ≤ 300 MB | ≤ 200 MB | ≤ 300 MB | Doku önbelleği cihaz sınıfına göre ayarlanır |
 | Ses: efekt başlama gecikmesi | ≤ 30 ms | ≤ 50 ms | ≤ 80 ms | ≤ 80 ms | Tık sesi ile görüntü uyumu |
 | Ses: müzik/akış başlama | ≤ 150 ms | ≤ 200 ms | ≤ 300 ms | ≤ 300 ms | Akışla çalma (K6) |
@@ -75,7 +105,9 @@
 - Faz 1'den sonra bu sayılar CI'da `criterion` + cihaz ölçümleriyle korunur. Eşik yükseltmek yalnız Chaple onayı ve gerekçeli ADR ile olur.
 
 ## 6. Açık noktalar
-- Orta sınıf için gerçek cihaz yok: Honor güçlü, Redmi zayıf. Arada emülatör taklidi kullanılır; ileride ikinci el orta bir telefon düşünülebilir.
-- Redmi'nin tam modeli, RAM'i ve GPU'su: telefon adb ile bağlanınca `getprop ro.product.model` ve `dumpsys meminfo` ile doğrulanacak; alt uç sütunu buna göre düzeltilecek.
+- **Gerçek orta ve alt sınır cihazı yok** (yalnız Honor, hedeften güçlü; Redmi elde yok). Emülatör taklidi kullanılır. Ucuz bir orta cihaz (ör. Galaxy A07) ya da ikinci el 3 GB'lık Android 9–10 telefon alınması Chaple'ın kararı.
+- **GLES yolu ölçülmedi:** K4, K24 ve K5 denemeleri yalnız Vulkan'da koştu. GL arka ucunda doğruluk + hız ölçülecek; K24 native kipi GLES'te de denenecek.
+- **32 bit (armeabi-v7a):** 3 GB'lık eski telefonların bir kısmı 32 bit. Destek (ikinci derleme hedefi, APK boyutu) ölçülüp karara bağlanacak.
+- **Android 9 API farkları:** API 29+ çağrılar (Choreographer 64 bit geri çağrısı vb.) için çalışma anı denetimi.
 - Referans masaüstü cihazı yok: tümleşik GPU yolu ya da sınırlandırılmış CPU ile taklit edilecek.
 - Tablet ve iOS için gerçek cihaz yok.
