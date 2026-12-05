@@ -1,6 +1,6 @@
 # K37: Ajan test ve gözlem altyapısı
 
-- **Durum:** Önerildi (2026-12-06). Karar Chaple'da.
+- **Durum:** **Kabul edildi (Chaple, 2026-12-06).**
 - **Deneme:**
   - `spikes/storybot/` (hikâye botu + koşul değerlendiricisi),
   - `spikes/embed-view/engine/examples/golden.rs` (altın kareler).
