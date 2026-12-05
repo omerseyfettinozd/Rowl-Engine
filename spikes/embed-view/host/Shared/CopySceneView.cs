@@ -164,7 +164,10 @@ public sealed class CopySceneView : Control
     {
         if (_bitmap is not null)
         {
-            context.DrawImage(_bitmap, new Rect(0, 0, _width, _height));
+            // 1 bitmap pikseli = 1 aygıt pikseli (DIP = piksel / ölçek). Ölçek 3,5 olan telefonda
+            // DIP ile çizmek görüntüyü 3,5 kat büyütüp derleyiciye dev bir doku çizdirir.
+            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+            context.DrawImage(_bitmap, new Rect(0, 0, _width / scale, _height / scale));
         }
     }
 

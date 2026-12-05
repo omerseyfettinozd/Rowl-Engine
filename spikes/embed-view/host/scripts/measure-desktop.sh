@@ -12,7 +12,7 @@ for gpu in ${GPUS:-nvidia radv}; do
     w=${size%x*}; h=${size#*x}
     for run in ${RUNS:-1 2 3}; do
       out=results/linux-$gpu-copy-$size-$run.json
-      VK_DRIVER_FILES=${ICD[$gpu]} K24_BENCH=1 K24_W=$w K24_H=$h K24_SECONDS=${SECONDS_:-10} \
+      VK_DRIVER_FILES=${ICD[$gpu]} K24_BENCH=1 K24_W=$w K24_H=$h K24_SECONDS=${DURATION:-10} \
         timeout 90 "$BIN/k24-embed" 2>/dev/null | grep -o 'K24_REPORT {.*' | sed 's/^K24_REPORT //' > "$out"
       python3 -c "import json,sys; d=json.load(open('$out')); print('$gpu $size $run', 'kare', d['frame_ms']['median'], 'gecikme', d['latency_ms']['median'], d['latency_ms']['p99'], 'okuma', d['readback_ms']['median'], 'cpu%', d['cpu_pct_one_core'], d['adapter'][:40])" 2>/dev/null || echo "$gpu $size $run BAŞARISIZ"
     done

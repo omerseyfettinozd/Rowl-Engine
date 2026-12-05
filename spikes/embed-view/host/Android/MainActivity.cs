@@ -32,7 +32,7 @@ public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAn
             using var reader = new StreamReader(process.InputStream!);
             return reader.ReadToEnd().Trim();
         };
-        Config.Report = line => Android.Util.Log.Info("k24", "K24_REPORT " + line);
+        Config.Report = line => Android.Util.Log.Info("k24", line);
         return base.CustomizeAppBuilder(builder).WithInterFont();
     }
 }

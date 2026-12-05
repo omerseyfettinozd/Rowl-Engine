@@ -81,7 +81,7 @@ adb -s "$SERIAL" install -r "$APK" >/dev/null
 # Ölçüm matrisi: 1280x720 ve 1920x1080 × 3 koşu
 SIZES=("1280x720" "1920x1080")
 RUNS=3
-SECONDS=10
+DURATION=10
 
 EXIT_CODE=0
 
@@ -105,7 +105,7 @@ for size in "${SIZES[@]}"; do
     adb -s "$SERIAL" logcat -c
     
     # setprop ile parametreler (Config.Provider okur)
-    adb -s "$SERIAL" shell "setprop debug.k24.w $W; setprop debug.k24.h $H; setprop debug.k24.seconds $SECONDS; setprop debug.k24.bench 1"
+    adb -s "$SERIAL" shell "setprop debug.k24.w $W; setprop debug.k24.h $H; setprop debug.k24.seconds $DURATION; setprop debug.k24.bench 1"
     
     adb -s "$SERIAL" shell am start -n com.rowl.k24embed/.MainActivity >/dev/null
 
@@ -113,7 +113,7 @@ for size in "${SIZES[@]}"; do
     REPORT_LINE=""
     WAITED=0
     while [ "$WAITED" -lt 120 ]; do
-      REPORT_LINE=$(adb -s "$SERIAL" logcat -d -s k24:I 2>/dev/null | tr -d '\r' | grep 'K24_REPORT {' | tail -n1 || true)
+      REPORT_LINE=$(adb -s "$SERIAL" logcat -d -v raw -s k24:I 2>/dev/null | tr -d '\r' | grep 'K24_REPORT {' | tail -n1 || true)
       if [ -n "$REPORT_LINE" ]; then
         break
       fi
@@ -122,7 +122,7 @@ for size in "${SIZES[@]}"; do
     done
 
     # Rapor satırını ayıkla ve yaz
-    adb -s "$SERIAL" logcat -d -s k24:I 2>/dev/null | tr -d '\r' | sed -n 's/^K24_REPORT //p' > "$OUT"
+    adb -s "$SERIAL" logcat -d -v raw -s k24:I 2>/dev/null | tr -d '\r' | sed -n 's/^K24_REPORT //p' > "$OUT"
 
     # Bellek bilgisi
     adb -s "$SERIAL" shell dumpsys meminfo com.rowl.k24embed | grep -E 'TOTAL PSS' | head -1 > "${OUT}.meminfo"
