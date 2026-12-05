@@ -1,6 +1,6 @@
 # ADR 0006 — Editörün arayüz dili (K41)
 
-- **Durum:** Kabul edildi, koşullu (Chaple, 2026-11-30): metin gecikmesi ek denemesi (`spikes/editor-text/`) 33 ms bütçesini tutmazsa yeniden açılır
+- **Durum:** Kabul edildi (Chaple, 2026-11-30; metin koşulu 2026-12-05'te kapandı): uzun metin için Android'de yerel `EditText` (NativeControlHost), masaüstünde AvaloniaEdit — aşağıdaki Ek.
 - **Tarih:** 2026-11-30
 - **Deneme:** `spikes/editor-ui/` (sayılar ve yöntem: `MEASURE.md`)
 
@@ -114,7 +114,8 @@ gecikme ve açılışta egui'nin gerisinde, Android'de metin gecikmesi. Kabul ed
   - **Honor DNY-NX9 (120 Hz, ortanca tuş → harf):** `TextBox` 500'de 24,9 ms iken 5400'de 82,9 ms, 20000'de 253,9 ms oldu. `AvaloniaEdit` her uzunlukta 16,5–16,8 ms (p99: 25,9–34,3 ms; 100/100 harf) verdi. Satır başına `TextBox` başta 16,6 ms verdi ancak 5400 ve 20000'de ortada yazmada harf kaçırdı (25/100 ve 27/100; geçersiz) ve kaydırma p99'u 20000'de 35,5 ms'ye çıktı.
   - **Linux (geliştirme makinesi, ortanca):** `AvaloniaEdit` her uzunlukta 6,7 ms (satır satır 6,0 ms) ile ≤ 16 ms bütçesinin altında kaldı; `TextBox` 5400'de 16,7 ms, 20000'de 45 ms'ye çıktı.
 - **Koşul durumu:** Avalonia 12 kararının metin gecikmesi koşulu **`AvaloniaEdit` ile sağlandı, standart `TextBox` ile sağlanmadı.** Honor 120 Hz'de ölçüldü (16,6 ms ≈ 2 kare). Aynı gün PR #25 APK kalibrasyonu: aynı APK 30 Kasım'da (60 Hz) ~2 kat yavaştı; Honor 60 Hz'de de ölçüldü: AvaloniaEdit ortanca 33,1–33,3 ms (bütçe sınırında, p99 49–58 ms), TextBox 49 / 130 / 310 ms.
-- **Öneri (Chaple onayına):** Hız için AvaloniaEdit tek aday, ama Android'de klavye, dokunarak seçme ve ekran okuyucu eksik. Ya AvaloniaEdit'in Android girişi düzeltilir (IME + dokunma + erişilebilirlik; iş tahmini ayrıca), ya kısa alanlarda TextBox kalır ve uzun metin için başka yol aranır. Satır satır yaklaşımı (ortada yazma hatası, ortak seçim/geri al yok) elenir.
+- **Karar (Chaple, 2026-12-05):** Uzun metin düzenleme alanı **Android'de Android'in kendi `EditText`'i** (Avalonia `NativeControlHost` ile gömülü; düzenlenen blok için), **masaüstünde AvaloniaEdit**. Honor 120 Hz'de EditText tuş → harf ortanca 6,4–7,5 ms; SwiftKey ile yazma ve dokunarak seçme doğru (`spikes/editor-text/`, `dad34bb`). Satır satır yaklaşımı elendi; AvaloniaEdit Android'de kullanılmaz (IME bozuk, dokunarak seçme yok).
+- **Bu kararın açık işleri:** EditText ekran okuyucu ağacında görünmüyor (AvaloniaView sanal erişilebilirlik ağacı gerçek çocuk görünümü katmıyor); gömülü görünümün üstüne Avalonia içeriği (açılır menü) çizilemez; Avalonia odağı geri aldığı için `DescendantFocusability` düzeltmesi gerekiyor; iOS karşılığı (`UITextView`) denenmedi; 60 Hz ve Redmi ölçülmedi.
 - **Açık riskler:**
   - `AvaloniaEdit`'te pano yavaşken yapıştırma bitmeden gelen geri al uygulamayı çökertti (`There are no open undo groups`, `EditingCommandHandler.OnPaste`; Linux'ta odaksız XWayland panosunda görüldü).
   - Aile emojisi (`👨‍👩‍👧`) tek geri silmede üç kipte de parçalanıyor (-2 birim).
