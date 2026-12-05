@@ -1,6 +1,6 @@
 # K25: iOS ve mağaza kısıtları
 
-- **Durum:** Önerildi (2026-12-05). Karar Chaple'da.
+- **Durum:** **Kabul edildi (Chaple, 2026-12-05).** İki soru da evet: iOS'ta inen içerik yalnız veri; basit koşullar motorun kendi değerlendiricisiyle.
 - **Tarih:** 2026-12-05
 - **Etkilediği konular:**
   - K7 betik (ADR 0007)
@@ -75,7 +75,8 @@
   - WASM eklentisi.
 - **K8 denemesi:** iPhone yok. Yorumlayıcı hızı Honor ve Linux'ta ölçülür (Pulley ve wasmi). iOS sayısı Mac/bulut gelince (Faz 4).
 
-## 5. Açık noktalar (Chaple)
+## 5. Kararlar (Chaple, 2026-12-05)
 
-- 1. madde onayı: iOS'ta sonradan inen içerik yalnız veri mi olsun?
-- 2. madde onayı: basit koşullar ve değişken işlemleri motorun kendi küçük değerlendiricisiyle mi çalışsın (yazım biçimi aynı kalır, K1 bozulmaz)?
+- ✅ 1. madde: iOS'ta sonradan inen içerik yalnız veri; betikler uygulama paketinde.
+- ✅ 2. madde: basit `when` koşulları ve değişken işlemleri motorun Rust değerlendiricisiyle (yazım aynı, K1 bozulmaz).
+- Kalan: Faz 4'te Apple'a yazılı soru listesi (§4).
