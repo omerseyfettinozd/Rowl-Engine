@@ -114,9 +114,18 @@ fn guard(f: impl FnOnce() -> Result<(), RowlStatus>) -> RowlStatus {
         set_last_error(POISONED_MESSAGE);
         return RowlStatus::Panic;
     }
+    set_last_error("");
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(Ok(())) => RowlStatus::Ok,
-        Ok(Err(e)) => e,
+        Ok(Err(e)) => {
+            // Ayrıntılı ileti yazılmadıysa en azından durum adını bırak (sözleşme: hata → ileti).
+            LAST_ERROR.with(|l| {
+                if let Ok(mut l) = l.try_borrow_mut() {
+                    if l.is_empty() { *l = format!("{e:?}"); }
+                }
+            });
+            e
+        }
         Err(payload) => record_panic(payload),
     }
 }
@@ -259,7 +268,7 @@ fn create_view(width: u32, height: u32) -> Result<View, RowlStatus> {
         force_fallback_adapter: false,
         apply_limit_buckets: false,
     }))
-    .map_err(|_| RowlStatus::GpuError)?;
+    .map_err(|e| { set_last_error(format!("GPU: {e:?}")); RowlStatus::GpuError })?;
 
     let info = adapter.get_info();
     let adapter_info = format!("backend={:?} name={} driver={}", info.backend, info.name, info.driver);
@@ -269,7 +278,7 @@ fn create_view(width: u32, height: u32) -> Result<View, RowlStatus> {
         required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
         ..Default::default()
     }))
-    .map_err(|_| RowlStatus::GpuError)?;
+    .map_err(|e| { set_last_error(format!("GPU: {e:?}")); RowlStatus::GpuError })?;
 
     // Shader ve pipeline
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -649,11 +658,11 @@ pub unsafe extern "C" fn rowl_view_render_copy(
         let (sender, receiver) = std::sync::mpsc::channel();
         buffer_slice.map_async(wgpu::MapMode::Read, move |r| sender.send(r).unwrap());
         view.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).unwrap();
-        receiver.recv().unwrap().map_err(|_| RowlStatus::GpuError)?;
+        receiver.recv().unwrap().map_err(|e| { set_last_error(format!("GPU: {e:?}")); RowlStatus::GpuError })?;
 
         // 5. Satırları dst'ye kopyala (stride ile)
         {
-            let data = buffer_slice.get_mapped_range().map_err(|_| RowlStatus::GpuError)?;
+            let data = buffer_slice.get_mapped_range().map_err(|e| { set_last_error(format!("GPU: {e:?}")); RowlStatus::GpuError })?;
             // data uzunluğu: aligned_bytes_per_row * height
             for y in 0..height as usize {
                 let src_offset = y * aligned_bytes_per_row as usize;
@@ -711,7 +720,7 @@ pub unsafe extern "C" fn rowl_view_adapter_info(
             force_fallback_adapter: false,
             apply_limit_buckets: false,
         }))
-        .map_err(|_| RowlStatus::GpuError)?;
+        .map_err(|e| { set_last_error(format!("GPU: {e:?}")); RowlStatus::GpuError })?;
         let info = adapter.get_info();
         let s = format!("backend={:?} name={} driver={}", info.backend, info.name, info.driver);
         unsafe { write_out(s.as_bytes(), buf, cap, out_len); }

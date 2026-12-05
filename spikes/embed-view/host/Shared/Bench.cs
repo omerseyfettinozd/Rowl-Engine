@@ -51,125 +51,87 @@ public static class Bench
         await compositor.RequestCompositionBatchCommitAsync().Rendered;
     }
 
-    public static async Task Run(int width, int height, double seconds, Action<string> report, TopLevel topLevel)
+    public static async Task Run(CopySceneView view, double seconds, Action<string> report, TopLevel topLevel)
     {
-        var view = new CopySceneView((uint)width, (uint)height);
-
-        // Pencere içeriğini view yap (App.cs zaten yapıyor, ama güvenlik için)
-        // Isınma: 2 saniye
+        // Isınma: 2 sn (görünüm kendi RAF döngüsünde çiziyor)
         var warmupEnd = Stopwatch.GetTimestamp() + (long)(2.0 * Stopwatch.Frequency);
-        while (Stopwatch.GetTimestamp() < warmupEnd)
-        {
-            await NextFrame(topLevel);
-        }
+        while (Stopwatch.GetTimestamp() < warmupEnd) await NextFrame(topLevel);
 
-        // GC sıfırla
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        var gc0Start = GetGcCount(0);
-        var gc1Start = GetGcCount(1);
-        var gc2Start = GetGcCount(2);
-        var allocStart = GC.GetTotalAllocatedBytes();
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        var gc0Start = GetGcCount(0); var gc1Start = GetGcCount(1); var gc2Start = GetGcCount(2);
+        var allocStart = GC.GetTotalAllocatedBytes(true);
+        var cpuStart = Process.GetCurrentProcess().TotalProcessorTime;
+        var wallStart = Stopwatch.GetTimestamp();
 
-        // Ölçüm listeleri
         var frameTimes = new List<double>();
         var renderMs = new List<double>();
         var readbackMs = new List<double>();
         var csMs = new List<double>();
         var latencies = new List<double>();
-
+        var latLock = new object();
+        long lastRaf = 0, lastMarker = Stopwatch.GetTimestamp();
+        var toggle = false;
+        var measuring = true;
         var measureEnd = Stopwatch.GetTimestamp() + (long)(seconds * Stopwatch.Frequency);
-        var lastMarkerChange = Stopwatch.GetTimestamp();
-        var markerToggle = false;
 
-        // Composition GPU Interop sorgula (Avalonia 12) - argümansız ValueTask döner
-        string gpuInteropImages = "yok";
-        string gpuInteropSemaphores = "yok";
+        view.OnLatency = ms => { lock (latLock) if (measuring) latencies.Add(ms); };
+        view.OnFrame = f =>
+        {
+            if (!measuring) return;
+            if (lastRaf != 0) frameTimes.Add((f.RafTs - lastRaf) * 1000.0 / Stopwatch.Frequency);
+            lastRaf = f.RafTs;
+            renderMs.Add(f.RenderMs); readbackMs.Add(f.ReadbackMs); csMs.Add(f.CsMs);
+            // Her 250 ms'de işareti taşı; değişiklik SONRAKİ karede çizilir.
+            if ((f.RafTs - lastMarker) * 1000.0 / Stopwatch.Frequency >= 250)
+            {
+                toggle = !toggle;
+                view.SetMarker(toggle ? 0.2f : 0.8f);
+                lastMarker = f.RafTs;
+            }
+        };
+
+        // GPU paylaşımı desteği (bilgi amaçlı)
+        string gpuInteropImages = "yok", gpuInteropSemaphores = "yok";
         try
         {
-            var visual = ElementComposition.GetElementVisual(view);
-            var compositor = visual.Compositor;
-            var interop = await compositor.TryGetCompositionGpuInterop();
+            var interop = await ElementComposition.GetElementVisual(view)!.Compositor.TryGetCompositionGpuInterop();
             if (interop is not null)
             {
-                gpuInteropImages = string.Join(",", interop.SupportedImageHandleTypes ?? new[] { "yok" });
-                gpuInteropSemaphores = string.Join(",", interop.SupportedSemaphoreTypes ?? new[] { "yok" });
+                gpuInteropImages = string.Join(",", interop.SupportedImageHandleTypes);
+                gpuInteropSemaphores = string.Join(",", interop.SupportedSemaphoreTypes);
             }
         }
-        catch { /* yok say */ }
-
-        // Adapter info
+        catch (Exception e) { gpuInteropImages = "hata: " + e.GetType().Name; }
         var adapterInfo = Bridge.GetAdapterInfo();
 
-        while (Stopwatch.GetTimestamp() < measureEnd)
-        {
-            var frameStart = Stopwatch.GetTimestamp();
-            await NextFrame(topLevel);
-            var frameEnd = Stopwatch.GetTimestamp();
-            
-            var frameMs = (frameEnd - frameStart) * 1000.0 / Stopwatch.Frequency;
-            frameTimes.Add(frameMs);
+        while (Stopwatch.GetTimestamp() < measureEnd) await NextFrame(topLevel);
+        measuring = false;
+        await Task.Delay(200); // son gecikme ölçümleri gelsin
+        view.OnFrame = null; view.OnLatency = null;
 
-            // Rust zamanlamaları (CopySceneView.LastTimings'tan al)
-            var timings = view.LastTimings;
-            renderMs.Add(timings.RenderMs);
-            readbackMs.Add(timings.ReadbackMs);
-
-            // Her 250 ms'de marker_x değiştir + gecikme ölç
-            var now = Stopwatch.GetTimestamp();
-            if ((now - lastMarkerChange) * 1000.0 / Stopwatch.Frequency >= 250)
-            {
-                var setFieldTime = Stopwatch.GetTimestamp();
-                markerToggle = !markerToggle;
-                view.SetMarker(markerToggle ? 0.2f : 0.8f);
-                // Gecikme = set_field anı → o değişikliği içeren karenin bitmap'e yazılıp
-                // sonraki RequestAnimationFrame geri çağrısının geldiği an (sunum zamanı yaklaşığı).
-                // Bu basit yaklaşımda: bir sonraki frame callback'inde ölçeriz.
-                // Daha doğru için CopySceneView'de event/TaskCompletionSource kullanılır.
-                // Şimdilik basit yaklaşım: next frame'de latency kaydet.
-                var latencyTask = NextFrame(topLevel).ContinueWith(t => 
-                {
-                    var latencyMs = (Stopwatch.GetTimestamp() - setFieldTime) * 1000.0 / Stopwatch.Frequency;
-                    latencies.Add(latencyMs);
-                });
-                lastMarkerChange = now;
-            }
-        }
-
-        // Sonuçları topla
-        var gc0 = GetGcCount(0) - gc0Start;
-        var gc1 = GetGcCount(1) - gc1Start;
-        var gc2 = GetGcCount(2) - gc2Start;
-        var allocBytes = GC.GetTotalAllocatedBytes() - allocStart;
+        var wallMs = (Stopwatch.GetTimestamp() - wallStart) * 1000.0 / Stopwatch.Frequency;
+        var cpuMs = (Process.GetCurrentProcess().TotalProcessorTime - cpuStart).TotalMilliseconds;
+        List<double> lat; lock (latLock) lat = new List<double>(latencies);
 
         var reportObj = new JsonObject
         {
             ["mode"] = "copy",
-            ["width"] = width,
-            ["height"] = height,
+            ["width"] = (int)view.PixelWidth,
+            ["height"] = (int)view.PixelHeight,
+            ["render_scaling"] = topLevel.RenderScaling,
             ["frames"] = frameTimes.Count,
             ["frame_ms"] = Stat(frameTimes),
             ["render_ms"] = Stat(renderMs),
             ["readback_ms"] = Stat(readbackMs),
             ["cs_ms"] = Stat(csMs),
-            ["latency_ms"] = Stat(latencies),
-            ["gc"] = new JsonObject
-            {
-                ["gen0"] = gc0,
-                ["gen1"] = gc1,
-                ["gen2"] = gc2
-            },
-            ["alloc_bytes"] = allocBytes,
-            ["gpu_interop"] = new JsonObject
-            {
-                ["images"] = gpuInteropImages,
-                ["semaphores"] = gpuInteropSemaphores
-            },
-            ["adapter"] = adapterInfo
+            ["latency_ms"] = Stat(lat),
+            ["cpu_pct_one_core"] = Math.Round(100.0 * cpuMs / wallMs, 1),
+            ["gc"] = new JsonObject { ["gen0"] = GetGcCount(0) - gc0Start, ["gen1"] = GetGcCount(1) - gc1Start, ["gen2"] = GetGcCount(2) - gc2Start },
+            ["alloc_bytes"] = GC.GetTotalAllocatedBytes(true) - allocStart,
+            ["gpu_interop"] = new JsonObject { ["images"] = gpuInteropImages, ["semaphores"] = gpuInteropSemaphores },
+            ["adapter"] = adapterInfo,
+            ["os"] = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
         };
-
-        var json = reportObj.ToJsonString();
-        report($"K24_REPORT {json}");
+        report($"K24_REPORT {reportObj.ToJsonString()}");
     }
 }

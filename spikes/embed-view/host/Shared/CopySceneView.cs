@@ -46,6 +46,16 @@ public sealed class CopySceneView : Control
     private double _lastFrameTime = 0;
     private double _markerX = 0.5;
     private FrameTimings _lastTimings;
+    private long _pendingSetTs; // 0 = bekleyen değişiklik yok
+
+    /// <summary>Kare başına örnek: RAF zamanı (Stopwatch), Rust render/readback ms, C# kare işi ms.</summary>
+    public readonly record struct FrameSample(long RafTs, double RenderMs, double ReadbackMs, double CsMs);
+
+    /// <summary>Her kare sonunda (UI iş parçacığı) çağrılır.</summary>
+    public Action<FrameSample>? OnFrame;
+
+    /// <summary>set_field → değişikliği içeren karenin derleyici tarafından çizilmesi (ms). İş parçacığı belirsiz.</summary>
+    public Action<double>? OnLatency;
 
     public CopySceneView(uint width, uint height)
     {
@@ -69,6 +79,7 @@ public sealed class CopySceneView : Control
     public void SetMarker(float x)
     {
         _markerX = Math.Clamp(x, 0f, 1f);
+        if (_pendingSetTs == 0) _pendingSetTs = System.Diagnostics.Stopwatch.GetTimestamp();
         Bridge.SetField(_handle, "marker_x", (float)_markerX);
     }
 
@@ -107,22 +118,42 @@ public sealed class CopySceneView : Control
                 return;
             }
 
-            // Render + copy
+            // Render + copy. Bu karenin çizdiği değişiklik: çizimden ÖNCE kaydedilen set_field.
+            var rafTs = System.Diagnostics.Stopwatch.GetTimestamp();
+            var pending = _pendingSetTs;
+            _pendingSetTs = 0;
             if (_bitmap is not null)
             {
-                using var fb = _bitmap.Lock();
-                var internalTimings = Bridge.RenderCopy(
-                    _handle,
-                    (float)t,
-                    (byte*)fb.Address,
-                    (nuint)fb.RowBytes,
-                    (nuint)(fb.RowBytes * _height)
-                );
-                _lastTimings = FrameTimings.FromInternal(internalTimings);
-                _frameIndex = _lastTimings.FrameIndex;
+                using (var fb = _bitmap.Lock())
+                {
+                    var internalTimings = Bridge.RenderCopy(
+                        _handle,
+                        (float)t,
+                        (byte*)fb.Address,
+                        (nuint)fb.RowBytes,
+                        (nuint)(fb.RowBytes * _height)
+                    );
+                    _lastTimings = FrameTimings.FromInternal(internalTimings);
+                    _frameIndex = _lastTimings.FrameIndex;
+                }
             }
 
             InvalidateVisual();
+            var csMs = (System.Diagnostics.Stopwatch.GetTimestamp() - rafTs) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            OnFrame?.Invoke(new FrameSample(rafTs, _lastTimings.RenderMs, _lastTimings.ReadbackMs, csMs));
+
+            if (pending != 0 && OnLatency is { } onLat)
+            {
+                // Değişikliği içeren bitmap bu kareyle derleyiciye gider; Rendered = derleyici çizdi
+                // (ekrana tarama değil; sunum zamanının yaklaşığı, alt sınır).
+                var compositor = ElementComposition.GetElementVisual(this)?.Compositor;
+                if (compositor is not null)
+                {
+                    _ = compositor.RequestCompositionBatchCommitAsync().Rendered.ContinueWith(_ =>
+                        onLat((System.Diagnostics.Stopwatch.GetTimestamp() - pending) * 1000.0 / System.Diagnostics.Stopwatch.Frequency));
+                }
+            }
+
             topLevel.RequestAnimationFrame(Frame);
         }
 
@@ -136,6 +167,9 @@ public sealed class CopySceneView : Control
             context.DrawImage(_bitmap, new Rect(0, 0, _width, _height));
         }
     }
+
+    public uint PixelWidth => _width;
+    public uint PixelHeight => _height;
 
     /// Bench.cs için: son kare indeksi
     public ulong FrameIndex => _frameIndex;

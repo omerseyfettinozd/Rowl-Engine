@@ -102,7 +102,7 @@ public partial class App : Application
 
         try
         {
-            await Bench.Run((int)view.Width, (int)view.Height, seconds, line =>
+            await Bench.Run(view, seconds, line =>
             {
                 Console.WriteLine(line);
                 Config.Report?.Invoke(line);

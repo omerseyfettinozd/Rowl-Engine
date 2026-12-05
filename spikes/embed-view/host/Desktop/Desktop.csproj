@@ -12,7 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Rust cdylib çıktısını derleme sonrası kopyala -->
-    <None Update="../../target/release/librowl_embed.so">
+    <None Include="../../target/release/librowl_embed.so">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
     </None>
