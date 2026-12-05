@@ -1,8 +1,0 @@
-TASK 10482:com.twitter.android id=624 userId=0 displayId=0(type=INTERNAL)
-  ACTIVITY com.twitter.android/com.x.android.main.MainActivity 6a34761 pid=11857 userId=0 uid=10482 displayId=0(type=INTERNAL)
-    Local Activity a6cb26d State:
-      mResumed=false mStopped=true mFinished=false
-      mIsInMultiWindowMode=false mIsInPictureInPictureMode=false
-      mChangingConfigurations=false
-      mCurrentConfig={0.85 286mcc1mnc [tr_TR,en_TR] ldltr sw361dp w361dp h782dp 560dpi nrml long hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1264, 2736) mAppBounds=Rect(0, 0 - 1264, 2736) mMaxBounds=Rect(0, 0 - 1264, 2736) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0 mPopOverMode=undefined} suim:4 fontWeightScale:82 changeUserFlag:0 changeUiModeFlag:0 fullScreenVideoFlag:0 splitScreenState:0 landScapeFreeformFlag:1 hoverMode:0 changeIconStyleFlag:0 changeThemeStyleFlag:0 transparentMode:2097152 s.2 fontWeightAdjustment=0}
-      mLoadersStarted=true

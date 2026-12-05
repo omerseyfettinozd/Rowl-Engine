@@ -100,6 +100,36 @@ MIT + Apache-2.0). Hepsi izinli.
 - **`lines` (`satır satır`) hatası ve kaydırma p99'u:** 5400 ve 20000'de ortada yazmada 100 harften yalnız 25 ve 27'si işlendiği için ortada yazma sayıları geçersiz. Ayrıca kaydırma karesi p99'u uzunlukla bozuluyor (5400'de 21,4 ms, 20000'de 35,5 ms; diğer iki kipte 10,5–12,4 ms) ve 5400'de PSS belleği en yüksek (269 MB).
 - **Kare adımı:** Honor 120 Hz'de ölçüldü (yukarıda "Ek ölçümler"); 16,6 ms ≈ 2 kare. 60 Hz serisi ayrıca ölçüldü (yukarıda).
 
+## 4. kip: Android'in kendi metin kutusu (`native`, 2026-12-05)
+
+Avalonia içine `NativeControlHost` ile gömülü Android `EditText` (`Android/NativeEdit.cs`, `Editor/Native.cs`).
+Masaüstünde yok; yalnız Android.
+
+**Honor 120 Hz, 3 koşu, tuş → harf ortanca / p99 (ms)** (`results/android-honor/native-*.json`):
+
+| uzunluk | TextBox | AvaloniaEdit | satır satır | **Android EditText** |
+|---|---|---|---|---|
+| 500 | 24,9 / 34,2 | 16,5 / 29,7 | 16,6 / 33,0 | **6,4 / 10,2** |
+| 5400 | 82,9 / 100,5 | 16,7 / 33,4 | 16,6 / 33,3 | **6,7 / 9,8** |
+| 20000 | 253,9 / 285,9 | 16,7 / 33,8 | 16,6 / 33,1 | **7,5 / 12,6** |
+
+Bellek (PSS, 5400): EditText 196 MB, AvaloniaEdit 252 MB. İlk kare ~1,1 sn (diğerleri ~1,55 sn).
+Ölçüm yolu farklı: Avalonia kiplerinde "birleştirici kareyi çizdi" anına kadar, EditText'te `OnDraw` sonrası ilk
+Choreographer karesine kadar. Kabaca: EditText 1 kare, Avalonia kipleri 2 kare. 60 Hz'de ölçülmedi.
+
+**Telefonda kullanım:**
+- Gerçek klavye (SwiftKey): **doğru** → `ışık [1] Işığı…` (`screenshots/honor-ime-native.jpg`).
+- Dokunarak seçme: **var**; kelime seçimi, tutamaçlar, telefonun kendi menüsü (Çevir, Tümünü seç…)
+  (`screenshots/honor-select-native.jpg`).
+- Arapça satırlar sağa yaslı (Avalonia kiplerinde sola yaslıydı).
+- **Düzeltme gerekti:** Avalonia 12.2 `AvaloniaView.DispatchTouchEvent` dokunuşu EditText'e iletip sonra
+  `RequestFocus()` ile odağı geri alıyor → klavye açılmıyordu. Çözüm: tünel `PointerPressed` ile dokunuş
+  EditText'e geldiyse `DescendantFocusability.AfterDescendants`, başka yere geldiyse `BeforeDescendants` +
+  EditText odağını bırak.
+- **Açık: ekran okuyucu.** `uiautomator dump`'ta EditText görünmüyor (yalnız `NativeEditHost` düğümü):
+  AvaloniaView kendi sanal erişilebilirlik ağacını sunuyor, gerçek çocuk görünümü katmıyor. Ayrı iş.
+- Sınır (Avalonia belgesi): gömülü yerel görünümün üstüne Avalonia içeriği (açılır menü vb.) çizilemez.
+
 ## Linux gözlemleri
 - Bütçe (masaüstü ≤ 16 ms, ortanca): AvaloniaEdit 6,7, satır satır 6,0 (her uzunlukta); TextBox 5400'de 16,7,
   20000'de 45. Referans masaüstü değil.

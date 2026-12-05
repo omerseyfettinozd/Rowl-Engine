@@ -7,7 +7,6 @@ A="adb -s $1"; R=results/android-honor; mkdir -p "$R"
 P=com.rowl.k41text; ACT=$P/.MainActivity
 # Kilitliyse ölçme.
 $A shell dumpsys window | grep -q 'isKeyguardShowing=true' && { echo "EKRAN KİLİTLİ: ölçülmedi"; exit 2; }
-$A shell dumpsys activity top | head -8 > "$R/activity-before.txt"
 $A install -r target/android/$P-Signed.apk | tail -1
 for run in ${RUNS:-1 2 3}; do
   for chars in ${CHARS:-500 5400 20000}; do

@@ -2,7 +2,8 @@
 """results/<dizin>/<kip>-<uzunluk>-<koşu>.json dosyalarından tablo (koşuların ortancası)."""
 import glob, json, os, re, statistics as st, sys
 d = sys.argv[1]
-modes, sizes = ["textbox", "edit", "lines"], [500, 5400, 20000]
+modes, sizes = os.environ.get("MODES", "textbox edit lines").split(), [500, 5400, 20000]
+names = {"textbox": "TextBox", "edit": "AvaloniaEdit", "lines": "satır satır", "native": "Android EditText"}
 def get(o, k):
     for p in k.split("."):
         o = (o or {}).get(p)
@@ -13,7 +14,8 @@ keys = ["key_ms.median", "key_ms.p99", "key_draw_ms.median", "key_ui_ms.median",
 for size in sizes:
     runs = {m: [json.load(open(f)) for f in sorted(glob.glob(f"{d}/{m}-{size}-[0-9].json")) if os.path.getsize(f)] for m in modes}
     print(f"\n**{size} karakter** ({'/'.join(str(len(r)) for r in runs.values())} koşu)\n")
-    print("| ölçü | TextBox | AvaloniaEdit | satır satır |\n|---|---|---|---|")
+    print("| ölçü | " + " | ".join(names[m] for m in modes) + " |")
+    print("|" + "---|" * (len(modes) + 1))
     rows = []
     for k in keys:
         cells = []
