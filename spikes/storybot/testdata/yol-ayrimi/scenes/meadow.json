@@ -1,0 +1,59 @@
+{
+ "format": "rowl.scene/1",
+ "id": "meadow",
+ "title": "Çayır",
+ "objects": [
+  {
+   "id": "meadow-dlg",
+   "name": "Dialogue",
+   "active": true,
+   "components": [
+    {
+     "type": "rowl.dialogue",
+     "enabled": true,
+     "data": {
+      "speaker": "Evelyn",
+      "lines": [
+       {
+        "text": "Çayır"
+       }
+      ]
+     }
+    },
+    {
+     "type": "rowl.set_variables",
+     "enabled": true,
+     "data": {
+      "ops": [
+       {
+        "var": "gold",
+        "op": "add",
+        "value": 10
+       },
+       {
+        "var": "inventory",
+        "op": "push",
+        "value": "fener"
+       },
+       {
+        "var": "affinity",
+        "op": "set_key",
+        "key": "margot",
+        "value": 5
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "flow": {
+  "next": [
+   {
+    "id": "e1",
+    "to": "village",
+    "when": null
+   }
+  ]
+ }
+}

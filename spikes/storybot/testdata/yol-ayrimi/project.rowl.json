@@ -1,0 +1,6 @@
+{
+ "format": "rowl.project/1",
+ "name": "Yol Ayrımı",
+ "start_scene": "crossroads",
+ "default_if_false": "hidden"
+}
