@@ -41,7 +41,9 @@ rowl2/
       rowl-telemetry      # tracing → OTel modelinde JSONL, Sink arayüzü (K11)
       rowl-vfs            # dosya / paket (.rowlpkg) / mod katmanları (K33, K34)
       rowl-schema         # bileşen şeması + kayıt defteri, JSON Schema üretimi (karar 6, 15)
+      rowl-frame          # kare verisi: çizim listesi, glif listesi, erişilebilirlik ağacı (K32)
       rowl-scene          # sahne → nesne → bileşen modeli, ECS (K1, K2)
+      rowl-module         # Module arayüzü, kayıt defterleri, aşamalar, olay yolu (K32)
       rowl-story          # hikâye akışı, koşullar, değişkenler (liste/sözlük dahil, karar 16)
       rowl-save           # kayıt, profil, geri sarma, yönlendirmeler (K1 §9, §13)
     systems/
@@ -83,7 +85,7 @@ Katmanlar, alttan üste:
 | Katman | Crate'ler | Kimi kullanabilir |
 |---|---|---|
 | 0 platform | `rowl-platform` | yalnız dış kütüphaneler |
-| 1 core | `rowl-util` → `rowl-telemetry` → `rowl-vfs`, `rowl-schema` → `rowl-scene` → `rowl-story`, `rowl-save` | 0 + kendi katmanında solundakiler |
+| 1 core | `rowl-util` → `rowl-telemetry` → `rowl-vfs`, `rowl-schema`, `rowl-frame` → `rowl-scene` → `rowl-module` → `rowl-story` → `rowl-save` | 0 + kendi katmanında solundakiler |
 | 2 systems | `rowl-render`, `rowl-text`, `rowl-audio`, … | 0, 1; **birbirini kullanmaz**. Ortak ihtiyaç 1'e iner ya da `rowl-runtime` bağlar |
 | 3 runtime | `rowl-runtime` | 0, 1, 2 |
 | 4 bridge / tools | `rowl-ffi`, `rowl-convert`, … | 0–3 |
@@ -118,5 +120,5 @@ Katmanlar, alttan üste:
 
 ## 8. Açık noktalar
 - **K41:** `rowl2/editor/` C# mı, Rust mı olacak? `rowl-ffi` crate'inin gerekip gerekmediği de buna bağlı.
-- **K2 (ECS) ve K32 (motor modülleri):** `rowl-scene` ile `rowl-runtime` arasındaki sınır kesinleşecek.
+- **K2 (ECS) ve K32 (motor modülleri):** ✅ kesinleşti — bkz. `motor-modulleri.md` (bevy_ecs yalnız `rowl-scene` içinde; yeni `rowl-module`, `rowl-frame`).
 - **Kod yorumlarının dili:** Öneri İngilizce; Chaple Türkçe isterse değişir.

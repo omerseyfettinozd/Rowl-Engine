@@ -1,6 +1,6 @@
 # Motor modülleri ve sınırları (K32)
 
-- **Durum:** Önerildi.
+- **Durum:** Kabul edildi (Chaple, 2026-12-05). Açık sorular 1, 2 ve 11 öneriyle kapandı; diğerleri tabloda.
 - **Tarih:** 2026-12-05
 - **Dayandığı kararlar:**
   - K31 (`kod-duzeni.md`): kod `rowl2/` altında, katman tablosu, `cargo xtask check-layers`.
@@ -543,8 +543,8 @@ Aynı tanımdan `.d.luau` tanım dosyaları üretilir (ADR 0007, K43).
 
 | # | Soru | Öneri | Kim / hangi K |
 |---|---|---|---|
-| 1 | `rowl-module` ve `rowl-frame` yeni crate'leri eklensin mi? | Evet; `kod-duzeni.md` §3 ve `layers.toml` güncellenir | Chaple, K31 |
-| 2 | Katman 1'de `rowl-story` → `rowl-save` sırası | `rowl-save` hikâye konumunu yazdığı için `rowl-story`'yi kullanır | Chaple, K31 |
+| 1 | `rowl-module` ve `rowl-frame` yeni crate'leri eklensin mi? | ✅ **Evet (Chaple, 2026-12-05).** `kod-duzeni.md` §3 ve `layers.toml` güncellenir | Chaple, K31 |
+| 2 | Katman 1'de `rowl-story` → `rowl-save` sırası | ✅ **Evet (Chaple, 2026-12-05):** `rowl-save` `rowl-story`'yi kullanır | Chaple, K31 |
 | 3 | Şemaya "geçici" (kayda ve dosyaya girmeyen) bileşen işareti | `transient: true` alanı | K1 |
 | 4 | Paralel zamanlayıcı, `Send` olmayan kaynaklar, async varlık yükleme, askıya alma | Bu belgedeki `Access` bildirimi temel alınır | K19 |
 | 5 | Editör olay köprüsünün biçimi, taşma politikası, hata kodları | Düşen olay sayısı mutlaka bildirilir | K3 §5a, K23 |
@@ -553,7 +553,7 @@ Aynı tanımdan `.d.luau` tanım dosyaları üretilir (ADR 0007, K43).
 | 8 | Mod başına ayrı Luau ortamı mı, ayrı VM mi | — | K33, K34 (ADR 0007) |
 | 9 | Editörde sıcak yeniden yükleme: defter ve dünya yeniden kurulurken durum nasıl korunur | Kayıt biçimiyle anlık görüntü alıp yeniden yükleme | K32 eki, K19, K33 |
 | 10 | Glif atlasının sahibi `rowl-text` mi `rowl-render` mı | `rowl-text` bitmap üretir, `rowl-render` yükler | K4, K5 |
-| 11 | Yerel (Rust dinamik kütüphane) mod yolunun kapalı olduğu onaylansın | Kapalı | Chaple, K33 |
+| 11 | Yerel (Rust dinamik kütüphane) mod yolunun kapalı olduğu onaylansın | ✅ **Kapalı (Chaple, 2026-12-05)** | Chaple, K33 |
 | 12 | Olay adlarında ad alanı: kayıtta `rowl.scene.enter` mi, katalogdaki `scene.enter` mi | Kayıtta tam ad; telemetri kataloğu buna göre güncellenir | K11 |
 | 13 | `rowl-wasm` crate'inin adı ve yeri | Katman 2, Faz 5 | K8 |
 | 14 | Oyuncu analitiği olaylarının ayrı kanalı | — | K38 |
