@@ -55,7 +55,7 @@
 | 1000 sahneli projede genel arama | ≤ 100 ms | ≤ 200 ms | ≤ 300 ms | K36 |
 | Bellek (1000 sahneli proje) | ≤ 800 MB | ≤ 500 MB | ≤ 400 MB | |
 
-> **Not (2026-12-05, `spikes/editor-text/` Honor DNY-NX9, 3 koşu):** Standart `TextBox` tuş → harf ortancasında yalnız 500 karakterde (24,9 ms) ≤ 33 ms bütçesini tuttu; 5400 (82,9 ms) ve 20000 (253,9 ms) karakterde bütçeyi aştı. `AvaloniaEdit 12.0.0` ise 500–20000 karakterde 16,5–16,8 ms ortanca (120 Hz ekranda ≈ 2 kare) ile bütçeyi sağladı. PR #25 APK kalibrasyonu: aynı APK 60 Hz'de ~2 kat yavaş; 60 Hz orta sınıf telefonda AvaloniaEdit ~33 ms (bütçe sınırında) beklenir, ölçülmedi. Redmi ölçülmediğinden orta Android sütunu kesinleşmiş sayılmaz.
+> **Not (2026-12-05, `spikes/editor-text/` Honor DNY-NX9, 3 koşu):** Standart `TextBox` tuş → harf ortancasında yalnız 500 karakterde (24,9 ms) ≤ 33 ms bütçesini tuttu; 5400 (82,9 ms) ve 20000 (253,9 ms) karakterde bütçeyi aştı. `AvaloniaEdit 12.0.0` ise 500–20000 karakterde 16,5–16,8 ms ortanca (120 Hz ekranda ≈ 2 kare) ile bütçeyi sağladı. PR #25 APK kalibrasyonu: aynı APK 60 Hz'de ~2 kat yavaş; Honor 60 Hz'de ölçüldü: AvaloniaEdit ortanca 33,1–33,3 ms (bütçe sınırında, p99 49–58 ms), TextBox 49 / 130 / 310 ms. Redmi ölçülmediğinden orta Android sütunu kesinleşmiş sayılmaz.
 
 ## 4. Boyut bütçeleri
 

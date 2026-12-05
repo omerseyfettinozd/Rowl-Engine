@@ -12,8 +12,7 @@
 
 **Kaldı**
 1. `lines` kipinde Honor "ortada yazma" hatası: 5400'de 100 harften 25'i, 20000'de 27'si ulaştı (aşağıda).
-2. 60 Hz ölçüm serisi (Honor ayarından 60 Hz seçilmeli; adb ile değişmiyor).
-3. Redmi: **ölçülmedi** (bağlı değildi).
+2. Redmi: **ölçülmedi** (bağlı değildi).
 
 ## Ek ölçümler (2026-12-05, Honor)
 
@@ -28,8 +27,19 @@
 | 500 | 66 ms | 33,2–33,3 ms |
 
 Aynı APK bugün ~2 kat hızlı: fark ekran yenilemesinden. Bu deneme ile PR #25 sayıları ancak aynı Hz'de karşılaştırılır.
-60 Hz'lik orta sınıf telefonda tuş → harf yaklaşık iki katına çıkabilir (AvaloniaEdit ~33 ms, TextBox 5400'de ~170 ms);
-bu tahmin, 60 Hz'de ölçülmedi.
+60 Hz'de ölçüldü (aşağıda): AvaloniaEdit ~33 ms, TextBox 5400'de 130 ms.
+
+**60 Hz serisi** (Honor ayarından Standart 60 Hz; 3 kip × 3 uzunluk × 3 koşu, geçersiz koşu yok;
+`results/android-honor-60hz/summary.md`). Tuş → harf, ortanca / p99 (ms):
+
+| uzunluk | TextBox | AvaloniaEdit | satır satır |
+|---|---|---|---|
+| 500 | 49,4 / 66,0 | 33,3 / 49,3 | 33,2 / 49,9 |
+| 5400 | 130,4 / 177,5 | 33,2 / 56,6 | 33,2 / 55,1 (ortada yazma 25/100) |
+| 20000 | 310,2 / 358,1 | 33,1 / 57,5 | 33,2 / 48,6 (ortada yazma 27/100) |
+
+60 Hz'de AvaloniaEdit ortancası tam 2 kare (~33 ms): bütçe sınırında; p99 49–58 ms (3–4 kare). TextBox 5400'de 130,
+20000'de 310 ms. 120 Hz tahmini (~2×) doğrulandı.
 
 **Ekran görüntüleri** (`screenshots/honor-*.jpg`, 500 karakter): Türkçe, emoji, Arapça üç kipte de doğru çiziliyor.
 
@@ -88,7 +98,7 @@ MIT + Apache-2.0). Hepsi izinli.
 - **Bütçe (orta Android ≤ 33 ms, ortanca):** `AvaloniaEdit` üç uzunlukta da bütçeyi tutuyor (16,5–16,8 ms; 100/100 harf). `TextBox` yalnız 500 karakterde bütçe içinde (24,9 / 25,0 ms), 5400 ve 20000'de bütçeyi aşıyor. `satır satır` başta yazmada 16,6 ms ile bütçede, ancak 5400 ve 20000'de ortada yazma geçersiz.
 - **`TextBox` uzunlukla büyüyor:** Tuş → harf ortancası 500'de 24,9 ms iken 5400'de 82,9 ms'ye, 20000'de 253,9 ms'ye çıkıyor; ilk kare süresi de 1481,7 ms'den 1780,1 ms'ye yükseliyor. `AvaloniaEdit`'te yazma süresi (16,5–16,8 ms) ve ilk kare (1551,0–1560,3 ms) uzunlukla neredeyse değişmiyor.
 - **`lines` (`satır satır`) hatası ve kaydırma p99'u:** 5400 ve 20000'de ortada yazmada 100 harften yalnız 25 ve 27'si işlendiği için ortada yazma sayıları geçersiz. Ayrıca kaydırma karesi p99'u uzunlukla bozuluyor (5400'de 21,4 ms, 20000'de 35,5 ms; diğer iki kipte 10,5–12,4 ms) ve 5400'de PSS belleği en yüksek (269 MB).
-- **Kare adımı:** Honor 120 Hz'de ölçüldü (yukarıda "Ek ölçümler"); 16,6 ms ≈ 2 kare. 60 Hz telefonda sayılar büyük olasılıkla ~2 katına çıkar.
+- **Kare adımı:** Honor 120 Hz'de ölçüldü (yukarıda "Ek ölçümler"); 16,6 ms ≈ 2 kare. 60 Hz serisi ayrıca ölçüldü (yukarıda).
 
 ## Linux gözlemleri
 - Bütçe (masaüstü ≤ 16 ms, ortanca): AvaloniaEdit 6,7, satır satır 6,0 (her uzunlukta); TextBox 5400'de 16,7,
