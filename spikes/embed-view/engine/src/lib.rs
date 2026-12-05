@@ -70,6 +70,12 @@ enum SurfaceMode {
         target_view: wgpu::TextureView,
         readback_buffer: wgpu::Buffer,
     },
+    /// Masaüstü Linux: dışa aktarılan Vulkan belleğine çizer; Avalonia aynı belleği içe alır (kopya yok).
+    #[cfg(all(unix, not(target_os = "android")))]
+    Shared {
+        target_view: wgpu::TextureView,
+        _texture: wgpu::Texture,
+    },
     /// rowl_view_render_present ile doğrudan yüzeye present.
     #[cfg(target_os = "android")]
     Native {
@@ -151,6 +157,11 @@ impl View {
                 surface_config.width = width;
                 surface_config.height = height;
                 surface.configure(&self.device, surface_config);
+            }
+            #[cfg(all(unix, not(target_os = "android")))]
+            SurfaceMode::Shared { .. } => {
+                // Paylaşılan bellek boyutu sabit (deneme); yeniden boyut yeni bellek + yeni içe alma ister.
+                return Err(RowlStatus::InvalidArgument);
             }
         }
 
@@ -935,6 +946,8 @@ pub unsafe extern "C" fn rowl_view_render_copy(
             SurfaceMode::Native { .. } => {
                 return Err(RowlStatus::InvalidArgument); // Native modda copy kullanılamaz
             }
+            #[cfg(all(unix, not(target_os = "android")))]
+            SurfaceMode::Shared { .. } => return Err(RowlStatus::InvalidArgument),
         };
 
         let width = view.width;
@@ -1266,4 +1279,289 @@ unsafe extern "C" {
     fn ANativeWindow_acquire(window: *mut c_void);
     fn ANativeWindow_release(window: *mut c_void);
     fn ANativeWindow_fromSurface(env: *mut c_void, surface: *mut c_void) -> *mut c_void;
+}
+
+// ---------------------------------------------------------------------------
+// Masaüstü Linux "shared" kipi: GPU belleği paylaşımı (kopya yok)
+// ---------------------------------------------------------------------------
+
+/// Dışa aktarılan hedef: Avalonia'nın içe alması için gereken bilgiler.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RowlSharedImage {
+    /// VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD; sahipliği çağırana geçer (içe alan kapatır).
+    pub fd: i32,
+    /// Bellek boyutu (bayt).
+    pub memory_size: u64,
+    /// Vulkan fiziksel aygıt UUID'si (içe alan aynı GPU'da mı denetimi).
+    pub device_uuid: [u8; 16],
+}
+
+#[cfg(all(unix, not(target_os = "android")))]
+fn create_shared_target(
+    device: &wgpu::Device,
+    width: u32,
+    height: u32,
+) -> Result<(wgpu::Texture, wgpu::TextureView, RowlSharedImage), RowlStatus> {
+    use ash::vk;
+    use wgpu::hal;
+
+    let vk_err = |what: &str, e: vk::Result| {
+        set_last_error(format!("Vulkan {what}: {e:?}"));
+        RowlStatus::GpuError
+    };
+
+    let hal_dev = unsafe { device.as_hal::<hal::api::Vulkan>() }.ok_or_else(|| {
+        set_last_error("shared kip yalnız Vulkan arka ucunda");
+        RowlStatus::GpuError
+    })?;
+    let raw = hal_dev.raw_device();
+    let inst = hal_dev.shared_instance().raw_instance();
+    let pd = hal_dev.raw_physical_device();
+
+    let mut id_props = vk::PhysicalDeviceIDProperties::default();
+    let mut props2 = vk::PhysicalDeviceProperties2::default().push_next(&mut id_props);
+    unsafe { inst.get_physical_device_properties2(pd, &mut props2) };
+    let device_uuid = id_props.device_uuid;
+
+    // Depolama UNORM (Avalonia R8G8B8A8UNorm olarak içe alır); çizim sRGB görünümüyle
+    // (kopya kipiyle aynı baytlar) → MUTABLE_FORMAT + biçim listesi.
+    let formats = [vk::Format::R8G8B8A8_UNORM, vk::Format::R8G8B8A8_SRGB];
+    let mut fmt_list = vk::ImageFormatListCreateInfo::default().view_formats(&formats);
+    let mut ext_info = vk::ExternalMemoryImageCreateInfo::default()
+        .handle_types(vk::ExternalMemoryHandleTypeFlags::OPAQUE_FD);
+    let image_info = vk::ImageCreateInfo::default()
+        .flags(vk::ImageCreateFlags::MUTABLE_FORMAT)
+        .image_type(vk::ImageType::TYPE_2D)
+        .format(vk::Format::R8G8B8A8_UNORM)
+        .extent(vk::Extent3D { width, height, depth: 1 })
+        .mip_levels(1)
+        .array_layers(1)
+        .samples(vk::SampleCountFlags::TYPE_1)
+        .tiling(vk::ImageTiling::OPTIMAL)
+        .usage(
+            vk::ImageUsageFlags::COLOR_ATTACHMENT
+                | vk::ImageUsageFlags::SAMPLED
+                | vk::ImageUsageFlags::TRANSFER_SRC
+                | vk::ImageUsageFlags::TRANSFER_DST,
+        )
+        .sharing_mode(vk::SharingMode::EXCLUSIVE)
+        .initial_layout(vk::ImageLayout::UNDEFINED)
+        .push_next(&mut ext_info)
+        .push_next(&mut fmt_list);
+    let image = unsafe { raw.create_image(&image_info, None) }.map_err(|e| vk_err("create_image", e))?;
+
+    let req = unsafe { raw.get_image_memory_requirements(image) };
+    let mem_props = unsafe { inst.get_physical_device_memory_properties(pd) };
+    let Some(type_index) = (0..mem_props.memory_type_count).find(|&i| {
+        req.memory_type_bits & (1 << i) != 0
+            && mem_props.memory_types[i as usize]
+                .property_flags
+                .contains(vk::MemoryPropertyFlags::DEVICE_LOCAL)
+    }) else {
+        unsafe { raw.destroy_image(image, None) };
+        set_last_error("uygun DEVICE_LOCAL bellek türü yok");
+        return Err(RowlStatus::GpuError);
+    };
+
+    let mut export = vk::ExportMemoryAllocateInfo::default()
+        .handle_types(vk::ExternalMemoryHandleTypeFlags::OPAQUE_FD);
+    let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(image);
+    let alloc = vk::MemoryAllocateInfo::default()
+        .allocation_size(req.size)
+        .memory_type_index(type_index)
+        .push_next(&mut export)
+        .push_next(&mut dedicated);
+    let memory = match unsafe { raw.allocate_memory(&alloc, None) } {
+        Ok(m) => m,
+        Err(e) => {
+            unsafe { raw.destroy_image(image, None) };
+            return Err(vk_err("allocate_memory", e));
+        }
+    };
+    let cleanup = || unsafe {
+        raw.destroy_image(image, None);
+        raw.free_memory(memory, None);
+    };
+    if let Err(e) = unsafe { raw.bind_image_memory(image, memory, 0) } {
+        cleanup();
+        return Err(vk_err("bind_image_memory", e));
+    }
+    let fd_fn = ash::khr::external_memory_fd::Device::new(inst, raw);
+    let fd = match unsafe {
+        fd_fn.get_memory_fd(
+            &vk::MemoryGetFdInfoKHR::default()
+                .memory(memory)
+                .handle_type(vk::ExternalMemoryHandleTypeFlags::OPAQUE_FD),
+        )
+    } {
+        Ok(fd) => fd,
+        Err(e) => {
+            cleanup();
+            return Err(vk_err("get_memory_fd", e));
+        }
+    };
+
+    let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+    let hal_desc = hal::TextureDescriptor {
+        label: Some("rowl_embed shared"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUses::COLOR_TARGET | wgpu::TextureUses::RESOURCE | wgpu::TextureUses::COPY_SRC | wgpu::TextureUses::COPY_DST,
+        memory_flags: hal::MemoryFlags::empty(),
+        view_formats: vec![wgpu::TextureFormat::Rgba8UnormSrgb],
+    };
+    // wgpu-hal görüntünün ve belleğin sahipliğini alır (Dedicated → yok edilirken serbest bırakır).
+    let hal_tex = unsafe {
+        hal_dev.texture_from_raw(image, &hal_desc, None, hal::vulkan::TextureMemory::Dedicated(memory))
+    };
+    drop(hal_dev);
+
+    let desc = wgpu::TextureDescriptor {
+        label: Some("rowl_embed shared"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC
+            | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[wgpu::TextureFormat::Rgba8UnormSrgb],
+    };
+    let texture = unsafe {
+        device.create_texture_from_hal::<hal::api::Vulkan>(hal_tex, &desc, wgpu::TextureUses::UNINITIALIZED)
+    };
+    let view = texture.create_view(&wgpu::TextureViewDescriptor {
+        format: Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        ..Default::default()
+    });
+    Ok((texture, view, RowlSharedImage { fd, memory_size: req.size, device_uuid }))
+}
+
+/// C ABI: rowl_view_create_shared (masaüstü Linux, GPU belleği paylaşımı).
+/// Başarıda `out_image.fd` çağırana geçer.
+/// # Safety
+/// `out_handle` ve `out_image` yazılabilir olmalı.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_view_create_shared(
+    width: u32,
+    height: u32,
+    out_handle: *mut usize,
+    out_image: *mut RowlSharedImage,
+) -> RowlStatus {
+    #[cfg(all(unix, not(target_os = "android")))]
+    {
+        guard(|| {
+            if out_handle.is_null() || out_image.is_null() || width == 0 || height == 0 {
+                return Err(RowlStatus::InvalidArgument);
+            }
+            let mut view = create_view_copy(width, height)?;
+            let (texture, target_view, image) = create_shared_target(&view.device, width, height)?;
+            view.surface_mode = SurfaceMode::Shared { target_view, _texture: texture };
+            let mut reg = lock_registry();
+            let handle = reg.next;
+            reg.next += 1;
+            reg.views.insert(handle, view);
+            unsafe {
+                *out_handle = handle;
+                *out_image = image;
+            }
+            Ok(())
+        })
+    }
+    #[cfg(not(all(unix, not(target_os = "android"))))]
+    {
+        let _ = (width, height, out_handle, out_image);
+        RowlStatus::InvalidArgument
+    }
+}
+
+/// C ABI: rowl_view_render_shared — paylaşılan belleğe çizer ve GPU bitene kadar bekler
+/// (deneme: semafor yerine CPU eşitlemesi). render_ms = kodlama+gönderim, readback_ms = GPU bekleme.
+/// # Safety
+/// `out` yazılabilir olmalı.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_view_render_shared(
+    handle: usize,
+    t_seconds: f32,
+    out: *mut RowlFrameTimings,
+) -> RowlStatus {
+    #[cfg(all(unix, not(target_os = "android")))]
+    {
+        guard(|| {
+            if out.is_null() {
+                return Err(RowlStatus::InvalidArgument);
+            }
+            let mut reg = lock_registry();
+            let view = reg.views.get_mut(&handle).ok_or(RowlStatus::InvalidHandle)?;
+            let (width, height) = (view.width, view.height);
+            view.frame.verts.clear();
+            view.frame.batches.clear();
+            view.scene.build_frame(t_seconds, &mut view.frame);
+            add_marker_quad(&mut view.frame, view.marker_x, width, height);
+            let vert_bytes = bytemuck::cast_slice(&view.frame.verts);
+            if vert_bytes.len() > view.vertex_buffer.size() as usize {
+                return Err(RowlStatus::BufferTooSmall);
+            }
+            view.queue.write_buffer(&view.vertex_buffer, 0, vert_bytes);
+
+            let SurfaceMode::Shared { target_view, .. } = &view.surface_mode else {
+                return Err(RowlStatus::InvalidArgument);
+            };
+            let render_start = Instant::now();
+            let mut encoder = view.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("rowl_embed shared"),
+            });
+            {
+                let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("rowl_embed shared pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: target_view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    ..Default::default()
+                });
+                rpass.set_pipeline(&view.pipeline);
+                rpass.set_vertex_buffer(0, view.vertex_buffer.slice(..));
+                for batch in &view.frame.batches {
+                    rpass.set_bind_group(0, &view.bind_groups[batch.tex], &[]);
+                    rpass.draw(batch.first..batch.first + batch.count, 0..1);
+                }
+            }
+            let index = view.queue.submit([encoder.finish()]);
+            let render_ms = render_start.elapsed().as_secs_f64() * 1000.0;
+            let wait_start = Instant::now();
+            view.device
+                .poll(wgpu::PollType::Wait { submission_index: Some(index), timeout: None })
+                .map_err(|e| {
+                    set_last_error(format!("GPU bekleme: {e:?}"));
+                    RowlStatus::GpuError
+                })?;
+            let readback_ms = wait_start.elapsed().as_secs_f64() * 1000.0;
+            let timings = RowlFrameTimings {
+                render_ms,
+                readback_ms,
+                total_ms: render_ms + readback_ms,
+                frame_index: view.frame_index,
+            };
+            view.frame_index += 1;
+            unsafe { std::ptr::write(out, timings) };
+            Ok(())
+        })
+    }
+    #[cfg(not(all(unix, not(target_os = "android"))))]
+    {
+        let _ = (handle, t_seconds, out);
+        RowlStatus::InvalidArgument
+    }
 }

@@ -21,3 +21,6 @@ raw-window-handle = { version = "0.6", features = [] }
 
 [build-dependencies]
 csbindgen = "=1.9.8"
+
+[target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
+ash = "0.38"

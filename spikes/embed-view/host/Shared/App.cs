@@ -35,7 +35,7 @@ public partial class App : Application
         var mode = Config.Get("mode") ?? "copy";
         Control viewControl = mode == "native" && Config.NativeViewFactory is { } factory
             ? factory(w, h)
-            : new CopySceneView(w, h);
+            : mode == "shared" ? new SharedSceneView(w, h) : new CopySceneView(w, h);
         var view = (ISceneView)viewControl;
         var statusText = new TextBlock
         {

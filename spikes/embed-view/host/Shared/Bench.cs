@@ -134,6 +134,7 @@ public static class Bench
             ["gpu_interop"] = new JsonObject { ["images"] = gpuInteropImages, ["semaphores"] = gpuInteropSemaphores },
             ["adapter"] = adapterInfo,
             ["os"] = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+            ["shared_setup"] = SharedSceneView.SetupInfo,
         };
         report($"K24_REPORT {reportObj.ToJsonString()}");
     }

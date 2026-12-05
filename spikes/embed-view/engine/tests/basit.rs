@@ -194,3 +194,27 @@ fn test_adapter_info() {
     assert!(info.contains("backend="), "backend bilgisi içermeli: {}", info);
     assert!(info.contains("name="), "name bilgisi içermeli: {}", info);
 }
+#[cfg(all(unix, not(target_os = "android")))]
+#[test]
+fn test_shared_create_render() {
+    use rowl_embed::*;
+    let mut h: usize = 0;
+    let mut img = RowlSharedImage::default();
+    let st = unsafe { rowl_view_create_shared(320, 180, &mut h, &mut img) };
+    assert_eq!(st, RowlStatus::Ok, "create_shared");
+    assert!(img.fd >= 0 && img.memory_size >= 320 * 180 * 4, "fd={} size={}", img.fd, img.memory_size);
+    assert_ne!(img.device_uuid, [0u8; 16]);
+    let mut t = RowlFrameTimings { render_ms: 0.0, readback_ms: 0.0, total_ms: 0.0, frame_index: 0 };
+    for i in 0..3 {
+        assert_eq!(unsafe { rowl_view_render_shared(h, i as f32 * 0.016, &mut t) }, RowlStatus::Ok);
+    }
+    assert_eq!(t.frame_index, 2);
+    assert_eq!(rowl_view_destroy(h), RowlStatus::Ok);
+    unsafe { libc_close(img.fd) };
+}
+
+#[cfg(all(unix, not(target_os = "android")))]
+unsafe extern "C" {
+    #[link_name = "close"]
+    fn libc_close(fd: i32) -> i32;
+}

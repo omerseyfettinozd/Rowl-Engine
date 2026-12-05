@@ -95,6 +95,24 @@ namespace Rowl.Embed.Generated
         [DllImport(__DllName, EntryPoint = "rowl_last_error", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern RowlStatus rowl_last_error(byte* buf, nuint cap, nuint* out_len);
 
+        /// <summary>
+        ///  C ABI: rowl_view_create_shared (masaüstü Linux, GPU belleği paylaşımı).
+        ///  Başarıda `out_image.fd` çağırana geçer.
+        ///  # Safety
+        ///  `out_handle` ve `out_image` yazılabilir olmalı.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_view_create_shared", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_view_create_shared(uint width, uint height, nuint* out_handle, RowlSharedImage* out_image);
+
+        /// <summary>
+        ///  C ABI: rowl_view_render_shared — paylaşılan belleğe çizer ve GPU bitene kadar bekler
+        ///  (deneme: semafor yerine CPU eşitlemesi). render_ms = kodlama+gönderim, readback_ms = GPU bekleme.
+        ///  # Safety
+        ///  `out` yazılabilir olmalı.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_view_render_shared", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_view_render_shared(nuint handle, float t_seconds, RowlFrameTimings* @out);
+
 
     }
 
@@ -105,6 +123,26 @@ namespace Rowl.Embed.Generated
         public double readback_ms;
         public double total_ms;
         public ulong frame_index;
+    }
+
+    /// <summary>
+    ///  Dışa aktarılan hedef: Avalonia'nın içe alması için gereken bilgiler.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe partial struct RowlSharedImage
+    {
+        /// <summary>
+        ///  VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD; sahipliği çağırana geçer (içe alan kapatır).
+        /// </summary>
+        public int fd;
+        /// <summary>
+        ///  Bellek boyutu (bayt).
+        /// </summary>
+        public ulong memory_size;
+        /// <summary>
+        ///  Vulkan fiziksel aygıt UUID'si (içe alan aynı GPU'da mı denetimi).
+        /// </summary>
+        public fixed byte device_uuid[16];
     }
 
 
