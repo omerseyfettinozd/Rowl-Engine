@@ -105,3 +105,19 @@ gecikme ve açılışta egui'nin gerisinde, Android'de metin gecikmesi. Kabul ed
 - egui'ye bidi + renkli emoji + Android klavye girişi + erişilebilirlik gelirse,
 - metin gecikmesi denemesi bütçeyi tutturamazsa,
 - Avalonia veya Dock lisansı değişirse.
+
+## Ek: metin denetimi denemesi (2026-12-05)
+
+- **Soru:** ADR 0006'daki açık risk (Android ≤ 33 ms, masaüstü ≤ 16 ms tuş → harf bütçesi) `AvaloniaEdit` veya satır başına `TextBox` ile çözülebiliyor mu?
+- **Yöntem:** `spikes/editor-text/` deneme uygulamasında üç kip (`TextBox`, `AvaloniaEdit 12.0.0`, satır başına `TextBox`) 500, 5400 ve 20000 karakterlik metinlerde Linux'ta ve Honor DNY-NX9'da üçer koşuyla ölçüldü.
+- **Sonuç özeti:**
+  - **Honor DNY-NX9 (60 Hz, ortanca tuş → harf):** `TextBox` 500'de 24,9 ms iken 5400'de 82,9 ms, 20000'de 253,9 ms oldu. `AvaloniaEdit` her uzunlukta 16,5–16,8 ms (p99: 25,9–34,3 ms; 100/100 harf) verdi. Satır başına `TextBox` başta 16,6 ms verdi ancak 5400 ve 20000'de ortada yazmada harf kaçırdı (25/100 ve 27/100; geçersiz) ve kaydırma p99'u 20000'de 35,5 ms'ye çıktı.
+  - **Linux (geliştirme makinesi, ortanca):** `AvaloniaEdit` her uzunlukta 6,7 ms (satır satır 6,0 ms) ile ≤ 16 ms bütçesinin altında kaldı; `TextBox` 5400'de 16,7 ms, 20000'de 45 ms'ye çıktı.
+- **Koşul durumu:** Avalonia 12 kararının metin gecikmesi koşulu **`AvaloniaEdit` ile sağlandı, standart `TextBox` ile sağlanmadı.** Honor'da 60 Hz nedeniyle ölçümler ~16,6 ms kare adımına (1 kare) oturuyor.
+- **Öneri (Chaple onayına):** Uzun metin alanlarında `AvaloniaEdit 12.0.0` kullanılması, standart `TextBox`'ın kısa alanlarla sınırlandırılması ve satır başına `TextBox` yaklaşımının elenmesi önerilir.
+- **Açık riskler:**
+  - `AvaloniaEdit`'te pano yavaşken yapıştırma bitmeden gelen geri al uygulamayı çökertti (`There are no open undo groups`, `EditingCommandHandler.OnPaste`; Linux'ta odaksız XWayland panosunda görüldü).
+  - Aile emojisi (`👨‍👩‍👧`) tek geri silmede üç kipte de parçalanıyor (-2 birim).
+  - Honor'da ekran okuyucu ağacı (`uiautomator dump`) `AvaloniaEdit` için bilinmiyor; gerçek IME ile yazma, dokunarak seçme ve TR/emoji/Arapça ekran görüntüleri alınmadı.
+  - Redmi ölçülmedi; Honor üst-orta sınıf bir cihaz.
+  - PR #25 APK'sı ile aynı gün kalibrasyonu yapılmadı ve lisans dökümü çıkarılmadı.
