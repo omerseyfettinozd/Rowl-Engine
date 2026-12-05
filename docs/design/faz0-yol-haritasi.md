@@ -87,7 +87,7 @@ Her karar aynı 5 adımdan geçer: aday → deneme (`spikes/<konu>/`) → ölç�
 | # | Konu | Adaylar (öneri **kalın**) | Durum | Bağlı | Sahip | Sıra |
 |---|---|---|---|---|---|---|
 | K1 | Veri modeli + kayıt formatı | Tasarım | ✅ Yazıldı: `docs/design/veri-modeli.md`, ADR 0001 (**JSON**, karar 14 ile ölçüme yeniden açıldı: `spikes/format/`). §3'e eksik dosyalar eklendi (karakter, stil, arayüz, başarım). §13'teki 3 soru derin analizle karara bağlandı: sahne başına dosya + kaydetme işlemi, `redirects.json` → `trail` yedeği, seçenekte `if_false: hidden/locked`. Chaple onayladı (karar 20–22) | — | ana | S1 |
-| K2 | ECS temeli | **bevy_ecs** · hecs · flecs | 🟡 Ölçüldü, hepsi eşiği geçti (`spikes/ecs`). **Eksik:** temiz derleme süresi, `MEASURE.md`, ADR 0002 | K1, K32 | ana | S1 |
+| K2 | ECS temeli | **bevy_ecs** · hecs · flecs | 📝 **ADR 0002 önerildi: bevy_ecs** (puan 51 / hecs 45 / flecs 36; fark mod desteğinden). `spikes/ecs/MEASURE.md`, temiz derleme 25,7 sn. **Kalan:** Chaple onayı; Android/iOS/wasm derlemesi | K1, K32 | ana | S1 |
 | K3 | Editör–motor köprüsü | **csbindgen** · cbindgen · uniffi | ⏸ Kod var, ölçüm yok. Dal `claude/xenodochial-liskov-8536d9`. **Eksik:** ölçüm, iOS statik bağlantı, hata/panik/iş parçacığı sözleşmesi (§5a) | K23 | alt-K3 | S1 |
 | K4 | Çizim (+ gölgelendirici, art-işlem, parçacık) | **wgpu** · SDL3 GPU | ✅ **Kabul edildi (Chaple, 2026-11-30): wgpu** (ADR 0004, PR #23). Honor kare p99 11 ms, açılış 0,6 sn; web çalışıyor. **Kalan:** Redmi ölçümü; kötü çıkarsa yeniden açılır | K26 | alt-K4 | S1 |
 | K5 | Metin | **cosmic-text** · swash + rustybuzz | ✅ **Kabul edildi (Chaple, 2026-11-30): cosmic-text** (ADR 0004, PR #23). **Kalan:** Redmi | K4, K35 | alt-K4 | S1 |
