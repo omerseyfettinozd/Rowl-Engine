@@ -1,0 +1,3 @@
+<!-- Deneme kendi başına durur: kök Directory.Build.props (MSBuildEnableWorkloadResolver=false) android iş yükünü kapatıyor. -->
+<Project>
+</Project>

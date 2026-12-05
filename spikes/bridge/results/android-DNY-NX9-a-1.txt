@@ -1,0 +1,6 @@
+doğruluk: TAMAM
+
+# ölçüm: N=1,000,000, 5 tur, ortanca ns/çağrı (ayrılan bayt/çağrı)
+| aday | noop | set_field | get_field | set_field + 1 abone |
+|---|---|---|---|---|
+| a-csbindgen | 94.4 (0 B) | 443.4 (0 B) | 608.0 (32 B) | 1229.6 (96 B) |

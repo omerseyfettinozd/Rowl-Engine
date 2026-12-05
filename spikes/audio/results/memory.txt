@@ -1,0 +1,16 @@
+RESULT kira memory file=gen/long_30s.ogg file_kb=89 rss_before_kb=16048 rss_kb=16408 hwm_kb=16408
+RESULT kira memory file=gen/long_10min.ogg file_kb=1828 rss_before_kb=16212 rss_kb=16568 hwm_kb=16568
+RESULT kira memory file=gen/long_30s.opus file_kb=311 rss_before_kb=16144 rss_kb=16716 hwm_kb=16716
+RESULT kira memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=16012 rss_kb=16520 hwm_kb=16520
+RESULT rodio memory file=gen/long_30s.ogg file_kb=89 rss_before_kb=10380 rss_kb=10704 hwm_kb=10704
+RESULT rodio memory file=gen/long_10min.ogg file_kb=1828 rss_before_kb=10548 rss_kb=10880 hwm_kb=10880
+RESULT rodio memory file=gen/long_30s.opus file_kb=311 rss_before_kb=10492 rss_kb=10748 hwm_kb=10748
+RESULT rodio memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=10484 rss_kb=10804 hwm_kb=10804
+RESULT cpal+own memory file=gen/long_30s.ogg file_kb=89 rss_before_kb=12688 rss_kb=12804 hwm_kb=12804
+RESULT cpal+own memory file=gen/long_10min.ogg file_kb=1828 rss_before_kb=12592 rss_kb=12684 hwm_kb=12684
+RESULT cpal+own memory file=gen/long_30s.opus file_kb=311 rss_before_kb=12756 rss_kb=12980 hwm_kb=12980
+RESULT cpal+own memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=12700 rss_kb=13056 hwm_kb=13056
+RESULT miniaudio memory file=gen/long_30s.ogg file_kb=89 rss_before_kb=8192 rss_kb=9128 hwm_kb=9128
+RESULT miniaudio memory file=gen/long_10min.ogg file_kb=1828 rss_before_kb=8224 rss_kb=9160 hwm_kb=9160
+RESULT miniaudio memory file=gen/long_30s.opus file_kb=311 rss_before_kb=8260 rss_kb=8512 hwm_kb=8512
+RESULT miniaudio memory file=gen/long_10min.opus file_kb=6228 rss_before_kb=8144 rss_kb=8316 hwm_kb=8316

@@ -1,0 +1,2 @@
+11.3 varsayılan: K41_INTEROP images=[VulkanOpaquePosixFileDescriptor] semaphores=[VulkanOpaquePosixFileDescriptor]
+11.3 __GLX mesa: K41_INTEROP images=[VulkanOpaquePosixFileDescriptor] semaphores=[VulkanOpaquePosixFileDescriptor]

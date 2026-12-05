@@ -1,0 +1,48 @@
+== nvidia vs nvidia2
+A: backend=Vulkan name=NVIDIA GeForce RTX 5070 Laptop GPU driver=NVIDIA
+B: backend=Vulkan name=NVIDIA GeForce RTX 5070 Laptop GPU driver=NVIDIA
+GOLDEN_DIFF {"frame":0,"t":0,"identical":true,"max":0,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":null}
+GOLDEN_DIFF {"frame":1,"t":0.25,"identical":true,"max":0,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":null}
+GOLDEN_DIFF {"frame":2,"t":1,"identical":true,"max":0,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":null}
+GOLDEN_DIFF {"frame":3,"t":2.5,"identical":true,"max":0,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":null}
+GOLDEN_DIFF {"frame":4,"t":7,"identical":true,"max":0,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":null}
+== nvidia vs radv
+A: backend=Vulkan name=NVIDIA GeForce RTX 5070 Laptop GPU driver=NVIDIA
+B: backend=Vulkan name=AMD Radeon 610M (RADV RAPHAEL_MENDOCINO) driver=radv
+GOLDEN_DIFF {"frame":0,"t":0,"identical":false,"max":5,"px_over2_pct":0.0054,"px_over8_pct":0.0000,"psnr_db":61.21}
+GOLDEN_DIFF {"frame":1,"t":0.25,"identical":false,"max":5,"px_over2_pct":0.0049,"px_over8_pct":0.0000,"psnr_db":61.22}
+GOLDEN_DIFF {"frame":2,"t":1,"identical":false,"max":5,"px_over2_pct":0.0052,"px_over8_pct":0.0000,"psnr_db":61.21}
+GOLDEN_DIFF {"frame":3,"t":2.5,"identical":false,"max":5,"px_over2_pct":0.0046,"px_over8_pct":0.0000,"psnr_db":61.20}
+GOLDEN_DIFF {"frame":4,"t":7,"identical":false,"max":5,"px_over2_pct":0.0052,"px_over8_pct":0.0000,"psnr_db":61.21}
+== nvidia vs gl
+A: backend=Vulkan name=NVIDIA GeForce RTX 5070 Laptop GPU driver=NVIDIA
+B: backend=Gl name=AMD Radeon 610M (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.3.6-3-cachyos) driver=
+GOLDEN_DIFF {"frame":0,"t":0,"identical":false,"max":5,"px_over2_pct":0.0054,"px_over8_pct":0.0000,"psnr_db":61.21}
+GOLDEN_DIFF {"frame":1,"t":0.25,"identical":false,"max":5,"px_over2_pct":0.0051,"px_over8_pct":0.0000,"psnr_db":61.10}
+GOLDEN_DIFF {"frame":2,"t":1,"identical":false,"max":5,"px_over2_pct":0.0054,"px_over8_pct":0.0000,"psnr_db":61.08}
+GOLDEN_DIFF {"frame":3,"t":2.5,"identical":false,"max":5,"px_over2_pct":0.0048,"px_over8_pct":0.0000,"psnr_db":61.07}
+GOLDEN_DIFF {"frame":4,"t":7,"identical":false,"max":5,"px_over2_pct":0.0054,"px_over8_pct":0.0000,"psnr_db":61.08}
+== radv vs gl
+A: backend=Vulkan name=AMD Radeon 610M (RADV RAPHAEL_MENDOCINO) driver=radv
+B: backend=Gl name=AMD Radeon 610M (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.3.6-3-cachyos) driver=
+GOLDEN_DIFF {"frame":0,"t":0,"identical":false,"max":1,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":112.55}
+GOLDEN_DIFF {"frame":1,"t":0.25,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":72.27}
+GOLDEN_DIFF {"frame":2,"t":1,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":71.49}
+GOLDEN_DIFF {"frame":3,"t":2.5,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":71.41}
+GOLDEN_DIFF {"frame":4,"t":7,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":71.49}
+== nvidia vs honor
+A: backend=Vulkan name=NVIDIA GeForce RTX 5070 Laptop GPU driver=NVIDIA
+B: backend=Vulkan name=Adreno (TM) 720 driver=Qualcomm Technologies Inc. Adreno Vulkan Driver
+GOLDEN_DIFF {"frame":0,"t":0,"identical":false,"max":5,"px_over2_pct":0.0061,"px_over8_pct":0.0000,"psnr_db":56.55}
+GOLDEN_DIFF {"frame":1,"t":0.25,"identical":false,"max":5,"px_over2_pct":0.0058,"px_over8_pct":0.0000,"psnr_db":56.55}
+GOLDEN_DIFF {"frame":2,"t":1,"identical":false,"max":7,"px_over2_pct":0.0065,"px_over8_pct":0.0000,"psnr_db":56.55}
+GOLDEN_DIFF {"frame":3,"t":2.5,"identical":false,"max":5,"px_over2_pct":0.0062,"px_over8_pct":0.0000,"psnr_db":56.55}
+GOLDEN_DIFF {"frame":4,"t":7,"identical":false,"max":7,"px_over2_pct":0.0065,"px_over8_pct":0.0000,"psnr_db":56.55}
+== radv vs honor
+A: backend=Vulkan name=AMD Radeon 610M (RADV RAPHAEL_MENDOCINO) driver=radv
+B: backend=Vulkan name=Adreno (TM) 720 driver=Qualcomm Technologies Inc. Adreno Vulkan Driver
+GOLDEN_DIFF {"frame":0,"t":0,"identical":false,"max":3,"px_over2_pct":0.0001,"px_over8_pct":0.0000,"psnr_db":56.94}
+GOLDEN_DIFF {"frame":1,"t":0.25,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":56.94}
+GOLDEN_DIFF {"frame":2,"t":1,"identical":false,"max":3,"px_over2_pct":0.0003,"px_over8_pct":0.0000,"psnr_db":56.94}
+GOLDEN_DIFF {"frame":3,"t":2.5,"identical":false,"max":3,"px_over2_pct":0.0001,"px_over8_pct":0.0000,"psnr_db":56.94}
+GOLDEN_DIFF {"frame":4,"t":7,"identical":false,"max":3,"px_over2_pct":0.0003,"px_over8_pct":0.0000,"psnr_db":56.94}

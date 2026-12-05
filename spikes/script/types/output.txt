@@ -1,0 +1,30 @@
+$ luau-analyze dogru.luau hatali.luau   (tanım dosyası yüklenemiyor)
+./dogru.luau(6,5): TypeError: Unknown global 'rowl'; consider assigning to it first
+./hatali.luau(5,20): TypeError: Expected this to be 'number', but got 'string'
+./hatali.luau(6,5): TypeError: Cannot add property 'gld' to table 'State'
+./hatali.luau(7,5): TypeError: Unknown global 'rowl'; consider assigning to it first
+./hatali.luau(8,5): TypeError: Unknown global 'rowl'; consider assigning to it first
+./hatali.luau(9,23): TypeError: Expected this to be 'number', but got 'string'
+çıkış=1
+
+$ luau-lsp analyze --definitions=rowl.d.luau dogru.luau
+[INFO] Loading definitions file: @roblox - rowl.d.luau
+[INFO] sourcemap is disabled - automatic updating on sourcemap changes disabled
+[INFO] Loading Luau configuration from types/.luaurc
+çıkış=0
+
+$ luau-lsp analyze --definitions=rowl.d.luau hatali.luau
+[INFO] Loading definitions file: @roblox - rowl.d.luau
+[INFO] sourcemap is disabled - automatic updating on sourcemap changes disabled
+[INFO] Loading Luau configuration from types/.luaurc
+hatali.luau(5,20): TypeError: Expected this to be 'number', but got 'string'
+hatali.luau(6,5): TypeError: Cannot add property 'gld' to table 'State'
+hatali.luau(7,14): TypeError: Expected this to be 'string', but got 'number'
+hatali.luau(8,5): TypeError: Key 'sya' not found in table '{ add: (number, number) -> number, say: (string) -> number }'
+hatali.luau(9,5): TypeError: Expected this to be 'number', but got 'string'
+çıkış=1
+
+$ ./complete.py luau-lsp
+state. -> visits: number, gold: number
+rowl. -> say: (string) -> number, add: (number, number) -> number
+çıkış=0

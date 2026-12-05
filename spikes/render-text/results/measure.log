@@ -1,0 +1,12 @@
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+present modes: [Mailbox, Fifo, Immediate]
+-rwxr-xr-x 2 chaple chaple  3421088 Kas 29 23:30 target/release/rt-sdl
+-rwxr-xr-x 2 chaple chaple 11571560 Kas 29 23:33 target/release/rt-wgpu

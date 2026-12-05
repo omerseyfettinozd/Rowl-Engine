@@ -1,0 +1,51 @@
+{
+ "format": "rowl.scene/1",
+ "id": "cave",
+ "title": "Mağara",
+ "objects": [
+  {
+   "id": "cave-dlg",
+   "name": "Dialogue",
+   "active": true,
+   "components": [
+    {
+     "type": "rowl.dialogue",
+     "enabled": true,
+     "data": {
+      "speaker": "Evelyn",
+      "lines": [
+       {
+        "text": "Mağara"
+       }
+      ]
+     }
+    },
+    {
+     "type": "rowl.choice",
+     "enabled": true,
+     "data": {
+      "options": [
+       {
+        "id": "c1",
+        "label": "Hazineyi al",
+        "text": "Hazineyi al",
+        "to": "ending_b",
+        "when": "gold > 100"
+       },
+       {
+        "id": "c2",
+        "label": "Kapıyı aç",
+        "text": "Kapıyı aç",
+        "to": "ending_b",
+        "when": "route == \"x\""
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "flow": {
+  "next": []
+ }
+}

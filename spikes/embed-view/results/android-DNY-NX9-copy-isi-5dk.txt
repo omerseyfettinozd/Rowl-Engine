@@ -1,0 +1,11 @@
+# 5 dk sürekli 1080p copy (Honor)
+önce: mValue=30.0, mType=2, mName=battery mValue=53.7, mType=0, mName=CPU7 mValue=42.5, mType=1, mName=GPU0 mValue=34.907, mType=3, mName=sk mValue=34.815, mType=3, mName=sk 
+pil önce: level:100 temperature:360 Capacitylevel:5 
+1. dk: mValue=30.0, mType=2, mName=battery mValue=53.7, mType=0, mName=CPU7 mValue=42.5, mType=1, mName=GPU0 mValue=34.907, mType=3, mName=sk mValue=34.61, mType=3, mName=sk 
+2. dk: mValue=30.0, mType=2, mName=battery mValue=53.7, mType=0, mName=CPU7 mValue=42.5, mType=1, mName=GPU0 mValue=34.907, mType=3, mName=sk mValue=34.321, mType=3, mName=sk 
+3. dk: mValue=30.0, mType=2, mName=battery mValue=53.7, mType=0, mName=CPU7 mValue=42.5, mType=1, mName=GPU0 mValue=34.907, mType=3, mName=sk mValue=34.377, mType=3, mName=sk 
+4. dk: mValue=30.0, mType=2, mName=battery mValue=53.7, mType=0, mName=CPU7 mValue=42.5, mType=1, mName=GPU0 mValue=34.907, mType=3, mName=sk mValue=34.29, mType=3, mName=sk 
+5. dk: mValue=30.0, mType=2, mName=battery mValue=53.7, mType=0, mName=CPU7 mValue=42.5, mType=1, mName=GPU0 mValue=34.907, mType=3, mName=sk mValue=34.438, mType=3, mName=sk 
+pil sonra: level:100 temperature:360 Capacitylevel:5 
+K24_REPORT {"mode":"copy","width":1920,"height":1080,"render_scaling":3.5,"frames":23940,"frame_ms":{"n":23940,"median":12.35,"p95":15.37,"p99":17.03,"max":45.64},"render_ms":{"n":23941,"median":0.91,"p95":1.48,"p99":2.01,"max":5.89},"readback_ms":{"n":23941,"median":4.8,"p95":6.66,"p99":7.77,"max":11.35},"cs_ms":{"n":23941,"median":6.05,"p95":8.16,"p99":9.62,"max":17.16},"latency_ms":{"n":1169,"median":30.62,"p95":35.96,"p99":39.14,"max":49.62},"cpu_pct_one_core":88,"gc":{"gen0":43,"gen1":0,"gen2":0},"alloc_bytes":182934448,"gpu_interop":{"images":"","semaphores":""},"adapter":"backend=Vulkan name=Adreno (TM) 720 driver=Qualcomm Technologies Inc. Adreno Vulkan Driver","os":"Android (API level 36)"}
+not: thermalservice değerleri 5 dk boyunca değişmedi (önbellek gibi) → sıcaklık bu yolla ölçülemedi; telefon şarjda %100 → pil tüketimi ölçülemedi.

@@ -1,0 +1,21 @@
+# PC cihaz bilgisi (2026-12-05)
+CPU(s) scaling MHz:                      43%
+               total        used        free      shared  buff/cache   available
+Mem:              30           8           5           0          17          22
+VGA compatible controller: NVIDIA Corporation GB206M [GeForce RTX 5070 Max-Q / Mobile] (rev a1)
+VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Raphael [Radeon 610M] (rev d8)
+NVIDIA GeForce RTX 5070 Laptop GPU, 620.73.04, 8151 MiB
+	apiVersion         = 1.4.357
+	deviceName         = NVIDIA GeForce RTX 5070 Laptop GPU
+	driverName         = NVIDIA
+	apiVersion         = 1.4.363
+	deviceName         = AMD Radeon 610M (RADV RAPHAEL_MENDOCINO)
+	driverName         = radv
+oturum: wayland / Hyprland
+	2560x1600@300.00000 at 0x0
+güç profili: power-saver
+7.3.6-3-cachyos
+CPU(s):                                  32
+Model name:                              AMD Ryzen 9 8940HX with Radeon Graphics
+CPU(s) scaling MHz:                      35%
+CPU max MHz:                             2401.0000

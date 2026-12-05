@@ -1,0 +1,2 @@
+  cpal geri çağrı: 512 kare
+RESULT cpal+own soak file=gen/long_10min.opus secs=600 captured_s=600.0 decoder_gaps=0 device_xruns=0 cpu_pct=1.29 hwm_kb=22340

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <ApplicationId>com.rowl.k41avalonia</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RootNamespace>K41</RootNamespace>
+    <DefineConstants Condition="$(AvaloniaVersion.StartsWith('12'))">$(DefineConstants);AVALONIA12</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Editor/Editor.csproj" />
+    <PackageReference Include="Avalonia.Android" />
+    <AndroidNativeLibrary Include="../../target/android/native/arm64-v8a/libk41_native.so" />
+  </ItemGroup>
+</Project>

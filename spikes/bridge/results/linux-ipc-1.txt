@@ -1,0 +1,15 @@
+# ipc doğruluk (testdata/scene.json)
+doğruluk: TAMAM
+
+# ölçüm: N=200000, 5 tur, ortanca ns/çağrı (gidiş-dönüş, Unix domain socket, ayrı süreç)
+| aday | noop | set_field | get_field | set_field + 1 abone |
+|---|---|---|---|---|
+| ipc-unix-socket | 34069.2 | 33066.6 | 32756.4 | — |
+
+# çökme yalıtımı (alt süreç kasıtlı ölür; ana süreç algılar, yeniden başlatır, sahneyi açar, get_field ile doğrular)
+soğuk başlatma (başlat + bağlan + sahne aç + ilk yanıt): 1.59 ms
+| olay | alt süreç sonu | algılama (ms) | algılama + yeniden başlatma + ilk yanıt (ms) | doğrulama |
+|---|---|---|---|---|
+| panic | çıkış kodu 101 | 0.10 | 1.95 | get_field(1,Transform,x) → 0 (TAMAM) |
+| abort | sinyal 6 (SIGABRT), çekirdek dökümü | 128.17 | 129.95 | get_field(1,Transform,x) → 0 (TAMAM) |
+not: yeniden başlatmada bellekteki değişiklikler (ör. x=42) kaybolur; sahne dosyadan yeniden açılır.

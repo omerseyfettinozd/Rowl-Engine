@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.rowl.k41egui/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.rowl.k41egui/.MainActivity
+TotalTime: 209
+WaitTime: 214
+Complete

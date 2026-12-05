@@ -1,0 +1,31 @@
+{
+  "format": "rowl.spike-inspector/1",
+  "groups": [
+    { "title": "Diyalog", "fields": [
+      { "key": "speaker",      "label": "Konuşan",           "type": "text",   "default": "Eleni" },
+      { "key": "show_speaker", "label": "Adı göster",        "type": "bool",   "default": true },
+      { "key": "text_size",    "label": "Yazı boyutu",       "type": "slider", "min": 20, "max": 80, "default": 40 },
+      { "key": "text_color",   "label": "Yazı rengi",        "type": "color",  "default": "#fff7e6" }
+    ]},
+    { "title": "Karakter", "fields": [
+      { "key": "char_name",    "label": "Karakter adı",      "type": "text",   "default": "Margot" },
+      { "key": "char_visible", "label": "Görünür",           "type": "bool",   "default": true },
+      { "key": "char_x",       "label": "Konum X",           "type": "slider", "min": 0, "max": 1920, "default": 770 },
+      { "key": "char_y",       "label": "Konum Y",           "type": "number", "min": -500, "max": 1080, "default": 300 },
+      { "key": "char_scale",   "label": "Ölçek",             "type": "slider", "min": 0.2, "max": 3, "default": 1 },
+      { "key": "char_flip",    "label": "Aynala",            "type": "bool",   "default": false },
+      { "key": "char_tint",    "label": "Renk tonu",         "type": "color",  "default": "#ffffff" },
+      { "key": "expression",   "label": "İfade",             "type": "enum",   "options": ["Sakin", "Mutlu", "Üzgün", "Şaşkın"], "default": "Sakin" }
+    ]},
+    { "title": "Sahne", "fields": [
+      { "key": "background",   "label": "Arka plan",         "type": "enum",   "options": ["Gündüz", "Akşam", "Gece"], "default": "Gündüz" },
+      { "key": "bg_tint",      "label": "Arka plan tonu",    "type": "color",  "default": "#ffffff" },
+      { "key": "box_color",    "label": "Metin kutusu rengi","type": "color",  "default": "#080814" },
+      { "key": "box_opacity",  "label": "Kutu saydamlığı",   "type": "slider", "min": 0, "max": 1, "default": 0.7 },
+      { "key": "box_y",        "label": "Kutu Y",            "type": "number", "min": 0, "max": 1000, "default": 760 },
+      { "key": "box_height",   "label": "Kutu yüksekliği",   "type": "number", "min": 100, "max": 500, "default": 280 },
+      { "key": "tags",         "label": "Etiketler",         "type": "list",   "default": ["giriş", "orman"] },
+      { "key": "volume",       "label": "Ses düzeyi",        "type": "slider", "min": 0, "max": 100, "default": 80 }
+    ]}
+  ]
+}

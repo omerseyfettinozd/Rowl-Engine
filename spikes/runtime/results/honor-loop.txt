@@ -1,0 +1,18 @@
+# android aarch64 threads=8
+LOOP_ECS {"multi_5000_p50_us":1759.0,"multi_5000_p99_us":2442.0,"multi_500_p50_us":242.0,"multi_500_p99_us":892.0,"multi_empty_us":89.2,"pool":2,"single_5000_p50_us":2426.0,"single_5000_p99_us":2483.0,"single_500_p50_us":243.0,"single_500_p99_us":267.0,"single_empty_us":6.7}
+LOOP_ECS {"multi_5000_p50_us":1489.0,"multi_5000_p99_us":2496.0,"multi_500_p50_us":286.0,"multi_500_p99_us":957.0,"multi_empty_us":256.1,"pool":4,"single_5000_p50_us":2424.0,"single_5000_p99_us":2453.0,"single_500_p50_us":243.0,"single_500_p99_us":278.0,"single_empty_us":6.0}
+LOOP_ECS {"multi_5000_p50_us":3418.0,"multi_5000_p99_us":8208.0,"multi_500_p50_us":777.0,"multi_500_p99_us":1421.0,"multi_empty_us":195.4,"pool":8,"single_5000_p50_us":2424.0,"single_5000_p99_us":2465.0,"single_500_p50_us":243.0,"single_500_p99_us":277.0,"single_empty_us":5.4}
+# android aarch64 threads=6
+PNG 2048x2048 8675 KB, one decode 55.8 ms
+LOOP_PACING {"decodes_per_s":0.0,"frames":300,"late_over_2ms":0,"max_ms":17.25,"nice":false,"p50_ms":16.67,"p99_ms":16.87,"pool":0}
+LOOP_PACING {"decodes_per_s":33.0,"frames":300,"late_over_2ms":1,"max_ms":28.08,"nice":false,"p50_ms":16.67,"p99_ms":17.02,"pool":2}
+LOOP_PACING {"decodes_per_s":48.0,"frames":300,"late_over_2ms":0,"max_ms":16.67,"nice":false,"p50_ms":16.67,"p99_ms":16.67,"pool":3}
+LOOP_PACING {"decodes_per_s":69.6,"frames":300,"late_over_2ms":17,"max_ms":25.97,"nice":false,"p50_ms":16.67,"p99_ms":23.5,"pool":6}
+LOOP_PACING {"decodes_per_s":72.0,"frames":300,"late_over_2ms":14,"max_ms":26.17,"nice":false,"p50_ms":16.67,"p99_ms":20.64,"pool":7}
+LOOP_PACING {"decodes_per_s":70.6,"frames":300,"late_over_2ms":3,"max_ms":20.22,"nice":false,"p50_ms":16.67,"p99_ms":18.64,"pool":11}
+LOOP_PACING {"decodes_per_s":71.6,"frames":300,"late_over_2ms":7,"max_ms":21.86,"nice":true,"p50_ms":16.67,"p99_ms":19.71,"pool":11}
+# android aarch64 threads=8
+LOOP_DETERMINISM {"distinct_hashes":1,"events_per_run":48,"gate_virtual_clock":true,"runs":12,"wall_s":15.3}
+LOOP_DETERMINISM {"distinct_hashes":12,"events_per_run":48,"gate_virtual_clock":false,"runs":12,"wall_s":11.2}
+# android aarch64 threads=6
+LOOP_IDLE {"continuous_cpu_pct":17.4,"continuous_frames":516,"on_change_cpu_pct":0.8,"on_change_frames":24,"secs":10}

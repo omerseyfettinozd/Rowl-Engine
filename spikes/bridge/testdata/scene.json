@@ -1,0 +1,6 @@
+{
+  "objects": [
+    { "id": 1, "components": { "Transform": { "x": 0, "y": 0 }, "Sprite": { "asset": "bg/okul.png" } } },
+    { "id": 2, "components": { "Text": { "value": "Merhaba" } } }
+  ]
+}

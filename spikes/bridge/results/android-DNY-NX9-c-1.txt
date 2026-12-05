@@ -1,0 +1,12 @@
+# cihaz: HONOR DNY-NX9, Android 16 (API 36), .NET 10.0.15
+# debug.k3.n=1000000 debug.k3.only=c
+# doğruluk (/data/user/0/com.rowl.k3bridge/files/scene.json)
+- a-csbindgen
+- b-cbindgen+elle
+- c-uniffi
+doğruluk: TAMAM
+
+# ölçüm: N=1,000,000, 5 tur, ortanca ns/çağrı (ayrılan bayt/çağrı)
+| aday | noop | set_field | get_field | set_field + 1 abone |
+|---|---|---|---|---|
+| c-uniffi | 155.9 (152 B) | 1901.4 (1072 B) | 1979.4 (1112 B) | 3781.2 (2128 B) |

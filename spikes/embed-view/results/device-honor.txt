@@ -1,0 +1,39 @@
+# Honor DNY-NX9 cihaz bilgisi (2026-12-05)
+ro.product.model=DNY-NX9
+ro.product.manufacturer=HONOR
+ro.build.version.release=16
+ro.build.version.sdk=36
+ro.board.platform=crow
+ro.hardware.vulkan=adreno
+ro.hardware.egl=adreno
+ro.opengles.version=196610
+ro.product.cpu.abi=arm64-v8a
+## CPU
+cpu0 max=1804800
+cpu1 max=1804800
+cpu2 max=1804800
+cpu3 max=1804800
+cpu4 max=2400000
+cpu5 max=2400000
+cpu6 max=2400000
+cpu7 max=2630400
+## Bellek
+MemTotal:       11662252 kB
+MemFree:         1400456 kB
+MemAvailable:    3586008 kB
+## GPU
+GLES: Qualcomm, Adreno (TM) 720, OpenGL ES 3.2 V@0676.76.3 (GIT@853b1fd7f5, If60f19d074, 1773387124) (Date:03/13/26)
+vulkan_renderengine: false
+## Ekran
+Physical size: 1264x2736
+Physical density: 560
+renderFrameRate 120.00001
+## Sıcaklık
+	Temperature{mValue=30.0, mType=2, mName=battery, mStatus=0}
+	Temperature{mValue=51.7, mType=0, mName=CPU0, mStatus=0}
+	Temperature{mValue=52.5, mType=0, mName=CPU1, mStatus=0}
+	Temperature{mValue=52.1, mType=0, mName=CPU2, mStatus=0}
+	Temperature{mValue=52.9, mType=0, mName=CPU3, mStatus=0}
+	Temperature{mValue=50.9, mType=0, mName=CPU4, mStatus=0}
+	Temperature{mValue=51.3, mType=0, mName=CPU5, mStatus=0}
+	Temperature{mValue=48.5, mType=0, mName=CPU6, mStatus=0}
