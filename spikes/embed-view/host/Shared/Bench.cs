@@ -51,11 +51,11 @@ public static class Bench
         await compositor.RequestCompositionBatchCommitAsync().Rendered;
     }
 
-    public static async Task Run(CopySceneView view, double seconds, Action<string> report, TopLevel topLevel)
+    public static async Task Run(ISceneView view, double seconds, Action<string> report, TopLevel topLevel)
     {
         // Isınma: 2 sn (görünüm kendi RAF döngüsünde çiziyor)
         var warmupEnd = Stopwatch.GetTimestamp() + (long)(2.0 * Stopwatch.Frequency);
-        while (Stopwatch.GetTimestamp() < warmupEnd) await NextFrame(topLevel);
+        while (Stopwatch.GetTimestamp() < warmupEnd) await Task.Delay(100); // duvar saati; RAF değil (native kipte Avalonia boşta, RAF hemen döner)
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         var gc0Start = GetGcCount(0); var gc1Start = GetGcCount(1); var gc2Start = GetGcCount(2);
@@ -74,7 +74,9 @@ public static class Bench
         var measuring = true;
         var measureEnd = Stopwatch.GetTimestamp() + (long)(seconds * Stopwatch.Frequency);
 
+        var latVsync = new List<double>();
         view.OnLatency = ms => { lock (latLock) if (measuring) latencies.Add(ms); };
+        view.OnLatencyVsync = ms => { lock (latLock) if (measuring) latVsync.Add(ms); };
         view.OnFrame = f =>
         {
             if (!measuring) return;
@@ -94,7 +96,7 @@ public static class Bench
         string gpuInteropImages = "yok", gpuInteropSemaphores = "yok";
         try
         {
-            var interop = await ElementComposition.GetElementVisual(view)!.Compositor.TryGetCompositionGpuInterop();
+            var interop = await ElementComposition.GetElementVisual(topLevel)!.Compositor.TryGetCompositionGpuInterop();
             if (interop is not null)
             {
                 gpuInteropImages = string.Join(",", interop.SupportedImageHandleTypes);
@@ -104,18 +106,18 @@ public static class Bench
         catch (Exception e) { gpuInteropImages = "hata: " + e.GetType().Name; }
         var adapterInfo = Bridge.GetAdapterInfo();
 
-        while (Stopwatch.GetTimestamp() < measureEnd) await NextFrame(topLevel);
+        while (Stopwatch.GetTimestamp() < measureEnd) await Task.Delay(100);
         measuring = false;
         await Task.Delay(200); // son gecikme ölçümleri gelsin
-        view.OnFrame = null; view.OnLatency = null;
+        view.OnFrame = null; view.OnLatency = null; view.OnLatencyVsync = null;
 
         var wallMs = (Stopwatch.GetTimestamp() - wallStart) * 1000.0 / Stopwatch.Frequency;
         var cpuMs = (Process.GetCurrentProcess().TotalProcessorTime - cpuStart).TotalMilliseconds;
-        List<double> lat; lock (latLock) lat = new List<double>(latencies);
+        List<double> lat, latV; lock (latLock) { lat = new List<double>(latencies); latV = new List<double>(latVsync); }
 
         var reportObj = new JsonObject
         {
-            ["mode"] = "copy",
+            ["mode"] = view.Mode,
             ["width"] = (int)view.PixelWidth,
             ["height"] = (int)view.PixelHeight,
             ["render_scaling"] = topLevel.RenderScaling,
@@ -125,6 +127,7 @@ public static class Bench
             ["readback_ms"] = Stat(readbackMs),
             ["cs_ms"] = Stat(csMs),
             ["latency_ms"] = Stat(lat),
+            ["latency_vsync_ms"] = Stat(latV),
             ["cpu_pct_one_core"] = Math.Round(100.0 * cpuMs / wallMs, 1),
             ["gc"] = new JsonObject { ["gen0"] = GetGcCount(0) - gc0Start, ["gen1"] = GetGcCount(1) - gc1Start, ["gen2"] = GetGcCount(2) - gc2Start },
             ["alloc_bytes"] = GC.GetTotalAllocatedBytes(true) - allocStart,

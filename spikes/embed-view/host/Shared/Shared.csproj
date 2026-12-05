@@ -11,4 +11,7 @@
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Android" />
+  </ItemGroup>
 </Project>

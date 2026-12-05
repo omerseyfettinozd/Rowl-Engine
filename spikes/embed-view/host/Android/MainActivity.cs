@@ -33,6 +33,7 @@ public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAn
             return reader.ReadToEnd().Trim();
         };
         Config.Report = line => Android.Util.Log.Info("k24", line);
+        Config.NativeViewFactory = (w, h) => new NativeSceneView(w, h);
         return base.CustomizeAppBuilder(builder).WithInterFont();
     }
 }

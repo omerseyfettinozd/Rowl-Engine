@@ -19,7 +19,7 @@ namespace Rowl.Embed.Generated
 
 
         /// <summary>
-        ///  C ABI: rowl_view_create
+        ///  C ABI: rowl_view_create (kopyalama modu)
         ///  # Safety
         ///  `out_handle` yazılabilir olmalı.
         /// </summary>
@@ -27,10 +27,26 @@ namespace Rowl.Embed.Generated
         internal static extern RowlStatus rowl_view_create(uint width, uint height, nuint* out_handle);
 
         /// <summary>
-        ///  C ABI: rowl_view_resize
+        ///  C ABI: rowl_view_create_android_surface (Android native modu)
+        ///  # Safety
+        ///  `native_window` geçerli ANativeWindow* olmalı (çağıran ANativeWindow_fromSurface ile aldı).
+        ///  `out_handle` yazılabilir olmalı.
+        ///  Rust ANativeWindow_acquire ile sahiplenir, destroy'da release eder.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_view_create_android_surface", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_view_create_android_surface(void* native_window, uint width, uint height, nuint* out_handle);
+
+        /// <summary>
+        ///  C ABI: rowl_view_resize (her iki mod için de çalışır)
         /// </summary>
         [DllImport(__DllName, EntryPoint = "rowl_view_resize", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern RowlStatus rowl_view_resize(nuint handle, uint width, uint height);
+
+        /// <summary>
+        ///  C ABI: rowl_view_surface_resize (Android native modu için alias - rowl_view_resize ile aynı işi yapar)
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_view_surface_resize", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_view_surface_resize(nuint handle, uint width, uint height);
 
         /// <summary>
         ///  C ABI: rowl_view_set_field
@@ -41,12 +57,21 @@ namespace Rowl.Embed.Generated
         internal static extern RowlStatus rowl_view_set_field(nuint handle, byte* key, nuint key_len, float value);
 
         /// <summary>
-        ///  C ABI: rowl_view_render_copy
+        ///  C ABI: rowl_view_render_copy (kopyalama modu)
         ///  # Safety
         ///  `dst` `dst_cap` bayt yazılabilir olmalı; `out` yazılabilir olmalı.
         /// </summary>
         [DllImport(__DllName, EntryPoint = "rowl_view_render_copy", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern RowlStatus rowl_view_render_copy(nuint handle, float t_seconds, byte* dst, nuint dst_stride, nuint dst_cap, RowlFrameTimings* @out);
+
+        /// <summary>
+        ///  C ABI: rowl_view_render_present (Android native modu)
+        ///  Çizer ve present eder. render_ms = encode+submit, readback_ms = present çağrısı süresi, total_ms.
+        ///  # Safety
+        ///  `out` yazılabilir olmalı.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_view_render_present", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_view_render_present(nuint handle, float t_seconds, RowlFrameTimings* @out);
 
         /// <summary>
         ///  C ABI: rowl_view_adapter_info

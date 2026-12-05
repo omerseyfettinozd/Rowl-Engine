@@ -17,6 +17,7 @@ common = { path = "../../render-text/common", features = ["embed"] }
 wgpu = "30"
 pollster = "1"
 bytemuck = "1"
+raw-window-handle = { version = "0.6", features = [] }
 
 [build-dependencies]
 csbindgen = "=1.9.8"

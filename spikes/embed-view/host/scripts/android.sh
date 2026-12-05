@@ -79,16 +79,18 @@ mkdir -p results
 adb -s "$SERIAL" install -r "$APK" >/dev/null
 
 # Ölçüm matrisi: 1280x720 ve 1920x1080 × 3 koşu
-SIZES=("1280x720" "1920x1080")
-RUNS=3
-DURATION=10
+read -r -a MODES_ARR <<< "${MODES:-copy}"
+read -r -a SIZES <<< "${SIZES:-1280x720 1920x1080}"
+RUNS=${RUNS:-3}
+DURATION=${DURATION:-10}
 
 EXIT_CODE=0
 
+for MODE in "${MODES_ARR[@]}"; do
 for size in "${SIZES[@]}"; do
   IFS='x' read -r W H <<< "$size"
   for run in $(seq 1 $RUNS); do
-    echo "--- $size run $run ---"
+    echo "--- $MODE $size run $run ---"
     
     # Kilit ekranı her koşu öncesi
     if adb -s "$SERIAL" shell dumpsys window 2>/dev/null | tr -d '\r' | grep -q 'isKeyguardShowing=true'; then
@@ -96,7 +98,7 @@ for size in "${SIZES[@]}"; do
       exit 1
     fi
 
-    OUT="results/android-${MODEL}-copy-${W}x${H}-${run}.json"
+    OUT="results/android-${MODEL}-${MODE}-${W}x${H}-${run}.json"
     INVALID="${OUT}.invalid"
     rm -f "$OUT" "$INVALID"
 
@@ -105,7 +107,7 @@ for size in "${SIZES[@]}"; do
     adb -s "$SERIAL" logcat -c
     
     # setprop ile parametreler (Config.Provider okur)
-    adb -s "$SERIAL" shell "setprop debug.k24.w $W; setprop debug.k24.h $H; setprop debug.k24.seconds $DURATION; setprop debug.k24.bench 1"
+    adb -s "$SERIAL" shell "setprop debug.k24.w $W; setprop debug.k24.h $H; setprop debug.k24.seconds $DURATION; setprop debug.k24.bench 1; setprop debug.k24.mode $MODE"
     
     adb -s "$SERIAL" shell am start -n com.rowl.k24embed/.MainActivity >/dev/null
 
@@ -148,8 +150,9 @@ for size in "${SIZES[@]}"; do
     adb -s "$SERIAL" shell am force-stop com.rowl.k24embed
   done
 done
+done
 
 # Temizlik
-adb -s "$SERIAL" shell "setprop debug.k24.w ''; setprop debug.k24.h ''; setprop debug.k24.seconds ''; setprop debug.k24.bench ''" || true
+adb -s "$SERIAL" shell "setprop debug.k24.w ''; setprop debug.k24.h ''; setprop debug.k24.seconds ''; setprop debug.k24.bench ''; setprop debug.k24.mode ''" || true
 
 exit "$EXIT_CODE"

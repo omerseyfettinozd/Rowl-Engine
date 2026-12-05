@@ -31,10 +31,14 @@ public partial class App : Application
         if (!double.TryParse(secondsStr, out var seconds)) seconds = 10;
         var bench = benchStr == "1";
 
-        var view = new CopySceneView(w, h);
+        var mode = Config.Get("mode") ?? "copy";
+        Control viewControl = mode == "native" && Config.NativeViewFactory is { } factory
+            ? factory(w, h)
+            : new CopySceneView(w, h);
+        var view = (ISceneView)viewControl;
         var statusText = new TextBlock
         {
-            Text = $"K24 copy: {w}x{h}, {seconds}s, bench={bench}",
+            Text = $"K24 {view.Mode}: {w}x{h}, {seconds}s, bench={bench}",
             Margin = new Thickness(12, 8),
             Foreground = Brushes.White,
             FontSize = 14
@@ -48,11 +52,11 @@ public partial class App : Application
 
         var root = new DockPanel
         {
-            Children = { bar, view }
+            Children = { bar, viewControl }
         };
         DockPanel.SetDock(bar, Dock.Top);
-        view.VerticalAlignment = VerticalAlignment.Stretch;
-        view.HorizontalAlignment = HorizontalAlignment.Stretch;
+        viewControl.VerticalAlignment = VerticalAlignment.Stretch;
+        viewControl.HorizontalAlignment = HorizontalAlignment.Stretch;
 
         var lifetime = Application.Current!.ApplicationLifetime;
         if (lifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -92,7 +96,7 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task StartBench(CopySceneView view, TopLevel topLevel, double seconds, bool bench)
+    private static async Task StartBench(ISceneView view, TopLevel topLevel, double seconds, bool bench)
     {
         await Bench.Presented(topLevel);
         var inProcess = Stopwatch.GetElapsedTime(Started).TotalMilliseconds;
@@ -130,6 +134,8 @@ public static class Config
 {
     public static Func<string, string?> Provider = name => Environment.GetEnvironmentVariable("K24_" + name.ToUpperInvariant());
     public static Action<string>? Report;
+    /// <summary>Android projesi doldurur: native kip görünümü (Control + ISceneView).</summary>
+    public static Func<uint, uint, Control>? NativeViewFactory;
 
     public static string? Get(string name) => Provider(name) is { Length: > 0 } v ? v : null;
 }

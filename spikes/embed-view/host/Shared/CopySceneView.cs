@@ -36,7 +36,7 @@ public readonly struct FrameTimings
 /// Avalonia Control: wgpu sahnesini WriteableBitmap üzerine kopyalayıp çizer.
 /// Her karede RequestAnimationFrame → rowl_view_render_copy → Lock/kopya/InvalidateVisual → Render.
 /// </summary>
-public sealed class CopySceneView : Control
+public sealed class CopySceneView : Control, ISceneView
 {
     private readonly uint _width;
     private readonly uint _height;
@@ -48,14 +48,16 @@ public sealed class CopySceneView : Control
     private FrameTimings _lastTimings;
     private long _pendingSetTs; // 0 = bekleyen değişiklik yok
 
-    /// <summary>Kare başına örnek: RAF zamanı (Stopwatch), Rust render/readback ms, C# kare işi ms.</summary>
-    public readonly record struct FrameSample(long RafTs, double RenderMs, double ReadbackMs, double CsMs);
+    public string Mode => "copy";
 
     /// <summary>Her kare sonunda (UI iş parçacığı) çağrılır.</summary>
-    public Action<FrameSample>? OnFrame;
+    public Action<FrameSample>? OnFrame { get; set; }
 
     /// <summary>set_field → değişikliği içeren karenin derleyici tarafından çizilmesi (ms). İş parçacığı belirsiz.</summary>
-    public Action<double>? OnLatency;
+    public Action<double>? OnLatency { get; set; }
+
+    /// <summary>copy kipinde ayrı vsync ölçümü yok.</summary>
+    public Action<double>? OnLatencyVsync { get; set; }
 
     public CopySceneView(uint width, uint height)
     {
