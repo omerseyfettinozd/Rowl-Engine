@@ -1,6 +1,6 @@
 # ADR 0008 — Sahne görünümünü editöre gömme (K24)
 
-- **Durum:** Önerildi (2026-12-05). Karar Chaple'da.
+- **Durum:** Kabul edildi (Chaple, 2026-12-05). Açık kanıt: orta/alt Android, iOS, Windows, macOS; bkz. "Kabulden önce"
 - **Tarih:** 2026-12-05
 - **Deneme:** `spikes/embed-view/` (ham sayılar ve denetimler: `MEASURE.md`)
 - **İlgili:** K24, K12, K23 (ADR 0003), K41 (ADR 0006), K4, K28, K36; `docs/design/butceler.md` §3
