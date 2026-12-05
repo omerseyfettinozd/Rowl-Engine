@@ -17,6 +17,7 @@ Kod atılabilir; üretim kodu değildir. Her klasör kendi Cargo çalışma alan
 | `editor-ui/` | K41 — editör arayüz dili: Avalonia ↔ egui (ADR 0006) |
 | `storybot/` | K37 — hikâye botu, koşul değerlendiricisi (K25), altın kareler (`embed-view/engine/examples/golden.rs`) |
 | `runtime/` | K11 + K19 — telemetri katmanı (mmap halka, JSONL, SQLite sorguları) ve oyun döngüsü ölçümleri (ECS zamanlayıcı, kare temposu, sanal saat, boşta işlemci) |
+| `package/` | K34 + K46 — imzalı paket v2 (ed25519 + blake3), saldırı ve rastgele bozma denemeleri, karıştırma maliyeti, Luau mod yalıtımı |
 | `wasm/` | K8 — WASM eklentisi: wasmtime ↔ wasmi (henüz yok) |
 | `format/` | K1 / ADR 0001 — dosya biçimi: JSON · RON · TOML · ikili (henüz yok) |
 | `editor-mobile/` | K12 — editörün Android'de çalışması (henüz yok) |
