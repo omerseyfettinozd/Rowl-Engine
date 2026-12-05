@@ -1,6 +1,6 @@
 # K31: Kod düzeni ve repo
 
-- **Durum:** Önerildi. Editör kısmı K41 (ADR 0006), K3/K23 (ADR 0003) ve K24 (ADR 0008) kararlarıyla tamamlandı (2026-12-05); Chaple onayı bekliyor.
+- **Durum:** **Kabul edildi (Chaple, 2026-12-05).** Editör kısmı K41 (ADR 0006), K3/K23 (ADR 0003) ve K24 (ADR 0008) kararlarıyla tamamlandı. Kod yorumları İngilizce.
 - **Tarih:** 2026-11-29, güncelleme 2026-12-05
 - **Dayandığı kararlar:**
   - K30: ayrı yeni motor, eski motor bakım modunda.
@@ -157,4 +157,4 @@ Katmanlar, alttan üste:
 - ~~**K41:** `rowl2/editor/` C# mı, Rust mı?~~ ✅ C# / Avalonia 12 (ADR 0006); `rowl-ffi` gerekli (ADR 0003). Ağaç §3a.
 - **Oyna modu süreci (ADR 0003/0008):** ayrı süreç seçeneği açık; karar K28/K36. Ayrı süreç gelirse `apps/` altına ek bir giriş noktası eklenir, ağaç değişmez.
 - **K2 (ECS) ve K32 (motor modülleri):** ✅ kesinleşti — bkz. `motor-modulleri.md` (bevy_ecs yalnız `rowl-scene` içinde; yeni `rowl-module`, `rowl-frame`).
-- **Kod yorumlarının dili:** Öneri İngilizce; Chaple Türkçe isterse değişir.
+- ~~**Kod yorumlarının dili**~~ ✅ İngilizce (Chaple, 2026-12-05); crate README'leri Türkçe + İngilizce özet.
