@@ -10,6 +10,7 @@
 #include "rowl/scripting/lua_sandbox.hpp"
 #include "rowl/render/frame_composition.hpp"
 #include "rowl/scene/character_layers.hpp"
+#include "rowl/scene/character_animation.hpp"
 #include "rowl/render/font_renderer.hpp"
 #include "rowl/platform/sdl_event_dispatcher.hpp"
 #include <chrono>
@@ -838,6 +839,7 @@ void Engine::updateActiveScene(
     m_activeBackgroundRotation = bgRot;
 
     m_activeCharacters.clear();
+    m_charAnimators.clear();
     if (!character.empty()) {
         m_activeCharacter       = character;
         m_activeCharacterX       = charX;
@@ -904,6 +906,9 @@ void Engine::updateSceneFromComponents(const std::string& componentsJson,
 void Engine::updateSceneFromComponents(const nlohmann::json& root,
                                        bool replayEntryEffects) {
     const auto previousCharacters = m_activeCharacters;
+    // Karakter animasyonu: animator saatleri + son tani da sahne durumudur.
+    const auto previousCharAnimators = m_charAnimators;
+    const auto previousCharAnimError = m_lastCharAnimError;
     const auto previousDialogues = m_activeDialogues;
     const auto previousChoices = m_activeChoiceButtons;
     const auto previousSpeaker = m_activeSpeaker;
@@ -971,6 +976,8 @@ void Engine::updateSceneFromComponents(const nlohmann::json& root,
             : 0.0f;
     const auto restorePreviousState = [&] {
         m_activeCharacters = previousCharacters;
+        m_charAnimators = previousCharAnimators;
+        m_lastCharAnimError = previousCharAnimError;
         m_activeDialogues = previousDialogues;
         m_activeChoiceButtons = previousChoices;
         m_activeSpeaker = previousSpeaker;
@@ -1108,6 +1115,12 @@ void Engine::updateSceneFromComponents(const nlohmann::json& root,
         // dogrulama-sonrasi faza tasindi (asagida script fazi).
         std::vector<nlohmann::json> pendingCameraComponents;
         std::vector<nlohmann::json> pendingFxComponents;
+
+        // Karakter animasyonu: yeni animator kumesi dongude sahnelenir,
+        // dongu basariyla biterse canliya alinir (throw'da eskisi kalir).
+        std::map<std::string, Rowl::Scene::CharacterAnimator> nextCharAnimators;
+        std::size_t characterOrdinal = 0;
+        m_lastCharAnimError.clear();
 
         // Yikim ertelendi: yukaridaki yorumdaki script fazina bak. Burada
         // henuz canli kumeye dokunulmaz; kotu-alan throw'u eski scriptler
@@ -1304,7 +1317,43 @@ void Engine::updateSceneFromComponents(const nlohmann::json& root,
                 // legacy sprite'a dusulur (fail-closed).
                 bool layeredHandled = false;
                 const bool hadCharacters = !m_activeCharacters.empty();
-                if (data.contains("layers")) {
+                ++characterOrdinal;
+                // Karakter ifade animasyonu: "animation" objesi varsa animator
+                // yolu (legacy sprite/sheet/layers yerine) — tek temsil kaydi
+                // canli listeye girer, sunumda katmanlara genisler. Ayristirma
+                // basarisizsa legacy yola dusulur + tani (fail-closed).
+                if (data.contains("animation")) {
+                    std::string animId;
+                    if (comp.contains("id") && comp["id"].is_string()) {
+                        animId = comp["id"].get<std::string>();
+                    }
+                    if (animId.empty()) animId = "character#" + std::to_string(characterOrdinal);
+                    if (nextCharAnimators.count(animId) != 0) {
+                        animId += "#" + std::to_string(characterOrdinal);
+                    }
+                    Rowl::Scene::CharacterAnimationSpec animSpec;
+                    std::string animError;
+                    if (Rowl::Scene::parseCharacterAnimation(data["animation"], animSpec, animError) &&
+                        stageCharacterAnimator(animId, animSpec, replayEntryEffects,
+                                               nextCharAnimators, animError)) {
+                        CharacterRenderData animated = cd;
+                        animated.sheetCols = 0;
+                        animated.sheetRows = 0;
+                        animated.sheetFps = 0.0f;
+                        animated.sheetElapsed = 0.0f;
+                        animated.animationId = animId;
+                        const auto* currentDef = animSpec.find(animSpec.current);
+                        animated.sprite = currentDef ? currentDef->primaryAsset() : std::string();
+                        if (animated.sprite.empty()) animated.sprite = animId;
+                        m_activeCharacters.push_back(animated);
+                        layeredHandled = true;
+                    } else {
+                        m_lastCharAnimError = "character '" + animId + "': " + animError;
+                        ROWL_LOG_WARN("character animation ignored, legacy sprite kept (" +
+                                      m_lastCharAnimError + ")");
+                    }
+                }
+                if (!layeredHandled && data.contains("layers")) {
                     Rowl::Scene::CharacterLayers staged;
                     std::string layersError;
                     if (Rowl::Scene::CharacterLayers::parseComponentData(data, staged, layersError)) {
@@ -1431,6 +1480,8 @@ void Engine::updateSceneFromComponents(const nlohmann::json& root,
                 pendingScripts.push_back(data);
             }
         }
+
+        m_charAnimators = std::move(nextCharAnimators);
 
         if (m_activeCharacters.empty()) {
             m_activeCharacter = "";
@@ -2201,6 +2252,8 @@ void Engine::step(float deltaTime) {
     // sunum-zamanli; duraklatma/zero-dt ilerletmez — deltaTime step-basinda
     // sanitize edilir).
     advanceSpriteSheets(deltaTime);
+    // Karakter ifade animasyonu (kare dizisi / goz kirpma / agiz / gecis).
+    advanceCharacterAnimations(deltaTime);
 
     bool autoAdvanceEnabled = false;
     float autoAdvanceDelay = 0.0f;
@@ -2712,6 +2765,8 @@ bool Engine::isPreviewFrameStatic() const {
     if (!areActiveDialoguesComplete()) return false;
     // E2a: oynayan sprite-sheet karesi piksel ciktisini degistirir.
     if (anySpriteSheetAnimating()) return false;
+    // Karakter animasyonu (kare dizisi, goz kirpma, agiz, gecis, belirme).
+    if (anyCharacterAnimationAnimating()) return false;
     // Entity scripts and component on_update callbacks can mutate visuals at
     // any tick; only a script/scene-free runtime is provably still.
     if (m_hasActiveScript) return false;
@@ -2760,6 +2815,8 @@ void Engine::resetSessionProfile() {
     m_activeCharacterHeight = 540.0f;
     m_activeCharacterRotation = 0.0f;
     m_activeCharacters.clear();
+    m_charAnimators.clear();
+    m_lastCharAnimError.clear();
     m_activeDialogueBoxX = 80.0f;
     m_activeDialogueBoxY = 860.0f;
     m_activeDialogueBoxWidth  = 1760.0f;
@@ -3895,6 +3952,10 @@ std::vector<Rowl::Render::CharacterRenderData> Engine::composeCharacterFx() {
             m_lipSync.bobOffset(m_fxClockSec);
     }
 
+    // 5) Karakter ifade animasyonu: temsil kayitlari (FX uygulanmis rect +
+    // opaklikla) animatorun katman cizimlerine genisler.
+    expandAnimatedCharacters(out);
+
     return out;
 }
 
@@ -3925,6 +3986,198 @@ std::string Engine::characterFxSnapshotJson() const {
                      {"old_count", m_exprBlend.oldChars.size()},
                      {"blended_count", m_lastFxCharacters.size()}};
     return root.dump();
+}
+
+// ── Karakter ifade animasyonu ───────────────────────────────────────────────
+
+bool Engine::stageCharacterAnimator(
+    const std::string& id, const Rowl::Scene::CharacterAnimationSpec& spec,
+    bool replayEntryEffects,
+    std::map<std::string, Rowl::Scene::CharacterAnimator>& next,
+    std::string& outError) {
+    Rowl::Scene::CharacterAnimator animator;
+    const auto existing = m_charAnimators.find(id);
+    if (existing != m_charAnimators.end()) {
+        // Ayni bilesen: saatler korunur; ifade degistiyse (ve giris efektleri
+        // oynuyorsa) yumusak gecis baslar.
+        animator = existing->second;
+        if (!animator.applySceneSpec(spec, replayEntryEffects, outError)) return false;
+    } else {
+        if (!animator.configure(spec, outError)) return false;
+        if (replayEntryEffects && spec.enterFadeSeconds > 0.0f) {
+            animator.beginEnter(spec.enterFadeSeconds);
+        }
+    }
+
+    // Prefetch + tani: tum kareler mevcut doku yolundan (Window::loadTexture
+    // onbellegi) isitilir; pencere yoksa VFS varlik probu. Eksik dosya ve
+    // izgaraya bolunmeyen sprite sayfasi anlamli tani uretir; sahne yasar
+    // (cizimde eksik doku zaten yer-tutucuya duser).
+    Rowl::Scene::AnimationAssetProbe probe;
+    Rowl::Scene::AnimationTextureSizeProbe sizeProbe;
+    if (m_window && m_window->getRenderer()) {
+        auto* window = m_window.get();
+        probe = [window](const std::string& asset) {
+            return window->loadTexture(asset) != nullptr;
+        };
+        sizeProbe = [window](const std::string& asset, int& w, int& h) {
+            return window->getTextureSize(asset, w, h);
+        };
+    } else if (auto* vfs = getVfs()) {
+        probe = [vfs](const std::string& asset) { return vfs->exists(asset); };
+    }
+    auto diagnostics = Rowl::Scene::findMissingAnimationAssets(spec, probe);
+    for (auto& d : Rowl::Scene::validateAnimationSpriteSheets(spec, sizeProbe)) {
+        diagnostics.push_back(std::move(d));
+    }
+    for (const auto& d : diagnostics) {
+        ROWL_LOG_WARN("character animation '" + id + "': " + d);
+    }
+    animator.setDiagnostics(std::move(diagnostics));
+    next[id] = std::move(animator);
+    return true;
+}
+
+bool Engine::characterAnimationSpeakerMatches(
+    const Rowl::Scene::CharacterAnimationSpec& spec) const {
+    if (spec.speaker.empty()) {
+        // Konusmaci adi yoksa: sahnedeki tek karakter konusur.
+        return m_activeCharacters.size() == 1;
+    }
+    for (const auto& dlg : m_activeDialogues) {
+        if (dlg.speaker == spec.speaker || dlg.originalSpeaker == spec.speaker) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Engine::advanceCharacterAnimations(float deltaTime) {
+    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+    if (m_charAnimators.empty()) return;
+    // Konusma satiri surerken (daktilo yaziyor) agiz katmani dongude oynar.
+    const bool lineTyping = !m_activeDialogues.empty() && !areActiveDialoguesComplete();
+    for (auto& [id, animator] : m_charAnimators) {
+        const bool talking = lineTyping && characterAnimationSpeakerMatches(animator.spec());
+        animator.step(static_cast<double>(deltaTime), talking);
+    }
+}
+
+bool Engine::anyCharacterAnimationAnimating() const {
+    for (const auto& [id, animator] : m_charAnimators) {
+        if (animator.isAnimating()) return true;
+    }
+    return false;
+}
+
+void Engine::expandAnimatedCharacters(std::vector<CharacterRenderData>& characters) const {
+    const bool anyAnimated = std::any_of(
+        characters.begin(), characters.end(),
+        [](const CharacterRenderData& ch) { return !ch.animationId.empty(); });
+    if (!anyAnimated) return;
+    std::vector<CharacterRenderData> out;
+    out.reserve(characters.size() + 8);
+    for (auto& ch : characters) {
+        if (ch.animationId.empty()) {
+            out.push_back(std::move(ch));
+            continue;
+        }
+        const auto it = m_charAnimators.find(ch.animationId);
+        if (it == m_charAnimators.end()) continue;  // bayat temsil: cizilmez
+        for (const auto& draw : it->second.compose()) {
+            CharacterRenderData item = ch;
+            item.sprite = draw.asset;
+            item.opacity = std::clamp(ch.opacity * draw.opacity, 0.0f, 1.0f);
+            item.sheetFps = 0.0f;
+            item.sheetElapsed = 0.0f;
+            if (draw.cell >= 0) {
+                item.sheetCols = draw.sheetCols;
+                item.sheetRows = draw.sheetRows;
+                item.sheetCell = draw.cell;
+            } else {
+                item.sheetCols = 0;
+                item.sheetRows = 0;
+                item.sheetCell = -1;
+            }
+            out.push_back(std::move(item));
+        }
+    }
+    characters = std::move(out);
+}
+
+std::string Engine::characterAnimationStateJson() const {
+    nlohmann::json root;
+    nlohmann::json list = nlohmann::json::array();
+    for (const auto& [id, animator] : m_charAnimators) {
+        nlohmann::json entry = animator.stateJson();
+        entry["id"] = id;
+        list.push_back(std::move(entry));
+    }
+    root["characters"] = std::move(list);
+    root["last_error"] = m_lastCharAnimError;
+    return root.dump();
+}
+
+namespace {
+Rowl::Scene::CharacterAnimator* findAnimator(
+    std::map<std::string, Rowl::Scene::CharacterAnimator>& animators,
+    const std::string& id, std::string& outError) {
+    const auto it = animators.find(id);
+    if (it == animators.end()) {
+        outError = "character animation '" + id + "' not found";
+        return nullptr;
+    }
+    return &it->second;
+}
+} // namespace
+
+bool Engine::setCharacterAnimationExpression(const std::string& id,
+                                             const std::string& expression,
+                                             float transitionSeconds,
+                                             std::string& outError) {
+    auto* animator = findAnimator(m_charAnimators, id, outError);
+    if (!animator || !animator->setExpression(expression, transitionSeconds, outError)) {
+        m_lastCharAnimError = outError;
+        return false;
+    }
+    return true;
+}
+
+bool Engine::setCharacterAnimationTalking(const std::string& id, int mode,
+                                          std::string& outError) {
+    auto* animator = findAnimator(m_charAnimators, id, outError);
+    if (animator && !animator->setTalkingOverride(mode)) {
+        outError = "talking mode must be -1 (auto), 0 (off) or 1 (on)";
+        animator = nullptr;
+    }
+    if (!animator) {
+        m_lastCharAnimError = outError;
+        return false;
+    }
+    return true;
+}
+
+bool Engine::setCharacterAnimationSeed(const std::string& id, uint64_t seed,
+                                       std::string& outError) {
+    auto* animator = findAnimator(m_charAnimators, id, outError);
+    if (!animator) {
+        m_lastCharAnimError = outError;
+        return false;
+    }
+    animator->reseed(seed);
+    return true;
+}
+
+bool Engine::setCharacterAnimationLayerVisible(const std::string& id,
+                                               const std::string& layer,
+                                               bool visible,
+                                               std::string& outError) {
+    auto* animator = findAnimator(m_charAnimators, id, outError);
+    if (!animator || !animator->setLayerVisible(layer, visible, outError)) {
+        m_lastCharAnimError = outError;
+        return false;
+    }
+    return true;
 }
 
 } // namespace Rowl::Core

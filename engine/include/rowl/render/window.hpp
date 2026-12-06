@@ -86,6 +86,21 @@ struct CharacterRenderData {
         if (sheetLoop) return true;
         return sheetFrameIndex() < sheetFrameCount() - 1;
     }
+
+    // Karakter ifade animasyonu (yalniz-eklemeli; varsayilan kapali = legacy).
+    // sheetCell>=0: sheetCols x sheetRows izgarasindan dogrudan bu hucre
+    // cizilir (saat CharacterAnimator'dadir, sheetFps kullanilmaz).
+    // animationId: sunum katmaninda genisletilecek animator anahtari (bos =
+    // animasyonsuz). Hash'e yalniz sheetCell>=0 iken girer: legacy kare
+    // hash'leri bayt-birebir korunur.
+    int sheetCell = -1;
+    std::string animationId;
+
+    bool hasSheetCell() const {
+        return sheetCell >= 0 && sheetCols >= 1 && sheetRows >= 1 &&
+               sheetCols <= 64 && sheetRows <= 64 &&
+               sheetCell < sheetCols * sheetRows;
+    }
 };
 
 struct DialogueRenderData {
@@ -327,6 +342,9 @@ public:
     bool isOffscreen()     const { return m_isOffscreen; }
 
     SDL_Texture* loadTexture(const std::string& filename);
+    // Karakter animasyonu: doku mevcut loadTexture/onbellek yolundan yuklenir
+    // (isitma = prefetch) ve piksel boyutu dondurulur. Yuklenemezse false.
+    bool getTextureSize(const std::string& filename, int& outWidth, int& outHeight);
     void clearTextureCache();
     // #164: render-cihaz reset kurtarma. TARGETS_RESET/DEVICE_RESET sonrasi
     // VRAM'daki her doku suphelidir: doku onbellegi + MSDF atlas/shader durumu

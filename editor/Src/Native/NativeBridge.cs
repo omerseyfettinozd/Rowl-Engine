@@ -686,6 +686,68 @@ namespace RowlEngine.Editor.Native
             uint bufferSize,
             out uint outRequiredSize);
 
+        // ── Karakter ifade animasyonu
+        // (CAPABILITY_CHARACTER_ANIMATION = 67108864) ────
+        //
+        // 1:1 Cdecl mirror of the 7 additive entries in
+        // engine/include/rowl/c_api.h. Validate/Slice are handle-free;
+        // character ids are the scene component "id". transitionSeconds < 0
+        // = schema default; talkingMode -1 auto / 0 off / 1 on. JSON outputs
+        // follow the caller-buffer contract (NULL/0 size query, undersized
+        // buffer clears + BufferTooSmall). CharacterAnimationContractTests
+        // pins these signatures against the header.
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ResultCode RowlEngine_ValidateCharacterAnimationJson(
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string animationJsonUtf8,
+            IntPtr buffer,
+            uint bufferSize,
+            out uint outRequiredSize);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ResultCode RowlEngine_SliceSpriteSheetJson(
+            int textureWidth,
+            int textureHeight,
+            int cols,
+            int rows,
+            int count,
+            IntPtr buffer,
+            uint bufferSize,
+            out uint outRequiredSize);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ResultCode RowlEngine_GetCharacterAnimationStateJson(
+            IntPtr handle,
+            IntPtr buffer,
+            uint bufferSize,
+            out uint outRequiredSize);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ResultCode RowlEngine_SetCharacterAnimationExpression(
+            IntPtr handle,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string characterIdUtf8,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string expressionUtf8,
+            float transitionSeconds);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ResultCode RowlEngine_SetCharacterAnimationTalking(
+            IntPtr handle,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string characterIdUtf8,
+            int talkingMode);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ResultCode RowlEngine_SetCharacterAnimationSeed(
+            IntPtr handle,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string characterIdUtf8,
+            ulong seed);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern ResultCode RowlEngine_SetCharacterAnimationLayerVisible(
+            IntPtr handle,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string characterIdUtf8,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string layerNameUtf8,
+            int visible);
+
         // ── Faz 5 Dilim 4 budgeted asset prefetch + chapter-windowed loading
         // (CAPABILITY_PREFETCH_CHAPTERS = 65536) ────
         //

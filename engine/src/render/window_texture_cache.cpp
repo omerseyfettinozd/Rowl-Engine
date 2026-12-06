@@ -268,4 +268,17 @@ SDL_Texture* Window::loadTexture(const std::string& filename) {
     recordLoadTime();
     return texture;
 }
+bool Window::getTextureSize(const std::string& filename, int& outWidth, int& outHeight) {
+    outWidth = 0;
+    outHeight = 0;
+    SDL_Texture* texture = loadTexture(filename);
+    if (!texture) return false;
+    float w = 0.0f;
+    float h = 0.0f;
+    if (!SDL_GetTextureSize(texture, &w, &h) || w <= 0.0f || h <= 0.0f) return false;
+    outWidth = static_cast<int>(w);
+    outHeight = static_cast<int>(h);
+    return true;
+}
+
 } // namespace Rowl::Render

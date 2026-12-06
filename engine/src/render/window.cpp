@@ -959,10 +959,10 @@ void Window::renderVisualNovelFrame(
                 const SDL_FRect* srcRect = nullptr;
                 float fitW = texW;
                 float fitH = texH;
-                if (ch.isSheetEnabled()) {
+                if (ch.hasSheetCell() || ch.isSheetEnabled()) {
                     const float cellW = texW / static_cast<float>(ch.sheetCols);
                     const float cellH = texH / static_cast<float>(ch.sheetRows);
-                    const int frame = ch.sheetFrameIndex();
+                    const int frame = ch.hasSheetCell() ? ch.sheetCell : ch.sheetFrameIndex();
                     const int fx = frame % ch.sheetCols;
                     const int fy = frame / ch.sheetCols;
                     cellSrc = {fx * cellW, fy * cellH, cellW, cellH};
@@ -1436,6 +1436,12 @@ uint64_t Window::hashPackedFrameContent(bool hasBackground, const std::string& b
         fnvMixF32(hash, ch.voiceBlipPitch);
         fnvMixF32(hash, ch.voiceBlipPitchVariance);
         fnvMixI32(hash, ch.voiceBlipCadence);
+        if (ch.sheetCell >= 0) {
+            // Animasyon hucresi: yalniz etkinken karistirilir (legacy hash sabit).
+            fnvMixI32(hash, ch.sheetCols);
+            fnvMixI32(hash, ch.sheetRows);
+            fnvMixI32(hash, ch.sheetCell);
+        }
     }
     fnvMixU64(hash, dialogues.size());
     for (const auto& dlg : dialogues) {
