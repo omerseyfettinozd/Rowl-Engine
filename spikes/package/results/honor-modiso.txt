@@ -1,0 +1,19 @@
+MODISO	GECTI	ortak_vm:genel_ad_sizmaz	ok:nil
+MODISO	GECTI	ortak_vm:kutuphane_salt_okunur	runtime error: src/bin/modiso.rs:35:1: attempt to modify a r
+MODISO	GECTI	ortak_vm:metin_metatable_kilitli	runtime error: src/bin/modiso.rs:35:1: attempt to modify a r
+MODISO	GECTI	ortak_vm:rowl_salt_okunur	runtime error: src/bin/modiso.rs:35:1: attempt to modify a r
+MODISO	GECTI	izin:izinsiz_mod_dosya_api_gormez	ok:nil
+MODISO	GECTI	izin:yol_reddi:../b/save.json	runtime error: Path("yasak bölüm: \"../b/save.json\"")
+MODISO	GECTI	izin:yol_reddi:/etc/passwd	runtime error: Path("mutlak ya da yasak karakter: \"/etc/pas
+MODISO	GECTI	izin:yol_reddi:x/../../b	runtime error: Path("yasak bölüm: \"x/../../b\"")
+MODISO	GECTI	izin:yol_reddi:C:/x	runtime error: Path("mutlak ya da yasak karakter: \"C:/x\"")
+MODISO	GECTI	izin:yol_reddi:a\..\b	runtime error: Path("mutlak ya da yasak karakter: \"a\\\\..\
+MODISO	GECTI	izin:kendi_klasorune_yazar	ok:string
+MODISO	GECTI	izin:api_tablosu_salt_okunur	runtime error: src/bin/modiso.rs:35:1: attempt to modify a r
+MODISO	GECTI	risk:paylasilan_tablo_degisir(motor_kopyalamali)	B gördü: ok:integer
+MODISO	GECTI	onlem:dondurulmus_olay_tablosu	runtime error: src/bin/modiso.rs:35:1: attempt to modify a r
+MODISO	GECTI	risk:baska_modun_islevi_onun_ortaminda_calisir(motor_islev_tasimamali)	ok:string
+MODISO	GECTI	risk:ortak_vm_bellek_kotasi_paylasilir	A sonrası B: memory error: not enough memory
+MODISO	GECTI	ayri_vm:bellek_kotasi_ayri	A sonrası B: ok:integer
+MODISO	GECTI	ayri_vm:sonsuz_dongu_digerini_etkilemez	runtime error: süre sınırı
+MODISO_COST {"arch":"aarch64","call_20_vms_ns_each":514.0,"call_ns":425.0,"env_bytes":2485,"env_create_us":6.2,"mod_load_us":36.2,"vm_create_us":280.7,"vm_lua_heap_kb":426,"vm_rss_kb":421.0,"vm_with_small_mod_kb":458}

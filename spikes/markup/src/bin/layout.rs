@@ -177,6 +177,13 @@ fn render(fs: &mut FontSystem, cache: &mut SwashCache, spans: &[Span], width: f3
 
 fn main() {
     let mut fs = FontSystem::new();
+    // Android: fontdb does not scan /system/fonts; load it and name Roboto as sans-serif.
+    #[cfg(target_os = "android")]
+    {
+        let db = fs.db_mut();
+        db.load_fonts_dir("/system/fonts");
+        db.set_sans_serif_family("Roboto");
+    }
     let mut cache = SwashCache::new();
     let name = interpolate("{player}", &[("player", "Ay<b>şe</b>")]);
     println!("LAYOUT_INTERPOLATE {:?}", name);

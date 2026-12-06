@@ -20,6 +20,7 @@ Kod atılabilir; üretim kodu değildir. Her klasör kendi Cargo çalışma alan
 | `package/` | K34 + K46 — imzalı paket v2 (ed25519 + blake3), saldırı ve rastgele bozma denemeleri, karıştırma maliyeti, Luau mod yalıtımı |
 | `modapi/` | K33 — mod bildirimi, bağımlılık ve sıra çözücü, üstüne yazma raporu, kayıt uyumu |
 | `markup/` | K35 — zengin metin: eski ayrıştırıcının Rust portu ve eşlik testi (eski kütüphaneye karşı), cosmic-text yerleşimi, ruby, değişken kaçışı |
+| `history/` | K36 — editör geçmiş deposu: önce günlük + atomik yazma, içerik adresli nesneler + delta, kalıcı geri al, deneme dalı, saklama + GC, çökme testi (PC + Honor) |
 | `wasm/` | K8 — WASM eklentisi: wasmtime ↔ wasmi (henüz yok) |
 | `format/` | K1 / ADR 0001 — dosya biçimi: JSON · RON · TOML · ikili (henüz yok) |
 | `editor-mobile/` | K12 — editörün Android'de çalışması (henüz yok) |

@@ -47,6 +47,9 @@
   - Satır yüksekliği ruby için yer ayırır.
   - Taban satır sonunda bölünürse okunuş parçalara oransal dağıtılır.
 - **Ölçüm:** Türkçe + Arapça + emoji + Japonca + stilli tipik diyalog satırı 40 µs (p99 112 µs), PC 1,7 GHz sınırlı.
+- **Honor (2026-12-06):** aynı satır p50 42 µs, p99 89 µs. Görsel `spikes/markup/results/honor-layout.png`.
+  - Android'de cosmic-text sistem yazı tiplerini kendiliğinden bulmuyor: `/system/fonts` elle yüklenip sans-serif = Roboto verildi. Motorda yazı tipi yükleme platforma göre yapılmalı (Faz 1).
+  - **Bulgu:** renkli emojiler (👍🏽, aile) telefonda çizilmedi; Türkçe, Arapça, CJK ve ruby doğru. Telefondaki emoji yazı tipi (NotoColorEmoji, renkli bit eşlem) bu yolda çizilmiyor. Faz 1'de emoji yazı tipini motorla birlikte dağıtma ya da renkli bit eşlem desteği denenecek.
 - **Görsel:** `spikes/markup/results/layout.png`. Doğru görünenler:
   - bütün stiller,
   - Arapça sağdan sola,
