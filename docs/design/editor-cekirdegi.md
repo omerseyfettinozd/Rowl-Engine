@@ -1,6 +1,6 @@
 # K36: Editör çekirdeği
 
-- **Durum:** Öneri, Chaple onayı bekliyor (2026-12-06).
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Deneme:** `spikes/history/src/lib.rs`, `spikes/history/src/bin/hist.rs`. Ham sayılar: `spikes/history/results/pc.txt`, `spikes/history/results/honor.txt`.
 - **İlgili:** K1 (`docs/design/veri-modeli.md`), K3 ve K23 (`docs/adr/0003-kopru-ve-surec.md`), K10, K11 (`docs/design/telemetri.md`), K19 (`docs/design/oyun-dongusu.md`), K24, K28, K29, K31 (`docs/design/kod-duzeni.md`), K32 (`docs/design/motor-modulleri.md`), K37 (`docs/design/ajan-test-altyapisi.md`), K43, K45, `docs/design/faz0-yol-haritasi.md` §5b.
 

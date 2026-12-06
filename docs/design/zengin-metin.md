@@ -1,6 +1,6 @@
 # K35: Zengin metin işaretleme
 
-- **Durum:** Öneri (otomatik birleşti). Chaple onayı bekliyor.
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Deneme:** `spikes/markup/`. Ham sonuçlar `spikes/markup/results/`.
 - **İlgili:**
   - K5 / ADR 0004 (cosmic-text: sağdan sola, emoji, yedek yazı tipi zaten geçti),

@@ -1,6 +1,6 @@
 # K57: Vitrin oyunu
 
-- **Durum:** Öneri, Chaple onayı bekliyor (2026-12-06).
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Tarih:** 2026-12-06
 - **Dayandığı kararlar:**
   - K57, K40, K51, K52, K55 ve §7 dikey dilim / §10 faz haritası (`docs/design/faz0-yol-haritasi.md`).

@@ -1,6 +1,6 @@
 # Editör modülleri ve sınırları (K10)
 
-- **Durum:** Öneri, Chaple onayı bekliyor (2026-12-06).
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Tarih:** 2026-12-06
 - **Dayandığı kararlar:**
   - K31 (`docs/design/kod-duzeni.md` §3a): `rowl2/editor/` .NET 10 çözümü (`Bridge` / `Core` / `UI` / `Desktop` / `Android` / `iOS`), C# katman kuralı, `cargo xtask check-layers`.

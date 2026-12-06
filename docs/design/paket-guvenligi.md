@@ -1,6 +1,6 @@
 # K34 + K46: Paket ve korumalı alan güvenliği, varlık koruma
 
-- **Durum:** Öneri. Chaple onayı bekliyor.
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Deneme:** `spikes/package/`. Ham sayılar `spikes/package/MEASURE.md`.
 - **İlgili:**
   - K1 (veri modeli §10 paket),

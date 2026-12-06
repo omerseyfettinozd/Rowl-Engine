@@ -1,6 +1,6 @@
 # K42: Ek içerik ve kilit açma
 
-- **Durum:** Öneri, Chaple onayı bekliyor (2026-12-06).
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Tarih:** 2026-12-06
 - **Dayandığı kararlar:**
   - K1 (`docs/design/veri-modeli.md`, `docs/adr/0001-veri-bicimi.md`): `extras/` dizini, `chapters/` yapısı, `persistent` değişkenler, kalıcı UUID v7, değiştirilmiş kayıtta başarımların kapanması (karar 17).
