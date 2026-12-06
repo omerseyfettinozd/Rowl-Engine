@@ -80,5 +80,28 @@ cargo build --release
 | Küçük modu yükleme | 39 µs |
 | Olay işleyicisi çağrısı (aynı VM / 20 VM'ye sırayla) | 673 / 787 ns |
 
-## Honor
-Telefon kullanımdaydı. Boşa çıkınca ölçülecek (`results/honor-*.txt`).
+## Honor (2026-12-06, telefon boştayken)
+Ham çıktılar `results/honor-*.txt`. `modiso` için `libc++_shared.so` ikiliyle aynı klasöre kondu (`LD_LIBRARY_PATH=.`).
+
+- **Saldırılar:** 28/28 reddedildi (PC ile aynı).
+- **Bozma:** imzalı 50 000'de 0 kabul / 0 çökme (1,6 sn); imzasız geliştirme kipi PC ile aynı (17 farklı kabul).
+- **Mod yalıtımı:** 18/18 geçti.
+
+| Ölçü | PC | Honor |
+|---|---|---|
+| blake3 / SHA-256 | 2489 / 751 MB/sn | 1143 / 303 MB/sn |
+| ed25519 imzalama / doğrulama | 42 / 88 µs | 21 / 60 µs |
+| chacha20 / AES-256-GCM | 969 / 606 MB/sn | 490 / 99 MB/sn |
+| zstd açma | 5781 MB/sn | 3661 MB/sn |
+| 130 MB paket açma (imza + dizin) | 0,6–0,7 ms | 0,4 ms |
+| 130 MB paket tamamını doğrulama | 55 ms | 114 ms |
+| ~4 MB sahne, karıştırmasız / karıştırmalı | 1,75 / 5,96 ms | 5,55 / 13,29 ms |
+| Paketin tamamını okuma, karıştırmasız / karıştırmalı | 67 / 202 ms | 168 / 433 ms |
+| VM kurma | 270–310 µs | 281 µs |
+| VM başına Luau belleği | 426 KB | 426 KB |
+| Olay çağrısı (aynı VM / 20 VM) | 673 / 787 ns | 425 / 514 ns |
+
+Sonuç:
+- Güvenlik sonuçları telefonda da aynı.
+- Karıştırma (K46) telefonda sahne yüklemeyi 5,5 → 13,3 ms yapıyor (~2,4 kat). Varsayılan kapalı kalmalı; açan yazara dışa aktarmada bu maliyet gösterilmeli.
+- AES-256-GCM telefonda 99 MB/sn (chacha20'nin 1/5'i): chacha20 seçimi doğru.

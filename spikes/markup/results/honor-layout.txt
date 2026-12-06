@@ -1,0 +1,2 @@
+LAYOUT_INTERPOLATE "Ay\\<b>şe\\</b>"
+LAYOUT {"layout_p50_us":42.0,"layout_p99_us":89.0,"png":"results/layout.png","ruby_segments_narrow":1,"ruby_segments_wide":2,"ruby_spans_narrow":1,"ruby_spans_wide":2}

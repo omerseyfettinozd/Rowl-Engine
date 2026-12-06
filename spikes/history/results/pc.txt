@@ -1,0 +1,6 @@
+HISTORY {"ok":true,"test":"restart"}
+HISTORY {"ok":true,"test":"trial"}
+HISTORY {"ok":true,"test":"revert"}
+HISTORY {"external_changes":0,"final_entries":2424,"ok":true,"rolled_forward_files":71,"rounds":100,"test":"crash","tmp_files_removed":35,"torn_journal_tails":0,"tree_mismatch_or_open_fail":0,"undo_redo_mismatch":0,"unreadable_objects":0}
+HISTORY {"edit_ms_fsync_max":142.896,"edit_ms_fsync_p50":6.969,"edit_ms_fsync_p99":8.552,"edit_ms_nosync_p50":0.694,"edit_ms_nosync_p99":1.013,"edits":10000,"history_mb_delta":17.3,"history_mb_full":26.0,"history_mb_scenes_delta":3.9,"history_mb_scenes_full":12.6,"image_edits":47,"images":20,"journal_mb":2.6,"objects":10222,"open_ms":21.0,"project_files":220,"project_mb":6.7,"read_ms_max":0.99,"read_ms_p50":0.456,"scene_kb":12,"scenes":200,"test":"bench","undo_stack":10000}
+HISTORY {"edits":20000,"image_mb_after":25.2,"image_mb_before":27.2,"named_kept":20,"named_points":20,"ok":true,"other_kb_after":1978,"other_kb_before":2737,"points_after":185,"simulated_days":40,"stats":{"bytes_after":27187550,"bytes_before":29947703,"entries_after":696,"entries_before":20435,"kept_points":184,"ms":5478.155540000001,"objects_after":9928,"objects_before":20241,"repacked":4264},"test":"gc","undo_stack_after":500}

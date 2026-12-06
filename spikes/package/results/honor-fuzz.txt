@@ -1,0 +1,2 @@
+PKG_FUZZ {"accepted_different":0,"accepted_same":0,"cases":50000,"mode":"imzali","panics":0,"rejected":50000,"secs":1.6}
+PKG_FUZZ {"accepted_different":17,"accepted_same":0,"cases":50000,"mode":"imzasiz_gelistirme","panics":0,"rejected":49983,"secs":0.2}

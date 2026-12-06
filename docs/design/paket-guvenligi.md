@@ -80,7 +80,7 @@
 - Mod paketlerinde karıştırma yoktur. Modun içeriği açık olmalıdır; denetim ve topluluk için.
 
 ## 6. Açık noktalar
-- Honor ölçümü (telefon kullanımdaydı).
+- ~~Honor ölçümü~~ **yapıldı (2026-12-06):** 28/28 saldırı reddi, 50 000 bozmada 0 kabul / 0 çökme, yalıtım 18/18. Sahne yükleme karıştırmasız 5,5 ms / karıştırmalı 13,3 ms; AES-GCM telefonda 99 MB/sn, chacha20 490 MB/sn. Ayrıntı `spikes/package/MEASURE.md` §Honor.
 - Android Keystore ed25519 anahtarını doğrudan tutmuyor (sürüme bağlı). Sarma yöntemi Faz 1'de denenecek.
 - Sıkıştırma oranı sınırı gerçek projelerle ayarlanacak.
 - Mağaza ikinci imzası, iptal listesi: K48 ile.
