@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Pencereler, bildirimler, boş durumlar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&amp;display=swap">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;color:inherit}
+.fl{box-sizing:border-box;background:#232428;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 4px 8px -2px rgba(0,0,0,.35),0 16px 32px -8px rgba(0,0,0,.5)}
+.mi{width:100%;box-sizing:border-box;height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:7px;text-align:left}
+.kbd{min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#A0A3AB}
+.b{height:28px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;font-weight:500;white-space:nowrap}
+.sec{background:#2A2B30;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px rgba(255,255,255,.08)}
+.cap{color:#868A93;font-size:12px}
+.lbl{color:#A0A3AB;font-weight:500}
+</style>
+</helmet>
+<div style="width:1200px;height:800px;box-sizing:border-box;background:#18191C;color:#E6E7EA;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:18px;font-feature-settings:'tnum' 1;padding:40px 48px;display:flex;flex-direction:column;gap:28px;overflow:hidden">
+  <div>
+    <h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em">Pencereler, bildirimler, boş durumlar</h1>
+    <p style="margin:6px 0 0;color:#A0A3AB">Yüzen her şey aynı yüzey: köşe 10–12, 1px halka, iki katman gölge. Arka plan bulanıklaşmaz, yalnız kararır.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:560px 1fr;gap:48px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span class="lbl">Her şeyi bul (Ctrl K)</span>
+      <div class="fl" role="dialog" aria-label="Her şeyi bul" style="border-radius:12px;overflow:hidden">
+        <div style="height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.07)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A0A3AB" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input value="lam" aria-label="Ara" style="flex:1;min-width:0;background:none;border:0;outline:0;font-size:15px"><span class="kbd">Esc</span></div>
+        <div style="padding:6px">
+          <div class="cap" style="padding:8px 10px 4px">Sahneler</div>
+          <div class="mi" style="background:rgba(122,167,247,.14)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#7AA7F7" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/><path d="M2.5 6.5h11"/></svg><span><b style="font-weight:600">Lam</b>ba Odası</span><span class="cap" style="margin-left:auto">Fener</span><span class="kbd">Enter</span></div>
+          <div class="mi"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#868A93" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/><path d="M2.5 6.5h11"/></svg><span>Ada<b style="font-weight:600">lam</b>ba sahili</span><span class="cap" style="margin-left:auto">Kıyı kasabası</span></div>
+          <div class="cap" style="padding:10px 10px 4px">Varlıklar</div>
+          <div class="mi"><span style="width:28px;height:20px;border-radius:4px;background:linear-gradient(#1A2847,#0B1328);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)"></span><span><b style="font-weight:600">lam</b>ba-titrek.png</span><span class="cap" style="margin-left:auto">Görsel</span></div>
+          <div class="cap" style="padding:10px 10px 4px">Eylemler</div>
+          <div class="mi"><svg width="14" height="14" viewBox="0 0 16 16" fill="#A0A3AB" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 00.9.5l7.6-4.8a.6.6 0 000-1L5.9 2.7a.6.6 0 00-.9.5z"/></svg><span><b style="font-weight:600">Lam</b>ba Odası'ndan oyna</span></div>
+        </div>
+        <div style="height:36px;display:flex;align-items:center;gap:14px;padding:0 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.07)" class="cap"><span style="display:flex;align-items:center;gap:5px"><span class="kbd">↑</span><span class="kbd">↓</span>gez</span><span style="display:flex;align-items:center;gap:5px"><span class="kbd">Enter</span>aç</span><span style="display:flex;align-items:center;gap:5px"><span class="kbd">Tab</span>yalnız sahneler</span></div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span class="lbl">Onay penceresi</span>
+      <div style="position:relative;height:276px;border-radius:12px;overflow:hidden;background:#0B0C0D">
+        <div style="position:absolute;inset:8px;display:flex;gap:6px;opacity:.5"><div style="width:90px;border-radius:8px;background:#18191C"></div><div style="flex:1;border-radius:8px;background:#18191C"></div><div style="width:120px;border-radius:8px;background:#18191C"></div></div><div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+        <div class="fl" role="alertdialog" aria-labelledby="dt" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:380px;padding:20px;border-radius:12px;background:#232428">
+          <div id="dt" style="font-size:15px;line-height:22px;font-weight:600">Lamba Odası silinsin mi?</div>
+          <p style="margin:6px 0 0;color:#A0A3AB;line-height:20px">Bu sahneye giden 1 seçim boşta kalacak. İstersen Ctrl&nbsp;Z ile geri alabilirsin.</p>
+          <div style="margin-top:20px;display:flex;justify-content:flex-end;gap:8px"><button class="b sec">Vazgeç</button><button class="b" style="background:#E5736A;color:#2B0F0B;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 0 1px rgba(0,0,0,.25)">Sahneyi sil</button></div>
+        </div>
+      </div>
+      <span class="cap">Başlık soru, gövde sonucu söyler. Esc ve dışarı tıklama vazgeçer. Odak önce Vazgeç'te.</span>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:560px 1fr;gap:48px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span class="lbl">Bildirim</span>
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+        <div class="fl" role="status" style="height:44px;display:flex;align-items:center;gap:12px;padding:0 6px 0 14px;border-radius:10px;background:#E6E7EA;color:#16171A;box-shadow:0 8px 24px -6px rgba(0,0,0,.6)">Lamba Odası silindi<button class="b" style="height:30px;color:#1B4FA8;font-weight:600">Geri al</button><button aria-label="Kapat" style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#5C5F66"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+        <div class="fl" role="status" style="min-height:44px;display:flex;align-items:center;gap:10px;padding:0 6px 0 12px;border-radius:10px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6FBF8E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/></svg>Oyun dışa aktarıldı<button class="b" style="height:30px;color:#A3C2FA">Klasörü aç</button></div>
+      </div>
+      <span class="cap">Alt ortada çıkar, 4 sn kalır; geri al varsa 8 sn. Üzerine gelince süre durur. Aynı anda en çok iki.</span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <span class="lbl">Boş durum: ilk açılış</span>
+        <div style="height:220px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 24px;text-align:center">
+          <svg width="28" height="28" viewBox="0 0 16 16" fill="none" stroke="#5E626B" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/><path d="M2.5 6.5h11"/></svg>
+          <div><div style="font-weight:500">Henüz sahne yok</div><div class="cap" style="margin-top:4px;color:#A0A3AB">Hikâyen ilk sahneyle başlar.</div></div>
+          <button class="b" style="background:#7AA7F7;color:#0B1526;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)">İlk sahneyi ekle</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <span class="lbl">Boş durum: arama</span>
+        <div style="height:220px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 24px;text-align:center">
+          <div><div style="font-weight:500">“lambaa” ile eşleşen bir şey yok</div><div class="cap" style="margin-top:4px;color:#A0A3AB">Yazımı kontrol et ya da tüm bölümlerde ara.</div></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><button class="b sec">Aramayı temizle</button><button class="b" style="color:#A3C2FA">Tüm bölümlerde ara</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

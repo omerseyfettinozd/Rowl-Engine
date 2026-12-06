@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Girişler ve menüler</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&amp;display=swap">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input{font:inherit;color:inherit}
+.in{height:32px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;background:#111214;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:#E6E7EA}
+.menu{width:264px;box-sizing:border-box;padding:4px;border-radius:10px;background:#232428;box-shadow:0 0 0 1px rgba(255,255,255,.10),0 4px 8px -2px rgba(0,0,0,.35),0 16px 32px -8px rgba(0,0,0,.5)}
+.mi{width:100%;box-sizing:border-box;height:32px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:6px;text-align:left;color:#E6E7EA}
+.mi:hover{background:rgba(255,255,255,.07)}
+.kb{margin-left:auto;color:#868A93;font-size:12px}
+.sep{height:1px;background:rgba(255,255,255,.07);margin:4px 8px}
+.cap{color:#868A93;font-size:12px}
+.lbl{color:#A0A3AB;font-weight:500}
+</style>
+</helmet>
+<div style="width:1200px;height:820px;box-sizing:border-box;background:#18191C;color:#E6E7EA;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:18px;font-feature-settings:'tnum' 1;padding:40px 48px;display:flex;flex-direction:column;gap:32px;overflow:hidden">
+  <div>
+    <h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01em">Girişler ve menüler</h1>
+    <p style="margin:6px 0 0;color:#A0A3AB">Menü köşesi 10, dolgu 4, satır 32, satır köşesi 6. Açılış 150ms, tetikleyiciden; kapanış yalnız solma.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:300px 272px 1fr;gap:40px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <span class="lbl">Metin girişi</span>
+      <label style="display:flex;flex-direction:column;gap:6px"><span class="cap">Dinlenme</span><span class="in"><input placeholder="Karakter adı" style="flex:1;min-width:0;background:none;border:0;outline:0"></span></label>
+      <label style="display:flex;flex-direction:column;gap:6px"><span class="cap">Üzerinde</span><span class="in" style="box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)"><input placeholder="Karakter adı" style="flex:1;min-width:0;background:none;border:0;outline:0"></span></label>
+      <label style="display:flex;flex-direction:column;gap:6px"><span class="cap">Yazarken</span><span class="in" style="box-shadow:inset 0 0 0 1px #7AA7F7,0 0 0 3px rgba(122,167,247,.18)"><input value="Nuri" style="flex:1;min-width:0;background:none;border:0;outline:0"><span style="width:1.5px;height:16px;background:#7AA7F7;margin-left:-6px"></span></span></label>
+      <label style="display:flex;flex-direction:column;gap:6px"><span class="cap">Hatalı, alandan çıkınca</span><span class="in" style="box-shadow:inset 0 0 0 1px #E5736A"><input value="Nuri" style="flex:1;min-width:0;background:none;border:0;outline:0"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#F29A90" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11h.01"/></svg></span><span style="color:#F29A90;font-size:12px">Bu adda bir karakter zaten var. Başka bir ad dene.</span></label>
+      <label style="display:flex;flex-direction:column;gap:6px;opacity:.5"><span class="cap">Devre dışı</span><span class="in"><input value="Anlatıcı" disabled style="flex:1;min-width:0;background:none;border:0;outline:0"></span></label>
+      <label style="display:flex;flex-direction:column;gap:6px"><span class="cap">Arama, dolu</span><span class="in" style="padding-right:4px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#868A93" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input value="lamba" style="flex:1;min-width:0;background:none;border:0;outline:0"><span class="cap">2 sonuç</span><button aria-label="Aramayı temizle" style="width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#A0A3AB"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></span></label>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span class="lbl">Açılır liste</span>
+      <button class="in" aria-haspopup="listbox" aria-expanded="true" style="width:264px;justify-content:space-between;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)"><span style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#A0A3AB" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 12V4l7-1.5v8"/><circle cx="4.5" cy="12" r="1.8"/><circle cx="11.5" cy="10.5" r="1.8"/></svg>Deniz, gece</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#A0A3AB" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
+      <div class="menu" role="listbox" aria-label="Müzik">
+        <div style="height:32px;display:flex;align-items:center;gap:8px;padding:0 8px;color:#868A93"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input placeholder="Müzik ara" style="flex:1;min-width:0;background:none;border:0;outline:0"></div>
+        <div class="sep" style="margin:4px -4px"></div>
+        <div style="padding:6px 8px 4px" class="cap">Bu projede</div>
+        <div role="option" aria-selected="true" class="mi"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#7AA7F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>Deniz, gece<span class="kb">2:14</span></div>
+        <div role="option" class="mi" style="background:rgba(255,255,255,.07)"><span style="width:14px"></span>Fırtına yaklaşıyor<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span class="kb">1:48</span><button aria-label="Dinle" style="width:22px;height:22px;border-radius:5px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08)"><svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 00.9.5l7.6-4.8a.6.6 0 000-1L5.9 2.7a.6.6 0 00-.9.5z"/></svg></button></span></div>
+        <div role="option" class="mi"><span style="width:14px"></span>Liman sabahı<span class="kb">3:02</span></div>
+        <div role="option" class="mi"><span style="width:14px"></span>Lamba odası, uğultu<span class="kb">0:40</span></div>
+        <div class="sep"></div>
+        <div role="option" class="mi" style="color:#C9CBD1"><span style="width:14px"></span>Müzik yok</div>
+        <button class="mi" style="color:#C9CBD1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5 5.5l3-3 3 3M2.5 10.5v2a1 1 0 001 1h9a1 1 0 001-1v-2"/></svg>Dosyadan ekle…</button>
+      </div>
+      <span class="cap" style="max-width:264px">Seçili satır işaretli; klavyeyle gelinen satır yüzeyle belli. Satırın üstüne gelince dinleme düğmesi çıkar.</span>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span class="lbl">Sağ tık menüsü ve alt menü</span>
+      <div style="position:relative;height:360px">
+        <div style="position:absolute;left:0;top:0;width:200px;padding:12px 14px;border-radius:10px;background:#212226;box-shadow:0 0 0 1.5px #7AA7F7,0 0 0 5px rgba(122,167,247,.14)"><div class="cap">Seçim</div><div style="margin-top:4px;font-size:14px;font-weight:600">Fırtına Gecesi</div></div>
+        <div class="menu" role="menu" aria-label="Düğüm" style="position:absolute;left:60px;top:76px;width:220px">
+          <button role="menuitem" class="mi">Aç<span class="kb">Enter</span></button>
+          <button role="menuitem" class="mi">Bu düğümden oyna<span class="kb">F5</span></button>
+          <div class="sep"></div>
+          <button role="menuitem" class="mi">Kopyala<span class="kb">Ctrl C</span></button>
+          <button role="menuitem" class="mi">Çoğalt<span class="kb">Ctrl D</span></button>
+          <button role="menuitem" aria-haspopup="menu" aria-expanded="true" class="mi" style="background:rgba(255,255,255,.07)">Türünü değiştir<svg style="margin-left:auto" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#A0A3AB" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>
+          <button role="menuitem" class="mi">Not ekle</button>
+          <div class="sep"></div>
+          <button role="menuitem" class="mi" style="color:#F29A90">Sil<span class="kb">Del</span></button>
+        </div>
+        <div class="menu" role="menu" aria-label="Tür" style="position:absolute;left:278px;top:184px;width:180px">
+          <button role="menuitemradio" aria-checked="false" class="mi"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#A0A3AB" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5h10v7H7l-3 2.5v-2.5H3z"/></svg>Konuşma</button>
+          <button role="menuitemradio" aria-checked="true" class="mi" style="background:rgba(122,167,247,.14)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#7AA7F7" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M3 8h6M3 12h8"/></svg>Seçim<svg style="margin-left:auto" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#7AA7F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg></button>
+          <button role="menuitemradio" aria-checked="false" class="mi"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#D9A54A" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 6-6 6-6-6z"/></svg>Koşul</button>
+          <button role="menuitemradio" aria-checked="false" class="mi"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#6FBF8E" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/><path d="M2.5 6.5h11"/></svg>Sahne geçişi</button>
+        </div>
+      </div>
+      <span class="cap" style="max-width:420px">Alt menü üstüne gelince 150ms sonra açılır; fare çapraz geçerken 200ms açık kalır. Telefonda yana açılmaz, aynı kutuda “Geri” satırıyla açılır.</span>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:300px 1fr;gap:48px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span class="lbl">Sekmeler</span>
+      <div role="tablist" style="display:flex;gap:20px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.07)">
+        <button role="tab" aria-selected="true" style="height:34px;font-weight:500;box-shadow:inset 0 -2px 0 #7AA7F7">Görünüş</button>
+        <button role="tab" aria-selected="false" style="height:34px;color:#A0A3AB">Ses</button>
+        <button role="tab" aria-selected="false" style="height:34px;color:#A0A3AB;display:flex;align-items:center;gap:6px">Giriş, çıkış<span style="min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:rgba(217,165,74,.16);color:#E2BC78;font-size:11px;display:flex;align-items:center;justify-content:center">1</span></button>
+      </div>
+      <span class="cap">Alt çizgi 2px, sekme değişimi anında. Sayı rozeti yalnız dikkat isteyen durumda.</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span class="lbl">Satır içi alan (Denetçi)</span>
+      <div style="display:grid;grid-template-columns:84px 260px;row-gap:4px;align-items:center">
+        <span style="color:#868A93">Konuşan</span><button class="in" style="height:30px;justify-content:space-between"><span style="display:flex;align-items:center;gap:6px"><span style="width:16px;height:16px;border-radius:8px;background:#3B3F4A;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center">N</span>Nuri</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#868A93" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+        <span style="color:#868A93">Bekleme</span><span class="in" style="height:30px;padding-right:4px"><input value="1,5" style="width:100%;background:none;border:0;outline:0"><span class="cap">sn</span><span style="display:flex;flex-direction:column"><button aria-label="Artır" style="width:20px;height:12px;display:flex;align-items:center;justify-content:center;color:#A0A3AB"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button><button aria-label="Azalt" style="width:20px;height:12px;display:flex;align-items:center;justify-content:center;color:#A0A3AB"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></span></span>
+      </div>
+      <span class="cap">Etiket sütunu sabit genişlikte; değerler aynı hizada başlar. Sayı alanında birim içeride, sürükleyerek de değişir.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

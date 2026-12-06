@@ -63,3 +63,6 @@ TestResults/
 
 # Agent worktree checkouts (workflow isolation, never source)
 .claude/worktrees/
+
+# Tasarım araştırmasında indirilen üçüncü taraf repolar (kopyaları ~/Belgeler/Tasarim-Kaynaklari)
+tasarim-arastirma/indirilen/

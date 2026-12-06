@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Yön C — Sahne ışığı</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#E8B45A}a:hover{color:#F2CC85}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.ib{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:#A8A49C;transition:background-color 120ms,color 120ms}
+.ib:hover{background:rgba(255,248,235,.06);color:#ECEAE6}
+.card:hover{box-shadow:inset 0 0 0 1px rgba(255,248,235,.16)}
+svg{flex:none}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#121110;color:#ECEAE6;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:18px;display:flex;overflow:hidden">
+
+<nav aria-label="Ana menü" style="width:56px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border-right:1px solid rgba(255,248,235,.06)">
+  <span style="width:28px;height:28px;margin-bottom:10px;border-radius:8px;box-shadow:inset 0 0 0 1.5px #E8B45A;display:flex;align-items:center;justify-content:center;color:#E8B45A;font-weight:600;font-size:13px">R</span>
+  <button class="ib" aria-label="Hikâye" style="background:rgba(255,248,235,.08);color:#ECEAE6"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="3" width="5" height="4" rx="1"/><rect x="9.5" y="2" width="5" height="4" rx="1"/><rect x="9.5" y="10" width="5" height="4" rx="1"/><path d="M6.5 5h1.5c.8 0 1.5-1 1.5-1M6.5 5h1.5c.8 0 1.5 7 1.5 7"/></svg></button>
+  <div style="position:relative"><button class="ib" aria-label="Varlıklar" style="background:rgba(255,248,235,.05);color:#ECEAE6"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M2 10.5l3.5-3 3 2.5 2-1.5 3.5 3"/></svg></button>
+    <div role="tooltip" style="position:absolute;left:44px;top:6px;height:24px;padding:0 8px;display:flex;align-items:center;gap:8px;white-space:nowrap;border-radius:6px;background:#ECEAE6;color:#1A1917;font-size:12px;font-weight:500;box-shadow:0 4px 12px rgba(0,0,0,.4);z-index:2">Varlıklar<span style="color:#6B675F">Ctrl 2</span></div></div>
+  <button class="ib" aria-label="Karakterler"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5"/></svg></button>
+  <button class="ib" aria-label="Değişkenler"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M5 2.5c-1.5 0-2 .8-2 2v1.5c0 1-.6 2-1.5 2 .9 0 1.5 1 1.5 2v1.5c0 1.2.5 2 2 2M11 2.5c1.5 0 2 .8 2 2v1.5c0 1 .6 2 1.5 2-.9 0-1.5 1-1.5 2v1.5c0 1.2-.5 2-2 2"/></svg></button>
+  <button class="ib" aria-label="Ayarlar" style="margin-top:auto"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg></button>
+</nav>
+
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+  <header style="height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 18px">
+    <div style="display:flex;align-items:center;gap:8px"><span style="color:#A8A49C">Fener</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#6B675F" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg><span style="font-weight:600">Fırtına Gecesi</span></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;background:rgba(232,180,90,.12);color:#F2CC85;font-size:12px;font-weight:500"><span style="width:6px;height:6px;border-radius:3px;background:#E8B45A;box-shadow:0 0 0 3px rgba(232,180,90,.2)"></span>Canlı önizleme</span>
+      <button style="height:32px;padding:0 14px;border-radius:8px;color:#ECEAE6;font-weight:500;box-shadow:inset 0 0 0 1px rgba(255,248,235,.12)">Paylaş</button>
+      <button style="height:32px;padding:0 16px 0 12px;display:flex;align-items:center;gap:7px;border-radius:8px;background:#ECEAE6;color:#1A1917;font-weight:600;box-shadow:inset 0 -1px 0 rgba(0,0,0,.12)"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 00.9.5l7.6-4.8a.6.6 0 000-1L5.9 2.7a.6.6 0 00-.9.5z"/></svg>Oyna</button>
+    </div>
+  </header>
+
+  <div style="flex:1;min-height:0;display:flex;gap:12px;padding:0 12px 12px 18px">
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <div style="position:relative;height:488px;border-radius:12px;overflow:hidden;background:linear-gradient(#0B1328,#1A2847 62%,#0A1020);box-shadow:0 0 0 1px rgba(255,248,235,.08),0 24px 48px -24px rgba(0,0,0,.8)">
+        <span style="position:absolute;right:150px;top:56px;width:52px;height:52px;border-radius:26px;background:#E9E4D0;box-shadow:0 0 60px rgba(233,228,208,.35)"></span>
+        <span style="position:absolute;left:170px;top:120px;width:44px;height:210px;background:repeating-linear-gradient(#C9483F 0 34px,#E9E4D0 34px 68px);clip-path:polygon(20% 0,80% 0,100% 100%,0 100%)"></span>
+        <span style="position:absolute;left:166px;top:92px;width:52px;height:30px;background:#F3D98A;border-radius:3px;box-shadow:0 0 80px 20px rgba(243,217,138,.3)"></span>
+        <div style="position:absolute;left:452px;top:104px;width:70px;height:180px;border-radius:30px 30px 8px 8px;background:linear-gradient(#2B3547,#1B2232)"></div>
+        <div style="position:absolute;left:440px;top:92px;width:94px;height:204px;border-radius:4px;box-shadow:0 0 0 1.5px #E8B45A"></div>
+        <span style="position:absolute;left:436px;top:88px;width:8px;height:8px;border-radius:2px;background:#121110;box-shadow:0 0 0 1.5px #E8B45A"></span>
+        <span style="position:absolute;left:530px;top:88px;width:8px;height:8px;border-radius:2px;background:#121110;box-shadow:0 0 0 1.5px #E8B45A"></span>
+        <span style="position:absolute;left:436px;top:292px;width:8px;height:8px;border-radius:2px;background:#121110;box-shadow:0 0 0 1.5px #E8B45A"></span>
+        <span style="position:absolute;left:530px;top:292px;width:8px;height:8px;border-radius:2px;background:#121110;box-shadow:0 0 0 1.5px #E8B45A"></span>
+        <div role="toolbar" aria-label="Nuri" style="position:absolute;left:400px;top:46px;height:34px;display:flex;align-items:center;gap:2px;padding:0 3px;border-radius:9px;background:#1C1B19;box-shadow:0 0 0 1px rgba(255,248,235,.1),0 8px 20px -6px rgba(0,0,0,.7)">
+          <span style="padding:0 8px;font-weight:600">Nuri</span>
+          <div style="width:1px;height:16px;background:rgba(255,248,235,.1)"></div>
+          <button style="height:28px;padding:0 8px;border-radius:6px;color:#A8A49C">Sol</button>
+          <button style="height:28px;padding:0 8px;border-radius:6px;background:rgba(255,248,235,.1)">Orta</button>
+          <button style="height:28px;padding:0 8px;border-radius:6px;color:#A8A49C">Sağ</button>
+          <div style="width:1px;height:16px;background:rgba(255,248,235,.1)"></div>
+          <button style="height:28px;padding:0 8px;display:flex;align-items:center;gap:5px;border-radius:6px">Endişeli<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8E8A82" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+        </div>
+        <div style="position:absolute;left:40px;right:40px;bottom:28px;padding:16px 20px;border-radius:8px;background:rgba(6,10,22,.82);box-shadow:inset 0 0 0 1px rgba(233,228,208,.16);font-size:16px;line-height:24px;color:#E9E4D0"><div style="color:#F3D98A;font-weight:600;font-size:14px">Nuri</div>Fırtına yaklaşıyor evlat. Kırk yıldır bu feneri yakarım, ama bu gece lamba titriyor. Ne yapalım?</div>
+      </div>
+
+      <section aria-label="Akış şeridi" style="flex:1;min-height:0;border-radius:12px;background:#1A1917;box-shadow:inset 0 0 0 1px rgba(255,248,235,.06);display:flex;flex-direction:column;overflow:hidden">
+        <div style="height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px"><span style="font-weight:600">Akış</span><span style="display:flex;align-items:center;gap:12px;color:#8E8A82;font-size:12px"><span>4 sahne, 1 bağlanmamış</span><button style="height:28px;padding:0 10px;border-radius:7px;color:#ECEAE6;box-shadow:inset 0 0 0 1px rgba(255,248,235,.1)">Tam ekran aç</button></span></div>
+        <div style="position:relative;flex:1">
+          <svg width="900" height="220" style="position:absolute;inset:0" fill="none" aria-hidden="true"><path d="M204 52C240 52 236 30 276 30" stroke="#E8B45A" stroke-width="2"/><path d="M204 76C240 76 236 110 276 110" stroke="#57534C" stroke-width="2"/></svg>
+          <div class="card" style="position:absolute;left:16px;top:8px;width:188px;padding:10px 12px;border-radius:9px;background:#26241F;box-shadow:inset 0 0 0 1.5px #E8B45A"><div style="font-weight:600">Fırtına Gecesi</div><div style="margin-top:4px;color:#A8A49C;font-size:12px">Seçim, 2 yol</div></div>
+          <div class="card" style="position:absolute;left:276px;top:8px;width:184px;padding:10px 12px;border-radius:9px;background:#211F1C;box-shadow:inset 0 0 0 1px rgba(255,248,235,.08)"><div style="font-weight:500">Lamba Odası</div><div style="margin-top:4px;color:#A8A49C;font-size:12px">Diyalog, 3 satır</div></div>
+          <div class="card" style="position:absolute;left:276px;top:88px;width:184px;padding:10px 12px;border-radius:9px;background:#211F1C;box-shadow:inset 0 0 0 1px rgba(255,248,235,.08)"><div style="font-weight:500">Liman</div><div style="margin-top:4px;color:#A8A49C;font-size:12px">Fener yandıysa</div></div>
+          <div class="card" style="position:absolute;left:540px;top:48px;width:184px;padding:10px 12px;border-radius:9px;border:1px dashed rgba(211,154,92,.5);box-sizing:border-box"><div style="font-weight:500;color:#A8A49C">Fırtına dinince</div><div style="margin-top:4px;color:#D39A5C;font-size:12px">Bağlanmadı</div></div>
+        </div>
+      </section>
+    </div>
+
+    <aside aria-label="Denetçi" style="width:320px;flex:none;border-radius:12px;background:#1A1917;box-shadow:inset 0 0 0 1px rgba(255,248,235,.06);padding:16px;display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;align-items:center;gap:12px"><span style="width:40px;height:40px;border-radius:20px;background:#2E3442;display:flex;align-items:center;justify-content:center;font-weight:600">N</span><div><div style="font-size:16px;line-height:22px;font-weight:600">Nuri</div><div style="color:#8E8A82;font-size:12px">Karakter, bu sahnede</div></div></div>
+      <div role="tablist" style="display:flex;gap:16px;border-bottom:1px solid rgba(255,248,235,.08)">
+        <button role="tab" aria-selected="true" style="height:32px;font-weight:500;box-shadow:inset 0 -2px 0 #E8B45A">Görünüş</button>
+        <button role="tab" aria-selected="false" style="height:32px;color:#A8A49C">Ses</button>
+        <button role="tab" aria-selected="false" style="height:32px;color:#A8A49C">Giriş, çıkış</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="color:#A8A49C;font-size:12px">Yüz ifadesi</span>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+          <button style="height:64px;border-radius:8px;background:#26241F;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;font-size:11.5px;color:#A8A49C"><span aria-hidden="true" style="width:26px;height:26px;margin-bottom:6px;border-radius:13px;background:#3A4254;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)"></span>Sakin</button>
+          <button style="height:64px;border-radius:8px;background:#2B2822;box-shadow:inset 0 0 0 1.5px #E8B45A;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;font-size:11.5px"><span aria-hidden="true" style="width:26px;height:26px;margin-bottom:6px;border-radius:13px;background:#3A4254;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)"></span>Endişeli</button>
+          <button style="height:64px;border-radius:8px;background:#26241F;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;font-size:11.5px;color:#A8A49C"><span aria-hidden="true" style="width:26px;height:26px;margin-bottom:6px;border-radius:13px;background:#3A4254;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)"></span>Kızgın</button>
+          <button style="height:64px;border-radius:8px;background:#26241F;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:6px;font-size:11.5px;color:#A8A49C"><span aria-hidden="true" style="width:26px;height:26px;margin-bottom:6px;border-radius:13px;background:#3A4254;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)"></span>Gülen</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="color:#A8A49C;font-size:12px">Boyut</span>
+        <div style="display:flex;align-items:center;gap:12px"><div style="position:relative;flex:1;height:4px;border-radius:2px;background:#2E2C27"><div style="width:58%;height:4px;border-radius:2px;background:#ECEAE6"></div><span style="position:absolute;left:58%;top:-6px;margin-left:-8px;width:16px;height:16px;border-radius:8px;background:#ECEAE6;box-shadow:0 1px 3px rgba(0,0,0,.5)"></span></div><span style="width:44px;text-align:right">100%</span></div>
+      </div>
+      <label style="display:flex;align-items:center;justify-content:space-between;height:32px"><span>Gölgede dursun</span><span role="switch" aria-checked="false" style="width:32px;height:18px;border-radius:9px;background:#3A3732;position:relative"><span style="position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:7px;background:#ECEAE6"></span></span></label>
+      <div style="margin-top:auto;padding:12px;border-radius:9px;background:rgba(211,154,92,.10);color:#E6C39B;font-size:12.5px;line-height:18px">“Fırtına dinince” sahnesine giden yol yok. Oyuncu oraya ulaşamaz.<br><a href="#" style="font-weight:500">Bir seçime bağla</a></div>
+    </aside>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
