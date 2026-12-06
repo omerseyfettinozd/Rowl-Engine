@@ -45,6 +45,7 @@ add_executable(rowl_tests
     test_utf8_decoder.cpp
     test_accessibility.cpp
     test_character_layers.cpp
+    test_character_animation.cpp
     test_character_layer_benchmarks.cpp
     test_prefetch_chapters.cpp
     test_converter_provenance.cpp

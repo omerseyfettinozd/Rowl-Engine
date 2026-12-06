@@ -219,6 +219,7 @@ int main(int argc, char* argv[]) {
     test_utf8_decoder();
     test_accessibility();
     test_character_layers();
+    test_character_animation();
     test_prefetch_chapters();
     test_converter_provenance();
     test_camera_and_transition_pipeline();
