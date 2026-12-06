@@ -1,6 +1,6 @@
 # K33: Mod API'si ve kararlılık sözleşmesi
 
-- **Durum:** Öneri (otomatik birleşti). Chaple onayı bekliyor.
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Deneme:** `spikes/modapi/`. Sonuçlar `spikes/modapi/results/pc.txt`.
 - **İlgili:**
   - K1 §10 (mod = VFS katmanı),

@@ -1,6 +1,6 @@
 # K43: Görsel (blok) betik
 
-- **Durum:** Öneri, Chaple onayı bekliyor (2026-12-06).
+- **Durum:** Kabul edildi (Chaple, 2026-12-06).
 - **Tarih:** 2026-12-06
 - **Ölçüm durumu:** Bu konuda henüz deneme ve performans ölçümü yapılmadı (**ölçülmedi**).
 

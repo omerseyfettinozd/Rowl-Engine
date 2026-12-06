@@ -1,6 +1,6 @@
 # K52: Gerçek yazarla erken deneme
 
-- **Durum:** Öneri, Chaple onayı bekliyor (2026-12-06)
+- **Durum:** Kabul edildi (Chaple, 2026-12-06)
 - **Tarih:** 2026-12-06
 - **Dayandığı kararlar:**
   - K27 (`docs/design/faz0-yol-haritasi.md`, `docs/design/inspector-redesign-concept.md`): hedef kullanıcı önce kod bilmeyen yazar (karar 24), Basit/İleri kip (karar 12), eski görünüm temel alınır.
