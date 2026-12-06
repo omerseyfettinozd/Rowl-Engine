@@ -1,0 +1,24 @@
+[package]
+name = "script-web"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+mlua = { version = "=0.12.3", features = ["luau", "vendored"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Performance"] }
+js-sys = "0.3"
+# ADR 0004 ile aynı ana sürüm; WebGPU yoksa WebGL2.
+wgpu = { version = "30", features = ["webgl"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

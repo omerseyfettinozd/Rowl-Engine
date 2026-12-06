@@ -1,0 +1,60 @@
+{
+ "format": "rowl.scene/1",
+ "id": "crossroads",
+ "title": "Yol Ayrımı",
+ "objects": [
+  {
+   "id": "crossroads-dlg",
+   "name": "Dialogue",
+   "active": true,
+   "components": [
+    {
+     "type": "rowl.dialogue",
+     "enabled": true,
+     "data": {
+      "speaker": "Evelyn",
+      "lines": [
+       {
+        "text": "Yol Ayrımı"
+       }
+      ]
+     }
+    },
+    {
+     "type": "rowl.choice",
+     "enabled": true,
+     "data": {
+      "options": [
+       {
+        "id": "o1",
+        "label": "Çayıra git",
+        "text": "Çayıra git",
+        "to": "meadow",
+        "when": null
+       },
+       {
+        "id": "o2",
+        "label": "Sırta tırman",
+        "text": "Sırta tırman",
+        "to": "ridge",
+        "when": null
+       },
+       {
+        "id": "o3",
+        "label": "Gizli patika",
+        "text": "Gizli patika",
+        "to": "secret",
+        "when": "ending_a_seen",
+        "if_false": "locked",
+        "locked_hint": "Önce bir sonu gör"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "flow": {
+  "next": []
+ }
+}

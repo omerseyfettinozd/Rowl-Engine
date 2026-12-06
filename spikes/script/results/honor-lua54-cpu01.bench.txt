@@ -1,0 +1,15 @@
+# motor=lua54
+bench	vm_kurulum	ortanca_ns=459375	p99_ns=1138021
+bench	kosul_cagri	ortanca_ns=7638	p99_ns=11719
+bench	kosul_cagri_korumali	ortanca_ns=8017	p99_ns=12237
+bench	kosul_basit	ortanca_ns=611	p99_ns=1253
+bench	kosul_derle_ve_cagir	ortanca_ns=36250	p99_ns=117448
+bench	derle_1000_kosul	ortanca_ns=32237708	p99_ns=38913333
+bench	degerlendir_1000_kosul	ortanca_ns=4689480	p99_ns=6433385
+bench	bellek_1000_kosul_sonrasi	bayt=1072555
+bench	on_enter	ortanca_ns=13146	p99_ns=21654
+bench	rust_betik_rust	ortanca_ns=934	p99_ns=1714
+bench	betik_rust_10000	ortanca_ns=5222917	p99_ns=6802448
+bench	saf_fib24	ortanca_ns=39796198	p99_ns=49371614
+bench	saf_tablo_dongu	ortanca_ns=36521458	p99_ns=45086822
+bench	saf_sayi_dongu	ortanca_ns=149028229	p99_ns=158614531

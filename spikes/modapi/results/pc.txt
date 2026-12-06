@@ -1,0 +1,16 @@
+MODAPI	GECTI	bagimlilik_sirasi	["a.core", "b.addon", "c.extra"]
+MODAPI	GECTI	eksik_bagimlilik_zincir	[MissingDep { id: "b.addon", dep: "a.core" }, DisabledDependency { id: "c.extra", dep: "b.addon" }]
+MODAPI	GECTI	surum_uyusmazligi	[DepVersion { id: "b.addon", dep: "a.core", wants: "^1", found: "2.1.0" }]
+MODAPI	GECTI	motor_api_uyumsuz	[ApiIncompatible { id: "x.new", wants: "^2.0", engine: "1.4.0" }]
+MODAPI	GECTI	catisma_ikisi_de_kapali	[Conflict { id: "p.red", with: "q.blue" }]
+MODAPI	GECTI	dongu	[Cycle { ids: ["a.one", "b.two"] }]
+MODAPI	GECTI	ustune_yazma_raporu	[Override { uuid: "img-9", winner: "c.fix", losers: ["a.art"], intended: true }, Override { uuid: "scene-1", winner: "b.art", losers: ["a.art"], intended: false }]
+MODAPI	GECTI	istege_bagli_eksik	[]
+MODAPI	GECTI	izinler	[UnknownPermission { id: "a.bad", perm: "root" }, PatchWithoutPermission { id: "b.patch", name: "rowl.ui.choice_menu" }]
+MODAPI	GECTI	izinli_yama	[]
+MODAPI	GECTI	ayrilmis_ad_alani	[NamespaceViolation { id: "rowl.fake", name: "rowl.fake" }]
+MODAPI	GECTI	bozuk_bildirim	[BadManifest { id: "a.x", why: "unexpected character 'b' while parsing major version number" }]
+MODAPI	GECTI	yinelenen_kimlik	[DuplicateId { id: "a.x" }]
+MODAPI	GECTI	kayit_uyumu	[MajorChanged { id: "a.core", saved: "1.3.0", now: "2.0.0" }, Missing("gone.mod"), Added("new.mod")]
+MODAPI	GECTI	stres_1000_mod	8.9 ms, 1425 üstüne yazma
+MODAPI_SUMMARY {"pass":15,"fail":0,"stress_1000_ms":8.9}

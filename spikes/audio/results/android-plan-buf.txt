@@ -1,0 +1,10 @@
+set buf 256
+kira latency gen/long_10min.opus
+kira latency-sfx
+rodio latency gen/long_10min.opus
+rodio latency-sfx
+cpal latency gen/long_10min.opus
+cpal latency-sfx
+ma latency gen/long_10min.opus
+ma latency-sfx
+set buf 0

@@ -1,0 +1,30 @@
+raw SystemTime::now: 73.0 ns
+raw Instant::now: 137.8 ns
+raw vec 200B append: 63.2 ns
+probe 5: 45.4 ns
+probe 6: 141.7 ns
+probe 7: 392.8 ns
+probe 8: 200.9 ns
+variant msg only: 335.9
+variant 1 u64: 357.6
+variant 1 str: 361.7
+variant 1 f64: 416.1
+variant name only (no msg): 257.4
+TELEMETRY_BENCH {"arch":"aarch64","bytes_per_event":19,"dropped_after_burst":0,"event_ns":503.5,"event_str_ns":478.5,"events_total":10346502,"jsonl_bytes":206161434,"off_ns":0.8,"os":"android","parallel8_ns_per_event":533.2,"probe_clock_ns":93.8,"probe_dispatch_only_ns":22.0,"probe_format_lock_ns":413.0,"probe_no_copy_ns":413.0,"span_plus_event_ns":531.0,"sustained_10k_per_s_cpu_pct":6.8}
+TELEMETRY_CRASH {"exit":"exit status: 101","jsonl_lines_flushed":5002,"last_1000_intact":true,"last_i":4999,"mode":"panic","ring_records":5002}
+TELEMETRY_CRASH {"exit":"signal: 6 (SIGABRT)","jsonl_lines_flushed":5001,"last_1000_intact":true,"last_i":4999,"mode":"abort","ring_records":5001}
+TELEMETRY_CRASH {"exit":"signal: 11 (SIGSEGV)","jsonl_lines_flushed":5001,"last_1000_intact":true,"last_i":4999,"mode":"segv","ring_records":5001}
+-- en yavaş 5 sahne yüklemesi (15.69 ms)
+   s217 | 1445.5
+   s171 | 786.0
+   s262 | 698.6
+   s185 | 629.1
+   s111 | 441.8
+-- hata ve uyarılar (0.19 ms)
+   ERROR | event src/bin/telemetry.rs:181 | 5
+   WARN | event src/bin/telemetry.rs:178 | 21
+-- sahne yüklemesinde decode payı (23.18 ms)
+   21.5
+-- bir sahnenin süre geçmişi (s042) (0.19 ms)
+   67 | 3.8 | 4.4 | 11.2
+TELEMETRY_QUERY {"ingest_ms":266.0,"per_record_us":3.33,"queries":[{"ms":15.69,"q":"en yavaş 5 sahne yüklemesi"},{"ms":0.19,"q":"hata ve uyarılar"},{"ms":23.18,"q":"sahne yüklemesinde decode payı"},{"ms":0.19,"q":"bir sahnenin süre geçmişi (s042)"}],"records":80027}

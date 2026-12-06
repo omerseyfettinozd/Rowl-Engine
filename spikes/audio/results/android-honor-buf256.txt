@@ -1,0 +1,10 @@
+RESULT kira latency_bgm file=long_10min.opus buf=Some(256) ms min=2.23 median=7.71 p90=11.67 max=12.06 (n=20)
+RESULT kira latency_sfx file=audio buf=Some(256) ms min=0.21 median=2.71 p90=5.76 max=5.88 (n=20)
+RESULT rodio latency_bgm file=long_10min.opus buf=Some(256) ms min=0.90 median=6.33 p90=9.21 max=10.53 (n=20)
+RESULT rodio latency_sfx file=audio buf=Some(256) ms min=0.00 median=2.30 p90=4.30 max=4.85 (n=20)
+RESULT cpal+own latency_bgm file=long_10min.opus buf=Some(256) ms min=3.99 median=7.51 p90=9.86 max=10.02 (n=20)
+DIAG cpal geri çağrı: kare 256..256, en uzun aralık 6.3 ms
+RESULT cpal+own latency_sfx file=audio buf=Some(256) ms min=0.22 median=2.89 p90=5.69 max=5.85 (n=20)
+DIAG cpal geri çağrı: kare 256..256, en uzun aralık 11.5 ms
+RESULT miniaudio latency_bgm file=long_10min.opus buf=Some(256) ms min=2.24 median=6.87 p90=9.64 max=9.65 (n=20)
+RESULT miniaudio latency_sfx file=audio buf=Some(256) ms min=3.06 median=8.74 p90=13.68 max=13.97 (n=20)

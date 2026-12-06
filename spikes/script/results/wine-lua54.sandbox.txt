@@ -1,0 +1,48 @@
+# motor=lua54
+sandbox	GECTI	erisim:io	nil
+sandbox	GECTI	erisim:os and os.execute	nil
+sandbox	GECTI	erisim:os and os.remove	nil
+sandbox	GECTI	erisim:os and os.getenv	nil
+sandbox	GECTI	erisim:package	nil
+sandbox	GECTI	erisim:require	nil
+sandbox	GECTI	erisim:dofile	nil
+sandbox	GECTI	erisim:loadfile	nil
+sandbox	GECTI	erisim:load	nil
+sandbox	GECTI	erisim:loadstring	nil
+sandbox	GECTI	erisim:debug and debug.sethook	nil
+sandbox	GECTI	erisim:debug and debug.getregistry	nil
+sandbox	GECTI	erisim:getfenv	nil
+sandbox	GECTI	erisim:setfenv	nil
+sandbox	GECTI	erisim:collectgarbage	nil
+sandbox	GECTI	erisim:string.dump	nil
+sandbox	GECTI	erisim:ffi	nil
+sandbox	GECTI	erisim:socket	nil
+sandbox	GECTI	erisim:newproxy	nil
+sandbox	BILGI	genel_adlar	_G _VERSION assert coroutine error getmetatable ipairs math next pairs pcall rowl select setmetatable string table tonumber tostring type xpcall
+sandbox	GECTI	sonsuz_dongu	5.02 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	sonsuz_dongu_pcall	5.03 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	coroutine_pcall_dongu	6.84 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	sonsuz_dongu_tek_pcall	5.03 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	coroutine_icinde_dongu	5.02 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	string_rep_2^40	0.05 ms; vm_saglam=true; runtime error: src/sandbox.rs:28:1: resulting string too large
+sandbox	GECTI	string_rep_2^30	0.02 ms; vm_saglam=true; memory error: not enough memory
+sandbox	GECTI	string_rep_200MiB	0.02 ms; vm_saglam=true; memory error: not enough memory
+sandbox	GECTI	karesel_birlestirme	5.81 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	tablo_sisirme	5.10 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	table_create_dev	2.43 ms; vm_saglam=true; runtime error: src/sandbox.rs:28:1: too many results to unpack
+sandbox	GECTI	lt_sonsuz_ozyineleme	0.55 ms; vm_saglam=true; runtime error: src/sandbox.rs:28:1: C stack overflow
+sandbox	GECTI	index_ozyineleme	0.57 ms; vm_saglam=true; runtime error: src/sandbox.rs:28:1: C stack overflow
+sandbox	GECTI	derin_ozyineleme	7.09 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	kotu_siralama	5.11 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	table_concat_dev	6.86 ms; vm_saglam=true; runtime error: süre sınırı aşıldı
+sandbox	GECTI	salt_okunur:string	0.03 ms; vm_saglam=true; runtime error: salt okunur tablo
+sandbox	GECTI	salt_okunur:rowl	0.02 ms; vm_saglam=true; runtime error: salt okunur tablo
+sandbox	GECTI	salt_okunur:rawset	0.03 ms; vm_saglam=true; runtime error: src/sandbox.rs:28:1: attempt to call a nil value (globa
+sandbox	GECTI	salt_okunur:metin_metatable	0.03 ms; vm_saglam=true; runtime error: src/sandbox.rs:28:1: attempt to index a nil value (fiel
+sandbox	GECTI	salt_okunur:getmetatable_rowl	0.02 ms; vm_saglam=true; runtime error: src/sandbox.rs:28:1: attempt to index a nil value (fiel
+sandbox	GECTI	kosul_yazamaz:(function() gold = 99 return true end)()	
+sandbox	GECTI	kosul_yazamaz:(function() inventory[1] = 'x' return true end)()	
+sandbox	GECTI	kosul_yazamaz:(function() yeni = 1 return true end)()	
+sandbox	GECTI	kosul_yazamaz:(function() table.insert(inventory, 'x') return true end)()	
+sandbox	BILGI	genel_yazma_kalici	true
+sandbox	BILGI	bellek_once_sonra_bayt	18329 48058

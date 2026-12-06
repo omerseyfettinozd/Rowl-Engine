@@ -1,0 +1,25 @@
+K24_TRANSPARENCY None tl=EmbeddableControlRoot
+K24_ZFIX SurfaceViewImpl
+K24_LIFECYCLE resume
+K24_SURFACE_CREATED id=1 n=1
+K24_SURFACE_CHANGED id=1 1280x720
+K24_BG EmbeddableControlRoot  Transparent 0, 0, 361.14285714285717, 781.7142857142857
+K24_BG   Border PART_TransparencyFallback White 0, 0, 361.14285714285717, 781.7142857142857
+K24_BG   Border  Transparent 0, 0, 361.14285714285717, 781.7142857142857
+K24_BG       Border  Black 0, 0, 361.14285714285717, 33.142857142857146
+K24_BG       Grid  Transparent 0, 33.142857142857146, 361.14285714285717, 748.5714285714286
+K24_BG        Border  #80ff0000 200, 60, 80, 80
+K24_BG        Button  Orange 40, 30, 110, 44
+K24_ALIVE id=1 frame=0 surface=1280x720 created=1
+K24_ALIVE id=1 frame=120 surface=1280x720 created=1
+K24_ALIVE id=1 frame=240 surface=1280x720 created=1
+K24_ROTATE landscape
+K24_SURFACE_CHANGED id=1 1280x720
+K24_ALIVE id=1 frame=360 surface=1280x720 created=1
+K24_ALIVE id=1 frame=480 surface=1280x720 created=1
+K24_ALIVE id=1 frame=600 surface=1280x720 created=1
+K24_ROTATE portrait
+K24_SURFACE_CHANGED id=1 1280x720
+K24_ALIVE id=1 frame=720 surface=1280x720 created=1
+K24_ALIVE id=1 frame=840 surface=1280x720 created=1
+K24_ALIVE id=1 frame=960 surface=1280x720 created=1

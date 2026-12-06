@@ -1,0 +1,10 @@
+11.77 11.71 8.23 2/2146 183619
+egui temiz release: 69.2 sn
+egui artımlı release (tek dosya): 18.7 sn
+egui temiz debug: 32.4 sn
+egui artımlı debug (tek dosya): 2.6 sn
+native (köprü) temiz release: 36.1 sn
+Avalonia C# temiz Release (paketler önbellekte): 3.3 sn
+Avalonia artımlı Release (tek dosya): 2.7 sn
+Avalonia NativeAOT publish: 46.6 sn
+8.20 13.37 9.92 5/2091 204156

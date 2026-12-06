@@ -1,0 +1,22 @@
+Büyük sahne: 1000 nesne, 1.01 MB JSON
+
+## bevy_ecs 0.20.1
+10k nesne güncelleme: medyan 0.0284 ms, p99 0.0354 ms
+1 MB sahne: ayrıştır 4.39 + yükle 2.08 + çıkar 4.16 + yaz 2.24 = 12.87 ms (medyan); gidiş-dönüş eşit: true
+Sahne değişimi (40 nesne, ayrıştırma hariç): medyan 0.1218 ms, p99 0.1430 ms
+Mod bileşeni sorgusu (250 adet): medyan 0.0151 ms
+Güvenlik: 3 unsafe blok, tek modülde (insert_by_id / Ptr::deref / deref_mut); geri kalanı güvenli Rust
+
+## hecs 0.11.2
+10k nesne güncelleme: medyan 0.0206 ms, p99 0.0403 ms
+1 MB sahne: ayrıştır 4.38 + yükle 2.19 + çıkar 4.27 + yaz 2.26 = 13.10 ms (medyan); gidiş-dönüş eşit: true
+Sahne değişimi (40 nesne, ayrıştırma hariç): medyan 0.1121 ms, p99 0.1249 ms
+Mod bileşeni sorgusu (250 adet): medyan 0.0084 ms
+Güvenlik: unsafe yok; ama mod bileşenleri gerçek tür değil (torba) — tür bazlı sorgu/değişiklik takibi yok
+
+## flecs_ecs 0.2.2 (flecs C çekirdeği)
+10k nesne güncelleme: medyan 0.0105 ms, p99 0.0166 ms
+1 MB sahne: ayrıştır 4.37 + yükle 3.07 + çıkar 5.17 + yaz 2.16 = 14.78 ms (medyan); gidiş-dönüş eşit: true
+Sahne değişimi (40 nesne, ayrıştırma hariç): medyan 0.1564 ms, p99 0.1932 ms
+Mod bileşeni sorgusu (250 adet): medyan 0.0252 ms
+Güvenlik: çekirdek C (~40k satır) güvenli Rust dışında; bağlayıcıda 2 ek unsafe (çift verisini okuma)
