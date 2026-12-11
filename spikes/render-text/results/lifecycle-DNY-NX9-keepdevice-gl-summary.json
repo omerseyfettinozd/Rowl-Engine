@@ -1,0 +1,96 @@
+{
+  "model": "DNY-NX9",
+  "keep_device": true,
+  "requested_backend": "gl",
+  "adapter_backend": "gl",
+  "auto_fell_back_to_gl": false,
+  "resumes": 5,
+  "warmup_skipped": 1,
+  "surface_only_count": 4,
+  "full_reinit_count": 0,
+  "surface_drop_ms": {
+    "n": 4,
+    "median_ms": 0.89,
+    "p99_ms": 1.31,
+    "min_ms": 0.66,
+    "max_ms": 1.31
+  },
+  "surface_recreate_ms": {
+    "n": 4,
+    "median_ms": 0.44,
+    "p99_ms": 0.64,
+    "min_ms": 0.39,
+    "max_ms": 0.64
+  },
+  "first_frame_after_resume_ms": {
+    "n": 4,
+    "median_ms": 5.33,
+    "p99_ms": 8.42,
+    "min_ms": 3.14,
+    "max_ms": 8.42
+  },
+  "suspended_duration_ms": {
+    "n": 4,
+    "median_ms": 2505.36,
+    "p99_ms": 2544.92,
+    "min_ms": 2478.28,
+    "max_ms": 2544.92
+  },
+  "warmup_entry": {
+    "suspend_ms": 5829.62,
+    "resume_ms": 8332.79,
+    "surface_drop_ms": 1.29,
+    "surface_recreate_ms": 0.63,
+    "surface_only": true,
+    "full_reinit": false,
+    "first_frame_after_resume_ms": 3.95,
+    "suspended_duration_ms": 2503.17,
+    "frames_while_suspended": 0
+  },
+  "lifecycle_after_warmup": [
+    {
+      "suspend_ms": 12027.11,
+      "resume_ms": 14572.03,
+      "surface_drop_ms": 0.7,
+      "surface_recreate_ms": 0.39,
+      "surface_only": true,
+      "full_reinit": false,
+      "first_frame_after_resume_ms": 3.14,
+      "suspended_duration_ms": 2544.92,
+      "frames_while_suspended": 0
+    },
+    {
+      "suspend_ms": 18236.83,
+      "resume_ms": 20745.38,
+      "surface_drop_ms": 1.08,
+      "surface_recreate_ms": 0.64,
+      "surface_only": true,
+      "full_reinit": false,
+      "first_frame_after_resume_ms": 5.17,
+      "suspended_duration_ms": 2508.55,
+      "frames_while_suspended": 0
+    },
+    {
+      "suspend_ms": 24420.78,
+      "resume_ms": 26922.94,
+      "surface_drop_ms": 1.31,
+      "surface_recreate_ms": 0.41,
+      "surface_only": true,
+      "full_reinit": false,
+      "first_frame_after_resume_ms": 5.49,
+      "suspended_duration_ms": 2502.16,
+      "frames_while_suspended": 0
+    },
+    {
+      "suspend_ms": 30612.44,
+      "resume_ms": 33090.72,
+      "surface_drop_ms": 0.66,
+      "surface_recreate_ms": 0.48,
+      "surface_only": true,
+      "full_reinit": false,
+      "first_frame_after_resume_ms": 8.42,
+      "suspended_duration_ms": 2478.28,
+      "frames_while_suspended": 0
+    }
+  ]
+}

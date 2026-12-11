@@ -3,6 +3,11 @@
 # test set to /data/local/tmp/assets, run under Vulkan and GL via
 # adb shell, pull the JSON reports back.
 # Every adb operation runs under flock /tmp/claude-1000/honor.lock.
+# T1/K14: the set now includes zstd-supercompressed UASTC variants
+# (<asset>-ktx2-uastc-...-zstd3/9/19.ktx2); if they are missing the
+# PC test set is regenerated. The per-file PNG bit-identity artifacts
+# (<out>/png-check/*.png written by the bench on-device) are pulled
+# to results/android-png-check-<backend>/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -13,8 +18,10 @@ export CC_aarch64_linux_android=$TC/aarch64-linux-android26-clang
 export CXX_aarch64_linux_android=$TC/aarch64-linux-android26-clang++
 export AR_aarch64_linux_android=$TC/llvm-ar
 
-# The test set is produced on the PC (assets-prep is PC-only).
-if [ ! -f results/set/set.json ]; then
+# The test set is produced on the PC (assets-prep is PC-only). Regenerate
+# it when the manifest or the zstd variants are missing (older sets).
+if [ ! -f results/set/set.json ] \
+  || [ ! -f results/set/background-ktx2-uastc-rdooff-nomip-zstd3.ktx2 ]; then
   cargo build --release --bin assets-prep
   ./target/release/assets-prep
 fi
@@ -32,6 +39,7 @@ MODEL=$(adb -s "$SERIAL" shell getprop ro.product.model | tr -d '\r')
 echo "== cihaz: $SERIAL $MODEL"
 
 adb -s "$SERIAL" shell mkdir -p /data/local/tmp/assets/results/set
+adb -s "$SERIAL" shell rm -rf /data/local/tmp/assets/results/png-check
 adb -s "$SERIAL" push target/aarch64-linux-android/release/assets-bench /data/local/tmp/assets/assets-bench >/dev/null
 adb -s "$SERIAL" push results/set/. /data/local/tmp/assets/results/set >/dev/null
 adb -s "$SERIAL" shell chmod 755 /data/local/tmp/assets/assets-bench
@@ -45,6 +53,8 @@ for be in vulkan gl; do
     || adb -s "$SERIAL" pull /data/local/tmp/assets/results "results/android-raw-$be" || true
   adb -s "$SERIAL" pull "/data/local/tmp/assets/results/stderr-$be.log" "results/stderr-$be.log" 2>/dev/null || true
   adb -s "$SERIAL" pull "/data/local/tmp/assets/results/stdout-$be.json" "results/stdout-$be.json" 2>/dev/null || true
+  # PNG bit-identity artifacts (zstd vs plain sampled PNGs).
+  adb -s "$SERIAL" pull /data/local/tmp/assets/results/png-check "results/android-png-check-$be" 2>/dev/null || true
 done
 
 flock -u 9

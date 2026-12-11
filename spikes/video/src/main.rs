@@ -6,6 +6,11 @@
 //!   rav1d::include::dav1d::{dav1d::{Dav1dContext,Dav1dSettings},
 //!   data::Dav1dData, picture::Dav1dPicture}. Context is passed here as
 //!   *mut c_void (pointer-sized, same ABI as the C Dav1dContext*).
+//! - rav1d-git (this spike, aarch64 only): same 1.1.0 C ABI from git tag
+//!   v1.1.0 (commit 782dab2135ea64a057c097088a13eb8ed3cc3320), imported as
+//!   rav1d_asm; the crates.io package drops *.h files (Cargo.toml.orig
+//!   `exclude = ["*.h", ...]`), including src/arm/asm-offsets.h required
+//!   by the aarch64 .S sources.
 //! - dav1d 0.12.0 (docs.rs source): safe API dav1d::Settings::new(),
 //!   set_n_threads(u32), Decoder::with_settings(&Settings),
 //!   send_data(Vec<u8>, Option<i64>, Option<i64>, Option<i64>),
@@ -31,6 +36,29 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
+
+// rav1d-decoder (crates.io) and rav1d-git (git/asm) provide the same dav1d_*
+// C ABI but must never be linked into one binary: the rav1d-git build uses
+// --no-default-features (see scripts/android.sh and Cargo.toml).
+#[cfg(all(feature = "rav1d-decoder", feature = "rav1d-git"))]
+compile_error!("rav1d-decoder ve rav1d-git aynı anda açılamaz; asm ikilisi için: --no-default-features --features rav1d-git kullanın");
+#[cfg(all(feature = "rav1d-git", not(target_arch = "aarch64")))]
+compile_error!("rav1d-git yalnızca aarch64 hedefinde kullanılabilir");
+
+// One alias set for both rav1d sources (same v1.1.0 API and types), so the
+// FFI code below does not care which source was linked.
+#[cfg(feature = "rav1d-git")]
+use rav1d_asm::include::dav1d::data::Dav1dData as Rav1dDav1dData;
+#[cfg(feature = "rav1d-git")]
+use rav1d_asm::include::dav1d::dav1d::Dav1dSettings as Rav1dDav1dSettings;
+#[cfg(feature = "rav1d-git")]
+use rav1d_asm::include::dav1d::picture::Dav1dPicture as Rav1dDav1dPicture;
+#[cfg(all(feature = "rav1d-decoder", not(feature = "rav1d-git")))]
+use rav1d::include::dav1d::data::Dav1dData as Rav1dDav1dData;
+#[cfg(all(feature = "rav1d-decoder", not(feature = "rav1d-git")))]
+use rav1d::include::dav1d::dav1d::Dav1dSettings as Rav1dDav1dSettings;
+#[cfg(all(feature = "rav1d-decoder", not(feature = "rav1d-git")))]
+use rav1d::include::dav1d::picture::Dav1dPicture as Rav1dDav1dPicture;
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -67,11 +95,17 @@ fn summarize(times: &[f64]) -> (f64, f64, f64, f64) {
     (median, v[p99_idx], v[0], v[n - 1])
 }
 
-fn hash_y_plane(ptr: *const u8, stride_bytes: usize, width: u32, height: u32, bpp: usize) -> String {
+fn update_y_plane(
+    hasher: &mut blake3::Hasher,
+    ptr: *const u8,
+    stride_bytes: usize,
+    width: u32,
+    height: u32,
+    bpp: usize,
+) {
     let row_bytes = width as usize * bpp;
-    let mut hasher = blake3::Hasher::new();
     if ptr.is_null() || stride_bytes < row_bytes {
-        return format!("{}", hasher.finalize().to_hex());
+        return;
     }
     unsafe {
         for y in 0..height as usize {
@@ -79,6 +113,11 @@ fn hash_y_plane(ptr: *const u8, stride_bytes: usize, width: u32, height: u32, bp
             hasher.update(row);
         }
     }
+}
+
+fn hash_y_plane(ptr: *const u8, stride_bytes: usize, width: u32, height: u32, bpp: usize) -> String {
+    let mut hasher = blake3::Hasher::new();
+    update_y_plane(&mut hasher, ptr, stride_bytes, width, height, bpp);
     format!("{}", hasher.finalize().to_hex())
 }
 
@@ -218,7 +257,15 @@ enum BackendKind {
 impl BackendKind {
     fn id(&self) -> &'static str {
         match self {
-            BackendKind::Rav1d => "rav1d",
+            // The git/asm build reports "rav1d-asm" so its JSON rows can be
+            // told apart from (and compared against) the portable build.
+            BackendKind::Rav1d => {
+                if cfg!(feature = "rav1d-git") {
+                    "rav1d-asm"
+                } else {
+                    "rav1d"
+                }
+            }
             BackendKind::Dav1dC => "dav1d-c",
             BackendKind::MediaCodecAv1 => "mediacodec-av1-dav1d",
             BackendKind::MediaCodecH264 => "mediacodec-h264-default",
@@ -234,6 +281,10 @@ struct RawRun {
     times_ms: Vec<f64>,
     first: Option<Value>,
     last_pts_us: Option<i64>,
+    // Running blake3 over the Y plane of every decoded frame, in decode
+    // order. Lets the asm build prove bit-exact output against the
+    // portable build over the whole clip, not just the first frame.
+    all_frames_y_hasher: blake3::Hasher,
 }
 
 impl RawRun {
@@ -243,16 +294,32 @@ impl RawRun {
         *last = now;
         self.frames += 1;
     }
+
+    fn note_y_plane(
+        &mut self,
+        ptr: *const u8,
+        stride_bytes: usize,
+        width: u32,
+        height: u32,
+        bpp: usize,
+    ) {
+        update_y_plane(&mut self.all_frames_y_hasher, ptr, stride_bytes, width, height, bpp);
+    }
+
+    fn all_frames_y_blake3(&self) -> String {
+        format!("{}", self.all_frames_y_hasher.finalize().to_hex())
+    }
 }
 
 // --- rav1d (pure Rust dav1d port, C ABI dav1d_* symbols) -------------------
 
-#[cfg(feature = "rav1d-decoder")]
+#[cfg(any(feature = "rav1d-decoder", feature = "rav1d-git"))]
 mod rav1d_ffi {
     use super::*;
-    use rav1d::include::dav1d::data::Dav1dData;
-    use rav1d::include::dav1d::dav1d::{Dav1dSettings};
-    use rav1d::include::dav1d::picture::Dav1dPicture;
+    use super::{
+        Rav1dDav1dData as Dav1dData, Rav1dDav1dPicture as Dav1dPicture,
+        Rav1dDav1dSettings as Dav1dSettings,
+    };
     use std::ffi::c_void;
     use std::ptr::NonNull;
 
@@ -350,18 +417,18 @@ mod rav1d_ffi {
     }
 }
 
-#[cfg(feature = "rav1d-decoder")]
+#[cfg(any(feature = "rav1d-decoder", feature = "rav1d-git"))]
 fn rav1d_run(packets: &[Vec<u8>], n_threads: i32, max_frames: usize) -> Result<RawRun, String> {
-    use rav1d::include::dav1d::picture::Dav1dPicture;
     let mut dec = rav1d_ffi::Decoder::open(n_threads)?;
     let mut run = RawRun {
         frames: 0,
         times_ms: Vec::new(),
         first: None,
         last_pts_us: None,
+        all_frames_y_hasher: blake3::Hasher::new(),
     };
     let mut last = Instant::now();
-    let mut pic = Dav1dPicture::default();
+    let mut pic = Rav1dDav1dPicture::default();
     let limit = if max_frames == 0 {
         packets.len()
     } else {
@@ -410,24 +477,24 @@ fn rav1d_run(packets: &[Vec<u8>], n_threads: i32, max_frames: usize) -> Result<R
     Ok(run)
 }
 
-#[cfg(feature = "rav1d-decoder")]
+#[cfg(any(feature = "rav1d-decoder", feature = "rav1d-git"))]
 fn record_rav1d_picture(
-    pic: &rav1d::include::dav1d::picture::Dav1dPicture,
+    pic: &Rav1dDav1dPicture,
     run: &mut RawRun,
     last: &mut Instant,
 ) {
     run.note_frame(last);
+    let y_ptr = pic.data[0].map(|p| p.as_ptr() as *const u8).unwrap_or(ptr::null());
+    let stride = if pic.stride[0] > 0 { pic.stride[0] as usize } else { 0 };
+    let bpp = if pic.p.bpc > 8 { 2 } else { 1 };
+    let width = pic.p.w.max(0) as u32;
+    let height = pic.p.h.max(0) as u32;
+    // Hash after the frame timestamp, exactly like the first-frame hash
+    // below; both rav1d builds run this same code, so the asm/portable
+    // comparison stays fair.
+    run.note_y_plane(y_ptr, stride, width, height, bpp);
     if run.first.is_none() {
-        let y_ptr = pic.data[0].map(|p| p.as_ptr() as *const u8).unwrap_or(ptr::null());
-        let stride = pic.stride[0];
-        let bpp = if pic.p.bpc > 8 { 2 } else { 1 };
-        let hex = hash_y_plane(
-            y_ptr,
-            if stride > 0 { stride as usize } else { 0 },
-            pic.p.w.max(0) as u32,
-            pic.p.h.max(0) as u32,
-            bpp,
-        );
+        let hex = hash_y_plane(y_ptr, stride, width, height, bpp);
         run.first = Some(json!({
             "width": pic.p.w,
             "height": pic.p.h,
@@ -436,9 +503,9 @@ fn record_rav1d_picture(
     }
 }
 
-#[cfg(not(feature = "rav1d-decoder"))]
+#[cfg(not(any(feature = "rav1d-decoder", feature = "rav1d-git")))]
 fn rav1d_run(_packets: &[Vec<u8>], _n_threads: i32, _max_frames: usize) -> Result<RawRun, String> {
-    Err("rav1d bu derlemede yok (varsayılan özellik kapalı)".to_string())
+    Err("rav1d bu derlemede yok (rav1d-decoder ya da rav1d-git özelliğini açın)".to_string())
 }
 
 // --- system dav1d through the dav1d 0.12 safe crate (PC only) -------------
@@ -457,15 +524,17 @@ fn dav1d_run(packets: &[Vec<u8>], n_threads: i32, max_frames: usize) -> Result<R
         times_ms: Vec::new(),
         first: None,
         last_pts_us: None,
+        all_frames_y_hasher: blake3::Hasher::new(),
     };
     let mut last = Instant::now();
 
     fn record(pic: &dav1d::Picture, run: &mut RawRun, last: &mut Instant) {
         run.note_frame(last);
+        let (stride_px, _h) = pic.plane_data_geometry(PlanarImageComponent::Y);
+        let bpp = (pic.bit_depth() / 8).max(1);
+        let ptr = pic.plane_data_ptr(PlanarImageComponent::Y) as *const u8;
+        run.note_y_plane(ptr, stride_px as usize * bpp, pic.width(), pic.height(), bpp);
         if run.first.is_none() {
-            let (stride_px, _h) = pic.plane_data_geometry(PlanarImageComponent::Y);
-            let bpp = (pic.bit_depth() / 8).max(1);
-            let ptr = pic.plane_data_ptr(PlanarImageComponent::Y) as *const u8;
             let hex = hash_y_plane(
                 ptr,
                 stride_px as usize * bpp,
@@ -545,8 +614,11 @@ fn dav1d_run(_packets: &[Vec<u8>], _n_threads: i32, _max_frames: usize) -> Resul
 }
 
 // --- Android MediaCodec (ByteBuffer output, no surface) --------------------
+// Not compiled into the rav1d-git/asm binary: that build targets Android
+// API 26 (see scripts/android.sh) while AMediaCodec needs API 28, and the
+// asm spike only measures rav1d on the IVF clips anyway.
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(feature = "rav1d-git")))]
 mod mediacodec_backend {
     use super::*;
     use ndk::media::media_codec::{
@@ -652,6 +724,7 @@ mod mediacodec_backend {
             times_ms: Vec::new(),
             first: None,
             last_pts_us: None,
+            all_frames_y_hasher: blake3::Hasher::new(),
         };
         let mut last = Instant::now();
         let mut input_done = false;
@@ -776,12 +849,12 @@ mod mediacodec_backend {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(any(not(target_os = "android"), feature = "rav1d-git"))]
 fn mediacodec_run(_kind: BackendKind, _path: &Path, _max_frames: usize) -> Result<RawRun, String> {
-    Err("MediaCodec yalnız Android derlemesinde var".to_string())
+    Err("MediaCodec bu derlemede yok (yalnız Android + rav1d-git kapalıyken var)".to_string())
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(feature = "rav1d-git")))]
 fn mediacodec_run(kind: BackendKind, path: &Path, max_frames: usize) -> Result<RawRun, String> {
     mediacodec_backend::run(kind, path, max_frames)
 }
@@ -891,6 +964,13 @@ fn measure(
             } else {
                 0.0
             };
+            // Cumulative Y-plane hash over every decoded frame (rav1d /
+            // system dav1d only; MediaCodec rows keep null).
+            let all_frames_y_blake3 = if matches!(kind, BackendKind::Rav1d | BackendKind::Dav1dC) {
+                json!(run.all_frames_y_blake3())
+            } else {
+                Value::Null
+            };
             json!({
                 "decoder": kind.id(),
                 "clip": clip_name,
@@ -907,6 +987,7 @@ fn measure(
                 "avg_cores_realtime": avg_cores,
                 "rss_peak_rusage_kb": rss_peak_kb,
                 "freq": freq,
+                "all_frames_y_blake3": all_frames_y_blake3,
                 "first_frame": run.first,
             })
         }
@@ -952,6 +1033,14 @@ fn build_comparison(rows: &[Value]) -> Value {
             .and_then(|f| f.get("y_blake3"))
             .and_then(|v| v.as_str())
             .map(|s| s.to_string());
+        let ha_all = a
+            .and_then(|r| r.get("all_frames_y_blake3"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+        let hb_all = b
+            .and_then(|r| r.get("all_frames_y_blake3"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
         out.push(json!({
             "clip": clip,
             "rav1d_frames": fa,
@@ -960,6 +1049,9 @@ fn build_comparison(rows: &[Value]) -> Value {
             "rav1d_first_y_blake3": ha,
             "dav1d_first_y_blake3": hb,
             "first_y_equal": ha.is_some() && ha == hb,
+            "rav1d_all_frames_y_blake3": ha_all,
+            "dav1d_all_frames_y_blake3": hb_all,
+            "all_frames_y_equal": ha_all.is_some() && ha_all == hb_all,
         }));
     }
     Value::Array(out)
@@ -982,11 +1074,11 @@ struct Args {
 
 fn default_decoders() -> Vec<BackendKind> {
     let mut v = Vec::new();
-    #[cfg(feature = "rav1d-decoder")]
+    #[cfg(any(feature = "rav1d-decoder", feature = "rav1d-git"))]
     v.push(BackendKind::Rav1d);
     #[cfg(feature = "c-dav1d")]
     v.push(BackendKind::Dav1dC);
-    #[cfg(target_os = "android")]
+    #[cfg(all(target_os = "android", not(feature = "rav1d-git")))]
     {
         v.push(BackendKind::MediaCodecAv1);
         v.push(BackendKind::MediaCodecH264);
@@ -997,6 +1089,8 @@ fn default_decoders() -> Vec<BackendKind> {
 fn parse_decoder(s: &str) -> Result<BackendKind, String> {
     match s {
         "rav1d" => Ok(BackendKind::Rav1d),
+        // Alias for the git/asm build, where this backend reports "rav1d-asm".
+        "rav1d-asm" => Ok(BackendKind::Rav1d),
         "dav1d" | "dav1d-c" => Ok(BackendKind::Dav1dC),
         "mediacodec-av1" => Ok(BackendKind::MediaCodecAv1),
         "mediacodec-h264" => Ok(BackendKind::MediaCodecH264),
@@ -1181,6 +1275,13 @@ fn run_bench(args: &Args) -> Result<(), String> {
         "device": args.device,
         "target_os": std::env::consts::OS,
         "target_arch": std::env::consts::ARCH,
+        "rav1d_source": if cfg!(feature = "rav1d-git") {
+            "git-v1.1.0-asm"
+        } else if cfg!(feature = "rav1d-decoder") {
+            "crates.io-1.1.0-portable"
+        } else {
+            "yok"
+        },
         "cpus": thread::available_parallelism().map(|n| n.get()).unwrap_or(0),
         "generated_utc_unix": now_unix,
         "warmup_frames": args.warmup_frames,
@@ -1199,7 +1300,7 @@ fn main() {
         Ok(a) => a,
         Err(e) => {
             eprintln!("HATA: {e}");
-            eprintln!("kullanım: video-bench --clips <dizin> --device <ad> --out <json> [--threads 1,2,4,auto] [--decoders rav1d,dav1d,mediacodec-av1,mediacodec-h264] [--warmup-frames 30] [--max-frames 0] | --merge <a.json> <b.json> --out <json>");
+            eprintln!("kullanım: video-bench --clips <dizin> --device <ad> --out <json> [--threads 1,2,4,auto] [--decoders rav1d,rav1d-asm,dav1d,mediacodec-av1,mediacodec-h264] [--warmup-frames 30] [--max-frames 0] | --merge <a.json> <b.json> --out <json>");
             std::process::exit(2);
         }
     };

@@ -468,6 +468,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rav1d"
+version = "1.1.0"
+source = "git+https://github.com/memorysafety/rav1d?rev=782dab2135ea64a057c097088a13eb8ed3cc3320#782dab2135ea64a057c097088a13eb8ed3cc3320"
+dependencies = [
+ "assert_matches",
+ "atomig",
+ "bitflags",
+ "cc",
+ "cfg-if",
+ "libc",
+ "nasm-rs",
+ "parking_lot",
+ "paste",
+ "raw-cpuid",
+ "strum",
+ "to_method",
+ "zerocopy",
+]
+
+[[package]]
 name = "raw-cpuid"
 version = "11.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -733,7 +753,8 @@ dependencies = [
  "libc",
  "ndk",
  "ndk-sys",
- "rav1d",
+ "rav1d 1.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "rav1d 1.1.0 (git+https://github.com/memorysafety/rav1d?rev=782dab2135ea64a057c097088a13eb8ed3cc3320)",
  "serde_json",
 ]
 

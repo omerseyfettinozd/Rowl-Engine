@@ -204,7 +204,9 @@ dependencies = [
  "libloading",
  "png",
  "serde_json",
+ "skrifa 0.44.0",
  "unicode-segmentation",
+ "zeno",
 ]
 
 [[package]]
