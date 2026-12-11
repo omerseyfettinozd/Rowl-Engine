@@ -1,0 +1,1 @@
+KS_VERIFY {"verify_strict":true,"tampered_rejected":true}

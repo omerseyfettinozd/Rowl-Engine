@@ -1,7 +1,8 @@
 //! K4 adayı A: wgpu + winit.
 //!
-//! wgpu 31 API notes (verified against ~/.cargo/registry/src/.../wgpu-31.0.1
-//! and wgpu-types-31.0.1): `InstanceDescriptor` has `new_with_display_handle_from_env`
+//! wgpu 31 API notes (verified against the wgpu-31.0.1 and
+//! wgpu-types-31.0.1 sources under ~/.cargo/registry/src):
+//! `InstanceDescriptor` has `new_with_display_handle_from_env`
 //! and a public `backends` field; `AdapterInfo` exposes name/backend/driver/
 //! driver_info/device_type; `TextureFormat::is_srgb()` was renamed to
 //! `has_srgb_suffix()`; `TextureDescriptor` gained the
@@ -62,6 +63,22 @@ struct AdapterReport {
     device_type: String,
 }
 
+/// One suspend/resume cycle. `suspend_ms` and `resume_ms` are event
+/// timestamps in milliseconds since `t_main`; `surface_drop_ms` is the
+/// time spent dropping the GPU/surface in `suspended`;
+/// `surface_recreate_ms` is the `init_gpu` duration in `resumed`;
+/// `first_frame_after_resume_ms` runs from the `resumed` event to the
+/// first successfully presented frame after it.
+struct LifecycleEntry {
+    suspend_ms: f64,
+    surface_drop_ms: f64,
+    resume_ms: Option<f64>,
+    surface_recreate_ms: Option<f64>,
+    first_frame_after_resume_ms: Option<f64>,
+    frames_at_suspend: u64,
+    frames_while_suspended: u64,
+}
+
 struct Gpu {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -95,6 +112,11 @@ struct App {
     resumes: u64,
     skip_next: bool,
     frames_after_resume: u64,
+    lifecycle: Vec<LifecycleEntry>,
+    open_suspend: Option<usize>,
+    pending_first_frame: Option<(usize, Instant)>,
+    suspended: bool,
+    frames_presented: u64,
     wanted_backend: BackendChoice,
     shot_desktop: Option<PathBuf>,
     shot_android: bool,
@@ -131,6 +153,33 @@ fn json_escape(s: &str) -> String {
         }
     }
     out
+}
+
+fn opt_ms(value: Option<f64>) -> String {
+    match value {
+        Some(v) => format!("{v:.2}"),
+        None => "null".to_string(),
+    }
+}
+
+fn lifecycle_json(entries: &[LifecycleEntry]) -> String {
+    let items: Vec<String> = entries
+        .iter()
+        .map(|e| {
+            let suspended_duration_ms = e.resume_ms.map(|r| r - e.suspend_ms);
+            format!(
+                "{{\"suspend_ms\": {:.2}, \"resume_ms\": {}, \"surface_drop_ms\": {:.2}, \"surface_recreate_ms\": {}, \"first_frame_after_resume_ms\": {}, \"suspended_duration_ms\": {}, \"frames_while_suspended\": {}}}",
+                e.suspend_ms,
+                opt_ms(e.resume_ms),
+                e.surface_drop_ms,
+                opt_ms(e.surface_recreate_ms),
+                opt_ms(e.first_frame_after_resume_ms),
+                opt_ms(suspended_duration_ms),
+                e.frames_while_suspended,
+            )
+        })
+        .collect();
+    format!("[{}]", items.join(", "))
 }
 
 fn make_pipeline(
@@ -451,6 +500,11 @@ impl App {
     }
 
     fn render(&mut self, el: &ActiveEventLoop) {
+        // No drawing while suspended: the presented-frame counter must
+        // stay put between `suspended` and `resumed`.
+        if self.suspended {
+            return;
+        }
         let t_work = Instant::now();
         let Some(g) = self.gpu.as_mut() else { return };
         let scene = self.scene.as_ref().unwrap();
@@ -490,6 +544,15 @@ impl App {
         g.window.pre_present_notify();
         g.queue.present(st);
         let now = Instant::now();
+        self.frames_presented += 1;
+        // First presented frame after a resume: stamp the lifecycle entry
+        // before any report logic below can read it.
+        if let Some((idx, resumed_at)) = self.pending_first_frame.take() {
+            if let Some(entry) = self.lifecycle.get_mut(idx) {
+                entry.first_frame_after_resume_ms =
+                    Some((now - resumed_at).as_secs_f64() * 1e3);
+            }
+        }
 
         if self.t_first.is_none() {
             self.t_first = Some(now);
@@ -526,8 +589,9 @@ impl App {
         self.last_present = Some(now);
 
         if (now - self.t_first.unwrap()).as_secs_f64() >= self.seconds {
+            let lifecycle = lifecycle_json(&self.lifecycle);
             let extra = format!(
-                ",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\",\n  \"resumes\": {},\n  \"frames_after_resume\": {},\n  \"adapter_backend\": \"{}\",\n  \"adapter_name\": \"{}\",\n  \"adapter_driver\": \"{}\",\n  \"adapter_driver_info\": \"{}\",\n  \"adapter_device_type\": \"{}\",\n  \"requested_backend\": \"{}\"",
+                ",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\",\n  \"resumes\": {},\n  \"frames_after_resume\": {},\n  \"adapter_backend\": \"{}\",\n  \"adapter_name\": \"{}\",\n  \"adapter_driver\": \"{}\",\n  \"adapter_driver_info\": \"{}\",\n  \"adapter_device_type\": \"{}\",\n  \"requested_backend\": \"{}\",\n  \"lifecycle\": {}",
                 self.scene_ms,
                 self.gpu_ms,
                 g.config.present_mode,
@@ -539,6 +603,7 @@ impl App {
                 json_escape(&g.adapter_report.driver_info),
                 json_escape(&g.adapter_report.device_type),
                 self.wanted_backend.as_str(),
+                lifecycle,
             );
             let rep = self.rec.report(
                 "wgpu+winit",
@@ -590,6 +655,7 @@ fn emit(rep: &str) {
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, el: &ActiveEventLoop) {
+        let resume_started = Instant::now();
         if self.scene.is_none() {
             let t = Instant::now();
             self.scene = Some(Scene::new());
@@ -604,23 +670,58 @@ impl ApplicationHandler for App {
             }
             let t = Instant::now();
             self.init_gpu(el);
-            self.gpu_ms = t.elapsed().as_secs_f64() * 1e3;
+            let surface_recreate_ms = t.elapsed().as_secs_f64() * 1e3;
+            self.gpu_ms = surface_recreate_ms;
+            if let Some(idx) = self.open_suspend.take() {
+                let resume_ms = resume_started.duration_since(self.t_main).as_secs_f64() * 1e3;
+                let frames_while_suspended = self
+                    .frames_presented
+                    .saturating_sub(self.lifecycle[idx].frames_at_suspend);
+                if let Some(entry) = self.lifecycle.get_mut(idx) {
+                    entry.resume_ms = Some(resume_ms);
+                    entry.surface_recreate_ms = Some(surface_recreate_ms);
+                    entry.frames_while_suspended = frames_while_suspended;
+                }
+                self.pending_first_frame = Some((idx, resume_started));
+            }
         }
+        self.suspended = false;
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         // Wayland'da winit RedrawRequested'i kare geri çağrısına (ekran tazelemesine) bağlar;
         // gerçek kare maliyetini ölçmek için döngüyü buradan sürüyoruz.
-        if self.unthrottled && self.gpu.is_some() {
+        if self.unthrottled && self.gpu.is_some() && !self.suspended {
             el.set_control_flow(winit::event_loop::ControlFlow::Poll);
             self.render(el);
         }
     }
 
     fn suspended(&mut self, _el: &ActiveEventLoop) {
-        log::info!("RT_EVENT suspended");
-        tracing::info!(target: "rowl.render", "app.suspended");
+        let suspend_ms = self.t_main.elapsed().as_secs_f64() * 1e3;
+        self.suspended = true;
+        // A resume that never produced a frame stays null in the report.
+        self.pending_first_frame = None;
+        let t_drop = Instant::now();
         self.gpu = None;
+        let surface_drop_ms = t_drop.elapsed().as_secs_f64() * 1e3;
+        if self.open_suspend.is_none() {
+            self.lifecycle.push(LifecycleEntry {
+                suspend_ms,
+                surface_drop_ms,
+                resume_ms: None,
+                surface_recreate_ms: None,
+                first_frame_after_resume_ms: None,
+                frames_at_suspend: self.frames_presented,
+                frames_while_suspended: 0,
+            });
+            self.open_suspend = Some(self.lifecycle.len() - 1);
+        }
+        log::info!(
+            "RT_EVENT suspended suspend_ms={suspend_ms:.2} surface_drop_ms={surface_drop_ms:.2} frames={}",
+            self.frames_presented
+        );
+        tracing::info!(target: "rowl.render", suspend_ms = suspend_ms, surface_drop_ms = surface_drop_ms, "app.suspended");
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, ev: WindowEvent) {
@@ -642,6 +743,7 @@ impl ApplicationHandler for App {
 pub fn run(ev: EventLoop<()>) {
     let t_main = Instant::now();
     common::init_tracing();
+    // RT_SECONDS on desktop; on Android debug.rt.seconds via cfg_var.
     let seconds = cfg_var("RT_SECONDS").and_then(|s| s.parse().ok()).unwrap_or(10.0);
 
     // RT_BACKEND (or debug.rt.backend on Android): vulkan | gl | auto.
@@ -673,6 +775,21 @@ pub fn run(ev: EventLoop<()>) {
     // descriptor so it wins over any WGPU_BACKEND.
     let mut desc = wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(ev.owned_display_handle()));
     desc.backends = wanted_backend.backends();
+    // Android: a multi-backend instance creates a Vulkan surface first, and the
+    // Android Vulkan loader connects the ANativeWindow in vkCreateAndroidSurfaceKHR.
+    // If the GL adapter is then chosen, eglCreateWindowSurface fails with
+    // EGL_BAD_ALLOC ("already connected"). So in auto mode probe Vulkan without a
+    // surface and build a single-backend instance.
+    #[cfg(target_os = "android")]
+    if matches!(wanted_backend, BackendChoice::Auto) {
+        let probe = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::VULKAN,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        let has_vk = pollster::block_on(probe.request_adapter(&wgpu::RequestAdapterOptions::default())).is_ok();
+        desc.backends = if has_vk { wgpu::Backends::VULKAN } else { wgpu::Backends::GL };
+        log::info!("auto backend probe: vulkan={has_vk} -> {:?}", desc.backends);
+    }
     let instance = wgpu::Instance::new(desc);
 
     let mut app = App {
@@ -692,6 +809,11 @@ pub fn run(ev: EventLoop<()>) {
         resumes: 0,
         skip_next: false,
         frames_after_resume: 0,
+        lifecycle: Vec::new(),
+        open_suspend: None,
+        pending_first_frame: None,
+        suspended: false,
+        frames_presented: 0,
         unthrottled: !cfg_var("RT_VSYNC").is_some_and(|v| v == "1"),
         wanted_backend,
         shot_desktop,

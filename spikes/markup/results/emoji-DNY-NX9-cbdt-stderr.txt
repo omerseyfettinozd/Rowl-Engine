@@ -1,0 +1,3 @@
+OLCUM /data/local/tmp/emoji/given-font.ttf basliyor (yalitilmis fontdb, metin 64 px)...
+TABLO /data/local/tmp/emoji/given-font.ttf CBDT=true CBLC=true COLR(v0=false v1=false version_raw=0) CPAL=false SVG=false sbix=false
+SONUC /data/local/tmp/emoji/given-font.ttf glyph=4 found=4 color=4 verdict=COLOR_OK png=/data/local/tmp/emoji/results/emoji-DNY-NX9-given-font.png
