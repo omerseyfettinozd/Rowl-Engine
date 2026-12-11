@@ -1,0 +1,13 @@
+[update-spike] vpk: Description:   Velopack CLI 1.2.161, for distributing applications.   
+[update-spike] dotnet publish v1.0.0 (linux-x64, self-contained, ReadyToRun)
+[update-spike] dotnet publish v1.1.0 (linux-x64, self-contained, ReadyToRun)
+[update-spike] vpk pack RowlEditor v1.0.0 (kanal: stable)
+[21:58:38 INF] Velopack CLI 1.2.161, for distributing applications.
+[21:58:40 INF] Beginning to package Velopack release 1.0.0.
+[21:58:40 INF] Releases Directory: /home/chaple/Belgeler/Rowl Engine/.claude/worktrees/son-nerede-kaldik-3541e8/spikes/update/feed/stable
+[21:58:40 INF] Starting: Pre-process steps
+[21:58:40 INF] Building new AppDir from pack directory contents
+[21:58:40 INF] Complete: Pre-process steps
+[21:58:40 INF] Starting: Building portable package
+[21:58:40 FTL] Could not find 'mksquashfs' binary on the system, ensure it is installed and on the PATH. You might be able to install it by running: 'sudo apt install squashfs-tools'
+[update-spike] HATA: vpk pack RowlEditor v1.0.0 başarısız (yukarıdaki log)

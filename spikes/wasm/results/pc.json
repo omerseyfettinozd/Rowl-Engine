@@ -1,0 +1,340 @@
+{
+  "cihaz": {
+    "aile": "unix",
+    "arch": "x86_64",
+    "model": "97",
+    "os": "linux",
+    "wasm_bytes": 25206
+  },
+  "dogruluk": {
+    "anahtarlar": [
+      "fib",
+      "sieve",
+      "mandel",
+      "bytes_hash",
+      "host_calls",
+      "loop_only",
+      "alloc_stress"
+    ],
+    "eslesiyor": true,
+    "farklar": [],
+    "motor_sayisi": 3
+  },
+  "hatalar": [],
+  "motorlar": [
+    {
+      "bellek_siniri": {
+        "buyuk_hata": "error while executing at wasm backtrace:",
+        "buyuk_mib": 64,
+        "buyuk_reddedildi": true,
+        "kucuk_deger": 130560,
+        "kucuk_mib": 4,
+        "kucuk_ok": true,
+        "kucuk_sonrasi_sayfa": 82,
+        "sinir_bytes": 16777216,
+        "sonrasi_fib10_ok": true
+      },
+      "derleme": {
+        "max_us": 56930.0,
+        "median_us": 52730.7,
+        "min_us": 49509.7,
+        "n": 5,
+        "p99_us": 56930.0
+      },
+      "dogruluk_degerleri": {
+        "alloc_stress": 254637543,
+        "bytes_hash": -7209071498523172059,
+        "fib": 2178309,
+        "host_calls": 20000100000,
+        "loop_only": 19999900000,
+        "mandel": 2831778,
+        "sieve": 148933
+      },
+      "host_cagri_basina_net_ns": 17.0,
+      "host_tick_sayisi": 4000000,
+      "kesme": {
+        "basari": true,
+        "hata": "error while executing at wasm backtrace:",
+        "kesme_gecikmesi_ms": 3.3,
+        "toplam_ms": 3.3,
+        "yakit": 20000000,
+        "yontem": "fuel+epoch"
+      },
+      "motor": "wasmtime-cranelift",
+      "ornekleme": {
+        "max_us": 82.7,
+        "median_us": 15.2,
+        "min_us": 14.7,
+        "n": 20,
+        "p99_us": 82.7
+      },
+      "sureler_us": {
+        "alloc_stress": {
+          "max_us": 5333.4,
+          "median_us": 5287.2,
+          "min_us": 5262.1,
+          "n": 15,
+          "p99_us": 5333.4
+        },
+        "bytes_hash": {
+          "max_us": 19725.4,
+          "median_us": 19548.8,
+          "min_us": 19322.0,
+          "n": 15,
+          "p99_us": 19725.4
+        },
+        "fib": {
+          "max_us": 18730.4,
+          "median_us": 16431.4,
+          "min_us": 16289.1,
+          "n": 15,
+          "p99_us": 18730.4
+        },
+        "host_calls": {
+          "max_us": 3653.4,
+          "median_us": 3565.1,
+          "min_us": 3539.5,
+          "n": 15,
+          "p99_us": 3653.4
+        },
+        "loop_only": {
+          "max_us": 168.8,
+          "median_us": 164.3,
+          "min_us": 163.6,
+          "n": 15,
+          "p99_us": 168.8
+        },
+        "mandel": {
+          "max_us": 18576.1,
+          "median_us": 18438.8,
+          "min_us": 18349.6,
+          "n": 15,
+          "p99_us": 18576.1
+        },
+        "sieve": {
+          "max_us": 8425.7,
+          "median_us": 8351.8,
+          "min_us": 8251.7,
+          "n": 15,
+          "p99_us": 8425.7
+        }
+      }
+    },
+    {
+      "bellek_siniri": {
+        "buyuk_hata": "error while executing at wasm backtrace:",
+        "buyuk_mib": 64,
+        "buyuk_reddedildi": true,
+        "kucuk_deger": 130560,
+        "kucuk_mib": 4,
+        "kucuk_ok": true,
+        "kucuk_sonrasi_sayfa": 82,
+        "sinir_bytes": 16777216,
+        "sonrasi_fib10_ok": true
+      },
+      "derleme": {
+        "max_us": 53715.1,
+        "median_us": 50085.4,
+        "min_us": 49838.0,
+        "n": 5,
+        "p99_us": 53715.1
+      },
+      "dogruluk_degerleri": {
+        "alloc_stress": 254637543,
+        "bytes_hash": -7209071498523172059,
+        "fib": 2178309,
+        "host_calls": 20000100000,
+        "loop_only": 19999900000,
+        "mandel": 2831778,
+        "sieve": 148933
+      },
+      "host_cagri_basina_net_ns": 226.7,
+      "host_tick_sayisi": 4000000,
+      "kesme": {
+        "basari": true,
+        "hata": "error while executing at wasm backtrace:",
+        "kesme_gecikmesi_ms": 0.0,
+        "toplam_ms": 50.1,
+        "yakit": 20000000,
+        "yontem": "fuel+epoch"
+      },
+      "motor": "wasmtime-pulley",
+      "ornekleme": {
+        "max_us": 97.9,
+        "median_us": 13.6,
+        "min_us": 13.1,
+        "n": 20,
+        "p99_us": 97.9
+      },
+      "sureler_us": {
+        "alloc_stress": {
+          "max_us": 105110.0,
+          "median_us": 103652.7,
+          "min_us": 103181.6,
+          "n": 15,
+          "p99_us": 105110.0
+        },
+        "bytes_hash": {
+          "max_us": 313843.1,
+          "median_us": 272940.6,
+          "min_us": 267743.2,
+          "n": 15,
+          "p99_us": 313843.1
+        },
+        "fib": {
+          "max_us": 248093.8,
+          "median_us": 245430.8,
+          "min_us": 243484.0,
+          "n": 15,
+          "p99_us": 248093.8
+        },
+        "host_calls": {
+          "max_us": 54179.5,
+          "median_us": 51324.9,
+          "min_us": 50939.1,
+          "n": 15,
+          "p99_us": 54179.5
+        },
+        "loop_only": {
+          "max_us": 6114.1,
+          "median_us": 5991.2,
+          "min_us": 5816.3,
+          "n": 15,
+          "p99_us": 6114.1
+        },
+        "mandel": {
+          "max_us": 771421.9,
+          "median_us": 756853.1,
+          "min_us": 753638.0,
+          "n": 15,
+          "p99_us": 771421.9
+        },
+        "sieve": {
+          "max_us": 172214.0,
+          "median_us": 153729.1,
+          "min_us": 143903.7,
+          "n": 15,
+          "p99_us": 172214.0
+        }
+      }
+    },
+    {
+      "bellek_siniri": {
+        "buyuk_hata": "growth operation limited",
+        "buyuk_mib": 64,
+        "buyuk_reddedildi": true,
+        "kucuk_deger": 130560,
+        "kucuk_mib": 4,
+        "kucuk_ok": true,
+        "kucuk_sonrasi_sayfa": 82,
+        "sinir_bytes": 16777216,
+        "sonrasi_fib10_ok": true
+      },
+      "derleme": {
+        "max_us": 1442.8,
+        "median_us": 1106.6,
+        "min_us": 1106.1,
+        "n": 5,
+        "p99_us": 1442.8
+      },
+      "dogruluk_degerleri": {
+        "alloc_stress": 254637543,
+        "bytes_hash": -7209071498523172059,
+        "fib": 2178309,
+        "host_calls": 20000100000,
+        "loop_only": 19999900000,
+        "mandel": 2831778,
+        "sieve": 148933
+      },
+      "host_cagri_basina_net_ns": 50.4,
+      "host_tick_sayisi": 4000000,
+      "kesme": {
+        "basari": true,
+        "hata": "all fuel consumed by WebAssembly",
+        "kesme_gecikmesi_ms": 19.2,
+        "toplam_ms": 19.2,
+        "yakit": 20000000,
+        "yontem": "fuel"
+      },
+      "motor": "wasmi",
+      "ornekleme": {
+        "max_us": 732.4,
+        "median_us": 36.2,
+        "min_us": 30.6,
+        "n": 20,
+        "p99_us": 732.4
+      },
+      "sureler_us": {
+        "alloc_stress": {
+          "max_us": 49993.9,
+          "median_us": 43827.9,
+          "min_us": 43037.0,
+          "n": 15,
+          "p99_us": 49993.9
+        },
+        "bytes_hash": {
+          "max_us": 137031.2,
+          "median_us": 125797.3,
+          "min_us": 118202.4,
+          "n": 15,
+          "p99_us": 137031.2
+        },
+        "fib": {
+          "max_us": 122827.9,
+          "median_us": 122501.9,
+          "min_us": 122154.7,
+          "n": 15,
+          "p99_us": 122827.9
+        },
+        "host_calls": {
+          "max_us": 11841.5,
+          "median_us": 11710.2,
+          "min_us": 11679.5,
+          "n": 15,
+          "p99_us": 11841.5
+        },
+        "loop_only": {
+          "max_us": 1703.3,
+          "median_us": 1637.2,
+          "min_us": 1515.5,
+          "n": 15,
+          "p99_us": 1703.3
+        },
+        "mandel": {
+          "max_us": 78304.6,
+          "median_us": 66550.1,
+          "min_us": 65150.1,
+          "n": 15,
+          "p99_us": 78304.6
+        },
+        "sieve": {
+          "max_us": 69419.6,
+          "median_us": 66314.7,
+          "min_us": 62733.9,
+          "n": 15,
+          "p99_us": 69419.6
+        }
+      }
+    }
+  ],
+  "olcum": {
+    "alloc_n": 2000000,
+    "bellek_siniri_bytes": 16777216,
+    "compile_reps": 5,
+    "epoch_delay_ms": 50,
+    "fib_n": 32,
+    "hash_len": 4194304,
+    "host_calls_n": 200000,
+    "instantiate_reps": 20,
+    "mandel_h": 288,
+    "mandel_iter": 100,
+    "mandel_w": 384,
+    "measured": 15,
+    "quick": false,
+    "sieve_n": 2000000,
+    "spin_fuel": 20000000,
+    "warmup": 5,
+    "wasm_bytes": 25206
+  },
+  "sonuc": "gecti"
+}

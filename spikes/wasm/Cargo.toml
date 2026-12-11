@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+members = ["guest", "host"]
+
+# The guest is built in release mode by the scripts and by host/build.rs.
+# panic = "abort" is required for the small wasm guest. The throwaway host
+# benchmark shares this release profile; it reports failures through Result
+# values and JSON instead of unwinding.
+[profile.release]
+opt-level = 3
+panic = "abort"

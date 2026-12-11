@@ -297,3 +297,17 @@ impl<'a> Package<'a> {
 pub fn test_key(seed: &str) -> SigningKey {
     SigningKey::from_bytes(blake3::hash(seed.as_bytes()).as_bytes())
 }
+
+/// Fresh author signing key from the OS CSPRNG.
+///
+/// ed25519-dalek 3 exposes `SigningKey::generate` over a `rand_core::CryptoRng`
+/// (rand_core 0.10); `getrandom::SysRng` is fallible (`TryRng` with
+/// `Error = getrandom::Error`), so `UnwrapErr` lifts it to the infallible
+/// `CryptoRng` bound. Like dalek's own docs example, this panics if the OS
+/// RNG fails; key generation runs once on the author side, never on a
+/// verification path.
+pub fn generate_key() -> SigningKey {
+    use getrandom::rand_core::UnwrapErr;
+    let mut csprng = UnwrapErr(getrandom::SysRng);
+    SigningKey::generate(&mut csprng)
+}

@@ -1,4 +1,14 @@
 //! K4 adayı A: wgpu + winit.
+//!
+//! wgpu 31 API notes (verified against ~/.cargo/registry/src/.../wgpu-31.0.1
+//! and wgpu-types-31.0.1): `InstanceDescriptor` has `new_with_display_handle_from_env`
+//! and a public `backends` field; `AdapterInfo` exposes name/backend/driver/
+//! driver_info/device_type; `TextureFormat::is_srgb()` was renamed to
+//! `has_srgb_suffix()`; `TextureDescriptor` gained the
+//! `texture_binding_view_dimension` field; `Queue::submit` returns
+//! `Option<SubmissionIndex>`; `Device::poll` takes `PollType::Wait`;
+//! `BufferSlice::get_mapped_range()` returns `Result<BufferView, MapRangeError>`.
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -8,6 +18,50 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
+/// Backend requested via RT_BACKEND (desktop) or debug.rt.backend (Android).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BackendChoice {
+    Auto,
+    Vulkan,
+    Gl,
+}
+
+impl BackendChoice {
+    fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "" | "auto" => Some(Self::Auto),
+            "vulkan" | "vk" => Some(Self::Vulkan),
+            "gl" | "gles" | "opengl" => Some(Self::Gl),
+            _ => None,
+        }
+    }
+
+    fn backends(self) -> wgpu::Backends {
+        match self {
+            Self::Auto => wgpu::Backends::PRIMARY | wgpu::Backends::GL,
+            Self::Vulkan => wgpu::Backends::VULKAN,
+            Self::Gl => wgpu::Backends::GL,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Vulkan => "vulkan",
+            Self::Gl => "gl",
+        }
+    }
+}
+
+/// Adapter facts written to the JSON report.
+struct AdapterReport {
+    name: String,
+    backend: String,
+    driver: String,
+    driver_info: String,
+    device_type: String,
+}
+
 struct Gpu {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -15,9 +69,12 @@ struct Gpu {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
+    shot_pipeline: Option<wgpu::RenderPipeline>,
+    shot_path: Option<PathBuf>,
     groups: Vec<wgpu::BindGroup>,
     vbuf: wgpu::Buffer,
     adapter_name: String,
+    adapter_report: AdapterReport,
 }
 
 struct App {
@@ -35,12 +92,189 @@ struct App {
     unthrottled: bool,
     scene_ms: f64,
     gpu_ms: f64,
-    resumes: u32,
+    resumes: u64,
     skip_next: bool,
     frames_after_resume: u64,
+    wanted_backend: BackendChoice,
+    shot_desktop: Option<PathBuf>,
+    shot_android: bool,
+    shot_time: f32,
+    shot_done: bool,
 }
 
 const MAX_VERTS: u64 = 64 * 1024;
+/// Scene time used for RT_SHOT when RT_FREEZE is not set (full text, as in
+/// the existing t2.45 screenshots).
+const SHOT_DEFAULT_TIME: f32 = 2.45;
+
+fn device_type_str(t: wgpu::DeviceType) -> &'static str {
+    match t {
+        wgpu::DeviceType::Other => "other",
+        wgpu::DeviceType::IntegratedGpu => "integrated_gpu",
+        wgpu::DeviceType::DiscreteGpu => "discrete_gpu",
+        wgpu::DeviceType::VirtualGpu => "virtual_gpu",
+        wgpu::DeviceType::Cpu => "cpu",
+    }
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn make_pipeline(
+    device: &wgpu::Device,
+    layout: &wgpu::PipelineLayout,
+    shader: &wgpu::ShaderModule,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: None,
+        layout: Some(layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs_main"),
+            compilation_options: Default::default(),
+            buffers: &[Some(wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<Vertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4],
+            })],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs_main"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        primitive: Default::default(),
+        depth_stencil: None,
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Render one frozen frame to an offscreen Rgba8UnormSrgb texture (same
+/// format on both backends), read it back and save it as PNG. The fixed
+/// offscreen format keeps Vulkan and GL captures pixel-comparable without
+/// depending on the surface format each driver prefers.
+#[allow(clippy::too_many_arguments)]
+fn capture_shot(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    pipeline: &wgpu::RenderPipeline,
+    groups: &[wgpu::BindGroup],
+    vbuf: &wgpu::Buffer,
+    scene: &Scene,
+    t: f32,
+    width: u32,
+    height: u32,
+    path: &Path,
+) -> Result<(), String> {
+    let mut frame = Frame::default();
+    scene.build_frame(t, &mut frame);
+    queue.write_buffer(vbuf, 0, bytemuck::cast_slice(&frame.verts));
+
+    let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("shot-target"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8UnormSrgb,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    // Texture-to-buffer copies require 256-byte aligned rows.
+    let row_bytes = width * 4;
+    let padded = row_bytes.next_multiple_of(256);
+    let staging = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("shot-staging"),
+        size: (padded * height) as u64,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("shot") });
+    {
+        let view = target.create_view(&Default::default());
+        let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: None,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        rp.set_pipeline(pipeline);
+        rp.set_vertex_buffer(0, vbuf.slice(..));
+        for b in &frame.batches {
+            rp.set_bind_group(0, &groups[b.tex], &[]);
+            rp.draw(b.first..b.first + b.count, 0..1);
+        }
+    }
+    enc.copy_texture_to_buffer(
+        target.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: None },
+        },
+        size,
+    );
+    let submission = queue.submit([enc.finish()]);
+
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), wgpu::BufferAsyncError>>();
+    staging.slice(..).map_async(wgpu::MapMode::Read, move |res| {
+        let _ = tx.send(res);
+    });
+    let _ = device
+        .poll(wgpu::PollType::Wait { submission_index: submission, timeout: None })
+        .map_err(|e| format!("cihaz poll hatası: {e:?}"))?;
+    match rx.recv() {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => return Err(format!("staging buffer haritalanamadı: {e}")),
+        Err(_) => return Err("staging buffer harita geri çağrısı alınamadı".to_string()),
+    }
+
+    let mut pixels = Vec::with_capacity((row_bytes * height) as usize);
+    {
+        let mapped = staging
+            .slice(..)
+            .get_mapped_range()
+            .map_err(|e| format!("haritalı aralık alınamadı: {e}"))?;
+        for row in 0..height {
+            let start = (row * padded) as usize;
+            pixels.extend_from_slice(&mapped[start..start + row_bytes as usize]);
+        }
+    }
+    staging.unmap();
+
+    let image = image::RgbaImage::from_raw(width, height, pixels)
+        .ok_or_else(|| "piksel boyutu görüntü boyutuyla uyumsuz".to_string())?;
+    image::DynamicImage::ImageRgba8(image)
+        .save_with_format(path, image::ImageFormat::Png)
+        .map_err(|e| format!("PNG yazılamadı ({}): {e}", path.display()))
+}
 
 impl App {
     fn init_gpu(&mut self, el: &ActiveEventLoop) {
@@ -50,15 +284,32 @@ impl App {
             .with_resizable(false);
         let window = Arc::new(el.create_window(attrs).unwrap());
         let surface = self.instance.create_surface(window.clone()).unwrap();
-        let adapter = pollster::block_on(self.instance.request_adapter(&wgpu::RequestAdapterOptions {
+        let adapter = match pollster::block_on(self.instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: Some(&surface),
             force_fallback_adapter: false,
             apply_limit_buckets: false,
-        }))
-        .unwrap();
+        })) {
+            Ok(a) => a,
+            Err(e) => {
+                let msg = format!(
+                    "İstenen arka uç '{}' için uygun GPU adaptörü bulunamadı: {e}",
+                    self.wanted_backend.as_str()
+                );
+                eprintln!("RT_HATA {msg}");
+                log::error!("{msg}");
+                panic!("{msg}");
+            }
+        };
         let info = adapter.get_info();
         let adapter_name = format!("{} ({:?})", info.name, info.backend);
+        let adapter_report = AdapterReport {
+            name: info.name.clone(),
+            backend: info.backend.to_str().to_string(),
+            driver: info.driver.clone(),
+            driver_info: info.driver_info.clone(),
+            device_type: device_type_str(info.device_type).to_string(),
+        };
         tracing::info!(target: "rowl.render", adapter = %adapter_name, "gpu.adapter");
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: None,
@@ -68,9 +319,26 @@ impl App {
         }))
         .unwrap();
 
+        // Screenshot output path. On Android the value of RT_SHOT only
+        // switches the feature on; the file always lands in the app's
+        // internal files directory as shot-<actual-backend>.png.
+        #[cfg(target_os = "android")]
+        let shot_path: Option<PathBuf> = if self.shot_android {
+            use winit::platform::android::ActiveEventLoopExtAndroid;
+            let dir = el
+                .android_app()
+                .internal_data_path()
+                .unwrap_or_else(|| PathBuf::from("."));
+            Some(dir.join(format!("shot-{}.png", info.backend.to_str())))
+        } else {
+            self.shot_desktop.clone()
+        };
+        #[cfg(not(target_os = "android"))]
+        let shot_path: Option<PathBuf> = self.shot_desktop.clone();
+
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
-        let format = caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(caps.formats[0]);
+        let format = caps.formats.iter().copied().find(|f| f.has_srgb_suffix()).unwrap_or(caps.formats[0]);
         let vsync = cfg_var("RT_VSYNC").is_some_and(|v| v == "1");
         log::info!("present modes: {:?}", caps.present_modes);
         eprintln!("present modes: {:?}", caps.present_modes);
@@ -115,35 +383,11 @@ impl App {
             bind_group_layouts: &[Some(&bgl)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: None,
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4],
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: Default::default(),
-            depth_stencil: None,
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = make_pipeline(&device, &layout, &shader, format);
+        // Offscreen twin of the surface pipeline, only when a shot was asked for.
+        let shot_pipeline = shot_path
+            .as_ref()
+            .map(|_| make_pipeline(&device, &layout, &shader, wgpu::TextureFormat::Rgba8UnormSrgb));
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -164,6 +408,7 @@ impl App {
                     format: wgpu::TextureFormat::Rgba8UnormSrgb,
                     usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 });
                 queue.write_texture(
                     tex.as_image_copy(),
@@ -189,7 +434,20 @@ impl App {
             mapped_at_creation: false,
         });
         window.request_redraw();
-        self.gpu = Some(Gpu { window, surface, device, queue, config, pipeline, groups, vbuf, adapter_name });
+        self.gpu = Some(Gpu {
+            window,
+            surface,
+            device,
+            queue,
+            config,
+            pipeline,
+            shot_pipeline,
+            shot_path,
+            groups,
+            vbuf,
+            adapter_name,
+            adapter_report,
+        });
     }
 
     fn render(&mut self, el: &ActiveEventLoop) {
@@ -228,7 +486,7 @@ impl App {
                 rp.draw(b.first..b.first + b.count, 0..1);
             }
         }
-        g.queue.submit([enc.finish()]);
+        let _ = g.queue.submit([enc.finish()]);
         g.window.pre_present_notify();
         g.queue.present(st);
         let now = Instant::now();
@@ -238,6 +496,22 @@ impl App {
             self.startup_ms = (now - self.t_main).as_secs_f64() * 1e3;
             self.startup_exec_ms = common::since_exec_ms();
             tracing::info!(target: "rowl.render", startup_ms = self.startup_ms, "frame.first");
+            // One frozen PNG on the first frame: the first frame is not
+            // recorded by the Recorder, so the capture poll does not
+            // pollute the measurement.
+            if !self.shot_done {
+                self.shot_done = true;
+                if let (Some(path), Some(pipe)) = (&g.shot_path, &g.shot_pipeline) {
+                    let (w, h) = (g.config.width, g.config.height);
+                    match capture_shot(&g.device, &g.queue, pipe, &g.groups, &g.vbuf, scene, self.shot_time, w, h, path) {
+                        Ok(()) => log::info!("RT_SHOT kaydedildi: {} ({}x{})", path.display(), w, h),
+                        Err(e) => {
+                            eprintln!("RT_HATA ekran görüntüsü kaydedilemedi: {e}");
+                            log::error!("RT_SHOT hata: {e}");
+                        }
+                    }
+                }
+            }
         } else if self.skip_next {
             // Askıdan dönüşteki ilk kare: aradaki boşluk kare süresi değildir.
             self.skip_next = false;
@@ -252,6 +526,20 @@ impl App {
         self.last_present = Some(now);
 
         if (now - self.t_first.unwrap()).as_secs_f64() >= self.seconds {
+            let extra = format!(
+                ",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\",\n  \"resumes\": {},\n  \"frames_after_resume\": {},\n  \"adapter_backend\": \"{}\",\n  \"adapter_name\": \"{}\",\n  \"adapter_driver\": \"{}\",\n  \"adapter_driver_info\": \"{}\",\n  \"adapter_device_type\": \"{}\",\n  \"requested_backend\": \"{}\"",
+                self.scene_ms,
+                self.gpu_ms,
+                g.config.present_mode,
+                self.resumes,
+                self.frames_after_resume,
+                json_escape(&g.adapter_report.backend),
+                json_escape(&g.adapter_report.name),
+                json_escape(&g.adapter_report.driver),
+                json_escape(&g.adapter_report.driver_info),
+                json_escape(&g.adapter_report.device_type),
+                self.wanted_backend.as_str(),
+            );
             let rep = self.rec.report(
                 "wgpu+winit",
                 &g.adapter_name,
@@ -259,7 +547,7 @@ impl App {
                 self.startup_ms,
                 self.startup_exec_ms,
                 &scene.text_stats,
-                &format!(",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\",\n  \"resumes\": {},\n  \"frames_after_resume\": {}", self.scene_ms, self.gpu_ms, g.config.present_mode, self.resumes, self.frames_after_resume),
+                &extra,
             );
             tracing::info!(target: "rowl.render", frames = self.rec.frames_ms.len(), "run.end");
             emit(&rep);
@@ -355,7 +643,38 @@ pub fn run(ev: EventLoop<()>) {
     let t_main = Instant::now();
     common::init_tracing();
     let seconds = cfg_var("RT_SECONDS").and_then(|s| s.parse().ok()).unwrap_or(10.0);
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+
+    // RT_BACKEND (or debug.rt.backend on Android): vulkan | gl | auto.
+    let wanted_backend = match cfg_var("RT_BACKEND").as_deref().map(str::trim) {
+        None => BackendChoice::Auto,
+        Some(v) => match BackendChoice::parse(v) {
+            Some(c) => c,
+            None => {
+                eprintln!("RT_HATA geçersiz RT_BACKEND={v:?} (beklenen: vulkan, gl veya auto)");
+                std::process::exit(2);
+            }
+        },
+    };
+
+    // RT_SHOT: desktop takes the PNG path from the value; on Android any
+    // non-empty value (e.g. "1") enables shot-<backend>.png in files dir.
+    let shot_raw = cfg_var("RT_SHOT").filter(|v| !v.trim().is_empty() && v.trim() != "0");
+    #[cfg(target_os = "android")]
+    let (shot_desktop, shot_android): (Option<PathBuf>, bool) = (None, shot_raw.is_some());
+    #[cfg(not(target_os = "android"))]
+    let (shot_desktop, shot_android): (Option<PathBuf>, bool) = (shot_raw.map(PathBuf::from), false);
+    // Frozen scene time for the shot; RT_FREEZE wins, else full-text time.
+    let shot_time = cfg_var("RT_FREEZE")
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .unwrap_or(SHOT_DEFAULT_TIME);
+
+    // The display handle is required for presenting with the GL backend
+    // (especially Wayland); RT_BACKEND is applied after the env-based
+    // descriptor so it wins over any WGPU_BACKEND.
+    let mut desc = wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(ev.owned_display_handle()));
+    desc.backends = wanted_backend.backends();
+    let instance = wgpu::Instance::new(desc);
+
     let mut app = App {
         t_main,
         scene: None,
@@ -374,6 +693,11 @@ pub fn run(ev: EventLoop<()>) {
         skip_next: false,
         frames_after_resume: 0,
         unthrottled: !cfg_var("RT_VSYNC").is_some_and(|v| v == "1"),
+        wanted_backend,
+        shot_desktop,
+        shot_android,
+        shot_time,
+        shot_done: false,
     };
     ev.run_app(&mut app).unwrap();
 }

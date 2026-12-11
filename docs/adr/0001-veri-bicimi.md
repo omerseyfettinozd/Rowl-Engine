@@ -1,6 +1,6 @@
 # ADR 0001 — Proje ve kayıt dosyalarının biçimi
 
-- **Durum:** Yeniden açıldı (karar 14, 2026-11-29): Chaple ölçüm istiyor. `spikes/format/` sonuçlarıyla güncellenecek
+- **Durum:** Ölçüldü (2026-12-11, `spikes/format/`, `docs/design/olcumler-2026-12-11.md`): öneri JSON kalır; onay Chaple'da
 - **Tarih:** 2026-11-29
 - **Tasarım:** `docs/design/veri-modeli.md`
 
@@ -47,3 +47,14 @@ JSON.
 
 ## Yeniden bakma koşulu
 Sahne dosyaları 1 MB'ı aşarsa ya da yükleme ölçümünde ayrıştırma süresi sahne değişiminin %30'unu geçerse ikili bir önbellek biçimi (ör. paket içinde `postcard`) eklenir. Kaynak dosyalar JSON kalır.
+
+## Ölçüm (2026-12-11)
+| Biçim | 1000 sahne boyut | PC okuma | Honor okuma (200 sahne) | C# okuyucu |
+|---|---|---|---|---|
+| JSON | 54,1 MB | 191 ms | 31,7 ms | System.Text.Json |
+| MessagePack | 34,1 MB | 117 ms | 16,9 ms | MessagePack 4.1.1 |
+| RON | 53,3 MB | 529 ms | 75,5 ms | yok |
+| TOML | 44,2 MB | 750 ms | 125 ms | Tomlyn 2.11.2 |
+| postcard | — | — | — | elendi: isteğe bağlı alan atlanamıyor, alan eklemek eski dosyaları bozar |
+
+Git farkları JSON/RON/TOML'da eşit. Hız farkı sahne başına Honor'da ~0,16 ms (JSON); ayırt edici değil. JSON kararı ölçümle doğrulandı; ikili biçim gerekirse yalnız oyun paketinde MessagePack.
