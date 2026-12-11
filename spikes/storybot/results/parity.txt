@@ -1,0 +1,35 @@
+FMT                   1e20  luau=Ok("100000000000000000000")  rust=Some(Ok(Str("100000000000000000000")))
+FMT                   1e15  luau=Ok("1000000000000000")  rust=Some(Ok(Str("1000000000000000")))
+FMT                   1e16  luau=Ok("10000000000000000")  rust=Some(Ok(Str("10000000000000000")))
+FMT     123456789012345678  luau=Ok("123456789012345680")  rust=Some(Ok(Str("123456789012345680")))
+FMT                   1e-5  luau=Ok("0.00001")  rust=Some(Ok(Str("0.00001")))
+FMT                 0.0001  luau=Ok("0.0001")  rust=Some(Ok(Str("0.0001")))
+FMT            (0.1 + 0.2)  luau=Ok("0.30000000000000004")  rust=Some(Ok(Str("0.30000000000000004")))
+FMT                   (-0)  luau=Ok("-0")  rust=Some(Ok(Str("-0")))
+FMT                  (1/0)  luau=Ok("inf")  rust=Some(Ok(Str("inf")))
+FMT                 (-1/0)  luau=Ok("-inf")  rust=Some(Ok(Str("-inf")))
+FMT                  (0/0)  luau=Ok("nan")  rust=Some(Ok(Str("nan")))
+FMT                    2.5  luau=Ok("2.5")  rust=Some(Ok(Str("2.5")))
+FMT                  1e100  luau=Ok("1e+100")  rust=Some(Ok(Str("1e+100")))
+FMT                 (2^53)  luau=Ok("9007199254740992")  rust=None
+FMT            1234567.125  luau=Ok("1234567.125")  rust=Some(Ok(Str("1234567.125")))
+FMT                   1e21  luau=Ok("1e+21")  rust=Some(Ok(Str("1e+21")))
+FMT                 1.5e21  luau=Ok("1.5e+21")  rust=Some(Ok(Str("1.5e+21")))
+FMT                   1e-6  luau=Ok("0.000001")  rust=Some(Ok(Str("0.000001")))
+FMT                   1e-7  luau=Ok("1e-07")  rust=Some(Ok(Str("1e-07")))
+FMT                 1.5e-7  luau=Ok("1.5e-07")  rust=Some(Ok(Str("1.5e-07")))
+FMT                1.5e300  luau=Ok("1.5e+300")  rust=Some(Ok(Str("1.5e+300")))
+FMT                123e-20  luau=Ok("1.23e-18")  rust=Some(Ok(Str("1.23e-18")))
+FMT                (-1e-7)  luau=Ok("-1e-07")  rust=Some(Ok(Str("-1e-07")))
+FMT                (-1e21)  luau=Ok("-1e+21")  rust=Some(Ok(Str("-1e+21")))
+FMT                 5e-324  luau=Ok("5e-324")  rust=Some(Ok(Str("5e-324")))
+PARITY agree=59714 stricter=286 bugs=0 rejected=0
+  stricter: (nil ~= inv)  [tablo eşitliği alt küme dışı]
+  stricter: (b ~= aff)  [tablo eşitliği alt küme dışı]
+  stricter: (-"5")  [eksi: string]
+  stricter: (f - ("5" * ((f .. "") and (aff.margot * aff.margot))))  [aritmetik: string ile number]
+  stricter: ((-"5") == (nil == false))  [eksi: string]
+  stricter: (-s)  [eksi: string]
+  stricter: ((10 or (t / (-0.5))) == inv)  [tablo eşitliği alt küme dışı]
+  stricter: (-s)  [eksi: string]
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.08s

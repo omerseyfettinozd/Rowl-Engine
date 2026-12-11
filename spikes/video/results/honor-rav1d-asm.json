@@ -1,0 +1,1371 @@
+{
+  "clip_files": [
+    {
+      "bytes": 1258,
+      "file": "clips.json"
+    },
+    {
+      "bytes": 19506288,
+      "file": "hareketli-1080p-av1.mp4"
+    },
+    {
+      "bytes": 16057856,
+      "file": "hareketli-1080p-h264.mp4"
+    },
+    {
+      "bytes": 19510611,
+      "file": "hareketli-1080p-svt-crf30.ivf"
+    },
+    {
+      "bytes": 9247763,
+      "file": "hareketli-1080p-svt-crf40.ivf"
+    },
+    {
+      "bytes": 9546546,
+      "file": "hareketli-720p-av1.mp4"
+    },
+    {
+      "bytes": 7845766,
+      "file": "hareketli-720p-h264.mp4"
+    },
+    {
+      "bytes": 9550981,
+      "file": "hareketli-720p-svt-crf30.ivf"
+    },
+    {
+      "bytes": 4512914,
+      "file": "hareketli-720p-svt-crf40.ivf"
+    },
+    {
+      "bytes": 633090,
+      "file": "sahne-1080p-av1.mp4"
+    },
+    {
+      "bytes": 958874,
+      "file": "sahne-1080p-h264.mp4"
+    },
+    {
+      "bytes": 637654,
+      "file": "sahne-1080p-svt-crf30.ivf"
+    },
+    {
+      "bytes": 379584,
+      "file": "sahne-1080p-svt-crf40.ivf"
+    },
+    {
+      "bytes": 460376,
+      "file": "sahne-720p-av1.mp4"
+    },
+    {
+      "bytes": 514654,
+      "file": "sahne-720p-h264.mp4"
+    },
+    {
+      "bytes": 464940,
+      "file": "sahne-720p-svt-crf30.ivf"
+    },
+    {
+      "bytes": 284912,
+      "file": "sahne-720p-svt-crf40.ivf"
+    }
+  ],
+  "comparison": [],
+  "cpus": 7,
+  "device": "DNY-NX9",
+  "generated_utc_unix": 1797021445,
+  "max_frames": 0,
+  "note_freq": "USB bağlıyken pil ölçümü güvenilmez; işlemci zamanı + scaling_cur_freq örneklemesi kullanıldı",
+  "note_rss": "rss_peak_rusage_kb is the process peak (ru_maxrss), warmup dahil",
+  "rav1d_source": "git-v1.1.0-asm",
+  "rows": [
+    {
+      "all_frames_y_blake3": "73a14d8cf83684c6a8f40abc47578c2298d43008aae14434d12d1274033579cf",
+      "avg_cores_realtime": 0.4842725,
+      "avg_fps": 65.56622039462785,
+      "clip": "hareketli-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.5390090000000001,
+      "cpu_total_s": 9.68545,
+      "cpu_user_s": 9.146441,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "796c2ca312d1bb19d0fb52cd48cabe57a5c6f1c3f6683177f19c1dbb961a8363"
+      },
+      "frame_ms": {
+        "max": 89.715729,
+        "median": 12.5109375,
+        "min": 4.412969,
+        "p99": 78.560729
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 631540,
+          "1": 632089,
+          "2": 632089,
+          "3": 632089,
+          "4": 679986,
+          "5": 679986,
+          "6": 679986
+        },
+        "overall_avg_khz": 652538,
+        "unit": "kHz"
+      },
+      "missed_30fps": 76,
+      "rss_peak_rusage_kb": 57124,
+      "threads": 1,
+      "wall_s": 9.151053643
+    },
+    {
+      "all_frames_y_blake3": "73a14d8cf83684c6a8f40abc47578c2298d43008aae14434d12d1274033579cf",
+      "avg_cores_realtime": 0.6431456000000001,
+      "avg_fps": 85.12081757378557,
+      "clip": "hareketli-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.6207319999999998,
+      "cpu_total_s": 12.862912000000001,
+      "cpu_user_s": 12.242180000000001,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "796c2ca312d1bb19d0fb52cd48cabe57a5c6f1c3f6683177f19c1dbb961a8363"
+      },
+      "frame_ms": {
+        "max": 56.40604200000001,
+        "median": 6.6176825,
+        "min": 4.4085410000000005,
+        "p99": 48.444636
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 644170,
+          "1": 645334,
+          "2": 647216,
+          "3": 647007,
+          "4": 1587030,
+          "5": 1589180,
+          "6": 1591211
+        },
+        "overall_avg_khz": 1050164,
+        "unit": "kHz"
+      },
+      "missed_30fps": 27,
+      "rss_peak_rusage_kb": 87284,
+      "threads": 2,
+      "wall_s": 7.048804477
+    },
+    {
+      "all_frames_y_blake3": "73a14d8cf83684c6a8f40abc47578c2298d43008aae14434d12d1274033579cf",
+      "avg_cores_realtime": 0.63320975,
+      "avg_fps": 102.55618443777026,
+      "clip": "hareketli-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.9328810000000001,
+      "cpu_total_s": 12.664195000000001,
+      "cpu_user_s": 11.731314000000001,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "796c2ca312d1bb19d0fb52cd48cabe57a5c6f1c3f6683177f19c1dbb961a8363"
+      },
+      "frame_ms": {
+        "max": 45.227655999999996,
+        "median": 5.716562,
+        "min": 4.419948,
+        "p99": 37.348906
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 708098,
+          "1": 711334,
+          "2": 710148,
+          "3": 716548,
+          "4": 1717932,
+          "5": 1714552,
+          "6": 1713186
+        },
+        "overall_avg_khz": 1141686,
+        "unit": "kHz"
+      },
+      "missed_30fps": 15,
+      "rss_peak_rusage_kb": 87800,
+      "threads": 4,
+      "wall_s": 5.850451665
+    },
+    {
+      "all_frames_y_blake3": "73a14d8cf83684c6a8f40abc47578c2298d43008aae14434d12d1274033579cf",
+      "avg_cores_realtime": 0.7638124000000002,
+      "avg_fps": 103.30166193275295,
+      "clip": "hareketli-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 1.5083760000000002,
+      "cpu_total_s": 15.276248000000004,
+      "cpu_user_s": 13.767872000000004,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "796c2ca312d1bb19d0fb52cd48cabe57a5c6f1c3f6683177f19c1dbb961a8363"
+      },
+      "frame_ms": {
+        "max": 66.58479100000001,
+        "median": 5.8355204999999994,
+        "min": 4.404739999999999,
+        "p99": 41.521927
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 807272,
+          "1": 813527,
+          "2": 816654,
+          "3": 817963,
+          "4": 1516254,
+          "5": 1518872,
+          "6": 1517927,
+          "7": 1213927
+        },
+        "overall_avg_khz": 1127800,
+        "unit": "kHz"
+      },
+      "missed_30fps": 21,
+      "rss_peak_rusage_kb": 105032,
+      "threads": "auto",
+      "wall_s": 5.808231821
+    },
+    {
+      "all_frames_y_blake3": "97c2dd31282a23b76f55cfd24091c324c20e35b00275d4100ebd5462e8975614",
+      "avg_cores_realtime": 0.3913893,
+      "avg_fps": 80.96678847188873,
+      "clip": "hareketli-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.4805349999999997,
+      "cpu_total_s": 7.827786,
+      "cpu_user_s": 7.347251,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "86c707f9d5906ba280d3318c01b1082f4336179078b081a0e7e958e53b4e4b3c"
+      },
+      "frame_ms": {
+        "max": 69.323385,
+        "median": 9.6868485,
+        "min": 4.412343,
+        "p99": 65.45447899999999
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 649519,
+          "1": 649519,
+          "2": 649802,
+          "3": 649802,
+          "4": 711389,
+          "5": 711644,
+          "6": 710626
+        },
+        "overall_avg_khz": 676043,
+        "unit": "kHz"
+      },
+      "missed_30fps": 37,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 1,
+      "wall_s": 7.4104458300000005
+    },
+    {
+      "all_frames_y_blake3": "97c2dd31282a23b76f55cfd24091c324c20e35b00275d4100ebd5462e8975614",
+      "avg_cores_realtime": 0.5202261999999999,
+      "avg_fps": 100.21807613716368,
+      "clip": "hareketli-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.5666659999999997,
+      "cpu_total_s": 10.404523999999997,
+      "cpu_user_s": 9.837857999999997,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "86c707f9d5906ba280d3318c01b1082f4336179078b081a0e7e958e53b4e4b3c"
+      },
+      "frame_ms": {
+        "max": 50.248124999999995,
+        "median": 6.1065629999999995,
+        "min": 4.409114,
+        "p99": 40.467656
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 819662,
+          "1": 819840,
+          "2": 818453,
+          "3": 821226,
+          "4": 1608711,
+          "5": 1605724,
+          "6": 1606364,
+          "7": 837368
+        },
+        "overall_avg_khz": 1117168,
+        "unit": "kHz"
+      },
+      "missed_30fps": 17,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 2,
+      "wall_s": 5.986943904
+    },
+    {
+      "all_frames_y_blake3": "97c2dd31282a23b76f55cfd24091c324c20e35b00275d4100ebd5462e8975614",
+      "avg_cores_realtime": 0.5155710499999999,
+      "avg_fps": 120.34085297467021,
+      "clip": "hareketli-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.863086,
+      "cpu_total_s": 10.311421,
+      "cpu_user_s": 9.448335,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "86c707f9d5906ba280d3318c01b1082f4336179078b081a0e7e958e53b4e4b3c"
+      },
+      "frame_ms": {
+        "max": 33.558437000000005,
+        "median": 5.542213500000001,
+        "min": 4.406613999999999,
+        "p99": 29.086094
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 863537,
+          "1": 870932,
+          "2": 872990,
+          "3": 872990,
+          "4": 1721950,
+          "5": 1723126,
+          "6": 1721656
+        },
+        "overall_avg_khz": 1235312,
+        "unit": "kHz"
+      },
+      "missed_30fps": 1,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 4,
+      "wall_s": 4.985838019
+    },
+    {
+      "all_frames_y_blake3": "97c2dd31282a23b76f55cfd24091c324c20e35b00275d4100ebd5462e8975614",
+      "avg_cores_realtime": 0.6179078499999999,
+      "avg_fps": 123.34706770382294,
+      "clip": "hareketli-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 1.177962,
+      "cpu_total_s": 12.358156999999999,
+      "cpu_user_s": 11.180194999999998,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "86c707f9d5906ba280d3318c01b1082f4336179078b081a0e7e958e53b4e4b3c"
+      },
+      "frame_ms": {
+        "max": 65.793542,
+        "median": 5.2348695,
+        "min": 4.396355,
+        "p99": 39.486458
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 863654,
+          "1": 861232,
+          "2": 865945,
+          "3": 866508,
+          "4": 1512951,
+          "5": 1508756,
+          "6": 1509362,
+          "7": 1310010
+        },
+        "overall_avg_khz": 1162302,
+        "unit": "kHz"
+      },
+      "missed_30fps": 13,
+      "rss_peak_rusage_kb": 105424,
+      "threads": "auto",
+      "wall_s": 4.864323175
+    },
+    {
+      "all_frames_y_blake3": "ed4c7f78c6696c9739e13a59a4dad057910b25c7510a1e5463475bde4585a690",
+      "avg_cores_realtime": 0.22078749999999975,
+      "avg_fps": 143.96696143664474,
+      "clip": "hareketli-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.2564190000000002,
+      "cpu_total_s": 4.415749999999995,
+      "cpu_user_s": 4.159330999999995,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6a83ba6a1545a6ac425fa7386eb5eadd85a1a0bd46707d99ac6dd920b91f0ea2"
+      },
+      "frame_ms": {
+        "max": 40.370937000000005,
+        "median": 5.602344,
+        "min": 1.9601570000000001,
+        "p99": 37.763125
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 618811,
+          "1": 618811,
+          "2": 618811,
+          "3": 618811,
+          "4": 669343,
+          "5": 669343,
+          "6": 669343
+        },
+        "overall_avg_khz": 640467,
+        "unit": "kHz"
+      },
+      "missed_30fps": 18,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 1,
+      "wall_s": 4.167622863
+    },
+    {
+      "all_frames_y_blake3": "ed4c7f78c6696c9739e13a59a4dad057910b25c7510a1e5463475bde4585a690",
+      "avg_cores_realtime": 0.27975649999999996,
+      "avg_fps": 187.7802767921277,
+      "clip": "hareketli-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.4273240000000005,
+      "cpu_total_s": 5.595129999999999,
+      "cpu_user_s": 5.167805999999999,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6a83ba6a1545a6ac425fa7386eb5eadd85a1a0bd46707d99ac6dd920b91f0ea2"
+      },
+      "frame_ms": {
+        "max": 27.988854,
+        "median": 2.540495,
+        "min": 2.284583,
+        "p99": 25.000729
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 715002,
+          "1": 703758,
+          "2": 708887,
+          "3": 714016,
+          "4": 1733786,
+          "5": 1732997,
+          "6": 1730761
+        },
+        "overall_avg_khz": 1148458,
+        "unit": "kHz"
+      },
+      "missed_30fps": 0,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 2,
+      "wall_s": 3.195223749
+    },
+    {
+      "all_frames_y_blake3": "ed4c7f78c6696c9739e13a59a4dad057910b25c7510a1e5463475bde4585a690",
+      "avg_cores_realtime": 0.3202534500000004,
+      "avg_fps": 197.39256761791955,
+      "clip": "hareketli-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.7091460000000005,
+      "cpu_total_s": 6.405069000000008,
+      "cpu_user_s": 5.695923000000008,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6a83ba6a1545a6ac425fa7386eb5eadd85a1a0bd46707d99ac6dd920b91f0ea2"
+      },
+      "frame_ms": {
+        "max": 34.111250000000005,
+        "median": 2.7667185,
+        "min": 2.283594,
+        "p99": 21.842291
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 700316,
+          "1": 694929,
+          "2": 689542,
+          "3": 697623,
+          "4": 1637939,
+          "5": 1637456,
+          "6": 1639528
+        },
+        "overall_avg_khz": 1099619,
+        "unit": "kHz"
+      },
+      "missed_30fps": 1,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 4,
+      "wall_s": 3.039628124
+    },
+    {
+      "all_frames_y_blake3": "ed4c7f78c6696c9739e13a59a4dad057910b25c7510a1e5463475bde4585a690",
+      "avg_cores_realtime": 0.6253871000000002,
+      "avg_fps": 123.85491192629219,
+      "clip": "hareketli-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 1.876259000000001,
+      "cpu_total_s": 12.507742000000004,
+      "cpu_user_s": 10.631483000000003,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6a83ba6a1545a6ac425fa7386eb5eadd85a1a0bd46707d99ac6dd920b91f0ea2"
+      },
+      "frame_ms": {
+        "max": 84.338437,
+        "median": 4.204844,
+        "min": 1.95401,
+        "p99": 52.948907000000005
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 887923,
+          "1": 883025,
+          "2": 877689,
+          "3": 878257,
+          "4": 1113731,
+          "5": 1116224,
+          "6": 1116311,
+          "7": 802288
+        },
+        "overall_avg_khz": 959431,
+        "unit": "kHz"
+      },
+      "missed_30fps": 27,
+      "rss_peak_rusage_kb": 105424,
+      "threads": "auto",
+      "wall_s": 4.844377915
+    },
+    {
+      "all_frames_y_blake3": "a2ab9f1a591048a1030aa6d76aab75d3b93c3522c8f34a40c52906903027c8fa",
+      "avg_cores_realtime": 0.1730864000000003,
+      "avg_fps": 183.7602838962119,
+      "clip": "hareketli-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.20654099999999964,
+      "cpu_total_s": 3.461728000000006,
+      "cpu_user_s": 3.2551870000000065,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6b1491095bb43b93920bae246c35ec875eaf86c7b6b933da1944742e1b9bf4b9"
+      },
+      "frame_ms": {
+        "max": 30.951302,
+        "median": 3.9830735,
+        "min": 1.958698,
+        "p99": 29.123124999999998
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 616960,
+          "1": 616960,
+          "2": 616960,
+          "3": 616960,
+          "4": 658560,
+          "5": 658560,
+          "6": 658560
+        },
+        "overall_avg_khz": 634788,
+        "unit": "kHz"
+      },
+      "missed_30fps": 0,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 1,
+      "wall_s": 3.265123384
+    },
+    {
+      "all_frames_y_blake3": "a2ab9f1a591048a1030aa6d76aab75d3b93c3522c8f34a40c52906903027c8fa",
+      "avg_cores_realtime": 0.23606915000000006,
+      "avg_fps": 220.58328084765557,
+      "clip": "hareketli-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.34679400000000093,
+      "cpu_total_s": 4.721383000000001,
+      "cpu_user_s": 4.374589,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6b1491095bb43b93920bae246c35ec875eaf86c7b6b933da1944742e1b9bf4b9"
+      },
+      "frame_ms": {
+        "max": 31.516042000000002,
+        "median": 2.5401040000000004,
+        "min": 2.2826560000000002,
+        "p99": 19.689947999999998
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 747096,
+          "1": 741832,
+          "2": 741832,
+          "3": 742916,
+          "4": 1722116,
+          "5": 1723122,
+          "6": 1724283
+        },
+        "overall_avg_khz": 1163314,
+        "unit": "kHz"
+      },
+      "missed_30fps": 0,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 2,
+      "wall_s": 2.720061093
+    },
+    {
+      "all_frames_y_blake3": "a2ab9f1a591048a1030aa6d76aab75d3b93c3522c8f34a40c52906903027c8fa",
+      "avg_cores_realtime": 0.24140594999999934,
+      "avg_fps": 252.26882646566386,
+      "clip": "hareketli-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.5728679999999997,
+      "cpu_total_s": 4.828118999999987,
+      "cpu_user_s": 4.255250999999987,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6b1491095bb43b93920bae246c35ec875eaf86c7b6b933da1944742e1b9bf4b9"
+      },
+      "frame_ms": {
+        "max": 18.828593,
+        "median": 2.4963284999999997,
+        "min": 2.282135,
+        "p99": 14.630260000000002
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 670678,
+          "1": 674994,
+          "2": 678429,
+          "3": 690407,
+          "4": 1744029,
+          "5": 1747111,
+          "6": 1747111
+        },
+        "overall_avg_khz": 1136109,
+        "unit": "kHz"
+      },
+      "missed_30fps": 0,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 4,
+      "wall_s": 2.378415155
+    },
+    {
+      "all_frames_y_blake3": "a2ab9f1a591048a1030aa6d76aab75d3b93c3522c8f34a40c52906903027c8fa",
+      "avg_cores_realtime": 0.2677591,
+      "avg_fps": 265.25343081130484,
+      "clip": "hareketli-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.6365339999999993,
+      "cpu_total_s": 5.355182000000001,
+      "cpu_user_s": 4.718648000000002,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "6b1491095bb43b93920bae246c35ec875eaf86c7b6b933da1944742e1b9bf4b9"
+      },
+      "frame_ms": {
+        "max": 27.983021,
+        "median": 2.4952085000000004,
+        "min": 1.950104,
+        "p99": 17.450416
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 720369,
+          "1": 720830,
+          "2": 720184,
+          "3": 738092,
+          "4": 1499169,
+          "5": 1508769,
+          "6": 1512830
+        },
+        "overall_avg_khz": 1060035,
+        "unit": "kHz"
+      },
+      "missed_30fps": 0,
+      "rss_peak_rusage_kb": 105424,
+      "threads": "auto",
+      "wall_s": 2.261987708
+    },
+    {
+      "all_frames_y_blake3": "9709808c738868496c4b53b996fc59f3a2600c0be26e1c7de3f2e22964ea40c2",
+      "avg_cores_realtime": 0.24046914999999985,
+      "avg_fps": 132.31602224319485,
+      "clip": "sahne-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.29350900000000024,
+      "cpu_total_s": 4.809382999999997,
+      "cpu_user_s": 4.515873999999997,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "44245cd4e2c3c458ba3f2b9ecb31c2b78408f29234d170418eb4dc1ef228426d"
+      },
+      "frame_ms": {
+        "max": 99.191458,
+        "median": 5.844922,
+        "min": 3.515261,
+        "p99": 41.162812
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 624897,
+          "1": 624897,
+          "2": 624897,
+          "3": 624897,
+          "4": 658923,
+          "5": 658923,
+          "6": 658923
+        },
+        "overall_avg_khz": 639480,
+        "unit": "kHz"
+      },
+      "missed_30fps": 11,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 1,
+      "wall_s": 4.534598228
+    },
+    {
+      "all_frames_y_blake3": "9709808c738868496c4b53b996fc59f3a2600c0be26e1c7de3f2e22964ea40c2",
+      "avg_cores_realtime": 0.29502130000000104,
+      "avg_fps": 150.28668955658688,
+      "clip": "sahne-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.3902910000000013,
+      "cpu_total_s": 5.900426000000021,
+      "cpu_user_s": 5.5101350000000195,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "44245cd4e2c3c458ba3f2b9ecb31c2b78408f29234d170418eb4dc1ef228426d"
+      },
+      "frame_ms": {
+        "max": 68.949947,
+        "median": 5.1622655,
+        "min": 4.394792,
+        "p99": 31.341665999999996
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 640208,
+          "1": 644266,
+          "2": 644266,
+          "3": 642237,
+          "4": 1162562,
+          "5": 1162926
+        },
+        "overall_avg_khz": 816078,
+        "unit": "kHz"
+      },
+      "missed_30fps": 3,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 2,
+      "wall_s": 3.992369529
+    },
+    {
+      "all_frames_y_blake3": "9709808c738868496c4b53b996fc59f3a2600c0be26e1c7de3f2e22964ea40c2",
+      "avg_cores_realtime": 0.7612787499999996,
+      "avg_fps": 75.67036507900752,
+      "clip": "sahne-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 2.4094689999999996,
+      "cpu_total_s": 15.22557499999999,
+      "cpu_user_s": 12.81610599999999,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "44245cd4e2c3c458ba3f2b9ecb31c2b78408f29234d170418eb4dc1ef228426d"
+      },
+      "frame_ms": {
+        "max": 109.319843,
+        "median": 10.5955205,
+        "min": 4.408072,
+        "p99": 48.089427
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 699566,
+          "1": 700210,
+          "2": 701524,
+          "3": 701121,
+          "4": 1110033,
+          "5": 1108880,
+          "6": 1106762
+        },
+        "overall_avg_khz": 875442,
+        "unit": "kHz"
+      },
+      "missed_30fps": 16,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 4,
+      "wall_s": 7.9291278609999996
+    },
+    {
+      "all_frames_y_blake3": "9709808c738868496c4b53b996fc59f3a2600c0be26e1c7de3f2e22964ea40c2",
+      "avg_cores_realtime": 0.7373384000000012,
+      "avg_fps": 91.61205731986622,
+      "clip": "sahne-1080p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 2.8892930000000003,
+      "cpu_total_s": 14.746768000000023,
+      "cpu_user_s": 11.857475000000022,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "44245cd4e2c3c458ba3f2b9ecb31c2b78408f29234d170418eb4dc1ef228426d"
+      },
+      "frame_ms": {
+        "max": 89.41198,
+        "median": 7.126901,
+        "min": 4.400989999999999,
+        "p99": 48.464896
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 801526,
+          "1": 803995,
+          "2": 804190,
+          "3": 805685,
+          "4": 1105640,
+          "5": 1103788,
+          "6": 1103269,
+          "7": 900353
+        },
+        "overall_avg_khz": 928556,
+        "unit": "kHz"
+      },
+      "missed_30fps": 23,
+      "rss_peak_rusage_kb": 105424,
+      "threads": "auto",
+      "wall_s": 6.5493562480000005
+    },
+    {
+      "all_frames_y_blake3": "d2def5c0a5ca1762fb047c67112f80128d7f4cd2e11f655865759be7a4f13514",
+      "avg_cores_realtime": 0.24885480000000051,
+      "avg_fps": 127.79368567539709,
+      "clip": "sahne-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.29809900000000056,
+      "cpu_total_s": 4.97709600000001,
+      "cpu_user_s": 4.67899700000001,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "46516f527ff68106d55b75b128f6b2214a24f790a75666cd0b9f8e19e260add2"
+      },
+      "frame_ms": {
+        "max": 78.551302,
+        "median": 5.8955465,
+        "min": 2.033854,
+        "p99": 33.233646
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 621555,
+          "1": 621555,
+          "2": 621555,
+          "3": 621555,
+          "4": 656266,
+          "5": 656266,
+          "6": 656266
+        },
+        "overall_avg_khz": 636431,
+        "unit": "kHz"
+      },
+      "missed_30fps": 6,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 1,
+      "wall_s": 4.695067654
+    },
+    {
+      "all_frames_y_blake3": "d2def5c0a5ca1762fb047c67112f80128d7f4cd2e11f655865759be7a4f13514",
+      "avg_cores_realtime": 0.3742090000000003,
+      "avg_fps": 121.61708670124068,
+      "clip": "sahne-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.556048999999998,
+      "cpu_total_s": 7.484180000000006,
+      "cpu_user_s": 6.928131000000008,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "46516f527ff68106d55b75b128f6b2214a24f790a75666cd0b9f8e19e260add2"
+      },
+      "frame_ms": {
+        "max": 65.812604,
+        "median": 5.619505500000001,
+        "min": 4.396407,
+        "p99": 39.248177000000005
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 656442,
+          "1": 658114,
+          "2": 656442,
+          "3": 656871,
+          "4": 1311171,
+          "5": 1306328,
+          "6": 1306328
+        },
+        "overall_avg_khz": 935957,
+        "unit": "kHz"
+      },
+      "missed_30fps": 11,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 2,
+      "wall_s": 4.93351729
+    },
+    {
+      "all_frames_y_blake3": "d2def5c0a5ca1762fb047c67112f80128d7f4cd2e11f655865759be7a4f13514",
+      "avg_cores_realtime": 0.5491663499999996,
+      "avg_fps": 99.86291391724814,
+      "clip": "sahne-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 1.5203719999999983,
+      "cpu_total_s": 10.983326999999992,
+      "cpu_user_s": 9.462954999999994,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "46516f527ff68106d55b75b128f6b2214a24f790a75666cd0b9f8e19e260add2"
+      },
+      "frame_ms": {
+        "max": 71.585782,
+        "median": 6.5934895000000004,
+        "min": 4.405468,
+        "p99": 39.58849
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 780776,
+          "1": 781517,
+          "2": 783529,
+          "3": 788329,
+          "4": 1273411,
+          "5": 1267729,
+          "6": 1266988
+        },
+        "overall_avg_khz": 991754,
+        "unit": "kHz"
+      },
+      "missed_30fps": 19,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 4,
+      "wall_s": 6.008236456
+    },
+    {
+      "all_frames_y_blake3": "d2def5c0a5ca1762fb047c67112f80128d7f4cd2e11f655865759be7a4f13514",
+      "avg_cores_realtime": 0.7861238999999992,
+      "avg_fps": 85.82479154573885,
+      "clip": "sahne-1080p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 2.997902,
+      "cpu_total_s": 15.722477999999985,
+      "cpu_user_s": 12.724575999999985,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 1080,
+        "width": 1920,
+        "y_blake3": "46516f527ff68106d55b75b128f6b2214a24f790a75666cd0b9f8e19e260add2"
+      },
+      "frame_ms": {
+        "max": 79.719427,
+        "median": 8.4400265,
+        "min": 4.397448,
+        "p99": 46.659948
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 776516,
+          "1": 775539,
+          "2": 774776,
+          "3": 777432,
+          "4": 1094430,
+          "5": 1093362,
+          "6": 1089790,
+          "7": 823860
+        },
+        "overall_avg_khz": 900713,
+        "unit": "kHz"
+      },
+      "missed_30fps": 28,
+      "rss_peak_rusage_kb": 105424,
+      "threads": "auto",
+      "wall_s": 6.990986977
+    },
+    {
+      "all_frames_y_blake3": "c99d9025c877de629f49cd30f0736f0760d69adaeafe22ee9e705d379bba5a6e",
+      "avg_cores_realtime": 0.10864324999999972,
+      "avg_fps": 292.6132306398747,
+      "clip": "sahne-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.11503499999999889,
+      "cpu_total_s": 2.1728649999999945,
+      "cpu_user_s": 2.0578299999999956,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "17ef4954cbc3bb050fc4a35f86fc2fd62e00e4131908f4cce6c97d2dfd2f053c"
+      },
+      "frame_ms": {
+        "max": 41.931250000000006,
+        "median": 2.667058,
+        "min": 1.113021,
+        "p99": 18.336406
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 628723,
+          "1": 624761,
+          "2": 624761,
+          "3": 624761,
+          "4": 718628,
+          "5": 718628,
+          "6": 718628
+        },
+        "overall_avg_khz": 665556,
+        "unit": "kHz"
+      },
+      "missed_30fps": 1,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 1,
+      "wall_s": 2.05048828
+    },
+    {
+      "all_frames_y_blake3": "c99d9025c877de629f49cd30f0736f0760d69adaeafe22ee9e705d379bba5a6e",
+      "avg_cores_realtime": 0.1481675499999991,
+      "avg_fps": 294.03729142356303,
+      "clip": "sahne-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.21847700000000003,
+      "cpu_total_s": 2.9633509999999816,
+      "cpu_user_s": 2.7448739999999816,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "17ef4954cbc3bb050fc4a35f86fc2fd62e00e4131908f4cce6c97d2dfd2f053c"
+      },
+      "frame_ms": {
+        "max": 36.490156000000006,
+        "median": 2.5387760000000004,
+        "min": 1.9484890000000001,
+        "p99": 12.889219
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 1001835,
+          "1": 1005776,
+          "2": 1005776,
+          "3": 1003351,
+          "4": 1548328,
+          "5": 1548328,
+          "6": 1546206
+        },
+        "overall_avg_khz": 1237086,
+        "unit": "kHz"
+      },
+      "missed_30fps": 1,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 2,
+      "wall_s": 2.040557499
+    },
+    {
+      "all_frames_y_blake3": "c99d9025c877de629f49cd30f0736f0760d69adaeafe22ee9e705d379bba5a6e",
+      "avg_cores_realtime": 0.4527986999999998,
+      "avg_fps": 133.06912647525542,
+      "clip": "sahne-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 1.777716999999999,
+      "cpu_total_s": 9.055973999999996,
+      "cpu_user_s": 7.278256999999996,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "17ef4954cbc3bb050fc4a35f86fc2fd62e00e4131908f4cce6c97d2dfd2f053c"
+      },
+      "frame_ms": {
+        "max": 64.666042,
+        "median": 5.942838500000001,
+        "min": 2.283385,
+        "p99": 28.951302000000002
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 735764,
+          "1": 736188,
+          "2": 734352,
+          "3": 733552,
+          "4": 934541,
+          "5": 933129,
+          "6": 933552
+        },
+        "overall_avg_khz": 820154,
+        "unit": "kHz"
+      },
+      "missed_30fps": 6,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 4,
+      "wall_s": 4.508934686
+    },
+    {
+      "all_frames_y_blake3": "c99d9025c877de629f49cd30f0736f0760d69adaeafe22ee9e705d379bba5a6e",
+      "avg_cores_realtime": 0.3831191499999999,
+      "avg_fps": 173.35640826165363,
+      "clip": "sahne-720p-svt-crf30.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 1.7631919999999965,
+      "cpu_total_s": 7.662382999999998,
+      "cpu_user_s": 5.899191000000002,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "17ef4954cbc3bb050fc4a35f86fc2fd62e00e4131908f4cce6c97d2dfd2f053c"
+      },
+      "frame_ms": {
+        "max": 69.946302,
+        "median": 3.1030724999999997,
+        "min": 1.949688,
+        "p99": 33.302969000000004
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 812123,
+          "1": 812615,
+          "2": 812615,
+          "3": 811753,
+          "4": 922092,
+          "5": 918646,
+          "6": 923938,
+          "7": 910707
+        },
+        "overall_avg_khz": 865561,
+        "unit": "kHz"
+      },
+      "missed_30fps": 6,
+      "rss_peak_rusage_kb": 105424,
+      "threads": "auto",
+      "wall_s": 3.461077707
+    },
+    {
+      "all_frames_y_blake3": "8bd0697251edf5000f516a394cfe07a4de8992fac6b5b7b3803d2f7310adf51e",
+      "avg_cores_realtime": 0.11101595000000071,
+      "avg_fps": 286.87369805958053,
+      "clip": "sahne-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.15566300000000055,
+      "cpu_total_s": 2.220319000000014,
+      "cpu_user_s": 2.0646560000000136,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "99fcdc0e0b780e78087459c90b7412a78488807fdf3771601d00348435a8d5fd"
+      },
+      "frame_ms": {
+        "max": 34.174009999999996,
+        "median": 2.682995,
+        "min": 1.957188,
+        "p99": 15.155365
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 616389,
+          "1": 616389,
+          "2": 616389,
+          "3": 616389,
+          "4": 659166,
+          "5": 659166,
+          "6": 659166
+        },
+        "overall_avg_khz": 634722,
+        "unit": "kHz"
+      },
+      "missed_30fps": 1,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 1,
+      "wall_s": 2.09151276
+    },
+    {
+      "all_frames_y_blake3": "8bd0697251edf5000f516a394cfe07a4de8992fac6b5b7b3803d2f7310adf51e",
+      "avg_cores_realtime": 0.1409580000000002,
+      "avg_fps": 306.9411791828649,
+      "clip": "sahne-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.20897599999999983,
+      "cpu_total_s": 2.8191600000000037,
+      "cpu_user_s": 2.610184000000004,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "99fcdc0e0b780e78087459c90b7412a78488807fdf3771601d00348435a8d5fd"
+      },
+      "frame_ms": {
+        "max": 22.778489,
+        "median": 2.4357024999999997,
+        "min": 2.282135,
+        "p99": 9.915729
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 647390,
+          "1": 659801,
+          "2": 655664,
+          "3": 658209,
+          "4": 1779871,
+          "5": 1779871
+        },
+        "overall_avg_khz": 1030134,
+        "unit": "kHz"
+      },
+      "missed_30fps": 0,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 2,
+      "wall_s": 1.954771926
+    },
+    {
+      "all_frames_y_blake3": "8bd0697251edf5000f516a394cfe07a4de8992fac6b5b7b3803d2f7310adf51e",
+      "avg_cores_realtime": 0.45158409999999927,
+      "avg_fps": 136.03685808389238,
+      "clip": "sahne-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 1.737998000000001,
+      "cpu_total_s": 9.031681999999986,
+      "cpu_user_s": 7.293683999999985,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "99fcdc0e0b780e78087459c90b7412a78488807fdf3771601d00348435a8d5fd"
+      },
+      "frame_ms": {
+        "max": 50.074270999999996,
+        "median": 5.867109,
+        "min": 2.2810420000000002,
+        "p99": 30.556771
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 677851,
+          "1": 679738,
+          "2": 679738,
+          "3": 680898,
+          "4": 959322,
+          "5": 959129,
+          "6": 959129
+        },
+        "overall_avg_khz": 799401,
+        "unit": "kHz"
+      },
+      "missed_30fps": 4,
+      "rss_peak_rusage_kb": 105424,
+      "threads": 4,
+      "wall_s": 4.410569374
+    },
+    {
+      "all_frames_y_blake3": "8bd0697251edf5000f516a394cfe07a4de8992fac6b5b7b3803d2f7310adf51e",
+      "avg_cores_realtime": 0.2336559000000003,
+      "avg_fps": 274.8874233147815,
+      "clip": "sahne-720p-svt-crf40.ivf",
+      "clip_duration_s": 20.0,
+      "cpu_sys_s": 0.947807000000001,
+      "cpu_total_s": 4.673118000000006,
+      "cpu_user_s": 3.725311000000005,
+      "decoder": "rav1d-asm",
+      "first_frame": {
+        "height": 720,
+        "width": 1280,
+        "y_blake3": "99fcdc0e0b780e78087459c90b7412a78488807fdf3771601d00348435a8d5fd"
+      },
+      "frame_ms": {
+        "max": 44.100677,
+        "median": 2.0366400000000002,
+        "min": 1.949114,
+        "p99": 27.675886000000002
+      },
+      "frames": 600,
+      "freq": {
+        "avg_khz_by_cpu": {
+          "0": 703515,
+          "1": 709430,
+          "2": 712533,
+          "3": 715345,
+          "4": 975030,
+          "5": 962036,
+          "6": 964072,
+          "7": 1361260
+        },
+        "overall_avg_khz": 887903,
+        "unit": "kHz"
+      },
+      "missed_30fps": 3,
+      "rss_peak_rusage_kb": 105424,
+      "threads": "auto",
+      "wall_s": 2.182711718
+    }
+  ],
+  "target_arch": "aarch64",
+  "target_os": "android",
+  "warmup_frames": 30
+}

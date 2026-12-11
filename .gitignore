@@ -16,6 +16,7 @@ Makefile
 
 # C# .NET & Avalonia Build Artifacts
 **/bin/
+!**/src/bin/
 **/obj/
 .nuget/
 .dotnet/

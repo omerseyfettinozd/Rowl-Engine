@@ -1,0 +1,98 @@
+{
+  "capped_scenes": 0,
+  "coverage": {
+    "edges": {
+      "taken": 3,
+      "total": 6
+    },
+    "options": {
+      "taken": 6,
+      "total": 9
+    },
+    "scenes": {
+      "reached": 8,
+      "total": 10
+    }
+  },
+  "data_only": false,
+  "elapsed_ms": 0.06,
+  "endings": [
+    {
+      "path": [
+        "Yol Ayrımı → seç \"Çayıra git\"",
+        "Çayır → devam",
+        "Köy → seç \"Hanı satın al\""
+      ],
+      "scene": "Han",
+      "states": 2
+    },
+    {
+      "path": [
+        "Yol Ayrımı → seç \"Çayıra git\"",
+        "Çayır → devam",
+        "Köy → seç \"Yola devam\""
+      ],
+      "scene": "Son B",
+      "states": 2
+    }
+  ],
+  "exhaustive": true,
+  "format": "rowl.storybot-report/0",
+  "issues": [
+    {
+      "detail": "",
+      "kind": "choice_all_false",
+      "path": [
+        "Yol Ayrımı → seç \"Çayıra git\"",
+        "Çayır → devam",
+        "Köy → seç \"Feneri yak\""
+      ],
+      "scene": "Mağara"
+    }
+  ],
+  "load_ms": 0.59,
+  "load_problems": [
+    {
+      "scene": "orphan",
+      "what": "kırık bağlantı → nowhere"
+    }
+  ],
+  "never_available_options": [
+    {
+      "locked_shown": false,
+      "option": "Hazineyi al",
+      "scene": "Mağara",
+      "when": "gold > 100"
+    },
+    {
+      "locked_shown": false,
+      "option": "Kapıyı aç",
+      "scene": "Mağara",
+      "when": "route == \"x\""
+    },
+    {
+      "locked_shown": true,
+      "option": "Margot ile konuş",
+      "scene": "Köy",
+      "when": "met_margot and affinity.margot ~= nil"
+    }
+  ],
+  "scripted_conditions": [
+    {
+      "scene": "secret",
+      "what": "`string.lower(route) == \"x\"`: Luau kütüphanesi ya da işlev: string"
+    }
+  ],
+  "states": 17,
+  "truncated": false,
+  "unreachable_scenes": [
+    {
+      "id": "margot_talk",
+      "title": "Margot"
+    },
+    {
+      "id": "orphan",
+      "title": "Unutulmuş Sahne"
+    }
+  ]
+}

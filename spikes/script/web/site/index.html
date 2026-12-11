@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>K7 web</title>
+<script type="importmap">{ "imports": { "wasi_snapshot_preview1": "./wasi.js" } }</script>
+<body style="font: 13px monospace">
+<canvas id="c" width="320" height="120"></canvas>
+<pre id="out">yükleniyor…</pre>
+<script type="module">
+import init, { script_report, draw } from "./pkg/script_web.js";
+const out = document.getElementById("out");
+try {
+  await init();
+  let text = script_report();
+  text += await draw(document.getElementById("c")) + "\n";
+  // wgpu'dan sonra Luau hâlâ çalışıyor mu (ikinci çağrı)?
+  text += "--- ikinci çağrı ---\n" + script_report();
+  out.textContent = text + "BITTI";
+} catch (e) {
+  out.textContent = "HATA: " + e + "\n" + (e.stack || "");
+}
+</script>

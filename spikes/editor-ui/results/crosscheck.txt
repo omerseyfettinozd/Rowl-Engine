@@ -1,0 +1,12 @@
+cargo check -p egui-app --target x86_64-pc-windows-gnu: rc=0 
+cargo check -p native --target x86_64-pc-windows-gnu: rc=0 
+cargo check -p egui-app --target x86_64-pc-windows-msvc: rc=0 
+cargo check -p native --target x86_64-pc-windows-msvc: rc=0 
+cargo check -p egui-app --target aarch64-apple-darwin: rc=0 
+cargo check -p native --target aarch64-apple-darwin: rc=0 
+cargo check -p egui-app --target aarch64-apple-ios: rc=0 
+cargo check -p native --target aarch64-apple-ios: rc=0 
+cargo check -p egui-app --target wasm32-unknown-unknown: rc=101 error[E0422]: cannot find struct, variant or union type `NativeOptions` in crate `eframe` error[E0425]: cannot find function `run_native` in crate `eframe` 
+cargo check -p native --target wasm32-unknown-unknown: rc=0 
+dotnet publish -r win-x64 (self-contained, native/ hariç): rc=0 boyut=124M
+dotnet publish -r osx-arm64 (self-contained, native/ hariç): rc=0 boyut=133M

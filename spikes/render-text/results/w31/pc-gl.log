@@ -1,0 +1,8 @@
+MESA-EGL: warning: pci id for fd 11: 10de:2d18, driver (null)
+pci id for fd 12: 10de:2d18, driver (null)
+pci id for fd 13: 10de:2d18, driver (null)
+MESA-EGL: warning: egl: failed to create dri2 screen
+pci id for fd 12: 10de:2d18, driver (null)
+pci id for fd 13: 10de:2d18, driver (null)
+MESA-EGL: warning: egl: failed to create dri2 screen
+present modes: [Fifo]

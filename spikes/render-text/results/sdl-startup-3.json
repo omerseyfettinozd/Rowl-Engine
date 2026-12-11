@@ -1,0 +1,23 @@
+{
+  "backend": "sdl3-gpu",
+  "adapter": "NVIDIA GeForce RTX 5070 Laptop GPU (SDL_GPU vulkan)",
+  "surface": [1920, 1080],
+  "frames": 3807,
+  "frame_interval_mean_ms": 0.2560,
+  "frame_interval_p99_ms": 1.2106,
+  "fps_mean": 3907.0,
+  "frame_work_mean_ms": 0.2505,
+  "frame_work_p99_ms": 1.2035,
+  "startup_in_process_ms": 393.30,
+  "startup_from_exec_ms": 394.99,
+  "font_load_us": 2595.9,
+  "layout_cold_us": 612.3,
+  "layout_warm_median_us": 105.4,
+  "layout_warm_p99_us": 135.0,
+  "glyph_raster_us": 4235.8,
+  "lines": 3,
+  "glyphs": 169,
+  "text_cases": {"tr": {"median_us": 16.4, "p99_us": 22.0, "glyphs": 35, "rtl_glyphs": 0, "notdef": 0, "fonts": ["Liberation Sans"]}, "ar_rtl": {"median_us": 35.3, "p99_us": 40.3, "glyphs": 36, "rtl_glyphs": 36, "notdef": 0, "fonts": ["Noto Sans Arabic", "Liberation Sans"]}, "emoji": {"median_us": 22.5, "p99_us": 28.9, "glyphs": 6, "rtl_glyphs": 0, "notdef": 0, "fonts": ["Noto Color Emoji"]}, "mixed": {"median_us": 106.7, "p99_us": 117.9, "glyphs": 198, "rtl_glyphs": 36, "notdef": 0, "fonts": ["Liberation Sans", "Noto Sans Arabic", "Noto Color Emoji"]}},
+  "scene_init_ms": 91.26,
+  "gpu_window_init_ms": 299.43
+}

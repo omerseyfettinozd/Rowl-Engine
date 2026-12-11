@@ -1,0 +1,26 @@
+    Finished `release` profile [optimized] target(s) in 0.20s
+== cihaz: AU3NVB5827001753 DNY-NX9
+target/aarch64-linux-android/release/assets-bench: 1 file pushed, 0 skipped. 64.7 MB/s (6836312 bytes in 0.101s)
+results/set/./: 56 files pushed, 0 skipped. 40.9 MB/s (97279686 bytes in 2.266s)
+/home/chaple/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so: 1 file pushed, 0 skipped. 116.3 MB/s (9236352 bytes in 0.076s)
+== koşu: vulkan
+çıkış:0
+== koşu: gl
+çıkış:0
+toplam 500
+drwxr-xr-x 1 chaple chaple   388 Ara 11 21:59 .
+drwxr-xr-x 1 chaple chaple   138 Ara 11 21:15 ..
+drwxr-xr-x 1 chaple chaple   130 Ara 11 21:30 android-raw-gl
+drwxr-xr-x 1 chaple chaple    76 Ara 11 21:30 android-raw-vulkan
+-rw-r--r-- 1 chaple chaple   545 Ara 11 21:59 android-run.log
+-rw-r--r-- 1 chaple chaple 61999 Ara 11 21:21 bench-gl.log
+-rw-r--r-- 1 chaple chaple 62240 Ara 11 21:19 bench-vk.log
+-rw-r--r-- 1 chaple chaple 57990 Ara 11 21:59 DNY-NX9-gl.json
+-rw-r--r-- 1 chaple chaple 58279 Ara 11 21:59 DNY-NX9-vulkan.json
+-rw-r--r-- 1 chaple chaple 58196 Ara 11 21:21 pc-gl.json
+-rw-r--r-- 1 chaple chaple 58474 Ara 11 21:19 pc-vulkan.json
+drwxr-xr-x 1 chaple chaple  3400 Ara 11 21:18 set
+-rw-r--r-- 1 chaple chaple  3743 Ara 11 21:59 stderr-gl.log
+-rw-r--r-- 1 chaple chaple  3751 Ara 11 21:59 stderr-vulkan.log
+-rw-r--r-- 1 chaple chaple 57991 Ara 11 21:59 stdout-gl.json
+-rw-r--r-- 1 chaple chaple 58280 Ara 11 21:59 stdout-vulkan.json

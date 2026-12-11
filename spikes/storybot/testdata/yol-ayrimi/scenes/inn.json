@@ -1,0 +1,42 @@
+{
+ "format": "rowl.scene/1",
+ "id": "inn",
+ "title": "Han",
+ "objects": [
+  {
+   "id": "inn-dlg",
+   "name": "Dialogue",
+   "active": true,
+   "components": [
+    {
+     "type": "rowl.dialogue",
+     "enabled": true,
+     "data": {
+      "speaker": "Evelyn",
+      "lines": [
+       {
+        "text": "Han"
+       }
+      ]
+     }
+    },
+    {
+     "type": "rowl.set_variables",
+     "enabled": true,
+     "data": {
+      "ops": [
+       {
+        "var": "ending_a_seen",
+        "op": "set",
+        "value": true
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "flow": {
+  "next": []
+ }
+}

@@ -1,0 +1,775 @@
+{
+  "clusters": [
+    "😀",
+    "👍🏽",
+    "❤️",
+    "🎉",
+    "🔥"
+  ],
+  "device": "pc-honorfont",
+  "font": {
+    "cpal_palette0_entries": 4605,
+    "cpal_palette_count": 1,
+    "file_bytes": 2813064,
+    "file_name": "honor-NotoColorEmoji.ttf",
+    "path": "/tmp/claude-1000/s/171341928315/scratchpad/b/honor-NotoColorEmoji.ttf",
+    "tables": {
+      "CBDT": false,
+      "CBLC": false,
+      "COLR": true,
+      "CPAL": true,
+      "SVG ": false,
+      "sbix": false
+    },
+    "units_per_em": 1024
+  },
+  "generated_unix_s": 1797020784,
+  "platform_arch": "x86_64",
+  "platform_os": "linux",
+  "probe": "colrv1",
+  "rasterizer": "zeno 0.3.3 Mask Alpha (NonZero), per-pixel gradient evaluation in this binary",
+  "sizes": [
+    {
+      "cbdt": {
+        "glyphs": [
+          {
+            "alpha_pixels": 1964,
+            "cluster": "😀",
+            "codepoints": [
+              "U+1F600"
+            ],
+            "colored_pixels": 1957,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 883,
+            "image_height": 75,
+            "image_width": 79
+          },
+          {
+            "alpha_pixels": 1355,
+            "cluster": "👍🏽",
+            "codepoints": [
+              "U+1F44D",
+              "U+1F3FD"
+            ],
+            "colored_pixels": 1355,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 1978,
+            "image_height": 75,
+            "image_width": 79
+          },
+          {
+            "alpha_pixels": 1732,
+            "cluster": "❤️",
+            "codepoints": [
+              "U+2764",
+              "U+FE0F"
+            ],
+            "colored_pixels": 1732,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 168,
+            "image_height": 75,
+            "image_width": 79
+          },
+          {
+            "alpha_pixels": 1661,
+            "cluster": "🎉",
+            "codepoints": [
+              "U+1F389"
+            ],
+            "colored_pixels": 1661,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 381,
+            "image_height": 75,
+            "image_width": 79
+          },
+          {
+            "alpha_pixels": 1408,
+            "cluster": "🔥",
+            "codepoints": [
+              "U+1F525"
+            ],
+            "colored_pixels": 1408,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 784,
+            "image_height": 75,
+            "image_width": 79
+          }
+        ],
+        "note_tr": null,
+        "path": "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+        "present": true
+      },
+      "compare_png": "results/colrv1-pc-honorfont-64-compare.png",
+      "glyphs": [
+        {
+          "alpha_pixels": 2383,
+          "bounding_box_font_units": [
+            64.0,
+            -192.0,
+            1184.0,
+            896.0
+          ],
+          "cluster": "😀",
+          "codepoints": [
+            "U+1F600"
+          ],
+          "colored_pixels": 2328,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 1754,
+          "opaque_pixels": 2187,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 10,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 1,
+            "fills_solid": 9,
+            "fills_sweep_gradient": 0,
+            "fills_total": 10,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 2,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "cmap",
+          "timing_us": {
+            "max_us": 261.953,
+            "median_us": 244.601,
+            "min_us": 242.687,
+            "n": 30,
+            "p50_us": 244.601,
+            "p99_us": 261.953,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 1548,
+          "bounding_box_font_units": [
+            160.0,
+            -224.0,
+            1152.0,
+            928.0
+          ],
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 1548,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 571,
+          "opaque_pixels": 1367,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 6,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 0,
+            "fills_solid": 6,
+            "fills_sweep_gradient": 0,
+            "fills_total": 6,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 0,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "gsub_shaping_whole_cluster",
+          "timing_us": {
+            "max_us": 143.21,
+            "median_us": 135.905,
+            "min_us": 134.864,
+            "n": 30,
+            "p50_us": 135.905,
+            "p99_us": 143.21,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 1633,
+          "bounding_box_font_units": [
+            0.0,
+            -192.0,
+            1280.0,
+            896.0
+          ],
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 1633,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 3547,
+          "opaque_pixels": 1448,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 5,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 0,
+            "fills_solid": 5,
+            "fills_sweep_gradient": 0,
+            "fills_total": 5,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 1,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "gsub_shaping_whole_cluster",
+          "timing_us": {
+            "max_us": 108.785,
+            "median_us": 96.76299999999999,
+            "min_us": 96.161,
+            "n": 30,
+            "p50_us": 96.76299999999999,
+            "p99_us": 108.785,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 1579,
+          "bounding_box_font_units": [
+            64.0,
+            -256.0,
+            1216.0,
+            928.0
+          ],
+          "cluster": "🎉",
+          "codepoints": [
+            "U+1F389"
+          ],
+          "colored_pixels": 1579,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 213,
+          "opaque_pixels": 1029,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 20,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 1,
+            "fills_radial_gradient": 0,
+            "fills_solid": 19,
+            "fills_sweep_gradient": 0,
+            "fills_total": 20,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 4,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "cmap",
+          "timing_us": {
+            "max_us": 294.424,
+            "median_us": 281.63,
+            "min_us": 279.206,
+            "n": 30,
+            "p50_us": 281.63,
+            "p99_us": 294.424,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 1580,
+          "bounding_box_font_units": [
+            160.0,
+            -224.0,
+            1088.0,
+            928.0
+          ],
+          "cluster": "🔥",
+          "codepoints": [
+            "U+1F525"
+          ],
+          "colored_pixels": 1580,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 1613,
+          "opaque_pixels": 1368,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 2,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 2,
+            "fills_solid": 0,
+            "fills_sweep_gradient": 0,
+            "fills_total": 2,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 2,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "cmap",
+          "timing_us": {
+            "max_us": 138.501,
+            "median_us": 126.969,
+            "min_us": 126.19700000000002,
+            "n": 30,
+            "p50_us": 126.969,
+            "p99_us": 138.501,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        }
+      ],
+      "png": "results/colrv1-pc-honorfont-64.png",
+      "size_px": 64,
+      "summary": {
+        "colrv1_colored_glyphs": 5,
+        "glyphs": 5
+      }
+    },
+    {
+      "cbdt": {
+        "glyphs": [
+          {
+            "alpha_pixels": 8580,
+            "cluster": "😀",
+            "codepoints": [
+              "U+1F600"
+            ],
+            "colored_pixels": 8417,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 883,
+            "image_height": 150,
+            "image_width": 159
+          },
+          {
+            "alpha_pixels": 5869,
+            "cluster": "👍🏽",
+            "codepoints": [
+              "U+1F44D",
+              "U+1F3FD"
+            ],
+            "colored_pixels": 5869,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 1978,
+            "image_height": 150,
+            "image_width": 159
+          },
+          {
+            "alpha_pixels": 7582,
+            "cluster": "❤️",
+            "codepoints": [
+              "U+2764",
+              "U+FE0F"
+            ],
+            "colored_pixels": 7582,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 168,
+            "image_height": 150,
+            "image_width": 159
+          },
+          {
+            "alpha_pixels": 6552,
+            "cluster": "🎉",
+            "codepoints": [
+              "U+1F389"
+            ],
+            "colored_pixels": 6552,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 381,
+            "image_height": 150,
+            "image_width": 159
+          },
+          {
+            "alpha_pixels": 6071,
+            "cluster": "🔥",
+            "codepoints": [
+              "U+1F525"
+            ],
+            "colored_pixels": 6071,
+            "content": "Color",
+            "found": true,
+            "glyph_id": 784,
+            "image_height": 150,
+            "image_width": 159
+          }
+        ],
+        "note_tr": null,
+        "path": "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+        "present": true
+      },
+      "compare_png": "results/colrv1-pc-honorfont-128-compare.png",
+      "glyphs": [
+        {
+          "alpha_pixels": 9353,
+          "bounding_box_font_units": [
+            64.0,
+            -192.0,
+            1184.0,
+            896.0
+          ],
+          "cluster": "😀",
+          "codepoints": [
+            "U+1F600"
+          ],
+          "colored_pixels": 9071,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 1754,
+          "opaque_pixels": 8960,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 10,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 1,
+            "fills_solid": 9,
+            "fills_sweep_gradient": 0,
+            "fills_total": 10,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 2,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "cmap",
+          "timing_us": {
+            "max_us": 1010.152,
+            "median_us": 883.062,
+            "min_us": 873.363,
+            "n": 30,
+            "p50_us": 883.062,
+            "p99_us": 1010.152,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 6000,
+          "bounding_box_font_units": [
+            160.0,
+            -224.0,
+            1152.0,
+            928.0
+          ],
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 6000,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 571,
+          "opaque_pixels": 5649,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 6,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 0,
+            "fills_solid": 6,
+            "fills_sweep_gradient": 0,
+            "fills_total": 6,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 0,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "gsub_shaping_whole_cluster",
+          "timing_us": {
+            "max_us": 458.342,
+            "median_us": 427.094,
+            "min_us": 421.423,
+            "n": 30,
+            "p50_us": 427.094,
+            "p99_us": 458.342,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 6312,
+          "bounding_box_font_units": [
+            0.0,
+            -192.0,
+            1280.0,
+            896.0
+          ],
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 6312,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 3547,
+          "opaque_pixels": 5962,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 5,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 0,
+            "fills_solid": 5,
+            "fills_sweep_gradient": 0,
+            "fills_total": 5,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 1,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "gsub_shaping_whole_cluster",
+          "timing_us": {
+            "max_us": 337.716,
+            "median_us": 330.402,
+            "min_us": 327.96700000000004,
+            "n": 30,
+            "p50_us": 330.402,
+            "p99_us": 337.716,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 5725,
+          "bounding_box_font_units": [
+            64.0,
+            -256.0,
+            1216.0,
+            928.0
+          ],
+          "cluster": "🎉",
+          "codepoints": [
+            "U+1F389"
+          ],
+          "colored_pixels": 5725,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 213,
+          "opaque_pixels": 4607,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 20,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 1,
+            "fills_radial_gradient": 0,
+            "fills_solid": 19,
+            "fills_sweep_gradient": 0,
+            "fills_total": 20,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 4,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "cmap",
+          "timing_us": {
+            "max_us": 1000.6229999999999,
+            "median_us": 978.3210000000001,
+            "min_us": 971.7289999999999,
+            "n": 30,
+            "p50_us": 978.3210000000001,
+            "p99_us": 1000.6229999999999,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        },
+        {
+          "alpha_pixels": 6143,
+          "bounding_box_font_units": [
+            160.0,
+            -224.0,
+            1088.0,
+            928.0
+          ],
+          "cluster": "🔥",
+          "codepoints": [
+            "U+1F525"
+          ],
+          "colored_pixels": 6143,
+          "colrv1_present": true,
+          "error": null,
+          "glyph_id": 1613,
+          "opaque_pixels": 5712,
+          "paint_counts": {
+            "clip_box_singular": 0,
+            "clip_underflow": 0,
+            "clips_box": 1,
+            "clips_glyph": 2,
+            "composite_fallback_by_mode": {},
+            "composite_fallback_total": 0,
+            "composite_src_over": 0,
+            "empty_gradients": 0,
+            "extend_unknown": 0,
+            "fills_linear_gradient": 0,
+            "fills_radial_gradient": 2,
+            "fills_solid": 0,
+            "fills_sweep_gradient": 0,
+            "fills_total": 2,
+            "layer_underflow": 0,
+            "layers_leaked": 0,
+            "layers_pushed": 0,
+            "outline_errors": 0,
+            "outline_missing": 0,
+            "palette_misses": 0,
+            "radial_degenerate": 0,
+            "sweep_degenerate": 0,
+            "transform_underflow": 0,
+            "transforms_pushed": 2,
+            "unsupported_paint_total": 0
+          },
+          "resolution": "cmap",
+          "timing_us": {
+            "max_us": 538.604,
+            "median_us": 464.354,
+            "min_us": 458.984,
+            "n": 30,
+            "p50_us": 464.354,
+            "p99_us": 538.604,
+            "warmup_skipped": 3
+          },
+          "unsupported_paint_total": 0
+        }
+      ],
+      "png": "results/colrv1-pc-honorfont-128.png",
+      "size_px": 128,
+      "summary": {
+        "colrv1_colored_glyphs": 5,
+        "glyphs": 5
+      }
+    }
+  ],
+  "sizes_px": [
+    64,
+    128
+  ],
+  "skrifa": "0.44.0",
+  "text": "😀👍🏽❤️🎉🔥",
+  "timing_note_tr": "olcum basina bir paint cagrisi; isinma kosulari (3) atildi, medyan/p99/min/max 30 kosudan; outline onbellegi kosular arasi korunur",
+  "version": 1
+}

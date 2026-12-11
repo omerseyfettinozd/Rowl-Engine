@@ -1,0 +1,3 @@
+ATLANDI eski ABI reddetti: 262147 bayt
+ATLANDI eski ABI reddetti: 360000 bayt
+MARKUP_PARITY {"cases":100013,"different":0,"same":100013,"skipped":2}

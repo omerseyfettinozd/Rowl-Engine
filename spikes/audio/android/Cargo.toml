@@ -1,0 +1,20 @@
+[package]
+name = "audio-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+common = { path = "../common", default-features = false }
+kira-spike = { path = "../kira-spike" }
+rodio-spike = { path = "../rodio-spike" }
+cpal-spike = { path = "../cpal-spike" }
+ma-spike = { path = "../ma-spike" }
+android-activity = { version = "=0.6.1", features = ["native-activity"] }
+android_logger = "=0.15.1"
+log = "0.4"
+# Android: düşük gecikme (AAUDIO_PERFORMANCE_MODE_LOW_LATENCY) yalnız bu özellikle istenir.
+cpal = { version = "=0.18.2", features = ["realtime"] }

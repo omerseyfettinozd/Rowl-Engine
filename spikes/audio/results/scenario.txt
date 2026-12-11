@@ -1,0 +1,16 @@
+RESULT kira scenario cpu_pct=2.79 (cpu_s=0.53 wall_s=19.00, tek çekirdeğe göre)
+RESULT kira clicks d2_peak=0.0487 at=3.038s over_0.05=0 captured_s=19.23
+RESULT kira scenario cpu_pct=4.47 (cpu_s=0.85 wall_s=19.00, tek çekirdeğe göre)
+RESULT kira clicks d2_peak=0.0487 at=3.049s over_0.05=0 captured_s=19.24
+RESULT miniaudio scenario cpu_pct=1.63 (cpu_s=0.31 wall_s=19.00, tek çekirdeğe göre)
+RESULT miniaudio clicks d2_peak=0.0486 at=2.990s over_0.05=0 captured_s=19.18
+RESULT miniaudio scenario cpu_pct=2.00 (cpu_s=0.38 wall_s=19.00, tek çekirdeğe göre)
+RESULT miniaudio clicks d2_peak=0.0487 at=3.009s over_0.05=0 captured_s=19.20
+RESULT rodio scenario cpu_pct=1.32 (cpu_s=0.25 wall_s=19.00, tek çekirdeğe göre)
+RESULT rodio clicks d2_peak=0.3068 at=13.101s over_0.05=4 captured_s=19.24
+RESULT rodio scenario cpu_pct=1.42 (cpu_s=0.27 wall_s=19.00, tek çekirdeğe göre)
+RESULT rodio clicks d2_peak=0.2757 at=13.101s over_0.05=2 captured_s=19.24
+RESULT cpal+own scenario cpu_pct=1.53 (cpu_s=0.29 wall_s=19.00, tek çekirdeğe göre)
+RESULT cpal+own clicks d2_peak=0.0487 at=3.006s over_0.05=0 captured_s=19.20
+RESULT cpal+own scenario cpu_pct=1.53 (cpu_s=0.29 wall_s=19.00, tek çekirdeğe göre)
+RESULT cpal+own clicks d2_peak=0.0488 at=3.038s over_0.05=0 captured_s=19.22

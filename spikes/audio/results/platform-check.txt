@@ -1,0 +1,31 @@
+OK   x86_64-pc-windows-gnu kira
+OK   x86_64-pc-windows-gnu rodio
+OK   x86_64-pc-windows-gnu cpal
+OK   x86_64-pc-windows-gnu ma
+FAIL aarch64-apple-ios kira: error: failed to run custom build command for `opusic-sys v0.7.9`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release
+FAIL aarch64-apple-ios rodio: error: failed to run custom build command for `opusic-sys v0.7.9`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release
+FAIL aarch64-apple-ios cpal: error: failed to run custom build command for `opusic-sys v0.7.9`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release
+FAIL aarch64-apple-ios ma: error: failed to run custom build command for `opusic-sys v0.7.9`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release
+FAIL wasm32-unknown-unknown kira: error: failed to run custom build command for `opusic-sys v0.7.9`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release
+FAIL wasm32-unknown-unknown rodio: error: failed to run custom build command for `opusic-sys v0.7.9`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release
+FAIL wasm32-unknown-unknown cpal: error: failed to run custom build command for `opusic-sys v0.7.9`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release
+FAIL wasm32-unknown-unknown ma: error: failed to run custom build command for `maudio-sys v0.1.10`  Caused by:   process didn't exit successfully: `/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/releas
+OK   aarch64-apple-darwin kira (libopus kapalı)
+OK   aarch64-apple-darwin rodio (libopus kapalı)
+OK   aarch64-apple-darwin cpal (libopus kapalı)
+FAIL aarch64-apple-darwin ma (libopus kapalı): error: failed to run custom build command for `maudio-sys v0.1.10`  Caused by:   process didn't exit successfully: ` Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release/build/maudio-sys-46f8746ede4f7f4e/build-script-build` (exit stat
+OK   aarch64-apple-ios kira (libopus kapalı)
+OK   aarch64-apple-ios rodio (libopus kapalı)
+OK   aarch64-apple-ios cpal (libopus kapalı)
+FAIL aarch64-apple-ios ma (libopus kapalı): error: failed to run custom build command for `maudio-sys v0.1.10`  Caused by:   process didn't exit successfully: ` Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release/build/maudio-sys-46f8746ede4f7f4e/build-script-build` (exit stat
+FAIL wasm32-unknown-unknown kira (libopus kapalı): error[E0432]: unresolved import `kira::sound::streaming`   --> kira-spike/src/lib.rs:11:18    | 11 | use kira::sound::streaming::{StreamingSoundData, StreamingSoundHandle};    |                  ^^^^^^^^^ could not find `streaming` in `sound`    | note: found 
+OK   wasm32-unknown-unknown rodio (libopus kapalı)
+OK   wasm32-unknown-unknown cpal (libopus kapalı)
+FAIL wasm32-unknown-unknown ma (libopus kapalı): error: failed to run custom build command for `maudio-sys v0.1.10`  Caused by:   process didn't exit successfully: ` Engine/.claude/worktrees/competent-poincare-2c6958/spikes/audio/target/release/build/maudio-sys-46f8746ede4f7f4e/build-script-build` (exit stat
+OK   wasm32-unknown-unknown cpal (cpal/wasm-bindgen = WebAudio arka ucu, libopus kapalı)
+NOT  aarch64-linux-android: dört aday + libopus GERÇEK derleme (tools/android.sh build) → APK 10,8 MB
+NOT  Apple: yalnız `cargo check` (Linux'ta Apple SDK yok, bağlama/link denenemez). maudio-sys ve opusic-sys
+     C derlemesi Apple SDK ister → Linux'tan doğrulanamaz.
+NOT  wasm32: kira'da `sound::streaming` wasm'da derlenmiyor (kira kaynağı: #[cfg(not(target_arch = "wasm32"))]);
+     cpal+own'un çözücü iş parçacığı web'de std::thread ile çalışmaz (iş parçacıksız/AudioWorklet yolu gerekir).
+     libopus wasm32-unknown-unknown için C araç zinciri ister; web'de Opus'u tarayıcı kendisi çözebilir (WebAudio decodeAudioData).

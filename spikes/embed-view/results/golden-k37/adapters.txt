@@ -1,0 +1,4 @@
+backend=Vulkan name=NVIDIA GeForce RTX 5070 Laptop GPU driver=NVIDIA
+backend=Vulkan name=AMD Radeon 610M (RADV RAPHAEL_MENDOCINO) driver=radv
+backend=Gl name=AMD Radeon 610M (radeonsi, raphael_mendocino, ACO, DRM 3.64, 7.3.6-3-cachyos) driver=
+backend=Vulkan name=Adreno (TM) 720 driver=Qualcomm Technologies Inc. Adreno Vulkan Driver

@@ -1,0 +1,11 @@
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=64 glif=😀
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=64 glif=👍🏽
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=64 glif=❤️
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=64 glif=🎉
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=64 glif=🔥
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=128 glif=😀
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=128 glif=👍🏽
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=128 glif=❤️
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=128 glif=🎉
+COLRV1 /system/fonts/NotoColorEmoji.ttf boyut=128 glif=🔥
+COLRV1_TAMAM json=/data/local/tmp/colrv1/results/colrv1-DNY-NX9.json
