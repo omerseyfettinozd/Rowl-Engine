@@ -118,6 +118,7 @@ struct App {
     suspended: bool,
     frames_presented: u64,
     wanted_backend: BackendChoice,
+    auto_fell_back_to_gl: bool,
     shot_desktop: Option<PathBuf>,
     shot_android: bool,
     shot_time: f32,
@@ -128,6 +129,25 @@ const MAX_VERTS: u64 = 64 * 1024;
 /// Scene time used for RT_SHOT when RT_FREEZE is not set (full text, as in
 /// the existing t2.45 screenshots).
 const SHOT_DEFAULT_TIME: f32 = 2.45;
+
+fn surface_and_adapter(
+    instance: &wgpu::Instance,
+    window: &Arc<Window>,
+    force_fail: bool,
+) -> Result<(wgpu::Surface<'static>, wgpu::Adapter), String> {
+    let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
+    if force_fail {
+        return Err("forced failure (RT_FORCE_VK_FAIL)".into());
+    }
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        compatible_surface: Some(&surface),
+        force_fallback_adapter: false,
+        apply_limit_buckets: false,
+    }))
+    .map_err(|e| e.to_string())?;
+    Ok((surface, adapter))
+}
 
 fn device_type_str(t: wgpu::DeviceType) -> &'static str {
     match t {
@@ -326,29 +346,39 @@ fn capture_shot(
 }
 
 impl App {
+    fn fail_adapter(&self, e: &str) -> ! {
+        let msg = format!(
+            "İstenen arka uç '{}' için uygun GPU adaptörü bulunamadı: {e}",
+            self.wanted_backend.as_str()
+        );
+        eprintln!("RT_HATA {msg}");
+        log::error!("{msg}");
+        panic!("{msg}");
+    }
+
     fn init_gpu(&mut self, el: &ActiveEventLoop) {
         let attrs = Window::default_attributes()
             .with_title("rt-wgpu")
             .with_inner_size(winit::dpi::PhysicalSize::new(1920, 1080))
             .with_resizable(false);
         let window = Arc::new(el.create_window(attrs).unwrap());
-        let surface = self.instance.create_surface(window.clone()).unwrap();
-        let adapter = match pollster::block_on(self.instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            force_fallback_adapter: false,
-            apply_limit_buckets: false,
-        })) {
-            Ok(a) => a,
-            Err(e) => {
-                let msg = format!(
-                    "İstenen arka uç '{}' için uygun GPU adaptörü bulunamadı: {e}",
-                    self.wanted_backend.as_str()
-                );
-                eprintln!("RT_HATA {msg}");
-                log::error!("{msg}");
-                panic!("{msg}");
+        // Android auto: the probe picked Vulkan without a surface. If the Vulkan
+        // surface/adapter still fails, drop it (vkDestroySurfaceKHR disconnects the
+        // ANativeWindow) and retry once on a GL-only instance.
+        // `debug.rt.force_vk_fail=1` simulates that failure after creating the surface.
+        let force_vk_fail = cfg_var("RT_FORCE_VK_FAIL").is_some_and(|v| v.trim() == "1");
+        let auto_android = cfg!(target_os = "android") && matches!(self.wanted_backend, BackendChoice::Auto);
+        let (surface, adapter) = match surface_and_adapter(&self.instance, &window, force_vk_fail && auto_android) {
+            Ok(v) => v,
+            Err(first) if auto_android => {
+                log::warn!("auto: vulkan surface/adapter failed ({first}); falling back to GL");
+                self.auto_fell_back_to_gl = true;
+                let mut d = wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(el.owned_display_handle()));
+                d.backends = wgpu::Backends::GL;
+                self.instance = wgpu::Instance::new(d);
+                surface_and_adapter(&self.instance, &window, false).unwrap_or_else(|e| self.fail_adapter(&e))
             }
+            Err(e) => self.fail_adapter(&e),
         };
         let info = adapter.get_info();
         let adapter_name = format!("{} ({:?})", info.name, info.backend);
@@ -591,7 +621,7 @@ impl App {
         if (now - self.t_first.unwrap()).as_secs_f64() >= self.seconds {
             let lifecycle = lifecycle_json(&self.lifecycle);
             let extra = format!(
-                ",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\",\n  \"resumes\": {},\n  \"frames_after_resume\": {},\n  \"adapter_backend\": \"{}\",\n  \"adapter_name\": \"{}\",\n  \"adapter_driver\": \"{}\",\n  \"adapter_driver_info\": \"{}\",\n  \"adapter_device_type\": \"{}\",\n  \"requested_backend\": \"{}\",\n  \"lifecycle\": {}",
+                ",\n  \"scene_init_ms\": {:.2},\n  \"gpu_window_init_ms\": {:.2},\n  \"present_mode\": \"{:?}\",\n  \"resumes\": {},\n  \"frames_after_resume\": {},\n  \"adapter_backend\": \"{}\",\n  \"adapter_name\": \"{}\",\n  \"adapter_driver\": \"{}\",\n  \"adapter_driver_info\": \"{}\",\n  \"adapter_device_type\": \"{}\",\n  \"requested_backend\": \"{}\",\n  \"auto_fell_back_to_gl\": {},\n  \"lifecycle\": {}",
                 self.scene_ms,
                 self.gpu_ms,
                 g.config.present_mode,
@@ -603,6 +633,7 @@ impl App {
                 json_escape(&g.adapter_report.driver_info),
                 json_escape(&g.adapter_report.device_type),
                 self.wanted_backend.as_str(),
+                self.auto_fell_back_to_gl,
                 lifecycle,
             );
             let rep = self.rec.report(
@@ -816,6 +847,7 @@ pub fn run(ev: EventLoop<()>) {
         frames_presented: 0,
         unthrottled: !cfg_var("RT_VSYNC").is_some_and(|v| v == "1"),
         wanted_backend,
+        auto_fell_back_to_gl: false,
         shot_desktop,
         shot_android,
         shot_time,

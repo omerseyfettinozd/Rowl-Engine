@@ -185,6 +185,13 @@ public final class MainActivity extends Activity {
             o.put("key_generation_ms", stats(new double[]{keygenMs}, 1));
             PublicKey pub = kp.getPublic();
             byte[] enc = pub.getEncoded();
+            // Positive check: X.509 SPKI for Ed25519 is 44 bytes with OID 1.3.101.112 (06 03 2b 65 70).
+            boolean isEd = enc != null && enc.length == 44 && hex(enc).contains("06032b6570");
+            o.put("public_key_is_ed25519", isEd);
+            if (!isEd) {
+                o.put("error", "key is not Ed25519 (SPKI " + hex(enc) + ")");
+                return o;
+            }
             o.put("public_key_hex", hex(rawPublicKey(enc)));
             if (enc != null && enc.length != 44 && enc.length != 32) {
                 o.put("public_key_encoded_hex", hex(enc));
@@ -351,9 +358,23 @@ public final class MainActivity extends Activity {
         JSONObject o = new JSONObject();
         try {
             o.put("algorithm", key.getAlgorithm());
-            java.security.KeyFactory kf = java.security.KeyFactory.getInstance(key.getAlgorithm(),
-                    "AndroidKeyStore");
-            KeyInfo info = (KeyInfo) kf.getKeySpec(key, KeyInfo.class);
+            KeyInfo info;
+            if (key instanceof SecretKey) {
+                javax.crypto.SecretKeyFactory skf = javax.crypto.SecretKeyFactory.getInstance(
+                        key.getAlgorithm(), "AndroidKeyStore");
+                info = (KeyInfo) skf.getKeySpec((SecretKey) key, KeyInfo.class);
+            } else {
+                java.security.KeyFactory kf;
+                try {
+                    kf = java.security.KeyFactory.getInstance(key.getAlgorithm(), "AndroidKeyStore");
+                } catch (Exception e) {
+                    // AndroidKeyStore exposes Ed25519 private keys as "EdDSA"/"XDH" but
+                    // registers no KeyFactory under those names; the EC one accepts them.
+                    kf = java.security.KeyFactory.getInstance("EC", "AndroidKeyStore");
+                    o.put("key_factory", "EC");
+                }
+                info = (KeyInfo) kf.getKeySpec(key, KeyInfo.class);
+            }
             o.put("inside_secure_hardware", info.isInsideSecureHardware());
             if (Build.VERSION.SDK_INT >= 31) {
                 int lvl = info.getSecurityLevel();
