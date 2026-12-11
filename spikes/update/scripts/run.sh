@@ -207,7 +207,7 @@ cp -r "$FEED_ROOT/stable" "$CORRUPT_FEED"
 # A real 1.2.0 release on top of the copied feed (same publish dir as 1.1.0;
 # only the vpk version metadata differs), then flip the last byte of both new
 # packages so their recorded checksums no longer match.
-pack_channel "RowlEditor" "stable" "1.2.0" "$WORK/publish-1.1.0"give "$CORRUPT_FEED"
+pack_channel "RowlEditor" "stable" "1.2.0" "$WORK/publish-1.1.0" "$CORRUPT_FEED"
 
 flip_last_byte() {
   python3 - "$1" <<'PY'
@@ -220,9 +220,9 @@ with open(path, "r+b") as f:
     f.write(bytes([last[0] ^ 0xFF]))
 PY
 }
-flip_last_byte "$CORRUPT_FEED/RowlEditor-1.2.0-full.nupkg"
-if [ -f "$CORRUPT_FEED/RowlEditor-1.2.0-delta.nupkg" ]; then
-  flip_last_byte "$CORRUPT_FEED/RowlEditor-1.2.0-delta.nupkg"
+flip_last_byte "$CORRUPT_FEED/RowlEditor-1.2.0-stable-full.nupkg"
+if [ -f "$CORRUPT_FEED/RowlEditor-1.2.0-stable-delta.nupkg" ]; then
+  flip_last_byte "$CORRUPT_FEED/RowlEditor-1.2.0-stable-delta.nupkg"
 fi
 
 CORRUPT_RC=0
@@ -248,10 +248,10 @@ log "bozuk paket reddedildi ($CORRUPT_ERROR_TYPE), kurulu sürüm 1.1.0 çalış
 
 # --- (g) measurements -------------------------------------------------------------
 size_bytes() { stat -c%s "$1"; }
-STABLE_FULL_110="$(size_bytes "$FEED_ROOT/stable/RowlEditor-1.1.0-full.nupkg")"
-STABLE_DELTA_110="$(size_bytes "$FEED_ROOT/stable/RowlEditor-1.1.0-delta.nupkg")"
-BETA_FULL_110="$(size_bytes "$FEED_ROOT/beta/RowlEditor.Beta-1.1.0-full.nupkg")"
-BETA_DELTA_110="$(size_bytes "$FEED_ROOT/beta/RowlEditor.Beta-1.1.0-delta.nupkg")"
+STABLE_FULL_110="$(size_bytes "$FEED_ROOT/stable/RowlEditor-1.1.0-stable-full.nupkg")"
+STABLE_DELTA_110="$(size_bytes "$FEED_ROOT/stable/RowlEditor-1.1.0-stable-delta.nupkg")"
+BETA_FULL_110="$(size_bytes "$FEED_ROOT/beta/RowlEditor.Beta-1.1.0-beta-full.nupkg")"
+BETA_DELTA_110="$(size_bytes "$FEED_ROOT/beta/RowlEditor.Beta-1.1.0-beta-delta.nupkg")"
 
 measure_startup() {
   # $1 channel, $2 appimage, $3 samples file. 1 warmup run discarded, 5 measured.

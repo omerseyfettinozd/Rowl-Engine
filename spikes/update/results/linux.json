@@ -1,0 +1,74 @@
+{
+  "tool": "update-spike",
+  "spike": "K39",
+  "platform": "linux-x86_64",
+  "generatedAt": "2026-12-11T19:24:06.220636+00:00",
+  "warmupRunsDiscarded": 1,
+  "startupMeasuredRuns": 5,
+  "packagesBytes": {
+    "stable": {
+      "full_1.1.0": 57600324,
+      "delta_1.1.0": 1122038
+    },
+    "beta": {
+      "full_1.1.0": 57600337,
+      "delta_1.1.0": 1122016
+    }
+  },
+  "updateMs": {
+    "stable": {
+      "check": 82.9233,
+      "download": 330.9768,
+      "endToEndUntilVersionFlip": 4847
+    },
+    "beta": {
+      "check": 81.1402,
+      "download": 18.1712,
+      "endToEndUntilVersionFlip": 4499
+    }
+  },
+  "startupAfterUpdate": {
+    "stable": {
+      "samples_ms": [
+        727.0,
+        729.0,
+        730.0,
+        731.0,
+        732.0
+      ],
+      "median_ms": 730.0,
+      "p99_ms": 732.0,
+      "min_ms": 727.0,
+      "max_ms": 732.0
+    },
+    "beta": {
+      "samples_ms": [
+        765.0,
+        765.0,
+        768.0,
+        768.0,
+        767.0
+      ],
+      "median_ms": 767.0,
+      "p99_ms": 768.0,
+      "min_ms": 765.0,
+      "max_ms": 768.0
+    }
+  },
+  "slots": {
+    "stableVersionAfterAll": "1.1.0",
+    "betaVersionAfterStableUpdate": "1.0.0",
+    "isolationVerified": true,
+    "configDirs": {
+      "stable": "/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/son-nerede-kaldik-3541e8/spikes/update/sandbox/xdg-stable/rowl-editor/stable",
+      "beta": "/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/son-nerede-kaldik-3541e8/spikes/update/sandbox/xdg-beta/rowl-editor/beta"
+    }
+  },
+  "corruptTest": {
+    "rejected": true,
+    "status": "error",
+    "errorType": "ChecksumFailedException",
+    "error": "SHA256 doesn't match (05BDBC00BD073BDFBD6244865FC1311AE9577BF81C4309EC2D9083A1E678F515 != 5CFEE5451DD77D3ECCF737B978D2AAB8C75F161348EDA97C4B76126CDC7BBC46). (/var/tmp/velopack/RowlEditor/packages/RowlEditor-1.2.0-stable-full.nupkg.partial)",
+    "installedVersionAfter": "1.1.0"
+  }
+}
