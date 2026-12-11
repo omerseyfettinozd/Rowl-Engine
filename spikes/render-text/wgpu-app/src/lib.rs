@@ -241,6 +241,12 @@ fn surface_and_adapter(
         apply_limit_buckets: false,
     }))
     .map_err(|e| e.to_string())?;
+    // An adapter can pass request_adapter yet report no usable formats for this
+    // surface; treat that as a failure so the Android auto path can fall back to GL.
+    let caps = surface.get_capabilities(&adapter);
+    if caps.formats.is_empty() || caps.alpha_modes.is_empty() || caps.present_modes.is_empty() {
+        return Err("surface reports empty capabilities for the chosen adapter".into());
+    }
     Ok((surface, adapter))
 }
 
