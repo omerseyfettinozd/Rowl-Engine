@@ -1,6 +1,9 @@
 //! pkg bench   — hashing / signing / obfuscation costs, open + scene-load times on a ~150 MB package
 //! pkg tamper  — every known attack must be rejected with the right error
 //! pkg fuzz N  — random mutations: no panic, no accepted-but-different content when signed
+//! pkg compat <package> <public-key> — verify a package written by another build
+//!               (public-key: file with 32 raw bytes, file with hex text, or 64-char hex);
+//!               one JSON line on stdout, exit 0 iff the package verifies
 
 use aes_gcm::aead::{AeadInPlace, KeyInit};
 use package_spike::*;
@@ -372,12 +375,152 @@ fn fuzz(n: u64) {
     }
 }
 
+fn hex_encode(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        s.push(HEX[(b >> 4) as usize] as char);
+        s.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    s
+}
+
+fn hex_decode_key(text: &str) -> Result<[u8; 32], String> {
+    fn nibble(c: u8) -> Result<u8, String> {
+        match c {
+            b'0'..=b'9' => Ok(c - b'0'),
+            b'a'..=b'f' => Ok(c - b'a' + 10),
+            b'A'..=b'F' => Ok(c - b'A' + 10),
+            _ => Err("açık anahtar hex değil".to_string()),
+        }
+    }
+    let t = text.trim();
+    let t = t.strip_prefix("0x").unwrap_or(t);
+    let b = t.as_bytes();
+    if b.len() != 64 {
+        return Err("açık anahtar hex metni 64 hane olmalı".to_string());
+    }
+    let mut out = [0u8; 32];
+    for i in 0..32 {
+        out[i] = (nibble(b[2 * i])? << 4) | nibble(b[2 * i + 1])?;
+    }
+    Ok(out)
+}
+
+/// Public key argument: an existing file (32 raw bytes, or hex text), else 64-char hex.
+fn parse_public_key(arg: &str) -> Result<ed25519_dalek::VerifyingKey, String> {
+    let raw: [u8; 32] = if std::path::Path::new(arg).exists() {
+        let bytes = std::fs::read(arg).map_err(|e| format!("açık anahtar dosyası okunamadı: {e}"))?;
+        if bytes.len() == 32 {
+            let mut a = [0u8; 32];
+            a.copy_from_slice(&bytes);
+            a
+        } else {
+            let text = std::str::from_utf8(&bytes).map_err(|_| "açık anahtar dosyası 32 bayt ya da hex metin olmalı".to_string())?;
+            hex_decode_key(text)?
+        }
+    } else {
+        hex_decode_key(arg)?
+    };
+    ed25519_dalek::VerifyingKey::from_bytes(&raw).map_err(|e| format!("açık anahtar geçersiz: {e:?}"))
+}
+
+/// Compatibility check for a package built by another version: signature +
+/// index (`Package::open`), every stored hash (`verify_all`), and, when the
+/// package is not obfuscated, decompression of every entry. Prints exactly
+/// one JSON line; returns the `ok` value (also the exit-code decision).
+fn compat(package_path: &str, key_arg: &str) -> bool {
+    let mut out = serde_json::json!({
+        "command": "compat",
+        "ok": false,
+        "signature_ok": false,
+        "hashes_ok": false,
+        "decompressed_ok": serde_json::Value::Null,
+        "decompress_note": serde_json::Value::Null,
+        "package": package_path,
+        "package_len": serde_json::Value::Null,
+        "public_key_hex": serde_json::Value::Null,
+        "key_id_hex": serde_json::Value::Null,
+        "entries": serde_json::Value::Null,
+        "paths": [],
+        "total_raw_bytes": serde_json::Value::Null,
+        "error": serde_json::Value::Null,
+    });
+    fn fail(out: &mut serde_json::Value, msg: String) -> bool {
+        out["error"] = serde_json::Value::String(msg);
+        println!("{out}");
+        false
+    }
+    let pk = match parse_public_key(key_arg) {
+        Ok(pk) => pk,
+        Err(e) => return fail(&mut out, e),
+    };
+    out["public_key_hex"] = hex_encode(pk.as_bytes()).into();
+    let data = match std::fs::read(package_path) {
+        Ok(d) => d,
+        Err(e) => return fail(&mut out, format!("paket okunamadı: {e}")),
+    };
+    out["package_len"] = data.len().into();
+    let policy = Policy { require_signature: true, trusted: vec![pk] };
+    let pkg = match Package::open(&data, &policy) {
+        Ok(p) => p,
+        Err(e) => return fail(&mut out, format!("imza/dizin doğrulanamadı: {e:?}")),
+    };
+    out["signature_ok"] = true.into();
+    if let Some(id) = pkg.signer {
+        out["key_id_hex"] = hex_encode(&id).into();
+    }
+    out["entries"] = pkg.entries.len().into();
+    out["paths"] = serde_json::json!(pkg.entries.iter().map(|e| e.path.clone()).collect::<Vec<_>>());
+    match pkg.verify_all() {
+        Ok(()) => out["hashes_ok"] = true.into(),
+        Err(e) => return fail(&mut out, format!("kayıt özetleri doğrulanamadı: {e:?}")),
+    }
+    // Decompress every entry unless obfuscation blocks it; an obfuscated
+    // package whose signature and hashes verified is still compatible.
+    let mut total_raw: u64 = 0;
+    let mut obfuscated = false;
+    for e in &pkg.entries {
+        match pkg.read(&e.path, None) {
+            Ok(bytes) => total_raw += bytes.len() as u64,
+            Err(Error::Format("karıştırma anahtarı yok")) => {
+                obfuscated = true;
+                break;
+            }
+            Err(e) => {
+                out["decompressed_ok"] = false.into();
+                return fail(&mut out, format!("kayıt açılamadı: {e:?}"));
+            }
+        }
+    }
+    if obfuscated {
+        out["decompress_note"] = "karıştırmalı paket: kayıtlar açılmadan imza+özet doğrulandı".into();
+    } else {
+        out["decompressed_ok"] = true.into();
+        out["total_raw_bytes"] = total_raw.into();
+    }
+    out["ok"] = true.into();
+    println!("{out}");
+    true
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     match a.first().map(String::as_str) {
         Some("bench") => bench(),
         Some("tamper") => tamper(),
         Some("fuzz") => fuzz(a.get(1).and_then(|s| s.parse().ok()).unwrap_or(20_000)),
-        _ => eprintln!("kullanım: pkg bench|tamper|fuzz [N]"),
+        Some("compat") => match (a.get(1), a.get(2)) {
+            (Some(p), Some(k)) => {
+                if !compat(p, k) {
+                    std::process::exit(1);
+                }
+            }
+            _ => {
+                eprintln!("kullanım: pkg compat <paket> <açık-anahtar: 32 baytlık dosya, hex metin dosyası ya da 64 haneli hex>");
+                std::process::exit(2);
+            }
+        },
+        _ => eprintln!("kullanım: pkg bench|tamper|fuzz [N]|compat <paket> <açık-anahtar>"),
     }
 }

@@ -1,0 +1,470 @@
+    Finished `release` profile [optimized] target(s) in 0.04s
+   Compiling foldhash v0.2.0
+   Compiling anyhow v1.0.105
+   Compiling equivalent v1.0.3
+   Compiling memchr v2.8.4
+   Compiling bitflags v2.13.2
+   Compiling cfg-if v1.0.5
+   Compiling log v0.4.35
+   Compiling leb128fmt v0.1.0
+   Compiling allocator-api2 v0.2.22
+   Compiling typenum v1.20.1
+   Compiling hashbrown v0.16.1
+   Compiling fnv v1.0.7
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling libm v0.2.16
+   Compiling libc v0.2.191
+   Compiling wasmtime-internal-core v51.0.1
+   Compiling thiserror v2.0.21
+   Compiling target-lexicon v0.13.6
+   Compiling generic-array v0.14.7
+   Compiling crc32fast v1.5.6
+   Compiling rustc-hash v2.1.4
+   Compiling cpp_demangle v0.5.1
+   Compiling cranelift-assembler-x64 v0.138.1
+   Compiling arbitrary v1.5.0
+   Compiling termcolor v1.4.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling rustc-demangle v0.1.28
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling wasmtime-internal-component-util v51.0.1
+   Compiling cranelift-codegen-shared v0.138.1
+   Compiling crossbeam-epoch v0.9.21
+   Compiling zmij v1.0.23
+   Compiling cranelift-codegen v0.138.1
+   Compiling unicode-width v0.2.3
+   Compiling rustix v1.1.6
+   Compiling crossbeam-deque v0.8.8
+   Compiling serde_json v1.0.157
+   Compiling option-ext v0.2.0
+   Compiling itoa v1.0.19
+   Compiling futures-sink v0.3.34
+   Compiling linux-raw-sys v0.12.1
+   Compiling cobs v0.3.0
+   Compiling wasm-encoder v0.264.0
+   Compiling futures-core v0.3.34
+   Compiling either v1.19.0
+   Compiling winnow v1.0.5
+   Compiling wasmtime-internal-unwinder v51.0.1
+   Compiling rayon-core v1.13.0
+   Compiling slab v0.4.12
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-channel v0.3.34
+   Compiling futures-io v0.3.34
+   Compiling fixedbitset v0.4.2
+   Compiling uuid v1.29.3
+   Compiling futures-task v0.3.34
+   Compiling wasmi_ir v2.0.5
+   Compiling wasmparser v0.228.0
+   Compiling itertools v0.14.0
+   Compiling wasmtime-internal-cache v51.0.1
+   Compiling wasmtime-internal-cranelift v51.0.1
+   Compiling wasmtime-internal-jit-debug v51.0.1
+   Compiling wasmtime-internal-fiber v51.0.1
+   Compiling encoding_rs v0.8.44
+   Compiling id-arena v2.3.0
+   Compiling base64 v0.22.1
+   Compiling bumpalo v3.20.4
+   Compiling simdutf8 v0.1.5
+   Compiling scopeguard v1.2.0
+   Compiling unicode-ident v1.0.27
+   Compiling wasmi v2.0.5
+   Compiling wasmtime v51.0.1
+   Compiling futures-util v0.3.34
+   Compiling spin v0.9.9
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling wasmi_collections v2.0.5
+   Compiling once_cell v1.21.4
+   Compiling wasm-host v0.1.0 (/home/chaple/Belgeler/Rowl Engine/.claude/worktrees/son-nerede-kaldik-3541e8/spikes/wasm/host)
+   Compiling debugid v0.8.0
+   Compiling cpufeatures v0.2.17
+   Compiling errno v0.3.15
+   Compiling dirs-sys v0.5.0
+   Compiling directories v6.0.0
+   Compiling cranelift-control v0.138.1
+   Compiling wasmi_core v2.0.5
+   Compiling wast v264.0.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling rayon v1.12.0
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling hashbrown v0.17.2
+   Compiling semver v1.0.28
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling smallvec v1.16.6
+   Compiling wasmparser v0.263.0
+   Compiling postcard v1.2.0
+   Compiling futures v0.3.34
+   Compiling indexmap v2.14.2
+   Compiling regalloc2 v0.15.4
+   Compiling fxprof-processed-profile v0.8.1
+   Compiling cranelift-bitset v0.138.1
+   Compiling wasmtime-internal-jit-icache-coherence v51.0.1
+   Compiling cranelift-entity v0.138.1
+   Compiling pulley-interpreter v51.0.1
+   Compiling gimli v0.33.0
+   Compiling object v0.40.0
+   Compiling petgraph v0.6.5
+   Compiling cranelift-bforest v0.138.1
+   Compiling zstd-safe v8.4.0
+   Compiling zstd v0.14.5
+   Compiling wat v1.264.0
+   Compiling addr2line v0.26.1
+   Compiling wasm-encoder v0.263.0
+   Compiling wasmprinter v0.263.0
+   Compiling wit-parser v0.263.0
+   Compiling wasm-compose v0.263.0
+   Compiling wasmtime-environ v51.0.1
+   Compiling cranelift-frontend v0.138.1
+   Compiling cranelift-native v0.138.1
+    Finished `release` profile [optimized] target(s) in 1m 36s
+== AU3NVB5827001753 DNY-NX9
+target/aarch64-linux-android/release/wasm-bench: 1 file pushed, 0 skipped. 110.0 MB/s (19723920 bytes in 0.171s)
+Motor basliyor: wasmtime-cranelift
+Motor basliyor: wasmtime-pulley
+Motor basliyor: wasmi
+{
+  "cihaz": {
+    "aile": "unix",
+    "arch": "aarch64",
+    "model": "DNY-NX9",
+    "os": "android",
+    "wasm_bytes": 25206
+  },
+  "dogruluk": {
+    "anahtarlar": [
+      "fib",
+      "sieve",
+      "mandel",
+      "bytes_hash",
+      "host_calls",
+      "loop_only",
+      "alloc_stress"
+    ],
+    "eslesiyor": true,
+    "farklar": [],
+    "motor_sayisi": 3
+  },
+  "hatalar": [],
+  "motorlar": [
+    {
+      "bellek_siniri": {
+        "buyuk_hata": "error while executing at wasm backtrace:",
+        "buyuk_mib": 64,
+        "buyuk_reddedildi": true,
+        "kucuk_deger": 130560,
+        "kucuk_mib": 4,
+        "kucuk_ok": true,
+        "kucuk_sonrasi_sayfa": 82,
+        "sinir_bytes": 16777216,
+        "sonrasi_fib10_ok": true
+      },
+      "derleme": {
+        "max_us": 50354.8,
+        "median_us": 34767.8,
+        "min_us": 34495.2,
+        "n": 5,
+        "p99_us": 50354.8
+      },
+      "dogruluk_degerleri": {
+        "alloc_stress": 254637543,
+        "bytes_hash": -7209071498523172059,
+        "fib": 2178309,
+        "host_calls": 20000100000,
+        "loop_only": 19999900000,
+        "mandel": 2831778,
+        "sieve": 148933
+      },
+      "host_cagri_basina_net_ns": 10.0,
+      "host_tick_sayisi": 4000000,
+      "kesme": {
+        "basari": true,
+        "hata": "error while executing at wasm backtrace:",
+        "kesme_gecikmesi_ms": 2.1,
+        "toplam_ms": 2.1,
+        "yakit": 20000000,
+        "yontem": "fuel+epoch"
+      },
+      "motor": "wasmtime-cranelift",
+      "ornekleme": {
+        "max_us": 112.1,
+        "median_us": 23.4,
+        "min_us": 22.0,
+        "n": 20,
+        "p99_us": 112.1
+      },
+      "sureler_us": {
+        "alloc_stress": {
+          "max_us": 3596.1,
+          "median_us": 3518.8,
+          "min_us": 3481.5,
+          "n": 15,
+          "p99_us": 3596.1
+        },
+        "bytes_hash": {
+          "max_us": 11006.0,
+          "median_us": 10877.0,
+          "min_us": 10756.9,
+          "n": 15,
+          "p99_us": 11006.0
+        },
+        "fib": {
+          "max_us": 14953.4,
+          "median_us": 14899.3,
+          "min_us": 14869.9,
+          "n": 15,
+          "p99_us": 14953.4
+        },
+        "host_calls": {
+          "max_us": 2128.1,
+          "median_us": 2089.4,
+          "min_us": 2083.8,
+          "n": 15,
+          "p99_us": 2128.1
+        },
+        "loop_only": {
+          "max_us": 101.3,
+          "median_us": 94.8,
+          "min_us": 94.8,
+          "n": 15,
+          "p99_us": 101.3
+        },
+        "mandel": {
+          "max_us": 14721.7,
+          "median_us": 14654.0,
+          "min_us": 14624.2,
+          "n": 15,
+          "p99_us": 14721.7
+        },
+        "sieve": {
+          "max_us": 7531.6,
+          "median_us": 7428.6,
+          "min_us": 7342.9,
+          "n": 15,
+          "p99_us": 7531.6
+        }
+      }
+    },
+    {
+      "bellek_siniri": {
+        "buyuk_hata": "error while executing at wasm backtrace:",
+        "buyuk_mib": 64,
+        "buyuk_reddedildi": true,
+        "kucuk_deger": 130560,
+        "kucuk_mib": 4,
+        "kucuk_ok": true,
+        "kucuk_sonrasi_sayfa": 82,
+        "sinir_bytes": 16777216,
+        "sonrasi_fib10_ok": true
+      },
+      "derleme": {
+        "max_us": 72412.9,
+        "median_us": 39083.8,
+        "min_us": 37371.6,
+        "n": 5,
+        "p99_us": 72412.9
+      },
+      "dogruluk_degerleri": {
+        "alloc_stress": 254637543,
+        "bytes_hash": -7209071498523172059,
+        "fib": 2178309,
+        "host_calls": 20000100000,
+        "loop_only": 19999900000,
+        "mandel": 2831778,
+        "sieve": 148933
+      },
+      "host_cagri_basina_net_ns": 142.7,
+      "host_tick_sayisi": 4000000,
+      "kesme": {
+        "basari": true,
+        "hata": "error while executing at wasm backtrace:",
+        "kesme_gecikmesi_ms": 0.0,
+        "toplam_ms": 50.9,
+        "yakit": 20000000,
+        "yontem": "fuel+epoch"
+      },
+      "motor": "wasmtime-pulley",
+      "ornekleme": {
+        "max_us": 74.8,
+        "median_us": 26.3,
+        "min_us": 25.4,
+        "n": 20,
+        "p99_us": 74.8
+      },
+      "sureler_us": {
+        "alloc_stress": {
+          "max_us": 111702.7,
+          "median_us": 111455.2,
+          "min_us": 111316.6,
+          "n": 15,
+          "p99_us": 111702.7
+        },
+        "bytes_hash": {
+          "max_us": 259037.0,
+          "median_us": 258840.1,
+          "min_us": 258310.3,
+          "n": 15,
+          "p99_us": 259037.0
+        },
+        "fib": {
+          "max_us": 265824.8,
+          "median_us": 264916.1,
+          "min_us": 264675.6,
+          "n": 15,
+          "p99_us": 265824.8
+        },
+        "host_calls": {
+          "max_us": 32918.1,
+          "median_us": 32824.4,
+          "min_us": 31372.2,
+          "n": 15,
+          "p99_us": 32918.1
+        },
+        "loop_only": {
+          "max_us": 4369.8,
+          "median_us": 4292.3,
+          "min_us": 4279.3,
+          "n": 15,
+          "p99_us": 4369.8
+        },
+        "mandel": {
+          "max_us": 529494.0,
+          "median_us": 528516.1,
+          "min_us": 490405.7,
+          "n": 15,
+          "p99_us": 529494.0
+        },
+        "sieve": {
+          "max_us": 122666.0,
+          "median_us": 122287.3,
+          "min_us": 121745.9,
+          "n": 15,
+          "p99_us": 122666.0
+        }
+      }
+    },
+    {
+      "bellek_siniri": {
+        "buyuk_hata": "growth operation limited",
+        "buyuk_mib": 64,
+        "buyuk_reddedildi": true,
+        "kucuk_deger": 130560,
+        "kucuk_mib": 4,
+        "kucuk_ok": true,
+        "kucuk_sonrasi_sayfa": 82,
+        "sinir_bytes": 16777216,
+        "sonrasi_fib10_ok": true
+      },
+      "derleme": {
+        "max_us": 1352.4,
+        "median_us": 858.5,
+        "min_us": 830.6,
+        "n": 5,
+        "p99_us": 1352.4
+      },
+      "dogruluk_degerleri": {
+        "alloc_stress": 254637543,
+        "bytes_hash": -7209071498523172059,
+        "fib": 2178309,
+        "host_calls": 20000100000,
+        "loop_only": 19999900000,
+        "mandel": 2831778,
+        "sieve": 148933
+      },
+      "host_cagri_basina_net_ns": 33.7,
+      "host_tick_sayisi": 4000000,
+      "kesme": {
+        "basari": true,
+        "hata": "all fuel consumed by WebAssembly",
+        "kesme_gecikmesi_ms": 9.8,
+        "toplam_ms": 9.8,
+        "yakit": 20000000,
+        "yontem": "fuel"
+      },
+      "motor": "wasmi",
+      "ornekleme": {
+        "max_us": 78.7,
+        "median_us": 8.2,
+        "min_us": 7.9,
+        "n": 20,
+        "p99_us": 78.7
+      },
+      "sureler_us": {
+        "alloc_stress": {
+          "max_us": 28193.5,
+          "median_us": 28116.0,
+          "min_us": 28008.7,
+          "n": 15,
+          "p99_us": 28193.5
+        },
+        "bytes_hash": {
+          "max_us": 71453.4,
+          "median_us": 71187.6,
+          "min_us": 71033.6,
+          "n": 15,
+          "p99_us": 71453.4
+        },
+        "fib": {
+          "max_us": 83649.1,
+          "median_us": 83472.8,
+          "min_us": 83402.6,
+          "n": 15,
+          "p99_us": 83649.1
+        },
+        "host_calls": {
+          "max_us": 7723.8,
+          "median_us": 7698.2,
+          "min_us": 7689.6,
+          "n": 15,
+          "p99_us": 7723.8
+        },
+        "loop_only": {
+          "max_us": 981.8,
+          "median_us": 951.5,
+          "min_us": 950.4,
+          "n": 15,
+          "p99_us": 981.8
+        },
+        "mandel": {
+          "max_us": 58037.8,
+          "median_us": 57223.2,
+          "min_us": 54220.1,
+          "n": 15,
+          "p99_us": 58037.8
+        },
+        "sieve": {
+          "max_us": 31440.0,
+          "median_us": 31210.3,
+          "min_us": 30023.3,
+          "n": 15,
+          "p99_us": 31440.0
+        }
+      }
+    }
+  ],
+  "olcum": {
+    "alloc_n": 2000000,
+    "bellek_siniri_bytes": 16777216,
+    "compile_reps": 5,
+    "epoch_delay_ms": 50,
+    "fib_n": 32,
+    "hash_len": 4194304,
+    "host_calls_n": 200000,
+    "instantiate_reps": 20,
+    "mandel_h": 288,
+    "mandel_iter": 100,
+    "mandel_w": 384,
+    "measured": 15,
+    "quick": false,
+    "sieve_n": 2000000,
+    "spin_fuel": 20000000,
+    "warmup": 5,
+    "wasm_bytes": 25206
+  },
+  "sonuc": "gecti"
+}

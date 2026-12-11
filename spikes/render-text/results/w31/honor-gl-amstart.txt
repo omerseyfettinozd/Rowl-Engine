@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.rowl.rtspike/android.app.NativeActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.rowl.rtspike/android.app.NativeActivity
+TotalTime: 214
+WaitTime: 219
+Complete

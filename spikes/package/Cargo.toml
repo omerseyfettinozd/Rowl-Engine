@@ -6,10 +6,13 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+# ed25519-dalek 3: the old "std" feature is gone; "alloc" is its successor.
+# "rand_core" enables SigningKey::generate (rand_core 0.10 CryptoRng).
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "rand_core", "zeroize"] }
+getrandom = { version = "0.4", features = ["sys_rng"] }
 blake3 = "1.8"
 sha2 = "0.10"
-zstd = "0.13"
+zstd = "0.14"
 chacha20 = "0.9"
 aes-gcm = "0.10"
 serde = { version = "1", features = ["derive"] }

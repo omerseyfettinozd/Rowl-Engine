@@ -1,0 +1,18 @@
+[package]
+name = "wasm-host"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "wasm-bench"
+path = "src/main.rs"
+
+[dependencies]
+# Verified in wasmtime 51.0.1 registry sources: Pulley is selected with
+# Config::target("pulley64"); the public Strategy enum has no Pulley
+# variant in this release.
+wasmtime = { version = "51", features = ["cranelift", "pulley"] }
+wasmi = "2"
+serde_json = "1"

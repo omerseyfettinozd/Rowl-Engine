@@ -17,12 +17,18 @@ embed = ["common/embed"]
 
 [dependencies]
 common = { path = "../common" }
-wgpu = "30"
+# wgpu 31: the default feature set already includes "gles", "vulkan" and
+# "wgsl"; "gles"/"vulkan" are also listed explicitly so the Android GLES
+# (EGL) path is compiled in. EGL/GLES system libraries are loaded by
+# wgpu-hal from the Android system images; no extra crate is needed.
+wgpu = { version = "31", features = ["gles", "vulkan"] }
 winit = "0.30"
 pollster = "1"
 bytemuck = "1"
 log = "0.4"
 tracing = "0.1.44"
+# PNG encoding for the RT_SHOT screenshot (same crate/version as common).
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { version = "0.30", features = ["android-native-activity"] }

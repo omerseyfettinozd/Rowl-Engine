@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TieredPGO>true</TieredPGO>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <!-- Exact pins (no ranges) for reproducible spike results. MessagePack
+       4.1.1 replaces 2.5.140, whose known-vulnerable transitive
+       dependencies produced the restore warnings. -->
+  <ItemGroup>
+    <PackageReference Include="MessagePack" Version="4.1.1" />
+    <PackageReference Include="Tomlyn" Version="2.11.2" />
+  </ItemGroup>
+</Project>

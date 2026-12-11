@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dock="using:Dock.Avalonia.Controls"
+        x:Class="EditorDockSpike.MainWindow"
+        Title="Rowl — Dock denemesi (K9)" Width="1440" Height="900">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="6">
+      <Button Content="Düzeni kaydet" Click="OnSave"/>
+      <Button Content="Düzeni yükle" Click="OnLoad"/>
+      <Button Content="Varsayılan düzen" Click="OnReset"/>
+      <Menu>
+        <MenuItem x:Name="PanelsMenu" Header="Paneller ▾"/>
+      </Menu>
+    </StackPanel>
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="8,4" Opacity="0.8"
+               Text="Bir paneli başlığından sürükle: kare süresi bırakınca burada yazar."/>
+    <dock:DockControl x:Name="Dock" InitializeLayout="False" InitializeFactory="True"/>
+  </DockPanel>
+</Window>
