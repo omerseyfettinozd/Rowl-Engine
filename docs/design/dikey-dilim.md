@@ -70,7 +70,7 @@ Testler: slice-core 9 (d1) + 7 (d5) + 1, slice-audio 1, slice-ffi 2 — hepsi ge
 
 Bulgular / Faz 1'e taşınacaklar:
 - **PC ilk kare (izole pc-eye oturumu) 1,3–1,6 sn**: adaptör ~600 ms + yüzey ~550 ms, sayılar koşudan koşuya aynı (zaman aşımı/bileşik sunucu kaynaklı). Aynı oturumda kabul edilmiş render-text de 1,4 sn. Gerçek Hyprland'de ölçülmeli.
-- Masaüstünde varsayılan GPU `LowPower` (tümleşik). Uyuyan ayrık GPU'yu uyandırmak gereksiz; bellek 237 → ~150 MB. `SLICE_GPU=high` ayrık GPU ister.
+- Masaüstü GPU seçimi: `LowPower` (tümleşik) izole oturumda hızlı ve az bellekli göründü, ama Chaple'ın Hyprland'inde (ekran NVIDIA'ya bağlı, MUX yok) Radeon'da çizilen pencere **siyah** kaldı. Varsayılan yeniden `HighPerformance`; `SLICE_GPU=low` tümleşik GPU ister. Faz 1: adaptörü ekranı süren GPU'ya göre seç. Gerçek oturumda boru hattı 284 ms'de hazır.
 - Telemetri olayı p99'u bir koşuda 9,7 µs (bütçe 1 µs); 5 tekrarda 0,32 µs. Olası neden (iz alınarak doğrulanmadı): 64 KB tampon boşaltması (eşzamanlı `write`) ölçülen olayın içine denk geliyor. Motorda telemetri yazımı ayrı iş parçacığına alınmalı.
 - bevy_ecs 0.20'de kaynaklar da varlık: `World::clear_entities` durum kaynağını siler; sahne varlıkları tek tek silinmeli.
 - mlua (Luau) tam sayı değerli sayıları `Value::Integer` verir; dönüşümler ikisini de kabul etmeli.

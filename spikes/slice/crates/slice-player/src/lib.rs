@@ -545,13 +545,14 @@ fn surface_and_adapter(
         return Err("forced failure (SLICE_FORCE_VK_FAIL)".into());
     }
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-        // Görsel roman: tümleşik GPU yeter, pil ve açılış için daha iyi
-        // (hibrit dizüstünde uyuyan ayrık GPU'yu uyandırmak ~600 ms).
-        // SLICE_GPU=high ayrık GPU'yu ister.
-        power_preference: if cfg_var("SLICE_GPU").is_some_and(|v| v.trim() == "high") {
-            wgpu::PowerPreference::HighPerformance
-        } else {
+        // Varsayılan ayrık/yüksek performanslı GPU: hibrit dizüstünde ekran
+        // ayrık GPU'ya bağlıysa (MUX yok) tümleşik GPU'da çizip aktarmak
+        // Hyprland'de siyah pencere veriyor (2026-12-12). SLICE_GPU=low
+        // tümleşik GPU'yu ister (pil; ekran iGPU'daysa doğru seçim).
+        power_preference: if cfg_var("SLICE_GPU").is_some_and(|v| v.trim() == "low") {
             wgpu::PowerPreference::LowPower
+        } else {
+            wgpu::PowerPreference::HighPerformance
         },
         compatible_surface: Some(&surface),
         force_fallback_adapter: false,
