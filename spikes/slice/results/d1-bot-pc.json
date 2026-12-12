@@ -3,9 +3,9 @@
   "branches": {
     "choices_taken": 3,
     "endings": [
+      "0192a6c0-0000-7000-8000-000000000011",
       "0192a6c0-0000-7000-8000-000000000012",
-      "0192a6c0-0000-7000-8000-000000000013",
-      "0192a6c0-0000-7000-8000-000000000011"
+      "0192a6c0-0000-7000-8000-000000000013"
     ],
     "errors": [],
     "first_pass_endings": 2,
@@ -14,7 +14,7 @@
   "checks": [
     {
       "budget_ms": null,
-      "detail": "endings=[\"0192a6c0-0000-7000-8000-000000000012\", \"0192a6c0-0000-7000-8000-000000000013\", \"0192a6c0-0000-7000-8000-000000000011\"] choices_taken=3 errors=[]",
+      "detail": "endings=[\"0192a6c0-0000-7000-8000-000000000011\", \"0192a6c0-0000-7000-8000-000000000012\", \"0192a6c0-0000-7000-8000-000000000013\"] choices_taken=3 errors=[]",
       "name": "branches_all_endings",
       "pass": true
     },
@@ -26,7 +26,7 @@
     },
     {
       "budget_ms": null,
-      "detail": "gizli_taken=true endings=[\"0192a6c0-0000-7000-8000-000000000012\", \"0192a6c0-0000-7000-8000-000000000013\", \"0192a6c0-0000-7000-8000-000000000011\"]",
+      "detail": "gizli_taken=true endings=[\"0192a6c0-0000-7000-8000-000000000011\", \"0192a6c0-0000-7000-8000-000000000012\", \"0192a6c0-0000-7000-8000-000000000013\"]",
       "name": "hidden_path_unlocked_second_pass",
       "pass": true
     },
@@ -44,52 +44,52 @@
     },
     {
       "budget_ms": 200.0,
-      "median_ms": 1.323421,
+      "median_ms": 1.46049,
       "name": "budget_scene_change",
-      "p99_ms": 1.481913,
+      "p99_ms": 1.584949,
       "pass": true
     },
     {
       "budget_ms": 33.0,
-      "median_ms": 0.011404,
+      "median_ms": 0.010529,
       "name": "budget_line_advance",
-      "p99_ms": 0.012707,
+      "p99_ms": 0.034201,
       "pass": true
     },
     {
       "budget_ms": 0.1,
-      "median_ms": 0.001644,
+      "median_ms": 0.001522,
       "name": "budget_cond_eval",
-      "p99_ms": 0.00514,
+      "p99_ms": 0.001623,
       "pass": true
     },
     {
       "budget_ms": 50.0,
-      "median_ms": 2.240156,
+      "median_ms": 2.617776,
       "name": "budget_save_write",
-      "p99_ms": 2.385446,
+      "p99_ms": 2.881467,
       "pass": true
     },
     {
       "budget_ms": 250.0,
-      "median_ms": 0.078497,
+      "median_ms": 0.070968,
       "name": "budget_save_load",
-      "p99_ms": 0.164971,
+      "p99_ms": 0.098308,
       "pass": true
     },
     {
       "budget_ms": 0.002,
-      "median_ms": 0.000311,
+      "median_ms": 0.00027,
       "name": "budget_telemetry_event",
-      "p99_ms": 0.000371,
-      "pass": true
+      "p99_ms": 0.009707,
+      "pass": false
     },
     {
       "budget_ms": 5.0,
       "budget_typical_ms": 1.0,
-      "median_ms": 0.038281,
+      "median_ms": 0.033706,
       "name": "budget_script_call",
-      "p99_ms": 0.054596,
+      "p99_ms": 0.049349,
       "pass": true
     },
     {
@@ -108,70 +108,70 @@
   "measurements_ms": {
     "cond_eval": {
       "budget_ms": 0.1,
-      "max_ms": 0.012968,
-      "median_ms": 0.001644,
-      "min_ms": 0.001564,
+      "max_ms": 0.009277,
+      "median_ms": 0.001522,
+      "min_ms": 0.001442,
       "n": 300,
-      "p99_ms": 0.00514,
+      "p99_ms": 0.001623,
       "pass": true
     },
     "line_advance": {
       "budget_ms": 33.0,
-      "max_ms": 0.012707,
-      "median_ms": 0.011404,
-      "min_ms": 0.010763,
+      "max_ms": 0.034201,
+      "median_ms": 0.010529,
+      "min_ms": 0.009217,
       "n": 30,
-      "p99_ms": 0.012707,
+      "p99_ms": 0.034201,
       "pass": true
     },
     "save_load": {
       "budget_ms": 250.0,
-      "max_ms": 0.164971,
-      "median_ms": 0.078497,
-      "min_ms": 0.07498,
+      "max_ms": 0.098308,
+      "median_ms": 0.070968,
+      "min_ms": 0.069045,
       "n": 30,
-      "p99_ms": 0.164971,
+      "p99_ms": 0.098308,
       "pass": true
     },
     "save_write": {
       "budget_ms": 50.0,
-      "max_ms": 2.385446,
-      "median_ms": 2.240156,
-      "min_ms": 2.055333,
+      "max_ms": 2.881467,
+      "median_ms": 2.617776,
+      "min_ms": 2.340611,
       "n": 30,
-      "p99_ms": 2.385446,
+      "p99_ms": 2.881467,
       "pass": true
     },
     "scene_change": {
       "budget_ms": 200.0,
-      "max_ms": 1.481913,
-      "median_ms": 1.323421,
-      "min_ms": 1.224516,
+      "max_ms": 1.584949,
+      "median_ms": 1.46049,
+      "min_ms": 1.278126,
       "n": 30,
-      "p99_ms": 1.481913,
+      "p99_ms": 1.584949,
       "pass": true
     },
     "script_call": {
       "budget_hard_ms": 5.0,
       "budget_typical_ms": 1.0,
-      "max_ms": 0.061751,
-      "median_ms": 0.038281,
-      "min_ms": 0.036948,
+      "max_ms": 0.057524,
+      "median_ms": 0.033706,
+      "min_ms": 0.032028,
       "n": 100,
-      "p99_ms": 0.054596,
+      "p99_ms": 0.049349,
       "pass": true
     },
     "telemetry_event": {
       "budget_ms": 0.002,
-      "max_ms": 0.00041,
-      "median_ms": 0.000311,
-      "min_ms": 0.00029,
+      "max_ms": 0.013074,
+      "median_ms": 0.00027,
+      "min_ms": 0.00026,
       "n": 300,
-      "p99_ms": 0.000371,
-      "pass": true
+      "p99_ms": 0.009707,
+      "pass": false
     }
   },
-  "pass": true,
+  "pass": false,
   "platform": "linux",
   "save_load_lines": {
     "covered": 15,
@@ -253,7 +253,7 @@
         "rules": []
       },
       {
-        "detail": "hata=bozuk kayıt karantinaya alındı: results/bot-work-11236/sc-saves-corrupt/save-3.json (expected value at line 1 column 1)",
+        "detail": "hata=bozuk kayıt karantinaya alındı: results/bot-work-64786/sc-saves-corrupt/save-3.json (expected value at line 1 column 1)",
         "name": "corrupt_quarantined",
         "pass": true,
         "rules": []

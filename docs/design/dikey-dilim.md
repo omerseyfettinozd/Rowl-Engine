@@ -56,3 +56,23 @@ spikes/slice/
 - Bot bütün dalları hatasız geziyor; kayıt/yükleme senaryoları geçiyor.
 - Editörde alan düzenleme oyuna yansıyor.
 - Chaple gerçek pencerede denedi.
+
+## Durum (2026-12-12)
+
+| Kilometre taşı | Durum | Kanıt |
+|---|---|---|
+| M1 çekirdek + bot | Geçti | `slice-bot`: 3 son, 15/15 satır, her satırda kaydet/yükle, hikâye-değişti kuralları; PC + Honor PASS (`results/d1-bot-*.json`) |
+| M2 oyuncu + ses | Geçti (gerçek pencere denemesi bekliyor) | Honor Vulkan: ilk kare 266 ms, girdi→ekran p99 14 ms, kare işi p99 6,3 ms, durağan ekranda 0 kare, VmHWM 218 MB; Honor GL: ilk kare 296 ms, p99 13,6 ms; 3× arka plan/dönüş temiz |
+| M3 editör | Öz-test geçti | `slice-ffi` C ABI + Avalonia: satır metni değiştir → dosya atomik yazılır → önizleme 15 ms'de güncel (`scripts/editor-run.sh`) |
+| M4 kabul | Bekliyor | Chaple gerçek pencerede dener; PC ilk kare gerçek oturumda ölçülür |
+
+Testler: slice-core 9 (d1) + 7 (d5) + 1, slice-audio 1, slice-ffi 2 — hepsi geçiyor.
+
+Bulgular / Faz 1'e taşınacaklar:
+- **PC ilk kare (izole pc-eye oturumu) 1,3–1,6 sn**: adaptör ~600 ms + yüzey ~550 ms, sayılar koşudan koşuya aynı (zaman aşımı/bileşik sunucu kaynaklı). Aynı oturumda kabul edilmiş render-text de 1,4 sn. Gerçek Hyprland'de ölçülmeli.
+- Masaüstünde varsayılan GPU `LowPower` (tümleşik). Uyuyan ayrık GPU'yu uyandırmak gereksiz; bellek 237 → ~150 MB. `SLICE_GPU=high` ayrık GPU ister.
+- Telemetri olayı p99'u bir koşuda 9,7 µs (bütçe 1 µs); 5 tekrarda 0,32 µs. Olası neden (iz alınarak doğrulanmadı): 64 KB tampon boşaltması (eşzamanlı `write`) ölçülen olayın içine denk geliyor. Motorda telemetri yazımı ayrı iş parçacığına alınmalı.
+- bevy_ecs 0.20'de kaynaklar da varlık: `World::clear_entities` durum kaynağını siler; sahne varlıkları tek tek silinmeli.
+- mlua (Luau) tam sayı değerli sayıları `Value::Integer` verir; dönüşümler ikisini de kabul etmeli.
+- Kontrol turu (D5): döngüsel Luau tablosu çökmesi, zaman aşımında yazılan değişkenlerin kalması, biten müziğin underrun sayması, telemetri rotasyonu, kayıt kenar durumları düzeltildi. Belirsiz kalanlar (spike kapsamı): bölüm başı geri dönüşü, `migrations/save`, `rollback`, `audio.position`, `state` yazımı, çok parmak dokunma.
+- İşçi denetimi: Muse Ember dört kez istenmeden kod bozdu (dörtgen köşesi, rapor anahtarı, tarih fonksiyonu, 221 satır silme) ve bir renk değiştirdi; hepsi satır satır fark denetiminde yakalandı.

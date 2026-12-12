@@ -492,6 +492,8 @@ struct App {
     last_presented_revision: Option<u64>,
     last_presented_hover: Option<usize>,
     last_presented_size: Option<(u32, u32)>,
+    last_presented_pressed: Option<usize>,
+    last_presented_local_error: Option<String>,
     t_first: Option<Instant>,
     startup_ms: f64,
     last_tick: Option<Instant>,
@@ -1505,7 +1507,7 @@ impl App {
                 panel[0] + 40.0,
                 panel[1] + 110.0,
                 panel[2] - 80.0,
-                [1.0, 0.98, 0.92, 1.0],
+                [0.85, 0.87, 0.92, 1.0],
                 true,
             );
             self.emit_text(
@@ -1546,6 +1548,14 @@ impl App {
         let clean = self.last_presented_revision == Some(frame.revision)
             && self.last_presented_hover == self.hover
             && self.last_presented_size == Some(surf_size);
+        let clean = clean
+            && self.last_presented_pressed == self.pressed_choice
+            && self.last_presented_local_error.as_deref() == self.local_error.as_deref();
+        if clean && !self.finish_after_present {
+            self.idle_suppressed += 1;
+            self.dirty = false;
+            return;
+        }
         let batches = self.build_vertices(&frame);
 
         // CPU images still missing on the GPU (decoded once, cached).
@@ -1687,6 +1697,8 @@ impl App {
         self.last_presented_revision = Some(frame.revision);
         self.last_presented_hover = self.hover;
         self.last_presented_size = Some(surf_size);
+        self.last_presented_pressed = self.pressed_choice;
+        self.last_presented_local_error = self.local_error.clone();
         self.dirty = false;
 
         if self.finish_after_present {
@@ -1792,6 +1804,8 @@ impl ApplicationHandler for App {
         self.last_presented_revision = None;
         self.last_presented_hover = None;
         self.last_presented_size = None;
+        self.last_presented_pressed = None;
+        self.last_presented_local_error = None;
         self.dirty = true;
     }
 
@@ -2064,6 +2078,8 @@ fn run_inner(
         last_presented_revision: None,
         last_presented_hover: None,
         last_presented_size: None,
+        last_presented_pressed: None,
+        last_presented_local_error: None,
         t_first: None,
         startup_ms: 0.0,
         last_tick: None,

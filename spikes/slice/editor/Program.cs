@@ -68,10 +68,15 @@ internal static class Program
             AppBuilder.Configure<SliceEditorApp>()
                 .UsePlatformDetect()
                 .StartWithClassicDesktopLifetime(Array.Empty<string>());
-            return Environment.ExitCode;
+            return SliceEditorApp.SelfTestExitCode ?? Environment.ExitCode;
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine(ex.ToString());
+            if (selfTest && SliceEditorApp.SelfTestExitCode is { } finishedCode)
+            {
+                return finishedCode;
+            }
             return Fail(selfTest, ex.Message, 1);
         }
         finally
@@ -115,6 +120,7 @@ internal sealed class SliceEditorApp : Application
     public static string WorkGameDir = "";
     public static string SaveDir = "";
     public static bool SelfTest;
+    public static int? SelfTestExitCode;
 
     public override void Initialize()
     {

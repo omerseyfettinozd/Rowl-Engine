@@ -40,6 +40,7 @@ internal sealed class MainWindow : Window
     private string? _lastFrameText;
     private string? _previewText;
     private bool _finished;
+    private bool _selfTestStarted;
     private DispatcherTimer? _watchdog;
 
     public MainWindow(string workGameDir, string saveDir, bool selfTest)
@@ -114,6 +115,8 @@ internal sealed class MainWindow : Window
     {
         RefreshPreview(overwriteLineText: true);
         if (!_selfTest) return;
+        if (_finished || _selfTestStarted) return;
+        _selfTestStarted = true;
 
         _watchdog = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _watchdog.Tick += (_, _) => FinishSelfTest(false, "zaman aşımı (30 s)");
@@ -124,6 +127,7 @@ internal sealed class MainWindow : Window
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine(ex.ToString());
             FinishSelfTest(false, ex.Message);
         }
     }
@@ -133,16 +137,22 @@ internal sealed class MainWindow : Window
     /// frame JSON'da ve önizlemede yeni metni doğrular, Uygula→önizleme
     /// güncellenme süresini ölçüp PASS/FAIL yazarak çıkar.
     /// </summary>
-    private void RunSelfTest()
+    private async void RunSelfTest()
     {
+      try
+      {
         var tb = _lastFrame?.Textbox
             ?? throw new InvalidOperationException("önizlemede diyalog satırı (textbox) yok");
         _ = tb;
 
+        // İlk kare çizildikten sonra ölç; açılış gecikmesi Uygula süresine karışmasın.
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
         const string marker = "D4 selftest satırı — Uygula ile güncellendi";
         _lineTextBox.Text = marker;
         var sw = Stopwatch.StartNew();
         ApplyLineText();
+        // Loaded; layout ve render sonrası işlenir, süre önizleme yeniden çizilene kadardır.
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
         sw.Stop();
         var ms = sw.ElapsedMilliseconds;
 
@@ -155,12 +165,19 @@ internal sealed class MainWindow : Window
             throw new InvalidOperationException("önizleme metni güncellenmedi");
         }
         FinishSelfTest(true, ms.ToString());
+      }
+      catch (Exception ex)
+      {
+        Console.Error.WriteLine(ex.ToString());
+        FinishSelfTest(false, ex.Message);
+      }
     }
 
     private void FinishSelfTest(bool ok, string detail)
     {
         if (_finished) return;
         _finished = true;
+        SliceEditorApp.SelfTestExitCode = ok ? 0 : 1;
         _watchdog?.Stop();
         if (ok)
         {
@@ -172,7 +189,8 @@ internal sealed class MainWindow : Window
             Console.WriteLine($"SLICE_EDITOR_SELFTEST FAIL {detail}");
             Environment.ExitCode = 1;
         }
-        Close();
+        // Opened işlenirken senkron Close, yaşam döngüsü kapanışında NRE üretiyor; kapatmayı ertele.
+        Dispatcher.UIThread.Post(() => Close());
     }
 
     private void ApplyLineText()
