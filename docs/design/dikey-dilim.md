@@ -64,7 +64,7 @@ spikes/slice/
 | M1 çekirdek + bot | Geçti | `slice-bot`: 3 son, 15/15 satır, her satırda kaydet/yükle, hikâye-değişti kuralları; PC + Honor PASS (`results/d1-bot-*.json`) |
 | M2 oyuncu + ses | Geçti (gerçek pencere denemesi bekliyor) | Honor Vulkan: ilk kare 266 ms, girdi→ekran p99 14 ms, kare işi p99 6,3 ms, durağan ekranda 0 kare, VmHWM 218 MB; Honor GL: ilk kare 296 ms, p99 13,6 ms; 3× arka plan/dönüş temiz |
 | M3 editör | Öz-test geçti | `slice-ffi` C ABI + Avalonia: satır metni değiştir → dosya atomik yazılır → önizleme 15 ms'de güncel (`scripts/editor-run.sh`) |
-| M4 kabul | Bekliyor | Chaple gerçek pencerede dener; PC ilk kare gerçek oturumda ölçülür |
+| M4 kabul | PC ölçümü geçti; Chaple'ın elle denemesi bekliyor | Gerçek Hyprland (NVIDIA RTX 5070): ilk kare 400 ms (bütçe 1,0 sn), VmHWM 186 MB, durağan 0 kare. Elle deneme ve kulak testi Chaple'da |
 
 Testler: slice-core 9 (d1) + 7 (d5) + 1, slice-audio 1, slice-ffi 2 — hepsi geçiyor.
 
