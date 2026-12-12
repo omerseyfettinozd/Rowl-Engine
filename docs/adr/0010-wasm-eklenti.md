@@ -28,7 +28,7 @@
 
 | Aday | Platform (ölçüm/belge/hedef) | Telemetri kancası |
 |---|---|---|
-| wasmi | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows, macOS, iOS doğrulanmadı (crate README'si cross-platform/no_std diyor; bu denemede o hedefler derlenmedi) | Açık: yakıt (fuel) ile kesme süresi, bellek sınırı hatası ve host çağrısı süresi ölçüldü (JSON alanları); ürün telemetri olayı Faz 5'te host çağrı sözleşmesine bağlanacak |
+| wasmi | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows: mingw ikilisi Wine altında koştu (2026-12-12, `spikes/wasm/results/windows-wine-ozet.txt`): doğruluk aynı, host çağrısı 32→36 ns, iş yükleri ×0,93–1,22, `mandel` ×1,77 (kayan nokta; gerçek Windows'ta doğrulanmalı); macOS, iOS doğrulanmadı | Açık: yakıt (fuel) ile kesme süresi, bellek sınırı hatası ve host çağrısı süresi ölçüldü (JSON alanları); ürün telemetri olayı Faz 5'te host çağrı sözleşmesine bağlanacak |
 | wasmtime (Cranelift) | Linux ölçüldü (PC), Android teknik olarak ölçüldü ama mobilde elendi (K25 JIT); Windows, macOS Cargo hedefleri var, ölçülmedi; iOS doğrulanmadı (JIT kapalı) | Açık: yakıt+epoch kesmesi, bellek sınırı hatası ve host çağrısı süresi ölçüldü |
 | wasmtime (Pulley) | wasmtime ile aynı crate/hedefler (Linux ve Android ölçüldü, elendi); Windows, macOS, iOS doğrulanmadı | Açık: yakıt+epoch kesmesi, bellek sınırı hatası ve host çağrısı süresi ölçüldü |
 
@@ -93,7 +93,7 @@ Değerler milisaniye cinsinden ortanca (yakıt sayacı kapalı).
 ## Ölçülmedi
 
 - iOS ölçülmedi; belge/Cargo hedefi durumu yukarıdaki platform tablosundadır.
-- Windows ölçülmedi; belge/Cargo hedefi durumu yukarıdaki platform tablosundadır.
+- Windows yalnız Wine altında ölçüldü (yukarıdaki tablo); gerçek Windows ölçülmedi.
 - macOS ölçülmedi; belge/Cargo hedefi durumu yukarıdaki platform tablosundadır.
 - Bu ADR için yeni ölçüm yok. Sayılar 2026-12-11 turundandır (`spikes/wasm/results/`).
 

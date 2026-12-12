@@ -110,8 +110,11 @@ Gerekçeler:
 
 ## Kabulden önce / açık işler
 
-- **Eksik cihazlar:** Redmi veya benzeri orta/alt Android (Mali/PowerVR GPU, 60 Hz), Vulkan'sız cihaz (GLES
-  yedeği), tablet; iOS `CAMetalLayer` denemesi (Mac/bulut, Faz 4); Windows ve macOS copy ölçümü.
+- **GLES (2026-12-12, alt sınır emülatörü, yazılım GPU, 720p):** copy 39 ms (p99 49), native 17 ms (p99 34);
+  bütçe 80 ms. native kip GLES'te ilk denemede çöktü: yüzey biçimi sabit `Rgba8UnormSrgb` idi, emülatör GL'i sRGB
+  yüzey vermiyor. Yüzeyin desteklediği biçime düşecek şekilde düzeltildi (sRGB yoksa renkler koyu çıkar; Faz 3'te
+  gölgelendiricide sRGB dönüşümü gerekir). Ayrıntı: `spikes/embed-view/results/android-sdk_gphone64_x86_64-ozet.txt`.
+- **Eksik cihazlar:** Redmi veya benzeri orta/alt Android (Mali/PowerVR GPU, 60 Hz), gerçek Vulkan'sız cihaz, tablet; iOS `CAMetalLayer` denemesi (Mac/bulut, Faz 4); Windows ve macOS copy ölçümü.
 - **Sıcaklık ve pil:** Honor'da araçlar değer vermedi; uzun oturum ölçümü (şarjsız) yapılmalı.
 - **Yalnız değişince çiz:** denemede sürekli çizim vardı; boşta işlemci/pil ölçümü üretim döngüsüyle tekrarlanmalı.
 - **shared'ın iyi sürümü** (semafor + çift görüntü) masaüstünde ölçülmeli; aynı GPU seçimi (UUID ile adaptör)

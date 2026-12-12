@@ -591,11 +591,13 @@ fn create_view_android_surface(
     // Surface capabilities - format, present_mode, alpha seç
     let caps = surface.get_capabilities(&adapter);
 
-    // sRGB format tercih et
+    // sRGB format tercih et; yoksa (ör. emülatör GLES) yüzeyin ilk biçimi. Bu durumda
+    // gölgelendirici doğrusal rengi sRGB'ye çevirmediği için görüntü koyu çıkar (yalnız ölçüm).
     let format = caps.formats.iter()
         .find(|f| f.is_srgb())
         .copied()
-        .unwrap_or(wgpu::TextureFormat::Rgba8UnormSrgb);
+        .or_else(|| caps.formats.first().copied())
+        .ok_or(RowlStatus::GpuError)?;
 
     // Present mode: Fifo (vsync) tercih et
     let present_mode = caps.present_modes.iter()

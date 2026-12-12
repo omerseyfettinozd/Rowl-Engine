@@ -1,0 +1,25 @@
+Aynı PC (Ryzen 9 8940HX): Linux yerel ikili vs Windows (mingw) ikilisi Wine altında, 2026-12-12. Ortanca µs; derleme ortanca ms. Doğruluk: üç motor iki ortamda aynı sonuç.
+== wasmtime-cranelift: host çağrısı 11.1 → 11.4 ns; derleme 31.52 → 35.61 ms
+   alloc_stress      3402.3 →     3434.7  (x1.01)
+   bytes_hash       12461.2 →    12470.1  (x1.00)
+   fib              10551.3 →    10528.6  (x1.00)
+   host_calls        2328.5 →     2376.7  (x1.02)
+   loop_only          105.2 →      105.8  (x1.01)
+   mandel           11910.2 →    11867.1  (x1.00)
+   sieve             5350.5 →     5352.7  (x1.00)
+== wasmtime-pulley: host çağrısı 141.7 → 158.6 ns; derleme 32.07 → 35.98 ms
+   alloc_stress     67323.0 →    67416.5  (x1.00)
+   bytes_hash      180646.2 →   196012.5  (x1.09)
+   fib             160300.7 →   158509.6  (x0.99)
+   host_calls       32201.6 →    35782.4  (x1.11)
+   loop_only         3870.8 →     4062.0  (x1.05)
+   mandel          489800.1 →   437727.3  (x0.89)
+   sieve           104645.2 →    98842.2  (x0.94)
+== wasmi: host çağrısı 32.0 → 35.9 ns; derleme 0.72 → 0.75 ms
+   alloc_stress     28841.6 →    35304.5  (x1.22)
+   bytes_hash       82697.5 →    92304.0  (x1.12)
+   fib              78628.0 →    84155.8  (x1.07)
+   host_calls        7588.3 →     8300.6  (x1.09)
+   loop_only         1197.6 →     1110.9  (x0.93)
+   mandel           47106.5 →    83454.8  (x1.77)
+   sieve            43647.1 →    49624.0  (x1.14)

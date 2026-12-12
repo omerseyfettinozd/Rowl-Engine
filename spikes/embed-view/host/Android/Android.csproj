@@ -3,7 +3,9 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-android</TargetFramework>
     <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
-    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifier>
+    <RustTarget Condition="'$(RustTarget)' == ''">aarch64-linux-android</RustTarget>
+    <RustAbi Condition="'$(RustAbi)' == ''">arm64-v8a</RustAbi>
     <ApplicationId>com.rowl.k24embed</ApplicationId>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
@@ -14,9 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="../Shared/Shared.csproj" />
     <PackageReference Include="Avalonia.Android" />
-    <!-- Rust Android cdylib (aarch64) -->
-    <AndroidNativeLibrary Include="../../target/aarch64-linux-android/release/librowl_embed.so">
-      <Abi>arm64-v8a</Abi>
+    <!-- Rust Android cdylib (ABI: scripts/android.sh) -->
+    <AndroidNativeLibrary Include="../../target/$(RustTarget)/release/librowl_embed.so">
+      <Abi>$(RustAbi)</Abi>
     </AndroidNativeLibrary>
   </ItemGroup>
 </Project>

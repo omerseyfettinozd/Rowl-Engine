@@ -35,7 +35,7 @@
 | # | İş | Neden (kaynak belge:satır) | Bağımlı | Büyüklük (S/M/L) | Bitti ölçütü |
 |---|---|---|---|---|---|
 | 16 | `rowl-util` kur. UUID, `ShortId`, hata kodu ve ciddiyet | `motor-modulleri.md:55,569` | 6 | S | Kimlik ve hata türleri tek yerde olur |
-| 17 | `rowl-telemetry` kur. En küçük JSONL `Sink` ve halka tampon. Yazıcı iş parçacığı denemesi (2026-12-12) bot p99'unu kötüleştirdi (0,18–0,41 → 0,41–5,4 µs); önce sıçramanın kökü izle ölçülür | `motor-modulleri.md:56,570`; `dikey-dilim.md:75`; `butceler.md:71` | 16 | M | Telemetri yazımı ana işi kilitlemez. Olay p99 bütçe altında kalır |
+| 17 | `rowl-telemetry` kur. En küçük JSONL `Sink` ve halka tampon. Yazıcı iş parçacığı denemesi (2026-12-12) bot p99'unu kötüleştirdi (0,18–0,41 → 0,41–5,4 µs). Sıçramanın kökü bulundu: 64 KB tampon boşaltması (~20 µs, olayların %0,13'ü); boşaltma kare sonuna/boşa alınır | `motor-modulleri.md:56,570`; `dikey-dilim.md:75`; `butceler.md:71` | 16 | M | Telemetri yazımı ana işi kilitlemez. Olay p99 bütçe altında kalır |
 | 18 | Ağ yasağı testini katman denetimine ekle. Çekirdek crate'leri `rowl-online`'a bağlanamaz | `cevrimici-temel.md:14,64`; `motor-modulleri.md:80` | 3 | S | Çekirdekten ağ uygulamasına bağlantı kırmızı verir. Ağ uygulaması yazılmaz |
 | 19 | `rowl-platform` dosya temelini kur. Dosya ve depo erişimi | `kod-duzeni.md:42`; `motor-modulleri.md:54`; `faz0-yol-haritasi.md:329` | 1 | M | Linux dosya yolu çalışır. Android SAF kanıtı: ölçülmedi |
 | 20 | `rowl-vfs` ve paket katmanını kur. Dosya, `.rowlpkg` ve mod katmanları. İmza doğrulama | `kod-duzeni.md:46`; `motor-modulleri.md:57`; `veri-modeli.md:255-259`; `faz0-yol-haritasi.md:122` | 19 | M | İmzalı paket açılır. Bozuk paket reddedilir. Aynı UUID üst katmanda ezer |

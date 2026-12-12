@@ -58,5 +58,5 @@ restore'da indirilir.
 - Telefon (320×640 px, 160 dpi): açılış 3,0 sn (soğuk), satıra dokununca Denetçi alttan açılır, sekmeler değişir.
 - Tablet (`wm size 1280x800`): Taslak B bölmeleri doğru; ikinci açılış 1,3 sn.
 - Bellek: toplam PSS 128 MB, yerel yığın 59 MB.
-- **Sorun:** sistem çubukları için kenar payı yok — üst çubuk durum çubuğunun, alt sekmeler hareket çubuğunun altına giriyor (Faz 3: `SafeArea`/inset desteği).
+- **Kenar payı (düzeltildi, 2026-12-12):** Android 15+ uygulamayı kenardan kenara çizer; Avalonia 12'de otomatik güvenli alan payı bu kabukta uygulanmadı, üst çubuk durum çubuğunun, alt sekmeler hareket çubuğunun altına giriyordu. `MobileShell` artık `InsetsManager.SafeAreaPadding`'i kenar payı olarak uygular ve değişimi izler (`results/emu-phone-kenar.png`, `results/emu-tablet-kenar.png`).
 - Ekran görüntüleri: `results/emu-phone.png`, `results/emu-phone2.png`, `results/emu-tablet.png`.

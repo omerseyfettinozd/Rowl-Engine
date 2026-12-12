@@ -2533,6 +2533,7 @@ name = "slice-core"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
+ "libc",
  "mlua",
  "serde",
  "serde_json",

@@ -1,0 +1,131 @@
+[
+ {
+  "adapter_backend": "gl",
+  "adapter_device_type": "other",
+  "adapter_driver": "",
+  "adapter_driver_info": "WebGL 2.0",
+  "adapter_name": "NVIDIA GeForce GTX 980, or similar",
+  "adapter_pick_reason": "web backends Backends(GL) request_adapter HighPerformance",
+  "auto_fell_back_to_gl": false,
+  "autoplay_aborted": false,
+  "autoplay_inputs": 33,
+  "autoplay_loops_completed": 3,
+  "frame_work_ms": {
+   "max_ms": 1,
+   "median_ms": 0,
+   "min_ms": 0,
+   "n": 23,
+   "p99_ms": 1
+  },
+  "frames_presented": 37,
+  "frames_presented_while_idle": 0,
+  "idle_redraw_requests_suppressed": 0,
+  "input_to_present_ms": {
+   "max_ms": 1,
+   "median_ms": 1,
+   "min_ms": 0,
+   "n": 22,
+   "p99_ms": 1
+  },
+  "keep_device": true,
+  "kind": "slice-player-autoplay",
+  "present_mode": "Fifo",
+  "requested_backend": "auto",
+  "startup_to_first_frame_ms": 172,
+  "surface": [
+   1600,
+   900
+  ],
+  "target_arch_wasm32": true,
+  "vm_hwm_mb": null,
+  "warmup_loops_skipped": 1,
+  "wasm_bytes": 9156306,
+  "page_to_wasm_init_ms": 279
+ },
+ {
+  "adapter_backend": "gl",
+  "adapter_device_type": "other",
+  "adapter_driver": "",
+  "adapter_driver_info": "WebGL 2.0",
+  "adapter_name": "NVIDIA GeForce GTX 980, or similar",
+  "adapter_pick_reason": "web backends Backends(GL) request_adapter HighPerformance",
+  "auto_fell_back_to_gl": false,
+  "autoplay_aborted": false,
+  "autoplay_inputs": 33,
+  "autoplay_loops_completed": 3,
+  "frame_work_ms": {
+   "max_ms": 1,
+   "median_ms": 1,
+   "min_ms": 0,
+   "n": 23,
+   "p99_ms": 1
+  },
+  "frames_presented": 39,
+  "frames_presented_while_idle": 0,
+  "idle_redraw_requests_suppressed": 0,
+  "input_to_present_ms": {
+   "max_ms": 2,
+   "median_ms": 1,
+   "min_ms": 0,
+   "n": 22,
+   "p99_ms": 2
+  },
+  "keep_device": true,
+  "kind": "slice-player-autoplay",
+  "present_mode": "Fifo",
+  "requested_backend": "auto",
+  "startup_to_first_frame_ms": 162,
+  "surface": [
+   1600,
+   900
+  ],
+  "target_arch_wasm32": true,
+  "vm_hwm_mb": null,
+  "warmup_loops_skipped": 1,
+  "wasm_bytes": 9156306,
+  "page_to_wasm_init_ms": 234
+ },
+ {
+  "adapter_backend": "gl",
+  "adapter_device_type": "other",
+  "adapter_driver": "",
+  "adapter_driver_info": "WebGL 2.0",
+  "adapter_name": "NVIDIA GeForce GTX 980, or similar",
+  "adapter_pick_reason": "web backends Backends(GL) request_adapter HighPerformance",
+  "auto_fell_back_to_gl": false,
+  "autoplay_aborted": false,
+  "autoplay_inputs": 33,
+  "autoplay_loops_completed": 3,
+  "frame_work_ms": {
+   "max_ms": 2,
+   "median_ms": 1,
+   "min_ms": 0,
+   "n": 23,
+   "p99_ms": 2
+  },
+  "frames_presented": 39,
+  "frames_presented_while_idle": 0,
+  "idle_redraw_requests_suppressed": 0,
+  "input_to_present_ms": {
+   "max_ms": 2,
+   "median_ms": 1,
+   "min_ms": 0,
+   "n": 22,
+   "p99_ms": 2
+  },
+  "keep_device": true,
+  "kind": "slice-player-autoplay",
+  "present_mode": "Fifo",
+  "requested_backend": "auto",
+  "startup_to_first_frame_ms": 157,
+  "surface": [
+   1600,
+   900
+  ],
+  "target_arch_wasm32": true,
+  "vm_hwm_mb": null,
+  "warmup_loops_skipped": 1,
+  "wasm_bytes": 9156306,
+  "page_to_wasm_init_ms": 244
+ }
+]

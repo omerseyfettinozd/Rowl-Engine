@@ -1,0 +1,14 @@
+pci id for fd 37: 10de:2d18, driver (null)
+pci id for fd 38: 10de:2d18, driver (null)
+MESA-EGL: warning: pci id for fd 36: 10de:2d18, driver (null)
+pci id for fd 37: 10de:2d18, driver (null)
+pci id for fd 38: 10de:2d18, driver (null)
+MESA-EGL: warning: egl: failed to create dri2 screen
+MESA-EGL: warning: pci id for fd 36: 10de:2d18, driver (null)
+pci id for fd 37: 10de:2d18, driver (null)
+pci id for fd 38: 10de:2d18, driver (null)
+MESA-EGL: warning: egl: failed to create dri2 screen
+MESA-EGL: warning: pci id for fd 36: 10de:2d18, driver (null)
+Motor basliyor: wasmtime-cranelift
+Motor basliyor: wasmtime-pulley
+Motor basliyor: wasmi

@@ -19,13 +19,21 @@ SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
 NDK="${ANDROID_NDK_HOME:-$SDK/ndk/28.2.13676358}"
 TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 
-export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android28-clang"
-export CC_aarch64_linux_android="$TC/aarch64-linux-android28-clang"
-export AR_aarch64_linux_android="$TC/llvm-ar"
+# ABI=arm64-v8a (telefon, varsayılan) | x86_64 (emülatör)
+ABI="${ABI:-arm64-v8a}"
+case "$ABI" in
+  arm64-v8a) RUST_TARGET=aarch64-linux-android; RID=android-arm64 ;;
+  x86_64)    RUST_TARGET=x86_64-linux-android;  RID=android-x64 ;;
+  *) echo "hata: bilinmeyen ABI=$ABI" >&2; exit 2 ;;
+esac
+T_=${RUST_TARGET//-/_}; TU=$(printf %s "$T_" | LC_ALL=C tr a-z A-Z)
+export "CARGO_TARGET_${TU}_LINKER=$TC/${RUST_TARGET}28-clang"
+export "CC_${T_}=$TC/${RUST_TARGET}28-clang"
+export "AR_${T_}=$TC/llvm-ar"
 
 # 1) Rust Android yerel kütüphanesi
-echo "=== Rust cdylib (aarch64-linux-android) ==="
-cargo build --release --target aarch64-linux-android
+echo "=== Rust cdylib ($RUST_TARGET) ==="
+cargo build --release --target "$RUST_TARGET"
 
 # 2) .NET Android APK (.NET android iş yükü: K41 ile aynı kullanıcı kopyası)
 DOTNET=${DOTNET:-$HOME/.cache/k41-dotnet/dotnet}
@@ -34,9 +42,10 @@ echo "=== .NET Android publish ==="
 "$DOTNET" publish host/Android -c Release \
   -p:AndroidSdkDirectory="$HOME/Android/Sdk" \
   -p:JavaSdkDirectory="${JAVA_HOME:-$HOME/Android/jdk-21}" \
+  -p:RuntimeIdentifier="$RID" -p:RustTarget="$RUST_TARGET" -p:RustAbi="$ABI" \
   --nologo -v q
 
-APK=$(find host/Android/bin/Release -name '*-Signed.apk' | head -n1 || true)
+APK=$(find host/Android/bin/Release -path "*$RID*" -name '*-Signed.apk' | head -n1 || true)
 if [ -z "$APK" ]; then
   APK=$(find host/Android/bin/Release -name '*.apk' | head -n1 || true)
 fi
@@ -47,7 +56,7 @@ fi
 
 echo "=== APK ve .so ==="
 ls -la "$APK"
-ls -la target/aarch64-linux-android/release/librowl_embed.so
+ls -la "target/$RUST_TARGET/release/librowl_embed.so"
 
 [ "$CMD" = "run" ] || exit 0
 
@@ -157,6 +166,6 @@ done
 done
 
 # Temizlik
-adb -s "$SERIAL" shell "setprop debug.k24.w ''; setprop debug.k24.h ''; setprop debug.k24.seconds ''; setprop debug.k24.bench ''; setprop debug.k24.mode ''; setprop debug.k24.overlay ''; setprop debug.k24.zfix ''" || true
+adb -s "$SERIAL" shell "setprop debug.k24.w ''; setprop debug.k24.h ''; setprop debug.k24.seconds ''; setprop debug.k24.bench ''; setprop debug.k24.mode ''; setprop debug.k24.overlay ''; setprop debug.k24.zfix ''; setprop debug.k24.backend ''" || true
 
 exit "$EXIT_CODE"

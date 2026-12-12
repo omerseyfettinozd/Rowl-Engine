@@ -230,22 +230,24 @@ fn web_url_param(name: &str) -> Option<String> {
     // SLICE_AUTOPLAY=1 + SLICE_LOOPS=3). ?loops=N overrides the loop count.
     let search = web_sys::window()?.location().search().ok()?;
     let query = search.strip_prefix('?').unwrap_or(&search);
+    // ?loops wins over ?autoplay=N regardless of parameter order.
     let mut autoplay: Option<String> = None;
+    let mut loops: Option<String> = None;
     for pair in query.split('&') {
         if let Some((k, v)) = pair.split_once('=') {
             match (name, k) {
                 ("SLICE_AUTOPLAY", "autoplay") => {
                     autoplay = Some(if v == "0" { "0".to_string() } else { "1".to_string() });
                 }
-                ("SLICE_LOOPS", "loops") => return Some(v.to_string()),
-                ("SLICE_LOOPS", "autoplay") => return Some(v.to_string()),
+                ("SLICE_LOOPS", "loops") => loops = Some(v.to_string()),
+                ("SLICE_LOOPS", "autoplay") => autoplay = Some(v.to_string()),
                 _ => {}
             }
         } else if name == "SLICE_AUTOPLAY" && pair == "autoplay" {
             autoplay = Some("1".to_string());
         }
     }
-    autoplay
+    loops.or(autoplay)
 }
 
 fn cfg_var(name: &str) -> Option<String> {

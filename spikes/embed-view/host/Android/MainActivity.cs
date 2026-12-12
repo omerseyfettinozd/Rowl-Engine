@@ -60,8 +60,18 @@ public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAn
             return reader.ReadToEnd().Trim();
         };
         Config.Report = line => Android.Util.Log.Info("k24", line);
+        // backend=gl|vulkan: wgpu ortamdan okur (WGPU_BACKEND); yerel ortama libc setenv ile yazılır.
+        var backend = Config.Provider("backend");
+        if (!string.IsNullOrEmpty(backend))
+        {
+            setenv("WGPU_BACKEND", backend, 1);
+            Config.Report($"K24_BACKEND {backend}");
+        }
         Config.NativeViewFactory = (w, h) => new NativeSceneView(w, h);
         Config.SnapshotDir = Android.App.Application.Context.GetExternalFilesDir(null)?.AbsolutePath;
         return base.CustomizeAppBuilder(builder).WithInterFont();
     }
+
+    [System.Runtime.InteropServices.DllImport("libc")]
+    private static extern int setenv(string name, string value, int overwrite);
 }

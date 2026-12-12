@@ -1,0 +1,5 @@
+emülatör rowl-alt-sinir (3 GB, API 36, SwiftShader yazılım GPU), 1280x720, 3 koşu; ortanca=koşu ortancalarının ortancası, p99=en kötü koşu
+copy       backend=Vulkan gecikme 45.4 (71.1) ms | kare 19.9 ms | render 0.50 okuma 13.48 C# 14.30 | CPU %95-98 | PSS 131-136 MB
+copy-gl    backend=Gl   gecikme 39.4 (49.2) ms | kare 17.0 ms | render 7.95 okuma 2.59 C# 11.60 | CPU %94-99 | PSS 139-139 MB
+native     backend=Vulkan gecikme 16.6 (24.5) ms | kare 16.7 ms | render 1.01 okuma 0.29 C# 2.06 | CPU %20-21 | PSS 130-131 MB
+native-gl  backend=Gl   gecikme 16.7 (34.1) ms | kare 16.7 ms | render 1.36 okuma 13.73 C# 15.59 | CPU %85-87 | PSS 125-126 MB
