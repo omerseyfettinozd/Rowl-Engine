@@ -22,12 +22,13 @@
 //! <asset>-ktx2-uastc-<rdooff|rdoon>-<nomip|mip>-zstd<level>.ktx2 and
 //! format = "ktx2-uastc-zstd" with zstd_level = Some(level).
 //!
-//! AVIF (K14 second round): the opaque background (1920x1080) and ui
-//! assets also get a ravif AVIF variant (<asset>-avif.avif,
-//! format = "avif", see `encode_avif_rgba` in lib.rs: 8-bit 4:4:4,
-//! q80, speed 4). The alpha-carrying characters are skipped: this
-//! round's decoder does not handle alpha items, so writing them
-//! would produce files the bench cannot measure.
+//! AVIF (K14 second round): every asset also gets a ravif AVIF
+//! variant (<asset>-avif.avif, format = "avif", see
+//! `encode_avif_rgba` in lib.rs: 8-bit 4:4:4, q80, speed 4). The
+//! alpha-carrying characters write a monochrome alpha AV1 item
+//! (ravif omits it for the opaque background/ui), which
+//! `decode_avif_rgba` merges back, so the bench measures them
+//! on the same path.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -241,7 +242,7 @@ fn run() -> Result<(), String> {
         format!("basis iş parçacığı sayısı: {threads}"),
         "KTX2 kapsayıcısı: vkFormat=0, BasisLZ, tek düzey kaydı içinde .basis blob'u (bkz. src/lib.rs üstbilgisi).".to_string(),
         "KTX2-UASTC-zstd varyantları: aynı .basis blob'u, supercompressionScheme=2 (Zstandard), düzey 3/9/19; byteLength sıkıştırılmış, uncompressedByteLength blob boyutu.".to_string(),
-        format!("AVIF (ravif {AVIF_QUALITY:.0}/hız {AVIF_SPEED}, 8 bit 4:4:4): yalnız opak background ve ui yazılır; alfalı karakterler bu turda yok."),
+        format!("AVIF (ravif {AVIF_QUALITY:.0}/hız {AVIF_SPEED}, 8 bit 4:4:4): tüm varlıklar için yazılır; alfalı karakterlerde alfa yardımcı öğesi de kodlanır, opak varlıklarda tek öğe kalır."),
     ];
 
     for asset in &assets {
@@ -292,9 +293,10 @@ fn run() -> Result<(), String> {
             });
         }
 
-        // AVIF: opaque assets only (background 1920x1080, ui); the
-        // alpha-carrying characters are skipped this round.
-        if matches!(asset.name, "background" | "ui") {
+        // AVIF for every asset: ravif writes an alpha item only
+        // when some pixel is not opaque (characters), opaque
+        // assets (background, ui) stay single-item.
+        {
             let file = format!("{}-avif.avif", asset.name);
             let path = out_dir.join(&file);
             eprintln!("üretiliyor: {file} (ravif, uzun sürebilir)");

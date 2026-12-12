@@ -29,7 +29,11 @@
 //! rav1d 1.1, the pure-Rust dav1d build from spikes/video) to
 //! RGBA8, so they take the same upload/quality path as PNG/WebP
 //! and report in the same FileResult JSON shape (the KTX2-only
-//! fields stay null). Decode timing therefore includes the
+//! fields stay null). The alpha auxiliary item, when present
+//! (characters), is merged into the alpha channel, so timing
+//! includes both AV1 decodes and the quality pass reports
+//! `psnr_rgb_db`, `psnr_a_db` and the combined `psnr_rgba_db`.
+//! Decode timing therefore includes the
 //! YUV-to-RGBA conversion, exactly like the PNG/WebP timings
 //! include their conversion to RGBA8.
 //!
@@ -652,6 +656,8 @@ struct QualityOut {
     /// null = lossless (MSE 0, PSNR infinite).
     psnr_rgb_db: Option<f64>,
     psnr_a_db: Option<f64>,
+    /// MSE over all four channels (alpha included); null = lossless.
+    psnr_rgba_db: Option<f64>,
     ssim_gray: f64,
     /// Worst 8x8 block RGB PSNR; only reported for the ui asset.
     worst8_psnr_rgb_db: Option<f64>,
@@ -738,6 +744,7 @@ fn quality_measure(reference: &[u8], got: &[u8], w: u32, h: u32, worst_block: bo
     QualityOut {
         psnr_rgb_db: psnr_rgb,
         psnr_a_db: psnr_a,
+        psnr_rgba_db: psnr_db((se_rgb + se_a) / (4.0 * n as f64)),
         ssim_gray: if blocks > 0 { ssim_sum / blocks as f64 } else { 0.0 },
         worst8_psnr_rgb_db: if worst_block {
             worst.map(|v| if v.is_finite() { Some(v) } else { None }).unwrap_or(None)

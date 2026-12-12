@@ -42,13 +42,20 @@
 //! (pure Rust / rav1e, `BitDepth::Eight`, 4:4:4, full range, the
 //! image crate's cavif defaults q80/speed 4) and decoding is rav1d
 //! 1.1 (pure Rust dav1d port, same build as spikes/video) behind a
-//! small spike-local AVIF box parser: ravif writes one primary
-//! item (v0 pitm/iloc, absolute extents in mdat), `avif_primary_coded`
-//! extracts that item's AV1 payload and `decode_avif_rgba` converts
-//! the rav1d picture (8-bit I444, full range, BT.601/BT.709 or
-//! Identity/GBR only) to tight RGBA8. Alpha items are not decoded:
-//! prep only writes AVIF for the opaque background/ui assets and
-//! the decoder refuses multi-item files instead of guessing alpha.
+//! item (v0 pitm/iloc, absolute extents in mdat) plus, for
+//! non-opaque input, one alpha item (monochrome AV1, `auxl` iref
+//! from the alpha item to the primary and an `auxC` property with
+//! the alpha URN), `avif_items` extracts both items' AV1 payloads
+//! and `decode_avif_rgba` converts the rav1d pictures (color:
+//! 8-bit I444, full range, BT.601/BT.709 or Identity/GBR only;
+//! alpha: 8-bit I400 luma plane) to tight RGBA8. Opaque files
+//! (single item, no auxl/auxC) keep decoding exactly as before
+//! (alpha 255). Encoding uses UnassociatedDirty, not ravif's
+//! default UnassociatedClean: the clean mode rewrites RGB in
+//! transparent pixels (measured on character1: PSNR-RGB 15.4 dB
+//! vs 41.7 dB with dirty, file 77 KB vs 108 KB at q80), which
+//! would make the bench's RGB PSNR against the source reference
+//! incomparable with the PNG/WebP/KTX2 formats.
 
 use std::time::Instant;
 
@@ -313,9 +320,14 @@ pub const AVIF_QUALITY: f32 = 80.0;
 pub const AVIF_SPEED: u8 = 4;
 
 /// Encode tight RGBA8 pixels as a ravif AVIF file (8-bit, 4:4:4,
-/// full range). Only opaque images are accepted: prep calls this
-/// for the background/ui assets only, and a file with an alpha
-/// item would not round-trip through `decode_avif_rgba` below.
+/// full range). Non-opaque input additionally writes a monochrome
+/// alpha AV1 item (ravif encodes it whenever any pixel has
+/// alpha != 255 and omits it for fully opaque input, so opaque
+/// files stay single-item as before). Alpha uses the same quality
+/// as colour (`AVIF_QUALITY`); `UnassociatedDirty` keeps the
+/// source RGB in transparent pixels so bench PSNR stays
+/// comparable across formats (see module header).
+/// `decode_avif_rgba` below reads the alpha item back.
 pub fn encode_avif_rgba(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
     let expected = width as usize * height as usize * 4;
     if rgba.len() != expected {
@@ -324,12 +336,6 @@ pub fn encode_avif_rgba(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>,
             rgba.len()
         ));
     }
-    if rgba.chunks_exact(4).any(|px| px[3] != 255) {
-        return Err(
-            "AVIF kodlayıcı yalnız opak görüntü kabul eder (alfa kanallı varlıklar kapsam dışı)"
-                .to_string(),
-        );
-    }
     let pixels: Vec<ravif::RGBA8> = rgba
         .chunks_exact(4)
         .map(|px| ravif::RGBA8::new(px[0], px[1], px[2], px[3]))
@@ -337,6 +343,8 @@ pub fn encode_avif_rgba(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>,
     let img = ravif::Img::new(pixels.as_slice(), width as usize, height as usize);
     let encoded = ravif::Encoder::new()
         .with_quality(AVIF_QUALITY)
+        .with_alpha_quality(AVIF_QUALITY)
+        .with_alpha_color_mode(ravif::AlphaColorMode::UnassociatedDirty)
         .with_speed(AVIF_SPEED)
         .with_bit_depth(ravif::BitDepth::Eight)
         .encode_rgba(img)
@@ -414,12 +422,32 @@ fn read_be_uint(bytes: &[u8], pos: &mut usize, size: usize) -> Result<u64, Strin
     Ok(raw.iter().fold(0u64, |v, b| (v << 8) | *b as u64))
 }
 
-/// Extract the primary item's AV1 payload from a ravif-written AVIF
-/// file: find `meta`, read its v0 `pitm` (primary item id) and v0
-/// `iloc` (absolute file-offset extents, as avif-serialize writes),
-/// and concatenate the primary item's extents. Files with more
-/// than one iloc item (alpha/Exif items) are refused explicitly.
-fn avif_primary_coded(bytes: &[u8]) -> Result<Vec<u8>, String> {
+/// URNs that mark an `auxC` property as the alpha channel (the
+/// mpegB CIC derivation used by ravif/avif-serialize, and the
+/// older HEVC aux-id form other encoders write).
+const AVIF_ALPHA_URNS: [&[u8]; 2] = [
+    b"urn:mpeg:mpegB:cicp:systems:auxiliary:alpha",
+    b"urn:mpeg:hevc:2015:auxid:1",
+];
+
+/// The AV1 payloads of one AVIF file: the primary (colour) item
+/// and, for non-opaque files, the alpha auxiliary item.
+struct AvifItems {
+    primary: Vec<u8>,
+    alpha: Option<Vec<u8>>,
+}
+
+/// Extract the primary and alpha items' AV1 payloads from a
+/// ravif-written AVIF file: find `meta`, read its v0 `pitm`
+/// (primary item id) and v0 `iloc` (absolute file-offset extents,
+/// as avif-serialize writes them) for every item, then resolve
+/// the alpha item three ways that must agree: the `auxl` iref
+/// (alpha item -> primary item) and the `auxC` URN property
+/// assigned to an item via `ipma`/`ipco` (`AVIF_ALPHA_URNS`).
+/// Single-item files have no alpha item. A `prem` iref
+/// (premultiplied alpha) is refused: this decoder returns the
+/// stored (unassociated) samples, never a premultiplied decode.
+fn avif_items(bytes: &[u8]) -> Result<AvifItems, String> {
     let mut meta: Option<AvifBox> = None;
     let mut off = 0usize;
     while let Some(b) = next_avif_box(bytes, off, bytes.len())? {
@@ -432,12 +460,19 @@ fn avif_primary_coded(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let meta = meta.ok_or_else(|| "AVIF meta kutusu bulunamadı".to_string())?;
 
     // meta is a FullBox: skip version/flags, then scan child boxes.
-    let (mut pitm, mut iloc) = (None::<std::ops::Range<usize>>, None::<std::ops::Range<usize>>);
+    let (mut pitm, mut iloc, mut iref, mut iprp) = (
+        None::<std::ops::Range<usize>>,
+        None::<std::ops::Range<usize>>,
+        None::<std::ops::Range<usize>>,
+        None::<std::ops::Range<usize>>,
+    );
     let mut off = meta.data.start + 4;
     while let Some(b) = next_avif_box(bytes, off, meta.data.end)? {
         match &b.typ {
             b"pitm" => pitm = Some(b.data.clone()),
             b"iloc" => iloc = Some(b.data.clone()),
+            b"iref" => iref = Some(b.data.clone()),
+            b"iprp" => iprp = Some(b.data.clone()),
             _ => {}
         }
         off = b.end;
@@ -469,40 +504,173 @@ fn avif_primary_coded(bytes: &[u8]) -> Result<Vec<u8>, String> {
     pos += 1;
     let item_count = be_u16(bytes, pos)? as usize;
     pos += 2;
-    if item_count != 1 {
-        return Err(format!(
-            "çok öğeli AVIF desteklenmiyor ({item_count} iloc öğesi; alfa öğesi bu denemede yok)"
-        ));
+    let mut coded_items: Vec<(u32, Vec<u8>)> = Vec::with_capacity(item_count);
+    for _ in 0..item_count {
+        let item_id = be_u16(bytes, pos)? as u32;
+        pos += 2;
+        let data_ref = be_u16(bytes, pos)?;
+        pos += 2;
+        if data_ref != 0 {
+            return Err(format!("harici veri başvurulu iloc öğesi desteklenmiyor: {data_ref}"));
+        }
+        let base_offset = read_be_uint(bytes, &mut pos, base_size)?;
+        let extent_count = be_u16(bytes, pos)? as usize;
+        pos += 2;
+        let mut coded = Vec::new();
+        for _ in 0..extent_count {
+            let extent_off = read_be_uint(bytes, &mut pos, offset_size)?;
+            let extent_len = read_be_uint(bytes, &mut pos, length_size)? as usize;
+            let start = (base_offset + extent_off) as usize;
+            let slice = bytes
+                .get(start..start + extent_len)
+                .ok_or_else(|| "AVIF öğe uzantısı dosya sınırları dışında".to_string())?;
+            coded.extend_from_slice(slice);
+        }
+        if coded.is_empty() {
+            return Err(format!("AVIF iloc öğesi {item_id} uzantısı yok"));
+        }
+        coded_items.push((item_id, coded));
     }
-    let item_id = be_u16(bytes, pos)? as u32;
-    pos += 2;
-    let data_ref = be_u16(bytes, pos)?;
-    pos += 2;
-    if data_ref != 0 {
-        return Err(format!("harici veri başvurulu iloc öğesi desteklenmiyor: {data_ref}"));
+    let primary = coded_items
+        .iter()
+        .find(|(id, _)| *id == primary_id)
+        .map(|(_, coded)| coded.clone())
+        .ok_or_else(|| "AVIF birincil öğe iloc içinde yok".to_string())?;
+
+    // auxl/prem references (iref is a FullBox of reference boxes).
+    let (mut alpha_auxl, mut premultiplied) = (None::<u32>, false);
+    if let Some(iref) = &iref {
+        if bytes.get(iref.start) != Some(&0) {
+            return Err("desteklenmeyen iref sürümü (ravif v0 yazar)".to_string());
+        }
+        let mut off = iref.start + 4;
+        while let Some(b) = next_avif_box(bytes, off, iref.end)? {
+            let from_id = be_u16(bytes, b.data.start)? as u32;
+            let ref_count = be_u16(bytes, b.data.start + 2)? as usize;
+            let mut targets = Vec::with_capacity(ref_count);
+            for i in 0..ref_count {
+                targets.push(be_u16(bytes, b.data.start + 4 + i * 2)? as u32);
+            }
+            if &b.typ == b"auxl" && targets.contains(&primary_id) {
+                if alpha_auxl.is_some_and(|prev| prev != from_id) {
+                    return Err("AVIF içinde birden çok auxl alfa öğesi var".to_string());
+                }
+                alpha_auxl = Some(from_id);
+            }
+            // ravif writes prem as primary -> alpha when set.
+            if &b.typ == b"prem" && (from_id == primary_id || targets.contains(&primary_id)) {
+                premultiplied = true;
+            }
+            off = b.end;
+        }
     }
-    let base_offset = read_be_uint(bytes, &mut pos, base_size)?;
-    let extent_count = be_u16(bytes, pos)? as usize;
-    pos += 2;
-    if item_id != primary_id {
-        return Err(format!(
-            "iloc öğesi birincil öğeyle uyuşmuyor: {item_id} != {primary_id}"
-        ));
+    if premultiplied {
+        return Err(
+            "önceden çarpılmış (premultiplied) alfa AVIF desteklenmiyor (prem başvurusu var)"
+                .to_string(),
+        );
     }
-    let mut coded = Vec::new();
-    for _ in 0..extent_count {
-        let extent_off = read_be_uint(bytes, &mut pos, offset_size)?;
-        let extent_len = read_be_uint(bytes, &mut pos, length_size)? as usize;
-        let start = (base_offset + extent_off) as usize;
-        let slice = bytes
-            .get(start..start + extent_len)
-            .ok_or_else(|| "AVIF öğe uzantısı dosya sınırları dışında".to_string())?;
-        coded.extend_from_slice(slice);
+
+    // auxC URN properties (ipco order, 1-based) and their ipma
+    // assignments: the alpha item is the one carrying an alpha URN.
+    let mut alpha_auxc: Option<u32> = None;
+    if let Some(iprp) = &iprp {
+        let (mut ipco, mut ipma) = (None::<std::ops::Range<usize>>, None::<std::ops::Range<usize>>);
+        let mut off = iprp.start;
+        while let Some(b) = next_avif_box(bytes, off, iprp.end)? {
+            match &b.typ {
+                b"ipco" => ipco = Some(b.data.clone()),
+                b"ipma" => ipma = Some(b.data.clone()),
+                _ => {}
+            }
+            off = b.end;
+        }
+        let mut alpha_prop_ids: Vec<u32> = Vec::new();
+        if let Some(ipco) = &ipco {
+            let mut off = ipco.start;
+            let mut prop_id = 0u32;
+            while let Some(b) = next_avif_box(bytes, off, ipco.end)? {
+                prop_id += 1;
+                if &b.typ == b"auxC" {
+                    // FullBox: NUL-terminated URN follows version/flags.
+                    let urn = bytes
+                        .get(b.data.start + 4..b.data.end)
+                        .ok_or_else(|| "AVIF auxC kutusu kesik".to_string())?;
+                    let urn = urn.strip_suffix(&[0]).unwrap_or(urn);
+                    if AVIF_ALPHA_URNS.contains(&urn) {
+                        alpha_prop_ids.push(prop_id);
+                    }
+                }
+                off = b.end;
+            }
+        }
+        if !alpha_prop_ids.is_empty() {
+            let ipma = ipma.ok_or_else(|| "AVIF ipma kutusu bulunamadı (auxC var)".to_string())?;
+            let version = *bytes
+                .get(ipma.start)
+                .ok_or_else(|| "AVIF ipma kutusu kesik".to_string())?;
+            // flags bit 0: 2-byte property indices, else 1-byte.
+            let prop_size = if bytes.get(ipma.start + 3).is_some_and(|f| f & 1 != 0) {
+                2usize
+            } else {
+                1usize
+            };
+            let entry_count = be_u32(bytes, ipma.start + 4)? as usize;
+            let mut pos = ipma.start + 8;
+            for _ in 0..entry_count {
+                let item_id = if version == 1 {
+                    let v = be_u32(bytes, pos)? as u32;
+                    pos += 4;
+                    v
+                } else if version == 0 {
+                    let v = be_u16(bytes, pos)? as u32;
+                    pos += 2;
+                    v
+                } else {
+                    return Err(format!("desteklenmeyen ipma sürümü: {version}"));
+                };
+                let assoc_count = *bytes
+                    .get(pos)
+                    .ok_or_else(|| "AVIF ipma kutusu kesik".to_string())? as usize;
+                pos += 1;
+                let mut has_alpha_prop = false;
+                for _ in 0..assoc_count {
+                    let raw = read_be_uint(bytes, &mut pos, prop_size)?;
+                    let prop = if prop_size == 2 { raw & 0x7FFF } else { raw & 0x7F } as u32;
+                    if alpha_prop_ids.contains(&prop) {
+                        has_alpha_prop = true;
+                    }
+                }
+                if has_alpha_prop {
+                    if alpha_auxc.is_some_and(|prev| prev != item_id) {
+                        return Err("AVIF içinde birden çok auxC alfa öğesi var".to_string());
+                    }
+                    alpha_auxc = Some(item_id);
+                }
+            }
+        }
     }
-    if coded.is_empty() {
-        return Err("AVIF birincil öğe uzantısı yok".to_string());
-    }
-    Ok(coded)
+
+    let alpha_id = match (alpha_auxl, alpha_auxc) {
+        (Some(a), Some(b)) if a != b => {
+            return Err(format!(
+                "AVIF alfa öğesi uyumsuz: auxl {a}, auxC {b}"
+            ));
+        }
+        (Some(a), _) => Some(a),
+        (_, Some(b)) => Some(b),
+        (None, None) => None,
+    };
+    let alpha = alpha_id
+        .map(|id| {
+            coded_items
+                .iter()
+                .find(|(item_id, _)| *item_id == id)
+                .map(|(_, coded)| coded.clone())
+                .ok_or_else(|| format!("AVIF alfa öğesi ({id}) iloc içinde yok"))
+        })
+        .transpose()?;
+    Ok(AvifItems { primary, alpha })
 }
 
 /// rav1d dav1d_* C-ABI wrapper, copied from spikes/video's rav1d_ffi
@@ -598,21 +766,17 @@ mod avif_rav1d {
     }
 }
 
-/// Decode a ravif-written AVIF file to tight RGBA8 via rav1d.
-/// The rav1d picture is converted before it is unreferenced.
-/// Only 8-bit I444 full-range pictures are accepted (everything
-/// `encode_avif_rgba` writes); BT.601 and BT.709 matrices and the
-/// Identity (GBR plane order) matrix are converted, anything else
-/// is an explicit error, not a best-effort decode.
-pub fn decode_avif_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
-    use rav1d::include::dav1d::headers::{
-        DAV1D_MC_BT601, DAV1D_MC_BT709, DAV1D_MC_IDENTITY, DAV1D_PIXEL_LAYOUT_I444,
-    };
+//? Decode one AV1 item with rav1d and hand the live picture to
+//? `f`; the picture is unreferenced after `f` returns (converted
+//? values must be copied out inside the closure).
+fn decode_av1_item<T, F>(coded: &[u8], f: F) -> Result<T, String>
+where
+    F: FnOnce(&rav1d::include::dav1d::picture::Dav1dPicture) -> Result<T, String>,
+{
     use rav1d::include::dav1d::picture::Dav1dPicture;
 
-    let coded = avif_primary_coded(bytes)?;
     let mut dec = avif_rav1d::Decoder::open_auto_threads()?;
-    dec.send_whole(&coded)?;
+    dec.send_whole(coded)?;
     let mut pic = Dav1dPicture::default();
     // dav1d_get_picture is non-blocking (EAGAIN while frame threads
     // finish); poll briefly until the still picture is ready.
@@ -627,10 +791,32 @@ pub fn decode_avif_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
     if !got {
         return Err("AVIF çözme: rav1d resim döndürmedi (EAGAIN)".to_string());
     }
-    let converted = (|| -> Result<(Vec<u8>, u32, u32), String> {
-        let (w, h) = (pic.p.w, pic.p.h);
-        if w <= 0 || h <= 0 {
-            return Err(format!("AVIF çözme: geçersiz resim boyutu {w}x{h}"));
+    let converted = f(&pic);
+    dec.unref_picture(&mut pic);
+    converted
+}
+
+/// Decode a ravif-written AVIF file to tight RGBA8 via rav1d.
+/// The rav1d pictures are converted before they are unreferenced.
+/// Colour: only 8-bit I444 full-range pictures are accepted
+/// (everything `encode_avif_rgba` writes); BT.601 and BT.709
+/// matrices and the Identity (GBR plane order) matrix are
+/// converted, anything else is an explicit error, not a
+/// best-effort decode. Alpha: when the file carries an alpha
+/// auxiliary item, it must decode as an 8-bit I400 (monochrome)
+/// picture of the same size as the colour picture and its luma
+/// plane becomes the alpha channel; opaque files get alpha 255.
+pub fn decode_avif_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
+    use rav1d::include::dav1d::headers::{
+        DAV1D_MC_BT601, DAV1D_MC_BT709, DAV1D_MC_IDENTITY, DAV1D_PIXEL_LAYOUT_I400,
+        DAV1D_PIXEL_LAYOUT_I444,
+    };
+
+    let items = avif_items(bytes)?;
+    let (rgb, w, h) = decode_av1_item(&items.primary, |pic| {
+        let (pw, ph) = (pic.p.w, pic.p.h);
+        if pw <= 0 || ph <= 0 {
+            return Err(format!("AVIF çözme: geçersiz resim boyutu {pw}x{ph}"));
         }
         if pic.p.bpc != 8 {
             return Err(format!("AVIF çözme: yalnız 8 bit desteklenir, gelen {}", pic.p.bpc));
@@ -667,7 +853,7 @@ pub fn decode_avif_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
                 "AVIF çözme: desteklenmeyen renk matrisi kodu {mtrx}"
             ));
         };
-        let (w, h) = (w as usize, h as usize);
+        let (w, h) = (pw as usize, ph as usize);
         let mut planes: [*const u8; 3] = [std::ptr::null(); 3];
         for i in 0..3 {
             planes[i] = pic.data[i]
@@ -681,7 +867,7 @@ pub fn decode_avif_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
             ));
         }
         let (stride_y, stride_uv) = (stride_y as usize, stride_uv as usize);
-        let mut rgba = Vec::with_capacity(w * h * 4);
+        let mut rgb = Vec::with_capacity(w * h * 3);
         for y in 0..h {
             // SAFETY: dav1d allocated each plane for w*h samples at
             // the reported strides; indices stay inside one row.
@@ -708,12 +894,59 @@ pub fn decode_avif_rgba(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
                             conv(yy + 2.0 * (1.0 - kb) * cb),
                         )
                     };
-                    rgba.extend_from_slice(&[r, g, b, 255]);
+                    rgb.extend_from_slice(&[r, g, b]);
                 }
             }
         }
-        Ok((rgba, w as u32, h as u32))
-    })();
-    dec.unref_picture(&mut pic);
-    converted
+        Ok((rgb, w as u32, h as u32))
+    })?;
+
+    let alpha: Vec<u8> = match &items.alpha {
+        None => vec![255u8; w as usize * h as usize],
+        Some(coded) => decode_av1_item(coded, |pic| {
+            if pic.p.w != w as i32 || pic.p.h != h as i32 {
+                return Err(format!(
+                    "AVIF alfa boyutu uyumsuz: {}x{}, renk {w}x{h}",
+                    pic.p.w, pic.p.h
+                ));
+            }
+            if pic.p.bpc != 8 {
+                return Err(format!(
+                    "AVIF alfa: yalnız 8 bit desteklenir, gelen {}",
+                    pic.p.bpc
+                ));
+            }
+            if pic.p.layout != DAV1D_PIXEL_LAYOUT_I400 {
+                return Err(format!(
+                    "AVIF alfa: yalnız tek düzlem (I400) desteklenir, gelen düzen kodu {}",
+                    pic.p.layout
+                ));
+            }
+            let plane = pic.data[0]
+                .map(|p| p.as_ptr() as *const u8)
+                .ok_or_else(|| "AVIF alfa: düzlem yok".to_string())?;
+            let stride = pic.stride[0];
+            if stride <= 0 {
+                return Err(format!("AVIF alfa: geçersiz düzlem adımı {stride}"));
+            }
+            let (w, h, stride) = (w as usize, h as usize, stride as usize);
+            let mut alpha = Vec::with_capacity(w * h);
+            for y in 0..h {
+                // SAFETY: dav1d allocated the plane for w*h samples
+                // at the reported stride; indices stay inside one row.
+                unsafe {
+                    let row = std::slice::from_raw_parts(plane.add(y * stride), w);
+                    alpha.extend_from_slice(row);
+                }
+            }
+            Ok(alpha)
+        })?,
+    };
+
+    let mut rgba = Vec::with_capacity(rgb.len() / 3 * 4);
+    for (px, a) in rgb.chunks_exact(3).zip(alpha.iter()) {
+        rgba.extend_from_slice(px);
+        rgba.push(*a);
+    }
+    Ok((rgba, w, h))
 }

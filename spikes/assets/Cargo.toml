@@ -16,6 +16,10 @@ path = "src/bin/assets-prep.rs"
 name = "assets-bench"
 path = "src/bin/assets-bench.rs"
 
+[[bin]]
+name = "assets-transcode"
+path = "src/bin/assets-transcode.rs"
+
 [dependencies]
 # Same proven wgpu 31 configuration as spikes/render-text/wgpu-app:
 # default features plus explicit vulkan + gles.
