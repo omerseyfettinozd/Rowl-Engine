@@ -1070,6 +1070,7 @@ struct Args {
     warmup_frames: usize,
     max_frames: usize,
     merge_paths: Vec<PathBuf>,
+    only: Option<(BackendKind, String)>,
 }
 
 fn default_decoders() -> Vec<BackendKind> {
@@ -1108,12 +1109,22 @@ fn parse_args() -> Result<Args, String> {
         warmup_frames: 30,
         max_frames: 0,
         merge_paths: Vec::new(),
+        only: None,
     };
     let mut it = env::args().skip(1);
     let mut merging = false;
     while let Some(a) = it.next() {
         match a.as_str() {
             "--merge" => merging = true,
+            "--only" => {
+                let dec = it.next().ok_or("--only çözücü değeri yok")?;
+                let clip_raw = it.next().ok_or("--only klip değeri yok")?;
+                let clip = Path::new(&clip_raw)
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or(clip_raw);
+                args.only = Some((parse_decoder(&dec)?, clip));
+            }
             "--clips" => args.clips_dir = PathBuf::from(it.next().ok_or("--clips değeri yok")?),
             "--device" => args.device = it.next().ok_or("--device değeri yok")?,
             "--out" => args.out = Some(PathBuf::from(it.next().ok_or("--out değeri yok")?)),
@@ -1158,7 +1169,9 @@ fn parse_args() -> Result<Args, String> {
             other => return Err(format!("bilinmeyen argüman: {other}")),
         }
     }
-    if args.decoders.is_empty() {
+    if let Some((kind, _clip)) = &args.only {
+        args.decoders = vec![*kind];
+    } else if args.decoders.is_empty() {
         args.decoders = default_decoders();
     }
     Ok(args)
@@ -1242,6 +1255,11 @@ fn run_bench(args: &Args) -> Result<(), String> {
             .unwrap_or_default()
             .to_string_lossy()
             .to_string();
+        if let Some((_, only_clip)) = &args.only {
+            if &name != only_clip {
+                continue;
+            }
+        }
         for kind in &args.decoders {
             if !clip_matches(*kind, &name) {
                 continue;
@@ -1266,6 +1284,9 @@ fn run_bench(args: &Args) -> Result<(), String> {
         }
     }
 
+    if args.only.is_some() && rows.is_empty() {
+        return Err("--only filtresi hiçbir satır üretmedi (çözücü/klip adı eşleşmedi)".to_string());
+    }
     let now_unix = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -1300,7 +1321,7 @@ fn main() {
         Ok(a) => a,
         Err(e) => {
             eprintln!("HATA: {e}");
-            eprintln!("kullanım: video-bench --clips <dizin> --device <ad> --out <json> [--threads 1,2,4,auto] [--decoders rav1d,rav1d-asm,dav1d,mediacodec-av1,mediacodec-h264] [--warmup-frames 30] [--max-frames 0] | --merge <a.json> <b.json> --out <json>");
+            eprintln!("kullanım: video-bench --clips <dizin> --device <ad> --out <json> [--threads 1,2,4,auto] [--decoders rav1d,rav1d-asm,dav1d,mediacodec-av1,mediacodec-h264] [--only <decoder> <klip>] [--warmup-frames 30] [--max-frames 0] | --merge <a.json> <b.json> --out <json>");
             std::process::exit(2);
         }
     };

@@ -740,23 +740,6 @@ impl SliceGame {
     }
 }
 
-trait PointSize {
-    fn size_points(&self) -> f32;
-}
-impl PointSize for f32 {
-    fn size_points(&self) -> f32 {
-        *self / 2.0
-    }
-}
-trait SizeHalf {
-    fn size0_points(&self) -> f32;
-}
-impl SizeHalf for f32 {
-    fn size0_points(&self) -> f32 {
-        *self / 2.0
-    }
-}
-
 fn frame_content_equal(a: &Frame, b: &Frame) -> bool {
     a.background == b.background
         && a.sprites == b.sprites

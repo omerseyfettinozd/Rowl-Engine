@@ -585,7 +585,7 @@ fn manifest_entries(project: &Json, key: &str) -> Result<Vec<(Option<String>, St
 
 fn parse_redirects(v: &Json, ctx: &str) -> Result<BTreeMap<String, String>, String> {
     let mut map = BTreeMap::new();
-    let mut add = |map: &mut BTreeMap<String, String>, from: String, to: String| -> Result<(), String> {
+    let add = |map: &mut BTreeMap<String, String>, from: String, to: String| -> Result<(), String> {
         check_uuid(&from, &format!("{ctx}: kaynak"))?;
         check_uuid(&to, &format!("{ctx}: hedef"))?;
         map.insert(from, to);

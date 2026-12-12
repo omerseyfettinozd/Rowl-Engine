@@ -359,13 +359,6 @@ fn letterbox_params(sw: u32, sh: u32) -> (f32, f32, f32) {
     (s, (sw - DESIGN_W * s) / 2.0, (sh - DESIGN_H * s) / 2.0)
 }
 
-trait Pipe: Sized {
-    fn pipe<R>(self, f: impl FnOnce(Self) -> R) -> R {
-        f(self)
-    }
-}
-impl<T> Pipe for T {}
-
 fn cover_uv(w: u32, h: u32) -> [f32; 4] {
     let (bw, bh) = (w.max(1) as f32, h.max(1) as f32);
     let s = (DESIGN_W / bw).max(DESIGN_H / bh);
