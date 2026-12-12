@@ -1,13 +1,15 @@
 //! Desktop binary: `--demo` (default) opens the built-in demo game;
 //! `--game <dir>` opens a real game through the factory registered in
-//! `slice_player::core_factory` (falls back to the demo on that directory
-//! until slice-core is wired). `--save-dir <dir>` overrides the save dir.
+//! `slice_player::core_factory`. If the game cannot be loaded an error
+//! game is shown instead and the process exits with code 3 once the
+//! window is closed (after the player, and its audio, are dropped).
+//! `--save-dir <dir>` overrides the save dir.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use slice_frame::{AssetSource, DirSource};
-use slice_player::{core_factory, run, run_from_factory, DemoGame, PlayerOptions};
+use slice_player::{run, run_from_factory, wire_slice, DemoGame, PlayerOptions};
 
 /// Tries several roots in order (cwd may be the repo root, `spikes/slice`,
 /// or the crate dir), including the samples tree, so `--demo` works before
@@ -106,15 +108,13 @@ fn main() {
                 .unwrap_or_else(|_| dir.join("saves"))
         });
         let mut opts = PlayerOptions::new(save);
-        opts.game_factory = core_factory();
-        if opts.game_factory.is_some() {
-            run_from_factory(assets, opts);
-        } else {
-            eprintln!(
-                "SLICE_UYARI slice-core fabrikası bağlı değil; demo oyun {0} üzerinden açılıyor",
-                dir.display()
-            );
-            run(Box::new(DemoGame::new()), assets, opts);
+        wire_slice(&mut opts, &assets);
+        let load_failed = run_from_factory(assets, opts);
+        if load_failed {
+            // The window closed and run_from_factory returned: App and
+            // the audio closures have been dropped, so exiting with 3
+            // cannot tear down destructors under a live audio callback.
+            std::process::exit(3);
         }
         return;
     }

@@ -94,7 +94,10 @@ pub fn expr_to_json(v: &ExprValue) -> Json {
         ExprValue::Nil => Json::Null,
         ExprValue::Bool(b) => Json::Bool(*b),
         ExprValue::Num(n) => {
-            if n.fract() == 0.0 && *n >= i64::MIN as f64 && *n <= i64::MAX as f64 {
+            // Upper bound is exclusive: i64::MAX as f64 rounds up to 2^63, so
+            // with `<=` the value 2^63 would pass and `as i64` would saturate
+            // it to i64::MAX, silently changing the saved number.
+            if n.fract() == 0.0 && *n >= i64::MIN as f64 && *n < 9_223_372_036_854_776_808.0 {
                 json!(*n as i64)
             } else {
                 json!(*n)
@@ -178,12 +181,17 @@ pub fn read_save_raw(dir: &Path, slot: u32) -> Result<Json, String> {
         return Ok(value);
     }
     if let Some(rest) = format.strip_prefix("rowl.save/") {
-        if let Ok(n) = rest.trim().parse::<u32>() {
-            if n > 1 {
-                return Err(format!(
-                    "kayıt gelecek sürümde (format {format}); salt okunur, yüklenmedi ve dosyaya dokunulmadı"
-                ));
-            }
+        let rest = rest.trim();
+        // A version number too large for u64 still counts as "future": the
+        // file must stay untouched (read-only), never quarantined.
+        let is_future = rest
+            .parse::<u64>()
+            .map(|n| n > 1)
+            .unwrap_or_else(|_| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()));
+        if is_future {
+            return Err(format!(
+                "kayıt gelecek sürümde (format {format}); salt okunur, yüklenmedi ve dosyaya dokunulmadı"
+            ));
         }
     }
     quarantine(&path)?;
@@ -327,8 +335,12 @@ pub fn resolve_load(project: &Project, raw: &Json, profile: &BTreeMap<String, Js
         let idx = if lines.is_empty() {
             0
         } else if let Some(found) = lines.iter().position(|l| l.content_id == line_raw) {
-            if line_index_raw >= lines.len() {
-                lines.len() // choice-point sentinel preserved exactly as saved
+            // The choice-point sentinel (index == len) is only meaningful
+            // when the saved line is still the last line. A corrupt or
+            // hand-edited huge index must not teleport past the line that
+            // the content_id names.
+            if found + 1 == lines.len() && line_index_raw == lines.len() {
+                lines.len()
             } else {
                 found
             }

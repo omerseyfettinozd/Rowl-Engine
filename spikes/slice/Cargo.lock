@@ -2535,6 +2535,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "slice-ffi"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "slice-core",
+ "slice-frame",
+]
+
+[[package]]
 name = "slice-frame"
 version = "0.1.0"
 
@@ -2549,6 +2558,8 @@ dependencies = [
  "log",
  "pollster",
  "serde_json",
+ "slice-audio",
+ "slice-core",
  "slice-frame",
  "wgpu",
  "winit",

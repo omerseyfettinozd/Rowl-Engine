@@ -2,10 +2,11 @@
 # Masaustu autoplay olcumu: --demo'yu SLICE_AUTOPLAY=1 ile kosar, SLICE_REPORT'u
 # results/pc-autoplay.json'a cikarir. Kullanim: scripts/pc-run.sh  (SLICE_LOOPS=3 varsayilan)
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.."   # spikes/slice
 mkdir -p results
-cargo build -p slice-player --release
-SLICE_AUTOPLAY=1 SLICE_LOOPS="${SLICE_LOOPS:-3}" ./target/release/slice-player --demo \
+cargo build --offline -p slice-player --release
+SAVE=$(mktemp -d)
+SLICE_AUTOPLAY=1 SLICE_LOOPS="${SLICE_LOOPS:-3}" ./target/release/slice-player --game game --save-dir "$SAVE" \
   | tee results/pc-autoplay-raw.txt
 python3 - results/pc-autoplay-raw.txt results/pc-autoplay.json <<'PY'
 import json, sys

@@ -3,22 +3,38 @@
 //! `adb shell` binary would panic; this small cdylib is packaged as an APK
 //! by scripts/audio-android.sh instead. The bench game directory is pushed
 //! to the app external files dir as `game/` and read through `DirSource`.
+//!
+//! The whole entry point is gated behind the `bench-apk` feature (off by
+//! default): when slice-audio is linked into slice-player's cdylib it must
+//! not define its own `android_main`, or the linker reports a duplicate
+//! symbol. scripts/audio-android.sh builds the measurement APK alone with
+//! `--features bench-apk`. The module declaration in lib.rs stays
+//! `cfg(target_os = "android")`; with the feature off this module is empty.
 
+#[cfg(feature = "bench-apk")]
 use std::path::PathBuf;
+#[cfg(feature = "bench-apk")]
 use std::sync::Arc;
+#[cfg(feature = "bench-apk")]
 use std::sync::atomic::AtomicBool;
+#[cfg(feature = "bench-apk")]
 use std::sync::atomic::Ordering;
+#[cfg(feature = "bench-apk")]
 use std::time::Duration;
 
+#[cfg(feature = "bench-apk")]
 use android_activity::{AndroidApp, MainEvent, PollEvent};
+#[cfg(feature = "bench-apk")]
 use slice_frame::DirSource;
 
+#[cfg(feature = "bench-apk")]
 fn report_error(msg: &str) {
     let line = serde_json::json!({ "ok": false, "error": msg }).to_string();
     log::info!("AUDIO_REPORT {line}");
     log::info!("AUDIO_DONE");
 }
 
+#[cfg(feature = "bench-apk")]
 fn run_bench(root: PathBuf) {
     let (music_a, music_b, sfx) = match crate::pick_bench_assets(&root) {
         Ok(v) => v,
@@ -42,6 +58,7 @@ fn run_bench(root: PathBuf) {
     log::info!("AUDIO_DONE");
 }
 
+#[cfg(feature = "bench-apk")]
 #[unsafe(no_mangle)]
 fn android_main(app: AndroidApp) {
     let _ = android_logger::init_once(

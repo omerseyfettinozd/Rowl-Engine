@@ -14,6 +14,13 @@ crate-type = ["cdylib", "rlib"]
 name = "slice-audio-bench"
 path = "src/bin/slice-audio-bench.rs"
 
+[features]
+default = []
+# Measurement APK only: enables the `android_main` entry point in
+# src/android_app.rs. Off by default so slice-player's cdylib does not
+# get a duplicate `android_main` symbol (see android_app.rs).
+bench-apk = ["dep:android-activity", "dep:android_logger"]
+
 [dependencies]
 slice-frame = { path = "../slice-frame" }
 cpal = "=0.18.2"
@@ -26,5 +33,5 @@ log = "0.4"
 [target.'cfg(target_os = "android")'.dependencies]
 # ADR 0005: AAudio low-latency mode is only requested with the `realtime` feature.
 cpal = { version = "=0.18.2", features = ["realtime"] }
-android-activity = { version = "=0.6.1", features = ["native-activity"] }
-android_logger = "=0.15.1"
+android-activity = { version = "=0.6.1", features = ["native-activity"], optional = true }
+android_logger = { version = "=0.15.1", optional = true }

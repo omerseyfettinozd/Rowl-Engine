@@ -15,6 +15,8 @@ path = "src/main.rs"
 
 [dependencies]
 slice-frame = { path = "../slice-frame" }
+slice-core = { path = "../slice-core" }
+slice-audio = { path = "../slice-audio" }
 # wgpu 31 (verified in ~/.cargo/registry/src/wgpu-31.0.1): explicit
 # gles+vulkan so the Android GLES fallback path is compiled in, same as
 # spikes/render-text/wgpu-app.

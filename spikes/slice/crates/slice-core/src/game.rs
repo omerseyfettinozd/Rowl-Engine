@@ -636,7 +636,7 @@ impl SliceGame {
                     id: ch.definition.clone(),
                     image: ImageRef { asset: sprite.image.clone() },
                     x: (transform.position[0] + transform.size[0] * 0.5) / DESIGN_W,
-                    y_bottom: 1.0 - (transform.position[1] + transform.size[1]) / DESIGN_H,
+                    y_bottom: (transform.position[1] + transform.size[1]) / DESIGN_H,
                     height: transform.size[1] / DESIGN_H,
                     flip_x: sprite.flip_x,
                     tint: sprite.tint,

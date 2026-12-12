@@ -19,6 +19,9 @@ use std::time::{Duration, Instant};
 
 pub const HARD_LIMIT: Duration = Duration::from_millis(5);
 pub const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
+/// Maximum table nesting accepted by `set`. Cyclic or deeper tables are an
+/// error instead of unbounded recursion (a cycle would overflow the stack).
+pub const MAX_TABLE_DEPTH: usize = 64;
 
 pub struct ScriptEngine {
     lua: Lua,
@@ -70,7 +73,13 @@ impl ScriptEngine {
             let set_fn = lua
                 .create_function(move |_, (name, value): (String, LuaValue)| {
                     let v = lua_to_expr(&value).map_err(mlua::Error::runtime)?;
-                    store.borrow_mut().insert(name, v);
+                    let mut store = store.borrow_mut();
+                    if !store.contains_key(&name) {
+                        return Err(mlua::Error::runtime(format!(
+                            "set: bilinmeyen değişken '{name}' (yalnız set_vars ile tanımlanan değişkenler yazılabilir)"
+                        )));
+                    }
+                    store.insert(name, v);
                     Ok(())
                 })
                 .map_err(|e| e.to_string())?;
@@ -108,7 +117,11 @@ impl ScriptEngine {
         let src = source.to_string();
         let name = script_name.to_string();
         let opt = option_id.to_string();
-        self.guarded(HARD_LIMIT, || {
+        // Snapshot before the call: writes made by a script that then fails
+        // (runtime error, memory limit, deadline) are rolled back, so a
+        // failed call applies nothing at all.
+        let snapshot = self.vars.borrow().clone();
+        let r = self.guarded(HARD_LIMIT, || {
             let f: mlua::Function = self
                 .lua
                 .load(src)
@@ -117,7 +130,11 @@ impl ScriptEngine {
                 .eval()?;
             f.call::<()>((opt,))?;
             Ok(())
-        })
+        });
+        if r.is_err() {
+            *self.vars.borrow_mut() = snapshot;
+        }
+        r
     }
 }
 
@@ -145,6 +162,13 @@ fn expr_to_lua(lua: &Lua, v: &ExprValue) -> mlua::Result<LuaValue> {
 }
 
 fn lua_to_expr(v: &LuaValue) -> Result<ExprValue, String> {
+    lua_to_expr_depth(v, 0)
+}
+
+fn lua_to_expr_depth(v: &LuaValue, depth: usize) -> Result<ExprValue, String> {
+    if depth >= MAX_TABLE_DEPTH {
+        return Err(format!("set: tablo {MAX_TABLE_DEPTH} düzeyden daha derin olamaz"));
+    }
     match v {
         LuaValue::Nil => Ok(ExprValue::Nil),
         LuaValue::Boolean(b) => Ok(ExprValue::Bool(*b)),
@@ -173,7 +197,7 @@ fn lua_to_expr(v: &LuaValue) -> Result<ExprValue, String> {
                 if contiguous {
                     let mut out = Vec::with_capacity(keyed.len());
                     for (_, val) in keyed {
-                        out.push(lua_to_expr(&val)?);
+                        out.push(lua_to_expr_depth(&val, depth + 1)?);
                     }
                     return Ok(ExprValue::List(out));
                 }
@@ -184,7 +208,7 @@ fn lua_to_expr(v: &LuaValue) -> Result<ExprValue, String> {
                 match k {
                     LuaValue::String(s) => {
                         let key = s.to_str().map_err(|e| e.to_string())?.to_string();
-                        map.insert(key, lua_to_expr(&val)?);
+                        map.insert(key, lua_to_expr_depth(&val, depth + 1)?);
                     }
                     _ => return Err("set: tablo anahtarları metin olmalı".into()),
                 }

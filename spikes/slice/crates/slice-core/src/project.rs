@@ -246,7 +246,7 @@ impl Project {
             },
             t if t.starts_with("list<") => match v {
                 ExprValue::List(_) => Ok((v, false)),
-                ExprValue::Map(m) if m.is_empty() => Ok((ExprValue::List(Vec::new()), true)),
+                ExprValue::Map(m) if m.is_empty() => Ok((ExprValue::Map(BTreeMap::new()), true)),
                 _ => Err(err()),
             },
             t if t.starts_with("map<") => match v {
@@ -432,8 +432,23 @@ pub fn load<S: AssetSource + ?Sized>(src: &S) -> Result<Project, String> {
         }
     }
     for (from, to) in &redirects {
-        if !scene_by_id.contains_key(to) {
-            return Err(format!("redirects.json: {from} -> {to}: hedef sahne projede yok"));
+        // Zincirleme yönlendirme (§13.2): ara sahne silinmiş olabilir; yalnız
+        // zincirin sonu var olan bir sahneye varıyorsa kabul edilir.
+        let mut cur = to.clone();
+        let mut visited: HashSet<String> = HashSet::from([from.clone()]);
+        loop {
+            if scene_by_id.contains_key(&cur) {
+                break;
+            }
+            if !visited.insert(cur.clone()) {
+                return Err(format!("redirects.json: {from} -> {to}: yönlendirme döngüsü var"));
+            }
+            match redirects.get(&cur) {
+                Some(next) => cur = next.clone(),
+                None => {
+                    return Err(format!("redirects.json: {from} -> {to}: hedef sahne projede yok"));
+                }
+            }
         }
     }
 

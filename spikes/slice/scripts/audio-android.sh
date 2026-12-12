@@ -25,7 +25,7 @@ export CXX_aarch64_linux_android="$TC/aarch64-linux-android26-clang++"
 export AR_aarch64_linux_android="$TC/llvm-ar"
 
 build() {
-  cargo build --offline -p slice-audio --lib --release --target aarch64-linux-android
+  cargo build --offline -p slice-audio --lib --release --target aarch64-linux-android --features bench-apk
   mkdir -p "$OUT/apk/lib/arm64-v8a"
   cp target/aarch64-linux-android/release/libslice_audio.so "$OUT/apk/lib/arm64-v8a/"
   "$TC/llvm-strip" "$OUT/apk/lib/arm64-v8a/libslice_audio.so"

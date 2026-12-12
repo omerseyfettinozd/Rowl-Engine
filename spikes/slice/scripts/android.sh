@@ -21,12 +21,16 @@ case "$ABI" in
     RUST_TARGET=aarch64-linux-android
     export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TC/aarch64-linux-android26-clang
     export CC_aarch64_linux_android=$TC/aarch64-linux-android26-clang
+    export CXX_aarch64_linux_android=$TC/aarch64-linux-android26-clang++
+    TRIPLE=aarch64-linux-android
     export AR_aarch64_linux_android=$TC/llvm-ar
     ;;
   x86_64)
     RUST_TARGET=x86_64-linux-android
     export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$TC/x86_64-linux-android26-clang
     export CC_x86_64_linux_android=$TC/x86_64-linux-android26-clang
+    export CXX_x86_64_linux_android=$TC/x86_64-linux-android26-clang++
+    TRIPLE=x86_64-linux-android
     export AR_x86_64_linux_android=$TC/llvm-ar
     ;;
   *)
@@ -34,8 +38,8 @@ case "$ABI" in
     exit 2
     ;;
 esac
-SLICE_ROOT="$PWD/../.."
-REPO="$PWD/../../../.."
+SLICE_ROOT="$PWD"
+REPO="$PWD/../.."
 GAME_DIR=${SLICE_GAME:-$SLICE_ROOT/game}
 BUILD_GAME="$GAME_DIR"
 if [ ! -d "$GAME_DIR/assets/fonts" ]; then
@@ -50,6 +54,8 @@ OUT=target/android; mkdir -p "$OUT/apk/lib/$ABI"
 cargo build -p slice-player --lib --release --target "$RUST_TARGET"
 cp "target/$RUST_TARGET/release/libslice_player.so" "$OUT/apk/lib/$ABI/"
 "$TC/llvm-strip" "$OUT/apk/lib/$ABI/libslice_player.so"
+# Luau (C++) libc++_shared ister.
+cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$TRIPLE/libc++_shared.so" "$OUT/apk/lib/$ABI/"
 "$BT/aapt2" link -o "$OUT/base.apk" --manifest android/AndroidManifest.xml -I "$SDK/platforms/android-36/android.jar" -A "$BUILD_GAME"
 (cd "$OUT/apk" && zip -q -0 -r ../base.apk "lib/$ABI")
 "$BT/zipalign" -f -p 4 "$OUT/base.apk" "$OUT/aligned.apk"

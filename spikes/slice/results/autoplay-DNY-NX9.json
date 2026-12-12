@@ -1,0 +1,39 @@
+{
+  "adapter_backend": "vulkan",
+  "adapter_device_type": "integrated_gpu",
+  "adapter_driver": "Qualcomm Technologies Inc. Adreno Vulkan Driver",
+  "adapter_driver_info": "Driver Build: 853b1fd7f5, If60f19d074, 1773387124\nDate: 03/13/26\nCompiler Version: E031.41.03.64\nDriver Branch: \n",
+  "adapter_name": "Adreno (TM) 720",
+  "auto_fell_back_to_gl": false,
+  "autoplay_aborted": false,
+  "autoplay_inputs": 33,
+  "autoplay_loops_completed": 3,
+  "frame_work_ms": {
+    "max_ms": 6.54,
+    "median_ms": 5.2,
+    "min_ms": 3.09,
+    "n": 23,
+    "p99_ms": 6.54
+  },
+  "frames_presented": 35,
+  "frames_presented_while_idle": 1,
+  "idle_redraw_requests_suppressed": 1,
+  "input_to_present_ms": {
+    "max_ms": 14.18,
+    "median_ms": 5.65,
+    "min_ms": 3.23,
+    "n": 22,
+    "p99_ms": 14.18
+  },
+  "keep_device": true,
+  "kind": "slice-player-autoplay",
+  "present_mode": "Fifo",
+  "requested_backend": "auto",
+  "startup_to_first_frame_ms": 256.5,
+  "surface": [
+    2736,
+    1264
+  ],
+  "vm_hwm_mb": 217.8,
+  "warmup_loops_skipped": 1
+}

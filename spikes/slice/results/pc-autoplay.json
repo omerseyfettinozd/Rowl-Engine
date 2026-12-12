@@ -1,0 +1,39 @@
+{
+  "adapter_backend": "vulkan",
+  "adapter_device_type": "discrete_gpu",
+  "adapter_driver": "NVIDIA",
+  "adapter_driver_info": "620.73.04",
+  "adapter_name": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "auto_fell_back_to_gl": false,
+  "autoplay_aborted": false,
+  "autoplay_inputs": 33,
+  "autoplay_loops_completed": 3,
+  "frame_work_ms": {
+    "max_ms": 1.83,
+    "median_ms": 0.58,
+    "min_ms": 0.53,
+    "n": 23,
+    "p99_ms": 1.83
+  },
+  "frames_presented": 34,
+  "frames_presented_while_idle": 0,
+  "idle_redraw_requests_suppressed": 0,
+  "input_to_present_ms": {
+    "max_ms": 1.89,
+    "median_ms": 0.65,
+    "min_ms": 0.59,
+    "n": 22,
+    "p99_ms": 1.89
+  },
+  "keep_device": true,
+  "kind": "slice-player-autoplay",
+  "present_mode": "Fifo",
+  "requested_backend": "auto",
+  "startup_to_first_frame_ms": 1563.2,
+  "surface": [
+    1600,
+    900
+  ],
+  "vm_hwm_mb": 237.0,
+  "warmup_loops_skipped": 1
+}

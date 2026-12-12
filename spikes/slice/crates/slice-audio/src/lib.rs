@@ -136,7 +136,7 @@ fn summarize(samples: &[f64]) -> LatencyStats {
         median_ms: median,
         p99_ms: v[p99_idx],
         max_ms: v[n - 1],
-    }
+        }
 }
 
 impl Audio {
@@ -287,6 +287,7 @@ impl Audio {
         let start_ns = self.shared.now_ns();
         let bytes: Arc<[u8]> = read_asset(&self.assets, &req.asset)?.into();
         let finished = Arc::new(AtomicBool::new(false));
+        let voice_finished = finished.clone();
         let cons = decode::open_music_stream(bytes, req.looped, self.sample_rate, finished)?;
         let id = self.next_id;
         self.next_id += 1;
@@ -295,7 +296,7 @@ impl Audio {
         self.send(Cmd::Play(Box::new(Voice {
             id,
             kind: VoiceKind::Music,
-            src: Src::Stream { cons, finished: Arc::new(AtomicBool::new(false)) },
+            src: Src::Stream { cons, finished: voice_finished },
             gain,
             stop_at_zero: false,
             start_ns,
@@ -641,5 +642,57 @@ pub fn bench_sequence(audio: &mut Audio, music_a: &str, music_b: &str, sfx: &str
         suspend_ms,
         resume_ms,
         stats: audio.stats(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slice_frame::DirSource;
+
+    #[test]
+    fn music_stream_finished_flag_reaches_the_voice() {
+        // Regression: the voice used to receive a fresh, never-set
+        // AtomicBool, so a finished non-looping stream stayed in the mixer
+        // forever (starved on every callback, never removed).
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
+        let (prod, mut cmd_cons) = rtrb::RingBuffer::<Cmd>::new(16);
+        let mut audio = Audio {
+            assets: Arc::new(DirSource(root)),
+            stream: None,
+            cmd_prod: Some(prod),
+            trash_cons: None,
+            latency_cons: None,
+            shared: Arc::new(Shared::new()),
+            sample_rate: 48000,
+            channels: 2,
+            device_buffer_frames: 0,
+            ring_capacity_frames: 0,
+            next_id: 1,
+            current_music: None,
+            music_id: None,
+            failed_music: None,
+            sfx_cache: HashMap::new(),
+            sfx_failed: HashSet::new(),
+            music_samples: Vec::new(),
+            sfx_samples: Vec::new(),
+            suspended: false,
+        };
+        let req = MusicReq { asset: "asset:audio/music_a.ogg".to_string(), looped: false, volume: 0.8 };
+        audio.start_music_stream(&req).expect("music stream");
+        let Cmd::Play(voice) = cmd_cons.pop().expect("play cmd") else {
+            panic!("Play komutu bekleniyordu");
+        };
+        let voice = *voice;
+        let Src::Stream { cons: mut samples, finished } = voice.src else {
+            panic!("stream sesi bekleniyordu");
+        };
+        // Drain the ring so the decoder thread can reach the end of the file.
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !finished.load(Ordering::SeqCst) {
+            while samples.pop().is_ok() {}
+            assert!(Instant::now() < deadline, "finished işareti 20 sn içinde gelmeli");
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 }

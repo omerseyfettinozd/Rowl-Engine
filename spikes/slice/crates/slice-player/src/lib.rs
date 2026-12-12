@@ -40,8 +40,10 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
 /// Factory the chief wires to slice-core later: given the asset source and
-/// the save directory, build the core game.
-pub type GameFactory = Box<dyn Fn(Arc<dyn AssetSource>, PathBuf) -> Box<dyn Game>>;
+/// the save directory, build the core game. Returns `Err(error_text)` when
+/// the game cannot be loaded; the caller shows an `ErrorGame` instead of
+/// exiting the process.
+pub type GameFactory = Box<dyn Fn(Arc<dyn AssetSource>, PathBuf) -> Result<Box<dyn Game>, String>>;
 
 /// Options for `run`. The audio callback receives the current music request
 /// and the SFX ids taken from the core on every frame change; slice-audio
@@ -52,7 +54,15 @@ pub struct PlayerOptions {
     /// `internal_data_path`).
     pub save_dir: PathBuf,
     pub game_factory: Option<GameFactory>,
+    /// Game already built by `wire_slice` (if any). `build_game` takes it
+    /// without calling the factory a second time.
+    pub built_game: Option<Box<dyn Game>>,
+    /// The pre-built game failed to load (`ErrorGame` is shown). The
+    /// desktop binary turns this into exit code 3 after the window closes.
+    pub game_load_failed: bool,
     pub audio: Option<Box<dyn FnMut(Option<&MusicReq>, &[String])>>,
+    /// Arka plan bildirimi: `true` = askıya alındı, `false` = geri geldi.
+    pub audio_lifecycle: Option<Box<dyn FnMut(bool)>>,
 }
 
 impl PlayerOptions {
@@ -61,8 +71,48 @@ impl PlayerOptions {
             title: "Rowl - Dilim Oyuncu".to_string(),
             save_dir,
             game_factory: None,
+            built_game: None,
+            game_load_failed: false,
             audio: None,
+            audio_lifecycle: None,
         }
+    }
+}
+
+/// Placeholder game shown when the real game cannot be loaded: the error
+/// text is the frame notice and the game reports `ended`, so the player
+/// opens normally instead of the process exiting (exiting while the
+/// AAudio callback thread runs destroyed mutexes under it on Android).
+pub struct ErrorGame {
+    frame: Frame,
+}
+
+impl ErrorGame {
+    pub fn new(error: String) -> Self {
+        Self {
+            frame: Frame {
+                revision: 1,
+                notice: Some(error),
+                ended: true,
+                ..Default::default()
+            },
+        }
+    }
+}
+
+impl Game for ErrorGame {
+    fn frame(&self) -> &Frame {
+        &self.frame
+    }
+
+    fn input(&mut self, _input: Input) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn tick(&mut self, _dt: f32) {}
+
+    fn take_sfx(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.frame.sfx)
     }
 }
 
@@ -70,7 +120,52 @@ impl PlayerOptions {
 /// the real loader, e.g.
 /// `Some(Box::new(|assets, save| slice_core::load_game(assets, save)))`.
 pub fn core_factory() -> Option<GameFactory> {
-    None
+    Some(Box::new(|assets, save: PathBuf| {
+        let telemetry = save.join("telemetry");
+        slice_core::SliceGame::from_source(assets, save, Some(telemetry))
+            .map(|g| Box::new(g) as Box<dyn Game>)
+    }))
+}
+
+/// Çekirdeği ve sesi bağlar. Ses cihazı yoksa oyun sessiz sürer.
+///
+/// Önce oyun kurulur; ses yalnız oyun başarıyla yüklendikten sonra
+/// açılır. Yükleme başarısız olursa `ErrorGame` hazırlanır ve ses hiç
+/// açılmaz — süreçten çıkılmaz, hata oyuncuda gösterilir.
+pub fn wire_slice(opts: &mut PlayerOptions, assets: &Arc<dyn AssetSource>) {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    opts.game_factory = core_factory();
+    opts.built_game = None;
+    opts.game_load_failed = false;
+    let (game, load_failed) = build_game(opts, assets.clone());
+    opts.built_game = Some(game);
+    opts.game_load_failed = load_failed;
+    if load_failed {
+        return;
+    }
+    if cfg_var("SLICE_MUTE").is_some_and(|v| v == "1") {
+        return;
+    }
+    match slice_audio::Audio::new(assets.clone()) {
+        Ok(a) => {
+            let a = Rc::new(RefCell::new(a));
+            let a2 = a.clone();
+            opts.audio = Some(Box::new(move |m, sfx| a.borrow_mut().apply(m, sfx)));
+            opts.audio_lifecycle = Some(Box::new(move |suspend| {
+                let mut a = a2.borrow_mut();
+                if suspend {
+                    a.suspend();
+                } else if let Err(e) = a.resume() {
+                    log::warn!("ses geri açılamadı: {e}");
+                }
+            }));
+        }
+        Err(e) => {
+            log::warn!("ses yok, sessiz devam: {e}");
+            eprintln!("SLICE_UYARI ses yok, sessiz devam: {e}");
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -369,6 +464,7 @@ struct App {
     game: Box<dyn Game>,
     assets: Arc<dyn AssetSource>,
     audio: Option<Box<dyn FnMut(Option<&MusicReq>, &[String])>>,
+    audio_lifecycle: Option<Box<dyn FnMut(bool)>>,
     title: String,
     t_main: Instant,
     instance: wgpu::Instance,
@@ -447,7 +543,14 @@ fn surface_and_adapter(
         return Err("forced failure (SLICE_FORCE_VK_FAIL)".into());
     }
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-        power_preference: wgpu::PowerPreference::HighPerformance,
+        // Görsel roman: tümleşik GPU yeter, pil ve açılış için daha iyi
+        // (hibrit dizüstünde uyuyan ayrık GPU'yu uyandırmak ~600 ms).
+        // SLICE_GPU=high ayrık GPU'yu ister.
+        power_preference: if cfg_var("SLICE_GPU").is_some_and(|v| v.trim() == "high") {
+            wgpu::PowerPreference::HighPerformance
+        } else {
+            wgpu::PowerPreference::LowPower
+        },
         compatible_surface: Some(&surface),
         force_fallback_adapter: false,
         apply_limit_buckets: false,
@@ -650,6 +753,7 @@ impl App {
             Some(w) => w,
             None => create_app_window(el, &self.title).unwrap(),
         };
+        eprintln!("SLICE_FAZ pencere {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
         // Android auto: the probe picked Vulkan without a surface. If the
         // Vulkan surface/adapter still fails, drop it (disconnects the
         // ANativeWindow) and retry once on a GL-only instance.
@@ -674,6 +778,7 @@ impl App {
                 Err(e) => self.fail_adapter(&e),
             };
         let info = adapter.get_info();
+        eprintln!("SLICE_FAZ adaptor {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: None,
             required_limits: wgpu::Limits::downlevel_webgl2_defaults()
@@ -681,6 +786,7 @@ impl App {
             ..Default::default()
         }))
         .expect("SLICE_HATA GPU cihazı istenemedi");
+        eprintln!("SLICE_FAZ cihaz {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
 
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
@@ -702,6 +808,7 @@ impl App {
             view_formats: vec![],
         };
         surface.configure(&device, &config);
+        eprintln!("SLICE_FAZ yuzey {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
 
         let shader = device.create_shader_module(wgpu::include_wgsl!("quad.wgsl"));
         let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -741,6 +848,7 @@ impl App {
             immediate_size: 0,
         });
         let pipeline = make_pipeline(&device, &layout, &shader, format);
+        eprintln!("SLICE_FAZ boru_hatti {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -1675,6 +1783,11 @@ impl ApplicationHandler for App {
             }
             self.init_gpu(el);
         }
+        if self.suspended {
+            if let Some(cb) = self.audio_lifecycle.as_mut() {
+                cb(false);
+            }
+        }
         self.suspended = false;
         self.last_presented_revision = None;
         self.last_presented_hover = None;
@@ -1720,6 +1833,9 @@ impl ApplicationHandler for App {
 
     fn suspended(&mut self, _el: &ActiveEventLoop) {
         self.suspended = true;
+        if let Some(cb) = self.audio_lifecycle.as_mut() {
+            cb(true);
+        }
         self.redraw_requested = false;
         if self.keep_device {
             // Keep instance/adapter/device/queue/pipelines/textures; drop
@@ -1835,14 +1951,30 @@ impl ApplicationHandler for App {
     }
 }
 
-fn build_game(opts: &mut PlayerOptions, assets: Arc<dyn AssetSource>) -> Box<dyn Game> {
+/// Builds the game: a pre-built game from `wire_slice` if present, else
+/// the factory in `opts` (or the demo when no factory is set). The second
+/// return value is `true` when loading failed and an `ErrorGame` was
+/// built instead; the failure is logged (`SLICE_HATA`) here, once.
+fn build_game(opts: &mut PlayerOptions, assets: Arc<dyn AssetSource>) -> (Box<dyn Game>, bool) {
+    if let Some(game) = opts.built_game.take() {
+        let load_failed = opts.game_load_failed;
+        opts.game_load_failed = false;
+        return (game, load_failed);
+    }
     let save = opts.save_dir.clone();
     if let Err(e) = std::fs::create_dir_all(&save) {
         eprintln!("SLICE_HATA kayıt dizini açılamadı ({}): {e}", save.display());
     }
     match opts.game_factory.take() {
-        Some(f) => f(assets, save),
-        None => Box::new(DemoGame::new()),
+        Some(f) => match f(assets, save) {
+            Ok(game) => (game, false),
+            Err(e) => {
+                log::error!("oyun yüklenemedi: {e}");
+                eprintln!("SLICE_HATA oyun yüklenemedi: {e}");
+                (Box::new(ErrorGame::new(e)), true)
+            }
+        },
+        None => (Box::new(DemoGame::new()), false),
     }
 }
 
@@ -1870,6 +2002,7 @@ fn run_inner(
         .unwrap_or(3)
         .max(1);
     let (font_system, font_family) = load_font(&assets);
+    eprintln!("SLICE_FAZ yazi_tipi {:.1} ms", t_main.elapsed().as_secs_f64() * 1e3);
 
     // The display handle is required for presenting with the GL backend
     // (especially Wayland); SLICE_BACKEND is applied after the env-based
@@ -1897,11 +2030,13 @@ fn run_inner(
         log::info!("auto backend probe: vulkan={has_vk} -> {:?}", desc.backends);
     }
     let instance = wgpu::Instance::new(desc);
+    eprintln!("SLICE_FAZ instance {:.1} ms", t_main.elapsed().as_secs_f64() * 1e3);
 
     let mut app = App {
         game,
         assets,
         audio: opts.audio,
+        audio_lifecycle: opts.audio_lifecycle,
         title: opts.title,
         t_main,
         instance,
@@ -1961,15 +2096,20 @@ pub fn run(game: Box<dyn Game>, assets: Arc<dyn AssetSource>, opts: PlayerOption
 }
 
 /// Builds the game through `opts.game_factory` (see `core_factory`), then
-/// plays it. Used by the desktop binary for `--game <dir>`.
-pub fn run_from_factory(assets: Arc<dyn AssetSource>, mut opts: PlayerOptions) {
-    let game = build_game(&mut opts, assets.clone());
+/// plays it. Used by the desktop binary for `--game <dir>`. Returns `true`
+/// when the game could not be loaded and an `ErrorGame` was shown instead.
+/// By the time this returns, `run_inner` has dropped `App` (and with it
+/// the audio closures), so the caller may safely exit with code 3.
+pub fn run_from_factory(assets: Arc<dyn AssetSource>, mut opts: PlayerOptions) -> bool {
+    let (game, load_failed) = build_game(&mut opts, assets.clone());
     run(game, assets, opts);
+    load_failed
 }
 
-/// APK `assets/` source for Android: game-root-relative paths are opened
-/// under the APK `assets/` prefix (the build script packages the whole
-/// `game/` directory there with `aapt2 -A`).
+/// APK `assets/` source for Android. `AAssetManager::open` already opens
+/// relative to the APK `assets/` root, and the build script packages the
+/// whole `game/` directory there with `aapt2 -A`, so game-root-relative
+/// paths are passed through unchanged — no `assets/` prefix.
 #[cfg(target_os = "android")]
 struct AndroidAssetSource {
     mgr: winit::platform::android::activity::ndk::asset::AssetManager,
@@ -1979,8 +2119,7 @@ struct AndroidAssetSource {
 impl AssetSource for AndroidAssetSource {
     fn read(&self, path: &str) -> Result<Vec<u8>, String> {
         use std::io::Read as _;
-        let apk_path = format!("assets/{path}");
-        let c = std::ffi::CString::new(apk_path.as_str())
+        let c = std::ffi::CString::new(path)
             .map_err(|_| format!("{path}: geçersiz varlık yolu"))?;
         let mut asset = self
             .mgr
@@ -2010,8 +2149,11 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
         .internal_data_path()
         .unwrap_or_else(|| PathBuf::from("."));
     let mut opts = PlayerOptions::new(save_dir);
-    opts.game_factory = core_factory();
-    let game = build_game(&mut opts, assets.clone());
+    // wire_slice builds the game first and opens audio only on success;
+    // on failure an ErrorGame is ready and no audio thread exists. The
+    // process is never exited here — the error stays on screen.
+    wire_slice(&mut opts, &assets);
+    let (game, _load_failed) = build_game(&mut opts, assets.clone());
     let ev = EventLoop::builder()
         .with_android_app(app)
         .build()
