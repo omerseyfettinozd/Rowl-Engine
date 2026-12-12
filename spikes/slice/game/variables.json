@@ -1,0 +1,26 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000002",
+      "name": "affinity_margot",
+      "type": "int",
+      "default": 0,
+      "scope": "game"
+    },
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000003",
+      "name": "trusted",
+      "type": "bool",
+      "default": false,
+      "scope": "game"
+    },
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000004",
+      "name": "ending_a_seen",
+      "type": "bool",
+      "default": false,
+      "scope": "persistent"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "format": "rowl.character/1",
+  "id": "0192a6c0-0000-7000-8000-000000000005",
+  "name": "Margot",
+  "color": [0.98, 0.72, 0.42, 1.0],
+  "image": "asset:images/margot.jpg",
+  "flip_x": false,
+  "tint": [1.0, 1.0, 1.0, 1.0]
+}

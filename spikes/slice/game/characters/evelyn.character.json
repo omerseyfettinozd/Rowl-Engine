@@ -1,0 +1,9 @@
+{
+  "format": "rowl.character/1",
+  "id": "0192a6c0-0000-7000-8000-000000000006",
+  "name": "Evelyn",
+  "color": [0.55, 0.75, 1.0, 1.0],
+  "image": "asset:images/margot.jpg",
+  "flip_x": true,
+  "tint": [0.82, 0.88, 1.0, 1.0]
+}

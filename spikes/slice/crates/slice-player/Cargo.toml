@@ -1,0 +1,37 @@
+[package]
+name = "slice-player"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "slice_player"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "slice-player"
+path = "src/main.rs"
+
+[dependencies]
+slice-frame = { path = "../slice-frame" }
+# wgpu 31 (verified in ~/.cargo/registry/src/wgpu-31.0.1): explicit
+# gles+vulkan so the Android GLES fallback path is compiled in, same as
+# spikes/render-text/wgpu-app.
+wgpu = { version = "31", features = ["gles", "vulkan"] }
+winit = "0.30"
+# cosmic-text 0.19: same feature set as spikes/render-text/common.
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "1"
+serde_json = "1"
+log = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# android-activity 0.6.1 is pulled in by winit's native-activity feature;
+# the AssetManager type is consumed via winit's re-export
+# (winit::platform::android::activity::ndk::asset::AssetManager), so no
+# direct android-activity dependency is declared (avoids a glue clash).
+winit = { version = "0.30", features = ["android-native-activity"] }
+android_logger = "0.15"

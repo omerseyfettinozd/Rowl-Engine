@@ -1,0 +1,65 @@
+{
+  "format": "rowl.scene/1",
+  "id": "0192a6c0-0000-7000-8000-000000000012",
+  "title": "Yalnız",
+  "objects": [
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000042",
+      "name": "Arka plan",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000043",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [0, 0], "size": [1920, 1080], "scale": 1, "rotation": 0, "layer": 0}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000044",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {"image": "asset:images/meadow.jpg", "fit": "cover"}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000045",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {"asset": "asset:audio/music_a.ogg", "looped": true, "volume": 0.8}
+        }
+      ]
+    },
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000046",
+      "name": "Diyalog",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000047",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [80, 860], "size": [1760, 180], "scale": 1, "rotation": 0, "layer": 2}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000048",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "speaker": "Evelyn",
+            "lines": [
+              {"content_id": "0192a6c0-0000-7000-8000-000000000066", "text": "Kendi yolumu tek başıma yürüyeceğim."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000067", "text": "Kapım açık; fikrini değiştirirsen yol hâlâ burada."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000068", "text": "Teşekkür ederim. Bazı yollar tek kişilik olur."}
+            ]
+          }
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000049",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {"ops": [{"var": "ending_a_seen", "op": "set", "value": true}]}
+        }
+      ]
+    }
+  ],
+  "flow": {"next": []}
+}

@@ -1,0 +1,21 @@
+{
+  "format": "rowl.project/1",
+  "game_id": "0192a6c0-0000-7000-8000-000000000001",
+  "name": "Çayırda Bir Sabah",
+  "ad": "Çayırda Bir Sabah",
+  "version": "1.0.0",
+  "start_scene": "0192a6c0-0000-7000-8000-000000000010",
+  "resolution": {"width": 1920, "height": 1080},
+  "save_slots": 3,
+  "default_if_false": "hidden",
+  "scenes": [
+    {"id": "0192a6c0-0000-7000-8000-000000000010", "path": "scenes/baslangic.scene.json"},
+    {"id": "0192a6c0-0000-7000-8000-000000000011", "path": "scenes/guven.scene.json"},
+    {"id": "0192a6c0-0000-7000-8000-000000000012", "path": "scenes/yalniz.scene.json"},
+    {"id": "0192a6c0-0000-7000-8000-000000000013", "path": "scenes/gizli.scene.json"}
+  ],
+  "characters": [
+    {"id": "0192a6c0-0000-7000-8000-000000000005", "path": "characters/margot.character.json"},
+    {"id": "0192a6c0-0000-7000-8000-000000000006", "path": "characters/evelyn.character.json"}
+  ]
+}

@@ -1,0 +1,6 @@
+target/
+game/assets/
+results/
+**/bot-work-*/
+**/telemetry/
+*.json.tmp

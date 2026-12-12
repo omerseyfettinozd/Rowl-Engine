@@ -1,0 +1,30 @@
+[package]
+name = "slice-audio"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "slice_audio"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "slice-audio-bench"
+path = "src/bin/slice-audio-bench.rs"
+
+[dependencies]
+slice-frame = { path = "../slice-frame" }
+cpal = "=0.18.2"
+lewton = "=0.10.2"
+rtrb = "=0.4.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# ADR 0005: AAudio low-latency mode is only requested with the `realtime` feature.
+cpal = { version = "=0.18.2", features = ["realtime"] }
+android-activity = { version = "=0.6.1", features = ["native-activity"] }
+android_logger = "=0.15.1"
