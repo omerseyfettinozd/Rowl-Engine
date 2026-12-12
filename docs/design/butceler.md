@@ -48,7 +48,7 @@ Sonuçları:
 | **Alt sınır Android (K26, seçenek A)** | **Gerçek cihaz yok** (Redmi elde yok, 2026-12-05). Emülatörde 3 GB RAM + GLES (bugünkü AVD `rowl-alt-sinir` Android 16 / API 36; Android 9 imajı ayrıca denenmeli) (`-gpu swiftshader_indirect` / GL arka ucu zorla) ile taklit edilir | **Oyun zorunlu**; editör mümkünse | Karar 23b. 3 GB RAM, Android 9+, Vulkan yoksa GLES 3.0, giriş seviyesi GPU |
 | **Tablet** | Yok (Android emülatöründe tablet boyutu) | Oyun + editör tam | Gerçek tablet sonra |
 | **iOS** | Yok | Oyun + editör | Faz 0'da yalnız derleme kanıtı (K20, K25) |
-| **Web (oyuncu)** | Chromium + Firefox, masaüstü ve Android | Yalnız oyun | Karar 9a. WebGPU yoksa WebGL2 |
+| **Web (oyuncu)** | Chromium + Firefox, masaüstü ve Android | Yalnız oyun | Karar 9a. WebGPU yoksa WebGL2. Dilim ölçümü (2026-12-12, Chromium, WebGL2): ilk kare 403 ms, girdi→ekran p99 1,9 ms, wasm ~2,6 MB gzip; Firefox ve Android tarayıcı denenmedi |
 
 ## 2. Oyun (oyuncu) bütçeleri
 
@@ -107,7 +107,7 @@ Sonuçları:
 ## 6. Açık noktalar
 - **Gerçek orta ve alt sınır cihazı yok** (yalnız Honor, hedeften güçlü; Redmi elde yok). Emülatör taklidi kullanılır. Ucuz bir orta cihaz (ör. Galaxy A07) ya da ikinci el 3 GB'lık Android 9–10 telefon alınması Chaple'ın kararı.
 - **GLES yolu ölçülmedi:** K4, K24 ve K5 denemeleri yalnız Vulkan'da koştu. GL arka ucunda doğruluk + hız ölçülecek; K24 native kipi GLES'te de denenecek.
-- **32 bit (armeabi-v7a):** 3 GB'lık eski telefonların bir kısmı 32 bit. Destek (ikinci derleme hedefi, APK boyutu) ölçülüp karara bağlanacak.
+- **32 bit (armeabi-v7a):** 3 GB'lık eski telefonların bir kısmı 32 bit. Dilim ölçümü (2026-12-12): armv7 derlemesi sorunsuz; küçültülmüş ikili 7,8 MB (arm64 11,3 MB), sıkıştırılmış ~4,2 MB. İki ABI tek APK'da indirmeyi ~4–5 MB büyütür (Play'de ABI'ye göre bölünür). 32 bit cihaz olmadığı için çalışma denenmedi; karar Chaple'da.
 - **Android 9 API farkları:** API 29+ çağrılar (Choreographer 64 bit geri çağrısı vb.) için çalışma anı denetimi.
 - Referans masaüstü cihazı yok: tümleşik GPU yolu ya da sınırlandırılmış CPU ile taklit edilecek.
 - Tablet ve iOS için gerçek cihaz yok.

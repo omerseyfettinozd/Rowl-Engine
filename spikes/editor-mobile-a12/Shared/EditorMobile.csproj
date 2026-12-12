@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EditorMobile</RootNamespace>
+    <AssemblyName>EditorMobile</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+  </ItemGroup>
+  <!-- Read-only sample data from the slice spike, embedded at build time. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../slice/game/project.rowl.json" LogicalName="EditorMobile.Data.project.rowl.json" />
+    <EmbeddedResource Include="../../slice/game/scenes/baslangic.scene.json" LogicalName="EditorMobile.Data.baslangic.scene.json" />
+    <EmbeddedResource Include="../../slice/game/scenes/guven.scene.json" LogicalName="EditorMobile.Data.guven.scene.json" />
+    <EmbeddedResource Include="../../slice/game/scenes/yalniz.scene.json" LogicalName="EditorMobile.Data.yalniz.scene.json" />
+    <EmbeddedResource Include="../../slice/game/scenes/gizli.scene.json" LogicalName="EditorMobile.Data.gizli.scene.json" />
+    <EmbeddedResource Include="../../slice/game/characters/margot.character.json" LogicalName="EditorMobile.Data.margot.character.json" />
+    <EmbeddedResource Include="../../slice/game/characters/evelyn.character.json" LogicalName="EditorMobile.Data.evelyn.character.json" />
+    <EmbeddedResource Include="../../slice/game/scripts/secim.luau" LogicalName="EditorMobile.Data.secim.luau" />
+    <EmbeddedResource Include="../../slice/game/assets/images/meadow.jpg" LogicalName="EditorMobile.Data.meadow.jpg" />
+    <EmbeddedResource Include="../../slice/game/assets/images/margot.jpg" LogicalName="EditorMobile.Data.margot.jpg" />
+  </ItemGroup>
+</Project>

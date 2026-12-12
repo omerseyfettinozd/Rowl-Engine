@@ -21,7 +21,7 @@
 | WebP kayıpsız (`image`) | image 0.25.10 | MIT OR Apache-2.0 | Kaynak; dağıtımda doğrudan | Geçti. Diskte küçük, çözüm yavaş |
 | KTX2 UASTC + RDO + zstd3 | ktx2 0.5.0 + basis-universal 0.3.1 + zstd 0.14.5 (yükleme wgpu 31.0.1) | Apache-2.0; MIT OR Apache-2.0; BSD-3-Clause (wgpu: MIT OR Apache-2.0) | Dağıtım | Geçti. Hedef biçim cihazda dönüştürülür |
 | KTX2 ETC1S q255 | ktx2 0.5.0 + basis-universal 0.3.1 (yükleme wgpu 31.0.1) | Apache-2.0; MIT OR Apache-2.0 (wgpu: MIT OR Apache-2.0) | Dağıtım (arka plan) | Geçti ama dar kapsamlı. Arayüz kenarlarını bozuyor |
-| AVIF (`image`) | image 0.25.10 (`avif` özelliği denemede kapalı; yalnız png/jpeg/webp açıldı) | MIT OR Apache-2.0 | Kaynak (K14 aday listesinden) | Kapsam dışı (bu tur): çözücü kurulmadı ve ölçülmedi; elenmedi, sonraki tura bırakıldı |
+| AVIF | ravif 0.13.0 (kodlama, rav1e 0.8.1) + rav1d 1.1.0 (çözme) | BSD-3-Clause; BSD-2-Clause | Kaynak / indirme | **Ölçüldü (2026-12-12, PC Vulkan, `spikes/assets/results/pc-vulkan-avif-2026-12-12.json`):** 1920×1080 arka plan 39 KB (PNG 1,84 MB, UASTC+RDO+zstd3 1,12 MB), PSNR 45,7 dB, çözme 34 ms (PNG 17 ms), GPU belleği 8,1 MB (KTX2 2,0 MB). Dağıtım biçimi olarak elendi (GPU belleği 4 kat, çözme 2 kat); **web/indirme boyutu için güçlü aday** (cihazda KTX2'ye dönüştürme ölçülmedi). Alfa ve Android ölçülmedi |
 
 ### Platform ve telemetri (eleme)
 
@@ -30,7 +30,7 @@
 | PNG, WebP kayıpsız | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows, macOS, iOS doğrulanmadı | Açık: okuma/çözme/yükleme süreleri JSON'da ayrı alanlar (`read_ms`, `decode_ms`, `upload_ms`); ürün telemetri olayı Faz 1'de yükleme katmanına bağlanacak, bu denemede takılmadı |
 | KTX2 UASTC + RDO + zstd3 | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows, macOS, iOS bütün hat olarak doğrulanmadı (`ktx2` ayrıştırıcısının kendi CI'ında linux/macOS/windows/wasm hedefleri var; basis/zstd native bağı ve wgpu içeren bütün hat bu platformlarda doğrulanmadı) | Açık: okuma/zstd çözme/dönüştürme/yükleme süreleri ayrı ölçüldü (`read_ms`, `zstd_decompress_ms`, `transcode_ms`, `upload_ms`); dönüştürme hatası ayrı telemetri olayı olabilir |
 | KTX2 ETC1S q255 | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows, macOS, iOS bütün hat olarak doğrulanmadı (`ktx2` CI notu yukarıdaki satırla aynı) | Açık: okuma/dönüştürme/yükleme süreleri ayrı ölçüldü; kalite ölçümü (PSNR, en kötü blok) telemetriye eklenebilir |
-| AVIF | Bütün platformlar doğrulanmadı (ölçülmedi) | Ölçülmedi: çözücü kurulmadığı için telemetri kancası değerlendirilemedi |
+| AVIF | Linux ölçüldü (PC); Android, Windows, macOS, iOS, web doğrulanmadı | Açık: çözme ve yükleme süreleri ayrı (`decode_ms`, `upload_ms`) |
 
 ## Deneme görevi ve ölçütler
 Aynı görev her adayla yapılır: arka plan (1920×1080), karakter dokuları ve bir arayüz parçası; PC (NVIDIA Vulkan, AMD GL) ve Honor (Vulkan, GLES) üzerinde yükleme, GPU belleği ve görüntü kalitesi (PSNR, en kötü 8×8 blok) ölçülür.
