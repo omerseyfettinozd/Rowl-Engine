@@ -1085,6 +1085,7 @@ impl App {
     /// Mouse press fires immediately; the matching release is then
     /// swallowed by `handle_release` via `mouse_press_sent`.
     fn handle_mouse_press(&mut self) {
+        slice_audio::trace_mark_press();
         let input = match self.hover {
             Some(di) => self.choice_input(di),
             None => Some(Input::Advance),

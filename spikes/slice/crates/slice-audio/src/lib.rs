@@ -14,7 +14,7 @@ mod android_app;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -41,6 +41,9 @@ pub struct AudioStats {
     pub channels: u16,
     /// Negotiated device buffer in frames (`StreamTrait::buffer_size`).
     pub device_buffer_frames: u32,
+    /// Last measured playback-callback output latency, ms (0 until the
+    /// first callback timestamp arrives).
+    pub output_latency_ms: f64,
     /// Frames in the most recent data callback.
     pub callback_frames_last: u32,
     /// Music ring capacity in stereo frames (about one second).
@@ -81,10 +84,58 @@ pub struct Audio {
     music_samples: Vec<f64>,
     sfx_samples: Vec<f64>,
     suspended: bool,
+    trace_enabled: bool,
+    /// voice id -> (press_ns, apply_ns) awaiting the mixer trace probe.
+    trace_pending: HashMap<u32, (u64, u64)>,
 }
 
 fn clamp_volume(v: f32) -> f32 {
     if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 }
+}
+
+/// Last mouse-press moment (ns since `mixer::trace_epoch()`), marked by
+/// the player and consumed by the next sfx trigger. 0 = none pending.
+static TRACE_PRESS_NS: AtomicU64 = AtomicU64::new(0);
+
+pub fn trace_enabled() -> bool {
+    std::env::var("SLICE_AUDIO_TRACE").is_ok_and(|v| v.trim() == "1")
+}
+
+pub fn trace_now_ns() -> u64 {
+    mixer::trace_now_ns()
+}
+
+pub fn trace_mark_press() {
+    if trace_enabled() {
+        TRACE_PRESS_NS.store(mixer::trace_now_ns(), Ordering::SeqCst);
+    }
+}
+
+/// Fixed buffer request clamped to the device range for this format;
+/// `Default` when the device exposes no range (or no matching format).
+#[cfg(not(target_os = "android"))]
+fn fixed_buffer_size(sample_rate: u32, channels: u16, requested: u32) -> cpal::BufferSize {
+    let host = cpal::default_host();
+    let Some(device) = host.default_output_device() else {
+        return cpal::BufferSize::Default;
+    };
+    let Ok(configs) = device.supported_output_configs() else {
+        return cpal::BufferSize::Default;
+    };
+    for range in configs {
+        if range.channels() == channels
+            && range.min_sample_rate() <= sample_rate
+            && sample_rate <= range.max_sample_rate()
+        {
+            return match range.buffer_size() {
+                cpal::SupportedBufferSize::Range { min, max } => {
+                    cpal::BufferSize::Fixed(requested.clamp(*min, *max))
+                }
+                cpal::SupportedBufferSize::Unknown => cpal::BufferSize::Default,
+            };
+        }
+    }
+    cpal::BufferSize::Default
 }
 
 /// Candidate paths for one requested asset, tried in order. Accepts the
@@ -177,6 +228,8 @@ impl Audio {
             music_samples: Vec::new(),
             sfx_samples: Vec::new(),
             suspended: false,
+            trace_enabled: trace_enabled(),
+            trace_pending: HashMap::new(),
         };
         let mut last_err = String::new();
         for (sr, ch) in attempts {
@@ -189,6 +242,50 @@ impl Audio {
     }
 
     fn open_device(&mut self, sample_rate: u32, channels: u16) -> Result<(), String> {
+        // Android keeps the cpal/AAudio default buffer (realtime mode is
+        // requested through the AAudio backend there); elsewhere a small
+        // fixed buffer cuts the output latency (D12).
+        #[cfg(target_os = "android")]
+        let buffer_size = cpal::BufferSize::Default;
+        #[cfg(not(target_os = "android"))]
+        let buffer_size = match std::env::var("SLICE_AUDIO_BUFFER") {
+            Err(_) => fixed_buffer_size(sample_rate, channels, 256),
+            Ok(v) if v.trim() == "default" => cpal::BufferSize::Default,
+            Ok(v) => match v.trim().parse::<u32>() {
+                Ok(n) if n > 0 => fixed_buffer_size(sample_rate, channels, n),
+                _ => {
+                    eprintln!(
+                        "SLICE_AUDIO_UYARI geçersiz SLICE_AUDIO_BUFFER={v:?}; BufferSize::Default kullanılıyor"
+                    );
+                    cpal::BufferSize::Default
+                }
+            },
+        };
+        if let cpal::BufferSize::Fixed(frames) = buffer_size {
+            match self.open_device_with_buffer(sample_rate, channels, buffer_size) {
+                Ok(()) => Ok(()),
+                Err(e) => {
+                    eprintln!(
+                        "SLICE_AUDIO_UYARI BufferSize::Fixed({frames}) ile akış açılamadı ({e}); BufferSize::Default deneniyor"
+                    );
+                    self.open_device_with_buffer(
+                        sample_rate,
+                        channels,
+                        cpal::BufferSize::Default,
+                    )
+                }
+            }
+        } else {
+            self.open_device_with_buffer(sample_rate, channels, buffer_size)
+        }
+    }
+
+    fn open_device_with_buffer(
+        &mut self,
+        sample_rate: u32,
+        channels: u16,
+        buffer_size: cpal::BufferSize,
+    ) -> Result<(), String> {
         if self.stream.is_some() {
             return Ok(());
         }
@@ -199,7 +296,7 @@ impl Audio {
         let config = cpal::StreamConfig {
             channels,
             sample_rate,
-            buffer_size: cpal::BufferSize::Default,
+            buffer_size,
         };
         let (cmd_prod, cmd_cons) = rtrb::RingBuffer::<Cmd>::new(256);
         let (trash_prod, trash_cons) = rtrb::RingBuffer::<Box<Voice>>::new(256);
@@ -212,11 +309,18 @@ impl Audio {
             sample_rate as f32,
         );
         let shared_err = self.shared.clone();
+        let shared_cb = self.shared.clone();
         let ch_usize = channels as usize;
         let stream = device
             .build_output_stream::<f32, _, _>(
                 config,
-                move |out: &mut [f32], _info| mixer.render(out, ch_usize),
+                move |out: &mut [f32], info| {
+                    let ts = info.timestamp();
+                    let latency_ns =
+                        ts.playback.saturating_duration_since(ts.callback).as_nanos() as u64;
+                    shared_cb.output_latency_ns.store(latency_ns, Ordering::Relaxed);
+                    mixer.render(out, ch_usize)
+                },
                 move |e| {
                     if e.kind() == cpal::ErrorKind::Xrun {
                         shared_err.xruns.fetch_add(1, Ordering::Relaxed);
@@ -275,6 +379,32 @@ impl Audio {
     fn drain_background(&mut self) {
         self.drain_latency();
         self.drain_trash();
+        self.drain_trace();
+    }
+
+    fn drain_trace(&mut self) {
+        if !self.trace_enabled {
+            return;
+        }
+        let mixer_ns = self.shared.trace_mixer_ns.swap(0, Ordering::SeqCst);
+        if mixer_ns == 0 {
+            return;
+        }
+        let id = self.shared.trace_voice_id.load(Ordering::SeqCst);
+        let latency_ns = self.shared.trace_output_latency_ns.load(Ordering::SeqCst);
+        let Some((press_ns, apply_ns)) = self.trace_pending.remove(&id) else {
+            return;
+        };
+        let basma_apply = apply_ns.saturating_sub(press_ns) as f64 / 1_000_000.0;
+        let apply_mikser = mixer_ns.saturating_sub(apply_ns) as f64 / 1_000_000.0;
+        let cikis = latency_ns as f64 / 1_000_000.0;
+        eprintln!(
+            "SLICE_AUDIO_TRACE basma→apply {:.2} ms, apply→mikser {:.2} ms, çıkış gecikmesi {:.2} ms, toplam {:.2} ms",
+            basma_apply,
+            apply_mikser,
+            cikis,
+            basma_apply + apply_mikser + cikis
+        );
     }
 
     fn fade_out_music(&mut self) {
@@ -301,6 +431,7 @@ impl Audio {
             stop_at_zero: false,
             start_ns,
             probed: false,
+            trace_press_ns: 0,
         })));
         Ok(id)
     }
@@ -310,6 +441,12 @@ impl Audio {
             return;
         }
         let start_ns = self.shared.now_ns();
+        let trace_press_ns = if self.trace_enabled {
+            let p = TRACE_PRESS_NS.swap(0, Ordering::SeqCst);
+            if p == 0 || p > start_ns { start_ns } else { p }
+        } else {
+            0
+        };
         let data = match self.sfx_cache.get(path) {
             Some(d) => d.clone(),
             None => {
@@ -330,6 +467,9 @@ impl Audio {
         };
         let id = self.next_id;
         self.next_id += 1;
+        if self.trace_enabled {
+            self.trace_pending.insert(id, (trace_press_ns, start_ns));
+        }
         self.send(Cmd::Play(Box::new(Voice {
             id,
             kind: VoiceKind::Sfx,
@@ -338,6 +478,7 @@ impl Audio {
             stop_at_zero: false,
             start_ns,
             probed: false,
+            trace_press_ns,
         })));
     }
 
@@ -405,6 +546,9 @@ impl Audio {
             for path in sfx {
                 self.trigger_sfx(path);
             }
+            if sfx.is_empty() {
+                TRACE_PRESS_NS.store(0, Ordering::SeqCst);
+            }
         }
     }
 
@@ -464,6 +608,8 @@ impl Audio {
             sample_rate: self.sample_rate,
             channels: self.channels,
             device_buffer_frames: self.device_buffer_frames,
+            output_latency_ms: self.shared.output_latency_ns.load(Ordering::Relaxed) as f64
+                / 1_000_000.0,
             callback_frames_last: self.shared.last_callback_frames.load(Ordering::Relaxed),
             music_ring_capacity_frames: self.ring_capacity_frames,
             music_ring_queued_frames: self.shared.music_queued_frames.load(Ordering::Relaxed),
@@ -487,6 +633,7 @@ impl Audio {
         self.shared.underruns.store(0, Ordering::Relaxed);
         self.shared.xruns.store(0, Ordering::Relaxed);
         self.shared.frames_rendered.store(0, Ordering::Relaxed);
+        self.shared.output_latency_ns.store(0, Ordering::Relaxed);
     }
 }
 
@@ -677,6 +824,8 @@ mod tests {
             music_samples: Vec::new(),
             sfx_samples: Vec::new(),
             suspended: false,
+            trace_enabled: false,
+            trace_pending: HashMap::new(),
         };
         let req = MusicReq { asset: "asset:audio/music_a.ogg".to_string(), looped: false, volume: 0.8 };
         audio.start_music_stream(&req).expect("music stream");

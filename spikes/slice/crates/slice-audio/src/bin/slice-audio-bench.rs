@@ -88,6 +88,7 @@ fn run() -> i32 {
         }
     };
     println!("AUDIO_REPORT {json}");
+    eprintln!("SLICE_AUDIO_BENCH output_latency_ms={:.3}", report.stats.output_latency_ms);
     if let Some(p) = out {
         if let Err(e) = std::fs::write(&p, format!("{json}\n")) {
             eprintln!("sonuç dosyası yazılamadı: {e}");

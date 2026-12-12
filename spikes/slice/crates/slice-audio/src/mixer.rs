@@ -3,8 +3,13 @@
 //! Commands in, finished voices out, latency probes out: all lock-free rings.
 
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
+
+/// Process-wide monotonic epoch shared by the player (mouse press), the
+/// control thread (`apply`) and the realtime mixer.
+static TRACE_EPOCH: OnceLock<Instant> = OnceLock::new();
 
 /// Counters shared between the control thread and the audio callback.
 pub struct Shared {
@@ -14,23 +19,42 @@ pub struct Shared {
     pub frames_rendered: AtomicU64,
     pub last_callback_frames: AtomicU32,
     pub music_queued_frames: AtomicUsize,
+    /// Last playback-callback output latency from the cpal callback, ns.
+    pub output_latency_ns: AtomicU64,
+    /// Trace probe for the latest sfx first sample: voice id, mixer
+    /// moment and latency snapshot (realtime thread writes atomics only).
+    pub trace_voice_id: AtomicU32,
+    pub trace_mixer_ns: AtomicU64,
+    pub trace_output_latency_ns: AtomicU64,
 }
 
 impl Shared {
     pub fn new() -> Self {
         Self {
-            epoch: Instant::now(),
+            epoch: trace_epoch(),
             underruns: AtomicU64::new(0),
             xruns: AtomicU64::new(0),
             frames_rendered: AtomicU64::new(0),
             last_callback_frames: AtomicU32::new(0),
             music_queued_frames: AtomicUsize::new(0),
+            output_latency_ns: AtomicU64::new(0),
+            trace_voice_id: AtomicU32::new(0),
+            trace_mixer_ns: AtomicU64::new(0),
+            trace_output_latency_ns: AtomicU64::new(0),
         }
     }
 
     pub fn now_ns(&self) -> u64 {
         self.epoch.elapsed().as_nanos() as u64
     }
+}
+
+pub fn trace_epoch() -> Instant {
+    TRACE_EPOCH.get_or_init(Instant::now).clone()
+}
+
+pub fn trace_now_ns() -> u64 {
+    trace_epoch().elapsed().as_nanos() as u64
 }
 
 /// Linear per-sample gain ramp, so gain changes never click.
@@ -95,6 +119,9 @@ pub struct Voice {
     /// `apply` call; 0 means no probe for this voice.
     pub start_ns: u64,
     pub probed: bool,
+    /// Trace probe (ns since `trace_epoch()`): player mouse-press moment
+    /// for this sfx voice; 0 when tracing is off.
+    pub trace_press_ns: u64,
 }
 
 pub enum Cmd {
@@ -183,6 +210,16 @@ impl Mixer {
                     let code = elapsed
                         | if v.kind == VoiceKind::Music { LATENCY_MUSIC_BIT } else { 0 };
                     let _ = self.latency.push(code);
+                    if v.kind == VoiceKind::Sfx && v.trace_press_ns != 0 {
+                        self.shared.trace_voice_id.store(v.id, Ordering::SeqCst);
+                        self.shared.trace_output_latency_ns.store(
+                            self.shared.output_latency_ns.load(Ordering::SeqCst),
+                            Ordering::SeqCst,
+                        );
+                        self.shared
+                            .trace_mixer_ns
+                            .store(v.start_ns + elapsed, Ordering::SeqCst);
+                    }
                 }
                 let k = v.gain.next();
                 l += a * k;

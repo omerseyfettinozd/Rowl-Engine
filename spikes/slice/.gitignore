@@ -3,3 +3,4 @@ game/assets/
 **/bot-work-*/
 **/telemetry/
 *.json.tmp
+game/saves/
