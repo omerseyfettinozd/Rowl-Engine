@@ -37,3 +37,10 @@ log = "0.4"
 # direct android-activity dependency is declared (avoids a glue clash).
 winit = { version = "0.30", features = ["android-native-activity"] }
 android_logger = "0.15"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31", features = ["webgl"] }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["console", "Document", "HtmlCanvasElement", "Location", "Window"] }
+js-sys = "0.3"
+web-time = "1"

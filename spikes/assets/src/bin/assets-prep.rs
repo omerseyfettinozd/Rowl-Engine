@@ -21,13 +21,20 @@
 //! container/zstd bug, never an encoder difference. File names:
 //! <asset>-ktx2-uastc-<rdooff|rdoon>-<nomip|mip>-zstd<level>.ktx2 and
 //! format = "ktx2-uastc-zstd" with zstd_level = Some(level).
+//!
+//! AVIF (K14 second round): the opaque background (1920x1080) and ui
+//! assets also get a ravif AVIF variant (<asset>-avif.avif,
+//! format = "avif", see `encode_avif_rgba` in lib.rs: 8-bit 4:4:4,
+//! q80, speed 4). The alpha-carrying characters are skipped: this
+//! round's decoder does not handle alpha items, so writing them
+//! would produce files the bench cannot measure.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use assets_spike::{
-    KTX2_ZSTD_LEVELS, SetFile, SetManifest, SourceEntry, write_ktx2_basis,
-    write_ktx2_uastc_zstd,
+    AVIF_QUALITY, AVIF_SPEED, KTX2_ZSTD_LEVELS, SetFile, SetManifest, SourceEntry,
+    encode_avif_rgba, write_ktx2_basis, write_ktx2_uastc_zstd,
 };
 use basis_universal::encoding::{ColorSpace, Compressor, CompressorParams};
 use basis_universal::transcoding::BasisTextureFormat;
@@ -234,6 +241,7 @@ fn run() -> Result<(), String> {
         format!("basis iş parçacığı sayısı: {threads}"),
         "KTX2 kapsayıcısı: vkFormat=0, BasisLZ, tek düzey kaydı içinde .basis blob'u (bkz. src/lib.rs üstbilgisi).".to_string(),
         "KTX2-UASTC-zstd varyantları: aynı .basis blob'u, supercompressionScheme=2 (Zstandard), düzey 3/9/19; byteLength sıkıştırılmış, uncompressedByteLength blob boyutu.".to_string(),
+        format!("AVIF (ravif {AVIF_QUALITY:.0}/hız {AVIF_SPEED}, 8 bit 4:4:4): yalnız opak background ve ui yazılır; alfalı karakterler bu turda yok."),
     ];
 
     for asset in &assets {
@@ -279,6 +287,24 @@ fn run() -> Result<(), String> {
             let ms = t.elapsed().as_secs_f64() * 1e3;
             files.push(SetFile {
                 asset: asset.name.to_string(), file, format: "webp-lossless".to_string(),
+                width: w, height: h, mipmaps: false, rdo: None, quality: None,
+                zstd_level: None, bytes: n, encode_ms: ms,
+            });
+        }
+
+        // AVIF: opaque assets only (background 1920x1080, ui); the
+        // alpha-carrying characters are skipped this round.
+        if matches!(asset.name, "background" | "ui") {
+            let file = format!("{}-avif.avif", asset.name);
+            let path = out_dir.join(&file);
+            eprintln!("üretiliyor: {file} (ravif, uzun sürebilir)");
+            let t = Instant::now();
+            let buf = encode_avif_rgba(asset.img.as_raw(), w, h)?;
+            let n = buf.len() as u64;
+            std::fs::write(&path, &buf).map_err(|e| err_io(&path, e))?;
+            let ms = t.elapsed().as_secs_f64() * 1e3;
+            files.push(SetFile {
+                asset: asset.name.to_string(), file, format: "avif".to_string(),
                 width: w, height: h, mipmaps: false, rdo: None, quality: None,
                 zstd_level: None, bytes: n, encode_ms: ms,
             });

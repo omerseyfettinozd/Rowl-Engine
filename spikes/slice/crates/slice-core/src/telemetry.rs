@@ -9,7 +9,13 @@
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
+// std Instant/SystemTime::now() panics on wasm32-unknown-unknown (see
+// web-time); on wasm the web-time replacements are used instead.
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+#[cfg(target_arch = "wasm32")]
+use web_time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Rotation threshold for `events.jsonl` (telemetri.md §5 default).
 pub const MAX_BYTES: u64 = 50 * 1024 * 1024;
@@ -37,6 +43,13 @@ fn rotate_file(path: &Path) -> std::io::Result<()> {
 
 impl Telemetry {
     pub fn new(dir: Option<&Path>) -> Result<Self, String> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            // No filesystem on the web: telemetry goes to the console
+            // (see `event` below), never to a file.
+            let _ = dir;
+            return Ok(Self::disabled());
+        }
         match dir {
             Some(d) => {
                 std::fs::create_dir_all(d).map_err(|e| format!("telemetri dizini {}: {e}", d.display()))?;
@@ -117,6 +130,9 @@ impl Telemetry {
         line.extend_from_slice(br#","fields":"#);
         let _ = serde_json::to_writer(&mut line, &fields);
         line.extend_from_slice(b"}\n");
+        #[cfg(target_arch = "wasm32")]
+        web_sys::console::log_1(&wasm_bindgen::JsValue::from_str(&String::from_utf8_lossy(&line)));
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(w) = &mut self.writer {
             let _ = w.write_all(&line);
             self.bytes += line.len() as u64;

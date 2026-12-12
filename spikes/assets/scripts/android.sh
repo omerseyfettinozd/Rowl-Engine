@@ -5,7 +5,9 @@
 # Every adb operation runs under flock /tmp/claude-1000/honor.lock.
 # T1/K14: the set now includes zstd-supercompressed UASTC variants
 # (<asset>-ktx2-uastc-...-zstd3/9/19.ktx2); if they are missing the
-# PC test set is regenerated. The per-file PNG bit-identity artifacts
+# PC test set is regenerated. The AVIF variants
+# (background-avif.avif / ui-avif.avif) trigger regeneration too.
+# The per-file PNG bit-identity artifacts
 # (<out>/png-check/*.png written by the bench on-device) are pulled
 # to results/android-png-check-<backend>/.
 set -euo pipefail
@@ -21,7 +23,8 @@ export AR_aarch64_linux_android=$TC/llvm-ar
 # The test set is produced on the PC (assets-prep is PC-only). Regenerate
 # it when the manifest or the zstd variants are missing (older sets).
 if [ ! -f results/set/set.json ] \
-  || [ ! -f results/set/background-ktx2-uastc-rdooff-nomip-zstd3.ktx2 ]; then
+  || [ ! -f results/set/background-ktx2-uastc-rdooff-nomip-zstd3.ktx2 ] \
+  || [ ! -f results/set/background-avif.avif ]; then
   cargo build --release --bin assets-prep
   ./target/release/assets-prep
 fi

@@ -10,7 +10,10 @@ use serde_json::{json, Value as Json};
 use std::collections::{BTreeMap, HashSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(target_arch = "wasm32")]
+use web_time::{SystemTime, UNIX_EPOCH};
 
 pub const SAVE_FORMAT: &str = "rowl.save/1";
 pub const PROFILE_FORMAT: &str = "rowl.profile/1";
@@ -115,6 +118,42 @@ pub fn expr_to_json(v: &ExprValue) -> Json {
     }
 }
 
+// Web save backend: wasm32-unknown-unknown has no filesystem, so saves
+// and profiles live in this in-memory map for the page lifetime (the task
+// allows localStorage or memory; memory keeps the sync read API unchanged).
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static MEM_FILES: std::cell::RefCell<std::collections::HashMap<String, Vec<u8>>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+#[cfg(target_arch = "wasm32")]
+fn mem_key(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+#[cfg(target_arch = "wasm32")]
+fn mem_insert(path: &Path, bytes: Vec<u8>) {
+    MEM_FILES.with(|m| {
+        m.borrow_mut().insert(mem_key(path), bytes);
+    });
+}
+
+#[cfg(target_arch = "wasm32")]
+fn mem_take(path: &Path) -> Option<Vec<u8>> {
+    MEM_FILES.with(|m| m.borrow_mut().remove(&mem_key(path)))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn read_path_bytes(path: &Path) -> Option<Vec<u8>> {
+    MEM_FILES.with(|m| m.borrow().get(&mem_key(path)).cloned())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn read_path_bytes(path: &Path) -> Option<Vec<u8>> {
+    std::fs::read(path).ok()
+}
+
 fn suffixed(path: &Path, suffix: &str) -> PathBuf {
     let mut s = path.as_os_str().to_os_string();
     s.push(suffix);
@@ -122,6 +161,15 @@ fn suffixed(path: &Path, suffix: &str) -> PathBuf {
 }
 
 fn atomic_write_json(path: &Path, value: &Json) -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let mut bytes = serde_json::to_string_pretty(value)
+            .map_err(|e| e.to_string())?
+            .into_bytes();
+        bytes.push(b'\n');
+        mem_insert(path, bytes);
+        return Ok(());
+    }
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
@@ -147,11 +195,26 @@ fn atomic_write_json(path: &Path, value: &Json) -> Result<(), String> {
 }
 
 fn quarantine(path: &Path) -> Result<(), String> {
-    let corrupt = suffixed(path, ".corrupt");
-    if corrupt.exists() {
-        let _ = std::fs::remove_file(&corrupt);
+    #[cfg(target_arch = "wasm32")]
+    {
+        let corrupt = suffixed(path, ".corrupt");
+        return match mem_take(path) {
+            Some(bytes) => {
+                mem_insert(&corrupt, bytes);
+                Ok(())
+            }
+            None => Err(format!("{}: karantinaya alınamadı: bulunamadı", path.display())),
+        };
     }
-    std::fs::rename(path, &corrupt).map_err(|e| format!("{}: karantinaya alınamadı: {e}", path.display()))
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let corrupt = suffixed(path, ".corrupt");
+        if corrupt.exists() {
+            let _ = std::fs::remove_file(&corrupt);
+        }
+        std::fs::rename(path, &corrupt)
+            .map_err(|e| format!("{}: karantinaya alınamadı: {e}", path.display()))
+    }
 }
 
 pub fn write_save(dir: &Path, slot: u32, data: &SaveData) -> Result<PathBuf, String> {
@@ -168,7 +231,7 @@ pub fn write_save(dir: &Path, slot: u32, data: &SaveData) -> Result<PathBuf, Str
 /// `rowl.save/<n> niche>` format is rejected WITHOUT touching the file.
 pub fn read_save_raw(dir: &Path, slot: u32) -> Result<Json, String> {
     let path = slot_path(dir, slot);
-    let bytes = std::fs::read(&path).map_err(|e| format!("kayıt bulunamadı: {} ({e})", path.display()))?;
+    let bytes = read_path_bytes(&path).ok_or_else(|| format!("kayıt bulunamadı: {}", path.display()))?;
     let value: Json = match serde_json::from_slice(&bytes) {
         Ok(v) => v,
         Err(e) => {
@@ -217,7 +280,7 @@ pub fn write_profile(dir: &Path, project: &Project, vars: &[ExprValue]) -> Resul
 /// foreign or corrupt profiles yield an empty map (corrupt is quarantined).
 pub fn read_profile_values(dir: &Path, game_id: &str) -> BTreeMap<String, Json> {
     let path = profile_path(dir);
-    let Ok(bytes) = std::fs::read(&path) else { return BTreeMap::new() };
+    let Some(bytes) = read_path_bytes(&path) else { return BTreeMap::new() };
     let value: Json = match serde_json::from_slice(&bytes) {
         Ok(v) => v,
         Err(_) => {

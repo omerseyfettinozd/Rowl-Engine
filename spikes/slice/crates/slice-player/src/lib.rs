@@ -21,12 +21,25 @@
 
 pub mod demo;
 
+#[cfg(target_arch = "wasm32")]
+mod web_assets;
+
 pub use demo::DemoGame;
+
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::prelude::*;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+// std Instant::now() panics on wasm32-unknown-unknown, and winit's web
+// ControlFlow::WaitUntil takes web_time::Instant there; web-time wraps
+// performance.now() on wasm and re-exports std::time elsewhere.
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 
 use cosmic_text::{
     Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping, SwashCache, SwashContent,
@@ -211,8 +224,36 @@ impl BackendChoice {
 /// Setting lookup: environment variable first (`SLICE_BACKEND`), then on
 /// Android the system property (`debug.slice.backend`) set with
 /// `adb shell setprop debug.slice.backend <value>`.
+#[cfg(target_arch = "wasm32")]
+fn web_url_param(name: &str) -> Option<String> {
+    // ?autoplay=3 enables autoplay with 3 loops (existing env semantics:
+    // SLICE_AUTOPLAY=1 + SLICE_LOOPS=3). ?loops=N overrides the loop count.
+    let search = web_sys::window()?.location().search().ok()?;
+    let query = search.strip_prefix('?').unwrap_or(&search);
+    let mut autoplay: Option<String> = None;
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            match (name, k) {
+                ("SLICE_AUTOPLAY", "autoplay") => {
+                    autoplay = Some(if v == "0" { "0".to_string() } else { "1".to_string() });
+                }
+                ("SLICE_LOOPS", "loops") => return Some(v.to_string()),
+                ("SLICE_LOOPS", "autoplay") => return Some(v.to_string()),
+                _ => {}
+            }
+        } else if name == "SLICE_AUTOPLAY" && pair == "autoplay" {
+            autoplay = Some("1".to_string());
+        }
+    }
+    autoplay
+}
+
 fn cfg_var(name: &str) -> Option<String> {
     if let Ok(v) = std::env::var(name) {
+        return Some(v);
+    }
+    #[cfg(target_arch = "wasm32")]
+    if let Some(v) = web_url_param(name) {
         return Some(v);
     }
     #[cfg(target_os = "android")]
@@ -516,6 +557,27 @@ struct App {
     finish_after_present: bool,
     autoplay_aborted: bool,
     reported: bool,
+    #[cfg(target_arch = "wasm32")]
+    pending_gpu: Option<
+        std::pin::Pin<
+            Box<
+                dyn std::future::Future<
+                        Output = Result<
+                            (
+                                wgpu::Instance,
+                                Arc<Window>,
+                                wgpu::Surface<'static>,
+                                wgpu::Adapter,
+                                wgpu::Device,
+                                wgpu::Queue,
+                                String,
+                            ),
+                            String,
+                        >,
+                    > + 'static,
+            >,
+        >,
+    >,
 }
 
 fn device_type_str(t: wgpu::DeviceType) -> &'static str {
@@ -529,10 +591,24 @@ fn device_type_str(t: wgpu::DeviceType) -> &'static str {
 }
 
 fn create_app_window(el: &ActiveEventLoop, title: &str) -> Result<Arc<Window>, String> {
+    #[cfg(not(target_arch = "wasm32"))]
     let attrs = Window::default_attributes()
         .with_title(title.to_string())
         .with_inner_size(winit::dpi::PhysicalSize::new(1920, 1080))
         .with_resizable(true);
+    #[cfg(target_arch = "wasm32")]
+    let attrs = {
+        use wasm_bindgen::JsCast as _;
+        use winit::platform::web::WindowAttributesExtWebSys as _;
+        let canvas = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id("slice-canvas"))
+            .and_then(|e| e.dyn_into::<web_sys::HtmlCanvasElement>().ok());
+        Window::default_attributes()
+            .with_title(title.to_string())
+            .with_resizable(true)
+            .with_canvas(canvas)
+    };
     el.create_window(attrs).map(Arc::new).map_err(|e| e.to_string())
 }
 
@@ -1115,9 +1191,7 @@ impl App {
                 }
                 Err(e) => self.fail_adapter(&e),
             };
-        let info = adapter.get_info();
         eprintln!("SLICE_FAZ adaptor {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
-        eprintln!("SLICE_SECIM adaptor '{}' neden: {adapter_pick_reason}", info.name);
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: None,
             required_limits: wgpu::Limits::downlevel_webgl2_defaults()
@@ -1126,7 +1200,20 @@ impl App {
         }))
         .expect("SLICE_HATA GPU cihazı istenemedi");
         eprintln!("SLICE_FAZ cihaz {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
+        self.finish_init_gpu(window, surface, adapter, device, queue, adapter_pick_reason);
+    }
 
+    fn finish_init_gpu(
+        &mut self,
+        window: Arc<Window>,
+        surface: wgpu::Surface<'static>,
+        adapter: wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        adapter_pick_reason: String,
+    ) {
+        let info = adapter.get_info();
+        eprintln!("SLICE_SECIM adaptor '{}' neden: {adapter_pick_reason}", info.name);
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
         let format = caps
@@ -1272,6 +1359,111 @@ impl App {
             adapter_device_type: device_type_str(info.device_type).to_string(),
             adapter_pick_reason,
         });
+    }
+
+    /// WebGPU/WebGL adapter and device requests are JS promises: they
+    /// cannot be blocked on (pollster would park the only thread), so on
+    /// wasm the requests run as a future polled from the event loop.
+    /// Auto tries PRIMARY|GL first (WebGPU), then GL only (WebGL2).
+    #[cfg(target_arch = "wasm32")]
+    fn start_gpu_init(&mut self, el: &ActiveEventLoop) {
+        if self.pending_gpu.is_some() || self.gpu.is_some() {
+            return;
+        }
+        let window = create_app_window(el, &self.title).unwrap();
+        eprintln!("SLICE_FAZ pencere {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
+        let wanted = self.wanted_backend;
+        let fut = async move {
+            // Creating a WebGPU surface claims the canvas ("webgpu" context),
+            // after which WebGL2 can no longer get it. Chrome on Linux exposes
+            // navigator.gpu with no adapter, so probe for an adapter first and
+            // skip the WebGPU attempt when there is none.
+            let attempts: Vec<wgpu::Backends> = match wanted {
+                BackendChoice::Auto if !wgpu::util::is_browser_webgpu_supported().await => {
+                    vec![wgpu::Backends::GL]
+                }
+                BackendChoice::Auto => {
+                    vec![wgpu::Backends::PRIMARY | wgpu::Backends::GL, wgpu::Backends::GL]
+                }
+                BackendChoice::Gl => vec![wgpu::Backends::GL],
+                BackendChoice::Vulkan => vec![wgpu::Backends::VULKAN],
+            };
+            let mut last_err = String::new();
+            for backends in attempts {
+                let inst = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                    backends,
+                    ..wgpu::InstanceDescriptor::new_without_display_handle()
+                });
+                let surface = match inst.create_surface(window.clone()) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        last_err = e.to_string();
+                        continue;
+                    }
+                };
+                let adapter = match inst
+                    .request_adapter(&wgpu::RequestAdapterOptions {
+                        power_preference: wgpu::PowerPreference::HighPerformance,
+                        compatible_surface: Some(&surface),
+                        force_fallback_adapter: false,
+                        apply_limit_buckets: false,
+                    })
+                    .await
+                {
+                    Ok(a) => a,
+                    Err(e) => {
+                        last_err = e.to_string();
+                        continue;
+                    }
+                };
+                let caps = surface.get_capabilities(&adapter);
+                if caps.formats.is_empty() || caps.alpha_modes.is_empty() || caps.present_modes.is_empty() {
+                    last_err = "surface reports empty capabilities for the chosen adapter".to_string();
+                    continue;
+                }
+                let device = adapter
+                    .request_device(&wgpu::DeviceDescriptor {
+                        label: None,
+                        required_limits: wgpu::Limits::downlevel_webgl2_defaults()
+                            .using_resolution(adapter.limits()),
+                        ..Default::default()
+                    })
+                    .await;
+                match device {
+                    Ok((device, queue)) => {
+                        let pick_reason =
+                            format!("web backends {backends:?} request_adapter HighPerformance");
+                        return Ok((inst, window, surface, adapter, device, queue, pick_reason));
+                    }
+                    Err(e) => last_err = e.to_string(),
+                }
+            }
+            Err(last_err)
+        };
+        self.pending_gpu = Some(Box::pin(fut));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn poll_pending_gpu(&mut self) {
+        struct NoopWake;
+        impl std::task::Wake for NoopWake {
+            fn wake(self: Arc<Self>) {}
+        }
+        let Some(mut fut) = self.pending_gpu.take() else {
+            return;
+        };
+        let waker = std::task::Waker::from(Arc::new(NoopWake));
+        let mut cx = std::task::Context::from_waker(&waker);
+        match fut.as_mut().poll(&mut cx) {
+            std::task::Poll::Ready(Ok((inst, window, surface, adapter, device, queue, pick_reason))) => {
+                eprintln!("SLICE_FAZ adaptor {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
+                eprintln!("SLICE_FAZ cihaz {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
+                self.instance = inst;
+                self.finish_init_gpu(window, surface, adapter, device, queue, pick_reason);
+            }
+            std::task::Poll::Ready(Err(e)) => self.fail_adapter(&e),
+            std::task::Poll::Pending => self.pending_gpu = Some(fut),
+        }
     }
 
     /// Keep-device resume: fresh window/surface on the retained
@@ -2131,17 +2323,31 @@ impl App {
             "autoplay_aborted": self.autoplay_aborted,
             "warmup_loops_skipped": if self.loops_target > 1 { 1 } else { 0 },
             "vm_hwm_mb": vm_hwm_mb(),
+            "target_arch_wasm32": cfg!(target_arch = "wasm32"),
         });
         let text = serde_json::to_string(&report).unwrap();
         println!("SLICE_REPORT {text}");
         log::info!("SLICE_REPORT {text}");
+        #[cfg(target_arch = "wasm32")]
+        if let Some(w) = web_sys::window() {
+            if let Ok(v) = js_sys::JSON::parse(&text) {
+                let _ = js_sys::Reflect::set(
+                    &w,
+                    &wasm_bindgen::JsValue::from_str("__sliceReport"),
+                    &v,
+                );
+            }
+            web_sys::console::log_1(&wasm_bindgen::JsValue::from_str(&format!(
+                "SLICE_REPORT {text}"
+            )));
+        }
         if let Ok(p) = std::env::var("SLICE_OUT") {
             let _ = std::fs::write(&p, &text);
         }
         // Desktop exits so pc-run.sh finishes; on Android the process stays
         // alive for the lifecycle steps of android-run.sh (which then
         // force-stops it).
-        if !cfg!(target_os = "android") {
+        if !cfg!(target_os = "android") && !cfg!(target_arch = "wasm32") {
             el.exit();
         }
     }
@@ -2168,6 +2374,12 @@ impl ApplicationHandler for App {
             if is_resume {
                 self.skip_next = true;
             }
+            #[cfg(target_arch = "wasm32")]
+            {
+                self.start_gpu_init(el);
+                self.poll_pending_gpu();
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             self.init_gpu(el);
         }
         if self.suspended {
@@ -2185,6 +2397,8 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        #[cfg(target_arch = "wasm32")]
+        self.poll_pending_gpu();
         if self.suspended {
             el.set_control_flow(ControlFlow::Wait);
             return;
@@ -2209,6 +2423,10 @@ impl ApplicationHandler for App {
         let mut deadline = now + Duration::from_millis(100);
         if self.autoplay && !self.reported {
             deadline = deadline.min(self.next_auto);
+        }
+        #[cfg(target_arch = "wasm32")]
+        if self.pending_gpu.is_some() {
+            deadline = deadline.min(now + Duration::from_millis(16));
         }
         el.set_control_flow(ControlFlow::WaitUntil(deadline));
         if self.dirty && !self.redraw_requested {
@@ -2241,6 +2459,8 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, ev: WindowEvent) {
+        #[cfg(target_arch = "wasm32")]
+        self.poll_pending_gpu();
         match ev {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(s) => {
@@ -2398,8 +2618,11 @@ fn run_inner(
     // The display handle is required for presenting with the GL backend
     // (especially Wayland); SLICE_BACKEND is applied after the env-based
     // descriptor so it wins over any WGPU_BACKEND.
+    #[cfg(not(target_arch = "wasm32"))]
     let mut desc =
         wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(ev.owned_display_handle()));
+    #[cfg(target_arch = "wasm32")]
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wanted_backend.backends();
     // Android auto probe: a multi-backend instance creates a Vulkan surface
     // first, connecting the ANativeWindow; a later GL surface then fails
@@ -2479,10 +2702,37 @@ fn run_inner(
         finish_after_present: false,
         autoplay_aborted: false,
         reported: false,
+        #[cfg(target_arch = "wasm32")]
+        pending_gpu: None,
     };
+    #[cfg(not(target_arch = "wasm32"))]
     if let Err(e) = ev.run_app(&mut app) {
         eprintln!("SLICE_HATA olay döngüsü hatası: {e}");
     }
+    #[cfg(target_arch = "wasm32")]
+    {
+        use winit::platform::web::EventLoopExtWebSys as _;
+        ev.spawn_app(app);
+    }
+}
+
+/// Web entry point called from `web/index.html` after `wasm-bindgen`
+/// init. Uses the embedded game files (`web_assets`) and the in-memory
+/// save backend; autoplay comes from the `?autoplay=N` URL parameter.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn run_web() {
+    std::panic::set_hook(Box::new(|info| {
+        web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&format!(
+            "SLICE_HATA {info}"
+        )));
+    }));
+    let assets: Arc<dyn AssetSource> = Arc::new(web_assets::WebAssetSource);
+    let mut opts = PlayerOptions::new(PathBuf::from("saves"));
+    wire_slice(&mut opts, &assets);
+    let (game, _load_failed) = build_game(&mut opts, assets.clone());
+    let ev = EventLoop::new().unwrap();
+    run_inner(ev, game, assets, opts);
 }
 
 /// Plays `game` with `assets` until the window closes (or autoplay ends).

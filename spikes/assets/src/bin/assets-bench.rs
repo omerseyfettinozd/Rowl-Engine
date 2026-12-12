@@ -24,6 +24,15 @@
 //! bit-identical PNGs (the PNG bytes are written to
 //! <out>/png-check/ and hashed with FNV-1a64 in the report).
 //!
+//! AVIF (K14 second round): `avif` files are decoded by
+//! `decode_avif_rgba` (lib.rs: spike-local AV1-item extraction +
+//! rav1d 1.1, the pure-Rust dav1d build from spikes/video) to
+//! RGBA8, so they take the same upload/quality path as PNG/WebP
+//! and report in the same FileResult JSON shape (the KTX2-only
+//! fields stay null). Decode timing therefore includes the
+//! YUV-to-RGBA conversion, exactly like the PNG/WebP timings
+//! include their conversion to RGBA8.
+//!
 //! wgpu 31 API notes (verified in wgpu-31.0.1 / wgpu-types-31.0.1 and in
 //! spikes/render-text/wgpu-app usage): `InstanceDescriptor::
 //! new_without_display_handle()`, `adapter.features()/limits()/get_info()`,
@@ -40,8 +49,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use assets_spike::{
-    Ktx2LevelInfo, SetFile, SetManifest, basis_blob, basis_blob_timed, gpu_texture_bytes,
-    ktx2_level_info, mip_level_count, rss_kb, stats_ms,
+    Ktx2LevelInfo, SetFile, SetManifest, basis_blob, basis_blob_timed, decode_avif_rgba,
+    gpu_texture_bytes, ktx2_level_info, mip_level_count, rss_kb, stats_ms,
 };
 use basis_universal::transcoding::{
     TranscodeParameters, Transcoder, TranscoderTextureFormat,
@@ -269,6 +278,20 @@ fn decode_file(
             Ok(Prepared {
                 levels: vec![img.into_raw()],
                 dims,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            })
+        }
+        "avif" => {
+            let (raw, dw, dh) = decode_avif_rgba(bytes)?;
+            if dw != entry.width || dh != entry.height {
+                return Err(format!(
+                    "{} çözünürlüğü uyumsuz: {dw}x{dh}, beklenen {}x{}",
+                    entry.file, entry.width, entry.height
+                ));
+            }
+            Ok(Prepared {
+                levels: vec![raw],
+                dims: vec![(dw, dh)],
                 format: wgpu::TextureFormat::Rgba8UnormSrgb,
             })
         }

@@ -18,7 +18,13 @@ use slice_frame::{
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+// std Instant::now() panics on wasm32-unknown-unknown; web-time wraps
+// performance.now() there and re-exports std::time elsewhere.
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 
 #[derive(Clone, Debug)]
 pub struct StateSnapshot {
@@ -407,6 +413,14 @@ impl SliceGame {
         // Luau on_choice (5 ms hard limit inside ScriptEngine). Errors go to
         // telemetry + notice; the choice itself still proceeds.
         let mut pending_notice: Option<String> = None;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(script_file) = scene.script_file() {
+            self.telemetry.event(
+                "script_unavailable",
+                json!({"script": script_file, "option": opt.id}),
+            );
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(script_file) = scene.script_file() {
             match self.source.read(&script_file) {
                 Ok(bytes) => match String::from_utf8(bytes) {

@@ -15,7 +15,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+// std Instant::now() panics on wasm32-unknown-unknown; see web-time.
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde::Serialize;
@@ -586,6 +591,28 @@ impl Audio {
     fn start_music_stream(&mut self, req: &MusicReq) -> Result<u32, String> {
         let start_ns = self.shared.now_ns();
         let bytes: Arc<[u8]> = read_asset(&self.assets, &req.asset)?.into();
+        #[cfg(target_arch = "wasm32")]
+        {
+            // wasm32-unknown-unknown has no thread spawn: decode the whole
+            // clip up front and play it as a one-shot clip voice. Looping
+            // is not preserved on web.
+            let data = decode::decode_clip(bytes, self.sample_rate)?;
+            let id = self.next_id;
+            self.next_id += 1;
+            let mut gain = Smooth::new(0.0);
+            gain.go(clamp_volume(req.volume), MUSIC_FADE_SECS, self.sample_rate as f32);
+            self.send(Cmd::Play(Box::new(Voice {
+                id,
+                kind: VoiceKind::Music,
+                src: Src::Clip { data, pos: 0 },
+                gain,
+                stop_at_zero: false,
+                start_ns,
+                probed: false,
+                trace_press_ns: 0,
+            })));
+            return Ok(id);
+        }
         let finished = Arc::new(AtomicBool::new(false));
         let voice_finished = finished.clone();
         let cons = decode::open_music_stream(bytes, req.looped, self.sample_rate, finished)?;

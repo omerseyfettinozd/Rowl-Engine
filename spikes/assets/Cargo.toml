@@ -28,6 +28,12 @@ zstd = "0.14"
 pollster = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# AVIF candidate (K14): ravif encodes in assets-prep (pure Rust/rav1e,
+# no nasm: default-features off keeps rav1e asm off, threading on),
+# rav1d decodes in assets-bench (pure Rust dav1d port, same 1.1 build
+# as spikes/video; 8-bit only because prep writes BitDepth::Eight).
+ravif = { version = "0.13", default-features = false, features = ["threading"] }
+rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8"] }
 
 [profile.release]
 lto = "thin"

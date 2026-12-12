@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rowl — Dilim Oyuncu (Web)</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #111318; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #slice-canvas {
+    width: min(100vw, 177.78vh);
+    aspect-ratio: 16 / 9;
+    background: #000;
+    outline: none;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="slice-canvas" width="1920" height="1080" tabindex="0"></canvas>
+<script type="module">
+// Olcum: Rust tarafi raporu window.__sliceReport'a yazar (acilis->ilk kare
+// startup_to_first_frame_ms, girdi->ekran input_to_present_ms). Burada wasm
+// boyutu ve sayfa->wasm init suresi eklenir; birlesik rapor hem konsola
+// SLICE_REPORT satiri olarak hem de window.__sliceReport olarak guncellenir.
+// ?autoplay=3 URL parametresi mevcut autoplay mantigini calistirir
+// (3 dongu; Rust web_url_param bunu SLICE_AUTOPLAY/SLICE_LOOPS'a cevirir).
+const t0 = performance.now();
+let wasmBytes = null;
+let wasmDone = false;
+const wasmPromise = (async () => {
+  try {
+    const r = await fetch('./slice_player_bg.wasm', { method: 'HEAD' });
+    const n = r.headers.get('content-length');
+    if (n) wasmBytes = Number(n);
+  } catch (_) { /* olculmedi: asagidaki kaynak girdisine bakilir */ }
+  if (wasmBytes == null) {
+    const e = performance.getEntriesByType('resource')
+      .find((x) => x.name.includes('slice_player_bg.wasm'));
+    if (e && (e.transferSize || e.encodedBodySize)) {
+      wasmBytes = e.transferSize || e.encodedBodySize;
+    }
+  }
+  wasmDone = true;
+})();
+let pageToInitMs = null;
+const poll = setInterval(() => {
+  if (!window.__sliceReport) {
+    if (performance.now() - t0 > 180000) clearInterval(poll);
+    return;
+  }
+  if (!wasmDone && performance.now() - t0 < 10000) return;
+  clearInterval(poll);
+  const merged = {
+    ...window.__sliceReport,
+    wasm_bytes: wasmBytes,
+    page_to_wasm_init_ms: pageToInitMs,
+  };
+  window.__sliceReport = merged;
+  console.log('SLICE_REPORT ' + JSON.stringify(merged));
+}, 50);
+try {
+  const mod = await import('./slice_player.js');
+  await mod.default();
+  pageToInitMs = Math.round((performance.now() - t0) * 100) / 100;
+  mod.run_web();
+  document.getElementById('slice-canvas').focus();
+} catch (err) {
+  console.error('SLICE_HATA web baslatilamadi:', err);
+  await wasmPromise;
+  window.__sliceReport = {
+    kind: 'slice-web-error',
+    error: String(err),
+    wasm_bytes: wasmBytes,
+    page_to_wasm_init_ms: pageToInitMs,
+  };
+}
+</script>
+</body>
+</html>
