@@ -417,6 +417,8 @@ Hepsi aday olarak kaydedildi; birlikte de kullanılabilirler. Yukarıdaki "Gelir
 - Tek "Rowl Hesabı" her cihazda geçerli. Uygulama içi satışta Apple/Google ödemesi zorunlu (komisyon), sitede Paddle/Lemon Squeezy gibi aracı; mağazaların dışarıdan alınmış aboneliği tanıma kuralları karar öncesi doğrulanır.
 - K21'deki "editörü Steam'de satmak" (G1) yerine G2 (destekçi sürümü) geçer.
 
+**Ayrıntılı araştırma (2026-12-12):** `docs/design/gelir-modeli.md` — ödeme kanalları (Steam, Apple, Google, web aracı satıcı Paddle/Polar; Lemon Squeezy kapanıyor, Stripe Türkiye'yi desteklemiyor), kademe ve fiyat emsalleri, komisyon oranları, vergi, sunucu maliyeti ve başabaş, faz zamanlaması.
+
 **Lisans:**
 - **Motor (oyuncu çalışma zamanı): MIT/Apache-2.0.** Yazarların oyunları her mağazaya serbestçe çıkar. GPL App Store ile uyumsuz olduğu için elendi.
 - **Editör: kaynağı görünür + gecikmeli açık.** Önerilen kalıp **FSL-1.1-MIT** (Functional Source License):
