@@ -484,6 +484,7 @@ struct App {
     hover: Option<usize>,
     pressed_choice: Option<usize>,
     down_choice: Option<usize>,
+    mouse_press_sent: bool,
     dirty: bool,
     redraw_requested: bool,
     skip_next: bool,
@@ -1061,6 +1062,13 @@ impl App {
     }
 
     fn handle_release(&mut self) {
+        // Mouse already fired on press; touch never sets this flag.
+        if self.mouse_press_sent {
+            self.mouse_press_sent = false;
+            self.down_choice = None;
+            self.pressed_choice = None;
+            return;
+        }
         let down = self.down_choice.take();
         self.pressed_choice = None;
         match down {
@@ -1071,6 +1079,24 @@ impl App {
             }
             Some(_) => {}
             None => self.send_input(Input::Advance),
+        }
+    }
+
+    /// Mouse press fires immediately; the matching release is then
+    /// swallowed by `handle_release` via `mouse_press_sent`.
+    fn handle_mouse_press(&mut self) {
+        let input = match self.hover {
+            Some(di) => self.choice_input(di),
+            None => Some(Input::Advance),
+        };
+        match input {
+            Some(inp) => {
+                self.send_input(inp);
+                self.mouse_press_sent = true;
+                self.down_choice = None;
+                self.pressed_choice = None;
+            }
+            None => self.mouse_press_sent = false,
         }
     }
 
@@ -1903,6 +1929,7 @@ impl ApplicationHandler for App {
                     self.down_choice = self.hover;
                     self.pressed_choice = self.hover;
                     self.dirty = true;
+                    self.handle_mouse_press();
                 }
                 ElementState::Released => self.handle_release(),
             },
@@ -2071,6 +2098,7 @@ fn run_inner(
         hover: None,
         pressed_choice: None,
         down_choice: None,
+        mouse_press_sent: false,
         dirty: true,
         redraw_requested: false,
         skip_next: false,
