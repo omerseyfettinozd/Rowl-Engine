@@ -16,6 +16,7 @@
 //!   [`slice_close`] ile tam bir kez geri alınır.
 
 use serde_json::{Value as Json, json};
+use slice_core::json_edit::{ReplaceLineText, replace_line_text};
 use slice_core::{Game, Input, SliceGame};
 use std::cell::RefCell;
 use std::ffi::{CStr, c_char, c_int};
@@ -190,32 +191,6 @@ fn scene_manifest_paths(game_dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
-/// JSON ağacında `content_id == line_id` ve `text` alanı olan her nesnenin
-/// metnini değiştirir; eşleşme sayısını döner. Sahne şemasının `rowl.dialogue`
-/// satırları tam bu biçimdedir.
-fn edit_line_texts(v: &mut Json, line_id: &str, text: &str) -> usize {
-    let mut n = 0usize;
-    match v {
-        Json::Object(map) => {
-            let is_target = map.get("content_id").and_then(|x| x.as_str()) == Some(line_id) && map.contains_key("text");
-            if is_target {
-                map.insert("text".to_string(), Json::String(text.to_string()));
-                n += 1;
-            }
-            for child in map.values_mut() {
-                n += edit_line_texts(child, line_id, text);
-            }
-        }
-        Json::Array(arr) => {
-            for child in arr.iter_mut() {
-                n += edit_line_texts(child, line_id, text);
-            }
-        }
-        _ => {}
-    }
-    n
-}
-
 /// Aynı dizine geçici dosya yazıp `rename` eder (atomik değiştirme);
 /// geçici ad süreç kimliğiyle çakışmasızdır, hata yolunda temizlenir.
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -256,17 +231,21 @@ fn set_line_text_inner(h: &mut SliceHandle, line_id: &str, text: &str) -> Result
     }
 
     // (1) Satırı sahne dosyalarında bul (değişiklik yalnız bellek kopyasında).
-    let mut found: Option<(PathBuf, Vec<u8>, Json)> = None;
+    // Format is preserved: `replace_line_text` validates the whole document
+    // but rewrites only the changed `text` value's byte span; key order,
+    // indentation, line endings and single-line objects stay as they were.
+    let mut found: Option<(PathBuf, Vec<u8>, Vec<u8>)> = None;
     let mut matches = 0usize;
     for path in scene_manifest_paths(&h.game_dir)? {
         let bytes = std::fs::read(&path).map_err(|e| format!("{} okunamadı: {e}", path.display()))?;
-        let mut v: Json =
-            serde_json::from_slice(&bytes).map_err(|e| format!("{}: JSON hatası: {e}", path.display()))?;
-        let n = edit_line_texts(&mut v, line_id, text);
-        if n > 0 {
-            matches += n;
-            if found.is_none() {
-                found = Some((path, bytes, v));
+        match replace_line_text(&bytes, line_id, text).map_err(|e| format!("{}: {e}", path.display()))? {
+            ReplaceLineText::NotFound => {}
+            ReplaceLineText::Ambiguous(n) => matches += n,
+            ReplaceLineText::Replaced(edited_bytes) => {
+                matches += 1;
+                if found.is_none() {
+                    found = Some((path, bytes, edited_bytes));
+                }
             }
         }
     }
@@ -276,7 +255,7 @@ fn set_line_text_inner(h: &mut SliceHandle, line_id: &str, text: &str) -> Result
     if matches > 1 {
         return Err(format!("satır kimliği belirsiz: {line_id} ({matches} eşleşme); yazılmadı"));
     }
-    let (scene_path, original_bytes, edited) = found.expect("tek eşleşme bulundu");
+    let (scene_path, original_bytes, edited_bytes) = found.expect("tek eşleşme bulundu");
 
     // (2) Konumu kayıt mekanizmasıyla koru. 1. yuva geçici kullanılır; eski
     // içeriği yedeklenir ve iş bitince geri yüklenir (editör save_dir'i
@@ -293,8 +272,6 @@ fn set_line_text_inner(h: &mut SliceHandle, line_id: &str, text: &str) -> Result
     }
 
     // (3) Sahne dosyasını atomik yaz.
-    let mut edited_bytes = serde_json::to_string_pretty(&edited).map_err(|e| e.to_string())?.into_bytes();
-    edited_bytes.push(b'\n');
     if let Err(e) = write_atomic(&scene_path, &edited_bytes) {
         let _ = restore_slot_file(&slot_path, &backup);
         return Err(e);

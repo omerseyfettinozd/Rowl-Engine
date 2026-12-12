@@ -122,6 +122,8 @@ fn open_advance_edit_frame_file_and_invalid_line() {
     assert_eq!(f1["textbox"]["line_id"], Json::String(LINE_2.to_string()));
     assert!(f1["revision"].as_u64().expect("revision") > rev0, "revision artmalı");
 
+    let scene_before = std::fs::read(game_dir.join("scenes/baslangic.scene.json")).expect("sahne dosyası (önce)");
+
     // Geçerli satırın metnini değiştir; konum korunur.
     let new_text = "D4 TEST SATIRI: editörden güncellendi";
     let lid = cstr(LINE_2);
@@ -141,6 +143,13 @@ fn open_advance_edit_frame_file_and_invalid_line() {
     let bytes = std::fs::read(&scene_path).expect("sahne dosyası");
     let parsed: Json = serde_json::from_slice(&bytes).expect("sahne dosyası geçerli JSON kalmalı");
     assert_eq!(find_line_text(&parsed, LINE_2).as_deref(), Some(new_text));
+
+    // Format is preserved: only the changed line differs, line count stays.
+    let before_lines: Vec<&[u8]> = scene_before.split(|b| *b == b'\n').collect();
+    let after_lines: Vec<&[u8]> = bytes.split(|b| *b == b'\n').collect();
+    assert_eq!(before_lines.len(), after_lines.len(), "satır sayısı değişmemeli");
+    let differing = before_lines.iter().zip(after_lines.iter()).filter(|(a, b)| a != b).count();
+    assert_eq!(differing, 1, "yalnız değişen satır farklı olmalı");
     for entry in std::fs::read_dir(scene_path.parent().expect("scenes")).expect("scenes dir") {
         let name = entry.expect("entry").file_name().to_string_lossy().into_owned();
         assert!(!name.contains(".tmp-"), "geçici dosya kalmamalı: {name}");
@@ -195,4 +204,91 @@ fn open_invalid_returns_null() {
     assert!(unsafe { slice_open(null_mut(), null_mut()) }.is_null());
     assert_eq!(unsafe { slice_close(null_mut()) }, -1);
     assert_eq!(unsafe { slice_advance(null_mut()) }, -1);
+}
+
+#[test]
+fn set_same_text_keeps_scene_file_bytes() {
+    let root = unique_root("same-text");
+    let game_dir = root.join("game");
+    copy_tree(&fixture_dir(), &game_dir);
+    let save_dir = root.join("saves");
+    let h = open(&game_dir, &save_dir);
+    assert!(!h.is_null(), "slice_open null döndü: {}", last_error());
+
+    let scene_path = game_dir.join("scenes/baslangic.scene.json");
+    let before = std::fs::read(&scene_path).expect("sahne dosyası");
+    let parsed: Json = serde_json::from_slice(&before).expect("geçerli JSON");
+    let current = find_line_text(&parsed, LINE_1).expect("ilk satır metni");
+
+    let lid = cstr(LINE_1);
+    let txt = cstr(&current);
+    assert_eq!(
+        unsafe { slice_set_line_text(h, lid.as_ptr(), txt.as_ptr()) },
+        0,
+        "aynı metin: {}",
+        last_error()
+    );
+    assert_eq!(std::fs::read(&scene_path).expect("sahne dosyası"), before, "değişiklik yoksa bayt bayt aynı");
+    assert_eq!(unsafe { slice_close(h) }, 0);
+}
+
+#[test]
+fn set_line_text_with_escapes_round_trips() {
+    let root = unique_root("escapes");
+    let game_dir = root.join("game");
+    copy_tree(&fixture_dir(), &game_dir);
+    let save_dir = root.join("saves");
+    let h = open(&game_dir, &save_dir);
+    assert!(!h.is_null(), "slice_open null döndü: {}", last_error());
+
+    let scene_path = game_dir.join("scenes/baslangic.scene.json");
+    let before = std::fs::read(&scene_path).expect("sahne dosyası");
+    let new_text = "Şafak \"sıcak\" \\ ıslak\nyol\tİçöşüĞü";
+    let lid = cstr(LINE_1);
+    let txt = cstr(new_text);
+    assert_eq!(
+        unsafe { slice_set_line_text(h, lid.as_ptr(), txt.as_ptr()) },
+        0,
+        "kaçışlı metin: {}",
+        last_error()
+    );
+
+    let f = frame_json(h);
+    assert_eq!(f["textbox"]["line_id"], Json::String(LINE_1.to_string()), "konum korunmalı");
+    assert_eq!(f["textbox"]["text"], Json::String(new_text.to_string()));
+
+    let bytes = std::fs::read(&scene_path).expect("sahne dosyası");
+    let parsed: Json = serde_json::from_slice(&bytes).expect("sahne dosyası geçerli JSON kalmalı");
+    assert_eq!(find_line_text(&parsed, LINE_1).as_deref(), Some(new_text));
+    assert_eq!(
+        bytes.split(|b| *b == b'\n').count(),
+        before.split(|b| *b == b'\n').count(),
+        "\n metinde kaçış olarak kalmalı, gerçek satır eklememeli"
+    );
+    assert_eq!(unsafe { slice_close(h) }, 0);
+}
+
+#[test]
+fn broken_scene_json_errors_and_file_is_untouched() {
+    let root = unique_root("broken");
+    let game_dir = root.join("game");
+    copy_tree(&fixture_dir(), &game_dir);
+    let save_dir = root.join("saves");
+    let h = open(&game_dir, &save_dir);
+    assert!(!h.is_null(), "slice_open null döndü: {}", last_error());
+
+    // Corrupt the scene file on disk after opening; the in-memory game is
+    // unaffected, but the edit must fail and leave the file as-is.
+    let scene_path = game_dir.join("scenes/baslangic.scene.json");
+    let broken: &[u8] = br#"{"format": "rowl.scene/1", "objects": [{"kesik": "#;
+    std::fs::write(&scene_path, broken).expect("bozuk sahne yaz");
+    let lid = cstr(LINE_1);
+    let txt = cstr("yazılmamalı");
+    assert_eq!(unsafe { slice_set_line_text(h, lid.as_ptr(), txt.as_ptr()) }, -1);
+    assert!(last_error().contains("JSON hatası"), "hata metni: {}", last_error());
+    assert_eq!(std::fs::read(&scene_path).expect("sahne dosyası"), broken, "bozuk dosya daha da değişmemeli");
+
+    let f = frame_json(h);
+    assert_eq!(f["textbox"]["line_id"], Json::String(LINE_1.to_string()), "bellekteki oyun etkilenmemeli");
+    assert_eq!(unsafe { slice_close(h) }, 0);
 }

@@ -128,4 +128,9 @@ pub trait Game {
     fn tick(&mut self, dt: f32);
     /// Tek seferlik efektleri alır ve `Frame::sfx`'i boşaltır.
     fn take_sfx(&mut self) -> Vec<String>;
+    /// Writes one telemetry event whose `fields` are an already-serialized
+    /// JSON object. The default drops the event (games without a telemetry
+    /// sink); the core implementation forwards it to its single sink so
+    /// sequence numbers stay monotonic per session.
+    fn telemetry_event_json(&mut self, _name: &str, _fields_json: &str) {}
 }

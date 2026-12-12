@@ -788,4 +788,9 @@ impl Game for SliceGame {
     fn take_sfx(&mut self) -> Vec<String> {
         std::mem::take(&mut self.frame.sfx)
     }
+
+    fn telemetry_event_json(&mut self, name: &str, fields_json: &str) {
+        let fields = serde_json::from_str(fields_json).unwrap_or_else(|_| json!({}));
+        self.telemetry.event(name, fields);
+    }
 }

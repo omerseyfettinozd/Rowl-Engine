@@ -26,6 +26,53 @@ use mixer::{Cmd, Mixer, Shared, Smooth, Src, Voice, VoiceKind};
 /// Music fade length on track change / stop, in seconds (task spec).
 pub const MUSIC_FADE_SECS: f32 = 0.3;
 
+/// Default output-latency threshold in ms above which the output is
+/// classified as high latency. Configurable per `Audio` instance (see
+/// `Audio::set_high_latency_ms`) and through the
+/// `SLICE_AUDIO_HIGH_LATENCY_MS` environment variable.
+pub const DEFAULT_HIGH_LATENCY_MS: f64 = 100.0;
+
+/// Runtime output-latency class. Serialized as `"low"` or `"high"`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LatencyClass {
+    #[default]
+    Low,
+    High,
+}
+
+impl LatencyClass {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::High => "high",
+        }
+    }
+}
+
+/// Whether the output device looks like a Bluetooth device. This is a
+/// name/interface-based estimate only; `Unknown` means the backend did
+/// not expose enough information. Serialized as `"bluetooth"`,
+/// `"other"`, or `"unknown"`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OutputDeviceKind {
+    Bluetooth,
+    Other,
+    #[default]
+    Unknown,
+}
+
+impl OutputDeviceKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Bluetooth => "bluetooth",
+            Self::Other => "other",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct LatencyStats {
     pub count: u64,
@@ -41,9 +88,20 @@ pub struct AudioStats {
     pub channels: u16,
     /// Negotiated device buffer in frames (`StreamTrait::buffer_size`).
     pub device_buffer_frames: u32,
-    /// Last measured playback-callback output latency, ms (0 until the
-    /// first callback timestamp arrives).
+    /// Estimated output latency, ms: the last playback-callback
+    /// timestamp latency when one has arrived, otherwise the negotiated
+    /// device buffer duration as a lower-bound estimate.
     pub output_latency_ms: f64,
+    /// `"low"` when `output_latency_ms` is below the configured
+    /// threshold, `"high"` when it is at or above it.
+    pub latency_class: LatencyClass,
+    /// Threshold in ms used for `latency_class` (configurable, see
+    /// `DEFAULT_HIGH_LATENCY_MS`).
+    pub high_latency_threshold_ms: f64,
+    /// Bluetooth estimate for the output device (`"bluetooth"`,
+    /// `"other"`, or `"unknown"` when the backend exposes no usable
+    /// device information).
+    pub output_device_kind: OutputDeviceKind,
     /// Frames in the most recent data callback.
     pub callback_frames_last: u32,
     /// Music ring capacity in stereo frames (about one second).
@@ -87,6 +145,8 @@ pub struct Audio {
     trace_enabled: bool,
     /// voice id -> (press_ns, apply_ns) awaiting the mixer trace probe.
     trace_pending: HashMap<u32, (u64, u64)>,
+    latency_high_ms: f64,
+    output_device_kind: OutputDeviceKind,
 }
 
 fn clamp_volume(v: f32) -> f32 {
@@ -108,6 +168,112 @@ pub fn trace_now_ns() -> u64 {
 pub fn trace_mark_press() {
     if trace_enabled() {
         TRACE_PRESS_NS.store(mixer::trace_now_ns(), Ordering::SeqCst);
+    }
+}
+
+/// High-latency threshold in ms: `SLICE_AUDIO_HIGH_LATENCY_MS` when it
+/// parses to a finite positive number, otherwise the default.
+fn high_latency_threshold_ms() -> f64 {
+    match std::env::var("SLICE_AUDIO_HIGH_LATENCY_MS") {
+        Err(_) => DEFAULT_HIGH_LATENCY_MS,
+        Ok(v) => match v.trim().parse::<f64>() {
+            Ok(n) if n.is_finite() && n > 0.0 => n,
+            _ => {
+                eprintln!(
+                    "SLICE_AUDIO_UYARI geçersiz SLICE_AUDIO_HIGH_LATENCY_MS={v:?}; {DEFAULT_HIGH_LATENCY_MS} ms kullanılıyor"
+                );
+                DEFAULT_HIGH_LATENCY_MS
+            }
+        },
+    }
+}
+
+/// Classify an estimated output latency. An invalid (non-finite or
+/// non-positive) threshold falls back to `DEFAULT_HIGH_LATENCY_MS`.
+pub fn classify_latency(output_latency_ms: f64, high_threshold_ms: f64) -> LatencyClass {
+    let threshold = if high_threshold_ms.is_finite() && high_threshold_ms > 0.0 {
+        high_threshold_ms
+    } else {
+        DEFAULT_HIGH_LATENCY_MS
+    };
+    if output_latency_ms >= threshold {
+        LatencyClass::High
+    } else {
+        LatencyClass::Low
+    }
+}
+
+/// Estimate output latency in ms. The last callback timestamp latency
+/// wins when present; before the first callback the negotiated device
+/// buffer duration is the estimate (a lower bound, not a measurement).
+pub fn estimate_output_latency_ms(
+    callback_latency_ns: u64,
+    device_buffer_frames: u32,
+    sample_rate: u32,
+) -> f64 {
+    if callback_latency_ns > 0 {
+        return callback_latency_ns as f64 / 1_000_000.0;
+    }
+    if sample_rate > 0 && device_buffer_frames > 0 {
+        return device_buffer_frames as f64 * 1_000.0 / sample_rate as f64;
+    }
+    0.0
+}
+
+fn contains_bluetooth_token(lower_name: &str) -> bool {
+    ["bluetooth", "bluez", "a2dp"].iter().any(|t| lower_name.contains(t))
+}
+
+fn is_generic_device_name(name: &str) -> bool {
+    matches!(name.trim().to_lowercase().as_str(), "" | "default" | "default device")
+}
+
+/// Classify an output device from its name alone. Generic names such
+/// as ALSA's `default` hide the real device behind the server (for
+/// example PipeWire routing), so they report `Unknown`.
+pub fn classify_output_device_name(name: &str) -> OutputDeviceKind {
+    if contains_bluetooth_token(&name.to_lowercase()) {
+        OutputDeviceKind::Bluetooth
+    } else if is_generic_device_name(name) {
+        OutputDeviceKind::Unknown
+    } else {
+        OutputDeviceKind::Other
+    }
+}
+
+/// Classify an output device from a cpal device description. A known
+/// cpal interface type wins (AAudio reports Bluetooth A2DP/SCO/BLE
+/// there); otherwise the name/driver/extended text is matched, which
+/// is what the ALSA host exposes on Linux.
+pub fn output_kind_from_description(desc: &cpal::DeviceDescription) -> OutputDeviceKind {
+    match desc.interface_type() {
+        cpal::InterfaceType::Bluetooth => OutputDeviceKind::Bluetooth,
+        cpal::InterfaceType::Unknown => {
+            let mut haystack = desc.name().to_string();
+            if let Some(driver) = desc.driver() {
+                haystack.push(' ');
+                haystack.push_str(driver);
+            }
+            for line in desc.extended() {
+                haystack.push(' ');
+                haystack.push_str(line);
+            }
+            if contains_bluetooth_token(&haystack.to_lowercase()) {
+                OutputDeviceKind::Bluetooth
+            } else if is_generic_device_name(desc.name()) {
+                OutputDeviceKind::Unknown
+            } else {
+                OutputDeviceKind::Other
+            }
+        }
+        _ => OutputDeviceKind::Other,
+    }
+}
+
+fn output_kind_of_device<D: DeviceTrait>(device: &D) -> OutputDeviceKind {
+    match device.description() {
+        Ok(desc) => output_kind_from_description(&desc),
+        Err(_) => classify_output_device_name(&device.to_string()),
     }
 }
 
@@ -230,6 +396,8 @@ impl Audio {
             suspended: false,
             trace_enabled: trace_enabled(),
             trace_pending: HashMap::new(),
+            latency_high_ms: high_latency_threshold_ms(),
+            output_device_kind: OutputDeviceKind::Unknown,
         };
         let mut last_err = String::new();
         for (sr, ch) in attempts {
@@ -293,6 +461,7 @@ impl Audio {
         let device = host
             .default_output_device()
             .ok_or_else(|| "ses çıkış aygıtı yok".to_string())?;
+        let output_device_kind = output_kind_of_device(&device);
         let config = cpal::StreamConfig {
             channels,
             sample_rate,
@@ -332,6 +501,7 @@ impl Audio {
             )
             .map_err(|e| format!("çıkış akışı kurulamadı (sr={sample_rate}, kanal={channels}): {e}"))?;
         stream.play().map_err(|e| format!("ses akışı başlatılamadı: {e}"))?;
+        self.output_device_kind = output_device_kind;
         self.device_buffer_frames = stream.buffer_size().unwrap_or(0);
         self.sample_rate = sample_rate;
         self.channels = channels;
@@ -604,12 +774,19 @@ impl Audio {
 
     pub fn stats(&mut self) -> AudioStats {
         self.drain_background();
+        let output_latency_ms = estimate_output_latency_ms(
+            self.shared.output_latency_ns.load(Ordering::Relaxed),
+            self.device_buffer_frames,
+            self.sample_rate,
+        );
         AudioStats {
             sample_rate: self.sample_rate,
             channels: self.channels,
             device_buffer_frames: self.device_buffer_frames,
-            output_latency_ms: self.shared.output_latency_ns.load(Ordering::Relaxed) as f64
-                / 1_000_000.0,
+            output_latency_ms,
+            latency_class: classify_latency(output_latency_ms, self.latency_high_ms),
+            high_latency_threshold_ms: self.latency_high_ms,
+            output_device_kind: self.output_device_kind,
             callback_frames_last: self.shared.last_callback_frames.load(Ordering::Relaxed),
             music_ring_capacity_frames: self.ring_capacity_frames,
             music_ring_queued_frames: self.shared.music_queued_frames.load(Ordering::Relaxed),
@@ -621,6 +798,14 @@ impl Audio {
             music_playing: self.stream.is_some() && self.music_id.is_some(),
             suspended: self.suspended,
             frames_rendered: self.shared.frames_rendered.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Set the threshold in ms at or above which `AudioStats` reports
+    /// `latency_class: "high"`. Invalid values are ignored.
+    pub fn set_high_latency_ms(&mut self, ms: f64) {
+        if ms.is_finite() && ms > 0.0 {
+            self.latency_high_ms = ms;
         }
     }
 
@@ -826,6 +1011,8 @@ mod tests {
             suspended: false,
             trace_enabled: false,
             trace_pending: HashMap::new(),
+            latency_high_ms: DEFAULT_HIGH_LATENCY_MS,
+            output_device_kind: OutputDeviceKind::Unknown,
         };
         let req = MusicReq { asset: "asset:audio/music_a.ogg".to_string(), looped: false, volume: 0.8 };
         audio.start_music_stream(&req).expect("music stream");
@@ -843,5 +1030,65 @@ mod tests {
             assert!(Instant::now() < deadline, "finished işareti 20 sn içinde gelmeli");
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+
+    #[test]
+    fn latency_class_uses_the_configurable_threshold() {
+        // Documented cases (dikey-dilim.md): speaker about 27 ms total,
+        // Bluetooth headset about 290 ms; both use a 100 ms threshold.
+        assert_eq!(classify_latency(27.0, 100.0), LatencyClass::Low);
+        assert_eq!(classify_latency(290.0, 100.0), LatencyClass::High);
+        assert_eq!(classify_latency(100.0, 100.0), LatencyClass::High);
+        assert_eq!(classify_latency(50.0, 100.0), LatencyClass::Low);
+        assert_eq!(classify_latency(50.0, 40.0), LatencyClass::High);
+        assert_eq!(serde_json::to_string(&LatencyClass::Low).unwrap().as_str(), "\"low\"");
+        assert_eq!(serde_json::to_string(&LatencyClass::High).unwrap().as_str(), "\"high\"");
+    }
+
+    #[test]
+    fn output_latency_estimate_prefers_callback_then_buffer() {
+        let from_callback = estimate_output_latency_ms(279_000_000, 256, 48_000);
+        assert!((from_callback - 279.0).abs() < 1e-9, "callback değeri kazanmalı");
+        let from_buffer = estimate_output_latency_ms(0, 4_800, 48_000);
+        assert!((from_buffer - 100.0).abs() < 1e-9, "tampon süresi tahmin olmalı");
+        assert_eq!(estimate_output_latency_ms(0, 0, 48_000), 0.0);
+        assert_eq!(estimate_output_latency_ms(0, 256, 0), 0.0);
+    }
+
+    #[test]
+    fn output_device_kind_from_name() {
+        assert_eq!(
+            classify_output_device_name("bluez_output.70_46_8C_11_22_33"),
+            OutputDeviceKind::Bluetooth
+        );
+        assert_eq!(
+            classify_output_device_name("WH-1000XM5 Bluetooth"),
+            OutputDeviceKind::Bluetooth
+        );
+        assert_eq!(classify_output_device_name("default"), OutputDeviceKind::Unknown);
+        assert_eq!(classify_output_device_name("Default Device"), OutputDeviceKind::Unknown);
+        assert_eq!(classify_output_device_name(""), OutputDeviceKind::Unknown);
+        assert_eq!(
+            classify_output_device_name("HDA Intel PCH, ALC287 Analog"),
+            OutputDeviceKind::Other
+        );
+        assert_eq!(
+            serde_json::to_string(&OutputDeviceKind::Unknown).unwrap().as_str(),
+            "\"unknown\""
+        );
+    }
+
+    #[test]
+    fn output_device_kind_from_description_interface_wins() {
+        let bt = cpal::DeviceDescriptionBuilder::new("Default Device")
+            .interface_type(cpal::InterfaceType::Bluetooth)
+            .build();
+        assert_eq!(output_kind_from_description(&bt), OutputDeviceKind::Bluetooth);
+        let builtin = cpal::DeviceDescriptionBuilder::new("Speaker")
+            .interface_type(cpal::InterfaceType::BuiltIn)
+            .build();
+        assert_eq!(output_kind_from_description(&builtin), OutputDeviceKind::Other);
+        let unknown_default = cpal::DeviceDescriptionBuilder::new("default").build();
+        assert_eq!(output_kind_from_description(&unknown_default), OutputDeviceKind::Unknown);
     }
 }

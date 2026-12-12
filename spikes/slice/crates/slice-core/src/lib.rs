@@ -5,6 +5,7 @@
 pub mod components;
 pub mod expr;
 pub mod game;
+pub mod json_edit;
 pub mod project;
 pub mod save;
 pub mod script;

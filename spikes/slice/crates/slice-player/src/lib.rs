@@ -63,6 +63,9 @@ pub struct PlayerOptions {
     pub audio: Option<Box<dyn FnMut(Option<&MusicReq>, &[String])>>,
     /// Arka plan bildirimi: `true` = askıya alındı, `false` = geri geldi.
     pub audio_lifecycle: Option<Box<dyn FnMut(bool)>>,
+    /// Returns the current audio stats; the player polls it until the
+    /// first callback lands, then reports `audio_output` telemetry once.
+    pub audio_stats: Option<Box<dyn FnMut() -> Option<slice_audio::AudioStats>>>,
 }
 
 impl PlayerOptions {
@@ -75,6 +78,7 @@ impl PlayerOptions {
             game_load_failed: false,
             audio: None,
             audio_lifecycle: None,
+            audio_stats: None,
         }
     }
 }
@@ -151,7 +155,9 @@ pub fn wire_slice(opts: &mut PlayerOptions, assets: &Arc<dyn AssetSource>) {
         Ok(a) => {
             let a = Rc::new(RefCell::new(a));
             let a2 = a.clone();
+            let a3 = a.clone();
             opts.audio = Some(Box::new(move |m, sfx| a.borrow_mut().apply(m, sfx)));
+            opts.audio_stats = Some(Box::new(move || Some(a3.borrow_mut().stats())));
             opts.audio_lifecycle = Some(Box::new(move |suspend| {
                 let mut a = a2.borrow_mut();
                 if suspend {
@@ -451,6 +457,7 @@ struct Gpu {
     adapter_driver: String,
     adapter_driver_info: String,
     adapter_device_type: String,
+    adapter_pick_reason: String,
 }
 
 struct App {
@@ -458,6 +465,8 @@ struct App {
     assets: Arc<dyn AssetSource>,
     audio: Option<Box<dyn FnMut(Option<&MusicReq>, &[String])>>,
     audio_lifecycle: Option<Box<dyn FnMut(bool)>>,
+    audio_stats: Option<Box<dyn FnMut() -> Option<slice_audio::AudioStats>>>,
+    audio_output_reported: bool,
     title: String,
     t_main: Instant,
     instance: wgpu::Instance,
@@ -527,39 +536,348 @@ fn create_app_window(el: &ActiveEventLoop, title: &str) -> Result<Arc<Window>, S
     el.create_window(attrs).map(Arc::new).map_err(|e| e.to_string())
 }
 
+/// Facts about one surface-supported adapter, kept free of wgpu types so the
+/// selection heuristic below can be unit-tested without a GPU.
+#[cfg(not(target_os = "android"))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AdapterCandidateInfo {
+    name: String,
+    vendor: u32,
+    device: u32,
+    pci_bus_id: String,
+}
+
+/// A DRM card with at least one connector reporting `connected` (Linux sysfs).
+#[cfg(not(target_os = "android"))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ConnectedGpuInfo {
+    pci_bus_id: String,
+    vendor: u32,
+    device: u32,
+}
+
+/// Whether an adapter is the card driving a connected display. The exact PCI
+/// bus id (wgpu 31 `device_pci_bus_id`, e.g. `0000:01:00.0`) wins; otherwise
+/// fall back to the low 16 bits of the PCI vendor/device ids (wgpu docs say
+/// higher bits may hold backend-specific data). Zero vendor/device never
+/// matches: the GL backend can report both as 0.
+#[cfg(not(target_os = "android"))]
+fn adapter_matches_connected(
+    candidate: &AdapterCandidateInfo,
+    connected: &ConnectedGpuInfo,
+) -> bool {
+    if !candidate.pci_bus_id.is_empty()
+        && !connected.pci_bus_id.is_empty()
+        && candidate.pci_bus_id.eq_ignore_ascii_case(&connected.pci_bus_id)
+    {
+        return true;
+    }
+    candidate.vendor != 0
+        && candidate.device != 0
+        && (candidate.vendor & 0xffff) == (connected.vendor & 0xffff)
+        && (candidate.device & 0xffff) == (connected.device & 0xffff)
+}
+
+/// Index of the first candidate that drives a connected display, if any.
+/// Candidate order is wgpu enumeration order within the surface-supported set.
+#[cfg(not(target_os = "android"))]
+fn connected_display_adapter_index(
+    candidates: &[AdapterCandidateInfo],
+    connected: &[ConnectedGpuInfo],
+) -> Option<usize> {
+    candidates
+        .iter()
+        .position(|c| connected.iter().any(|g| adapter_matches_connected(c, g)))
+}
+
+/// Index of the first candidate whose name contains the fragment
+/// (case-insensitive), if any.
+#[cfg(not(target_os = "android"))]
+fn name_fragment_adapter_index(
+    candidates: &[AdapterCandidateInfo],
+    fragment: &str,
+) -> Option<usize> {
+    let needle = fragment.trim().to_ascii_lowercase();
+    if needle.is_empty() {
+        return None;
+    }
+    candidates
+        .iter()
+        .position(|c| c.name.to_ascii_lowercase().contains(&needle))
+}
+
+/// Parsed `SLICE_GPU` value (desktop selection only).
+#[cfg(not(target_os = "android"))]
+#[derive(Debug, PartialEq, Eq)]
+enum SliceGpuPref {
+    Auto,
+    Low,
+    High,
+    Name(String),
+}
+
+#[cfg(not(target_os = "android"))]
+fn parse_slice_gpu(value: Option<&str>) -> SliceGpuPref {
+    let Some(value) = value else {
+        return SliceGpuPref::Auto;
+    };
+    let value = value.trim();
+    if value.is_empty() {
+        return SliceGpuPref::Auto;
+    }
+    match value.to_ascii_lowercase().as_str() {
+        "low" => SliceGpuPref::Low,
+        "high" => SliceGpuPref::High,
+        "auto" => SliceGpuPref::Auto,
+        _ => SliceGpuPref::Name(value.to_string()),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn read_hex_id(path: &std::path::Path) -> u32 {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return 0;
+    };
+    let trimmed = text.trim();
+    let hex = trimmed.strip_prefix("0x").unwrap_or(trimmed);
+    u32::from_str_radix(hex, 16).unwrap_or(0)
+}
+
+/// Connected DRM cards from sysfs: connectors (`cardN-<name>`) whose `status`
+/// reads `connected`, resolved through their `device` symlink to the PCI
+/// device directory holding `vendor`/`device` files. One entry per card.
+#[cfg(target_os = "linux")]
+fn connected_gpus_from_drm_at(root: &std::path::Path) -> Vec<ConnectedGpuInfo> {
+    let mut out: Vec<ConnectedGpuInfo> = Vec::new();
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return out;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // Connector entries look like `card1-eDP-1`; card and render nodes do not.
+        if !name.starts_with("card") || !name.contains('-') {
+            continue;
+        }
+        let connected = std::fs::read_to_string(entry.path().join("status"))
+            .is_ok_and(|s| s.trim() == "connected");
+        if !connected {
+            continue;
+        }
+        // connector/device -> ../../cardN; canonicalizing lands on
+        // .../<pci-address>/drm/cardN, so the grandparent is the PCI device dir.
+        let Ok(card_dir) = std::fs::canonicalize(entry.path().join("device")) else {
+            continue;
+        };
+        let Some(pci_dir) = card_dir
+            .parent()
+            .and_then(|drm_dir| drm_dir.parent())
+        else {
+            continue;
+        };
+        let pci_bus_id = pci_dir
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if pci_bus_id.is_empty()
+            || out
+                .iter()
+                .any(|g| g.pci_bus_id.eq_ignore_ascii_case(&pci_bus_id))
+        {
+            continue;
+        }
+        out.push(ConnectedGpuInfo {
+            pci_bus_id,
+            vendor: read_hex_id(&pci_dir.join("vendor")),
+            device: read_hex_id(&pci_dir.join("device")),
+        });
+    }
+    out
+}
+
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
+fn connected_display_gpus() -> Vec<ConnectedGpuInfo> {
+    connected_gpus_from_drm_at(std::path::Path::new("/sys/class/drm"))
+}
+
+#[cfg(all(not(target_os = "linux"), not(target_os = "android")))]
+fn connected_display_gpus() -> Vec<ConnectedGpuInfo> {
+    Vec::new()
+}
+
+fn request_adapter_for_power(
+    instance: &wgpu::Instance,
+    surface: &wgpu::Surface<'_>,
+    power_preference: wgpu::PowerPreference,
+) -> Result<wgpu::Adapter, String> {
+    pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference,
+        compatible_surface: Some(surface),
+        force_fallback_adapter: false,
+        apply_limit_buckets: false,
+    }))
+    .map_err(|e| e.to_string())
+}
+
+/// Desktop adapter selection. The old default (`request_adapter` with
+/// HighPerformance) does not guarantee the GPU wired to the panel: on a
+/// MUX-less hybrid laptop whose display is attached to the discrete GPU,
+/// presenting from the integrated GPU left a black window under Hyprland
+/// (2026-12-12). So enumerate every adapter, keep the ones that can present
+/// to this surface, and -- with no `SLICE_GPU` -- prefer the adapter driving
+/// a connected display. `SLICE_GPU=low|high` keeps the old power-preference
+/// request; any other value is a case-insensitive adapter-name fragment.
+/// With no heuristic match the old HighPerformance request is the fallback.
+#[cfg(not(target_os = "android"))]
+fn select_adapter(
+    instance: &wgpu::Instance,
+    surface: &wgpu::Surface<'_>,
+) -> Result<(wgpu::Adapter, String), String> {
+    match parse_slice_gpu(cfg_var("SLICE_GPU").as_deref()) {
+        SliceGpuPref::Low => {
+            let adapter = request_adapter_for_power(
+                instance,
+                surface,
+                wgpu::PowerPreference::LowPower,
+            )?;
+            Ok((
+                adapter,
+                "env SLICE_GPU=low: request_adapter LowPower".to_string(),
+            ))
+        }
+        SliceGpuPref::High => {
+            let adapter = request_adapter_for_power(
+                instance,
+                surface,
+                wgpu::PowerPreference::HighPerformance,
+            )?;
+            Ok((
+                adapter,
+                "env SLICE_GPU=high: request_adapter HighPerformance".to_string(),
+            ))
+        }
+        pref => {
+            let supported: Vec<wgpu::Adapter> = pollster::block_on(
+                instance.enumerate_adapters(wgpu::Backends::PRIMARY | wgpu::Backends::GL),
+            )
+            .into_iter()
+            .filter(|a| a.is_surface_supported(surface))
+            .collect();
+            let candidates: Vec<AdapterCandidateInfo> = supported
+                .iter()
+                .map(|a| {
+                    let info = a.get_info();
+                    AdapterCandidateInfo {
+                        name: info.name.clone(),
+                        vendor: info.vendor,
+                        device: info.device,
+                        pci_bus_id: info.device_pci_bus_id.clone(),
+                    }
+                })
+                .collect();
+            if let SliceGpuPref::Name(fragment) = &pref {
+                if let Some(idx) = name_fragment_adapter_index(&candidates, fragment) {
+                    let reason = format!(
+                        "env SLICE_GPU name fragment '{fragment}' matched surface-supported adapter '{}'",
+                        candidates[idx].name
+                    );
+                    return Ok((supported[idx].clone(), reason));
+                }
+                let adapter = request_adapter_for_power(
+                    instance,
+                    surface,
+                    wgpu::PowerPreference::HighPerformance,
+                )?;
+                return Ok((
+                    adapter,
+                    format!(
+                        "env SLICE_GPU name fragment '{fragment}' matched no surface-supported adapter; fell back to request_adapter HighPerformance"
+                    ),
+                ));
+            }
+            if supported.len() == 1 {
+                return Ok((
+                    supported[0].clone(),
+                    "single surface-supported adapter".to_string(),
+                ));
+            }
+            if supported.len() > 1 {
+                let connected = connected_display_gpus();
+                if let Some(idx) = connected_display_adapter_index(&candidates, &connected) {
+                    let matched = connected
+                        .iter()
+                        .find(|g| adapter_matches_connected(&candidates[idx], g))
+                        .map(|g| g.pci_bus_id.clone())
+                        .unwrap_or_default();
+                    let reason = format!(
+                        "connected display on PCI {matched} matched surface-supported adapter '{}' ({} surface-supported adapters enumerated)",
+                        candidates[idx].name,
+                        supported.len()
+                    );
+                    return Ok((supported[idx].clone(), reason));
+                }
+            }
+            let adapter = request_adapter_for_power(
+                instance,
+                surface,
+                wgpu::PowerPreference::HighPerformance,
+            )?;
+            Ok((
+                adapter,
+                format!(
+                    "no connected-display match among {} surface-supported adapters; fell back to request_adapter HighPerformance",
+                    supported.len()
+                ),
+            ))
+        }
+    }
+}
+
+/// Android selection is unchanged: a single `request_adapter` call, with
+/// LowPower only for `SLICE_GPU=low` and HighPerformance otherwise.
+#[cfg(target_os = "android")]
+fn select_adapter(
+    instance: &wgpu::Instance,
+    surface: &wgpu::Surface<'_>,
+) -> Result<(wgpu::Adapter, String), String> {
+    let low = cfg_var("SLICE_GPU").is_some_and(|v| v.trim() == "low");
+    let adapter = request_adapter_for_power(
+        instance,
+        surface,
+        if low {
+            wgpu::PowerPreference::LowPower
+        } else {
+            wgpu::PowerPreference::HighPerformance
+        },
+    )?;
+    Ok((
+        adapter,
+        if low {
+            "android request_adapter LowPower (SLICE_GPU=low)".to_string()
+        } else {
+            "android request_adapter HighPerformance".to_string()
+        },
+    ))
+}
+
 fn surface_and_adapter(
     instance: &wgpu::Instance,
     window: &Arc<Window>,
     force_fail: bool,
-) -> Result<(wgpu::Surface<'static>, wgpu::Adapter), String> {
+) -> Result<(wgpu::Surface<'static>, wgpu::Adapter, String), String> {
     let surface = instance
         .create_surface(window.clone())
         .map_err(|e| e.to_string())?;
     if force_fail {
         return Err("forced failure (SLICE_FORCE_VK_FAIL)".into());
     }
-    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-        // Varsayılan ayrık/yüksek performanslı GPU: hibrit dizüstünde ekran
-        // ayrık GPU'ya bağlıysa (MUX yok) tümleşik GPU'da çizip aktarmak
-        // Hyprland'de siyah pencere veriyor (2026-12-12). SLICE_GPU=low
-        // tümleşik GPU'yu ister (pil; ekran iGPU'daysa doğru seçim).
-        power_preference: if cfg_var("SLICE_GPU").is_some_and(|v| v.trim() == "low") {
-            wgpu::PowerPreference::LowPower
-        } else {
-            wgpu::PowerPreference::HighPerformance
-        },
-        compatible_surface: Some(&surface),
-        force_fallback_adapter: false,
-        apply_limit_buckets: false,
-    }))
-    .map_err(|e| e.to_string())?;
+    let (adapter, pick_reason) = select_adapter(instance, &surface)?;
     // An adapter can pass request_adapter yet report no usable formats for
     // this surface; treat that as failure so Android auto can fall back to GL.
     let caps = surface.get_capabilities(&adapter);
     if caps.formats.is_empty() || caps.alpha_modes.is_empty() || caps.present_modes.is_empty() {
         return Err("surface reports empty capabilities for the chosen adapter".into());
     }
-    Ok((surface, adapter))
+    Ok((surface, adapter, pick_reason))
 }
 
 fn pick_present_mode(caps: &wgpu::SurfaceCapabilities) -> wgpu::PresentMode {
@@ -731,6 +1049,29 @@ fn load_font(assets: &Arc<dyn AssetSource>) -> (FontSystem, String) {
 }
 
 impl App {
+    /// Writes the `audio_output` telemetry event once, after the first
+    /// audio callback has produced a timestamp-based estimate. Games
+    /// without a telemetry sink drop it (trait default).
+    fn maybe_report_audio_output(&mut self) {
+        if self.audio_output_reported {
+            return;
+        }
+        let Some(cb) = self.audio_stats.as_mut() else { return };
+        let Some(stats) = cb() else { return };
+        if stats.frames_rendered == 0 {
+            return;
+        }
+        let fields = serde_json::json!({
+            "latency_class": stats.latency_class.as_str(),
+            "output_latency_ms": (stats.output_latency_ms * 100.0).round() / 100.0,
+            "high_latency_threshold_ms": stats.high_latency_threshold_ms,
+            "output_device_kind": stats.output_device_kind.as_str(),
+        })
+        .to_string();
+        self.game.telemetry_event_json("audio_output", &fields);
+        self.audio_output_reported = true;
+    }
+
     fn fail_adapter(&self, e: &str) -> ! {
         let msg = format!(
             "İstenen arka uç '{}' için uygun GPU adaptörü bulunamadı: {e}",
@@ -758,7 +1099,7 @@ impl App {
         let force_vk_fail = cfg_var("SLICE_FORCE_VK_FAIL").is_some_and(|v| v.trim() == "1");
         let auto_android =
             cfg!(target_os = "android") && matches!(self.wanted_backend, BackendChoice::Auto);
-        let (surface, adapter) =
+        let (surface, adapter, adapter_pick_reason) =
             match surface_and_adapter(&self.instance, &window, force_vk_fail && auto_android) {
                 Ok(v) => v,
                 Err(first) if auto_android => {
@@ -776,6 +1117,7 @@ impl App {
             };
         let info = adapter.get_info();
         eprintln!("SLICE_FAZ adaptor {:.1} ms", self.t_main.elapsed().as_secs_f64() * 1e3);
+        eprintln!("SLICE_SECIM adaptor '{}' neden: {adapter_pick_reason}", info.name);
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: None,
             required_limits: wgpu::Limits::downlevel_webgl2_defaults()
@@ -928,6 +1270,7 @@ impl App {
             adapter_driver: info.driver.clone(),
             adapter_driver_info: info.driver_info.clone(),
             adapter_device_type: device_type_str(info.device_type).to_string(),
+            adapter_pick_reason,
         });
     }
 
@@ -1733,27 +2076,37 @@ impl App {
         }
         self.reported = true;
         self.finish_after_present = false;
-        let (backend, adapter, driver, driver_info, device_type, present_mode, surface) =
-            match &self.gpu {
-                Some(g) => (
-                    g.adapter_backend.clone(),
-                    g.adapter_name.clone(),
-                    g.adapter_driver.clone(),
-                    g.adapter_driver_info.clone(),
-                    g.adapter_device_type.clone(),
-                    format!("{:?}", g.config.present_mode),
-                    (g.config.width, g.config.height),
-                ),
-                None => (
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    String::new(),
-                    (0, 0),
-                ),
-            };
+        let (
+            backend,
+            adapter,
+            driver,
+            driver_info,
+            device_type,
+            pick_reason,
+            present_mode,
+            surface,
+        ) = match &self.gpu {
+            Some(g) => (
+                g.adapter_backend.clone(),
+                g.adapter_name.clone(),
+                g.adapter_driver.clone(),
+                g.adapter_driver_info.clone(),
+                g.adapter_device_type.clone(),
+                g.adapter_pick_reason.clone(),
+                format!("{:?}", g.config.present_mode),
+                (g.config.width, g.config.height),
+            ),
+            None => (
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                (0, 0),
+            ),
+        };
         let report = serde_json::json!({
             "kind": "slice-player-autoplay",
             "requested_backend": self.wanted_backend.as_str(),
@@ -1762,6 +2115,7 @@ impl App {
             "adapter_driver": driver,
             "adapter_driver_info": driver_info,
             "adapter_device_type": device_type,
+            "adapter_pick_reason": pick_reason,
             "auto_fell_back_to_gl": self.auto_fell_back_to_gl,
             "keep_device": self.keep_device,
             "present_mode": present_mode,
@@ -1847,6 +2201,7 @@ impl ApplicationHandler for App {
             self.game.tick(dt);
             self.sync_frame_change();
         }
+        self.maybe_report_audio_output();
         if self.autoplay && !self.reported && now >= self.next_auto {
             self.do_autoplay_input();
             self.next_auto = Instant::now() + Duration::from_millis(400);
@@ -2073,6 +2428,8 @@ fn run_inner(
         assets,
         audio: opts.audio,
         audio_lifecycle: opts.audio_lifecycle,
+        audio_stats: opts.audio_stats,
+        audio_output_reported: false,
         title: opts.title,
         t_main,
         instance,
@@ -2198,4 +2555,136 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
         .build()
         .unwrap();
     run_inner(ev, game, assets, opts);
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+mod tests {
+    use super::*;
+
+    fn candidate(name: &str, vendor: u32, device: u32, pci_bus_id: &str) -> AdapterCandidateInfo {
+        AdapterCandidateInfo {
+            name: name.to_string(),
+            vendor,
+            device,
+            pci_bus_id: pci_bus_id.to_string(),
+        }
+    }
+
+    fn connected(pci_bus_id: &str, vendor: u32, device: u32) -> ConnectedGpuInfo {
+        ConnectedGpuInfo {
+            pci_bus_id: pci_bus_id.to_string(),
+            vendor,
+            device,
+        }
+    }
+
+    #[test]
+    fn connected_bus_id_wins_over_enumeration_order() {
+        // Panel wired to the discrete NVIDIA card while the integrated
+        // Radeon enumerates first: the bus id must decide.
+        let candidates = vec![
+            candidate("AMD Radeon(TM) Graphics", 0x1002, 0x164e, "0000:07:00.0"),
+            candidate("NVIDIA GeForce RTX 5070", 0x10de, 0x2d18, "0000:01:00.0"),
+        ];
+        let connected = vec![connected("0000:01:00.0", 0x10de, 0x2d18)];
+        assert_eq!(
+            connected_display_adapter_index(&candidates, &connected),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn vendor_device_fallback_when_bus_id_missing() {
+        // No PCI bus id on the candidate (e.g. GL): low 16 bits decide,
+        // higher backend-specific bits are ignored.
+        let candidates = vec![
+            candidate("AMD Radeon(TM) Graphics", 0x1002, 0x164e, ""),
+            candidate("NVIDIA GeForce RTX 5070", 0x1234_10de, 0xaabb_2d18, ""),
+        ];
+        let connected = vec![connected("0000:01:00.0", 0x10de, 0x2d18)];
+        assert_eq!(
+            connected_display_adapter_index(&candidates, &connected),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn no_connected_match_returns_none() {
+        let candidates = vec![
+            candidate("AMD Radeon(TM) Graphics", 0x1002, 0x164e, "0000:07:00.0"),
+            candidate("NVIDIA GeForce RTX 5070", 0x1002, 0x164e, "0000:07:00.0"),
+        ];
+        // No connected display reported.
+        assert_eq!(connected_display_adapter_index(&candidates, &[]), None);
+        // Connected card is not among the candidates.
+        let other = vec![connected("0000:3b:00.0", 0x8086, 0x1234)];
+        assert_eq!(
+            connected_display_adapter_index(&candidates, &other),
+            None
+        );
+        // Zero vendor/device (GL-style info) never matches.
+        let gl = vec![candidate("GL adapter", 0, 0, "")];
+        let nvidia = vec![connected("0000:01:00.0", 0x10de, 0x2d18)];
+        assert_eq!(connected_display_adapter_index(&gl, &nvidia), None);
+    }
+
+    #[test]
+    fn slice_gpu_parsing_and_name_fragment() {
+        assert_eq!(parse_slice_gpu(None), SliceGpuPref::Auto);
+        assert_eq!(parse_slice_gpu(Some("  ")), SliceGpuPref::Auto);
+        assert_eq!(parse_slice_gpu(Some(" LOW ")), SliceGpuPref::Low);
+        assert_eq!(parse_slice_gpu(Some("High")), SliceGpuPref::High);
+        assert_eq!(
+            parse_slice_gpu(Some("5070")),
+            SliceGpuPref::Name("5070".to_string())
+        );
+        let candidates = vec![
+            candidate("AMD Radeon(TM) Graphics", 0x1002, 0x164e, "0000:07:00.0"),
+            candidate("NVIDIA GeForce RTX 5070", 0x10de, 0x2d18, "0000:01:00.0"),
+        ];
+        assert_eq!(name_fragment_adapter_index(&candidates, "radeon"), Some(0));
+        assert_eq!(
+            name_fragment_adapter_index(&candidates, "GEFORCE"),
+            Some(1)
+        );
+        assert_eq!(name_fragment_adapter_index(&candidates, ""), None);
+        assert_eq!(name_fragment_adapter_index(&candidates, "intel"), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn drm_sysfs_connected_connector_yields_its_pci_card() {
+        let root = std::env::temp_dir().join(format!("slice-drm-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        // NVIDIA card: PCI 0000:01:00.0, connector connected.
+        let pci = root.join("pci/0000:01:00.0");
+        std::fs::create_dir_all(pci.join("drm/card1")).unwrap();
+        std::fs::write(pci.join("vendor"), "0x10de\n").unwrap();
+        std::fs::write(pci.join("device"), "0x2d18\n").unwrap();
+        let conn = root.join("class/card1-eDP-1");
+        std::fs::create_dir_all(&conn).unwrap();
+        std::fs::write(conn.join("status"), "connected\n").unwrap();
+        std::os::unix::fs::symlink(
+            "../../pci/0000:01:00.0/drm/card1",
+            conn.join("device"),
+        )
+        .unwrap();
+        // AMD card, connector disconnected: must be ignored.
+        let amd = root.join("pci/0000:07:00.0");
+        std::fs::create_dir_all(amd.join("drm/card0")).unwrap();
+        std::fs::write(amd.join("vendor"), "0x1002\n").unwrap();
+        std::fs::write(amd.join("device"), "0x164e\n").unwrap();
+        let conn0 = root.join("class/card0-eDP-2");
+        std::fs::create_dir_all(&conn0).unwrap();
+        std::fs::write(conn0.join("status"), "disconnected\n").unwrap();
+        std::os::unix::fs::symlink(
+            "../../pci/0000:07:00.0/drm/card0",
+            conn0.join("device"),
+        )
+        .unwrap();
+
+        let got = connected_gpus_from_drm_at(&root.join("class"));
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(got, vec![connected("0000:01:00.0", 0x10de, 0x2d18)]);
+    }
 }
