@@ -277,7 +277,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 | Editörün kaydederken dosya biçimini bozması | Git farkı okunmaz, ortak çalışma zorlaşır | Faz 1 editör alan sırasını ve biçimi korur; dilimde bayt aralığı değiştiren yazıcı denendi (`json_edit.rs`) |
 | Luau web'de derlenmiyor (wasm32-unknown-unknown; C++ için libc yok) | Web oyuncuda betik çalışmaz (dilimde devre dışı) | Faz 1'de karar: emscripten hedefi, wasi-sdk ile ayrı Luau modülü ya da web'de betiksiz koşul dili (K25 değerlendiricisi) |
 | macOS/iOS derlemesi Linux'tan doğrulanamıyor (Luau C++ için Apple SDK gerekir) | Apple sürümü geç kırılır | Mac ya da bulut CI ile derleme denemesi (Faz 4 öncesi) |
-| Windows mingw ikilisi `libstdc++-6.dll` istiyor | DLL'siz açılmaz | Dağıtımda MSVC hedefi ya da DLL pakette; Wine'da bot 12/13 geçti |
+| Windows mingw ikilisi `libstdc++-6.dll` istiyor | DLL'siz açılmaz | Çözüldü (2026-12-12): MSVC hedefi + statik CRT, yalnız sistem DLL'leri; Wine'da bot 12/13, oyuncu çalıştı. Gerçek Windows'ta denenecek |
 
 ## 7d. Kapsam dışı (şimdilik, bilerek)
 - **Oyun konsolları** (Switch, PlayStation, Xbox: kapalı SDK'lar): şimdi yapılmaz, ama **yol kapanmaz** (karar 9b). Motor konsolu engelleyen bir şey varsaymaz:

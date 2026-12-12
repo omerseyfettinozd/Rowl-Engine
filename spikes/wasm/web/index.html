@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rowl — wasmi web olcumu (K8)</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #111318; color: #e8eaf0; }
+  body { font-family: system-ui, sans-serif; padding: 1rem; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+</style>
+</head>
+<body>
+<p>wasmi olcumu calisiyor. Sonuc konsola WASMI_REPORT satiri olarak yazilir
+ve window.__wasmiReport altina konur. Kisa kosu icin adrese ?quick=1 ekleyin;
+parametre yoksa host ile ayni tam yukler kosulur.</p>
+<pre id="report">calisiyor...</pre>
+<script type="module">
+// Rust tarafi raporu zaten konsola yazip window.__wasmiReport'a koyar.
+// Burada yalniz baslatilir; ayni JSON sayfaya da basilir ki headless
+// tarayici ciktisinda (dump-dom) sayilar gorunsun.
+try {
+  const mod = await import('./wasmi_web.js');
+  await mod.default();
+  const params = new URLSearchParams(location.search);
+  const quick = params.get('quick') === '1' || params.get('quick') === 'true';
+  const json = mod.run_wasmi_report(quick);
+  document.getElementById('report').textContent = json;
+} catch (err) {
+  console.error('WASMI_HATA web baslatilamadi:', err);
+  document.getElementById('report').textContent = 'hata: ' + String(err);
+}
+</script>
+</body>
+</html>

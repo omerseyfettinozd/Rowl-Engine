@@ -1,0 +1,17 @@
+[package]
+name = "wasmi-web"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "wasmi_web"
+crate-type = ["cdylib"]
+
+[dependencies]
+wasmi = "2"
+serde_json = "1"
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+web-time = "1"

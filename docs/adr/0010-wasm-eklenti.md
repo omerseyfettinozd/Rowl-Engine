@@ -28,7 +28,7 @@
 
 | Aday | Platform (ölçüm/belge/hedef) | Telemetri kancası |
 |---|---|---|
-| wasmi | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows: mingw ikilisi Wine altında koştu (2026-12-12, `spikes/wasm/results/windows-wine-ozet.txt`): doğruluk aynı, host çağrısı 32→36 ns, iş yükleri ×0,93–1,22, `mandel` ×1,77 (kayan nokta; gerçek Windows'ta doğrulanmalı); macOS, iOS doğrulanmadı | Açık: yakıt (fuel) ile kesme süresi, bellek sınırı hatası ve host çağrısı süresi ölçüldü (JSON alanları); ürün telemetri olayı Faz 5'te host çağrı sözleşmesine bağlanacak |
+| wasmi | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows: mingw ikilisi Wine altında koştu (2026-12-12, `spikes/wasm/results/windows-wine-ozet.txt`): doğruluk aynı, host çağrısı 32→36 ns, iş yükleri ×0,93–1,22, `mandel` ×1,77 (kayan nokta; gerçek Windows'ta doğrulanmalı); web: tarayıcıda (wasm içinde wasm) çalışıyor (2026-12-12, `spikes/wasm/web`, `results/web-ozet.txt`): PC Firefox yerelden 2,7–14 kat, emülatör Chrome 4–23 kat yavaş (en kötüsü `mandel`), derleme PC 2 ms / emülatör 40 ms; macOS, iOS doğrulanmadı | Açık: yakıt (fuel) ile kesme süresi, bellek sınırı hatası ve host çağrısı süresi ölçüldü (JSON alanları); ürün telemetri olayı Faz 5'te host çağrı sözleşmesine bağlanacak |
 | wasmtime (Cranelift) | Linux ölçüldü (PC), Android teknik olarak ölçüldü ama mobilde elendi (K25 JIT); Windows, macOS Cargo hedefleri var, ölçülmedi; iOS doğrulanmadı (JIT kapalı) | Açık: yakıt+epoch kesmesi, bellek sınırı hatası ve host çağrısı süresi ölçüldü |
 | wasmtime (Pulley) | wasmtime ile aynı crate/hedefler (Linux ve Android ölçüldü, elendi); Windows, macOS, iOS doğrulanmadı | Açık: yakıt+epoch kesmesi, bellek sınırı hatası ve host çağrısı süresi ölçüldü |
 

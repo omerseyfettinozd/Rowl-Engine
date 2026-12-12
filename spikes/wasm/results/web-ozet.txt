@@ -1,0 +1,11 @@
+wasmi kısa yük (--quick / ?quick=1), ortanca µs; tarayıcıda 3 koşunun ortancası (2026-12-12). PC: Ryzen 9 8940HX, Firefox 161 (izole oturum). Emülatör: rowl-alt-sinir x86_64, Chrome 133. Doğruluk: Firefox ham çıktısı yerel ile birebir aynı; Chrome değerleri JS nesnesinden okunduğu için bytes_hash (64 bit) son hanelerde yuvarlandı (okuma kaynaklı, hesap aynı).
+iş              PC yerel  PC Firefox     x |  emü yerel  emü Chrome     x
+alloc_stress        4648       15000   3.2 |       4633       41700   9.0
+bytes_hash          5843       26000   4.4 |       6242       66200  10.6
+fib                11368       52000   4.6 |      13960      121400   8.7
+host_calls           752        2000   2.7 |        772        3300   4.3
+loop_only            135        1000   7.4 |        126        1500  11.9
+mandel              5769       83000  14.4 |       6918      156000  22.6
+sieve               4586       15000   3.3 |       4865       47100   9.7
+derleme ms          0.84        2.00   2.4 |       0.97       40.20  41.3
+host çağrısı ns      30.90       50.00   1.6 |      32.30       80.00   2.5

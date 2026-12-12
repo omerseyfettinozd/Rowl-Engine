@@ -1,0 +1,271 @@
+{
+  "arch": "x86_64",
+  "branches": {
+    "choices_taken": 3,
+    "endings": [
+      "0192a6c0-0000-7000-8000-000000000012",
+      "0192a6c0-0000-7000-8000-000000000013",
+      "0192a6c0-0000-7000-8000-000000000011"
+    ],
+    "errors": [],
+    "first_pass_endings": 2,
+    "locked_seen": 1
+  },
+  "checks": [
+    {
+      "budget_ms": null,
+      "detail": "endings=[\"0192a6c0-0000-7000-8000-000000000012\", \"0192a6c0-0000-7000-8000-000000000013\", \"0192a6c0-0000-7000-8000-000000000011\"] choices_taken=3 errors=[]",
+      "name": "branches_all_endings",
+      "pass": true
+    },
+    {
+      "budget_ms": null,
+      "detail": "locked_seen=true taken_first=false",
+      "name": "hidden_path_locked_first_pass",
+      "pass": true
+    },
+    {
+      "budget_ms": null,
+      "detail": "gizli_taken=true endings=[\"0192a6c0-0000-7000-8000-000000000012\", \"0192a6c0-0000-7000-8000-000000000013\", \"0192a6c0-0000-7000-8000-000000000011\"]",
+      "name": "hidden_path_unlocked_second_pass",
+      "pass": true
+    },
+    {
+      "budget_ms": null,
+      "detail": "covered=15/15 errors=[]",
+      "name": "save_load_every_line",
+      "pass": true
+    },
+    {
+      "budget_ms": null,
+      "detail": "11 senaryo",
+      "name": "story_changed_load_rules",
+      "pass": true
+    },
+    {
+      "budget_ms": 200.0,
+      "median_ms": 10.25935,
+      "name": "budget_scene_change",
+      "p99_ms": 12.0018,
+      "pass": true
+    },
+    {
+      "budget_ms": 33.0,
+      "median_ms": 0.05555,
+      "name": "budget_line_advance",
+      "p99_ms": 0.0829,
+      "pass": true
+    },
+    {
+      "budget_ms": 0.1,
+      "median_ms": 0.0094,
+      "name": "budget_cond_eval",
+      "p99_ms": 0.0233,
+      "pass": true
+    },
+    {
+      "budget_ms": 50.0,
+      "median_ms": 18.0371,
+      "name": "budget_save_write",
+      "p99_ms": 19.6147,
+      "pass": true
+    },
+    {
+      "budget_ms": 250.0,
+      "median_ms": 4.8085,
+      "name": "budget_save_load",
+      "p99_ms": 6.1263,
+      "pass": true
+    },
+    {
+      "budget_ms": 0.002,
+      "median_ms": 0.0016,
+      "name": "budget_telemetry_event",
+      "p99_ms": 0.0022,
+      "pass": false
+    },
+    {
+      "budget_ms": 5.0,
+      "budget_typical_ms": 1.0,
+      "median_ms": 0.1455,
+      "name": "budget_script_call",
+      "p99_ms": 0.183,
+      "pass": true
+    },
+    {
+      "budget_ms": null,
+      "name": "telemetry_file_written",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "format": "rowl.slice-bot/1",
+  "game": {
+    "id": "0192a6c0-0000-7000-8000-000000000001",
+    "name": "Çayırda Bir Sabah",
+    "scenes": 4
+  },
+  "measurements_ms": {
+    "cond_eval": {
+      "budget_ms": 0.1,
+      "max_ms": 0.0359,
+      "median_ms": 0.0094,
+      "min_ms": 0.009,
+      "n": 300,
+      "p99_ms": 0.0233,
+      "pass": true
+    },
+    "line_advance": {
+      "budget_ms": 33.0,
+      "max_ms": 0.0829,
+      "median_ms": 0.05555,
+      "min_ms": 0.0519,
+      "n": 30,
+      "p99_ms": 0.0829,
+      "pass": true
+    },
+    "save_load": {
+      "budget_ms": 250.0,
+      "max_ms": 6.1263,
+      "median_ms": 4.8085,
+      "min_ms": 4.2547,
+      "n": 30,
+      "p99_ms": 6.1263,
+      "pass": true
+    },
+    "save_write": {
+      "budget_ms": 50.0,
+      "max_ms": 19.6147,
+      "median_ms": 18.0371,
+      "min_ms": 16.7136,
+      "n": 30,
+      "p99_ms": 19.6147,
+      "pass": true
+    },
+    "scene_change": {
+      "budget_ms": 200.0,
+      "max_ms": 12.0018,
+      "median_ms": 10.25935,
+      "min_ms": 9.551,
+      "n": 30,
+      "p99_ms": 12.0018,
+      "pass": true
+    },
+    "script_call": {
+      "budget_hard_ms": 5.0,
+      "budget_typical_ms": 1.0,
+      "max_ms": 0.1968,
+      "median_ms": 0.1455,
+      "min_ms": 0.1402,
+      "n": 100,
+      "p99_ms": 0.183,
+      "pass": true
+    },
+    "telemetry_event": {
+      "budget_ms": 0.002,
+      "max_ms": 0.0112,
+      "median_ms": 0.0016,
+      "min_ms": 0.0015,
+      "n": 300,
+      "p99_ms": 0.0022,
+      "pass": false
+    }
+  },
+  "pass": false,
+  "platform": "windows",
+  "save_load_lines": {
+    "covered": 15,
+    "errors": [],
+    "total": 15
+  },
+  "story_changed": {
+    "pass": true,
+    "scenarios": [
+      {
+        "detail": "landed=0192a6c0-0000-7000-8000-000000000012 notice=Some(\"Hikâye güncellendi, en yakın noktadan devam ediliyor\")",
+        "name": "scene_redirect",
+        "pass": true,
+        "rules": [
+          "scene_redirect",
+          "entry_effects_skipped"
+        ]
+      },
+      {
+        "detail": "landed=0192a6c0-0000-7000-8000-000000000010",
+        "name": "scene_trail_fallback",
+        "pass": true,
+        "rules": [
+          "scene_trail_fallback",
+          "entry_effects_skipped"
+        ]
+      },
+      {
+        "detail": "landed=0192a6c0-0000-7000-8000-000000000012",
+        "name": "scene_start_fallback",
+        "pass": true,
+        "rules": [
+          "scene_start_fallback",
+          "entry_effects_skipped"
+        ]
+      },
+      {
+        "detail": "line_index=1",
+        "name": "line_clamped",
+        "pass": true,
+        "rules": [
+          "line_clamped"
+        ]
+      },
+      {
+        "detail": "trusted=None",
+        "name": "variable_deleted",
+        "pass": true,
+        "rules": [
+          "variable_dropped:0192a6c0-0000-7000-8000-000000000003"
+        ]
+      },
+      {
+        "detail": "yeni_sayi=Some(Num(7.0))",
+        "name": "variable_added",
+        "pass": true,
+        "rules": [
+          "variable_added:yeni_sayi"
+        ]
+      },
+      {
+        "detail": "affinity=Some(Str(\"2\"))",
+        "name": "variable_type_converted",
+        "pass": true,
+        "rules": [
+          "variable_type_converted:affinity_margot"
+        ]
+      },
+      {
+        "detail": "hata=kayıt başka oyuna ait: game_id uyuşmuyor",
+        "name": "foreign_game_rejected",
+        "pass": true,
+        "rules": []
+      },
+      {
+        "detail": "hata=kayıt gelecek sürümde (format rowl.save/2); salt okunur, yüklenmedi ve dosyaya dokunulmadı",
+        "name": "future_format_readonly",
+        "pass": true,
+        "rules": []
+      },
+      {
+        "detail": "hata=bozuk kayıt karantinaya alındı: results\\bot-work-32\\sc-saves-corrupt\\save-3.json (expected value at line 1 column 1)",
+        "name": "corrupt_quarantined",
+        "pass": true,
+        "rules": []
+      },
+      {
+        "detail": "",
+        "name": "component_state_dropped",
+        "pass": true,
+        "rules": [
+          "component_state_dropped:0192a6c0-0000-7000-8000-000000000777"
+        ]
+      }
+    ]
+  }
+}
