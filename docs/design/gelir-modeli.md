@@ -136,6 +136,8 @@ Okul/kurum lisansı, öncelikli destek, özel geliştirme, konsol aktarımı (G1
 - Tek ödeme sağlayıcısına bağımlı kalmak (Lemon Squeezy dersi): yetki tablosu bizde, sağlayıcı değiştirilebilir.
 
 ## 9. Chaple kararı gerekenler
+**Ertelendi (Chaple, 2026-12-12):** aşağıdaki 6 soru ilk çıkıştan sonra kararlaştırılır; o zamana kadar motorda yalnız K58 kancaları.
+
 1. Kademe sayısı ve fiyatlar (Plus/Pro), Türkiye fiyatı.
 2. Destekçi Paketi fiyatı ve karşılıkları (rozet, tema, ad).
 3. İlk Premium hizmeti hangisi?

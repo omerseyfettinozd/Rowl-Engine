@@ -275,7 +275,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 | Ekranı süren GPU dışında çizim (MUX'suz dizüstü) | Pencere siyah kalır | Dilimde çözüldü (2026-12-12): Linux'ta bağlı ekranın PCI kimliğiyle adaptör seçimi; Windows/macOS için ayrı yol Faz 1 |
 | İşçi modelin istenmeden kod silmesi/bozması | Gerileme | Büyük dosyada ARA/YENİ düzenleme; şef her farkı satır satır denetler |
 | Editörün kaydederken dosya biçimini bozması | Git farkı okunmaz, ortak çalışma zorlaşır | Faz 1 editör alan sırasını ve biçimi korur; dilimde bayt aralığı değiştiren yazıcı denendi (`json_edit.rs`) |
-| Web'de Luau yeni wasm istisna biçimini (exnref) istiyor | Eski tarayıcıda web oyuncu açılmaz | Dilimde çözüldü (2026-12-12): wasi-sdk 34 ile Luau web oyuncusunda çalışıyor (Firefox 161: betik çağrıları geldi, 3 döngü; wasm 10,8 MB ham / 3,5 MB gzip). Android Chrome 133 açamadı (exnref yok); wasi-sdk'nin hazır C++ kitaplığı yalnız exnref ile geldiği için eski biçimle derleme olmadı. Faz 1: en düşük tarayıcı sürümleri ölçülür; gerekirse libc++/libunwind eski biçimle kaynaktan derlenir (Binaryen 134'te yalnız eski→yeni çevirme var, tersi yok) |
+| Web'de Luau yeni wasm istisna biçimini (exnref) istiyor | Eski tarayıcıda web oyuncu açılmaz | Dilimde çözüldü (2026-12-12): wasi-sdk 34 ile Luau web oyuncusunda çalışıyor (Firefox 161: betik çağrıları geldi, 3 döngü; wasm 10,8 MB ham / 3,5 MB gzip). Android Chrome 133 açamadı (exnref yok); wasi-sdk'nin hazır C++ kitaplığı yalnız exnref ile geldiği için eski biçimle derleme olmadı. KARAR (Chaple, 2026-12-12, karar 33): yalnız güncel tarayıcılar; eskide güncelleme mesajı, eski biçimle derleme yok |
 | macOS/iOS derlemesi Linux'tan doğrulanamıyor (Luau C++ için Apple SDK gerekir) | Apple sürümü geç kırılır | Mac ya da bulut CI ile derleme denemesi (Faz 4 öncesi) |
 | Windows mingw ikilisi `libstdc++-6.dll` istiyor | DLL'siz açılmaz | Çözüldü (2026-12-12): MSVC hedefi + statik CRT, yalnız sistem DLL'leri; Wine'da bot 12/13, oyuncu çalıştı. Gerçek Windows'ta denenecek |
 
@@ -331,10 +331,10 @@ Faz numaraları diğer belgelerde de böyle kullanılır (ör. `telemetri.md` "�
 | **0** | Kararlar + dikey dilim | K1–K40 | §7b |
 | **1 — Çekirdek** | Dosya/paket katmanı, veri modeli + şema kayıt defteri, ECS, hikâye akışı, kayıt/profil, telemetri, ajan test altyapısı, dönüştürücü ilk sürüm, platform dosya erişimi | K1, K2, K11, K31, K32, K34, K37, K38 (dosya) | `first_light` dönüştürülüp başsız oynanır; hikâye değişince kayıt yükleme testleri yeşil; hikâye botu bütün dalları gezer |
 | **2 — Sistemler** | Çizim, metin, ses, betik, oyun içi arayüz, animasyon, video, giriş, erişilebilirlik, yerelleştirme | K4–K7, K13–K19, K35 | Oyuncu uygulaması Linux ve Android'de K22 "oyuncu" listesinde eski motorla eşit |
-| **3 — Editör** | Köprü, panel sistemi, şemadan Denetçi, komut/geri alma, sahne görünümü gömme, canlı yenileme, editör her cihazda | K3, K9, K10, K12, K23, K24, K27, K28, K36 | K22 "editör" listesinde eşitlik; eski editör bakım moduna geçer |
+| **3 — Editör** | Köprü, panel sistemi, şemadan Denetçi, komut/geri alma, sahne görünümü gömme, canlı yenileme, editör her cihazda | K3, K9, K10, K12, K23, K24, K27, K28, K36, K41 | K22 "editör" listesinde eşitlik; eski editör bakım moduna geçer |
 | **4 — Çıktı ve platformlar** | Dışa aktarma ekranı, Windows/macOS/iOS derleme, imzalama, mağazalar, güncelleme | K20, K38, K39 | 5 platformda paket alınır; iOS ve Windows'ta "çalışıyor" kanıtı |
 | **5 — Modlar** | Mod API, WASM eklenti, editör eklentileri, mod dağıtımı, iş birliği | K8, K29, K33 | Örnek bir mod (içerik + betik + eklenti) her platformda yüklenir |
-| **6 — Cila ve geçiş** | Belgeler, şablonlar, 1.0.0 sonrası öğretici video serisi, erişilebilirlik denetimi, eski motorun emekliye ayrılması | K21, K40 | Chaple onayı; eski motor emekli |
+| **6 — Cila ve geçiş** | Belgeler, şablonlar, 1.0.0 sonrası öğretici video serisi, erişilebilirlik denetimi, eski motorun emekliye ayrılması | K21, K40, K42–K45 | Chaple onayı; eski motor emekli |
 
 ## 11. Karar turu (Chaple ile tek tek gözden geçirme)
 Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sorulur.
@@ -371,6 +371,12 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 27 | Bulut kayıt | Şimdilik yalnız platform bulutları (Steam Cloud, Google Play) — Faz 4, K38. İleride kendi sunucumuz (K49): üyelik satılırsa platformdan bağımsız bulut kayıt üyelik özelliği olur. Kayıt biçimi buna şimdiden uygun tasarlanır (2026-12-05) |
 | 28 | Eski motor PR'ları | #21 (Hiyerarşi/Denetçi) `main`'e birleştirildi; #20 (D03–D07, kırmızı FreeType testi) kapatıldı, dal duruyor (2026-12-05) |
 | 29 | Faz 0 zamanı | Hedef tarih ya da kota sınırı yok; kilometre taşı kuralı (§7) (2026-12-05) |
+| 30 | 32 bit Android | Desteklenmez; yalnız 64 bit (arm64-v8a, x86_64). 32 bit cihazlar çoğunlukla 1–2 GB, alt sınır 3 GB (2026-12-12) |
+| 31 | Faz haritası eksikleri | K41 → Faz 3, K42–K45 → Faz 6. "Kararın fazı ile yapım fazı farklı olabilir" deseni kabul (envanter 52 satır) (2026-12-12) |
+| 32 | Envanter | ED-10 Varlık Mağazası Faz 6; PL-11 düşük cihaz kapısı K37 + K38, Faz 2; OY-36 erişilebilirlik kapsam dışı değil, Faz 6 (2026-12-12) |
+| 33 | Web en düşük tarayıcı | Yalnız exnref destekleyen güncel tarayıcılar (yaklaşık Chrome 137+, Firefox 131+, Safari 18.4+); eskide "tarayıcını güncelle" mesajı. Eski biçimle libc++ derleme yapılmaz (2026-12-12) |
+| 34 | Gelir modeli §9 | 6 soru (fiyat, destekçi paketi, ilk Premium, komisyon, ödeme firması, şirket) ilk çıkıştan sonraya; motorda yalnız K58 kancaları (2026-12-12) |
+| 35 | Faz 1 başlangıcı | Önce Chaple K9 (gerçek pencere) ve K27 (düzeltme listesi) kontrolünü yapar, sonra Faz 1; cihaz denemeleri (Windows, Mac/iPhone) Faz 1'i engellemez (2026-12-12) |
 
 **Tur tamamlandı (2026-11-29):** Mevcut 24 kararın hepsi gözden geçirildi. Açık kalanlar ölçüme bağlandı: K41 editör dili, ADR 0001 dosya biçimi, K6 ses.
 
