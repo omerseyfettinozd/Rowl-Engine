@@ -62,9 +62,10 @@ spikes/slice/
 | Kilometre taşı | Durum | Kanıt |
 |---|---|---|
 | M1 çekirdek + bot | Geçti | `slice-bot`: 3 son, 15/15 satır, her satırda kaydet/yükle, hikâye-değişti kuralları; PC + Honor PASS (`results/d1-bot-*.json`) |
-| M2 oyuncu + ses | Geçti (gerçek pencere denemesi bekliyor) | Honor Vulkan: ilk kare 266 ms, girdi→ekran p99 14 ms, kare işi p99 6,3 ms, durağan ekranda 0 kare, VmHWM 218 MB; Honor GL: ilk kare 296 ms, p99 13,6 ms; 3× arka plan/dönüş temiz |
+| M2 oyuncu + ses | Geçti (Chaple gerçek pencerede denedi, 2026-12-12) | Honor Vulkan: ilk kare 266 ms, girdi→ekran p99 14 ms, kare işi p99 6,3 ms, durağan ekranda 0 kare, VmHWM 218 MB; Honor GL: ilk kare 296 ms, p99 13,6 ms; 3× arka plan/dönüş temiz |
 | M3 editör | Geçti (Chaple elle denedi) | `slice-ffi` C ABI + Avalonia: satır metni değiştir → dosya atomik yazılır → önizleme 15 ms'de güncel (`scripts/editor-run.sh`) |
-| M4 kabul | Geçti: Chaple oyunu, kulak testini ve editörü gerçek pencerede denedi (2026-12-12) | Gerçek Hyprland (NVIDIA RTX 5070): ilk kare 400 ms (bütçe 1,0 sn), VmHWM 186 MB, durağan 0 kare. Elle deneme ve kulak testi Chaple'da |
+| M2b alt sınır (emülatör) | Geçti | AVD 3 GB, API 36, SwiftShader GL (2026-12-12): ilk kare 1,56 sn (bütçe 3,5 sn), girdi→ekran p99 17,6 ms (bütçe 50), kare işi p99 17,5 ms, durağan 0 kare, 3 döngü otomatik oyun, 3× arka plan/dönüş temiz; VmHWM 193 MB (yazılım GL dahil). Android 9 imajı denenmedi |
+| M4 kabul | Geçti: Chaple oyunu, kulak testini ve editörü gerçek pencerede denedi (2026-12-12) | Gerçek Hyprland (NVIDIA RTX 5070): ilk kare 400 ms (bütçe 1,0 sn), VmHWM 186 MB, durağan 0 kare. |
 
 Testler: slice-core 9 (d1) + 7 (d5) + 1, slice-audio 1, slice-ffi 2 — hepsi geçiyor.
 

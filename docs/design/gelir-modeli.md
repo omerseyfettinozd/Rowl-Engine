@@ -20,7 +20,7 @@
 | Çıktı | Her platforma dışa aktarma (Windows, macOS, Linux, Android, iOS, web), imzalama araçları |
 | Yerel işler | Kayıt, sürüm geçmişi, git "Gönder / Al", modlar, betik, telemetrinin yerelde okunması |
 | Para kazanma temeli | Yazarın kendi reklam hesabını ve mağaza satın almasını bağlaması (K53 temeli) |
-| Az bulut | Küçük bir ücretsiz bulut alanı ve web'de birkaç oyun yayını (kota ile) |
+| Az bulut | Küçük bir ücretsiz bulut alanı ve web'de birkaç oyun yayını (çıkıştan sonra, ilk Premium adımıyla birlikte; kota ile) |
 | Kendi sunucusu | İsteyen kendi sunucusunu kurabilir; veri standart biçimde, dışa aktarılabilir |
 
 Mac'siz iPhone derlemesi dışında (Apple Mac şart koşuyor) hiçbir şey ücrete bağlı değildir. Mac'i olan, iOS'a ücretsiz çıkar.
@@ -120,11 +120,11 @@ Okul/kurum lisansı, öncelikli destek, özel geliştirme, konsol aktarımı (G1
 | Faz | Para tarafında iş |
 |---|---|
 | **0 (şimdi)** | Bu belge + K58 temel kancalar (`cevrimici-temel.md`) |
-| **1** | Dosya biçimleri hesaba ve eşitlemeye hazır (sahip alanı, cihaz kimliği, değişiklik zamanı) |
-| **3** | Editörde tek "yetki servisi" (yerelde her şey açık), "destek ol" ekranı |
+| **1** | Dosyalar eşitlemeye hazır: `save_id`, `device_id`, `profile_id` (K58); hesap bağı sunucuda, dosyada yok |
+| **3** | Editörde boş hesap/yetki arayüzleri (K58) (yerelde her şey açık) |
 | **4** | Yalnız boş kancaların yerinde olduğunun kontrolü; para işi yok |
 | **İlk çıkış** | **Çevrim içi ve ücretli hiçbir şey yok** (Chaple, 2026-12-12) |
-| **Çıkıştan sonra (1. adım)** | Steam Destekçi Paketi, mobil destek, şirket + aracı satıcı hesabı |
+| **Çıkıştan sonra (1. adım)** | Steam Destekçi Paketi, mobil destek, şirket + aracı satıcı hesabı, destek ol ekranı |
 | **Çıkıştan sonra (2. adım)** | İlk Premium hizmeti (öneri: bulut proje + web yayını) + iOS derleme kredisi |
 | **Daha sonra** | Ortak çalışma, analitik paneli, reklam yönetimi, varlık mağazası (kitle birikince), ekip kademesi |
 

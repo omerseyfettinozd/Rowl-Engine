@@ -6,14 +6,14 @@
 
 ## 1. Kapsam
 **Yapılacak (ucuz kancalar):** kurallar, veri biçiminde birkaç alan, editörde iki boş arayüz.
-**Yapılmayacak (çıkıştan sonra):** sunucu, veritabanı, hesap sistemi, ödeme, bulut eşitleme, Premium, varlık mağazası, ortak çalışma.
+**Yapılmayacak (çıkıştan sonra):** sunucu, veritabanı, hesap sistemi, ödeme, bulut eşitleme, Premium, varlık mağazası, ortak çalışma. Rowl sunuculu hiçbir hizmet yok; platformların kendi bulutları (Steam Cloud, Google Play, K38/karar 27, Faz 4) bu kuralın dışında.
 
 Ölçüt: Bir kanca **ilk çıkışa iş eklemiyorsa ya da bir günden az sürüyorsa** şimdi atılır. Fazlası çıkıştan sonraya kalır.
 
 ## 2. Kurallar (Faz 1'den itibaren her kodda)
-1. **Motor çekirdeği ağ görmez.** Oyun ve editör hiç internet olmadan tam çalışır. Ağ kodu yalnız ayrı bir modülde durur (motorda katman 4 `rowl-online`, editörde servis katmanı); çekirdek crate'ler ona bağımlı olamaz. Bu, modül sınır testine eklenir (K32).
-2. **Ödeme motorda yok.** Oyun çalışma zamanı ödeme, hesap ya da abonelik bilmez. Yazarın kendi oyun içi satın alması ayrı bir eklentidir (K53).
-3. **Gizli anahtar gömülmez.** Oyuna ve editöre sunucu anahtarı, API gizli anahtarı konmaz. Kimlik doğrulama ileride kullanıcı başına belirteçle (OAuth/PKCE) yapılır; belirteç işletim sisteminin güvenli deposunda durur (`ISecureStorage`, editor-modulleri §6).
+1. **Motor çekirdeği ağ görmez.** Oyun ve editör hiç internet olmadan tam çalışır. Ağ arayüzü (trait) katman 1'de tanımlanır, uygulaması `rowl-online` (katman 4) içinde durur (editörde servis katmanı); çekirdek yalnız trait'i görür, uygulamayı oyuncu/editör kurulumu (katman 5, composition root) takar; çekirdek crate'ler `rowl-online`'a bağımlı olamaz. Bu, modül sınır testine eklenir (K32).
+2. **Ödeme motorda yok.** Abonelik/hesap/ödeme sağlayıcısı SDK'sı motorda yok. K53'ün ortak `ads`/satın alma arayüzü motordadır (yazarın oyunu için); platform bağlayıcıları ayrı eklentidir.
+3. **Gizli anahtar gömülmez.** Oyuna ve editöre sunucu anahtarı, API gizli anahtarı konmaz. Kimlik doğrulama ileride kullanıcı başına belirteçle (OAuth/PKCE) yapılır; belirteç işletim sisteminin güvenli deposunda durur (`ISecureStorage`, editor-modulleri §3.2 ve §9 soru 6).
 4. **Özellik kilidi tek yerde.** Ücretli bir özellik ileride yalnız tek bir "yetki servisi"nden sorulur; kod içine dağınık "Premium mu?" kontrolü yazılmaz.
 5. **Yerelde çalışan hiçbir şey kilitlenmez** (gelir modeli ilkesi). Yetki servisi yalnız sunucu gerektiren özellikleri ayırır.
 6. **Ağa çıkış rızayla.** Telemetri gönderimi dahil her ağ çağrısı kullanıcının açtığı bir ayara bağlıdır (K11).
@@ -23,15 +23,17 @@ Bulut eşitleme ileride geldiğinde dosya biçimini değiştirmemek için:
 
 | Kanca | Nerede | Neden | Durum |
 |---|---|---|---|
-| Projenin kalıcı kimliği | `project.rowl.json` → `project_uuid` | Bulutta projeyi tanımak | ✅ Var |
+| Projenin kalıcı kimliği | `project.rowl.json` → `project_uuid` | Bulutta projeyi tanımak | Var (veri-modeli §4; yeni biçimde alan adı Faz 1'de kesinleşir; kayıtta `game_id` olarak geçer) |
 | Her öğede UUID v7 | Sahne, nesne, bileşen, seçenek | İki cihazdaki değişiklikleri birleştirmek | ✅ Var |
-| Bilinmeyen alanları koruma | Tüm dosyalar (§7 göç kuralı, K39 ileri uyum) | Yeni sürümün eklediği alanı eski sürüm silmesin | ✅ Var |
-| **Kaydın kendi kimliği** | `rowl.save/1` → `save_id` (UUID v7) | Yuva numarası cihazlar arasında çakışır; bulutta "aynı kayıt mı?" sorusu kimlikle çözülür | **Eklenecek** |
-| **Kaydın cihazı** | `rowl.save/1` → `device_id` (isteğe bağlı, cihaza özgü rastgele UUID; donanım bilgisi değil) | Çakışmada "telefondaki mi, PC'deki mi?" göstermek | **Eklenecek** |
+| Bilinmeyen alanları koruma | Bileşen verisinde §7 göç kuralı; proje ve kayıtta K39 ileri uyumu + §9 salt okunur kuralı | Yeni sürümün eklediği alanı eski sürüm silmesin | ✅ Var |
+| **Kaydın kendi kimliği** | `rowl.save/1` → `save_id` (UUID v7) | Yuva numarası cihazlar arasında çakışır; bulutta "aynı kayıt mı?" sorusu kimlikle çözülür | Veri modeline işlendi (§9); kod Faz 1 |
+| **Kaydın cihazı** | `rowl.save/1` → `device_id` (cihaza özgü rastgele UUID; donanım bilgisi değil) | Çakışmada "telefondaki mi, PC'deki mi?" göstermek | Veri modeline işlendi (§9); kod Faz 1 |
 | Eşitleme bilgisi içerikte değil | Ayrı `.rowl/sync/` klasörü (yerel, git'e girmez) | Eşitleme durumu (son gönderilen sürüm, özet) içerik dosyalarını kirletmez; git farkını bozmaz | **Kural olarak yazılacak**; klasör eşitleme gelince oluşur |
-| Oyuncu profili kimliği | `player-profile.json` → `profile_id` (UUID) | Bulut kayıtta profili hesaba bağlamak | **Eklenecek** |
+| Oyuncu profili kimliği | `player-profile.json` → `profile_id` (UUID) | Bulut kayıtta profili hesaba bağlamak | Henüz yok; ek-icerik.md §4 player-profile genişlemesiyle birlikte Faz 1 |
 
 Hesap kimliği dosyalara **yazılmaz**. Proje ya da kayıt ile hesap arasındaki bağ sunucuda tutulur. Böylece hesapsız kullanıcının dosyaları hiç değişmez ve paylaşılan projede başkasının hesap bilgisi taşınmaz.
+
+Kayıt imzası açıksa (karar 17) `save_id` ve `device_id` imzaya girer; imzasız kayıtta sunucu bunları istemci beyanı sayar.
 
 ## 4. Editör kancaları (Faz 3, `editor-modulleri.md`)
 | Arayüz | Bugünkü (yerel) uygulaması | İleride |
@@ -61,8 +63,8 @@ Hesap kimliği dosyalara **yazılmaz**. Proje ya da kayıt ile hesap arasındaki
 | 0 | Bu belge; `veri-modeli.md` ve modül belgelerine kancaların işlenmesi | Belge işi |
 | 1 | `save_id`, `device_id`, `profile_id` alanları; `.rowl/sync/` kuralı; çekirdekte ağ yasağı testi | < 1 gün |
 | 3 | `IAccountService`, `IEntitlementService` boş uygulamaları | < 1 gün |
-| İlk çıkış | Çevrim içi hiçbir şey yok | — |
+| İlk çıkış | Çevrim içi hiçbir şey yok. Rowl sunuculu hiçbir hizmet yok; platformların kendi bulutları (Steam Cloud, Google Play, K38/karar 27, Faz 4) bu kuralın dışında | — |
 | Çıkıştan sonra | `gelir-modeli.md` §7 sırasıyla: destek paketi, sonra ilk Premium hizmeti | Ayrı planlanır |
 
 ## 8. Açık sorular
-- `device_id` oyuncu sürümünde de yazılsın mı, yoksa yalnız bulut kayıt açılınca mı? Öneri: her zaman yazılır (rastgele, kişisel veri değil); rıza gerektirmez ama gizlilik metninde belirtilir.
+- `device_id`: Donanımdan türetilmez, rastgeledir; tek başına kişisel veri sayılmaz ama hesapla eşleşince kişisel veri olur — o andan itibaren aydınlatma metni ve rıza kuralları (K54) uygulanır. Karar: her zaman yazılır.

@@ -50,3 +50,25 @@ Bunlarda benzer özelliklerden tek yönlü öneri çıkmıyor:
 - PL-11 sahibi ve fazı: K37 mi (benzer GT-04 ölçüm K37/Faz 2), K38 mi (benzer PL satırları K38)? Faz 6 korunacak mı?
 - OY-36: faz "kapsam dışı" mı, Faz 6 mı? Satır metni kapsam dışı diyor. K17 kararı ekran okuyucuyu sonraya bırakıyor.
 - §10 güncellemesi: K41 (13 satırda geçiyor, 5 satırda tek yer) ve §0'daki K42–K45 §10'da hiçbir fazda listeli değil. Hangi fazlara yazılacaklar? 52 satırlık "karar fazı farklı, satır fazı farklı" deseni bilinçli mi kabul edilecek?
+
+## Uygulama (2026-12-12)
+
+- `docs/design/ozellik-envanteri.md` satırlarına uygulanan öneriler ("Yeni motorda yeri" ve gerektiği yerde "Faz" hücreleri; başka hücreler değişmedi):
+  - OY-14: `K13 + K6`, Faz 6 — hücre zaten önerideki gibiydi; yalnız §8 maddesi çözüldü işaretlendi.
+  - OY-27: `K42 (ana) + K13 + K1`, Faz 6.
+  - OY-28: `K42 (ana) + K13 + K6`, Faz 6.
+  - OY-29: `K42 (ana) + K13 + K1`, Faz 6.
+  - OY-31: `K42 + K13`, Faz 6.
+  - OY-53: `K4`, Faz 6 — hücre zaten önerideki gibiydi; yalnız §8 maddesi çözüldü işaretlendi.
+  - HK-04: `K1 (`when`; `condition` kaldırıldı) + K7 (destek)`, Faz: `kaldırıldı`.
+  - HK-19: `K43 + K7`, Faz 6.
+  - HK-20: `K44 (ana) + K13`, Faz 6.
+  - HK-21: `K45 + K36`, Faz 6.
+  - HK-22: `K44 (ana) + K7`, Faz 6.
+  - ED-10: `K33+K38` (yalnız yer; Faz 6'ya dokunulmadı).
+  - ED-41: `K12`, Faz 6 — hücre zaten önerideki gibiydi; yalnız §8 maddesi çözüldü işaretlendi.
+  - ED-42: `K45 + K36`, Faz 6.
+  - GT-09: `K11+K38 (çökme günlüğü); sorun listesi K37 altyapı` (satır bölünmedi; Faz 4 korunur).
+  - GT-12: `K37 altyapı`, Faz: `kapsam dışı (ürün fazı yok)`.
+- §8 "belirsiz" listesindeki ilgili maddelere `→ çözüldü 2026-12-12 (envanter-denetimi)` notu eklendi (PL-11 maddesi hariç). §7 toplamları düzeltildi: 183 satır, kısmi 37 (OY grubu 73 / kısmi 20).
+- Kalan Chaple kararları (4): ED-10 fazı (Faz 5 mi, Faz 6 mı — yeri `K33+K38` uygulandı); PL-11 sahibi ve fazı (K37 mi, K38 mi; Faz 6 korunacak mı — satıra dokunulmadı); OY-36 fazı ("kapsam dışı" mı, Faz 6 mı — satıra dokunulmadı); §10 güncellemesi (K41 ve K42–K45'in fazları; 52 satırlık desen — dokunulmadı).

@@ -77,6 +77,7 @@ Temel, `kod-duzeni.md` §3–§4'tür. K32 buna iki yeni crate önerir (bkz. §1
 | 4 | `rowl-pack` | Paketleme; dışa aktarma adımlarını çalıştırır | 0–3 | Diğer katman 4 crate'leri |
 | 4 | `rowl-telemetry-cli` | Yerel sorgu + MCP sunucusu | 0–3 | Diğer katman 4 crate'leri |
 | 4 | `rowl-storybot` | Bütün dalları gezen bot; çalışma zamanını çizim ve ses olmadan kurar | 0–3 | Diğer katman 4 crate'leri |
+| 4 | `rowl-online` | Çevrim içi hizmet istemcisi (K58; çıkıştan sonra yazılır, Faz 1'de yalnız yeri) | 0–3 | Diğer katman 4 crate'leri |
 | 5 | `rowl-player-*` | Platform uygulamaları | 0–4 | — |
 | 5 | Editör (C#) | Motoru yalnız `rowl-ffi` C ABI'si üzerinden kullanır | Cargo bağımlılığı yok | Rust iç crate'lerine doğrudan erişim |
 

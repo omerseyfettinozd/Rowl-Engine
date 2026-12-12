@@ -11,16 +11,26 @@
   - Honor: ASTC 4×4 (Vulkan ve GLES);
   - PC NVIDIA: BC7;
   - PC AMD GL: ASTC.
-- Denemede `image` 0.25 (png/jpeg/webp), `ktx2` 0.5, `basis-universal` 0.3, `zstd` 0.14 ve `wgpu` 31 kullanıldı. PNG/JPEG/WebP kaynak olarak kabul edildi; ölçüm PNG ve WebP kayıpsız ile yapıldı.
-- Lisanslar bu denemede ayrıca doğrulanmadı; yazıcı Faz 1'de seçilirken doğrulanır.
+- Denemede `image` 0.25.10 (png/jpeg/webp), `ktx2` 0.5.0, `basis-universal` 0.3.1, `zstd` 0.14.5 ve `wgpu` 31.0.1 kullanıldı (`spikes/assets/Cargo.lock` sürümleri). PNG/JPEG/WebP kaynak olarak kabul edildi; ölçüm PNG ve WebP kayıpsız ile yapıldı.
+- Lisanslar crate `Cargo.toml` dosyalarındaki `license` alanından okundu; hepsi ADR 0000 izinli listesindedir (MIT/Apache-2.0/BSD-3-Clause). Ayrıntı Adaylar tablosundadır.
 
 ## Adaylar
-| Aday | Rol | Eleme |
+| Aday | Sürüm | Lisans | Rol | Eleme |
+|---|---|---|---|---|
+| PNG (`image`) | image 0.25.10 | MIT OR Apache-2.0 | Kaynak; dağıtımda doğrudan | Geçti. Cihazda çözülüp ham yüklenir; GPU belleği büyük |
+| WebP kayıpsız (`image`) | image 0.25.10 | MIT OR Apache-2.0 | Kaynak; dağıtımda doğrudan | Geçti. Diskte küçük, çözüm yavaş |
+| KTX2 UASTC + RDO + zstd3 | ktx2 0.5.0 + basis-universal 0.3.1 + zstd 0.14.5 (yükleme wgpu 31.0.1) | Apache-2.0; MIT OR Apache-2.0; BSD-3-Clause (wgpu: MIT OR Apache-2.0) | Dağıtım | Geçti. Hedef biçim cihazda dönüştürülür |
+| KTX2 ETC1S q255 | ktx2 0.5.0 + basis-universal 0.3.1 (yükleme wgpu 31.0.1) | Apache-2.0; MIT OR Apache-2.0 (wgpu: MIT OR Apache-2.0) | Dağıtım (arka plan) | Geçti ama dar kapsamlı. Arayüz kenarlarını bozuyor |
+| AVIF (`image`) | image 0.25.10 (`avif` özelliği denemede kapalı; yalnız png/jpeg/webp açıldı) | MIT OR Apache-2.0 | Kaynak (K14 aday listesinden) | Kapsam dışı (bu tur): çözücü kurulmadı ve ölçülmedi; elenmedi, sonraki tura bırakıldı |
+
+### Platform ve telemetri (eleme)
+
+| Aday | Platform (ölçüm/belge/CI) | Telemetri kancası |
 |---|---|---|
-| PNG | Kaynak; dağıtımda doğrudan | Geçti. Cihazda çözülüp ham yüklenir; GPU belleği büyük |
-| WebP kayıpsız | Kaynak; dağıtımda doğrudan | Geçti. Diskte küçük, çözüm yavaş |
-| KTX2 UASTC + RDO + zstd (seviye 3) | Dağıtım | Geçti. Hedef biçim cihazda dönüştürülür |
-| KTX2 ETC1S q255 | Dağıtım (arka plan) | Geçti ama dar kapsamlı. Arayüz kenarlarını bozuyor |
+| PNG, WebP kayıpsız | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows, macOS, iOS doğrulanmadı | Açık: okuma/çözme/yükleme süreleri JSON'da ayrı alanlar (`read_ms`, `decode_ms`, `upload_ms`); ürün telemetri olayı Faz 1'de yükleme katmanına bağlanacak, bu denemede takılmadı |
+| KTX2 UASTC + RDO + zstd3 | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows, macOS, iOS bütün hat olarak doğrulanmadı (`ktx2` ayrıştırıcısının kendi CI'ında linux/macOS/windows/wasm hedefleri var; basis/zstd native bağı ve wgpu içeren bütün hat bu platformlarda doğrulanmadı) | Açık: okuma/zstd çözme/dönüştürme/yükleme süreleri ayrı ölçüldü (`read_ms`, `zstd_decompress_ms`, `transcode_ms`, `upload_ms`); dönüştürme hatası ayrı telemetri olayı olabilir |
+| KTX2 ETC1S q255 | Linux ölçüldü (PC), Android ölçüldü (Honor); Windows, macOS, iOS bütün hat olarak doğrulanmadı (`ktx2` CI notu yukarıdaki satırla aynı) | Açık: okuma/dönüştürme/yükleme süreleri ayrı ölçüldü; kalite ölçümü (PSNR, en kötü blok) telemetriye eklenebilir |
+| AVIF | Bütün platformlar doğrulanmadı (ölçülmedi) | Ölçülmedi: çözücü kurulmadığı için telemetri kancası değerlendirilemedi |
 
 ## Deneme görevi ve ölçütler
 Aynı görev her adayla yapılır: arka plan (1920×1080), karakter dokuları ve bir arayüz parçası; PC (NVIDIA Vulkan, AMD GL) ve Honor (Vulkan, GLES) üzerinde yükleme, GPU belleği ve görüntü kalitesi (PSNR, en kötü 8×8 blok) ölçülür.
@@ -28,14 +38,14 @@ Ayrı sayısal eşik konmadı. Karşılaştırma PNG/WebP'ye göredir: GPU belle
 
 ## Ölçümler
 
-Arka plan 1920×1080, Honor Vulkan:
+Arka plan 1920×1080, Honor Vulkan. Yükleme sütunu JSON `total_ms` ortancasıdır (`spikes/assets/results/DNY-NX9-vulkan.json`):
 
 | Dosya | Disk | GPU | Yükleme | PSNR |
 |---|---|---|---|---|
-| PNG | 1794 KB | 8100 KB | 43 ms | kayıpsız |
-| WebP kayıpsız | 1124 KB | 8100 KB | 56 ms | kayıpsız |
-| KTX2 UASTC | 2025 KB | 2025 KB | 28 ms | 54,8 dB |
-| KTX2 UASTC + RDO | 2025 KB | 2025 KB | 28 ms | 47,9 dB |
+| PNG | 1794 KB | 8100 KB | 44 ms | kayıpsız |
+| WebP kayıpsız | 1124 KB | 8100 KB | 54 ms | kayıpsız |
+| KTX2 UASTC | 2025 KB | 2025 KB | 27 ms | 54,8 dB |
+| KTX2 UASTC + RDO | 2025 KB | 2025 KB | 27 ms | 47,9 dB |
 | KTX2 ETC1S q255 | 213 KB | 2025 KB | 15 ms | 41,1 dB |
 
 Arayüz parçası (Honor):
@@ -44,7 +54,7 @@ Arayüz parçası (Honor):
 
 İkinci tur — zstd süper sıkıştırma (KTX2 scheme 2, spesifikasyona uygun yazıcı):
 - Kayıpsız: zstd ile yazılan her dosya, sıkıştırmasız UASTC ile bit bit aynı çıktı (PC + Honor).
-- 2048² arka plan: UASTC 2,07 MB → RDO+zstd3 1,12 MB (PNG 1,84 MB).
+- 1920×1080 nomip arka plan: UASTC 2,07 MB → RDO+zstd3 1,12 MB (PNG 1,84 MB).
 - Honor toplam yükleme 29,6 ms (zstd payı ~4 ms; PNG 44 ms).
 - zstd19 yalnız %6 daha küçük, çözmesi daha yavaş.
 
@@ -55,21 +65,23 @@ PC notları:
 ## Puan tablosu
 | Ölçüt (ağırlık) | PNG | KTX2 UASTC+RDO+zstd3 | KTX2 ETC1S q255 |
 |---|---|---|---|
-| Hız (×3) | 3: Honor yükleme 43–44 ms | 5: Honor'da 29,6 ms; zstd payı ~4 ms | 5: arka plan 15 ms |
+| Hız (×3) | 3: Honor yükleme 44 ms | 5: Honor'da 29,6 ms; zstd payı ~4 ms | 5: arka plan 15 ms |
 | Mod / genişletme (×3) | 3: kaynak iyi, dağıtım doğrudan | 4: tek dağıtım biçimi; hedef cihazda dönüştürülür | 2: yalnız arka planda; arayüz yasak |
 | Bellek güvenliği (×2) | 4: çözücü yolu tek başına | 3: native bağ (basis) | 3: native bağ (basis) |
 | Olgunluk ve bakım (×2) | 5: olgun biçim | 2: basis-universal 0.3, 2023'ten beri sürüm yok | 2: aynı bağ |
 | Kullanım kolaylığı (×1) | 5: doğrudan | 3: dönüştürme ve önbellek bizde | 3 |
-| Derleme ve ikili boyutu (×1) | 2: GPU belleği 8100 KB | 4: dağıtım boyutu PNG'nin altında (1,12 MB) | 5: 213 KB |
+| Dağıtım boyutu (×1) | 2: dağıtım 1794 KB, GPU belleği 8100 KB | 4: dağıtım boyutu PNG'nin altında (1,12 MB), GPU 2025 KB | 5: 213 KB, GPU 2025 KB |
 | **Toplam / 60** | **43** | **44** | **39** |
+
+Bu ADR'de şablonun "Derleme süresi ve ikili boyutu" ölçütü yeniden tanımlandı: derleme süresi ve ikili boyutu bu denemede ölçülmedi (doğrulanmadı); puan dağıtım ve GPU boyutuna verildi.
 
 ## Karar
 - **Kaynak:** PNG/WebP. Denemede JPEG de kabul edildi.
 - **Dağıtım (varsayılan):** KTX2 UASTC + RDO + zstd süper sıkıştırma, zstd seviye 3.
 - **ETC1S:** yalnız arka planda isteğe bağlı. Arayüzde kullanılmaz (en kötü blok 16,5 dB).
-- **Hedef biçim cihazda dönüştürülür:** Honor ASTC 4×4, PC NVIDIA BC7.
+- **Hedef biçim cihazda dönüştürülür:** Honor ASTC 4×4, PC NVIDIA BC7, PC AMD GL: ASTC.
 
-Neden: KTX2 GPU belleği 4 kat az (8100 KB → 2025 KB). UASTC neredeyse kayıpsız (47–55 dB) ve Honor'da PNG'den hızlı yükleniyor (28 / 43 ms). RDO ancak zstd süper sıkıştırmayla işe yarıyor; birlikte dağıtım boyutu PNG'nin altına iniyor (1,12 MB) ve toplam yükleme hâlâ PNG'den hızlı (29,6 / 44 ms).
+Neden: KTX2 GPU belleği 4 kat az (8100 KB → 2025 KB). UASTC neredeyse kayıpsız (47–55 dB) ve Honor'da PNG'den hızlı yükleniyor (27 / 44 ms). RDO ancak zstd süper sıkıştırmayla işe yarıyor; birlikte dağıtım boyutu PNG'nin altına iniyor (1,12 MB) ve toplam yükleme hâlâ PNG'den hızlı (29,6 / 44 ms).
 
 ## Sonuçlar
 - **İyi:**

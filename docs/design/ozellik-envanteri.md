@@ -61,11 +61,11 @@ Okuma kılavuzu:
 | OY-24 Oyuncu profili | `player-profile.json` v1: dil, okunanlar, sesler, hız, erişilebilirlik, atlama kipi, karışım eğrisi, SFX havuzu; atomik yazım, 2 sn gecikmeli, bozuk dosya karantinası, ileri sürüm salt-okunur | `engine/src/state/player_profile.cpp:7,255`; `c_api.h:251-287`; `docs/DATA_FORMATS_AND_MIGRATION.md` §9 | tam | K1 | 1 |
 | OY-25 Profil → oyuncuya uygulama | Açılışta sesler/hız/erişilebilirlik/dil uygulanır; otomatik gecikme/otomatik mod/atlama kipi native'de uygulanmaz | `engine/src/player/main.cpp:159-190`; `docs/PLAYER_GUIDE.md` §3 | kısmi | K1 + K13 | 2 |
 | OY-26 Oyun kimliği + veri dizini | `rowl/game.json` UUID; türetilmiş UUIDv5 yedeği; kayıt/profil oyuna göre ayrı dizinde; eski kayıtlar kopyalanır | `engine/src/platform/game_identity.cpp:23`; `engine/src/state/game_data_layout.cpp:39`; `user_data_directories.cpp:34` | tam | K1 + K38 | 1 |
-| OY-27 Galeri (CG) | Görsel kilit açma/galeri ekranı | kodda yok; profilde yalnız ayrılmış `unlocks` dizisi; `docs/PRODUCTIZATION_BASELINE.md` "Missing"; README Roadmap | yalnız belgede | K13 + K1 | 6 |
-| OY-28 Müzik odası | Açılan parçaları dinleme | aynı (kod yok) | yalnız belgede | K13 + K6 | 6 |
-| OY-29 Başarımlar | Başarım tanımı/kilit açma/ekran | aynı (kod yok) | yalnız belgede | K13 + K1 | 6 |
+| OY-27 Galeri (CG) | Görsel kilit açma/galeri ekranı | kodda yok; profilde yalnız ayrılmış `unlocks` dizisi; `docs/PRODUCTIZATION_BASELINE.md` "Missing"; README Roadmap | yalnız belgede | K42 (ana) + K13 + K1 | 6 |
+| OY-28 Müzik odası | Açılan parçaları dinleme | aynı (kod yok) | yalnız belgede | K42 (ana) + K13 + K6 | 6 |
+| OY-29 Başarımlar | Başarım tanımı/kilit açma/ekran | aynı (kod yok) | yalnız belgede | K42 (ana) + K13 + K1 | 6 |
 | OY-30 Bölümler (çalışma zamanı) | Düğüme `chapter_id`; kayıt/backlog/ilerleme sınırı; bölüm dosyası tembel yükleme/boşaltma; bölüm sınırı sorgusu | `engine/src/core/chapter_loader.cpp:490`; `c_api.h:1564-1583`; `docs/PREFETCH_AND_CHAPTERS_CONTRACT.md` | tam | K1 + K14 | 2 |
-| OY-31 Bölüm seçme ekranı | Oyuncunun bölüm listesinden girmesi | kodda ve belgede yok (yalnız veri var) | yalnız belgede | K13 | 6 |
+| OY-31 Bölüm seçme ekranı | Oyuncunun bölüm listesinden girmesi | kodda ve belgede yok (yalnız veri var) | yalnız belgede | K42 + K13 | 6 |
 | OY-32 Varlık önyükleme (prefetch) | Bölüm varlıklarını bütçeli (32 MiB, en çok 128) ve zaman dilimli (4 ms) yükler | `engine/src/core/prefetch.cpp:215`; `c_api.h:1593-1601` | tam | K14 | 2 |
 | OY-33 Yazı ölçeği | 1.0 / 1.25 / 1.5 | `engine/src/c_api_accessibility.cpp`; `docs/ACCESSIBILITY_AND_FONT_VALIDATION_CONTRACT.md` | tam | K17 | 2 |
 | OY-34 Yüksek karşıtlık | Harf çevresine koyu hale | aynı | tam | K17 | 2 |
@@ -115,7 +115,7 @@ Okuma kılavuzu:
 | HK-01 Hikâye grafiği | Düğüm + kenar + başlangıç düğümü; dallanma, çoklu son; v1–v5 okunur, v4/v5 yazılır; v1/v2 yapıları yukarı göçer | `engine/src/core/story_graph_parser.cpp:75`; `editor/Services/StoryGraphLoaderService.cs`, `StoryGraphSerializer.cs`; `docs/DATA_FORMATS_AND_MIGRATION.md` §1 | tam | K1 | 1 |
 | HK-02 Nesne + bileşen modeli | Düğümün içinde nesneler (`id,name,is_active`), onların içinde bileşenler (`type,id,enabled,data`) | `engine/src/scene/game_object.cpp`; `component.cpp`; `tests/test_game_object_component_system.cpp` | tam | K1 | 1 |
 | HK-03 Bileşen türleri | `dialogue`, `background`, `character`, `audio`, `choice`, `variable`, `condition`, `script`, `camera`, `transition` (+ eski takma adlar `speaker`, `dialogue_box`, `screen_fx`, `visual_fx`) | `editor/ViewModels/Components/ComponentRegistry.cs:13-24`; `engine.cpp:1204-1430` | kısmi | K1 | 1 |
-| HK-04 `condition` bileşeni | Editörde "koşul + başarısızlık hedef düğümü" yazılır, aramada/linter'da görünür; motorun bileşen döngüsünde `condition` türü yok, hedefe atlama çalışmaz | `ConditionComponentViewModel.cs:15-37`; `ProjectLintService.cs:221`; `engine.cpp` (tür listesi: `type == "..."` satırları 1063-1430, `condition` yok) | yalnız belgede | K1 + K7 | 2 |
+| HK-04 `condition` bileşeni | Editörde "koşul + başarısızlık hedef düğümü" yazılır, aramada/linter'da görünür; motorun bileşen döngüsünde `condition` türü yok, hedefe atlama çalışmaz | `ConditionComponentViewModel.cs:15-37`; `ProjectLintService.cs:221`; `engine.cpp` (tür listesi: `type == "..."` satırları 1063-1430, `condition` yok) | yalnız belgede | K1 (`when`; `condition` kaldırıldı) + K7 (destek) | kaldırıldı |
 | HK-05 Değişkenler | Anahtar→metin değer (anahtar ≤256 B, değer ≤64 KiB, harita ≤4 MiB); `set` ve sayısal `add`; Lua küresel değişkeni; kayda yazılır. Bool/liste/sözlük türü yok | `engine.cpp:1393-1417,3569`; `lua_sandbox.cpp:44-46`; `c_api.h:1340-1357` | tam | K1 + K7 | 1 |
 | HK-06 Seçenek koşulu | Lua ifadesiyle seçenek açık/kapalı; ifade saflık korumalı; sandbox yoksa kapalı kalır (fail-closed) | `engine.cpp:599-602,1371-1375`; `engine/src/scripting/lua_condition_purity.cpp` | tam | K7 | 2 |
 | HK-07 Düğüm betiği | `script` bileşeni: satır içi kod veya `Scripts/*.lua`; `on_enter/on_update/on_choice/on_exit`; her bileşen ayrı modül | `engine.cpp:717,2270,2533,2587`; `ScriptComponentViewModel.cs` | tam | K7 | 2 |
@@ -130,10 +130,10 @@ Okuma kılavuzu:
 | HK-16 Grup / alt graf / bölüm (v5) | Grup = yalnız tuval çerçevesi; alt graf = tek giriş/çıkışlı ünite; bölüm = kayıt/yükleme sınırı | `engine/src/core/story_graph_vnext.cpp:148`; `docs/GRAPH_VNEXT_CONTRACT.md`; `docs/GROUPS_SUBGRAPHS_AND_CHAPTERS_CONTRACT.md` | tam | K1 + K36 | 1 |
 | HK-17 Düğüm kitaplığı | Düğüm şablonu kaydet/ekle; değişken-hedef alanları temizlenir | `editor/Services/NodeLibrary/*`; `ViewModels/NodeLibraryViewModel.cs` | tam | K36 + K9/K10 | 3 |
 | HK-18 Sahne geri yükleme yan etkisi koruması | Yükleme/geri sarmada `add`, betik, geçiş, kayıt yeniden çalışmaz | `engine.cpp:1393-1397`; `Rowl Engine Dökümantasyon Listesi/IMPLEMENTATION_STATUS.md` ("Save/load ve rewind sunumu…") | tam | K1 | 1 |
-| HK-19 Görsel betik (blok) | Scratch tarzı blokla betik | yalnız `README.md` Roadmap; kod yok | yalnız belgede | K7 | 6 |
-| HK-20 Noktala-tıkla / keşif oyunu araçları | Tıklanabilir sahne | yalnız `README.md` Roadmap | yalnız belgede | K13 | 6 |
-| HK-21 Editörde yapay zekâ yardımcısı | Soru sorma/sahne kurdurma | yalnız `README.md` Roadmap (kodda yalnız RowlEye'ın ajan telemetrisi var, bkz. GT-06) | yalnız belgede | K36 | 6 |
-| HK-22 Sahne/ses/diyalog dışı kontrol akışı | Oyuncuya zamanlı seçim, mini oyun, sayaç | kod ve belge yok | yalnız belgede | K7 | 6 |
+| HK-19 Görsel betik (blok) | Scratch tarzı blokla betik | yalnız `README.md` Roadmap; kod yok | yalnız belgede | K43 + K7 | 6 |
+| HK-20 Noktala-tıkla / keşif oyunu araçları | Tıklanabilir sahne | yalnız `README.md` Roadmap | yalnız belgede | K44 (ana) + K13 | 6 |
+| HK-21 Editörde yapay zekâ yardımcısı | Soru sorma/sahne kurdurma | yalnız `README.md` Roadmap (kodda yalnız RowlEye'ın ajan telemetrisi var, bkz. GT-06) | yalnız belgede | K45 + K36 | 6 |
+| HK-22 Sahne/ses/diyalog dışı kontrol akışı | Oyuncuya zamanlı seçim, mini oyun, sayaç | kod ve belge yok | yalnız belgede | K44 (ana) + K7 | 6 |
 
 ## 3. Varlık / paket
 
@@ -173,7 +173,7 @@ Okuma kılavuzu:
 | ED-07 Denetçi (inspector) | Şemadan üretilen alanlar (metin, aralık, aç/kapa, seçim, renk, varlık, bölüm); anında satır içi doğrulama rozeti; bölüm/grup atama | `Services/Inspector/*`; `Controls/RangedNumberControl.cs`, `ColorPickerControl.cs`, `AssetPickerControl.cs`, `FieldValidationBadge.cs`; `docs/ADVANCED_INSPECTOR_AND_VALIDATION_CONTRACT.md` | tam | K9/K10 | 3 |
 | ED-08 Bileşen düzenleme | Ekle (menü), kaldır, yukarı/aşağı taşı; boyut/konum sıfırlama, ekrana sığdır, ortala, alta hizala, kare/standart diyalog kutusu, döndürmeyi sıfırla | `MainWindowViewModel.cs` (`AddComponentByType`, `MoveComponentUp`…, `FitBackgroundToScreen` …) | tam | K9/K10 | 3 |
 | ED-09 Varlık tarayıcı + içe aktarma | Klasör taraması, ızgara/liste, sürükle-bırak, içe aktarma kartı, çakışma çözümü, dönüştürücüyü otomatik çağırma | `Views/Panels/ProjectAssetsView.axaml.cs`; `ViewModels/AssetBrowserViewModel.cs`, `AssetImportViewModel.cs`; `Services/EditorAssetImportService.cs` | tam | K9/K10 + K14 | 3 |
-| ED-10 Varlık Mağazası | Panel iskeleti var, içeriği "yakında" yer tutucu | `Views/Panels/AssetStoreView.axaml:18` (`Store.ComingSoon`) | yalnız belgede | K33 | 6 |
+| ED-10 Varlık Mağazası | Panel iskeleti var, içeriği "yakında" yer tutucu | `Views/Panels/AssetStoreView.axaml:18` (`Store.ComingSoon`) | yalnız belgede | K33+K38 | 6 |
 | ED-11 Çeviri masası | Kaynak/hedef dil, Tümü/Eksik/Değişmiş süzgeci, arama, satır düzenleme, atomik kayıt, durum çubuğu (çevrilmiş/eksik/değişmiş); `source_hash` ile bayat çeviri algısı | `Views/Localization/LocalizationDeskWindow.axaml.cs`; `Services/Localization/*`; `docs/LOCALIZATION_EDITOR_CONTRACT.md` | tam | K18 + K9/K10 | 3 |
 | ED-12 Sahte yerel ayar | `qps-ploc` ile taşma testi verisi üretir | `Services/Localization/PseudoLocaleGenerator.cs` | tam | K18 | 3 |
 | ED-13 Çeviri CSV/JSON alışverişi | RFC 4180 CSV (`content_id,speaker,source_text,translated_text,alt_text`) içe/dışa | `Services/Localization/TranslationExchangeService.cs` | tam | K18 | 3 |
@@ -205,7 +205,7 @@ Okuma kılavuzu:
 | ED-39 Metin şekillendirme servisi | Editör metin ölçüsü/taşma uyarısı için motorun şekillendiricisini çağırır | `Services/TextShapingService.cs`; `MarkupParser.cs` (yönetilen ayna) | tam | K35 | 3 |
 | ED-40 Wayland'de gömülü önizleme | Gömülü motor penceresi Wayland sürücüsünde bilerek reddedilir (X11 tutamacı gerekir) | `engine/src/render/window.cpp:413-418`; `docs/PLATFORM_SUPPORT.md` "Wayland explicitly unsupported" | kısmi | K24 + K41 | 3 |
 | ED-41 Editör mobilde (telefon/tablet) | Düzen tasarlandı ama uygulama yok; yalnız masaüstü | `README.md` Roadmap; `docs/EDITOR_UI_PORT_PLAN.md` | yalnız belgede | K12 | 6 |
-| ED-42 Başlangıç şablonları + öğreticiler | Yeni başlayan için şablon/öğretici | `README.md` Roadmap; kod yok (yalnız 3 örnek proje) | yalnız belgede | K36 | 6 |
+| ED-42 Başlangıç şablonları + öğreticiler | Yeni başlayan için şablon/öğretici | `README.md` Roadmap; kod yok (yalnız 3 örnek proje) | yalnız belgede | K45 + K36 | 6 |
 | ED-43 İki dilli editör hata/bildirim | Toast bildirimleri, tanı yığını, çıktı günlüğü | `ViewModels/ToastService.cs`; `Services/EditorNotificationService.cs` | tam | K41 | 3 |
 | ED-44 Ses cihazı gözlemcisi | Editör ses cihazı düşme/gelme durumunu izler ve tanı gösterir | `editor/Tests/EditorAudioDeviceTests.cs`; `Services/AudioStreamingService.cs`; `engine/src/audio/audio_engine.cpp:709` | tam | K6 + K41 | 3 |
 
@@ -238,25 +238,25 @@ Okuma kılavuzu:
 | GT-06 RowlEye (görsel denetim) | Başsız Avalonia ile panel/pencere PNG üretir, ViewModel + görsel ağaç mühürler, altın sürüm (golden) farkı, ısı haritası, maske bölgeleri, HTML rapor, yerel web denetçisi (`--serve`, 7070) | `editor/Tools/RowlEye/*` (5.7 bin satır); `docs/ROWL_EYE_VISUAL_INSPECTION_SYSTEM.md` | tam | K37 + K41 | 3 |
 | GT-07 RowlEye ajan telemetri/anlama | Yapay zekâ ajanları için olay yayını (100 olay geçmişi) ve proje+canlı sahne+sağlık özeti JSON'u | `editor/Tools/RowlEye/Ai/AiTelemetryHub.cs`, `RowlEyeComprehensionService.cs` | tam | K37 + K11 | 3 |
 | GT-08 Test kapıları | ~100 yerel C++/Python testi, editör 175 xUnit dosyası, sanitizer koşuları, ABI eklemeli kapısı (`check_abi_additive.py`), taşınabilirlik/eşlik betikleri, RC kapı raporu | `tests/CMakeLists.txt`; `editor/Tests/`; `tools/check_abi_additive.py`, `rc_gate_report.py`, `check_portability.sh` | tam | K37 | 1 |
-| GT-09 Hata kopya özeti / sorun çıktısı | Çökme günlüğü, KNOWN_ISSUES listesi | `engine/src/platform/crash_handler.cpp`; `KNOWN_ISSUES.md` | kısmi | K11 | 4 |
+| GT-09 Hata kopya özeti / sorun çıktısı | Çökme günlüğü, KNOWN_ISSUES listesi | `engine/src/platform/crash_handler.cpp`; `KNOWN_ISSUES.md` | kısmi | K11+K38 (çökme günlüğü); sorun listesi K37 altyapı | 4 |
 | GT-10 IPC yan süreç köprüsü | Eski FlatBuffers boru protokolü; artık süreç içi kitaplık + P/Invoke (`ConnectIpcAsync` yalnız eski ad) | `shared/rowl_ipc.fbs` ("LEGACY ARCHIVE"); `MainWindowViewModel.cs:1223` | yalnız belgede | K3 | 1 |
 | GT-11 C API (P/Invoke köprüsü) | ~255 dışa aktarılan sembol, sürümlü (1.0.0) ve yetenek bitli, çağıran tamponlu UTF-8; her çağrı istisna korumalı; sahip-iş parçacığı denetimi; editör ~80 giriş noktasını bağlar | `engine/include/rowl/c_api.h`; `editor/Src/Native/NativeBridge.cs`; `tools/abi_baseline.txt`; `docs/DATA_FORMATS_AND_MIGRATION.md` §5 | tam | K3 | 1 |
-| GT-12 CI / dışa aktarma betikleri | `stress_test_engine.py`, `measure_ci_time.py`, `generate_editor_scale_fixture.py` | `tools/` | tam | K37 | 6 |
+| GT-12 CI / dışa aktarma betikleri | `stress_test_engine.py`, `measure_ci_time.py`, `generate_editor_scale_fixture.py` | `tools/` | tam | K37 altyapı | kapsam dışı (ürün fazı yok) |
 
 
 ## 7. Özet
 
-Toplam **181** özellik satırı: **tam 120 · kısmi 35 · yalnız belgede 26**.
+Toplam **183** özellik satırı: **tam 120 · kısmi 37 · yalnız belgede 26**.
 
 | Grup | Toplam | tam | kısmi | yalnız belgede |
 |---|---:|---:|---:|---:|
-| Oyuncu (OY) | 71 | 42 | 18 | 11 |
+| Oyuncu (OY) | 73 | 42 | 20 | 11 |
 | Hikâye/betik (HK) | 22 | 15 | 2 | 5 |
 | Varlık/paket (VP) | 20 | 12 | 4 | 4 |
 | Editör (ED) | 44 | 36 | 5 | 3 |
 | Platform (PL) | 12 | 6 | 5 | 1 |
 | Geliştirici araçları (GT) | 12 | 9 | 1 | 2 |
-| **Toplam** | **181** | **120** | **35** | **26** |
+| **Toplam** | **183** | **120** | **37** | **26** |
 
 Not: "tam" yalnız kodda var ve test/kapıya bağlı demektir. Gerçek cihaz/GUI kanıtı ayrıdır (Windows, macOS, Android satırlarında "kısmi" yazılı).
 
@@ -264,16 +264,16 @@ Not: "tam" yalnız kodda var ve test/kapıya bağlı demektir. Gerçek cihaz/GUI
 
 K eşlemesinde açıkça sahibi olmayan veya birden çok K'ye yayılan satırlar. Karar turunda bir K'ye bağlanmalı:
 
-- **Açılan içerik + galeri + müzik odası + başarım** (OY-27, OY-28, OY-29): arayüzü K13'e, veriyi K1'e yazdım ama "kilit açma (unlock) modeli + yazar tanımı" için K yok. Eski profilde yalnız ayrılmış boş `unlocks` dizisi var.
-- **Bölüm seçme ekranı** (OY-31) ve **sesli geçmiş tekrarı** (OY-14): K13/K6 arasında; K15'te de değil.
-- **Genel gölgelendirici / art-işlem / parçacık** (OY-53): K4 kapsamında mı belirsiz (eski belgede "Faz 9").
-- **Noktala-tıkla, zamanlı seçim, mini oyun** (HK-20, HK-22): K7/K13 sınırında; hiçbir K bunu üstlenmiyor.
-- **Görsel (blok) betik** (HK-19): K7 yalnız betik dili; blok düzenleyici sahibi yok.
-- **`condition` bileşeni / koşul düğümü** (HK-04): eski motorda yarım kalmış; yeni K1 veri modelinde mi K7 betiğinde mi karşılanacağı açık değil.
-- **Editörde yapay zekâ yardımcısı** (HK-21), **başlangıç şablonları + öğreticiler** (ED-42): K36 çekirdek mi K41 arayüz mü belirsiz; yeni K yok.
-- **Varlık Mağazası** (ED-10): K33 (mod) ile ilişkilendirdim ama mağaza/dağıtım modeli ayrı bir karar.
-- **Editör mobilde** (ED-41): K12 var ama eski "tasarlandı" iddiası kodsuz.
-- **CI ve betik araçları** (GT-12, GT-09 bir kısmı): ürün özelliği değil, altyapı; K37 altına yazdım.
+- **Açılan içerik + galeri + müzik odası + başarım** (OY-27, OY-28, OY-29): arayüzü K13'e, veriyi K1'e yazdım ama "kilit açma (unlock) modeli + yazar tanımı" için K yok. Eski profilde yalnız ayrılmış boş `unlocks` dizisi var. → çözüldü 2026-12-12 (envanter-denetimi)
+- **Bölüm seçme ekranı** (OY-31) ve **sesli geçmiş tekrarı** (OY-14): K13/K6 arasında; K15'te de değil. → çözüldü 2026-12-12 (envanter-denetimi)
+- **Genel gölgelendirici / art-işlem / parçacık** (OY-53): K4 kapsamında mı belirsiz (eski belgede "Faz 9"). → çözüldü 2026-12-12 (envanter-denetimi)
+- **Noktala-tıkla, zamanlı seçim, mini oyun** (HK-20, HK-22): K7/K13 sınırında; hiçbir K bunu üstlenmiyor. → çözüldü 2026-12-12 (envanter-denetimi)
+- **Görsel (blok) betik** (HK-19): K7 yalnız betik dili; blok düzenleyici sahibi yok. → çözüldü 2026-12-12 (envanter-denetimi)
+- **`condition` bileşeni / koşul düğümü** (HK-04): eski motorda yarım kalmış; yeni K1 veri modelinde mi K7 betiğinde mi karşılanacağı açık değil. → çözüldü 2026-12-12 (envanter-denetimi)
+- **Editörde yapay zekâ yardımcısı** (HK-21), **başlangıç şablonları + öğreticiler** (ED-42): K36 çekirdek mi K41 arayüz mü belirsiz; yeni K yok. → çözüldü 2026-12-12 (envanter-denetimi)
+- **Varlık Mağazası** (ED-10): K33 (mod) ile ilişkilendirdim ama mağaza/dağıtım modeli ayrı bir karar. → çözüldü 2026-12-12 (envanter-denetimi)
+- **Editör mobilde** (ED-41): K12 var ama eski "tasarlandı" iddiası kodsuz. → çözüldü 2026-12-12 (envanter-denetimi)
+- **CI ve betik araçları** (GT-12, GT-09 bir kısmı): ürün özelliği değil, altyapı; K37 altına yazdım. → çözüldü 2026-12-12 (envanter-denetimi)
 - **Düşük cihaz bütçesi ölçütü** (PL-11): K37/K38 arası.
 
 ## 9. Belge–kod çelişkileri (K22 için önemli)
