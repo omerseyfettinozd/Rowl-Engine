@@ -108,6 +108,6 @@ Sonuçları:
 - **Gerçek orta ve alt sınır cihazı yok** (yalnız Honor, hedeften güçlü; Redmi elde yok). Emülatör taklidi kullanılır. Ucuz bir orta cihaz (ör. Galaxy A07) ya da ikinci el 3 GB'lık Android 9–10 telefon alınması Chaple'ın kararı.
 - **GLES yolu (2026-12-12 itibarıyla ölçüldü):** K4/K5 Honor GLES ve PC AMD GL'de (olcumler-2026-12-11.md), dilim Honor GLES + emülatör + PC AMD GL'de (ilk kare ~140 ms, durağanda kare yok), K24 copy ve native emülatör GLES'te (ADR 0008). NVIDIA'nın EGL'i Linux'ta wgpu'ya GL vermiyor; Vulkan birincil yol olduğu için engel değil. Gerçek Vulkan'sız eski telefon ölçülmedi.
 - **32 bit (armeabi-v7a):** 3 GB'lık eski telefonların bir kısmı 32 bit. Dilim ölçümü (2026-12-12): armv7 derlemesi sorunsuz; küçültülmüş ikili 7,8 MB (arm64 11,3 MB), sıkıştırılmış ~4,2 MB. İki ABI tek APK'da indirmeyi ~4–5 MB büyütür (Play'de ABI'ye göre bölünür). 32 bit cihaz olmadığı için çalışma denenmedi; karar Chaple'da.
-- **Android 9 API farkları:** API 29+ çağrılar (Choreographer 64 bit geri çağrısı vb.) için çalışma anı denetimi.
+- **Android 9 API farkları:** API 29+ çağrılar (Choreographer 64 bit geri çağrısı vb.) için çalışma anı denetimi. Dilim ve telefon editörü prototipi Android 9 emülatöründe çalıştı (2026-12-12, dikey-dilim.md M2e); Vulkan'sız yolda GL'ye geçiş kendiliğinden oldu.
 - Referans masaüstü cihazı yok: tümleşik GPU yolu ya da sınırlandırılmış CPU ile taklit edilecek.
 - Tablet ve iOS için gerçek cihaz yok.

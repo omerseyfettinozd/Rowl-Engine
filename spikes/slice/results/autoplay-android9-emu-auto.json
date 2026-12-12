@@ -1,0 +1,41 @@
+{
+  "adapter_backend": "gl",
+  "adapter_device_type": "cpu",
+  "adapter_driver": "",
+  "adapter_driver_info": "OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)",
+  "adapter_name": "Android Emulator OpenGL ES Translator (Google SwiftShader)",
+  "adapter_pick_reason": "android request_adapter HighPerformance",
+  "auto_fell_back_to_gl": false,
+  "autoplay_aborted": false,
+  "autoplay_inputs": 33,
+  "autoplay_loops_completed": 3,
+  "frame_work_ms": {
+    "max_ms": 12.3,
+    "median_ms": 8.74,
+    "min_ms": 7.51,
+    "n": 23,
+    "p99_ms": 12.3
+  },
+  "frames_presented": 34,
+  "frames_presented_while_idle": 0,
+  "idle_redraw_requests_suppressed": 2,
+  "input_to_present_ms": {
+    "max_ms": 12.52,
+    "median_ms": 9.22,
+    "min_ms": 7.65,
+    "n": 22,
+    "p99_ms": 12.52
+  },
+  "keep_device": true,
+  "kind": "slice-player-autoplay",
+  "present_mode": "Fifo",
+  "requested_backend": "auto",
+  "startup_to_first_frame_ms": 721.2,
+  "surface": [
+    592,
+    320
+  ],
+  "target_arch_wasm32": false,
+  "vm_hwm_mb": 139.4,
+  "warmup_loops_skipped": 1
+}
