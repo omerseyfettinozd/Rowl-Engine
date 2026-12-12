@@ -161,6 +161,10 @@ typedef struct RowlEngine_ApiVersion {
 /* D02: native title screen (RowlEngine_OpenTitleScreen / IsTitleScreenActive;
  * pause-menu mode 3 = title, 4 = preferences). Additive. */
 #define ROWL_ENGINE_CAPABILITY_TITLE_SCREEN UINT64_C(33554432)
+/* Karakter ifade animasyonu: kare dizisi (PNG dizisi / sprite sayfasi),
+ * katmanli ifade (durus + goz kirpma + konusurken agiz), ifade gecisi ve
+ * sahneye giris belirmesi (RowlEngine_*CharacterAnimation*). Eklemeli. */
+#define ROWL_ENGINE_CAPABILITY_CHARACTER_ANIMATION UINT64_C(67108864)
 
 /** Current additive C API version. This query does not require an engine handle. */
 ROWL_API RowlEngine_ResultCode RowlEngine_GetApiVersion(
@@ -1097,6 +1101,60 @@ ROWL_API RowlEngine_ResultCode RowlEngine_BeginCharacterExpressionBlend(
 ROWL_API RowlEngine_ResultCode RowlEngine_GetCharacterFxSnapshotJson(
     RowlEngineHandle handle, char* buffer, uint32_t bufferSize,
     uint32_t* outRequiredSize);
+
+/**
+ * Karakter ifade animasyonu (ROWL_ENGINE_CAPABILITY_CHARACTER_ANIMATION).
+ * Tum girisler eklemeli; eski karakter giris noktalari degismez.
+ *
+ * Veri sahne/proje JSON'undaki "character" bileseninin data.animation
+ * objesindedir (sema: docs/CHARACTER_ANIMATION_CONTRACT.md). Animator bilesen
+ * "id"siyle anahtarlanir (characterIdUtf8). "animation" olmayan bilesenler
+ * legacy yoldan aynen cizilir; bozuk "animation" legacy'ye duser ve
+ * last_error tanisi birakir.
+ *
+ * ValidateCharacterAnimationJson ve SliceSpriteSheetJson handle-free saf
+ * yardimcilardir (ParseMarkup emsali). Validate her zaman su raporu kopyalar:
+ * {"ok":bool,"error":str,"normalized":obj|null,"assets":[...]} — NULL girdi
+ * ya da 256 KiB tasiyici siniri asimi INVALID_ARGUMENT. Slice:
+ * [{"x","y","w","h"}] satir-oncelikli; gecersiz izgara/boyut ya da tam
+ * bolunmeyen doku INVALID_ARGUMENT (tampon yazilmaz).
+ *
+ * GetCharacterAnimationStateJson: {"characters":[{id, expression, kind,
+ * previous, transition_progress, enter_progress, talking, talk_override,
+ * animating, layers:[{name, role, visible, frame, blinking?,
+ * next_blink_in?}], draws:[{asset, cell, opacity, layer}], errors:[...]}],
+ * "last_error":str}. errors eksik dosyalari adlandirir ("missing asset
+ * 'x.png' (expression 'happy', layer 'eyes', frame 3)").
+ *
+ * SetCharacterAnimationExpression: transitionSeconds < 0 = semadaki
+ * varsayilan, 0 = aninda; non-finite ya da bilinmeyen ifade/id
+ * INVALID_ARGUMENT. talkingMode: -1 otomatik (konusma satiri yazilirken ve
+ * speaker eslesirken), 0 kapali, 1 acik. Seed goz kirpma RNG'sini
+ * (splitmix64) yeniden tohumlar — ayni tohum + ayni Step dizisi ayni
+ * kirpma zamanlarini verir. Hata tanisi GetCharacterAnimationStateJson
+ * last_error alaninda. Caller-buffer sozlesmesi (NULL/0 boyut-sorgu, dar
+ * tampon clears + BUFFER_TOO_SMALL). Guard: olu INVALID_HANDLE, yabanci
+ * thread WRONG_THREAD.
+ */
+ROWL_API RowlEngine_ResultCode RowlEngine_ValidateCharacterAnimationJson(
+    const char* animationJsonUtf8, char* buffer, uint32_t bufferSize,
+    uint32_t* outRequiredSize);
+ROWL_API RowlEngine_ResultCode RowlEngine_SliceSpriteSheetJson(
+    int textureWidth, int textureHeight, int cols, int rows, int count,
+    char* buffer, uint32_t bufferSize, uint32_t* outRequiredSize);
+ROWL_API RowlEngine_ResultCode RowlEngine_GetCharacterAnimationStateJson(
+    RowlEngineHandle handle, char* buffer, uint32_t bufferSize,
+    uint32_t* outRequiredSize);
+ROWL_API RowlEngine_ResultCode RowlEngine_SetCharacterAnimationExpression(
+    RowlEngineHandle handle, const char* characterIdUtf8,
+    const char* expressionUtf8, float transitionSeconds);
+ROWL_API RowlEngine_ResultCode RowlEngine_SetCharacterAnimationTalking(
+    RowlEngineHandle handle, const char* characterIdUtf8, int talkingMode);
+ROWL_API RowlEngine_ResultCode RowlEngine_SetCharacterAnimationSeed(
+    RowlEngineHandle handle, const char* characterIdUtf8, uint64_t seed);
+ROWL_API RowlEngine_ResultCode RowlEngine_SetCharacterAnimationLayerVisible(
+    RowlEngineHandle handle, const char* characterIdUtf8,
+    const char* layerNameUtf8, int visible);
 
 /** Triggers voice ducking attenuation on BGM (1 = voice active, 0 = restored). */
 ROWL_API void RowlEngine_TriggerVoiceDucking(RowlEngineHandle handle, int isVoiceActive);

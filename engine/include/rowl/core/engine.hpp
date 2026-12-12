@@ -2,6 +2,7 @@
 
 #include "rowl/render/window.hpp"
 #include "rowl/scene/character_fx.hpp"
+#include "rowl/scene/character_animation.hpp"
 #include "rowl/i18n/localization_manager.hpp"
 #include "rowl/core/pause_menu.hpp"
 #include "rowl/platform/game_identity.hpp"
@@ -18,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <memory>
 #include <mutex>
@@ -342,6 +344,30 @@ public:
     void updateCharacterFx(float dt);
     std::vector<CharacterRenderData> composeCharacterFx();
 
+    // ── Karakter ifade animasyonu (character_animation.hpp; eklemeli) ──
+    // Sahne JSON'undaki "animation" objeli karakter bilesenleri bilesen id'si
+    // ile anahtarlanan CharacterAnimator'a baglanir. Canli listede tek temsil
+    // kaydi (animationId dolu) durur; tween/vurgu/harman onun uzerinde calisir
+    // ve composeCharacterFx sonunda kayit katman cizimlerine genisletilir.
+    // Saat step'te ilerler (duraklatmada donar). Hata false + outError.
+    void advanceCharacterAnimations(float deltaTime);
+    bool anyCharacterAnimationAnimating() const;
+    std::string characterAnimationStateJson() const;
+    bool setCharacterAnimationExpression(const std::string& id,
+                                         const std::string& expression,
+                                         float transitionSeconds,
+                                         std::string& outError);
+    bool setCharacterAnimationTalking(const std::string& id, int mode,
+                                      std::string& outError);
+    bool setCharacterAnimationSeed(const std::string& id, uint64_t seed,
+                                   std::string& outError);
+    bool setCharacterAnimationLayerVisible(const std::string& id,
+                                           const std::string& layer,
+                                           bool visible, std::string& outError);
+    const std::string& lastCharacterAnimationError() const {
+        return m_lastCharAnimError;
+    }
+
     // ── Save / Load Slots & State Persistence ──────────────────────────────
     bool saveGameSlot(int32_t slotIndex);
     /// #86: transactional restore — on success the scene, the Lua sandbox,
@@ -503,6 +529,17 @@ private:
     Rowl::Scene::ExpressionBlendState m_exprBlend;
     double m_fxClockSec = 0.0;
     std::vector<CharacterRenderData> m_lastFxCharacters;
+
+    // Karakter ifade animasyonu (bilesen id -> animator; sirali: JSON deterministik).
+    std::map<std::string, Rowl::Scene::CharacterAnimator> m_charAnimators;
+    std::string m_lastCharAnimError;
+    bool stageCharacterAnimator(const std::string& id,
+                                const Rowl::Scene::CharacterAnimationSpec& spec,
+                                bool replayEntryEffects,
+                                std::map<std::string, Rowl::Scene::CharacterAnimator>& next,
+                                std::string& outError);
+    bool characterAnimationSpeakerMatches(const Rowl::Scene::CharacterAnimationSpec& spec) const;
+    void expandAnimatedCharacters(std::vector<CharacterRenderData>& characters) const;
 
     bool m_isRunning    = false;
     bool m_initialized  = false;

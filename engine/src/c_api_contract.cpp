@@ -44,6 +44,8 @@ constexpr uint64_t kCapabilities =
     /* E2a: gecis-repertuvari + sprite-sheet (yalniz-eklemeli bitler). */
     | ROWL_ENGINE_CAPABILITY_TRANSITION_REPERTOIRE |
     ROWL_ENGINE_CAPABILITY_SPRITE_SHEET
+    /* Karakter ifade animasyonu (eklemeli). */
+    | ROWL_ENGINE_CAPABILITY_CHARACTER_ANIMATION
 #if ROWL_GPU_MSDF_SHADER_AVAILABLE
     | ROWL_ENGINE_CAPABILITY_MSDF_RENDER
 #endif
