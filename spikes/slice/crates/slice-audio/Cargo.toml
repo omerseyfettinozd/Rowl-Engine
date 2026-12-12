@@ -1,0 +1,41 @@
+[package]
+name = "slice-audio"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "slice_audio"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "slice-audio-bench"
+path = "src/bin/slice-audio-bench.rs"
+
+[features]
+default = []
+# Measurement APK only: enables the `android_main` entry point in
+# src/android_app.rs. Off by default so slice-player's cdylib does not
+# get a duplicate `android_main` symbol (see android_app.rs).
+bench-apk = ["dep:android-activity", "dep:android_logger"]
+
+[dependencies]
+slice-frame = { path = "../slice-frame" }
+cpal = "=0.18.2"
+lewton = "=0.10.2"
+rtrb = "=0.4.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# ADR 0005: AAudio low-latency mode is only requested with the `realtime` feature.
+cpal = { version = "=0.18.2", features = ["realtime"] }
+android-activity = { version = "=0.6.1", features = ["native-activity"], optional = true }
+android_logger = { version = "=0.15.1", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+cpal = { version = "=0.18.2", features = ["wasm-bindgen"] }
+web-time = "1"

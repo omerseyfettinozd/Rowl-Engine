@@ -1,0 +1,10 @@
+I/RowlAudio(14520): common: STEP cpal soak 600 gen/long_10min.opus
+I/RowlAudio(14520): common: LIFECYCLE start
+I/RowlAudio(14520): common: LIFECYCLE resume
+I/RowlAudio(14520): common: RESULT cpal+own soak file=gen/long_10min.opus secs=600 captured_s=599.9 decoder_gaps=0 device_xruns=0 cpu_pct=8.58 hwm_kb=188860
+I/RowlAudio(14520): common: STEP kira soak 120 gen/long_10min.opus
+I/RowlAudio(14520): common: RESULT kira soak file=gen/long_10min.opus secs=120 captured_s=120.2 decoder_gaps=0 device_xruns=sunulmuyor cpu_pct=19.47 hwm_kb=189736
+I/RowlAudio(14520): common: STEP rodio soak 120 gen/long_10min.opus
+I/RowlAudio(14520): common: RESULT rodio soak file=gen/long_10min.opus secs=120 captured_s=120.0 decoder_gaps=0 device_xruns=0 cpu_pct=11.92 hwm_kb=199512
+I/RowlAudio(14520): common: STEP ma soak 120 gen/long_10min.opus
+I/RowlAudio(14520): common: RESULT miniaudio soak file=gen/long_10min.opus secs=120 captured_s=120.0 decoder_gaps=0 device_xruns=sunulmuyor cpu_pct=9.82 hwm_kb=199588

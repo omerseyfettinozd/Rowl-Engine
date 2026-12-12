@@ -1,0 +1,6 @@
+/target/
+results/
+work/
+export/
+dotnet/bin/
+dotnet/obj/

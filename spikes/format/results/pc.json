@@ -1,0 +1,867 @@
+{
+  "spike": "format",
+  "device": "pc",
+  "quick": false,
+  "warmup": 5,
+  "reps": 15,
+  "projects": [
+    {
+      "size": "small",
+      "scenes": 20,
+      "formats": [
+        {
+          "format": "json",
+          "items": 20,
+          "bytes": 1094547,
+          "zstd_bytes": 178811,
+          "write": {
+            "median_ms": 2.620392,
+            "p99_ms": 2.708063,
+            "min_ms": 2.60237,
+            "max_ms": 2.708063,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.13101959999999999,
+            "p99_ms": 0.13540315,
+            "min_ms": 0.1301185,
+            "max_ms": 0.13540315,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 3.763997,
+            "p99_ms": 3.848713,
+            "min_ms": 3.722301,
+            "max_ms": 3.848713,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.18819985,
+            "p99_ms": 0.19243565,
+            "min_ms": 0.18611505,
+            "max_ms": 0.19243565,
+            "samples": 15
+          },
+          "disk_first_ms": 4.302067,
+          "disk_warm": {
+            "median_ms": 4.05901,
+            "p99_ms": 4.086119,
+            "min_ms": 4.013016,
+            "max_ms": 4.086119,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "ron",
+          "items": 20,
+          "bytes": 1078588,
+          "zstd_bytes": 176127,
+          "write": {
+            "median_ms": 13.773849,
+            "p99_ms": 13.971182,
+            "min_ms": 13.715069999999999,
+            "max_ms": 13.971182,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.68869245,
+            "p99_ms": 0.6985591,
+            "min_ms": 0.6857534999999999,
+            "max_ms": 0.6985591,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 10.591181,
+            "p99_ms": 10.838907,
+            "min_ms": 10.181848,
+            "max_ms": 10.838907,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.52955905,
+            "p99_ms": 0.54194535,
+            "min_ms": 0.5090924,
+            "max_ms": 0.54194535,
+            "samples": 15
+          },
+          "disk_first_ms": 11.180446,
+          "disk_warm": {
+            "median_ms": 11.243292,
+            "p99_ms": 11.73683,
+            "min_ms": 10.856921,
+            "max_ms": 11.73683,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "toml",
+          "items": 20,
+          "bytes": 893812,
+          "zstd_bytes": 170988,
+          "write": {
+            "median_ms": 3.841049,
+            "p99_ms": 3.979694,
+            "min_ms": 3.824028,
+            "max_ms": 3.979694,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.19205244999999999,
+            "p99_ms": 0.1989847,
+            "min_ms": 0.19120140000000002,
+            "max_ms": 0.1989847,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 14.993262999999999,
+            "p99_ms": 15.312790999999999,
+            "min_ms": 14.913006,
+            "max_ms": 15.312790999999999,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.74966315,
+            "p99_ms": 0.76563955,
+            "min_ms": 0.7456503,
+            "max_ms": 0.76563955,
+            "samples": 15
+          },
+          "disk_first_ms": 15.642898999999998,
+          "disk_warm": {
+            "median_ms": 15.451136,
+            "p99_ms": 15.719239,
+            "min_ms": 15.34985,
+            "max_ms": 15.719239,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "postcard",
+          "items": 20,
+          "bytes": 582014,
+          "zstd_bytes": 155490,
+          "write": null,
+          "write_per_item": null,
+          "read": null,
+          "read_per_item": null,
+          "disk_first_ms": null,
+          "disk_warm": null,
+          "roundtrip_ok": false,
+          "error": "okuma: Found an Option discriminant that wasn't 0 or 1"
+        },
+        {
+          "format": "msgpack",
+          "items": 20,
+          "bytes": 689364,
+          "zstd_bytes": 173776,
+          "write": {
+            "median_ms": 0.608951,
+            "p99_ms": 0.6301800000000001,
+            "min_ms": 0.593402,
+            "max_ms": 0.6301800000000001,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.03044755,
+            "p99_ms": 0.031509,
+            "min_ms": 0.029670099999999998,
+            "max_ms": 0.031509,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 2.316293,
+            "p99_ms": 2.410266,
+            "min_ms": 2.282019,
+            "max_ms": 2.410266,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.11581464999999999,
+            "p99_ms": 0.1205133,
+            "min_ms": 0.11410095,
+            "max_ms": 0.1205133,
+            "samples": 15
+          },
+          "disk_first_ms": 2.692265,
+          "disk_warm": {
+            "median_ms": 2.593854,
+            "p99_ms": 2.790145,
+            "min_ms": 2.5369289999999998,
+            "max_ms": 2.790145,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "size": "medium",
+      "scenes": 200,
+      "formats": [
+        {
+          "format": "json",
+          "items": 200,
+          "bytes": 10675496,
+          "zstd_bytes": 1750215,
+          "write": {
+            "median_ms": 24.585979000000002,
+            "p99_ms": 25.276019,
+            "min_ms": 24.300264,
+            "max_ms": 25.276019,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.12292989500000001,
+            "p99_ms": 0.126380095,
+            "min_ms": 0.12150132,
+            "max_ms": 0.126380095,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 37.060880999999995,
+            "p99_ms": 38.066172,
+            "min_ms": 36.787406000000004,
+            "max_ms": 38.066172,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.18530440499999998,
+            "p99_ms": 0.19033086000000002,
+            "min_ms": 0.18393703000000003,
+            "max_ms": 0.19033086000000002,
+            "samples": 15
+          },
+          "disk_first_ms": 39.777941999999996,
+          "disk_warm": {
+            "median_ms": 39.743028,
+            "p99_ms": 40.671738,
+            "min_ms": 39.370342,
+            "max_ms": 40.671738,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "ron",
+          "items": 200,
+          "bytes": 10521568,
+          "zstd_bytes": 1721878,
+          "write": {
+            "median_ms": 134.753375,
+            "p99_ms": 135.501416,
+            "min_ms": 134.03087399999998,
+            "max_ms": 135.501416,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.673766875,
+            "p99_ms": 0.67750708,
+            "min_ms": 0.6701543699999999,
+            "max_ms": 0.67750708,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 102.31430499999999,
+            "p99_ms": 106.189889,
+            "min_ms": 100.846983,
+            "max_ms": 106.189889,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.5115715249999999,
+            "p99_ms": 0.530949445,
+            "min_ms": 0.504234915,
+            "max_ms": 0.530949445,
+            "samples": 15
+          },
+          "disk_first_ms": 106.493192,
+          "disk_warm": {
+            "median_ms": 110.379048,
+            "p99_ms": 113.261742,
+            "min_ms": 105.581656,
+            "max_ms": 113.261742,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "toml",
+          "items": 200,
+          "bytes": 8719438,
+          "zstd_bytes": 1671980,
+          "write": {
+            "median_ms": 38.246954,
+            "p99_ms": 38.624229,
+            "min_ms": 37.964003000000005,
+            "max_ms": 38.624229,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.19123477,
+            "p99_ms": 0.193121145,
+            "min_ms": 0.18982001500000004,
+            "max_ms": 0.193121145,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 148.390624,
+            "p99_ms": 149.56323,
+            "min_ms": 147.719836,
+            "max_ms": 149.56323,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.74195312,
+            "p99_ms": 0.74781615,
+            "min_ms": 0.7385991799999999,
+            "max_ms": 0.74781615,
+            "samples": 15
+          },
+          "disk_first_ms": 152.356743,
+          "disk_warm": {
+            "median_ms": 151.691086,
+            "p99_ms": 152.325294,
+            "min_ms": 150.922259,
+            "max_ms": 152.325294,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "postcard",
+          "items": 200,
+          "bytes": 5680302,
+          "zstd_bytes": 1522332,
+          "write": null,
+          "write_per_item": null,
+          "read": null,
+          "read_per_item": null,
+          "disk_first_ms": null,
+          "disk_warm": null,
+          "roundtrip_ok": false,
+          "error": "okuma: Found an Option discriminant that wasn't 0 or 1"
+        },
+        {
+          "format": "msgpack",
+          "items": 200,
+          "bytes": 6726877,
+          "zstd_bytes": 1699631,
+          "write": {
+            "median_ms": 5.833381,
+            "p99_ms": 6.292527,
+            "min_ms": 5.724341,
+            "max_ms": 6.292527,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.029166905,
+            "p99_ms": 0.031462634999999996,
+            "min_ms": 0.028621705,
+            "max_ms": 0.031462634999999996,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 23.102662,
+            "p99_ms": 23.634992,
+            "min_ms": 22.892144,
+            "max_ms": 23.634992,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.11551331,
+            "p99_ms": 0.11817496,
+            "min_ms": 0.11446071999999999,
+            "max_ms": 0.11817496,
+            "samples": 15
+          },
+          "disk_first_ms": 25.476773,
+          "disk_warm": {
+            "median_ms": 25.406934999999997,
+            "p99_ms": 25.888483,
+            "min_ms": 25.103397,
+            "max_ms": 25.888483,
+            "samples": 15
+          },
+          "roundtrip_ok": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "size": "large",
+      "scenes": 1000,
+      "formats": [
+        {
+          "format": "json",
+          "items": 1000,
+          "bytes": 54082611,
+          "zstd_bytes": 8845945,
+          "write": {
+            "median_ms": 130.709412,
+            "p99_ms": 131.23946899999999,
+            "min_ms": 125.605515,
+            "max_ms": 131.23946899999999,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.130709412,
+            "p99_ms": 0.131239469,
+            "min_ms": 0.125605515,
+            "max_ms": 0.131239469,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 189.57645100000002,
+            "p99_ms": 191.417802,
+            "min_ms": 188.54063,
+            "max_ms": 191.417802,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.189576451,
+            "p99_ms": 0.191417802,
+            "min_ms": 0.18854063,
+            "max_ms": 0.191417802,
+            "samples": 15
+          },
+          "disk_first_ms": null,
+          "disk_warm": null,
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "ron",
+          "items": 1000,
+          "bytes": 53305329,
+          "zstd_bytes": 8703520,
+          "write": {
+            "median_ms": 687.6065970000001,
+            "p99_ms": 690.88262,
+            "min_ms": 685.5431990000001,
+            "max_ms": 690.88262,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.687606597,
+            "p99_ms": 0.69088262,
+            "min_ms": 0.685543199,
+            "max_ms": 0.69088262,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 543.850914,
+            "p99_ms": 571.220731,
+            "min_ms": 528.289019,
+            "max_ms": 571.220731,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.543850914,
+            "p99_ms": 0.571220731,
+            "min_ms": 0.528289019,
+            "max_ms": 0.571220731,
+            "samples": 15
+          },
+          "disk_first_ms": null,
+          "disk_warm": null,
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "toml",
+          "items": 1000,
+          "bytes": 44184945,
+          "zstd_bytes": 8450720,
+          "write": {
+            "median_ms": 193.539088,
+            "p99_ms": 194.265889,
+            "min_ms": 192.699299,
+            "max_ms": 194.265889,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.193539088,
+            "p99_ms": 0.194265889,
+            "min_ms": 0.192699299,
+            "max_ms": 0.194265889,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 751.578112,
+            "p99_ms": 753.850602,
+            "min_ms": 749.967312,
+            "max_ms": 753.850602,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.751578112,
+            "p99_ms": 0.753850602,
+            "min_ms": 0.749967312,
+            "max_ms": 0.753850602,
+            "samples": 15
+          },
+          "disk_first_ms": null,
+          "disk_warm": null,
+          "roundtrip_ok": true,
+          "error": null
+        },
+        {
+          "format": "postcard",
+          "items": 1000,
+          "bytes": 28791940,
+          "zstd_bytes": 7693070,
+          "write": null,
+          "write_per_item": null,
+          "read": null,
+          "read_per_item": null,
+          "disk_first_ms": null,
+          "disk_warm": null,
+          "roundtrip_ok": false,
+          "error": "okuma: Found an Option discriminant that wasn't 0 or 1"
+        },
+        {
+          "format": "msgpack",
+          "items": 1000,
+          "bytes": 34090381,
+          "zstd_bytes": 8589556,
+          "write": {
+            "median_ms": 31.330934999999997,
+            "p99_ms": 31.979853000000002,
+            "min_ms": 30.806999,
+            "max_ms": 31.979853000000002,
+            "samples": 15
+          },
+          "write_per_item": {
+            "median_ms": 0.031330935,
+            "p99_ms": 0.031979853,
+            "min_ms": 0.030806999,
+            "max_ms": 0.031979853,
+            "samples": 15
+          },
+          "read": {
+            "median_ms": 117.80302300000001,
+            "p99_ms": 119.110951,
+            "min_ms": 116.865773,
+            "max_ms": 119.110951,
+            "samples": 15
+          },
+          "read_per_item": {
+            "median_ms": 0.117803023,
+            "p99_ms": 0.119110951,
+            "min_ms": 0.116865773,
+            "max_ms": 0.119110951,
+            "samples": 15
+          },
+          "disk_first_ms": null,
+          "disk_warm": null,
+          "roundtrip_ok": true,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "save": {
+    "variables": 10000,
+    "trail": 5000,
+    "history": 5000,
+    "formats": [
+      {
+        "format": "json",
+        "items": 1,
+        "bytes": 1615885,
+        "zstd_bytes": 393317,
+        "write": {
+          "median_ms": 3.3562819999999998,
+          "p99_ms": 3.386177,
+          "min_ms": 3.3447,
+          "max_ms": 3.386177,
+          "samples": 15
+        },
+        "write_per_item": {
+          "median_ms": 3.3562819999999998,
+          "p99_ms": 3.386177,
+          "min_ms": 3.3447,
+          "max_ms": 3.386177,
+          "samples": 15
+        },
+        "read": {
+          "median_ms": 8.34195,
+          "p99_ms": 8.380581,
+          "min_ms": 8.267392000000001,
+          "max_ms": 8.380581,
+          "samples": 15
+        },
+        "read_per_item": {
+          "median_ms": 8.34195,
+          "p99_ms": 8.380581,
+          "min_ms": 8.267392000000001,
+          "max_ms": 8.380581,
+          "samples": 15
+        },
+        "disk_first_ms": 8.489873,
+        "disk_warm": {
+          "median_ms": 8.484262,
+          "p99_ms": 8.611357,
+          "min_ms": 8.431905,
+          "max_ms": 8.611357,
+          "samples": 15
+        },
+        "roundtrip_ok": true,
+        "error": null
+      },
+      {
+        "format": "ron",
+        "items": 1,
+        "bytes": 1439994,
+        "zstd_bytes": 382285,
+        "write": {
+          "median_ms": 21.733716,
+          "p99_ms": 21.908168,
+          "min_ms": 21.532474,
+          "max_ms": 21.908168,
+          "samples": 15
+        },
+        "write_per_item": {
+          "median_ms": 21.733716,
+          "p99_ms": 21.908168,
+          "min_ms": 21.532474,
+          "max_ms": 21.908168,
+          "samples": 15
+        },
+        "read": {
+          "median_ms": 18.869453,
+          "p99_ms": 19.087094,
+          "min_ms": 18.623619,
+          "max_ms": 19.087094,
+          "samples": 15
+        },
+        "read_per_item": {
+          "median_ms": 18.869453,
+          "p99_ms": 19.087094,
+          "min_ms": 18.623619,
+          "max_ms": 19.087094,
+          "samples": 15
+        },
+        "disk_first_ms": 18.920828,
+        "disk_warm": {
+          "median_ms": 18.86307,
+          "p99_ms": 19.083868,
+          "min_ms": 18.773916,
+          "max_ms": 19.083868,
+          "samples": 15
+        },
+        "roundtrip_ok": true,
+        "error": null
+      },
+      {
+        "format": "toml",
+        "items": 1,
+        "bytes": 1429430,
+        "zstd_bytes": 381292,
+        "write": {
+          "median_ms": 5.982187,
+          "p99_ms": 6.102849,
+          "min_ms": 5.9428149999999995,
+          "max_ms": 6.102849,
+          "samples": 15
+        },
+        "write_per_item": {
+          "median_ms": 5.982187,
+          "p99_ms": 6.102849,
+          "min_ms": 5.9428149999999995,
+          "max_ms": 6.102849,
+          "samples": 15
+        },
+        "read": {
+          "median_ms": 40.384969,
+          "p99_ms": 41.612163,
+          "min_ms": 39.970774,
+          "max_ms": 41.612163,
+          "samples": 15
+        },
+        "read_per_item": {
+          "median_ms": 40.384969,
+          "p99_ms": 41.612163,
+          "min_ms": 39.970774,
+          "max_ms": 41.612163,
+          "samples": 15
+        },
+        "disk_first_ms": 40.690101,
+        "disk_warm": {
+          "median_ms": 40.568921,
+          "p99_ms": 42.58511,
+          "min_ms": 40.008396000000005,
+          "max_ms": 42.58511,
+          "samples": 15
+        },
+        "roundtrip_ok": true,
+        "error": null
+      },
+      {
+        "format": "postcard",
+        "items": 1,
+        "bytes": 1008641,
+        "zstd_bytes": 362539,
+        "write": null,
+        "write_per_item": null,
+        "read": null,
+        "read_per_item": null,
+        "disk_first_ms": null,
+        "disk_warm": null,
+        "roundtrip_ok": false,
+        "error": "okuma: Found an Option discriminant that wasn't 0 or 1"
+      },
+      {
+        "format": "msgpack",
+        "items": 1,
+        "bytes": 1155842,
+        "zstd_bytes": 384666,
+        "write": {
+          "median_ms": 1.5012999999999999,
+          "p99_ms": 1.5308940000000002,
+          "min_ms": 1.461246,
+          "max_ms": 1.5308940000000002,
+          "samples": 15
+        },
+        "write_per_item": {
+          "median_ms": 1.5012999999999999,
+          "p99_ms": 1.5308940000000002,
+          "min_ms": 1.461246,
+          "max_ms": 1.5308940000000002,
+          "samples": 15
+        },
+        "read": {
+          "median_ms": 6.532142,
+          "p99_ms": 6.585821,
+          "min_ms": 6.485315,
+          "max_ms": 6.585821,
+          "samples": 15
+        },
+        "read_per_item": {
+          "median_ms": 6.532142,
+          "p99_ms": 6.585821,
+          "min_ms": 6.485315,
+          "max_ms": 6.585821,
+          "samples": 15
+        },
+        "disk_first_ms": 6.678743,
+        "disk_warm": {
+          "median_ms": 6.645500999999999,
+          "p99_ms": 7.043464999999999,
+          "min_ms": 6.600368,
+          "max_ms": 7.043464999999999,
+          "samples": 15
+        },
+        "roundtrip_ok": true,
+        "error": null
+      }
+    ]
+  },
+  "git_diff": [
+    {
+      "format": "json",
+      "one_line_changed": 2,
+      "add_option_changed": 11,
+      "add_field_changed": 3,
+      "error": null
+    },
+    {
+      "format": "ron",
+      "one_line_changed": 2,
+      "add_option_changed": 11,
+      "add_field_changed": 1,
+      "error": null
+    },
+    {
+      "format": "toml",
+      "one_line_changed": 2,
+      "add_option_changed": 11,
+      "add_field_changed": 1,
+      "error": null
+    }
+  ],
+  "hand_edit": [
+    {
+      "format": "json",
+      "comment_supported": false,
+      "cases": [
+        {
+          "case": "trailing_comma",
+          "parsed_ok": false,
+          "error_has_line_col": true,
+          "error": "trailing comma at line 789 column 2"
+        },
+        {
+          "case": "comment",
+          "parsed_ok": false,
+          "error_has_line_col": true,
+          "error": "expected value at line 1 column 1"
+        },
+        {
+          "case": "bad_quote",
+          "parsed_ok": false,
+          "error_has_line_col": true,
+          "error": "key must be a string at line 2 column 3"
+        }
+      ]
+    },
+    {
+      "format": "ron",
+      "comment_supported": true,
+      "cases": [
+        {
+          "case": "trailing_comma",
+          "parsed_ok": true,
+          "error_has_line_col": false,
+          "error": null
+        },
+        {
+          "case": "comment",
+          "parsed_ok": true,
+          "error_has_line_col": false,
+          "error": null
+        },
+        {
+          "case": "bad_quote",
+          "parsed_ok": false,
+          "error_has_line_col": true,
+          "error": "2:12: Expected string"
+        }
+      ]
+    },
+    {
+      "format": "toml",
+      "comment_supported": true,
+      "cases": [
+        {
+          "case": "trailing_comma",
+          "parsed_ok": false,
+          "error_has_line_col": true,
+          "error": "TOML parse error at line 766, column 1\n    |\n766 | ,\n    | ^\ninvalid key-value pair, expected key\n"
+        },
+        {
+          "case": "comment",
+          "parsed_ok": true,
+          "error_has_line_col": false,
+          "error": null
+        },
+        {
+          "case": "bad_quote",
+          "parsed_ok": false,
+          "error_has_line_col": true,
+          "error": "TOML parse error at line 1, column 10\n  |\n1 | format = rowl.scene/1\"\n  |          ^\nmissing opening quote, expected `\"`\n"
+        }
+      ]
+    }
+  ]
+}

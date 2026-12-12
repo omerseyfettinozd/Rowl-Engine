@@ -1,0 +1,39 @@
+{
+  "adapter_backend": "gl",
+  "adapter_device_type": "integrated_gpu",
+  "adapter_driver": "",
+  "adapter_driver_info": "OpenGL ES 3.2 V@0676.76.3 (GIT@853b1fd7f5, If60f19d074, 1773387124) (Date:03/13/26)",
+  "adapter_name": "Adreno (TM) 720",
+  "auto_fell_back_to_gl": false,
+  "autoplay_aborted": false,
+  "autoplay_inputs": 33,
+  "autoplay_loops_completed": 3,
+  "frame_work_ms": {
+    "max_ms": 7.81,
+    "median_ms": 5.66,
+    "min_ms": 2.46,
+    "n": 23,
+    "p99_ms": 7.81
+  },
+  "frames_presented": 34,
+  "frames_presented_while_idle": 0,
+  "idle_redraw_requests_suppressed": 3,
+  "input_to_present_ms": {
+    "max_ms": 13.55,
+    "median_ms": 6.09,
+    "min_ms": 2.59,
+    "n": 22,
+    "p99_ms": 13.55
+  },
+  "keep_device": true,
+  "kind": "slice-player-autoplay",
+  "present_mode": "Fifo",
+  "requested_backend": "gl",
+  "startup_to_first_frame_ms": 296.39,
+  "surface": [
+    2736,
+    1264
+  ],
+  "vm_hwm_mb": 218.0,
+  "warmup_loops_skipped": 1
+}

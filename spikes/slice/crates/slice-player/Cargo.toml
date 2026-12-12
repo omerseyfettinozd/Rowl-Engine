@@ -1,0 +1,55 @@
+[package]
+name = "slice-player"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "slice_player"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "slice-player"
+path = "src/main.rs"
+
+[features]
+# On by default: forward to slice-core's `web-luau` so the wasm build runs
+# Luau (wasi-sdk recipe in scripts/web-build.sh). Without the feature the
+# wasm build keeps the script stub and needs no C sysroot; native and
+# Android builds are unaffected either way (the allocator/ctor hooks in
+# lib.rs are cfg'd to wasm32 + this feature).
+default = ["web-luau"]
+web-luau = ["slice-core/web-luau"]
+
+[dependencies]
+slice-frame = { path = "../slice-frame" }
+slice-core = { path = "../slice-core", default-features = false }
+slice-audio = { path = "../slice-audio" }
+# wgpu 31 (verified in ~/.cargo/registry/src/wgpu-31.0.1): explicit
+# gles+vulkan so the Android GLES fallback path is compiled in, same as
+# spikes/render-text/wgpu-app.
+wgpu = { version = "31", features = ["gles", "vulkan"] }
+winit = "0.30"
+# cosmic-text 0.19: same feature set as spikes/render-text/common.
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "1"
+serde_json = "1"
+log = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# android-activity 0.6.1 is pulled in by winit's native-activity feature;
+# the AssetManager type is consumed via winit's re-export
+# (winit::platform::android::activity::ndk::asset::AssetManager), so no
+# direct android-activity dependency is declared (avoids a glue clash).
+winit = { version = "0.30", features = ["android-native-activity"] }
+android_logger = "0.15"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31", features = ["webgl"] }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["console", "Document", "HtmlCanvasElement", "Location", "Window"] }
+js-sys = "0.3"
+web-time = "1"

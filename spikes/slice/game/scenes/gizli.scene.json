@@ -1,0 +1,59 @@
+{
+  "format": "rowl.scene/1",
+  "id": "0192a6c0-0000-7000-8000-000000000013",
+  "title": "Gizli Patika",
+  "objects": [
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000050",
+      "name": "Arka plan",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000051",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [0, 0], "size": [1920, 1080], "scale": 1, "rotation": 0, "layer": 0}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000052",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {"image": "asset:images/meadow.jpg", "fit": "cover"}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000053",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {"asset": "asset:audio/music_a.ogg", "looped": true, "volume": 0.8}
+        }
+      ]
+    },
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000054",
+      "name": "Diyalog",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000055",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [80, 860], "size": [1760, 180], "scale": 1, "rotation": 0, "layer": 2}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000056",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "speaker": "Evelyn",
+            "lines": [
+              {"content_id": "0192a6c0-0000-7000-8000-000000000069", "text": "Bu patika haritada bile yok."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000070", "text": "Sessiz ol... Çalıların ardında bir kapı var."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000071", "text": "Bir sonu görmenin ödülü buymuş demek."}
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {"next": []}
+}

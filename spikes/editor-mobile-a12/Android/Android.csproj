@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <ApplicationId>com.rowl.editormobile</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RootNamespace>EditorMobile.Android</RootNamespace>
+    <AssemblyName>EditorMobile.Android</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Shared/EditorMobile.csproj" />
+    <!-- Avalonia.Android 12.2.1 was not in the local NuGet cache (only 12.2.0 was);
+         restore downloads it. Offline builds need that package cached first. -->
+    <PackageReference Include="Avalonia.Android" Version="12.2.1" />
+  </ItemGroup>
+</Project>

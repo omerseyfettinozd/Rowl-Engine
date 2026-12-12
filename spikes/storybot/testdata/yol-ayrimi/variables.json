@@ -1,0 +1,36 @@
+{
+ "format": "rowl.variables/1",
+ "variables": [
+  {
+   "name": "gold",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "met_margot",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "name": "route",
+   "type": "string",
+   "default": ""
+  },
+  {
+   "name": "inventory",
+   "type": "list<string>",
+   "default": []
+  },
+  {
+   "name": "affinity",
+   "type": "map<string,int>",
+   "default": {}
+  },
+  {
+   "name": "ending_a_seen",
+   "type": "bool",
+   "default": false,
+   "scope": "persistent"
+  }
+ ]
+}

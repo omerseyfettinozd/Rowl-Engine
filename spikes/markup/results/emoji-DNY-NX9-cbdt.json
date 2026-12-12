@@ -1,0 +1,266 @@
+{
+  "defaults_used": false,
+  "device": "DNY-NX9",
+  "fonts": [
+    {
+      "faces": [
+        {
+          "colr": {
+            "has_v0": false,
+            "has_v1": false,
+            "present": false,
+            "version_raw": 0
+          },
+          "index": 0,
+          "lengths": {
+            "CBDT": 10636164,
+            "CBLC": 16132,
+            "COLR": null,
+            "CPAL": null,
+            "SVG": null,
+            "sbix": null
+          },
+          "num_tables": 13,
+          "offset": 0,
+          "present": {
+            "CBDT": true,
+            "CBLC": true,
+            "COLR": false,
+            "CPAL": false,
+            "EBDT": false,
+            "EBLC": false,
+            "SVG": false,
+            "sbix": false
+          },
+          "tables": {
+            "CBDT": {
+              "length": 10636164,
+              "offset": 15812
+            },
+            "CBLC": {
+              "length": 16132,
+              "offset": 10651976
+            },
+            "GSUB": {
+              "length": 53880,
+              "offset": 10668108
+            },
+            "OS/2": {
+              "length": 96,
+              "offset": 344
+            },
+            "cmap": {
+              "length": 2845,
+              "offset": 11516
+            },
+            "head": {
+              "length": 54,
+              "offset": 220
+            },
+            "hhea": {
+              "length": 36,
+              "offset": 276
+            },
+            "hmtx": {
+              "length": 11074,
+              "offset": 440
+            },
+            "maxp": {
+              "length": 32,
+              "offset": 312
+            },
+            "name": {
+              "length": 1416,
+              "offset": 14364
+            },
+            "post": {
+              "length": 32,
+              "offset": 15780
+            },
+            "vhea": {
+              "length": 36,
+              "offset": 10721988
+            },
+            "vmtx": {
+              "length": 8098,
+              "offset": 10722024
+            }
+          },
+          "tags": [
+            "CBDT",
+            "CBLC",
+            "GSUB",
+            "OS/2",
+            "cmap",
+            "head",
+            "hhea",
+            "hmtx",
+            "maxp",
+            "name",
+            "post",
+            "vhea",
+            "vmtx"
+          ]
+        }
+      ],
+      "file_bytes": 10730124,
+      "file_name": "given-font.ttf",
+      "glyphs": [
+        {
+          "alpha_pixels": 3905,
+          "cluster": "😀",
+          "codepoints": [
+            "U+1F600"
+          ],
+          "colored_pixels": 3891,
+          "colored_pixels_strict_pairwise": 3853,
+          "content": "Color",
+          "data_len": 23700,
+          "end": 4,
+          "font_family": "Noto Color Emoji",
+          "found": true,
+          "glyph_id": 883,
+          "image_height": 75,
+          "image_width": 79,
+          "opaque_pixels": 1878,
+          "placement_left": 0,
+          "placement_top": 59,
+          "source_debug": "ColorBitmap(BestFit)",
+          "start": 0
+        },
+        {
+          "alpha_pixels": 2741,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 2741,
+          "colored_pixels_strict_pairwise": 2741,
+          "content": "Color",
+          "data_len": 23700,
+          "end": 12,
+          "font_family": "Noto Color Emoji",
+          "found": true,
+          "glyph_id": 1978,
+          "image_height": 75,
+          "image_width": 79,
+          "opaque_pixels": 1229,
+          "placement_left": 0,
+          "placement_top": 59,
+          "source_debug": "ColorBitmap(BestFit)",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 4119,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 4073,
+          "colored_pixels_strict_pairwise": 4032,
+          "content": "Color",
+          "data_len": 23700,
+          "end": 20,
+          "font_family": "Noto Color Emoji",
+          "found": true,
+          "glyph_id": 1773,
+          "image_height": 75,
+          "image_width": 79,
+          "opaque_pixels": 1915,
+          "placement_left": 0,
+          "placement_top": 59,
+          "source_debug": "ColorBitmap(BestFit)",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 3455,
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 3455,
+          "colored_pixels_strict_pairwise": 3045,
+          "content": "Color",
+          "data_len": 23700,
+          "end": 26,
+          "font_family": "Noto Color Emoji",
+          "found": true,
+          "glyph_id": 168,
+          "image_height": 75,
+          "image_width": 79,
+          "opaque_pixels": 1591,
+          "placement_left": 0,
+          "placement_top": 59,
+          "source_debug": "ColorBitmap(BestFit)",
+          "start": 20
+        }
+      ],
+      "loaded_faces": 1,
+      "loaded_families": [
+        "Noto Color Emoji"
+      ],
+      "path": "/data/local/tmp/emoji/given-font.ttf",
+      "png": "/data/local/tmp/emoji/results/emoji-DNY-NX9-given-font.png",
+      "stem": "given-font",
+      "summary": {
+        "color_glyphs": 4,
+        "found": 4,
+        "glyphs": 4,
+        "notdef": 0,
+        "verdict": "COLOR_OK"
+      },
+      "swash_expectation_tr": "swash: CBDT/CBLC ya da sbix renkli bitmap var, Content::Color bekleniyor",
+      "tables": {
+        "CBDT": true,
+        "CBLC": true,
+        "COLR_present": false,
+        "COLR_v0": false,
+        "COLR_v1": false,
+        "COLR_version_raw": 0,
+        "CPAL": false,
+        "SVG": false,
+        "sbix": false
+      },
+      "timing": {
+        "layout_us": {
+          "max_us": 25.313,
+          "median_us": 20.156000000000002,
+          "min_us": 19.688,
+          "n": 100,
+          "p50_us": 20.156000000000002,
+          "p99_us": 21.25,
+          "warmup_skipped": 10
+        },
+        "raster_us": {
+          "max_us": 4081.459,
+          "median_us": 3443.386,
+          "min_us": 3415.677,
+          "n": 50,
+          "p50_us": 3443.386,
+          "p99_us": 4081.459,
+          "warmup_skipped": 3
+        },
+        "size_px": 64.0
+      }
+    }
+  ],
+  "generated_unix_s": 1797018973,
+  "platform_arch": "aarch64",
+  "platform_os": "android",
+  "probe": "emoji",
+  "size_px": 64.0,
+  "summary": {
+    "color_ok": 1,
+    "errors": 0,
+    "fonts_ok": 1,
+    "fonts_total": 1,
+    "mask_only": 0,
+    "notdef": 0
+  },
+  "swash_note_tr": "swash 0.2.10 yalniz COLRv0 katmanlarini (scale/color.rs, baslik baytlari 2/4/8) ve CBDT/CBLC ya da sbix bitmaplerini cizer; COLRv1 paint grafini okumaz. cosmic-text SwashCache sirasi: ColorOutline(0), ColorBitmap(BestFit), Outline.",
+  "text": "😀👍🏽🇹🇷❤️",
+  "version": 1
+}

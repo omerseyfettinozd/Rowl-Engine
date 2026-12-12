@@ -1,0 +1,152 @@
+{
+  "format": "rowl.scene/1",
+  "id": "0192a6c0-0000-7000-8000-000000000010",
+  "title": "Başlangıç",
+  "objects": [
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000014",
+      "name": "Arka plan",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000015",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [0, 0], "size": [1920, 1080], "scale": 1, "rotation": 0, "layer": 0}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000016",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {"image": "asset:images/meadow.jpg", "fit": "cover"}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000017",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {"asset": "asset:audio/music_a.ogg", "looped": true, "volume": 0.8}
+        }
+      ]
+    },
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000018",
+      "name": "Margot",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000019",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [330, 300], "size": [430, 780], "scale": 1, "rotation": 0, "layer": 1}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000020",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {"image": "asset:images/margot.jpg", "fit": "contain", "flip_x": false, "tint": [1.0, 1.0, 1.0, 1.0]}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000021",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {"definition": "0192a6c0-0000-7000-8000-000000000005", "expression": "neutral"}
+        }
+      ]
+    },
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000022",
+      "name": "Evelyn",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000023",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [1160, 300], "size": [430, 780], "scale": 1, "rotation": 0, "layer": 1}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000024",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {"image": "asset:images/margot.jpg", "fit": "contain", "flip_x": true, "tint": [0.82, 0.88, 1.0, 1.0]}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000025",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {"definition": "0192a6c0-0000-7000-8000-000000000006", "expression": "neutral"}
+        }
+      ]
+    },
+    {
+      "id": "0192a6c0-0000-7000-8000-000000000026",
+      "name": "Diyalog",
+      "active": true,
+      "components": [
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000027",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {"position": [80, 860], "size": [1760, 180], "scale": 1, "rotation": 0, "layer": 2}
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000028",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "speaker": "Evelyn",
+            "lines": [
+              {"content_id": "0192a6c0-0000-7000-8000-000000000057", "text": "Şafak, çayırın üstüne pembe bir ışık seriyor."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000058", "text": "Günaydın. İyi uyudun mu, yolcu?"},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000059", "text": "Sana güvenip güvenemeyeceğimi hâlâ düşünüyorum."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000060", "text": "Haklısın. Karar senin; ben acele ettirmem."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000061", "text": "Önümde üç yol var: güven, yalnızlık ve bir de... o gizli patika."},
+              {"content_id": "0192a6c0-0000-7000-8000-000000000062", "text": "Hangisini seçersen seç, sabah bizi bekliyor olacak."}
+            ]
+          }
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000029",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "0192a6c0-0000-7000-8000-000000000030",
+                "label": "guven",
+                "text": "Margot'ya güven",
+                "to": "0192a6c0-0000-7000-8000-000000000011",
+                "when": null,
+                "sfx": "asset:audio/sfx_0.ogg"
+              },
+              {
+                "id": "0192a6c0-0000-7000-8000-000000000031",
+                "label": "yalniz",
+                "text": "Kendi yoluna git",
+                "to": "0192a6c0-0000-7000-8000-000000000012",
+                "when": null,
+                "sfx": "asset:audio/sfx_0.ogg"
+              },
+              {
+                "id": "0192a6c0-0000-7000-8000-000000000032",
+                "label": "gizli",
+                "text": "Gizli patika",
+                "to": "0192a6c0-0000-7000-8000-000000000013",
+                "when": "ending_a_seen",
+                "if_false": "locked",
+                "locked_hint": "Önce bir sonu gör"
+              }
+            ]
+          }
+        },
+        {
+          "id": "0192a6c0-0000-7000-8000-000000000033",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {"file": "scripts/secim.luau", "event": "on_choice"}
+        }
+      ]
+    }
+  ],
+  "flow": {"next": []}
+}

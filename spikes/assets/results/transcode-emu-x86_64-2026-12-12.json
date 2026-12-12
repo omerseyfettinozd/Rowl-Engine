@@ -1,0 +1,159 @@
+{
+  "runs": 3,
+  "threads": 2,
+  "zstd_level": 3,
+  "rdo": true,
+  "mipmaps": false,
+  "files": [
+    {
+      "file": "background-avif.avif",
+      "width": 1920,
+      "height": 1080,
+      "avif_bytes": 38948,
+      "ktx2_bytes": 1072488,
+      "runs": 3,
+      "decode_ms_median": 159.25481299999998,
+      "encode_ms_median": 18566.283991,
+      "total_ms_median": 18725.539395,
+      "decode_ms_samples": [
+        172.817272,
+        159.25481299999998,
+        159.224897
+      ],
+      "encode_ms_samples": [
+        18724.255938,
+        18566.283991,
+        18541.337656
+      ],
+      "total_ms_samples": [
+        18897.073912,
+        18725.539395,
+        18700.563224999998
+      ],
+      "psnr_rgb_db": 45.66693646125227,
+      "psnr_a_db": null,
+      "psnr_rgba_db": 46.91632382733527,
+      "error": null
+    },
+    {
+      "file": "ui-avif.avif",
+      "width": 512,
+      "height": 256,
+      "avif_bytes": 4058,
+      "ktx2_bytes": 26423,
+      "runs": 3,
+      "decode_ms_median": 12.244708,
+      "encode_ms_median": 653.880075,
+      "total_ms_median": 666.1255550000001,
+      "decode_ms_samples": [
+        12.244708,
+        12.330309,
+        11.980103000000002
+      ],
+      "encode_ms_samples": [
+        653.880075,
+        654.263745,
+        652.268383
+      ],
+      "total_ms_samples": [
+        666.1255550000001,
+        666.594564,
+        664.249037
+      ],
+      "psnr_rgb_db": 44.352638452637684,
+      "psnr_a_db": null,
+      "psnr_rgba_db": 45.60202581872068,
+      "error": null
+    },
+    {
+      "file": "character1-avif.avif",
+      "width": 1024,
+      "height": 2048,
+      "avif_bytes": 108186,
+      "ktx2_bytes": 1391232,
+      "runs": 3,
+      "decode_ms_median": 201.911915,
+      "encode_ms_median": 19830.492542,
+      "total_ms_median": 20033.440609,
+      "decode_ms_samples": [
+        201.911915,
+        202.947476,
+        199.992265
+      ],
+      "encode_ms_samples": [
+        19462.243385,
+        19830.492542,
+        20003.42492
+      ],
+      "total_ms_samples": [
+        19664.155911,
+        20033.440609,
+        20203.417836
+      ],
+      "psnr_rgb_db": 41.74167480521005,
+      "psnr_a_db": 57.4412839126108,
+      "psnr_rgba_db": 42.95226848783413,
+      "error": null
+    },
+    {
+      "file": "character2-avif.avif",
+      "width": 1024,
+      "height": 2048,
+      "avif_bytes": 108102,
+      "ktx2_bytes": 1390827,
+      "runs": 3,
+      "decode_ms_median": 202.490529,
+      "encode_ms_median": 20071.010222999997,
+      "total_ms_median": 20273.501453,
+      "decode_ms_samples": [
+        200.67215,
+        202.490529,
+        203.224907
+      ],
+      "encode_ms_samples": [
+        19156.221654,
+        20071.010222999997,
+        20129.131931
+      ],
+      "total_ms_samples": [
+        19356.894495,
+        20273.501453,
+        20332.357387999997
+      ],
+      "psnr_rgb_db": 41.75515612902793,
+      "psnr_a_db": 57.4412839126108,
+      "psnr_rgba_db": 42.96562974034345,
+      "error": null
+    },
+    {
+      "file": "character3-avif.avif",
+      "width": 1024,
+      "height": 2048,
+      "avif_bytes": 69436,
+      "ktx2_bytes": 1200423,
+      "runs": 3,
+      "decode_ms_median": 189.274269,
+      "encode_ms_median": 18445.459616,
+      "total_ms_median": 18634.734515,
+      "decode_ms_samples": [
+        187.275692,
+        190.07162399999999,
+        189.274269
+      ],
+      "encode_ms_samples": [
+        18563.181514,
+        18407.177516,
+        18445.459616
+      ],
+      "total_ms_samples": [
+        18750.457827,
+        18597.249762,
+        18634.734515
+      ],
+      "psnr_rgb_db": 43.493199937583704,
+      "psnr_a_db": 57.4412839126108,
+      "psnr_rgba_db": 44.6846504911651,
+      "error": null
+    }
+  ]
+}

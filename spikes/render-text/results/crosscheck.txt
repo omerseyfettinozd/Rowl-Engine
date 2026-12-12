@@ -1,0 +1,8 @@
+x86_64-pc-windows-gnu wgpu-app: OK
+x86_64-pc-windows-gnu sdl-app: OK
+aarch64-apple-darwin wgpu-app: OK
+aarch64-apple-darwin sdl-app: OK
+aarch64-apple-ios wgpu-app: OK
+aarch64-apple-ios sdl-app: OK
+wasm32-unknown-unknown wgpu-app: OK
+wasm32-unknown-unknown sdl-app: error[E0432]: unresolved import `libc::c_char` error[E0432]: unresolved imports `libc::c_char`, `libc::c_int` 

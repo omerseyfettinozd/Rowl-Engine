@@ -1,0 +1,48 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 127160 Realtime: 127160
+
+** MEMINFO in pid 5449 [com.rowl.sliceplayer] **
+                   Pss  Private  Private  SwapPss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------
+  Native Heap    21431    21320        0        0    47616    41167     6448
+  Dalvik Heap     1223      728        0        0     2605     1069     1536
+ Dalvik Other      165      152        0        0                           
+        Stack       52       52        0        0                           
+       Ashmem       36        0        0        0                           
+    Other dev       40        0       40        0                           
+     .so mmap    12836      684    10608        0                           
+    .apk mmap      482        0        0        0                           
+    .dex mmap     1218        0      120        0                           
+    .oat mmap       63        0        0        0                           
+    .art mmap     6409     5988        0        0                           
+   Other mmap       22        4        0        0                           
+      Unknown      679      636        0        0                           
+        TOTAL    44656    29564    10768        0    50221    42236     7984
+ 
+ App Summary
+                       Pss(KB)
+                        ------
+           Java Heap:     6716
+         Native Heap:    21320
+                Code:    11412
+               Stack:       52
+            Graphics:        0
+       Private Other:      832
+              System:     4324
+ 
+               TOTAL:    44656       TOTAL SWAP PSS:        0
+ 
+ Objects
+               Views:        5         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:        2        AssetManagers:        0
+       Local Binders:        7        Proxy Binders:       27
+       Parcel memory:        4         Parcel count:       19
+    Death Recipients:        0      OpenSSL Sockets:        0
+            WebViews:        0
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 

@@ -1,0 +1,13 @@
+frame 3 t=2.5 snapshot_ms=2.93 repeat_diff_bytes=0
+frame 4 t=7 snapshot_ms=3.18 repeat_diff_bytes=0
+GOLDEN_RECORD {"adapter":"backend=Vulkan name=Adreno (TM) 720 driver=Qualcomm Technologies Inc. Adreno Vulkan Driver","w":1280,"h":720,"repeat_diff_bytes":0}
+frame 3 t=2.5 snapshot_ms=3.00 repeat_diff_bytes=0
+frame 4 t=7 snapshot_ms=3.25 repeat_diff_bytes=0
+GOLDEN_RECORD {"adapter":"backend=Gl name=Adreno (TM) 720 driver=","w":1280,"h":720,"repeat_diff_bytes":0}
+A: backend=Vulkan name=Adreno (TM) 720 driver=Qualcomm Technologies Inc. Adreno Vulkan Driver
+B: backend=Gl name=Adreno (TM) 720 driver=
+GOLDEN_DIFF {"frame":0,"t":0,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":53.93}
+GOLDEN_DIFF {"frame":1,"t":0.25,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":53.94}
+GOLDEN_DIFF {"frame":2,"t":1,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":53.93}
+GOLDEN_DIFF {"frame":3,"t":2.5,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":53.93}
+GOLDEN_DIFF {"frame":4,"t":7,"identical":false,"max":2,"px_over2_pct":0.0000,"px_over8_pct":0.0000,"psnr_db":53.93}

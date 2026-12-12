@@ -1,0 +1,1201 @@
+{
+  "defaults_used": true,
+  "device": "DNY-NX9",
+  "fonts": [
+    {
+      "faces": [
+        {
+          "colr": {
+            "has_v0": false,
+            "has_v1": false,
+            "present": false,
+            "version_raw": 0
+          },
+          "index": 0,
+          "lengths": {
+            "CBDT": null,
+            "CBLC": null,
+            "COLR": null,
+            "CPAL": null,
+            "SVG": null,
+            "sbix": null
+          },
+          "num_tables": 11,
+          "offset": 0,
+          "present": {
+            "CBDT": false,
+            "CBLC": false,
+            "COLR": false,
+            "CPAL": false,
+            "EBDT": false,
+            "EBLC": false,
+            "SVG": false,
+            "sbix": false
+          },
+          "tables": {
+            "CFF ": {
+              "length": 6270,
+              "offset": 1436
+            },
+            "DSIG": {
+              "length": 8,
+              "offset": 7720
+            },
+            "GSUB": {
+              "length": 10,
+              "offset": 7708
+            },
+            "OS/2": {
+              "length": 96,
+              "offset": 672
+            },
+            "cmap": {
+              "length": 154,
+              "offset": 1248
+            },
+            "head": {
+              "length": 54,
+              "offset": 196
+            },
+            "hhea": {
+              "length": 36,
+              "offset": 636
+            },
+            "hmtx": {
+              "length": 384,
+              "offset": 252
+            },
+            "maxp": {
+              "length": 6,
+              "offset": 188
+            },
+            "name": {
+              "length": 477,
+              "offset": 768
+            },
+            "post": {
+              "length": 32,
+              "offset": 1404
+            }
+          },
+          "tags": [
+            "CFF ",
+            "DSIG",
+            "GSUB",
+            "OS/2",
+            "cmap",
+            "head",
+            "hhea",
+            "hmtx",
+            "maxp",
+            "name",
+            "post"
+          ]
+        }
+      ],
+      "file_bytes": 7728,
+      "file_name": "EmojiIcon.otf",
+      "glyphs": [
+        {
+          "alpha_pixels": 1180,
+          "cluster": "😀",
+          "codepoints": [
+            "U+1F600"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1430,
+          "end": 4,
+          "font_family": "Emoji icon",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 65,
+          "image_width": 22,
+          "opaque_pixels": 800,
+          "placement_left": 5,
+          "placement_top": 52,
+          "source_debug": "Outline",
+          "start": 0
+        },
+        {
+          "alpha_pixels": 1180,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1430,
+          "end": 12,
+          "font_family": "Emoji icon",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 65,
+          "image_width": 22,
+          "opaque_pixels": 800,
+          "placement_left": 5,
+          "placement_top": 52,
+          "source_debug": "Outline",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 1180,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1430,
+          "end": 12,
+          "font_family": "Emoji icon",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 65,
+          "image_width": 22,
+          "opaque_pixels": 800,
+          "placement_left": 5,
+          "placement_top": 52,
+          "source_debug": "Outline",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 1180,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1430,
+          "end": 20,
+          "font_family": "Emoji icon",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 65,
+          "image_width": 22,
+          "opaque_pixels": 800,
+          "placement_left": 5,
+          "placement_top": 52,
+          "source_debug": "Outline",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 1180,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1430,
+          "end": 20,
+          "font_family": "Emoji icon",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 65,
+          "image_width": 22,
+          "opaque_pixels": 800,
+          "placement_left": 5,
+          "placement_top": 52,
+          "source_debug": "Outline",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 1180,
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1430,
+          "end": 26,
+          "font_family": "Emoji icon",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 65,
+          "image_width": 22,
+          "opaque_pixels": 800,
+          "placement_left": 5,
+          "placement_top": 52,
+          "source_debug": "Outline",
+          "start": 20
+        },
+        {
+          "alpha_pixels": 0,
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 0,
+          "end": 26,
+          "font_family": "Emoji icon",
+          "found": true,
+          "glyph_id": 1,
+          "image_height": 0,
+          "image_width": 0,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "Outline",
+          "start": 20
+        }
+      ],
+      "loaded_faces": 1,
+      "loaded_families": [
+        "Emoji icon"
+      ],
+      "path": "/system/fonts/EmojiIcon.otf",
+      "png": "/data/local/tmp/emoji/results/emoji-DNY-NX9-EmojiIcon.png",
+      "stem": "EmojiIcon",
+      "summary": {
+        "color_glyphs": 0,
+        "found": 1,
+        "glyphs": 7,
+        "notdef": 6,
+        "verdict": "MASK_ONLY"
+      },
+      "swash_expectation_tr": "swash: renkli kaynak yok, yalniz Mask/Outline bekleniyor",
+      "tables": {
+        "CBDT": false,
+        "CBLC": false,
+        "COLR_present": false,
+        "COLR_v0": false,
+        "COLR_v1": false,
+        "COLR_version_raw": 0,
+        "CPAL": false,
+        "SVG": false,
+        "sbix": false
+      },
+      "timing": {
+        "layout_us": {
+          "max_us": 340.469,
+          "median_us": 76.82300000000001,
+          "min_us": 75.57300000000001,
+          "n": 100,
+          "p50_us": 76.82300000000001,
+          "p99_us": 228.698,
+          "warmup_skipped": 10
+        },
+        "raster_us": {
+          "max_us": 126.146,
+          "median_us": 67.239,
+          "min_us": 66.823,
+          "n": 50,
+          "p50_us": 67.239,
+          "p99_us": 126.146,
+          "warmup_skipped": 3
+        },
+        "size_px": 64.0
+      }
+    },
+    {
+      "faces": [
+        {
+          "colr": {
+            "has_v0": false,
+            "has_v1": false,
+            "present": false,
+            "version_raw": 0
+          },
+          "index": 0,
+          "lengths": {
+            "CBDT": null,
+            "CBLC": null,
+            "COLR": null,
+            "CPAL": null,
+            "SVG": null,
+            "sbix": null
+          },
+          "num_tables": 15,
+          "offset": 0,
+          "present": {
+            "CBDT": false,
+            "CBLC": false,
+            "COLR": false,
+            "CPAL": false,
+            "EBDT": false,
+            "EBLC": false,
+            "SVG": false,
+            "sbix": false
+          },
+          "tables": {
+            "FFTM": {
+              "length": 28,
+              "offset": 262120
+            },
+            "GDEF": {
+              "length": 398,
+              "offset": 262148
+            },
+            "GPOS": {
+              "length": 97632,
+              "offset": 262548
+            },
+            "GSUB": {
+              "length": 13924,
+              "offset": 360180
+            },
+            "OS/2": {
+              "length": 96,
+              "offset": 376
+            },
+            "cmap": {
+              "length": 2314,
+              "offset": 13908
+            },
+            "gasp": {
+              "length": 8,
+              "offset": 262112
+            },
+            "glyf": {
+              "length": 194972,
+              "offset": 29664
+            },
+            "head": {
+              "length": 54,
+              "offset": 252
+            },
+            "hhea": {
+              "length": 36,
+              "offset": 308
+            },
+            "hmtx": {
+              "length": 13434,
+              "offset": 472
+            },
+            "loca": {
+              "length": 13440,
+              "offset": 16224
+            },
+            "maxp": {
+              "length": 32,
+              "offset": 344
+            },
+            "name": {
+              "length": 1170,
+              "offset": 224636
+            },
+            "post": {
+              "length": 36304,
+              "offset": 225808
+            }
+          },
+          "tags": [
+            "FFTM",
+            "GDEF",
+            "GPOS",
+            "GSUB",
+            "OS/2",
+            "cmap",
+            "gasp",
+            "glyf",
+            "head",
+            "hhea",
+            "hmtx",
+            "loca",
+            "maxp",
+            "name",
+            "post"
+          ]
+        }
+      ],
+      "file_bytes": 374104,
+      "file_name": "HnEmoji.ttf",
+      "glyphs": [
+        {
+          "alpha_pixels": 559,
+          "cluster": "😀",
+          "codepoints": [
+            "U+1F600"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1058,
+          "end": 4,
+          "font_family": "Roboto",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 46,
+          "image_width": 23,
+          "opaque_pixels": 135,
+          "placement_left": 3,
+          "placement_top": 46,
+          "source_debug": "Outline",
+          "start": 0
+        },
+        {
+          "alpha_pixels": 589,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1058,
+          "end": 12,
+          "font_family": "Roboto",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 46,
+          "image_width": 23,
+          "opaque_pixels": 175,
+          "placement_left": 3,
+          "placement_top": 46,
+          "source_debug": "Outline",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 556,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1058,
+          "end": 12,
+          "font_family": "Roboto",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 46,
+          "image_width": 23,
+          "opaque_pixels": 136,
+          "placement_left": 3,
+          "placement_top": 46,
+          "source_debug": "Outline",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 590,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1058,
+          "end": 20,
+          "font_family": "Roboto",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 46,
+          "image_width": 23,
+          "opaque_pixels": 174,
+          "placement_left": 3,
+          "placement_top": 46,
+          "source_debug": "Outline",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 589,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1058,
+          "end": 20,
+          "font_family": "Roboto",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 46,
+          "image_width": 23,
+          "opaque_pixels": 175,
+          "placement_left": 3,
+          "placement_top": 46,
+          "source_debug": "Outline",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 559,
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1058,
+          "end": 26,
+          "font_family": "Roboto",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 46,
+          "image_width": 23,
+          "opaque_pixels": 135,
+          "placement_left": 3,
+          "placement_top": 46,
+          "source_debug": "Outline",
+          "start": 20
+        },
+        {
+          "alpha_pixels": 0,
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 0,
+          "end": 26,
+          "font_family": "Roboto",
+          "found": true,
+          "glyph_id": 5,
+          "image_height": 0,
+          "image_width": 1,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "Outline",
+          "start": 20
+        }
+      ],
+      "loaded_faces": 1,
+      "loaded_families": [
+        "Roboto"
+      ],
+      "path": "/system/fonts/HnEmoji.ttf",
+      "png": "/data/local/tmp/emoji/results/emoji-DNY-NX9-HnEmoji.png",
+      "stem": "HnEmoji",
+      "summary": {
+        "color_glyphs": 0,
+        "found": 1,
+        "glyphs": 7,
+        "notdef": 6,
+        "verdict": "MASK_ONLY"
+      },
+      "swash_expectation_tr": "swash: renkli kaynak yok, yalniz Mask/Outline bekleniyor",
+      "tables": {
+        "CBDT": false,
+        "CBLC": false,
+        "COLR_present": false,
+        "COLR_v0": false,
+        "COLR_v1": false,
+        "COLR_version_raw": 0,
+        "CPAL": false,
+        "SVG": false,
+        "sbix": false
+      },
+      "timing": {
+        "layout_us": {
+          "max_us": 404.11400000000003,
+          "median_us": 18.386,
+          "min_us": 17.657,
+          "n": 100,
+          "p50_us": 18.386,
+          "p99_us": 23.646,
+          "warmup_skipped": 10
+        },
+        "raster_us": {
+          "max_us": 121.458,
+          "median_us": 70.72999999999999,
+          "min_us": 70.05199999999999,
+          "n": 50,
+          "p50_us": 70.72999999999999,
+          "p99_us": 121.458,
+          "warmup_skipped": 3
+        },
+        "size_px": 64.0
+      }
+    },
+    {
+      "faces": [
+        {
+          "colr": {
+            "base_glyph_paint_offset": 34,
+            "base_glyph_records_offset": 0,
+            "clip_list_offset": 810754,
+            "has_v0": false,
+            "has_v1": true,
+            "layer_paint_offset": 43291,
+            "layer_records_offset": 0,
+            "num_base_glyph_records": 0,
+            "num_layers": 0,
+            "present": true,
+            "table_length": 827450,
+            "table_offset": 1895708,
+            "version_raw": 1
+          },
+          "index": 0,
+          "lengths": {
+            "CBDT": null,
+            "CBLC": null,
+            "COLR": 827450,
+            "CPAL": 18434,
+            "SVG": null,
+            "sbix": null
+          },
+          "num_tables": 15,
+          "offset": 0,
+          "present": {
+            "CBDT": false,
+            "CBLC": false,
+            "COLR": true,
+            "CPAL": true,
+            "EBDT": false,
+            "EBLC": false,
+            "SVG": false,
+            "sbix": false
+          },
+          "tables": {
+            "COLR": {
+              "length": 827450,
+              "offset": 1895708
+            },
+            "CPAL": {
+              "length": 18434,
+              "offset": 2723160
+            },
+            "GSUB": {
+              "length": 26492,
+              "offset": 2741596
+            },
+            "OS/2": {
+              "length": 96,
+              "offset": 376
+            },
+            "cmap": {
+              "length": 5601,
+              "offset": 90292
+            },
+            "glyf": {
+              "length": 1708481,
+              "offset": 185772
+            },
+            "head": {
+              "length": 54,
+              "offset": 252
+            },
+            "hhea": {
+              "length": 36,
+              "offset": 308
+            },
+            "hmtx": {
+              "length": 89820,
+              "offset": 472
+            },
+            "loca": {
+              "length": 89876,
+              "offset": 95896
+            },
+            "maxp": {
+              "length": 32,
+              "offset": 344
+            },
+            "name": {
+              "length": 1418,
+              "offset": 1894256
+            },
+            "post": {
+              "length": 32,
+              "offset": 1895676
+            },
+            "vhea": {
+              "length": 36,
+              "offset": 2768088
+            },
+            "vmtx": {
+              "length": 44938,
+              "offset": 2768124
+            }
+          },
+          "tags": [
+            "COLR",
+            "CPAL",
+            "GSUB",
+            "OS/2",
+            "cmap",
+            "glyf",
+            "head",
+            "hhea",
+            "hmtx",
+            "loca",
+            "maxp",
+            "name",
+            "post",
+            "vhea",
+            "vmtx"
+          ]
+        }
+      ],
+      "file_bytes": 2813064,
+      "file_name": "NotoColorEmoji.ttf",
+      "glyphs": [
+        {
+          "alpha_pixels": 0,
+          "cluster": "😀",
+          "codepoints": [
+            "U+1F600"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 0,
+          "end": 4,
+          "font_family": "Noto Color Emoji",
+          "found": true,
+          "glyph_id": 1754,
+          "image_height": 0,
+          "image_width": 0,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "Outline",
+          "start": 0
+        },
+        {
+          "alpha_pixels": 0,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 0,
+          "end": 12,
+          "font_family": "Noto Color Emoji",
+          "found": true,
+          "glyph_id": 571,
+          "image_height": 0,
+          "image_width": 1,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "Outline",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 760,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 2052,
+          "end": 20,
+          "font_family": "Noto Color Emoji",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 76,
+          "image_width": 27,
+          "opaque_pixels": 380,
+          "placement_left": 3,
+          "placement_top": 60,
+          "source_debug": "Outline",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 752,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 1976,
+          "end": 20,
+          "font_family": "Noto Color Emoji",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 76,
+          "image_width": 26,
+          "opaque_pixels": 376,
+          "placement_left": 3,
+          "placement_top": 60,
+          "source_debug": "Outline",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 0,
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "Mask",
+          "data_len": 0,
+          "end": 26,
+          "font_family": "Noto Color Emoji",
+          "found": true,
+          "glyph_id": 3547,
+          "image_height": 0,
+          "image_width": 1,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "Outline",
+          "start": 20
+        }
+      ],
+      "loaded_faces": 1,
+      "loaded_families": [
+        "Noto Color Emoji"
+      ],
+      "path": "/system/fonts/NotoColorEmoji.ttf",
+      "png": "/data/local/tmp/emoji/results/emoji-DNY-NX9-NotoColorEmoji.png",
+      "stem": "NotoColorEmoji",
+      "summary": {
+        "color_glyphs": 0,
+        "found": 3,
+        "glyphs": 5,
+        "notdef": 2,
+        "verdict": "MASK_ONLY"
+      },
+      "swash_expectation_tr": "swash: COLRv1 tablosu var ama swash COLRv1 paint grafini cizemez (yalniz v0 kayitlarini okur); renkli bitmap yoksa Outline yoluna duser",
+      "tables": {
+        "CBDT": false,
+        "CBLC": false,
+        "COLR_present": true,
+        "COLR_v0": false,
+        "COLR_v1": true,
+        "COLR_version_raw": 1,
+        "CPAL": true,
+        "SVG": false,
+        "sbix": false
+      },
+      "timing": {
+        "layout_us": {
+          "max_us": 71.406,
+          "median_us": 23.333,
+          "min_us": 22.761000000000003,
+          "n": 100,
+          "p50_us": 23.333,
+          "p99_us": 26.146,
+          "warmup_skipped": 10
+        },
+        "raster_us": {
+          "max_us": 22.552,
+          "median_us": 21.928,
+          "min_us": 21.667,
+          "n": 50,
+          "p50_us": 21.928,
+          "p99_us": 22.552,
+          "warmup_skipped": 3
+        },
+        "size_px": 64.0
+      }
+    },
+    {
+      "faces": [
+        {
+          "colr": {
+            "has_v0": false,
+            "has_v1": false,
+            "present": false,
+            "version_raw": 0
+          },
+          "index": 0,
+          "lengths": {
+            "CBDT": 907729,
+            "CBLC": 1208,
+            "COLR": null,
+            "CPAL": null,
+            "SVG": null,
+            "sbix": null
+          },
+          "num_tables": 13,
+          "offset": 0,
+          "present": {
+            "CBDT": true,
+            "CBLC": true,
+            "COLR": false,
+            "CPAL": false,
+            "EBDT": false,
+            "EBLC": false,
+            "SVG": false,
+            "sbix": false
+          },
+          "tables": {
+            "CBDT": {
+              "length": 907729,
+              "offset": 1588
+            },
+            "CBLC": {
+              "length": 1208,
+              "offset": 909320
+            },
+            "GSUB": {
+              "length": 2438,
+              "offset": 910528
+            },
+            "OS/2": {
+              "length": 96,
+              "offset": 344
+            },
+            "cmap": {
+              "length": 160,
+              "offset": 1000
+            },
+            "head": {
+              "length": 54,
+              "offset": 220
+            },
+            "hhea": {
+              "length": 36,
+              "offset": 276
+            },
+            "hmtx": {
+              "length": 560,
+              "offset": 440
+            },
+            "maxp": {
+              "length": 32,
+              "offset": 312
+            },
+            "name": {
+              "length": 396,
+              "offset": 1160
+            },
+            "post": {
+              "length": 32,
+              "offset": 1556
+            },
+            "vhea": {
+              "length": 36,
+              "offset": 912968
+            },
+            "vmtx": {
+              "length": 560,
+              "offset": 913004
+            }
+          },
+          "tags": [
+            "CBDT",
+            "CBLC",
+            "GSUB",
+            "OS/2",
+            "cmap",
+            "head",
+            "hhea",
+            "hmtx",
+            "maxp",
+            "name",
+            "post",
+            "vhea",
+            "vmtx"
+          ]
+        }
+      ],
+      "file_bytes": 913564,
+      "file_name": "NotoColorEmojiFlags.ttf",
+      "glyphs": [
+        {
+          "alpha_pixels": 0,
+          "cluster": "😀",
+          "codepoints": [
+            "U+1F600"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "None",
+          "data_len": 0,
+          "end": 4,
+          "font_family": "Noto Color Emoji Flags",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 0,
+          "image_width": 0,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "None",
+          "start": 0
+        },
+        {
+          "alpha_pixels": 0,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "None",
+          "data_len": 0,
+          "end": 12,
+          "font_family": "Noto Color Emoji Flags",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 0,
+          "image_width": 0,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "None",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 0,
+          "cluster": "👍🏽",
+          "codepoints": [
+            "U+1F44D",
+            "U+1F3FD"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "None",
+          "data_len": 0,
+          "end": 12,
+          "font_family": "Noto Color Emoji Flags",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 0,
+          "image_width": 0,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "None",
+          "start": 4
+        },
+        {
+          "alpha_pixels": 4121,
+          "cluster": "🇹🇷",
+          "codepoints": [
+            "U+1F1F9",
+            "U+1F1F7"
+          ],
+          "colored_pixels": 4074,
+          "colored_pixels_strict_pairwise": 4024,
+          "content": "Color",
+          "data_len": 23700,
+          "end": 20,
+          "font_family": "Noto Color Emoji Flags",
+          "found": true,
+          "glyph_id": 253,
+          "image_height": 75,
+          "image_width": 79,
+          "opaque_pixels": 1914,
+          "placement_left": 0,
+          "placement_top": 59,
+          "source_debug": "ColorBitmap(BestFit)",
+          "start": 12
+        },
+        {
+          "alpha_pixels": 0,
+          "cluster": "❤️",
+          "codepoints": [
+            "U+2764",
+            "U+FE0F"
+          ],
+          "colored_pixels": 0,
+          "colored_pixels_strict_pairwise": 0,
+          "content": "None",
+          "data_len": 0,
+          "end": 26,
+          "font_family": "Noto Color Emoji Flags",
+          "found": false,
+          "glyph_id": 0,
+          "image_height": 0,
+          "image_width": 0,
+          "opaque_pixels": 0,
+          "placement_left": 0,
+          "placement_top": 0,
+          "source_debug": "None",
+          "start": 20
+        }
+      ],
+      "loaded_faces": 1,
+      "loaded_families": [
+        "Noto Color Emoji Flags"
+      ],
+      "path": "/system/fonts/NotoColorEmojiFlags.ttf",
+      "png": "/data/local/tmp/emoji/results/emoji-DNY-NX9-NotoColorEmojiFlags.png",
+      "stem": "NotoColorEmojiFlags",
+      "summary": {
+        "color_glyphs": 1,
+        "found": 1,
+        "glyphs": 5,
+        "notdef": 4,
+        "verdict": "COLOR_OK"
+      },
+      "swash_expectation_tr": "swash: CBDT/CBLC ya da sbix renkli bitmap var, Content::Color bekleniyor",
+      "tables": {
+        "CBDT": true,
+        "CBLC": true,
+        "COLR_present": false,
+        "COLR_v0": false,
+        "COLR_v1": false,
+        "COLR_version_raw": 0,
+        "CPAL": false,
+        "SVG": false,
+        "sbix": false
+      },
+      "timing": {
+        "layout_us": {
+          "max_us": 207.604,
+          "median_us": 18.907,
+          "min_us": 18.334,
+          "n": 100,
+          "p50_us": 18.907,
+          "p99_us": 28.229,
+          "warmup_skipped": 10
+        },
+        "raster_us": {
+          "max_us": 920.156,
+          "median_us": 869.323,
+          "min_us": 866.875,
+          "n": 50,
+          "p50_us": 869.323,
+          "p99_us": 920.156,
+          "warmup_skipped": 3
+        },
+        "size_px": 64.0
+      }
+    }
+  ],
+  "generated_unix_s": 1797018979,
+  "platform_arch": "aarch64",
+  "platform_os": "android",
+  "probe": "emoji",
+  "size_px": 64.0,
+  "summary": {
+    "color_ok": 1,
+    "errors": 0,
+    "fonts_ok": 4,
+    "fonts_total": 4,
+    "mask_only": 3,
+    "notdef": 0
+  },
+  "swash_note_tr": "swash 0.2.10 yalniz COLRv0 katmanlarini (scale/color.rs, baslik baytlari 2/4/8) ve CBDT/CBLC ya da sbix bitmaplerini cizer; COLRv1 paint grafini okumaz. cosmic-text SwashCache sirasi: ColorOutline(0), ColorBitmap(BestFit), Outline.",
+  "text": "😀👍🏽🇹🇷❤️",
+  "version": 1
+}

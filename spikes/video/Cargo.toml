@@ -1,0 +1,59 @@
+[package]
+name = "video-bench"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "video-bench"
+path = "src/main.rs"
+
+# Same src/main.rs, second binary name. Cargo features are package-wide, so
+# this target is only built when rav1d-git is selected (see the compile_error
+# guards in src/main.rs).
+[[bin]]
+name = "video-bench-rav1d-asm"
+path = "src/main.rs"
+required-features = ["rav1d-git"]
+
+[features]
+default = ["rav1d-decoder"]
+rav1d-decoder = ["dep:rav1d"]
+# Git rav1d (same v1.1.0 API) with aarch64 asm enabled. Mutually exclusive
+# with rav1d-decoder: build with --no-default-features --features rav1d-git.
+# src/main.rs rejects builds that enable both features and rejects
+# non-aarch64 targets, so the two rav1d sources never link into one binary.
+rav1d-git = ["dep:rav1d-asm"]
+# System libdav1d via the dav1d crate (PC only; needs pkg-config + libdav1d).
+# rav1d and system dav1d both export dav1d_* symbols, so they are built as
+# two separate binaries (see scripts/pc.sh) instead of one combined binary.
+c-dav1d = ["dep:dav1d"]
+
+[dependencies]
+libc = "0.2"
+blake3 = "1.8"
+serde_json = "1"
+# x86 asm needs nasm (not installed): portable Rust path on PC; system dav1d covers the C baseline there.
+rav1d = { version = "1.1", optional = true, default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+dav1d = { version = "0.12.1", optional = true }
+
+[target.'cfg(target_arch = "aarch64")'.dependencies]
+# crates.io fallback (portable Rust) when rav1d-decoder is selected.
+rav1d = { version = "1.1", optional = true, default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+# Git source at tag v1.1.0 (commit 782dab2135ea64a057c097088a13eb8ed3cc3320):
+# the crates.io package excludes *.h, so src/arm/asm-offsets.h needed by the
+# aarch64 .S files is missing there; the git tree contains it. Renamed to
+# rav1d-asm so it never sits next to the crates.io rav1d under the same
+# extern crate name. Runtime CPU dispatch in rav1d (src/cpu.rs) guards the
+# dotprod/i8mm/sve2 asm entry points, so enabling all of them is safe.
+rav1d-asm = { package = "rav1d", git = "https://github.com/memorysafety/rav1d", rev = "782dab2135ea64a057c097088a13eb8ed3cc3320", optional = true, default-features = false, features = ["bitdepth_8", "bitdepth_16", "asm", "asm_arm64_dotprod", "asm_arm64_i8mm", "asm_arm64_sve2"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk = { version = "0.9", features = ["media", "api-level-28"] }
+ndk-sys = { version = "0.6", features = ["media"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

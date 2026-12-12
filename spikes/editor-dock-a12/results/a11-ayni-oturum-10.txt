@@ -1,0 +1,353 @@
+[açılış] Main→Opened 2574 ms | Main→ilk kare 2595 ms | süreç→ilk kare 2630 ms | açılışta düzen yükleme 47,4 ms
+
+## Otomatik ölçüm (--bench)
+- Açılış: Main→Opened 2574 ms, Main→ilk kare 2595 ms, süreç başı→ilk kare 2630 ms
+- Boşta kareler: 119 kare | min 16,1 ms | p50 17,2 ms | p95 17,3 ms | p99 17,6 ms | en kötü 17,7 ms | >16.7 ms: 101 | >25 ms: 0
+- Sekme taşıma işi (tümü): medyan 23,26 ms | p95 95,15 ms | p99 110,60 ms | min 19,19 ms | en kötü 110,98 ms (n=120)
+- Sekme taşıma ayrıntısı: Move medyan 17,20 ms | p95 75,38 ms | p99 84,02 ms | min 15,23 ms | en kötü 85,26 ms (n=120) | Measure medyan 0,00 ms | p95 0,02 ms | p99 0,02 ms | min 0,00 ms | en kötü 0,02 ms (n=120) | Arrange medyan 0,00 ms | p95 0,01 ms | p99 0,01 ms | min 0,00 ms | en kötü 0,02 ms (n=120)
+- Görünüm kurma süresi (faz içinde): Move medyan 0,00 ms | p95 0,00 ms | p99 0,00 ms | min 0,00 ms | en kötü 0,00 ms (n=120) | Measure medyan 0,00 ms | p95 0,00 ms | p99 0,00 ms | min 0,00 ms | en kötü 0,00 ms (n=120) | Arrange medyan 0,00 ms | p95 0,00 ms | p99 0,00 ms | min 0,00 ms | en kötü 0,00 ms (n=120)
+- Sekme taşıma sırasında yeniden oluşturulan görünümler: yok
+- Sekme taşıma kareleri: 259 kare | min 0,0 ms | p50 0,0 ms | p95 128,7 ms | p99 144,4 ms | en kötü 160,7 ms | >16.7 ms: 129 | >25 ms: 129
+- Bölme çizgisi işi (yerleşim): medyan 2,36 ms | p95 2,81 ms | p99 6,56 ms | min 0,06 ms | en kötü 10,30 ms (n=240)
+- Bölme çizgisi kareleri: 719 kare | min 0,0 ms | p50 0,0 ms | p95 16,6 ms | p99 16,7 ms | en kötü 18,3 ms | >16.7 ms: 16 | >25 ms: 0
+- Yüzen pencere açma (Float + yerleşim): medyan 19,26 ms | p95 148,63 ms | p99 148,63 ms | min 17,83 ms | en kötü 148,63 ms (n=5)
+- Düzen kaydet: medyan 0,30 ms | p95 0,78 ms | p99 0,97 ms | min 0,26 ms | en kötü 0,97 ms (n=30) | dosya 1025 bayt
+- Düzen yükle ayrıntısı: toplam medyan 117,71 ms | p95 138,78 ms | p99 145,28 ms | min 75,00 ms | en kötü 145,28 ms (n=30) | dosya medyan 0,15 ms | p95 0,30 ms | p99 0,46 ms | min 0,14 ms | en kötü 0,46 ms (n=30) | model medyan 0,05 ms | p95 0,06 ms | p99 0,11 ms | min 0,03 ms | en kötü 0,11 ms (n=30) | eski pencereler medyan 16,99 ms | p95 18,78 ms | p99 19,42 ms | min 2,30 ms | en kötü 19,42 ms (n=30) | InitLayout medyan 0,06 ms | p95 0,07 ms | p99 0,08 ms | min 0,05 ms | en kötü 0,08 ms (n=30) | Layout ata medyan 7,23 ms | p95 43,76 ms | p99 49,47 ms | min 6,21 ms | en kötü 49,47 ms (n=30) | yüzen pencereler medyan 11,08 ms | p95 58,26 ms | p99 62,58 ms | min 9,60 ms | en kötü 62,58 ms (n=30) | Reconcile medyan 0,04 ms | p95 0,05 ms | p99 0,06 ms | min 0,03 ms | en kötü 0,06 ms (n=30) | Measure medyan 0,00 ms | p95 0,01 ms | p99 0,01 ms | min 0,00 ms | en kötü 0,01 ms (n=30) | Arrange medyan 0,00 ms | p95 0,00 ms | p99 0,00 ms | min 0,00 ms | en kötü 0,00 ms (n=30)
+- Düzen yüklemede görünüm kurma süresi: uygulama medyan 0,00 ms | p95 0,00 ms | p99 0,00 ms | min 0,00 ms | en kötü 0,00 ms (n=30) | yerleşim geçişi medyan 0,61 ms | p95 0,72 ms | p99 0,85 ms | min 0,50 ms | en kötü 0,85 ms (n=30)
+- Düzen yükleme sırasında yeniden oluşturulan görünümler: graph=30, hierarchy=30, inspector=30
+- Uzlaştırma (ölçülen 30 yük toplamı): 30 çağrı, 120 araç tarandı, 0 kaldırıldı, 0 panel eklendi
+- Görünüm önbelleği: kapalı | taşıma sırasında isabet 0 | kaçırma 0 | geri dönüş 0 | saklanan 0
+- Kaydet→yükle sonrası tüm paneller yerinde: evet (panel 4/4, Günlük yüzen pencerede: True)
+```json
+{
+  "bench": "editor-dock",
+  "viewCache": false,
+  "fresh": true,
+  "openedMs": 2573.9124,
+  "firstFrameMs": 2595.002,
+  "sinceProcessMs": 2629.9948,
+  "idleFrames": {
+    "frames": 119,
+    "min": 16.1326,
+    "median": 17.2288,
+    "p95": 17.3205,
+    "p99": 17.615,
+    "max": 17.6537,
+    "over16": 101,
+    "over25": 0
+  },
+  "move": {
+    "total": {
+      "count": 120,
+      "min": 19.1896,
+      "median": 23.2576,
+      "p95": 95.1461,
+      "p99": 110.5959,
+      "mean": 32.19786666666667,
+      "max": 110.979
+    },
+    "moveOnly": {
+      "count": 120,
+      "min": 15.229,
+      "median": 17.2049,
+      "p95": 75.3777,
+      "p99": 84.0231,
+      "mean": 23.213071666666664,
+      "max": 85.2597
+    },
+    "measure": {
+      "count": 120,
+      "min": 0.0039,
+      "median": 0.0046,
+      "p95": 0.0154,
+      "p99": 0.0175,
+      "mean": 0.006707499999999995,
+      "max": 0.0176
+    },
+    "arrange": {
+      "count": 120,
+      "min": 0.0023,
+      "median": 0.0028,
+      "p95": 0.0102,
+      "p99": 0.0135,
+      "mean": 0.005458333333333334,
+      "max": 0.0222
+    },
+    "viewBuildDuringMove": {
+      "count": 120,
+      "min": 0,
+      "median": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "max": 0
+    },
+    "viewBuildDuringMeasure": {
+      "count": 120,
+      "min": 0,
+      "median": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "max": 0
+    },
+    "viewBuildDuringArrange": {
+      "count": 120,
+      "min": 0,
+      "median": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "max": 0
+    },
+    "constructions": {},
+    "cacheHits": 0,
+    "cacheMisses": 0,
+    "cacheFallbacks": 0,
+    "warmupDiscarded": 10,
+    "frames": {
+      "frames": 259,
+      "min": 0,
+      "median": 0,
+      "p95": 128.7213,
+      "p99": 144.389,
+      "max": 160.6806,
+      "over16": 129,
+      "over25": 129
+    }
+  },
+  "split": {
+    "layout": {
+      "count": 240,
+      "min": 0.063,
+      "median": 2.3573,
+      "p95": 2.8107,
+      "p99": 6.5556,
+      "mean": 2.399104583333333,
+      "max": 10.297
+    },
+    "frames": {
+      "frames": 719,
+      "min": 0,
+      "median": 0,
+      "p95": 16.6246,
+      "p99": 16.7303,
+      "max": 18.2882,
+      "over16": 16,
+      "over25": 0
+    }
+  },
+  "floatOpen": {
+    "count": 5,
+    "min": 17.8306,
+    "median": 19.2576,
+    "p95": 148.625,
+    "p99": 148.625,
+    "mean": 44.78708,
+    "max": 148.625
+  },
+  "layoutLoad": {
+    "total": {
+      "count": 30,
+      "min": 74.9991,
+      "median": 117.7126,
+      "p95": 138.7801,
+      "p99": 145.2846,
+      "mean": 108.60374333333334,
+      "max": 145.2846
+    },
+    "fileLoad": {
+      "count": 30,
+      "min": 0.1403,
+      "median": 0.1489,
+      "p95": 0.3041,
+      "p99": 0.4634,
+      "mean": 0.1699933333333333,
+      "max": 0.4634
+    },
+    "restoreModel": {
+      "count": 30,
+      "min": 0.0323,
+      "median": 0.0454,
+      "p95": 0.0596,
+      "p99": 0.1066,
+      "mean": 0.04780333333333334,
+      "max": 0.1066
+    },
+    "closeOldWindows": {
+      "count": 30,
+      "min": 2.2999,
+      "median": 16.985,
+      "p95": 18.7764,
+      "p99": 19.4188,
+      "mean": 16.191319999999997,
+      "max": 19.4188
+    },
+    "initLayout": {
+      "count": 30,
+      "min": 0.0532,
+      "median": 0.0605,
+      "p95": 0.0744,
+      "p99": 0.0806,
+      "mean": 0.061803333333333335,
+      "max": 0.0806
+    },
+    "assignLayout": {
+      "count": 30,
+      "min": 6.2083,
+      "median": 7.2325,
+      "p95": 43.7574,
+      "p99": 49.4699,
+      "mean": 9.876560000000003,
+      "max": 49.4699
+    },
+    "restoreWindows": {
+      "count": 30,
+      "min": 9.5989,
+      "median": 11.0816,
+      "p95": 58.2609,
+      "p99": 62.5839,
+      "mean": 14.528210000000001,
+      "max": 62.5839
+    },
+    "reconcileStep": {
+      "count": 30,
+      "min": 0.0333,
+      "median": 0.039,
+      "p95": 0.053,
+      "p99": 0.0599,
+      "mean": 0.04059999999999999,
+      "max": 0.0599
+    },
+    "measure": {
+      "count": 30,
+      "min": 0.0037,
+      "median": 0.0039,
+      "p95": 0.0053,
+      "p99": 0.0063,
+      "mean": 0.004206666666666668,
+      "max": 0.0063
+    },
+    "arrange": {
+      "count": 30,
+      "min": 0.0016,
+      "median": 0.0019,
+      "p95": 0.0025,
+      "p99": 0.0025,
+      "mean": 0.002013333333333333,
+      "max": 0.0025
+    },
+    "viewBuildDuringApply": {
+      "count": 30,
+      "min": 0,
+      "median": 0,
+      "p95": 0,
+      "p99": 0,
+      "mean": 0,
+      "max": 0
+    },
+    "viewBuildDuringLayoutPass": {
+      "count": 30,
+      "min": 0.5012000000000008,
+      "median": 0.6096000000000004,
+      "p95": 0.7203999999999997,
+      "p99": 0.8498999999999999,
+      "mean": 0.6083299999999999,
+      "max": 0.8498999999999999
+    },
+    "constructions": {
+      "hierarchy": 30,
+      "graph": 30,
+      "inspector": 30
+    },
+    "reconcile": {
+      "calls": 30,
+      "toolsScanned": 120,
+      "toolsRemoved": 0,
+      "panelsAdded": 0
+    },
+    "save": {
+      "count": 30,
+      "min": 0.2572,
+      "median": 0.2992,
+      "p95": 0.778,
+      "p99": 0.9741,
+      "mean": 0.3560166666666667,
+      "max": 0.9741
+    },
+    "bytes": 1025,
+    "warmupDiscarded": 3
+  },
+  "viewCacheStats": {
+    "enabled": false,
+    "hits": 0,
+    "misses": 0,
+    "fallbacks": 0,
+    "cachedViews": 0
+  },
+  "roundTripOk": true,
+  "panelCount": 4,
+  "panelsExpected": 4,
+  "logFloating": true,
+  "layoutFile": {
+    "Version": 1,
+    "Main": {
+      "Kind": "split",
+      "Id": "main",
+      "Proportion": "NaN",
+      "Orientation": "Horizontal",
+      "Children": [
+        {
+          "Kind": "tools",
+          "Id": "slot-left",
+          "Proportion": 0.2,
+          "Panels": [
+            "hierarchy"
+          ],
+          "Active": "hierarchy",
+          "Alignment": "Left"
+        },
+        {
+          "Kind": "tools",
+          "Id": "slot-center",
+          "Proportion": 0.58,
+          "Panels": [
+            "graph"
+          ],
+          "Active": "graph",
+          "Alignment": "Top"
+        },
+        {
+          "Kind": "tools",
+          "Id": "slot-right",
+          "Proportion": 0.22,
+          "Panels": [
+            "inspector"
+          ],
+          "Active": "inspector",
+          "Alignment": "Right"
+        }
+      ]
+    },
+    "Windows": [
+      {
+        "X": 2,
+        "Y": 44,
+        "Width": 921,
+        "Height": 207,
+        "Panels": [
+          "log"
+        ],
+        "Active": "log"
+      }
+    ],
+    "Pinned": {
+      "Left": [],
+      "Right": [],
+      "Top": [],
+      "Bottom": []
+    }
+  },
+  "layoutFileError": null
+}
+```
