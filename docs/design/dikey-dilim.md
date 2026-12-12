@@ -63,8 +63,8 @@ spikes/slice/
 |---|---|---|
 | M1 çekirdek + bot | Geçti | `slice-bot`: 3 son, 15/15 satır, her satırda kaydet/yükle, hikâye-değişti kuralları; PC + Honor PASS (`results/d1-bot-*.json`) |
 | M2 oyuncu + ses | Geçti (gerçek pencere denemesi bekliyor) | Honor Vulkan: ilk kare 266 ms, girdi→ekran p99 14 ms, kare işi p99 6,3 ms, durağan ekranda 0 kare, VmHWM 218 MB; Honor GL: ilk kare 296 ms, p99 13,6 ms; 3× arka plan/dönüş temiz |
-| M3 editör | Öz-test geçti | `slice-ffi` C ABI + Avalonia: satır metni değiştir → dosya atomik yazılır → önizleme 15 ms'de güncel (`scripts/editor-run.sh`) |
-| M4 kabul | PC ölçümü geçti; Chaple'ın elle denemesi bekliyor | Gerçek Hyprland (NVIDIA RTX 5070): ilk kare 400 ms (bütçe 1,0 sn), VmHWM 186 MB, durağan 0 kare. Elle deneme ve kulak testi Chaple'da |
+| M3 editör | Geçti (Chaple elle denedi) | `slice-ffi` C ABI + Avalonia: satır metni değiştir → dosya atomik yazılır → önizleme 15 ms'de güncel (`scripts/editor-run.sh`) |
+| M4 kabul | Geçti: Chaple oyunu, kulak testini ve editörü gerçek pencerede denedi (2026-12-12) | Gerçek Hyprland (NVIDIA RTX 5070): ilk kare 400 ms (bütçe 1,0 sn), VmHWM 186 MB, durağan 0 kare. Elle deneme ve kulak testi Chaple'da |
 
 Testler: slice-core 9 (d1) + 7 (d5) + 1, slice-audio 1, slice-ffi 2 — hepsi geçiyor.
 
@@ -77,3 +77,4 @@ Bulgular / Faz 1'e taşınacaklar:
 - Kontrol turu (D5): döngüsel Luau tablosu çökmesi, zaman aşımında yazılan değişkenlerin kalması, biten müziğin underrun sayması, telemetri rotasyonu, kayıt kenar durumları düzeltildi. Belirsiz kalanlar (spike kapsamı): bölüm başı geri dönüşü, `migrations/save`, `rollback`, `audio.position`, `state` yazımı, çok parmak dokunma.
 - İşçi denetimi: Muse Ember dört kez istenmeden kod bozdu (dörtgen köşesi, rapor anahtarı, tarih fonksiyonu, 221 satır silme) ve bir renk değiştirdi; hepsi satır satır fark denetiminde yakalandı.
 - **Ses gecikmesi (Chaple'ın kulak testi, 2026-12-12):** tıklamadan "dıt"a ~290 ms. `SLICE_AUDIO_TRACE=1` ile ölçüldü: basma→apply 0 ms, apply→mikser 1–9 ms, çıkış gecikmesi 279–295 ms. Neden: varsayılan çıkış Bluetooth kulaklık (A2DP, AAC kodek); bu yolun doğal gecikmesi 200–300 ms. Motor payı ≤10 ms + PipeWire döngüsü 10,7 ms. Sabit 256 kare tampon ve cpal'in yerel PipeWire host'u (denendi, geri alındı: 279 ms, ayrıca libpipewire bağımlılığı) değiştirmedi. Ayrıca fare tıklaması bırakmada tetikleniyordu (80–150 ms); basmaya alındı. Dizüstü hoparlöründe (Chaple, 2026-12-12): basma→apply 6,5 ms, apply→mikser 4,6 ms, çıkış 15,9 ms, **toplam 27 ms** (bütçe 30 ms) — geçti. Faz 1: oyuncu tercihlerinde "ses gecikmesi" bilgisi/uyarısı düşünülebilir.
+- **Editör yazımı biçimi bozuyor (Chaple'ın denemesi, 2026-12-12):** 4 satır metin değişikliği dosyada 244 satırlık fark üretti: anahtarlar alfabetik sıralanıyor, tek satırlık nesneler açılıyor. İçerik doğru, oyun doğru yükledi. Faz 1: editör alan sırasını ve biçimi korumalı (git farkı yalnız değişen alanı göstermeli).
