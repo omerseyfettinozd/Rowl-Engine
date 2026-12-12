@@ -195,6 +195,8 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
 ```json
 {
   "format": "rowl.save/1",
+  "save_id": "0193b1d0-…",
+  "device_id": "7c1e…",
   "game_id": "3f9c2e8a-…",
   "game_version": "1.2.0",
   "saved_at": "2026-11-29T18:04:11Z",
@@ -209,6 +211,8 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
   "rollback": [ { "…sınırlı fark kaydı…": "" } ]
 }
 ```
+
+**`save_id` ve `device_id` (K58, 2026-12-12):** Kaydın kendi UUID v7 kimliği ve kaydı yazan cihazın rastgele kimliği (donanım bilgisi değil). Yuva numarası cihazlar arasında çakıştığı için ileride bulut eşitleme kaydı bu kimlikle tanır. Bugün yalnız yazılır, kullanılmaz. Eşitleme durumu kayıt dosyasına değil yerel `.rowl/sync/` klasörüne yazılır (`cevrimici-temel.md`).
 
 **Kayda girmeyenler:**
 - Ses seviyeleri ve diğer oyuncu tercihleri: `player-profile.json` içinde zaten var.

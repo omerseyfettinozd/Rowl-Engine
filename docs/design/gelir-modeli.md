@@ -1,6 +1,6 @@
 # Gelir modeli: ödeme, üyelik ve komisyon (K21 ayrıntısı)
 
-- **Durum:** Araştırma + öneri (2026-12-12). Karar değil; ilkeler Chaple'ın 2026-12-09 kararıdır (`faz0-yol-haritasi.md` §12).
+- **Durum:** Araştırma + öneri (2026-12-12). **Chaple (2026-12-12): Premium ilk çıkışta değil, çıkıştan sonra; şimdi yalnız temel (K58).** Karar değil; ilkeler Chaple'ın 2026-12-09 kararıdır (`faz0-yol-haritasi.md` §12).
 - **Bağlı:** K21 iş modeli, K38 platform hizmetleri, K48 mağaza, K49 sunucu, K53 reklam, K58 çevrim içi mimari (önerildi).
 - **Uyarı:** Komisyon, fiyat ve vergi oranları sık değişir. Kaynakların çoğu ikincil; her rakam karar öncesi resmî sayfadan ve mali müşavirle doğrulanır. Doğrulanmamışlar "doğrulanacak" diye işaretli.
 
@@ -119,12 +119,14 @@ Okul/kurum lisansı, öncelikli destek, özel geliştirme, konsol aktarımı (G1
 ## 7. Ne zaman yapılır
 | Faz | Para tarafında iş |
 |---|---|
-| **0 (şimdi)** | Bu belge + K58 çevrim içi mimari: hesap/yetki kancaları, "ödeme motorda yok" kuralı, gizli anahtar gömme yasağı |
+| **0 (şimdi)** | Bu belge + K58 temel kancalar (`cevrimici-temel.md`) |
 | **1** | Dosya biçimleri hesaba ve eşitlemeye hazır (sahip alanı, cihaz kimliği, değişiklik zamanı) |
 | **3** | Editörde tek "yetki servisi" (yerelde her şey açık), "destek ol" ekranı |
-| **4** | Steam Destekçi Paketi, mobil uygulama içi destek, şirket + aracı satıcı hesabı |
-| **Yayın** | İlk Premium hizmeti (öneri: bulut proje + web yayını; en az sunucu) + iOS derleme kredisi |
-| **Yayın sonrası** | Ortak çalışma, analitik paneli, reklam yönetimi, varlık mağazası (kitle birikince), ekip kademesi |
+| **4** | Yalnız boş kancaların yerinde olduğunun kontrolü; para işi yok |
+| **İlk çıkış** | **Çevrim içi ve ücretli hiçbir şey yok** (Chaple, 2026-12-12) |
+| **Çıkıştan sonra (1. adım)** | Steam Destekçi Paketi, mobil destek, şirket + aracı satıcı hesabı |
+| **Çıkıştan sonra (2. adım)** | İlk Premium hizmeti (öneri: bulut proje + web yayını) + iOS derleme kredisi |
+| **Daha sonra** | Ortak çalışma, analitik paneli, reklam yönetimi, varlık mağazası (kitle birikince), ekip kademesi |
 
 ## 8. Kaçınılacaklar (dersler)
 - Sonradan kural değiştirmek, yükleme başına ücret (Unity 2023).
