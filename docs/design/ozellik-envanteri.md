@@ -70,7 +70,7 @@ Okuma kılavuzu:
 | OY-33 Yazı ölçeği | 1.0 / 1.25 / 1.5 | `engine/src/c_api_accessibility.cpp`; `docs/ACCESSIBILITY_AND_FONT_VALIDATION_CONTRACT.md` | tam | K17 | 2 |
 | OY-34 Yüksek karşıtlık | Harf çevresine koyu hale | aynı | tam | K17 | 2 |
 | OY-35 Azaltılmış hareket | Kamera sarsıntısını ve ekran flaşını kapatır | `engine/src/render/camera2d.cpp`; `c_api_render.cpp` | tam | K17 | 2 |
-| OY-36 Ekran okuyucu / altyazı konumu / ışığa duyarlılık sertifikası | Kapsam dışı ilan edilmiş (ama yerelleştirme kataloğunda `alt_text` alanı var, okuyucu yok) | `docs/ACCESSIBILITY_AND_FONT_VALIDATION_CONTRACT.md` §5 | yalnız belgede | K17 | 6 |
+| OY-36 Ekran okuyucu / altyazı konumu / ışığa duyarlılık sertifikası | Kapsam dışı ilan edilmiş (ama yerelleştirme kataloğunda `alt_text` alanı var, okuyucu yok) | `docs/ACCESSIBILITY_AND_FONT_VALIDATION_CONTRACT.md` §5 | yalnız belgede | K17 | 6 (Chaple, 2026-12-12: kapsam dışı değil, Faz 6'da yapılır) |
 | OY-37 Klavye + fare girdisi | Boşluk/Enter/tık ilerler; Esc/P duraklat; yön tuşları menü; Backspace/Z geri | `engine/src/render/window_input.cpp:32-78` | tam | K17 | 2 |
 | OY-38 Dokunma girdisi | Dokun = ilerle, kaydırma = ileri/geri; Android'de bir gerçek cihazda denendi (2026-10-23) | `engine/src/platform/mobile_input.cpp:14`; `window_input.cpp:178-212`; `docs/PLATFORM_SUPPORT.md` | kısmi | K17 | 4 |
 | OY-39 Oyun kumandası | `PlayerInputMapper`'da konumsal tuş tablosu (Güney=ilerle vb.) var; ne native ne editör görünümü bağlıyor, SDL gamepad kodu yok | `editor/Services/PlayerInputMapper.cs`; `grep gamepad engine/` boş | yalnız belgede | K17 | 4 |
@@ -173,7 +173,7 @@ Okuma kılavuzu:
 | ED-07 Denetçi (inspector) | Şemadan üretilen alanlar (metin, aralık, aç/kapa, seçim, renk, varlık, bölüm); anında satır içi doğrulama rozeti; bölüm/grup atama | `Services/Inspector/*`; `Controls/RangedNumberControl.cs`, `ColorPickerControl.cs`, `AssetPickerControl.cs`, `FieldValidationBadge.cs`; `docs/ADVANCED_INSPECTOR_AND_VALIDATION_CONTRACT.md` | tam | K9/K10 | 3 |
 | ED-08 Bileşen düzenleme | Ekle (menü), kaldır, yukarı/aşağı taşı; boyut/konum sıfırlama, ekrana sığdır, ortala, alta hizala, kare/standart diyalog kutusu, döndürmeyi sıfırla | `MainWindowViewModel.cs` (`AddComponentByType`, `MoveComponentUp`…, `FitBackgroundToScreen` …) | tam | K9/K10 | 3 |
 | ED-09 Varlık tarayıcı + içe aktarma | Klasör taraması, ızgara/liste, sürükle-bırak, içe aktarma kartı, çakışma çözümü, dönüştürücüyü otomatik çağırma | `Views/Panels/ProjectAssetsView.axaml.cs`; `ViewModels/AssetBrowserViewModel.cs`, `AssetImportViewModel.cs`; `Services/EditorAssetImportService.cs` | tam | K9/K10 + K14 | 3 |
-| ED-10 Varlık Mağazası | Panel iskeleti var, içeriği "yakında" yer tutucu | `Views/Panels/AssetStoreView.axaml:18` (`Store.ComingSoon`) | yalnız belgede | K33+K38 | 6 |
+| ED-10 Varlık Mağazası | Panel iskeleti var, içeriği "yakında" yer tutucu | `Views/Panels/AssetStoreView.axaml:18` (`Store.ComingSoon`) | yalnız belgede | K33+K38 | 6 (Chaple, 2026-12-12) |
 | ED-11 Çeviri masası | Kaynak/hedef dil, Tümü/Eksik/Değişmiş süzgeci, arama, satır düzenleme, atomik kayıt, durum çubuğu (çevrilmiş/eksik/değişmiş); `source_hash` ile bayat çeviri algısı | `Views/Localization/LocalizationDeskWindow.axaml.cs`; `Services/Localization/*`; `docs/LOCALIZATION_EDITOR_CONTRACT.md` | tam | K18 + K9/K10 | 3 |
 | ED-12 Sahte yerel ayar | `qps-ploc` ile taşma testi verisi üretir | `Services/Localization/PseudoLocaleGenerator.cs` | tam | K18 | 3 |
 | ED-13 Çeviri CSV/JSON alışverişi | RFC 4180 CSV (`content_id,speaker,source_text,translated_text,alt_text`) içe/dışa | `Services/Localization/TranslationExchangeService.cs` | tam | K18 | 3 |
@@ -223,7 +223,7 @@ Okuma kılavuzu:
 | PL-08 Kullanıcı veri dizini | Linux `XDG_DATA_HOME`, Windows `LocalAppData`, macOS `Application Support`; oyun başına `games/<id>/{saves,profile}` | `engine/src/platform/user_data_directories.cpp:31-99`; `engine/src/state/game_data_layout.cpp:92-99,228-231` | tam | K38 + K1 | 1 |
 | PL-09 Çok çalışma örneği | Aynı süreçte birden çok motor tutamacı; SDL video/ses kira yönetimi; pencere olayları kimliğe göre | `engine/src/platform/sdl_subsystem_lease.cpp`; `sdl_event_dispatcher.cpp`; `docs/PLATFORM_SUPPORT.md` "Multi-runtime" | tam | K24 + K38 | 2 |
 | PL-10 Çizim yedek kuralı | SDL/CPU yazı çizimi temel; GPU-MSDF yalnız Linux, isteğe bağlı | `docs/PLATFORM_SUPPORT.md` "Renderer rule"; `CMakeLists.txt` | tam | K4 | 4 |
-| PL-11 Düşük cihaz bütçesi | Kare/bellek/başlangıç ölçütü hedefleri belgelenmiş; ölçüm betikleri var; ölçülmüş eşik ve düşük cihaz kapısı yok | `docs/PLATFORM_SUPPORT.md` "Low-end performance rule"; `tools/run_native_benchmarks.sh` | kısmi | K37 + K38 | 6 |
+| PL-11 Düşük cihaz bütçesi | Kare/bellek/başlangıç ölçütü hedefleri belgelenmiş; ölçüm betikleri var; ölçülmüş eşik ve düşük cihaz kapısı yok | `docs/PLATFORM_SUPPORT.md` "Low-end performance rule"; `tools/run_native_benchmarks.sh` | kısmi | K37 + K38 | 2 (Chaple, 2026-12-12) |
 | PL-12 Ekran en-boy koruması | 1920×1080 sanal tuval, pencere büyüklüğüne harf-kutusu/oran eşlemesi, fiziksel→sanal dokunma eşlemesi | `engine/src/render/aspect_guardian.cpp`; `window.cpp` (`ComposedFrame`) | tam | K4 + K17 | 2 |
 
 ## 6. Geliştirici araçları
@@ -274,7 +274,7 @@ K eşlemesinde açıkça sahibi olmayan veya birden çok K'ye yayılan satırlar
 - **Varlık Mağazası** (ED-10): K33 (mod) ile ilişkilendirdim ama mağaza/dağıtım modeli ayrı bir karar. → çözüldü 2026-12-12 (envanter-denetimi)
 - **Editör mobilde** (ED-41): K12 var ama eski "tasarlandı" iddiası kodsuz. → çözüldü 2026-12-12 (envanter-denetimi)
 - **CI ve betik araçları** (GT-12, GT-09 bir kısmı): ürün özelliği değil, altyapı; K37 altına yazdım. → çözüldü 2026-12-12 (envanter-denetimi)
-- **Düşük cihaz bütçesi ölçütü** (PL-11): K37/K38 arası.
+- **Düşük cihaz bütçesi ölçütü** (PL-11): K37/K38 arası. → çözüldü 2026-12-12 (Chaple: K37 + K38, Faz 2)
 
 ## 9. Belge–kod çelişkileri (K22 için önemli)
 

@@ -1,6 +1,6 @@
 # ADR 0010 — İleri eklenti: WASM (K8)
 
-- **Durum:** Önerildi
+- **Durum:** Kabul (Chaple, 2026-12-12: ileri eklenti motoru wasmi; masaüstü wasmtime ileride isteğe bağlı aday)
 - **Tarih:** 2026-12-12
 - **Deneme:** `spikes/wasm/` (ham sayılar `spikes/wasm/results/`; özet `docs/design/olcumler-2026-12-11.md` §K8 WASM)
 - **İlgili:** K8, K25, K33, K34; ADR 0007 (Luau)
