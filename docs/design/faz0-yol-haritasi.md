@@ -275,7 +275,7 @@ Sıra K tablosundaki **S1 → S2 → S3** düzenine göredir. Aynı anda en çok
 | Ekranı süren GPU dışında çizim (MUX'suz dizüstü) | Pencere siyah kalır | Dilimde çözüldü (2026-12-12): Linux'ta bağlı ekranın PCI kimliğiyle adaptör seçimi; Windows/macOS için ayrı yol Faz 1 |
 | İşçi modelin istenmeden kod silmesi/bozması | Gerileme | Büyük dosyada ARA/YENİ düzenleme; şef her farkı satır satır denetler |
 | Editörün kaydederken dosya biçimini bozması | Git farkı okunmaz, ortak çalışma zorlaşır | Faz 1 editör alan sırasını ve biçimi korur; dilimde bayt aralığı değiştiren yazıcı denendi (`json_edit.rs`) |
-| Luau web'de derlenmiyor (wasm32-unknown-unknown; C++ için libc yok) | Web oyuncuda betik çalışmaz (dilimde devre dışı) | Faz 1'de karar: emscripten hedefi, wasi-sdk ile ayrı Luau modülü ya da web'de betiksiz koşul dili (K25 değerlendiricisi) |
+| Web'de Luau yeni wasm istisna biçimini (exnref) istiyor | Eski tarayıcıda web oyuncu açılmaz | Dilimde çözüldü (2026-12-12): wasi-sdk 34 ile Luau web oyuncusunda çalışıyor (Firefox 161: betik çağrıları geldi, 3 döngü; wasm 10,8 MB ham / 3,5 MB gzip). Android Chrome 133 açamadı (exnref yok); wasi-sdk'nin hazır C++ kitaplığı yalnız exnref ile geldiği için eski biçimle derleme olmadı. Faz 1: en düşük tarayıcı sürümleri ölçülür; gerekirse libc++ eski biçimle derlenir ya da Binaryen ile çevrilir |
 | macOS/iOS derlemesi Linux'tan doğrulanamıyor (Luau C++ için Apple SDK gerekir) | Apple sürümü geç kırılır | Mac ya da bulut CI ile derleme denemesi (Faz 4 öncesi) |
 | Windows mingw ikilisi `libstdc++-6.dll` istiyor | DLL'siz açılmaz | Çözüldü (2026-12-12): MSVC hedefi + statik CRT, yalnız sistem DLL'leri; Wine'da bot 12/13, oyuncu çalıştı. Gerçek Windows'ta denenecek |
 

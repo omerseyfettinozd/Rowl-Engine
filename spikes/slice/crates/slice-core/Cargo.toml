@@ -11,13 +11,20 @@ bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# Luau (mlua vendored) does not build for wasm32-unknown-unknown (the C++
-# sources need a libc sysroot); the script engine is stubbed out there
-# (see script.rs / game.rs: "script_unavailable" telemetry, choice proceeds).
+# `web-luau` (on by default): also compile mlua for wasm32-unknown-unknown.
+# That build needs the wasi-sdk C sysroot (see scripts/web-build.sh and the
+# K7 recipe in spikes/script/web); without wasi-sdk the C++ sources cannot
+# build, so a build without it can pass --no-default-features and keep the
+# script_unavailable stub on wasm (see script.rs / game.rs).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 mlua = { version = "=0.12.3", features = ["luau", "vendored"] }
 
+[features]
+default = ["web-luau"]
+web-luau = ["dep:mlua"]
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+mlua = { version = "=0.12.3", features = ["luau", "vendored"], optional = true }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["console"] }
 web-time = "1"

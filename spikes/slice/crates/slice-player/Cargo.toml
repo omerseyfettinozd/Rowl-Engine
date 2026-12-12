@@ -13,9 +13,18 @@ crate-type = ["rlib", "cdylib"]
 name = "slice-player"
 path = "src/main.rs"
 
+[features]
+# On by default: forward to slice-core's `web-luau` so the wasm build runs
+# Luau (wasi-sdk recipe in scripts/web-build.sh). Without the feature the
+# wasm build keeps the script stub and needs no C sysroot; native and
+# Android builds are unaffected either way (the allocator/ctor hooks in
+# lib.rs are cfg'd to wasm32 + this feature).
+default = ["web-luau"]
+web-luau = ["slice-core/web-luau"]
+
 [dependencies]
 slice-frame = { path = "../slice-frame" }
-slice-core = { path = "../slice-core" }
+slice-core = { path = "../slice-core", default-features = false }
 slice-audio = { path = "../slice-audio" }
 # wgpu 31 (verified in ~/.cargo/registry/src/wgpu-31.0.1): explicit
 # gles+vulkan so the Android GLES fallback path is compiled in, same as

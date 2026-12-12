@@ -11,16 +11,18 @@
 //! `local function on_choice(option_id) … end return on_choice`.
 
 use crate::expr::Value as ExprValue;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 use mlua::{Lua, LuaOptions, StdLib, Value as LuaValue};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 use std::rc::Rc;
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
+#[cfg(all(target_arch = "wasm32", feature = "web-luau"))]
+use web_time::Instant;
 
 pub const HARD_LIMIT: Duration = Duration::from_millis(5);
 pub const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
@@ -28,7 +30,7 @@ pub const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 /// error instead of unbounded recursion (a cycle would overflow the stack).
 pub const MAX_TABLE_DEPTH: usize = 64;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 pub struct ScriptEngine {
     lua: Lua,
     deadline: Rc<Cell<Option<Instant>>>,
@@ -36,16 +38,16 @@ pub struct ScriptEngine {
 }
 
 /// `send` feature is off: the interrupt runs on the calling thread.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 struct SendCell(Rc<Cell<Option<Instant>>>);
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 impl SendCell {
     fn get(&self) -> &Cell<Option<Instant>> {
         &self.0
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 impl ScriptEngine {
     pub fn new() -> Result<Self, String> {
         let libs = StdLib::MATH | StdLib::STRING | StdLib::TABLE | StdLib::COROUTINE;
@@ -147,15 +149,16 @@ impl ScriptEngine {
     }
 }
 
-/// Web stub (wasm32): mlua/Luau cannot be built for wasm32-unknown-unknown,
-/// so no script runs. `call_on_choice` always fails; `game.rs` turns that
-/// into the `script_unavailable` telemetry event and the choice proceeds.
-#[cfg(target_arch = "wasm32")]
+/// Web stub (wasm32 without `web-luau`): mlua/Luau is not built for
+/// wasm32-unknown-unknown without the wasi-sdk sysroot, so no script runs.
+/// `call_on_choice` always fails; `game.rs` turns that into the
+/// `script_unavailable` telemetry event and the choice proceeds.
+#[cfg(all(target_arch = "wasm32", not(feature = "web-luau")))]
 pub struct ScriptEngine {
     vars: std::rc::Rc<std::cell::RefCell<BTreeMap<String, ExprValue>>>,
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "web-luau")))]
 impl ScriptEngine {
     pub fn new() -> Result<Self, String> {
         Ok(Self {
@@ -181,7 +184,7 @@ impl ScriptEngine {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 fn expr_to_lua(lua: &Lua, v: &ExprValue) -> mlua::Result<LuaValue> {
     Ok(match v {
         ExprValue::Nil => LuaValue::Nil,
@@ -205,12 +208,12 @@ fn expr_to_lua(lua: &Lua, v: &ExprValue) -> mlua::Result<LuaValue> {
     })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 fn lua_to_expr(v: &LuaValue) -> Result<ExprValue, String> {
     lua_to_expr_depth(v, 0)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "web-luau"))]
 fn lua_to_expr_depth(v: &LuaValue, depth: usize) -> Result<ExprValue, String> {
     if depth >= MAX_TABLE_DEPTH {
         return Err(format!("set: tablo {MAX_TABLE_DEPTH} düzeyden daha derin olamaz"));

@@ -29,6 +29,65 @@ pub use demo::DemoGame;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+// Web Luau (feature `web-luau`, wasm32 only): the Luau C++ runtime links
+// against the wasi-sdk libc, so Rust and the C runtime must share one
+// allocator and the C++ static constructors must run exactly once
+// (mlua 0.12.3 `tests/wasm` recipe, same as spikes/script/web/src/lib.rs).
+#[cfg(all(target_arch = "wasm32", feature = "web-luau"))]
+mod wasi_allocator {
+    use std::alloc::{GlobalAlloc, Layout};
+    use std::ffi::c_void;
+
+    struct WasiAllocator;
+
+    unsafe extern "C" {
+        fn posix_memalign(ptr: *mut *mut c_void, align: usize, size: usize) -> i32;
+        fn free(ptr: *mut c_void);
+    }
+
+    unsafe impl GlobalAlloc for WasiAllocator {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let mut ptr = std::ptr::null_mut();
+            let align = layout.align().max(size_of::<usize>());
+            if unsafe { posix_memalign(&mut ptr, align, layout.size()) } != 0 {
+                return std::ptr::null_mut();
+            }
+            ptr.cast()
+        }
+
+        unsafe fn dealloc(&self, ptr: *mut u8, _: Layout) {
+            unsafe { free(ptr.cast()) };
+        }
+    }
+
+    #[global_allocator]
+    static ALLOCATOR: WasiAllocator = WasiAllocator;
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "web-luau"))]
+unsafe extern "C" {
+    fn __wasm_call_ctors();
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "web-luau"))]
+#[wasm_bindgen]
+extern "C" {
+    // Constructors query the clock; the WASI shim must know the memory first.
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __wasiSetMemory)]
+    fn set_wasi_memory(memory: JsValue);
+}
+
+/// Runs the C++ static constructors exactly once. Without this explicit
+/// reference wasm-ld wraps every export as a command and the constructors
+/// rerun on every (nested) call, looping Luau forever.
+#[cfg(all(target_arch = "wasm32", feature = "web-luau"))]
+#[wasm_bindgen(start)]
+fn start() {
+    set_wasi_memory(wasm_bindgen::memory());
+    // SAFETY: module just instantiated, before any other C++ code runs.
+    unsafe { __wasm_call_ctors() };
+}
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
