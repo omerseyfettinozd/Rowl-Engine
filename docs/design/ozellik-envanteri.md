@@ -131,7 +131,7 @@ Okuma kılavuzu:
 | HK-17 Düğüm kitaplığı | Düğüm şablonu kaydet/ekle; değişken-hedef alanları temizlenir | `editor/Services/NodeLibrary/*`; `ViewModels/NodeLibraryViewModel.cs` | tam | K36 + K9/K10 | 3 |
 | HK-18 Sahne geri yükleme yan etkisi koruması | Yükleme/geri sarmada `add`, betik, geçiş, kayıt yeniden çalışmaz | `engine.cpp:1393-1397`; `Rowl Engine Dökümantasyon Listesi/IMPLEMENTATION_STATUS.md` ("Save/load ve rewind sunumu…") | tam | K1 | 1 |
 | HK-19 Görsel betik (blok) | Scratch tarzı blokla betik | yalnız `README.md` Roadmap; kod yok | yalnız belgede | K43 + K7 | 6 |
-| HK-20 Noktala-tıkla / keşif oyunu araçları | Tıklanabilir sahne | yalnız `README.md` Roadmap | yalnız belgede | K44 (ana) + K13 | 6 |
+| HK-20 Noktala-tıkla / keşif oyunu araçları | Tıklanabilir sahne; envanter ekranı (çanta paneli, eşyayı nesneye sürükle-bırak; karar 36, 2026-12-13) | yalnız `README.md` Roadmap | yalnız belgede | K44 (ana) + K13 | 6 |
 | HK-21 Editörde yapay zekâ yardımcısı | Soru sorma/sahne kurdurma | yalnız `README.md` Roadmap (kodda yalnız RowlEye'ın ajan telemetrisi var, bkz. GT-06) | yalnız belgede | K45 + K36 | 6 |
 | HK-22 Sahne/ses/diyalog dışı kontrol akışı | Oyuncuya zamanlı seçim, mini oyun, sayaç | kod ve belge yok | yalnız belgede | K44 (ana) + K7 | 6 |
 
