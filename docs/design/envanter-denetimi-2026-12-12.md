@@ -43,6 +43,8 @@
 | GT-12 CI / dışa aktarma betikleri | Faz: §8 ürün özelliği değil altyapı diyor; K37 §10'da Faz 1, satır Faz 6 | Öneri: faz "kapsam dışı (ürün fazı yok)"; yer K37 altyapı. Gerekçe: §8 satırı ürün özelliklerinden ayırıyor; benzer GT-08 test kapıları da K37 altyapısı. |
 
 ## Chaple kararı gerekenler
+**Çözüldü (Chaple, 2026-12-12; yol haritası karar 31–32):** ED-10 Faz 6; PL-11 K37 + K38, Faz 2; OY-36 Faz 6 (kapsam dışı değil); §10: K41 → Faz 3, K42–K45 → Faz 6, desen kabul.
+
 
 Bunlarda benzer özelliklerden tek yönlü öneri çıkmıyor:
 

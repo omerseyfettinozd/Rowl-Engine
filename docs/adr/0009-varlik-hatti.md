@@ -1,6 +1,6 @@
 # ADR 0009 — Varlık hattı (K14)
 
-- **Durum:** Önerildi (Chaple yön seçimi, 2026-12-08: PNG/WebP kaynak + mobil için KTX2)
+- **Durum:** Kabul (Chaple, 2026-12-12: kaynak PNG/WebP → mağaza paketi KTX2, web/indirme AVIF). Önceki: Önerildi (Chaple yön seçimi, 2026-12-08: PNG/WebP kaynak + mobil için KTX2)
 - **Tarih:** 2026-12-12
 - **Deneme:** `spikes/assets/` (ölçüm ayrıntısı `docs/design/olcumler-2026-12-11.md` §K14; ham veri `spikes/assets/results/`)
 
