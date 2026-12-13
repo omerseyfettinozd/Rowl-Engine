@@ -136,6 +136,8 @@ Nesne kimlikleri (`"bg1"`) de `"obj:" + düğüm + ":" + eski_id` ile aynı yold
 
 Bugünkü bütün alanlar bu tabloda bir yere taşınır. Alan alan eşleme §11'de.
 
+**Nesne giriş/çıkış efekti (karar 37, 2026-12-13):** `rowl.transform` taşıyan her nesne `enter` / `exit` alır: `{ effect, duration, direction? }`. `effect` listesi `rowl.transition` türleriyle aynıdır (solma, dissolve, silme, iris, kayma/itme, flaş); modların kaydettiği geçiş efektleri de seçilebilir. Aşağıdaki şema örneğindeki karakter `enter` enum'u bu genel alana taşınır.
+
 ## 7. Bileşen şeması
 
 Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:

@@ -378,6 +378,7 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 34 | Gelir modeli §9 | 6 soru (fiyat, destekçi paketi, ilk Premium, komisyon, ödeme firması, şirket) ilk çıkıştan sonraya; motorda yalnız K58 kancaları (2026-12-12) |
 | 35 | Faz 1 başlangıcı | Önce Chaple K9 (gerçek pencere) ve K27 (düzeltme listesi) kontrolünü yapar, sonra Faz 1; cihaz denemeleri (Windows, Mac/iPhone) Faz 1'i engellemez (2026-12-12) |
 | 36 | Envanter ekranı | Noktala-tıkla oyunlar için hazır envanter ekranı (çanta paneli, eşyayı nesneye sürükle-bırak) ilk yayına alındı; önce güncellemeye/moda bırakılmıştı. K44 kapsamı, yapım Faz 6 (2026-12-13) |
+| 37 | Nesne giriş/çıkış efekti | Her nesne (karakter, eşya, resim, düğme) kendi giriş ve çıkış efektini alır; liste sahne geçişleriyle aynı (solma, dissolve, silme, iris, kayma/itme, flaş) + süre/yön; modların özel geçiş efektleri nesnelere de verilebilir. Yalnız karakterde 4 seçenekli `enter` alanının yerine geçer. K16 + K4 (2026-12-13) |
 
 **Tur tamamlandı (2026-11-29):** Mevcut 24 kararın hepsi gözden geçirildi. Açık kalanlar ölçüme bağlandı: K41 editör dili, ADR 0001 dosya biçimi, K6 ses.
 
