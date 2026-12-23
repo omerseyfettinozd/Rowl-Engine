@@ -1,0 +1,9 @@
+[package]
+name = "common"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+swash = "0.2.11"
+png = "0.18"

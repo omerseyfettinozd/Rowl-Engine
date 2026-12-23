@@ -111,3 +111,13 @@ devamı, swash, unicode-bidi, fontdb) kurulu. Elle yolda bidi, satır kaydırma,
 - Redmi ölçümü 30 FPS'i ya da K26 alt uç bütçesini tutmazsa; bellek düzeltmelerinden sonra Honor PSS'i 120 MB'ın altına inmezse.
 - wgpu'nun GLES yolu Redmi'de çalışmazsa.
 - cosmic-text bakımı durursa ya da K35 (ruby, dikey yazı) gereksinimini karşılamazsa.
+
+## Ek — parley karşılaştırması (2026-12-23, K5 için öneri; onay Chaple'da)
+`spikes/text-compare/MEASURE.md`. İlk puanlamada parley aday değildi. PC ve Honor'da aynı 13 metinle ölçüldü:
+- Motorla gelen yazı tiplerinde görüntü pratikte aynı, eksik glif ikisinde de 0.
+- parley her paket metninde daha hızlı (Honor karışık paragraf 66 / 152 µs, konuşma geçmişi 2,1 / 4,1 ms).
+- cosmic-text 0.19.0 bakımsız `ttf-parser`'a bağlı; parley değil.
+- parley'de yedek yazı tipi listesi bizde olmalı: ayarsız hâliyle Honor'da Japonca ve bayrak emojisi kutu çıktı, liste verilince düzeldi.
+
+**Öneri:** K5 parley 0.14.x olsun. Faz 1 iş 37'de daktilo (küme konumu), ruby ve wgpu atlası ilk iş olarak doğrulanır;
+biri tıkanırsa cosmic-text yedek kalır.

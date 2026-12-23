@@ -1,0 +1,8 @@
+[workspace]
+resolver = "3"
+members = ["common", "cosmic", "parley"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

@@ -1,0 +1,10 @@
+[package]
+name = "bench-parley"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+common = { path = "../common" }
+parley = "=0.14.0"
+swash = "0.2.11"
