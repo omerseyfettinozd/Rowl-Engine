@@ -134,6 +134,7 @@ fn every_branch_is_found_and_played() {
     let sampled = run(branches(), few);
     assert_eq!(sampled.json["complete"], false);
     assert!(found(&sampled).is_empty(), "{}", sampled.text);
+    assert!(sampled.text.contains("Not everything was seen"));
 
     // With a flag instead of a counter it is.
     let mut scenes = branches();
@@ -152,6 +153,9 @@ fn every_branch_is_found_and_played() {
     all.sort();
     assert_eq!(all, expected, "{}", report.text);
     assert_eq!((report.problems, report.unsure), (3, 0));
+    for absent in ["Not everything", "scripts", "script helps", "Way:"] {
+        assert!(!report.text.contains(absent), "{}", report.text);
+    }
 
     let ends = report.json["ends"].as_array().unwrap();
     let way = |scene: &str| ends.iter().find(|end| end["scene"] == scene).unwrap()["way"].clone();
@@ -215,6 +219,8 @@ fn problems_come_with_the_shortest_way() {
         report.text
     );
 
+    assert!(report.text.contains("  - Way: a → b\n"), "{}", report.text);
+
     // One object with two components of a type does not load as it is.
     let mut broken = scene("a", &[], &[]);
     let component = broken.1["objects"][0]["components"][0].clone();
@@ -239,17 +245,29 @@ fn problems_come_with_the_shortest_way() {
 fn scripts_make_never_uncertain() {
     let options = [("on", "b", ""), ("rich", "never", "gold > 5")];
     let script = object("a", "script", &json!({"asset": "asset:scripts/a.luau"}));
+    let strange = Some("math.max(gold, 1) > 0");
     let report = run(
         vec![
             scene("a", &[script, choice("a", &options)], &[]),
-            scene("b", &[], &[]),
+            scene("b", &[], &[("c", strange)]),
+            scene("c", &[], &[]),
             scene("never", &[], &[]),
         ],
         Limits::default(),
     );
     assert_eq!(report.json["scenes_with_scripts"], 1);
     assert!(report.text.contains("were not run: 1\n"), "{}", report.text);
-    assert!(report.text.contains("## Unless a script helps: 2\n"));
+    assert_eq!(report.json["scripted_conditions"], 1);
+    assert!(
+        report.text.contains("taken as true: 1\n"),
+        "{}",
+        report.text
+    );
+    let (before, after) = report
+        .text
+        .split_once("## Unless a script helps: 2\n")
+        .unwrap();
+    assert!(!before.contains("bot.") && after.contains("bot.never_open"));
     assert_eq!((report.problems, report.unsure), (0, 2), "{}", report.text);
 }
 
@@ -267,8 +285,9 @@ fn states_merge_only_when_the_future_is_the_same() {
         let limits = Limits::default();
         let game = game(vec![
             scene("a", &[choice("a", &options)], &[]),
-            scene("b", &[change("b", "gold", "set", 1)], &[("d", None)]),
-            scene("c", &[change("c", "gold", "set", 2)], &[("d", None)]),
+            scene("b", &[change("b", "gold", "set", 1)], &[("m", None)]),
+            scene("c", &[change("c", "gold", "set", 2)], &[("m", None)]),
+            scene("m", &[], &[("d", None)]),
             scene("d", &[change("d", "gold", op, 5)], &[("e", Some(when))]),
             scene("e", &[], &[]),
         ]);
@@ -276,12 +295,12 @@ fn states_merge_only_when_the_future_is_the_same() {
         assert!(walk.complete);
         walk.states
     };
-    // a, b, c, d, e and the end.
-    assert_eq!(states("set", "gold == 5"), 6);
-    // The gold of b and c still counts in d, and no longer after it.
-    assert_eq!(states("add", "gold > 5"), 7);
+    // a, b, c, m, d, e and the end.
+    assert_eq!(states("set", "gold == 5"), 7);
+    // The gold of b and c still counts in m and d, and no longer after them.
+    assert_eq!(states("add", "gold > 5"), 9);
     // Nobody asks for it at all.
-    assert_eq!(states("add", "true"), 6);
+    assert_eq!(states("add", "true"), 7);
 }
 
 #[test]
