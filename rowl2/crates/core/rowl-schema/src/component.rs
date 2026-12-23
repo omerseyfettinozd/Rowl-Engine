@@ -132,7 +132,7 @@ impl FieldType {
     }
 
     /// The type of the items for a list, the type itself otherwise.
-    fn innermost(&self) -> &FieldType {
+    pub fn innermost(&self) -> &FieldType {
         match self {
             FieldType::List(item) => item.innermost(),
             other => other,
@@ -217,7 +217,7 @@ impl FieldSchema {
                 true
             }
             (FieldType::Struct, Value::Map(members)) => {
-                check_fields(&self.fields, members, path, out);
+                check_members(&self.fields, members, path, out);
                 true
             }
             _ => false,
@@ -229,7 +229,7 @@ impl FieldSchema {
 }
 
 /// Unknown members are not reported: they may come from a newer schema and must survive.
-fn check_fields(
+fn check_members(
     fields: &[FieldSchema],
     data: &BTreeMap<String, Value>,
     path: &str,
@@ -245,6 +245,13 @@ fn check_fields(
             field.check_value(&field.type_name, value, &path, out);
         }
     }
+}
+
+/// What does not fit in `data`, as `path: reason`; see [`ComponentSchema::check_data`].
+pub fn check_fields(fields: &[FieldSchema], data: &BTreeMap<String, Value>) -> Vec<String> {
+    let mut out = Vec::new();
+    check_members(fields, data, "", &mut out);
+    out
 }
 
 /// Checks the declarations themselves; recursion is bounded by the depth limit of the JSON reader.
@@ -292,7 +299,8 @@ fn empty_value(field: &FieldSchema) -> Value {
     }
 }
 
-fn fill_fields(fields: &[FieldSchema], data: &mut BTreeMap<String, Value>) {
+/// Gives every missing member of `data` its value; see [`ComponentSchema::fill`].
+pub fn fill_fields(fields: &[FieldSchema], data: &mut BTreeMap<String, Value>) {
     for field in fields {
         let value = data
             .entry(field.name.clone())
@@ -336,8 +344,6 @@ impl ComponentSchema {
     ///
     /// Missing fields take their default and unknown ones are kept, so neither is reported.
     pub fn check_data(&self, data: &BTreeMap<String, Value>) -> Vec<String> {
-        let mut out = Vec::new();
-        check_fields(&self.fields, data, "", &mut out);
-        out
+        check_fields(&self.fields, data)
     }
 }

@@ -261,6 +261,14 @@ impl Scene {
         self.by_id.get(&id).copied().map(EntityId)
     }
 
+    /// Every object, inactive ones included, in creation order.
+    pub fn iter_ids(&self) -> impl ExactSizeIterator<Item = EntityId> + use<> {
+        let order = |entity: &Entity| self.world.get::<Meta>(*entity).map(|meta| meta.order);
+        let mut all: Vec<Entity> = self.by_id.values().copied().collect();
+        all.sort_unstable_by_key(order);
+        all.into_iter().map(EntityId)
+    }
+
     /// The id of an object in its scene file.
     pub fn id_of(&self, object: EntityId) -> Option<Id> {
         Some(self.meta(object)?.id)

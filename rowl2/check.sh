@@ -16,7 +16,7 @@ step() {
   fi
   rm -f "$log"
 }
-portable=(-p rowl-platform -p rowl-util -p rowl-telemetry -p rowl-schema -p rowl-scene -p rowl-story -p rowl-vfs)
+portable=(-p rowl-platform -p rowl-util -p rowl-telemetry -p rowl-schema -p rowl-scene -p rowl-module -p rowl-story -p rowl-vfs)
 step lock   cargo metadata --locked --format-version 1
 step fmt    cargo fmt --all --check
 step layers cargo xtask check-layers
