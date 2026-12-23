@@ -172,7 +172,17 @@
 - **Kaydırma her ekranda var:** bir `box` için `layout.scroll`: `true` baştan, `"end"` sondan başlar. İçindekiler küçülmez, kutunun dışında görünmez ve dışarıda tıklanamaz. İç içe olabilir.
 - Tekerlek, parmak (bırakınca akar), çubuk, `Page Up/Down`, `Home/End`. Yukarı/aşağı ok, içinde düğme yoksa kaydırır; varsa düğmeler arasında gider ve seçileni görünür yere getirir.
 - Çubuğun görünüşü: kutunun `look` içindeki `knob`, `track`, `thickness` (0 gizler).
-- **Eksik:** metindeki değişkenler o anki değil şimdiki değerini gösterir; metin içi biçim (kalın, renk) düz yazıya döner; seçilen seçenekler yazılmaz; yatay kaydırma yok.
+- **Eksik:** metindeki değişkenler o anki değil şimdiki değerini gösterir; seçilen seçenekler yazılmaz; yatay kaydırma yok.
+
+### İş 58b: konuşma ve seçim yazarın ekranında (2026-12-24)
+
+- Projede `talk` adlı bir ekran varsa konuşma, seçenekler ve oyun içi düğmeler **tamamen ondan** çizilir. Yoksa stil dosyalarını izleyen eski kutular aynen kalır; altın kareler değişmedi.
+- **Değerler:** `has_line`, `text`, `has_speaker`, `speaker`, `has_options`, `options` (`text`, `open`, `option`), `auto`, `skipping`, satırın stilindeki her alan `style_<ad>` adıyla, ve her ekrandaki ortak değerler.
+- **Seçenek düğmesi:** `"do": "choose", "with": {"option": "{option}"}, "enabled": "open"`. Diğer düğmeler menülerdekiyle aynı işleri yapar (`auto`, `skip`, `back`, `open`…); telefonda oyun içinden menüye böyle gidilir. Hazır sözcükler: `word_play_auto`, `word_play_skip`, `word_history`.
+- **`look` ekleri:** `typed` harf harf yazar; `waits` satır bitene kadar görünmez (devam işareti).
+- Yalnız `{text}` olan bir parça yazarın biçimini (kalın, renk, yazı tipi, dalga) korur; geçmiş ekranı da artık böyle.
+- **Karar:** varsayılan kutu veri dosyası değil, stilden çizilir. Böylece eski projeler piksel piksel aynı görünür.
+- **Eksik:** yazarın ekranında uzun metin küçülmez; kutu metinle büyüsün ya da `scroll` kullanılsın.
 
 ### Yazarın yazı tipleri (2026-12-24)
 

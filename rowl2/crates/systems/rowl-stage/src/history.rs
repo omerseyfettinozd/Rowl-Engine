@@ -1,11 +1,11 @@
 //! What was said so far, as a screen sees it.
 
 use rowl_schema::Value;
-use rowl_text::Markup;
 use rowl_ui::Data;
 
 use crate::panel::{Read, fields};
 use crate::play::Play;
+use crate::rich::rich;
 use crate::talk::{component, speaker};
 
 /// The story keeps no more either.
@@ -19,9 +19,6 @@ pub(crate) fn values(play: &Play, values: &Data) -> Data {
     };
     let length = (*length).clamp(0, MOST) as usize;
     let story = play.story();
-    // Tags have no place in a list. Their text has.
-    let plain =
-        |text: &str| Value::Text(Markup::with_variables(text, |name| play.variable(name)).text);
     let history = story.map_or(&[][..], |story| story.history());
     let entries = &history[history.len().saturating_sub(length)..];
     let entries = entries.iter().filter_map(|entry| {
@@ -36,8 +33,8 @@ pub(crate) fn values(play: &Play, values: &Data) -> Data {
         let text = fields(data.list("lines").get(line.index)).text("text");
         let speaker = speaker(play.project(), &data);
         let entry = [
-            ("text", plain(text)),
-            ("speaker", plain(speaker)),
+            ("text", rich(text, play)),
+            ("speaker", rich(speaker, play)),
             ("has_speaker", Value::Bool(!speaker.trim().is_empty())),
             ("scene", Value::Text(scene.doc().title.clone())),
         ];

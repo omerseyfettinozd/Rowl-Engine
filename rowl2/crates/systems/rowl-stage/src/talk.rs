@@ -1,22 +1,30 @@
-//! What is said and asked, in boxes over the picture. It is simple on purpose: `rowl-ui` will
-//! bring the real thing.
+//! What is said and asked, over the picture: in the screen `talk` of the author, or else in boxes
+//! that follow the styles of the project.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId};
-use rowl_schema::{ProjectFile, ProjectSet};
+use rowl_schema::{ProjectFile, ProjectSet, Screen, Value};
 use rowl_story::{Shown, Story, StoryScene};
 use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
+use rowl_ui::{Action, Data};
 use rowl_util::Id;
 
 use crate::fonts::Fonts;
+use crate::menus::{always, find};
 use crate::panel::{Fields, Panel, Read, align, fields, image};
 use crate::play::{Blip, Play};
+use crate::rich::rich;
+use crate::screen::ScreenView;
 use crate::settings::Settings;
 
 /// The renderer numbers the images of the scenes from 0 on.
 const LETTERS: u64 = 1 << 32;
+/// Those of the author's own screen. The menus over it have others.
+const SCREEN_LETTERS: u64 = 3 << 32;
+/// The screen that shows what is said, if the author made one.
+const SCREEN: &str = "talk";
 /// How long a line stays while the player skips.
 const SKIP: Duration = Duration::from_millis(50);
 /// Seconds that a line stays by itself, however short it is.
@@ -138,16 +146,22 @@ pub struct Talk {
     heard_voice: Option<Duration>,
     /// The player had read this line before.
     known: bool,
+    /// The author's own screen, and what it was made from.
+    screen: Option<(Screen, ScreenView)>,
+    /// What it shows.
+    data: Data,
 }
 
 /// What there is at a place of the picture.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Spot {
     /// An option, counted among those that can be chosen.
     Open(usize),
-    /// An option that cannot be chosen.
+    /// An option or button that cannot be chosen.
     Locked,
-    /// No option.
+    /// Another button of the author's screen, for [`crate::Menus::act`].
+    Does(Action),
+    /// Nothing.
     Empty,
 }
 
@@ -171,6 +185,8 @@ impl Default for Talk {
             haste: 1.0,
             heard_voice: None,
             known: false,
+            screen: None,
+            data: Data::new(),
         }
     }
 }
@@ -407,6 +423,61 @@ fn content(play: &Play) -> Content {
     content
 }
 
+/// The option that a button is for.
+fn option_of(action: &Action) -> Option<usize> {
+    match action.with.get("option") {
+        Some(Value::Int(option)) if action.name == "choose" => usize::try_from(*option).ok(),
+        _ => None,
+    }
+}
+
+/// What a screen can show of the line and of the options.
+fn said(play: &Play, content: &Content) -> Data {
+    let speech = content.speech.as_ref();
+    let speaker = speech.and_then(|speech| speech.speaker.as_ref());
+    let options = content.buttons.iter().map(|button| {
+        let mut option = Data::from([
+            ("text".to_owned(), rich(&button.panel.text, play)),
+            ("open".to_owned(), Value::Bool(button.open.is_some())),
+        ]);
+        if let Some(open) = button.open {
+            option.insert("option".to_owned(), Value::Int(open as i64));
+        }
+        Value::Map(option)
+    });
+    let text = |panel: Option<&Panel>| rich(panel.map_or("", |panel| &panel.text), play);
+    let mut data = Data::new();
+    // What the author wrote into the style of this line, for a screen that wants to follow it.
+    if let Some(style) = line_style(play) {
+        let style = style.iter();
+        data.extend(style.map(|(name, value)| (format!("style_{name}"), value.clone())));
+    }
+    data.extend(
+        [
+            ("has_line", Value::Bool(speech.is_some())),
+            ("text", text(speech.map(|speech| &speech.panel))),
+            ("has_speaker", Value::Bool(speaker.is_some())),
+            ("speaker", text(speaker)),
+            ("has_options", Value::Bool(!content.buttons.is_empty())),
+            ("options", Value::List(options.collect())),
+        ]
+        .map(|(name, value)| (name.to_owned(), value)),
+    );
+    data
+}
+
+/// The style of the component that speaks or asks now.
+fn line_style(play: &Play) -> Option<&Fields> {
+    let story = play.story()?;
+    let scene = story.scene()?;
+    let part = match story.line() {
+        Some(line) => line.component,
+        None => scene.choice.as_ref()?.component,
+    };
+    let (data, _) = component(scene, part)?;
+    style(play.project(), Read(Some(data)).id("box_style"))
+}
+
 impl Talk {
     /// The time from `since` to `now` does not count for the line.
     pub fn resume(&mut self, since: Duration, now: Duration) {
@@ -423,6 +494,7 @@ impl Talk {
         if self.fonts != *play.fonts() {
             self.fonts = play.fonts().clone();
             self.setter = self.fonts.setter(LETTERS);
+            self.screen = None;
         }
         self.settings = play.settings();
         if self.lines != play.lines() {
@@ -467,6 +539,74 @@ impl Talk {
         if over || !self.may(self.pace) {
             self.pace = Pace::Own;
         }
+        self.refresh_screen(play);
+    }
+
+    fn refresh_screen(&mut self, play: &Play) {
+        // Before the story has begun there is nothing to talk about.
+        let wanted = play.playing().then(|| find(play, SCREEN)).flatten();
+        let Some(wanted) = wanted else {
+            self.screen = None;
+            return;
+        };
+        let same = |(screen, _): &(Screen, ScreenView)| *screen == wanted;
+        if !self.screen.as_ref().is_some_and(same) {
+            let (view, complaints) = ScreenView::with_letters(&wanted, &self.fonts, SCREEN_LETTERS);
+            for complaint in complaints {
+                tracing::warn!("screen {SCREEN}: {complaint}");
+            }
+            self.screen = Some((wanted, view));
+        }
+        let mut data = always(play);
+        if let Some((screen, _)) = &self.screen {
+            data.extend(screen.values.clone());
+        }
+        data.extend(said(play, &self.content));
+        self.data = data;
+        self.fill_screen();
+    }
+
+    fn fill_screen(&mut self) {
+        let Some((_, view)) = &mut self.screen else {
+            return;
+        };
+        let pace = [
+            ("auto", self.pace == Pace::Auto),
+            ("skipping", self.pace.skips()),
+        ];
+        let pace = pace.map(|(name, on)| (name.to_owned(), Value::Bool(on)));
+        self.data.extend(pace);
+        view.fill(self.data.clone());
+        self.mark();
+    }
+
+    /// Marks the button of the option that is selected.
+    fn mark(&mut self) {
+        let Some((_, view)) = &mut self.screen else {
+            return;
+        };
+        match self.selected {
+            Some(option) => {
+                let button = view.button_for(|action| option_of(action) == Some(option));
+                view.mark(button);
+            }
+            // One that does something else may stay.
+            None if view
+                .choose()
+                .is_some_and(|action| option_of(&action).is_some()) =>
+            {
+                view.mark(None);
+            }
+            None => {}
+        }
+    }
+
+    /// Finds out where everything is on a picture of this size. `picture` tells how large a
+    /// picture is.
+    pub fn lay_out(&mut self, size: [f32; 2], picture: impl Fn(&str) -> Option<[u32; 2]>) {
+        if let Some((_, view)) = &mut self.screen {
+            view.lay_out(size, picture);
+        }
     }
 
     /// Whether this line can be gone through like this.
@@ -499,6 +639,7 @@ impl Talk {
             self.finish(now);
         }
         self.pace = pace;
+        self.fill_screen();
     }
 
     /// The line begins now.
@@ -527,6 +668,9 @@ impl Talk {
 
     /// Letters that no font has.
     pub fn missing(&self) -> BTreeSet<char> {
+        if let Some((_, view)) = &self.screen {
+            return view.missing();
+        }
         let blocks = self.speech.iter().chain(&self.speaker).chain(&self.buttons);
         blocks.flat_map(|block| &block.missing).copied().collect()
     }
@@ -596,7 +740,11 @@ impl Talk {
     /// How long until something changes by itself.
     pub fn wait(&self, now: Duration) -> Option<Duration> {
         let blocks = self.speech.iter().chain(&self.speaker).chain(&self.buttons);
-        let moving = blocks.into_iter().any(TextBlock::moves).then_some(FRAME);
+        let moves = match &self.screen {
+            Some((_, view)) => view.moves(),
+            None => blocks.into_iter().any(TextBlock::moves),
+        };
+        let moving = moves.then_some(FRAME);
         let speech = self.speech.as_ref();
         let letter = speech.and_then(|speech| speech.next_after(self.letters(now), self.speed()));
         let letter = letter.and_then(|letter| Duration::try_from_secs_f32(letter).ok());
@@ -609,6 +757,16 @@ impl Talk {
 
     /// What there is at a place of the picture.
     pub fn spot(&self, at: [f32; 2]) -> Spot {
+        if let Some((_, view)) = &self.screen {
+            return match view.button_at(at) {
+                Some((_, false, _)) => Spot::Locked,
+                Some((_, true, action)) => match option_of(&action) {
+                    Some(option) => Spot::Open(option),
+                    None => Spot::Does(action),
+                },
+                None => Spot::Empty,
+            };
+        }
         let mut buttons = self.content.buttons.iter().rev();
         match buttons.find(|button| button.panel.area.contains(at)) {
             Some(Button {
@@ -622,6 +780,19 @@ impl Talk {
     /// Marks an option.
     pub fn select(&mut self, option: Option<usize>) {
         self.selected = option;
+        self.mark();
+    }
+
+    /// The pointer is at a place of the picture, or nowhere.
+    pub fn hover(&mut self, at: Option<[f32; 2]>) {
+        self.select(match at.map(|at| self.spot(at)) {
+            Some(Spot::Open(option)) => Some(option),
+            _ => None,
+        });
+        if let (None, Some((_, view))) = (self.selected, &mut self.screen) {
+            let button = at.and_then(|at| view.button_at(at));
+            view.mark(button.map(|(button, _, _)| button));
+        }
     }
 
     /// Marks the next option, or the one before; tells whether there are any.
@@ -637,6 +808,7 @@ impl Talk {
             (Some(at), false) => (at + 1) % open,
             (Some(at), true) => (at + open - 1) % open,
         });
+        self.mark();
         true
     }
 
@@ -650,19 +822,27 @@ impl Talk {
         let speech = self.content.speech.iter().map(|speech| &speech.panel);
         let buttons = self.content.buttons.iter().map(|button| &button.panel);
         let panels = speech.chain(buttons);
-        panels.filter_map(|panel| panel.image.as_deref())
+        let own = panels.filter_map(|panel| panel.image.as_deref());
+        let view = self.screen.iter().flat_map(|(_, view)| view.images());
+        own.chain(view)
     }
 
     /// Adds the boxes and texts to a picture; `scale` is the number of pixels of the window for
-    /// one of the picture.
+    /// one of the picture. An own screen has to be laid out before.
     pub fn draw(
         &mut self,
         now: Duration,
         scale: f32,
-        picture: impl Fn(&str) -> Option<TextureId>,
+        picture: impl Fn(&str) -> Option<(TextureId, [u32; 2])>,
         quads: &mut Vec<Quad>,
     ) {
         let letters = self.letters(now);
+        let typing = self.typing(now);
+        if let Some((_, view)) = &mut self.screen {
+            view.type_letters(typing.then_some(letters));
+            return view.draw(now, scale, picture, quads);
+        }
+        let picture = |name: &str| picture(name).map(|(texture, _)| texture);
         self.setter.begin();
         let mut show = Show {
             at: [0.0; 2],
@@ -696,11 +876,18 @@ impl Talk {
 
     /// The pictures of letters that the graphics card does not have yet.
     pub fn new_parts(&mut self) -> Vec<ImagePart> {
-        self.setter.new_parts()
+        let mut parts = self.setter.new_parts();
+        if let Some((_, view)) = &mut self.screen {
+            parts.extend(view.new_parts());
+        }
+        parts
     }
 
     /// The graphics card lost all pictures.
     pub fn forget(&mut self) {
         self.setter.forget();
+        if let Some((_, view)) = &mut self.screen {
+            view.forget();
+        }
     }
 }

@@ -8,7 +8,7 @@ use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
 use rowl_game::GameError;
 use rowl_stage::{Menus, Pace, Play, Spot, Talk, Wish, compose, overlay, small_picture};
 use rowl_story::Story;
-use rowl_ui::Way;
+use rowl_ui::{Action, Way};
 
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
@@ -255,6 +255,20 @@ impl Player {
     /// Does what the chosen button of a screen is for.
     fn press(&mut self, window: &Window, now: Duration) {
         let wish = self.menus.press(&mut self.play);
+        self.grant(window, now, wish);
+    }
+
+    /// Does what a button outside of the menus is for.
+    fn act(&mut self, window: &Window, now: Duration, action: &Action) {
+        let wish = self.menus.act(&mut self.play, action);
+        if self.menus.name().is_some() {
+            self.held = None;
+            self.paused.get_or_insert(now);
+        }
+        self.grant(window, now, wish);
+    }
+
+    fn grant(&mut self, window: &Window, now: Duration, wish: Option<Wish>) {
         self.go_on(now);
         match wish {
             Some(Wish::Title) => return self.leave(now),
@@ -269,6 +283,9 @@ impl Player {
                 self.go_on(now);
             }
             Some(Wish::Fullscreen) => window.set_fullscreen(!window.fullscreen()),
+            Some(Wish::Auto) if self.talk.pace() == Pace::Auto => {
+                self.talk.set_pace(Pace::Own, now);
+            }
             Some(Wish::Auto) => self.talk.set_pace(Pace::Auto, now),
             Some(Wish::Skip) => self.talk.set_pace(self.talk.skipping(), now),
             None => {}
@@ -445,10 +462,24 @@ impl Player {
     }
 
     /// What there is at a place of the window.
-    fn spot(&self, window: &Window, at: [f32; 2]) -> Spot {
+    fn spot(&mut self, window: &Window, at: [f32; 2]) -> Spot {
+        let place = self.place(window, at);
+        place.map_or(Spot::Empty, |place| self.talk.spot(place))
+    }
+
+    /// A place of the window in the picture, once everything in it has its place.
+    fn place(&mut self, window: &Window, at: [f32; 2]) -> Option<[f32; 2]> {
+        // How large its pictures are decides where the buttons are.
+        if std::mem::take(&mut self.changed) {
+            self.look();
+        }
         let size = self.play.size().map(|side| side as f32);
+        if let Some(eyes) = &self.eyes {
+            let talk = &mut self.talk;
+            talk.lay_out(size, |name| eyes.images.get(name).map(|(_, size)| size));
+        }
         let view = Viewport::fit(size, window.size().map(|side| side as f32));
-        view.map_or(Spot::Empty, |view| self.talk.spot(view.to_picture(at)))
+        view.map(|view| view.to_picture(at))
     }
 
     fn gesture(&mut self, window: &Window, now: Duration, gesture: Gesture) {
@@ -467,6 +498,7 @@ impl Player {
                 ..
             } => match self.spot(window, at) {
                 Spot::Open(option) => self.play.choose(option),
+                Spot::Does(action) => return self.act(window, now, &action),
                 Spot::Locked => return,
                 Spot::Empty => self.advance(now),
             },
@@ -475,10 +507,8 @@ impl Player {
                 ..
             } => return self.pause(now),
             Gesture::Hover { at } => {
-                return self.talk.select(match self.spot(window, at) {
-                    Spot::Open(option) => Some(option),
-                    Spot::Locked | Spot::Empty => None,
-                });
+                let place = self.place(window, at);
+                return self.talk.hover(place);
             }
             Gesture::Scroll { lines: [_, y], .. } => {
                 // A touchpad sends many small steps for what a wheel does in one.
@@ -679,7 +709,7 @@ impl WindowApp for Player {
                 self.hidden = false;
             }
             WindowInput::Close => self.over = true,
-            WindowInput::MouseLeft => self.talk.select(None),
+            WindowInput::MouseLeft => self.talk.hover(None),
             // The key that is held is let go elsewhere.
             WindowInput::Focused(false) => {
                 self.shift = false;

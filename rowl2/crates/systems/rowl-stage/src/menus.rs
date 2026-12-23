@@ -76,7 +76,7 @@ impl std::fmt::Debug for Menus {
 }
 
 /// The screen for something: what the project says, one of that name, or the engine's own.
-fn find(play: &Play, name: &str) -> Option<Screen> {
+pub(crate) fn find(play: &Play, name: &str) -> Option<Screen> {
     let project = play.project();
     let screens = project.project().map(|info| &info.screens);
     if let Some(chosen) = screens.and_then(|screens| screens.get(name)) {
@@ -93,6 +93,29 @@ fn find(play: &Play, name: &str) -> Option<Screen> {
         let (_, own) = OWN.iter().find(|(own, _)| *own == name)?;
         Screen::from_json(own.as_bytes()).ok()
     })
+}
+
+/// What every screen knows.
+pub(crate) fn always(play: &Play) -> Data {
+    let info = play.project().project();
+    let text = |text: &str| Value::Text(text.to_owned());
+    // What the game calls its own settings must not hide the rest.
+    let mut data: Data = play.all_settings();
+    data.extend(settings::known(&data));
+    for (name, word) in words(info) {
+        data.insert(format!("word_{name}"), text(word));
+    }
+    let known = [
+        ("title", text(play.title())),
+        ("version", text(info.map_or("", |info| &info.version))),
+        (
+            "has_window",
+            Value::Bool(!cfg!(any(target_os = "android", target_os = "ios"))),
+        ),
+        ("playing", Value::Bool(play.playing())),
+    ];
+    data.extend(known.map(|(name, value)| (name.to_owned(), value)));
+    data
 }
 
 impl Menus {
@@ -175,14 +198,8 @@ impl Menus {
         let Some(Open { view, values, .. }) = self.open.last_mut() else {
             return;
         };
-        let info = play.project().project();
         let text = |text: &str| Value::Text(text.to_owned());
-        // What the game calls its own settings must not hide the rest.
-        let mut data: Data = play.all_settings();
-        data.extend(settings::known(&data));
-        for (name, word) in words(info) {
-            data.insert(format!("word_{name}"), text(word));
-        }
+        let mut data = always(play);
         let word = |name: &str| {
             let word = data.get(&format!("word_{name}")).cloned();
             word.unwrap_or(text(""))
@@ -193,14 +210,7 @@ impl Menus {
         data.extend(history::values(play, values));
         let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
         let known = [
-            ("title", text(play.title())),
-            ("version", text(info.map_or("", |info| &info.version))),
-            (
-                "has_window",
-                Value::Bool(!cfg!(any(target_os = "android", target_os = "ios"))),
-            ),
             ("has_title", Value::Bool(find(play, "title").is_some())),
-            ("playing", Value::Bool(play.playing())),
             ("can_continue", Value::Bool(healthy)),
             ("has_saves", Value::Bool(!self.slots.is_empty())),
             ("has_problem", Value::Bool(!problem.is_empty())),
@@ -253,7 +263,8 @@ impl Menus {
         }
     }
 
-    fn act(&mut self, play: &mut Play, action: &Action) -> Option<Wish> {
+    /// Does what a button is for, also one that is in no menu.
+    pub fn act(&mut self, play: &mut Play, action: &Action) -> Option<Wish> {
         let with = |name: &str| match action.with.get(name) {
             Some(Value::Text(text)) => text.as_str(),
             _ => "",

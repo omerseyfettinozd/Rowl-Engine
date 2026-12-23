@@ -97,7 +97,8 @@ fn game(test: &str) -> Folder {
 
 fn quads(talk: &mut Talk, now: f32) -> Vec<Quad> {
     let mut quads = Vec::new();
-    let picture = |name: &str| (name == "asset:images/button.png").then_some(TextureId(3));
+    let picture =
+        |name: &str| (name == "asset:images/button.png").then_some((TextureId(3), [10, 10]));
     talk.draw(at(now), 1.0, picture, &mut quads);
     quads
 }
@@ -708,4 +709,115 @@ fn a_pause_does_not_count() {
     notes.speak(false);
     talk.resume(at(101.0), at(160.0));
     assert!(!talk.is_due(at(161.0)) && talk.is_due(at(161.1)));
+}
+
+/// The author's own screen: a box that types, a mark that waits for the end of the line, the
+/// options and a button to skip.
+fn own_screen(folder: &Folder) {
+    let part = |name: &str, more: Json| {
+        let mut part = json!({"id": id(name).to_string(), "type": "text"});
+        let more = more.as_object().unwrap().clone();
+        part.as_object_mut().unwrap().extend(more);
+        part
+    };
+    let children = [
+        part(
+            "text",
+            json!({"text": "{text}", "when": "has_line",
+            "layout": {"left": 100, "top": 400}, "look": {"typed": true, "size": 20}}),
+        ),
+        part(
+            "done",
+            json!({"text": "#", "when": "has_line",
+            "layout": {"left": 100, "top": 500}, "look": {"waits": true}}),
+        ),
+        part(
+            "option",
+            json!({"type": "button", "each": "options", "enabled": "open",
+            "do": "choose", "with": {"option": "{option}"}, "text": "{text}",
+            "layout": {"height": 50, "width": 200},
+            "look": {"background": "#0000ff", "hover": {"background": "#ff0000"}}}),
+        ),
+        part(
+            "skip",
+            json!({"type": "button", "do": "skip",
+            "layout": {"left": 1000, "top": 0, "width": 100, "height": 50},
+            "look": {"background": "{style_border_color}", "hover": {"background": "#ffffff"}}}),
+        ),
+    ];
+    let root = part(
+        "root",
+        json!({"type": "box", "children": children,
+        "layout": {"align": "start"}}),
+    );
+    let screen = json!({"format": "rowl.screen/1", "id": id("talk").to_string(), "name": "talk",
+        "root": root});
+    folder.write("ui/talk.screen.json", screen);
+}
+
+#[test]
+fn the_author_draws_what_is_said() {
+    let folder = game("own");
+    own_screen(&folder);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    let see = |talk: &mut Talk, now: f32| {
+        talk.lay_out([1280.0, 720.0], |_| Some([10, 10]));
+        quads(talk, now)
+    };
+    talk.refresh(&play, at(0.0));
+    let plain = |quads: &[Quad], color: [f32; 4]| {
+        quads
+            .iter()
+            .filter(|quad| quad.texture.is_none() && quad.color == color)
+            .count()
+    };
+    // Only the line itself comes letter by letter, and only it is waited for.
+    assert!(talk.typing(at(0.0)));
+    let first = letters(&see(&mut talk, 0.0));
+    assert_eq!(first, 1);
+    let some = letters(&see(&mut talk, 0.3));
+    talk.finish(at(1.0));
+    let shown = see(&mut talk, 1.0);
+    let all = letters(&shown);
+    assert!(0 < some && some < all - 1, "{some} of {all}");
+    // The style of the line is there for whoever wants it; its box is not.
+    assert_eq!(plain(&shown, [0.0, 1.0, 0.0, 1.0]), 1);
+    assert_eq!(plain(&shown, [1.0, 0.0, 0.0, 0.5]), 0);
+
+    // Another button than an option.
+    let skip = [1050.0, 25.0];
+    let Spot::Does(action) = talk.spot(skip) else {
+        panic!("{:?}", talk.spot(skip));
+    };
+    assert_eq!(action.name, "skip");
+    assert_eq!(talk.spot([600.0, 600.0]), Spot::Empty);
+    talk.hover(Some(skip));
+    assert_eq!(plain(&see(&mut talk, 1.0), [1.0; 4]), 1);
+    assert_eq!(talk.selected(), None);
+    talk.hover(None);
+    assert_eq!(plain(&see(&mut talk, 1.0), [1.0; 4]), 0);
+
+    for _ in 0..3 {
+        play.advance();
+        play.step(0.0);
+    }
+    talk.refresh(&play, at(2.0));
+    see(&mut talk, 2.0);
+    let options = [[20.0, 25.0], [20.0, 75.0], [20.0, 125.0], [20.0, 175.0]];
+    let options = options.map(|place| talk.spot(place));
+    assert_eq!(
+        options,
+        [Spot::Open(0), Spot::Locked, Spot::Open(1), Spot::Empty]
+    );
+    talk.hover(Some([20.0, 125.0]));
+    assert_eq!(talk.selected(), Some(1));
+    assert!(talk.select_next(false));
+    assert_eq!(talk.selected(), Some(0));
+    let shown = see(&mut talk, 2.0);
+    let red: Vec<_> = shown
+        .iter()
+        .filter(|quad| quad.color == [1.0, 0.0, 0.0, 1.0])
+        .collect();
+    assert_eq!((red.len(), red[0].rect.y), (1, 0.0));
 }

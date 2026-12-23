@@ -7,12 +7,12 @@ use std::time::Duration;
 use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId, color};
 use rowl_render::{Fit, fit};
 use rowl_schema::{Screen, ScreenNode, Value};
-use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
+use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
 use rowl_ui::{Action, Complaint, Data, Key, Kind, Page, Piece, Sheet, Way};
 
 use crate::fonts::Fonts;
 use crate::panel::{Read, fields};
-use crate::play::words;
+use crate::rich::markup;
 
 /// After the images of the scenes and the letters of what is said.
 const LETTERS: u64 = 2 << 32;
@@ -50,7 +50,7 @@ struct Letters {
 }
 
 /// What stands in the look of a part. In `hover` and `disabled` there is what changes then.
-const NAMES: [&str; 20] = [
+const NAMES: [&str; 22] = [
     "background",
     "border",
     "border_width",
@@ -69,6 +69,8 @@ const NAMES: [&str; 20] = [
     "fill",
     "knob",
     "thickness",
+    "typed",
+    "waits",
     "hover",
     "disabled",
 ];
@@ -89,7 +91,16 @@ const KNOB: Color = [1.0; 4];
 const SLIDER: [f32; 2] = [240.0, 28.0];
 const CHECK: [f32; 2] = [56.0, 30.0];
 /// Where the parts are must not change under the pointer.
-const FIXED: [&str; 6] = ["font", "size", "line_height", "align", "vertical", "fit"];
+const FIXED: [&str; 8] = [
+    "font",
+    "size",
+    "line_height",
+    "align",
+    "vertical",
+    "fit",
+    "typed",
+    "waits",
+];
 
 /// Whether it is only a `{name}`.
 fn stands_for(value: &Value) -> bool {
@@ -132,6 +143,7 @@ fn check(look: &Data, state: Option<&str>, complain: &mut dyn FnMut(String)) {
             name if COLORS.contains(&name) => {
                 matches!(value, Value::Text(text) if color(text).is_some())
             }
+            "typed" | "waits" => matches!(value, Value::Bool(_)),
             "font" | "image" => matches!(value, Value::Text(_)),
             "align" => word(&["start", "left", "center", "right", "justify"]),
             "vertical" => word(&["start", "center", "end"]),
@@ -235,6 +247,8 @@ pub struct ScreenView {
     chosen: Option<usize>,
     glide: Option<Glide>,
     drag: Option<Drag>,
+    /// So many letters of what is said are there. `None` when all of them are.
+    typed: Option<usize>,
     /// The sizes of the picture and of its images for which everything has its place.
     laid_out: Option<Sizes>,
 }
@@ -251,6 +265,16 @@ impl fmt::Debug for ScreenView {
 impl ScreenView {
     /// Reads a screen. What cannot work is told, and the rest is shown.
     pub fn new(screen: &Screen, fonts: &Fonts) -> (Self, Vec<Complaint>) {
+        Self::with_letters(screen, fonts, LETTERS)
+    }
+
+    /// The same for one that is shown together with another one. Their letters need other
+    /// numbers.
+    pub(crate) fn with_letters(
+        screen: &Screen,
+        fonts: &Fonts,
+        letters: u64,
+    ) -> (Self, Vec<Complaint>) {
         let (sheet, mut complaints) = Sheet::new(screen);
         if let Some(root) = &screen.root {
             check_all(root, &mut complaints);
@@ -261,11 +285,12 @@ impl ScreenView {
             page: sheet.page(Data::new()),
             sheet,
             data: Data::new(),
-            setter: fonts.setter(LETTERS),
+            setter: fonts.setter(letters),
             blocks: Vec::new(),
             chosen: None,
             glide: None,
             drag: None,
+            typed: None,
             laid_out: None,
         };
         (new, complaints)
@@ -345,6 +370,9 @@ impl ScreenView {
             };
             look.align = crate::panel::align(own.text("align"), align);
             letters.opacity *= own.number("opacity", 1.0).clamp(0.0, 1.0);
+            if self.typed.is_some() && own.yes("waits", false) {
+                letters.opacity = 0.0;
+            }
             // Only the outermost one fades, not everything in it once more.
             let around = piece
                 .parent
@@ -616,6 +644,30 @@ impl ScreenView {
         self.page.pieces[self.chosen?].press()
     }
 
+    /// How many letters of the parts that are `typed` can be seen; all of them with `None`, and
+    /// then also what `waits` for them.
+    pub(crate) fn type_letters(&mut self, letters: Option<usize>) {
+        self.typed = letters;
+    }
+
+    /// The button at a place, what it does and whether it can be used.
+    pub(crate) fn button_at(&self, place: [f32; 2]) -> Option<(usize, bool, Action)> {
+        let at = self.page.at(place.map(|part| part / self.unit))?;
+        let piece = &self.page.pieces[at];
+        Some((at, piece.open(), piece.press()?))
+    }
+
+    /// The first button that can be used and does this.
+    pub(crate) fn button_for(&self, does: impl Fn(&Action) -> bool) -> Option<usize> {
+        let does = |piece: &Piece| piece.open() && piece.action.as_ref().is_some_and(&does);
+        self.page.pieces.iter().position(does)
+    }
+
+    /// Marks a button, or none.
+    pub(crate) fn mark(&mut self, button: Option<usize>) {
+        self.chosen = button.filter(|at| self.page.pieces.get(*at).is_some_and(Piece::open));
+    }
+
     /// Whether the chosen part is a slider. It does nothing when it is only pressed.
     pub fn slides(&self) -> bool {
         let chosen = self.chosen.map(|at| self.page.pieces[at].kind);
@@ -781,7 +833,10 @@ impl ScreenView {
             let show = Show {
                 at: [x, y + above],
                 scale,
-                letters: usize::MAX,
+                letters: self
+                    .typed
+                    .filter(|_| look.yes("typed", false))
+                    .unwrap_or(usize::MAX),
                 time: now.as_secs_f32(),
                 opacity: *opacity,
             };
@@ -821,22 +876,4 @@ fn fits((width, block): &(f32, TextBlock), room: f32) -> bool {
 fn sized(area: Rect, unit: f32) -> Rect {
     let Rect { x, y, w, h } = area;
     Rect::new(x * unit, y * unit, w * unit, h * unit)
-}
-
-/// 0.5 as `50%`.
-fn percent(value: &Value) -> Option<String> {
-    let number = match value {
-        Value::Int(number) => *number as f64,
-        Value::UInt(number) => *number as f64,
-        Value::Float(number) => *number,
-        _ => return None,
-    };
-    Some(format!("{:.0}%", number * 100.0))
-}
-
-fn markup(page: &Page, piece: &Piece) -> Markup {
-    Markup::with_variables(&piece.text, |name| match name.strip_suffix('%') {
-        Some(name) => percent(page.value(piece, name)?),
-        None => words(page.value(piece, name)?),
-    })
 }

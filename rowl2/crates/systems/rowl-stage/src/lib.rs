@@ -6,6 +6,7 @@ mod history;
 mod menus;
 mod panel;
 mod play;
+mod rich;
 mod screen;
 mod settings;
 mod shot;

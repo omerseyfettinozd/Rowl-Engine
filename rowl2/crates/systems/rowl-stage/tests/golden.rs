@@ -266,6 +266,75 @@ fn screens_look_as_they_did() {
     );
 }
 
+/// What is said and asked, in a screen of the author instead of the usual boxes.
+#[test]
+fn an_own_talk_screen_looks_as_it_did() {
+    let part = |name: &str, kind: &str, more: Json| {
+        let mut part = json!({"id": id(name).to_string(), "type": kind});
+        let more = more.as_object().unwrap().clone();
+        part.as_object_mut().unwrap().extend(more);
+        part
+    };
+    let small = |name: &str, does: Json, text: &str| {
+        let mut button = part(
+            name,
+            "button",
+            json!({"text": text, "layout": {"padding": [14, 6]},
+            "look": {"size": 16, "radius": 14, "background": "#00000080"}}),
+        );
+        button
+            .as_object_mut()
+            .unwrap()
+            .extend(does.as_object().unwrap().clone());
+        button
+    };
+    let options = part(
+        "options",
+        "box",
+        json!({"when": "has_options",
+        "layout": {"left": "25%", "right": "25%", "top": "30%", "gap": 14}, "children": [
+        part("option", "button", json!({"each": "options", "enabled": "open", "do": "choose",
+            "with": {"option": "{option}"}, "text": "{text}", "layout": {"padding": 18},
+            "look": {"background": "#fff7ed", "color": "#7c2d12", "radius": 30, "size": 24,
+                "hover": {"background": "#fb923c"}}}))]}),
+    );
+    let said = part(
+        "said",
+        "box",
+        json!({"when": "has_line",
+        "layout": {"left": 0, "right": 0, "bottom": 0, "padding": [160, 24, 160, 60], "gap": 6},
+        "look": {"background": "#1c1917e6"}, "children": [
+        part("speaker", "text", json!({"text": "{speaker}", "when": "has_speaker",
+            "look": {"color": "#fdba74", "size": 30}})),
+        part("text", "text", json!({"text": "{text}", "look": {"size": 24, "typed": true}})),
+        part("end", "text", json!({"text": "...", "layout": {"align_self": "end"},
+            "look": {"waits": true}}))]}),
+    );
+    let quick = part(
+        "quick",
+        "box",
+        json!({"layout": {"direction": "row", "gap": 10,
+        "right": 20, "top": 20}, "children": [
+        small("auto", json!({"do": "auto"}), "{word_play_auto}"),
+        small("history", json!({"do": "open", "with": {"screen": "history"}}), "{word_history}"),
+        small("menu", json!({"do": "open", "with": {"screen": "pause"}}), "Menü")]}),
+    );
+    let root = part("root", "box", json!({"children": [said, options, quick]}));
+    let folder = game();
+    folder.write(
+        "ui/talk.screen.json",
+        json!({"format": "rowl.screen/1", "name": "talk",
+        "id": id("talk").to_string(), "root": root}),
+    );
+    let saves = Arc::new(MemoryStorage::default());
+    let mut studio = Studio::open().unwrap();
+    for scene in ["a", "b"] {
+        let play = start(&folder, &saves, Some(id(scene))).unwrap();
+        let picture = studio.png(&play, None, play.size()).unwrap();
+        compare(&format!("own-talk-{scene}"), &picture);
+    }
+}
+
 /// Halfway down: cut off above and below, with its bar, and under what comes after it.
 #[test]
 fn what_scrolls_looks_as_it_did() {

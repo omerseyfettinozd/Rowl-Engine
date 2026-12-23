@@ -18,8 +18,8 @@ pub fn compose(
 ) -> DrawList {
     let mut list = scene.clone();
     if let Some(view) = Viewport::fit(scene.size, size.map(|side| side as f32)) {
-        let picture = |name: &str| images.get(name).map(|(texture, _)| texture);
-        talk.draw(now, view.scale, picture, &mut list.quads);
+        talk.lay_out(scene.size, |name| images.get(name).map(|(_, size)| size));
+        talk.draw(now, view.scale, |name| images.get(name), &mut list.quads);
     }
     list
 }
