@@ -1,6 +1,6 @@
 # ADR 0001 — Proje ve kayıt dosyalarının biçimi
 
-- **Durum:** Ölçüldü (2026-12-11, `spikes/format/`, `docs/design/olcumler-2026-12-11.md`): öneri JSON kalır; onay Chaple'da
+- **Durum:** Ölçüldü (2026-12-11, `spikes/format/`, `docs/design/olcumler-2026-12-11.md`): **Kabul edildi: JSON** (karar 42, 2026-12-23; Chaple kararı veriye göre şefe bıraktı)
 - **Tarih:** 2026-11-29
 - **Tasarım:** `docs/design/veri-modeli.md`
 

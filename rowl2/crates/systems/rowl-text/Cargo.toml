@@ -1,0 +1,11 @@
+[package]
+name = "rowl-text"
+description = "Lays out text and markup with parley."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

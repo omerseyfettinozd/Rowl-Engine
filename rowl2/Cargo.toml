@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["xtask", "apps/*", "crates/*/*"]
+default-members = ["apps/rowl-player", "crates/*/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Every dependency version lives here; crates only write `workspace = true` (rule 9).
+[workspace.dependencies]
+serde_json = "1.0.157"
+toml = "1.2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+# ADR 0003: the bridge catches panics, so "abort" is forbidden here.
+panic = "unwind"

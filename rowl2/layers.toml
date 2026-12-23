@@ -1,0 +1,136 @@
+# Layer table for `cargo xtask check-layers` (docs/design/motor-modulleri.md section 2).
+# `internal` lists the only rowl crates a crate may use. Without it, every crate of a
+# strictly lower layer is allowed. `same_layer` adds named crates of the same layer.
+# `unsafe_modules` lists the only files that may contain `#[allow(unsafe_code)]`.
+
+exempt = ["xtask"]
+
+# External crates that only one crate may depend on.
+[owned]
+bevy_ecs = "rowl-scene"
+cpal = "rowl-audio"
+mlua = "rowl-script"
+opusic-sys = "rowl-audio"
+parley = "rowl-text"
+symphonia = "rowl-audio"
+wgpu = "rowl-render"
+winit = "rowl-platform"
+
+# Network libraries. Only the crates in `allowed` may use them, and nothing below layer 4 may be listed.
+[network]
+allowed = ["rowl-online"]
+crates = ["async-tungstenite", "curl", "h2", "hyper", "isahc", "quinn", "reqwest", "socket2", "surf", "tokio-tungstenite", "tungstenite", "ureq"]
+
+[crates.rowl-platform]
+layer = 0
+internal = []
+# unsafe: window handles and OS calls
+unsafe_modules = ["src/native.rs"]
+
+[crates.rowl-util]
+layer = 1
+internal = []
+
+[crates.rowl-telemetry]
+layer = 1
+internal = ["rowl-util"]
+
+[crates.rowl-vfs]
+layer = 1
+internal = ["rowl-platform", "rowl-util", "rowl-telemetry"]
+
+[crates.rowl-schema]
+layer = 1
+internal = ["rowl-util", "rowl-telemetry"]
+
+[crates.rowl-frame]
+layer = 1
+internal = ["rowl-util"]
+
+[crates.rowl-scene]
+layer = 1
+internal = ["rowl-util", "rowl-telemetry", "rowl-schema"]
+# unsafe: dynamic components in bevy_ecs (ADR 0002)
+unsafe_modules = ["src/dynamic.rs"]
+
+[crates.rowl-module]
+layer = 1
+internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene"]
+
+[crates.rowl-story]
+layer = 1
+internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene", "rowl-module"]
+
+[crates.rowl-save]
+layer = 1
+internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene", "rowl-module", "rowl-story"]
+
+[crates.rowl-render]
+layer = 2
+# unsafe: surface creation from a raw window handle
+unsafe_modules = ["src/surface.rs"]
+
+[crates.rowl-text]
+layer = 2
+
+[crates.rowl-audio]
+layer = 2
+# unsafe: libopus binding
+unsafe_modules = ["src/opus.rs"]
+
+[crates.rowl-script]
+layer = 2
+
+[crates.rowl-ui]
+layer = 2
+
+[crates.rowl-anim]
+layer = 2
+
+[crates.rowl-video]
+layer = 2
+
+[crates.rowl-a11y]
+layer = 2
+
+[crates.rowl-l10n]
+layer = 2
+
+[crates.rowl-runtime]
+layer = 3
+
+[crates.rowl-editor-core]
+layer = 4
+
+[crates.rowl-ffi]
+layer = 4
+same_layer = ["rowl-editor-core"]
+# unsafe: extern "C" entry points (ADR 0003)
+unsafe_modules = ["src/abi.rs"]
+
+[crates.rowl-convert]
+layer = 4
+
+[crates.rowl-pack]
+layer = 4
+
+[crates.rowl-telemetry-cli]
+layer = 4
+
+[crates.rowl-storybot]
+layer = 4
+
+[crates.rowl-online]
+layer = 4
+
+[crates.rowl-player]
+layer = 5
+
+[crates.rowl-player-android]
+layer = 5
+
+[crates.rowl-player-ios]
+layer = 5
+
+[crates.rowl-player-web]
+layer = 5

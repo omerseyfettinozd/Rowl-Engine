@@ -1,0 +1,11 @@
+[package]
+name = "rowl-frame"
+description = "Frame data only: draw list, glyph list, accessibility tree."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

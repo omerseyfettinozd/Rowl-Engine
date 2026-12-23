@@ -1,0 +1,11 @@
+[package]
+name = "rowl-a11y"
+description = "Hands the accessibility tree to the platform."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

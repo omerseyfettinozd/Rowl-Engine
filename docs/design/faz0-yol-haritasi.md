@@ -382,6 +382,8 @@ Alınan her karar baştan tek tek ele alınır; "daha iyisi olabilir miydi?" sor
 | 38 | Editör döşemesi (K9) | Web döşeme prototipi onaylandı: her panel ve sayfa taşınır, Hyprland gibi çalışma alanları ve klavye kısayolları; Faz 3 editörü bu davranışa uyar. Faz 1 için yalnız K27 düzeltme listesi kaldı (2026-12-13) |
 | 39 | Metin kütüphanesi (K5) | cosmic-text yerine parley: PC ve Honor ölçümünde görüntü aynı, parley daha hızlı, bakımsız bağımlılığı yok. Daktilo, ruby ve wgpu atlası Faz 1 iş 37'de ilk doğrulanır; tıkanırsa cosmic-text (2026-12-23) |
 | 40 | Güncel parçalar (K5, K6, K14) | Ölçüt (Chaple): testte iyi çıkan güncel parça kullanılır, ticari lisansı temiz olur. Harf çizme glifo, Vorbis Symphonia, Basis Universal resmî 2.5; Opus libopus kalır. Ölçüm `spikes/part-compare/MEASURE.md` (2026-12-23) |
+| 41 | Faz 1 başladı | Chaple planı istedi ve kararları veriye göre şefe bıraktı. K27 listesi yalnız D7 editör işlerini bekletir; iskelet ve çekirdek başlar (karar 35'in yerine geçer) (2026-12-23) |
+| 42 | Dosya biçimi (ADR 0001) | JSON kalır. Yetki devriyle şef kararı: RON/TOML'dan 2–4 kat hızlı, MessagePack yalnız 1,4–1,9 kat hızlı ama git farkı okunmaz (2026-12-23) |
 
 **Tur tamamlandı (2026-11-29):** Mevcut 24 kararın hepsi gözden geçirildi. Açık kalanlar ölçüme bağlandı: K41 editör dili, ADR 0001 dosya biçimi, K6 ses.
 

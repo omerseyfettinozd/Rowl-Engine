@@ -22,6 +22,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 | D6 Oyuncu (Android) | 21, 34, 35, 44 | Android arka ucu, askı dönüşü | **Kapı B:** iş 44'ün ölçümleri. Telefon gerekince Chaple'a sorulur |
 | D7 Editör temeli | 45, 46, 47, 48, 49, 50, 51, 52, 53 | Köprü, boş kabuk, tek alan düzenleme, önizleme | **Kapı C:** bir satır değişir, git farkı tek alan, önizleme 33 ms içinde yenilenir |
 
+- **D0 bitti (2026-12-23).** 32 crate, kural 0–5, 7, 9 ve 18 (ağ yasağı), 12 kabul testi. Yerel kapı: `rowl2/check.sh`. Yasak bağlantı, GPL lisansı, bozuk kilit ve eksik araç denendi, dördü de kırmızı verdi. Kural 6 ve 8, ilgili crate'ler dolunca eklenir (D2–D3).
 - 45, 46 ve 49 yalnız D0–D2'ye bağlıdır; D3–D4 sürerken boş işçiyle öne alınabilir.
 - Riskli işler dalganın başında denenir: 23 (`dynamic.rs`), 37 (daktilo, ruby, glifo ↔ wgpu atlası), 47 (panik sözleşmesi).
 
@@ -29,11 +30,13 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 
 | Rol | Model | İşler |
 |---|---|---|
-| Şef ve çekirdek yazarı | Opus 5.6 | Plan, arayüz ve test sözleşmesi, birleştirme, ölçüm, commit. Kendi yazdığı: 3, 9, 11, 13, 22, 23, 24, 25, 28, 47, 48 |
+| Şef ve çekirdek yazarı | Opus 5.6 | Plan, arayüz ve test sözleşmesi, birleştirme, ölçüm, commit. Kendi yazdığı: 1, 2, 4, 9, 11, 13, 22, 23, 24, 25, 28, 47, 48 |
 | Zor işçi (çok dosyalı, depoda gezen) | Sonnet 5.6, medium | 17, 20, 26, 27, 29, 30, 32–35, 37, 41, 42, 44, 49, 50, 51 |
-| Kalıplı işçi (sınırı belli, tek seferde dosya üreten) | Gemini Helium, medium | 1, 2, 5–8, 10, 12, 14–16, 18, 19, 21, 31, 36, 38–40, 43, 45, 46, 52, 53; Opus ve Sonnet kodunun ikinci göz denetimi |
-| Yedek ve angarya | Muse Ember 1.1 max (opencode, ücretsiz); o da tıkanırsa SubQ Savant 1.4 | 4, belge ve test verisi, basit düzeltmeler |
+| Ana işçi (yeni dosya, kalıplı iş, test verisi) | Muse Ember 1.1, max (opencode) | 3, 5–8, 10, 12, 14–16, 18, 19, 21, 31, 36, 38–40, 43, 45, 46, 52, 53 |
+| Denetçi ve Ember'in yükseği | Gemini Helium, high | Bütün kodun ikinci göz denetimi; Ember'in geçemediği işler |
 
+- Karar (Chaple, 2026-12-23): "veriye dayalı en mantıklı kararları ver". Ember max ile Helium high'ın kod ajanı puanı neredeyse aynı (45,9 ↔ 46,9). Ember ücretsiz, Helium haftalık kotalı. Bu yüzden hacimli iş Ember'e, dikkat isteyen iş Helium'a gider.
+- Ember eski denemelerde istenmeden satır sildi. Bu yüzden ona yeni dosya yazdırılır, var olan dosyadaki farkı satır satır okunur.
 - Hydrogen kullanılmaz (Chaple, 2026-12-23).
 - Yazan model kendi kodunu denetlemez.
 
@@ -43,7 +46,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 2. İşçi dosyayı üretir. Dış modeller depoya yazmaz; çıktıyı şef uygular.
 3. Şef derler, testleri ve katman denetimini koşar, farkı okur.
 4. Başka bir model denetler. Bulgu ancak kodda doğrulanırsa düzeltilir.
-5. İki denemede geçmeyen iş bir üst modele çıkar: Helium → Sonnet → Opus.
+5. İki denemede geçmeyen iş bir üst modele çıkar: Ember → Helium → Sonnet → Opus.
 6. Kapı yeşilse commit ve push yapılır, bu tablo güncellenir.
 
 - Aynı dosyaya iki işçi verilmez. Aynı anda en çok bir Sonnet ve üç dış işçi çalışır.
@@ -79,7 +82,7 @@ Kendi sınavımız: biçim koruyan JSON düzenleme (iş 49'un küçük hâli), t
 
 GLM-5.3 (OpenRouter ücretsiz) ve NVIDIA üstündeki Kimi ile GLM deneme çağrısına bile yanıt vermedi.
 
-- Helium medium sınırı belli tek dosyada tam puan aldı, ama uzun ajan işinde Helium high'ın 13 puan altında. Bu yüzden ona depoda gezme gerektiren iş verilmez.
+- Helium medium bu sınavı geçti, ama uzun ajan işinde high'ın 13 puan altında. Bu yüzden high kullanılır.
 
 ## 1. İskelet
 
@@ -165,8 +168,7 @@ GLM-5.3 (OpenRouter ücretsiz) ve NVIDIA üstündeki Kimi ile GLM deneme çağr�
 
 | Karar | Etki | Kaynak |
 |---|---|---|
-| JSON kararı onayı netleşmeli. ADR 0001 "onay Chaple'da" der, yol haritası onaylandı der | Veri biçimi satırları 5-15 netleşmeden başlamaz | `0001-veri-bicimi.md:3`; `faz0-yol-haritasi.md:89` |
-| K27 düzeltme listesi (Chaple hazırlıyor) | Karar 35 Faz 1'i buna bağlar. Teknik olarak yalnız D7 editör işleri etkilenir | `faz0-yol-haritasi.md` karar 35, 38 |
+| K27 düzeltme listesi (Chaple hazırlıyor) | Karar 41: Faz 1 beklemez, yalnız D7 editör işleri bekler | `faz0-yol-haritasi.md` karar 35, 38, 41 |
 | Komut ve kalıcı geçmiş deposunun sahibi | Satır 50'nin kalıcı geçmiş kısmı bekler. Tek alan yolu beklemez | `editor-modulleri.md:242` |
 | Gerçek orta ve alt sınır cihazı alımı | Satır 44 kalibrasyonu bekler. Emülatör işi beklemez | `butceler.md:108`; `faz0-yol-haritasi.md:114` |
 
