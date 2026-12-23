@@ -16,6 +16,16 @@ step() {
   fi
   rm -f "$log"
 }
+# Converts every old sample and lets the bot play it to every end in the real engine.
+play_samples() {
+  local dir name
+  dir=$(mktemp -d) || return 1
+  for name in first_light second_signal kayip_tablo; do
+    cargo run --locked -q -p rowl-convert -- "../samples/$name" "$dir/$name" &&
+      cargo run --locked -q -p rowl-storybot -- "$dir/$name" || { rm -rf "$dir"; return 1; }
+  done
+  rm -rf "$dir"
+}
 portable=(-p rowl-platform -p rowl-util -p rowl-telemetry -p rowl-schema -p rowl-scene -p rowl-module -p rowl-story -p rowl-save -p rowl-vfs -p rowl-runtime)
 step lock   cargo metadata --locked --format-version 1
 step fmt    cargo fmt --all --check
@@ -23,6 +33,7 @@ step layers cargo xtask check-layers
 step api    cargo xtask check-api
 step clippy cargo clippy --locked --workspace --all-targets -- -D warnings
 step test   cargo test --locked --workspace
+step samples play_samples
 for t in wasm32-unknown-unknown x86_64-pc-windows-msvc aarch64-linux-android aarch64-apple-darwin; do
   # Crates that build C code need an SDK of the target; they are checked on real devices instead.
   step "${t%%-unknown*}" cargo clippy --locked --target "$t" "${portable[@]}" -- -D warnings

@@ -51,6 +51,9 @@ Yeni motorda bir ajan ya da CI insansız şunları yapabilmeli:
   - **Editörde:** Arka planda, kaydetmeden sonra. Sonuçlar Denetleyici'de uyarı olur (K36), "yolu oynat" düğmesiyle.
   - **CI'da:** Örnek projeler ve altın testler.
   - **Ajan:** MCP aracı `storybot.run` (telemetri §8 sunucusu).
+- **Faz 1 uygulaması (D4):** Rapor `rowl.storybot-report/1`. Bot hikâyeyi `rowl-story` ile gezer, sonra bulduğu yolları gerçek motorda oynar ve ikisini her adımda karşılaştırır.
+  - Betikler çalışmaz. Betikli sahnesi olan oyunda "ulaşılamaz" ve "hiç seçilemez" bulguları **kesin değil** diye ayrılır (`certain: false`) ve çıkış kodunu etkilemez.
+  - Genel sınır 1 M durumdur ve sahnelere eşit paylaştırılır; sınır dolarsa hiçbir şeye "ulaşılamaz" denmez.
 - Hız: 5000 sahneli rastgele hikâye 10 ms keşif, 70 MB. Darboğaz JSON yükleme (87 ms), ileride ikili önbellek.
 
 ### 2.2 Koşul değerlendiricisi (K25 karar 2'nin uygulaması)

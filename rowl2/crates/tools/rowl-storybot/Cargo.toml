@@ -7,5 +7,16 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+rowl-module.workspace = true
+rowl-platform.workspace = true
+rowl-runtime.workspace = true
+rowl-save.workspace = true
+rowl-schema.workspace = true
+rowl-story.workspace = true
+rowl-util.workspace = true
+rowl-vfs.workspace = true
+serde_json.workspace = true
+
 [lints]
 workspace = true

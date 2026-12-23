@@ -50,6 +50,17 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Kapı genişledi:** kural 6 (`cargo xtask check-api`, rustdoc JSON) ve kural 8 (çekirdekte bileşen adı yok). Planlanan kuralların hepsi artık denetleniyor.
 - **Doğrulanmadı:** Android'de hız ölçülmedi; Windows, macOS ve web yalnız derlendi.
 
+**D4 bitti, kapı A geçti (2026-12-23).** İş 26, 27, 28, 29, 30.
+- **Koşul ve hikâye (`rowl-story`):** Koşullar 60 bin rastgele ifadede Luau ile aynı sonucu verdi (betik motorunun reddettiği hiçbir şey kabul edilmedi). Seçim menüsü oyuncuyu kilitlemez.
+- **Kayıt (`rowl-save`):** Yaz, yükle, geri sar, profil. Bozuk dosya `.broken-N` adıyla saklanır; yeni sürümün ya da başka oyunun kaydına dokunulmaz.
+- **Dönüştürücü (`rowl-convert`):** Üç eski örnek hatasız dönüşür. Kaynağa dokunulmaz, her kayıp raporda satır satır yazar.
+- **Bot (`rowl-storybot`):** Bütün dalları gezer, bulduğu yolları gerçek motorda oynar, her yerde kaydedip yükler, sahne silip eski kaydı yükler.
+- **Kapı A:** `check.sh` içindeki `samples` adımı. `first_light` 3/3 sahne ve 2/2 seçenek, sorun 0.
+- **`kayip_tablo`:** 172/184 sahne. Kalan 12 sahne `hoca.lua` betiğinin verdiği ipucuna bağlı; betikler D5'te çalışınca açılır. Bağımsız bir arama iki sayıyı da doğruladı (betiksiz 172, betikle 184).
+- **Ölçüm (PC, `rowl-storybot/examples/bench.rs`):** 1000 sahnelik tipik hikâye: yükleme 28 ms, gezme 15 ms. 5000 sahne: 131 ms ve 77 ms. 2^30 durumlu kötü örnek 6 sn'de örneklenir ve rapor bunu söyler.
+- **Bilinen fark:** Eski motor `condition` bileşenini hiç çalıştırmıyordu; dönüşen oyunda çalışır ve yol değişebilir. Dönüştürücü bunu uyarır.
+- **Doğrulanmadı:** Dönüşen oyunun görüntüsü (çizim D6'da); eski motorun yazdığı gerçek bir kayıt dosyası; kayıt yazma süresi.
+
 ### 0.2 Kim ne yapar
 
 | Rol | Model | İşler |

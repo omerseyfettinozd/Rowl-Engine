@@ -417,6 +417,11 @@ pub struct EventPolicy {
 | `input.*` | runtime (kare başı) | eylem | ✓ (süzülmüş) | — | Dev |
 
 - `story.*` olayları telemetri kataloğunda yok; katalog bu belgeyle birlikte genişletilir (K11).
+- **Uygulanan adlar (D4):** Hepsi `rowl.` ile başlar.
+  - Hikâye duyurur: `rowl.scene.enter/exit/resume`, `rowl.story.line_shown/menu_shown/choice_made/end/problem`.
+  - Hikâye dinler: `rowl.story.start{scene?}`, `rowl.story.advance`, `rowl.story.choose{option}`.
+  - Kayıt dinler: `rowl.save.write/load{slot}`, `rowl.save.back`, `rowl.save.flush`; duyurur: `rowl.save.written/loaded/failed`.
+  - `choice.all_false`, `rowl.story.problem` olayının kodudur; `save.fallback`, `rowl.save.loaded` olayının `via` alanıdır.
 - Olay adlarında ad alanı kuralı §10, soru 12'de açıktır.
 
 ### 6.3 Abonelik
