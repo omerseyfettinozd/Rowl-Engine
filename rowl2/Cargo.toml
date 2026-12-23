@@ -36,6 +36,8 @@ serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 toml = "1.2"
 # Only rowl-render may use it; the web needs WebGL2 as well (ADR 0004).
 wgpu = "31.0.1"
+# Only rowl-platform may use it.
+winit = "0.30"
 bytemuck = "1"
 pollster = "1.0.3"
 uuid = { version = "1.30", features = ["v5", "v7"] }

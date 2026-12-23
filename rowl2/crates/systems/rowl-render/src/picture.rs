@@ -52,9 +52,13 @@ impl Picture {
         let size = self.texture.size();
         let row = size.width * 4;
         let padded = row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let bytes = u64::from(padded) * u64::from(size.height);
+        if bytes > gpu.device.limits().max_buffer_size {
+            return Err(failed(&"it is too large"));
+        }
         let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("read"),
-            size: u64::from(padded) * u64::from(size.height),
+            size: bytes,
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });

@@ -18,23 +18,28 @@ fn levels(width: u32, height: u32, rgba: &[u8]) -> Vec<([u32; 2], Vec<u8>)> {
         && (*w > 1 || *h > 1)
     {
         let (small_w, small_h) = ((w / 2).max(1), (h / 2).max(1));
+        // How much of each old column or row is in a new one; an odd side does not divide evenly.
+        let shares = |new: u32, old: u32, at: u32| {
+            let (from, to) = (at * old, (at + 1) * old);
+            (from / new..to.div_ceil(new)).map(move |part| {
+                let share = to.min((part + 1) * new) - from.max(part * new);
+                (part as usize, u64::from(share))
+            })
+        };
+        let all = u64::from(*w) * u64::from(*h);
         let mut small = Vec::with_capacity(small_w as usize * small_h as usize * 4);
         for y in 0..small_h {
-            // An odd side gives its last row to the last pixel as well.
-            let rows = y * h / small_h..((y + 1) * h).div_ceil(small_h);
             for x in 0..small_w {
-                let columns = x * w / small_w..((x + 1) * w).div_ceil(small_w);
-                let mut sum = [0_u32; 4];
-                for row in rows.clone() {
-                    for column in columns.clone() {
-                        let at = (row as usize * *w as usize + column as usize) * 4;
+                let mut sum = [0_u64; 4];
+                for (row, high) in shares(small_h, *h, y) {
+                    for (column, wide) in shares(small_w, *w, x) {
+                        let at = (row * *w as usize + column) * 4;
                         for (sum, value) in sum.iter_mut().zip(&pixels[at..at + 4]) {
-                            *sum += u32::from(*value);
+                            *sum += u64::from(*value) * high * wide;
                         }
                     }
                 }
-                let count = rows.len() as u32 * columns.len() as u32;
-                small.extend(sum.map(|sum| ((sum + count / 2) / count) as u8));
+                small.extend(sum.map(|sum| ((sum + all / 2) / all) as u8));
             }
         }
         levels.push(([small_w, small_h], small));
@@ -49,8 +54,10 @@ pub(crate) fn upload(
 ) -> Result<wgpu::TextureView, RenderError> {
     let most = gpu.longest_side();
     let sides = 1..=most;
-    let bytes = u64::from(width) * u64::from(height) * 4;
-    if !sides.contains(&width) || !sides.contains(&height) || rgba.len() as u64 != bytes {
+    if !sides.contains(&width)
+        || !sides.contains(&height)
+        || rgba.len() as u64 != u64::from(width) * u64::from(height) * 4
+    {
         return Err(RenderError::BadImage {
             width,
             height,
@@ -113,6 +120,10 @@ mod tests {
         assert_eq!(sizes, [[5, 3], [2, 1], [1, 1]]);
         let row = [10, 20, 30].map(|v| [v, v, v, 255]).concat();
         assert_eq!(levels(3, 1, &row)[1].1, [20, 20, 20, 255]);
+        // An odd side keeps its brightness: 510 in 7 pixels, 218.6 in 3.
+        let line = [0, 0, 255, 0, 255, 0, 0].map(|v| [v, v, v, 255]).concat();
+        let small = &levels(7, 1, &line)[1].1;
+        assert_eq!([small[0], small[4], small[8]], [36, 146, 36]);
         // Each small pixel is made of the four above it.
         let grey = |v: &[u8]| v.iter().flat_map(|&v| [v, v, v, 255]).collect::<Vec<_>>();
         let fields = [

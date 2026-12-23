@@ -140,6 +140,7 @@ fn images_are_drawn_and_missing_ones_are_told() {
         ([0, 1], 0),
         ([1, 0], 0),
         ([100_000, 1], 400_000),
+        ([1 << 31, 1 << 31], 0),
     ] {
         let error = set(&mut bench, size, &vec![0; bytes]).unwrap_err();
         assert!(
@@ -161,6 +162,8 @@ fn many_quads_and_no_quads() {
     let (painted, at) = bench.draw([100, 50], quads.collect());
     assert_eq!((painted.calls, at(99, 25)), (1, [255, 0, 0, 255]));
     assert!(Picture::new(&bench.gpu, [0, 5]).is_err());
+    let large = Picture::new(&bench.gpu, [8193, 8192]).unwrap();
+    assert!(matches!(large.read(&bench.gpu), Err(RenderError::Read(_))));
 }
 
 /// Stripes finer than the screen become grey instead of flickering black and white.

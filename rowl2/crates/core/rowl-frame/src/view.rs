@@ -10,7 +10,8 @@ pub struct Viewport {
 }
 
 impl Viewport {
-    /// `None` when there is nothing to see: a minimised window or a project without a size.
+    /// `None` when there is nothing to see: a minimised window or a project without a
+    /// usable size.
     pub fn fit(size: [f32; 2], window: [f32; 2]) -> Option<Self> {
         let usable = |[w, h]: [f32; 2]| w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0;
         if !usable(size) || !usable(window) {
@@ -18,6 +19,10 @@ impl Viewport {
         }
         let scale = (window[0] / size[0]).min(window[1] / size[1]);
         let (w, h) = (size[0] * scale, size[1] * scale);
+        // Sizes at the ends of what numbers can hold.
+        if !usable([w, h]) || !scale.is_normal() {
+            return None;
+        }
         Some(Self {
             area: Rect::new((window[0] - w) / 2.0, (window[1] - h) / 2.0, w, h),
             scale,

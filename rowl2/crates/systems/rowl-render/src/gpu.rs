@@ -20,7 +20,8 @@ impl Gpu {
     }
 
     pub(crate) async fn open(adapter: &wgpu::Adapter) -> Result<Self, RenderError> {
-        // What WebGL2 can do is enough, and what works here then works everywhere.
+        // What WebGL2 can do is enough. Only the size of images follows the card, since pictures
+        // of 4K are common.
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {

@@ -56,6 +56,10 @@ fn the_picture_fits_into_every_window() {
     near(wide.to_picture([760.0, 0.0]), [0.0, 0.0]);
     near(wide.to_picture([0.0, 540.0]), [-760.0, 540.0]);
     near(fit(960.0, 540.0).to_picture([480.0, 270.0]), [960.0, 540.0]);
+    for tiny in [1e-38, f32::MIN_POSITIVE, 1e-45] {
+        assert_eq!(Viewport::fit([tiny; 2], [100.0; 2]), None);
+        assert_eq!(Viewport::fit([f32::MAX; 2], [tiny; 2]), None);
+    }
     for bad in [
         [0.0, 5.0],
         [5.0, 0.0],
