@@ -89,7 +89,8 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - "Tuş → kare" görüntünün ekran kartına verildiği andır; ekranın onu göstermesi (tarama) sayılmaz.
 - Android 9 ve 16 emülatöründe açılış, dokunma, geri tuşu, üç kez arka plana gidip dönme çalıştı; dönüşte yalnız pencere yüzeyi yenilendi. Android 9'da Vulkan yok, 16'da yazılımla taklit; ikisinde de kendiliğinden GL'e geçti.
 - **Altın kareler:** `apps/rowl-player/tests/golden.rs`, iki sahne. NVIDIA ile AMD arasında en büyük fark 2, farklı piksel 0 (sınır 8 ve %0,1). İlk koşu yuvarlak köşelerde 9 verdi; sınır yükseltilmedi, kenar yumuşatması düzeltildi.
-- **Ölçülmedi:** gerçek telefon (Honor'a dokunulmuyor), gerçek alt sınır cihazı, telefonda Vulkan, tam kuruluma düşüş (uyumsuz yüzey elde edilemedi, yalnız kodda var).
+- **Gerçek telefon (Honor DNY-NX9, Android 16, Adreno 720, Vulkan; 3 koşu, 2026-12-23):** ilk kare kurulumdan sonraki ilk açılışta 1,0 sn, sonra 0,27–0,31 sn; tuş→kare p50 4,4–4,9 ms, p99 6,2–8,9 ms; çizim p99 6,2–7,2 ms; dururken 0 çizim; en çok 197 MB.
+- **Ölçülmedi:** gerçek alt sınır cihazı, tam kuruluma düşüş (uyumsuz yüzey elde edilemedi, yalnız kodda var).
 
 **Plandan sapmalar**
 - Yeni crate'ler: `rowl-game` (proje klasörü ya da paket okuma), `rowl-basis` (KTX2). `rowl-ui` sonraya kaldı; diyalog ve seçim kutusunu şimdilik oyuncu çizer.
@@ -117,7 +118,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - `Dock.Avalonia` kullanılmadı: yerleşim kendi modelimiz (`PanelLayout`), her panel her yere gidebilir. Sürükleyerek taşıma Faz 3'te.
 - `include/rowl.h` üretilmez; C arayüzünün tek kullanıcısı C#. Üretilen dosyayı `build.rs` değil `cargo xtask bindings` yazar.
 - Testler makinedeki .NET 11 çalışma zamanıyla koşar (hedef net10.0).
-- **Android editörü (iş 45 ve 53'ün Android yarısı) yapıldı:** `Rowl.Editor.Android`, uzun metinde sistemin `EditText` kutusu. Android 9 ve 16 emülatöründe denendi: klasörden proje alma, sahne çizimi, yazma, geri alma, klavye payı, döndürme, süreç ölümünden dönme, projeyi klasöre geri verme (yalnız değişen satırlar farklı). Projeler uygulamanın kendi klasörüne kopyalanır, çünkü motor gerçek dosya ister; SAF ile yerinde açma K38. Gerçek telefonda denenmedi. Çözümde değil, kapı onu derlemez: `editor/src/Rowl.Editor.Android/build.sh`.
+- **Android editörü (iş 45 ve 53'ün Android yarısı) yapıldı:** `Rowl.Editor.Android`, uzun metinde sistemin `EditText` kutusu. Android 9 ve 16 emülatöründe denendi: klasörden proje alma, sahne çizimi, yazma, geri alma, klavye payı, döndürme, süreç ölümünden dönme, projeyi klasöre geri verme (yalnız değişen satırlar farklı). Projeler uygulamanın kendi klasörüne kopyalanır, çünkü motor gerçek dosya ister; SAF ile yerinde açma K38. Honor'da (Android 16, 2026-12-23) proje alma, sahne, yazma, klavye payı, geri alma, süreç kapanınca dönme ve klasöre verme geçti; döndürme orada denenmedi. Çözümde değil, kapı onu derlemez: `editor/src/Rowl.Editor.Android/build.sh`.
 - Editörün lisansı `rowl2/editor/LICENSE`: FSL-1.1-MIT, hak sahibi Ömer Seyfettin Özdemir (2026-12-23).
 
 ### 0.2 Kim ne yapar
