@@ -187,9 +187,13 @@ impl Player {
 
     /// Opens a screen; the story waits for it.
     fn pause(&mut self, now: Duration) {
+        self.show(now, "pause");
+    }
+
+    fn show(&mut self, now: Duration, screen: &str) {
         self.stop_skipping(now);
         self.held = None;
-        if self.menus.show(&self.play, "pause") {
+        if self.menus.show(&self.play, screen) {
             self.paused = Some(now);
             self.changed = true;
         }
@@ -350,9 +354,34 @@ impl Player {
             } => {
                 let place = place(&self.play, from);
                 self.sliding = on(self, from) && self.slide_to(now, place);
+                if let (false, Some(place), Some(view)) = (self.sliding, place, self.menus.view()) {
+                    view.grab(place);
+                }
             }
             Gesture::Drag { at, .. } if self.sliding => {
                 self.slide_to(now, place(&self.play, at));
+            }
+            Gesture::Drag { at, .. } => {
+                if let (Some(place), Some(view)) = (place(&self.play, at), self.menus.view()) {
+                    view.drag(place);
+                }
+            }
+            Gesture::DragEnd { velocity: [_, y] } => {
+                let size = self.play.size().map(|side| side as f32);
+                let fit = Viewport::fit(size, window.size().map(|side| side as f32));
+                if let (Some(fit), Some(view)) = (fit, self.menus.view()) {
+                    view.drop(y / fit.scale);
+                }
+            }
+            Gesture::DragCancel => {
+                if let Some(view) = self.menus.view() {
+                    view.drop(0.0);
+                }
+            }
+            Gesture::Scroll { at, lines: [_, y] } => {
+                if let (Some(place), Some(view)) = (place(&self.play, at), self.menus.view()) {
+                    view.wheel(place, y);
+                }
             }
             Gesture::Tap {
                 button: Button::Second,
@@ -375,6 +404,21 @@ impl Player {
             "Enter" | "NumpadEnter" | "Space" if !key.repeat => return self.press(window, now),
             // The key for a pause does not end the game.
             "KeyP" if self.menus.name() == Some("title") => return,
+            "KeyH" if self.menus.name() == Some("history") && !key.repeat => {
+                return self.close(now);
+            }
+            "PageUp" | "PageDown" | "Home" | "End" => {
+                let by = match key.code.as_str() {
+                    "PageUp" => -0.9,
+                    "PageDown" => 0.9,
+                    "Home" => f32::NEG_INFINITY,
+                    _ => f32::INFINITY,
+                };
+                if let Some(view) = self.menus.view() {
+                    view.leap(by);
+                }
+                return;
+            }
             "Escape" | "KeyP" | "BrowserBack" if !key.repeat => return self.close(now),
             "F11" if !key.repeat => return window.set_fullscreen(!window.fullscreen()),
             _ => return,
@@ -502,6 +546,7 @@ impl Player {
             "Backspace" | "PageUp" => self.play.back(),
             // The last one is the key of a phone.
             "Escape" | "KeyP" | "BrowserBack" => return self.pause(now),
+            "KeyH" => return self.show(now, "history"),
             "KeyA" => {
                 let auto = self.talk.pace() == Pace::Auto;
                 let pace = if auto { Pace::Own } else { Pace::Auto };

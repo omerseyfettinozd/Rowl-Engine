@@ -1,12 +1,13 @@
 use std::fmt;
 
-use rowl_schema::{Screen, ScreenNode};
+use rowl_schema::{Screen, ScreenNode, Value};
 use rowl_story::Condition;
 use rowl_util::Id;
-use taffy::Style;
+use taffy::style::{Overflow, Style};
 
 use crate::Data;
 use crate::layout::style;
+use crate::scroll::Scroll;
 
 /// What a part of a screen is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -80,6 +81,7 @@ pub(crate) struct Part {
     pub enabled: Test,
     pub each: Option<String>,
     pub style: Style,
+    pub scroll: Option<Scroll>,
     pub look: Data,
     pub children: Vec<Part>,
 }
@@ -124,6 +126,26 @@ fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> 
     let when = test(node.when.as_deref(), "when", &mut complain);
     let enabled = test(node.enabled.as_deref(), "enabled", &mut complain);
     let style = style(&node.layout, &mut complain);
+    let scroll = (style.overflow.y == Overflow::Scroll).then(|| Scroll {
+        end: matches!(node.layout.get("scroll"), Some(Value::Text(text)) if text == "end"),
+        ..Scroll::default()
+    });
+    if scroll.is_some() && node.children.is_empty() {
+        complain("only the parts in a part can be scrolled".to_owned());
+    }
+    let mut children: Vec<Part> = node
+        .children
+        .iter()
+        .map(|child| part(child, in_button || kind.takes(), complaints))
+        .collect();
+    if scroll.is_some() {
+        // There is always room for them, so they need not become smaller.
+        for (child, node) in children.iter_mut().zip(&node.children) {
+            if !node.layout.contains_key("shrink") {
+                child.style.flex_shrink = 0.0;
+            }
+        }
+    }
     Part {
         id: node.id,
         kind,
@@ -135,11 +157,8 @@ fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> 
         each: node.each.clone(),
         style,
         look: node.look.clone(),
-        children: node
-            .children
-            .iter()
-            .map(|child| part(child, in_button || kind.takes(), complaints))
-            .collect(),
+        scroll,
+        children,
     }
 }
 

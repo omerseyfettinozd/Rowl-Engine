@@ -2,6 +2,7 @@
 #![deny(unsafe_code)]
 
 mod fonts;
+mod history;
 mod menus;
 mod panel;
 mod play;

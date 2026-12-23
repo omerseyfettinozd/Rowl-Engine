@@ -110,7 +110,7 @@
 - **Çalışmayan parça ekranı bozmaz:** yazara hangi parçada neyin yanlış olduğu söylenir, gerisi çalışır.
 - **Odak:** ok tuşları aynı satır ya da sütunda gider ve uçtan başa döner; orada başka düğme yoksa o yöndeki en yakına geçer. `Sonraki/önceki` her düğmeye ulaşır.
 - **Sınır:** bir ekranda en çok 10 bin parça; iç içe listeler motoru kilitlemez.
-- **Eksik:** çizim ve diyalog kutusunun taşınması (iş 58), sürgü ve onay kutusu (iş 61), kaydırma (iş 62).
+- **Eksik:** çizim ve diyalog kutusunun taşınması (iş 58), sürgü ve onay kutusu (iş 61), kaydırma (iş 62). 58b dışında hepsi geldi.
 
 ### İş 58a: ekranların çizimi (2026-12-24)
 
@@ -164,6 +164,15 @@
 - `look` ekleri: `track`, `fill`, `knob` (renk), `thickness`.
 - Metinde `{volume%}` sayıyı yüzde yazar.
 - Yeni düğme işleri: `reset`, `fullscreen`. Yeni değerler: motorun bütün ayarları her zaman, `has_window`.
+
+### İş 62: geçmiş ekranı ve kaydırma (2026-12-24)
+
+- Duraklatmadan ya da `H` ile açılır, en yeni satırdan başlar. Geri sarınca kısalır, yüklenen kaydın geçmişi gelir. En çok 1000 satır; ekran `values` içinde `history_length` ile kaç tane istediğini söyler, bizimki 200.
+- Her giriş: `speaker`, `text`, `has_speaker`, `scene`. Yazar bunlarla kendi geçmiş ekranını yapar.
+- **Kaydırma her ekranda var:** bir `box` için `layout.scroll`: `true` baştan, `"end"` sondan başlar. İçindekiler küçülmez, kutunun dışında görünmez ve dışarıda tıklanamaz. İç içe olabilir.
+- Tekerlek, parmak (bırakınca akar), çubuk, `Page Up/Down`, `Home/End`. Yukarı/aşağı ok, içinde düğme yoksa kaydırır; varsa düğmeler arasında gider ve seçileni görünür yere getirir.
+- Çubuğun görünüşü: kutunun `look` içindeki `knob`, `track`, `thickness` (0 gizler).
+- **Eksik:** metindeki değişkenler o anki değil şimdiki değerini gösterir; metin içi biçim (kalın, renk) düz yazıya döner; seçilen seçenekler yazılmaz; yatay kaydırma yok.
 
 ### Yazarın yazı tipleri (2026-12-24)
 

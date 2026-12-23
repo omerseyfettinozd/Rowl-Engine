@@ -94,6 +94,36 @@
             }
           },
           {
+            "id": "2f17bd52-9bbb-58d5-b833-ff309b253f5e",
+            "type": "button",
+            "do": "open",
+            "text": "{word_history}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "history"
+            }
+          },
+          {
             "id": "1ca1742d-5245-53e5-be4e-3a299c7d649a",
             "type": "button",
             "do": "open",

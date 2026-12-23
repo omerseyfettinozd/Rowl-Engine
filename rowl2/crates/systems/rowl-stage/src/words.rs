@@ -3,7 +3,7 @@
 use rowl_schema::Project;
 
 /// Name, English, Turkish.
-const WORDS: [[&str; 3]; 47] = [
+const WORDS: [[&str; 3]; 49] = [
     ["start", "New game", "Yeni oyun"],
     ["continue", "Continue", "Devam et"],
     ["resume", "Resume", "Oyuna dön"],
@@ -27,6 +27,12 @@ const WORDS: [[&str; 3]; 47] = [
     ],
     ["close", "Close", "Kapat"],
     ["preferences", "Settings", "Ayarlar"],
+    ["history", "History", "Geçmiş"],
+    [
+        "no_history",
+        "Nothing was said yet.",
+        "Henüz bir şey söylenmedi.",
+    ],
     ["reading", "Text", "Metin"],
     ["sound", "Sound", "Ses"],
     ["text_speed", "Text speed", "Metin hızı"],

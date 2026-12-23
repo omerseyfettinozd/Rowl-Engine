@@ -58,7 +58,9 @@ impl Page {
 
     /// The button at a place, the topmost one. It may be one that cannot be used.
     pub fn at(&self, place: [f32; 2]) -> Option<usize> {
-        let hit = |piece: &Piece| piece.kind.takes() && piece.area.contains(place);
+        let hit = |piece: &Piece| {
+            piece.kind.takes() && piece.seen().is_some_and(|area| area.contains(place))
+        };
         self.pieces.iter().rposition(hit)
     }
 

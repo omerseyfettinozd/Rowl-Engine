@@ -4,8 +4,9 @@
 mod common;
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
-use common::{Folder, id, line, project, scene};
+use common::{Folder, id, line, object, project, scene};
 use rowl_audio::Silence;
 use rowl_game::Files;
 use rowl_platform::{MemoryStorage, RelPath, Storage};
@@ -132,6 +133,7 @@ fn from_the_title_into_the_story_and_back() {
         [
             "close",
             "back",
+            "open history",
             "open saves",
             "open preferences",
             "open leave",
@@ -264,6 +266,7 @@ fn an_author_decides_about_every_screen() {
         [
             "close",
             "back",
+            "open history",
             "open saves",
             "open preferences",
             "open quit"
@@ -559,5 +562,162 @@ fn every_setting_can_be_changed() {
     assert_eq!(
         press(&mut menus, &mut play, "fullscreen"),
         Some(Wish::Fullscreen)
+    );
+}
+
+/// A story whose only scene says so many lines.
+fn talkative(test: &str, count: usize) -> Folder {
+    let lines: Vec<Json> = (0..count)
+        .map(|at| json!({"content_id": id(&format!("line/{at}")), "text": format!("<b>Line</b> {at}")}))
+        .collect();
+    let said = json!({"speaker": "Ada", "lines": lines});
+    project(
+        test,
+        vec![scene(
+            "a",
+            &[object("a", "dialogue", &[("dialogue", said)])],
+            &[],
+        )],
+    )
+}
+
+/// The first and the last text of the list that is seen, and how many texts there are.
+fn told(menus: &mut Menus, play: &Play) -> (Option<String>, Option<String>, usize) {
+    let view = menus.view().unwrap();
+    view.lay_out(play.size().map(|side| side as f32), |_| None);
+    let texts = view.texts();
+    let lines: Vec<&String> = texts
+        .iter()
+        .filter(|text| text.starts_with("Line"))
+        .collect();
+    let count = lines.len();
+    (
+        lines.first().map(|it| (*it).clone()),
+        lines.last().map(|it| (*it).clone()),
+        count,
+    )
+}
+
+#[test]
+fn the_history_tells_what_was_said() {
+    let folder = talkative("history", 300);
+    let mut play = open(&folder, &Arc::new(MemoryStorage::default()));
+    let mut menus = Menus::default();
+    // Before the story there is nothing to tell, but a way back.
+    menus.show(&play, "history");
+    assert_eq!(told(&mut menus, &play).2, 0);
+    assert_eq!(buttons(&mut menus), ["close"]);
+    play.begin(None);
+    let mut menus = Menus::default();
+    let line = |at: usize| Some(format!("Line {at}"));
+    menus.show(&play, "history");
+    assert_eq!(told(&mut menus, &play), (line(0), line(0), 1));
+    for _ in 0..250 {
+        play.advance();
+        play.step(0.0);
+    }
+    // The newest ones, as many as the screen asks for, and without their tags.
+    menus.show(&play, "history");
+    assert_eq!(told(&mut menus, &play), (line(51), line(250), 200));
+    // Whoever goes back has not heard them yet.
+    for _ in 0..3 {
+        play.back();
+        play.step(0.0);
+    }
+    menus.show(&play, "history");
+    assert_eq!(told(&mut menus, &play), (line(48), line(247), 200));
+}
+
+#[test]
+fn the_history_scrolls() {
+    let folder = talkative("scroll", 60);
+    let mut play = open(&folder, &Arc::new(MemoryStorage::default()));
+    play.begin(None);
+    for _ in 0..59 {
+        play.advance();
+        play.step(0.0);
+    }
+    let mut menus = Menus::default();
+    menus.show(&play, "history");
+    told(&mut menus, &play);
+    let view = menus.view().unwrap();
+    // Draws for a while, and tells how far it is scrolled.
+    let mut time = Duration::ZERO;
+    let mut look = |view: &mut rowl_stage::ScreenView| {
+        for _ in 0..200 {
+            time += Duration::from_millis(16);
+            view.draw(time, 1.0, |_| None, &mut Vec::new());
+        }
+        assert!(!view.moves());
+        view.scrolled().unwrap()
+    };
+    let end = look(view);
+    assert!(end > 500.0);
+    // There is no button in the list, so a key scrolls until the list ends.
+    view.go(Way::Up);
+    assert!(view.moves() && view.choose().is_none());
+    let up = look(view);
+    assert!(up < end - 50.0);
+    view.go(Way::Down);
+    assert_eq!((look(view), view.choose()), (end, None));
+    view.go(Way::Down);
+    assert_eq!(view.choose().unwrap().name, "close");
+    // Two lines of the wheel at once go as far as one after the other.
+    let on = [600.0, 300.0];
+    view.wheel(on, 2.0);
+    let two = look(view);
+    view.wheel(on, -2.0);
+    assert!((look(view) - end).abs() < 0.1);
+    view.wheel(on, 1.0);
+    view.wheel(on, 1.0);
+    assert!((look(view) - two).abs() < 0.1);
+    view.wheel(on, f32::NAN);
+    assert!(!view.moves());
+    // Not over the list.
+    view.wheel([600.0, 10.0], 1.0);
+    assert!((look(view) - two).abs() < 0.1);
+    view.leap(f32::NEG_INFINITY);
+    assert_eq!(look(view), 0.0);
+    // A finger takes the content along, and it goes on for a while.
+    assert!(!view.grab([600.0, 10.0]));
+    assert!(view.grab(on));
+    view.drag([600.0, 200.0]);
+    let held = look(view);
+    assert!((held - 150.0).abs() < 0.1, "{held}");
+    view.drop(-400.0);
+    assert!((look(view) - 300.0).abs() < 1.0);
+    // The bar goes the other way, and farther.
+    view.leap(f32::NEG_INFINITY);
+    assert!(view.grab([1280.0 * 0.91 - 4.0, 200.0]));
+    view.drag([1160.0, 250.0]);
+    view.drop(0.0);
+    assert!(look(view) > 150.0);
+}
+
+/// Prints how long a full history takes; `cargo test --release -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement"]
+fn how_long_a_history_takes() {
+    let folder = talkative("time", 200);
+    let mut play = open(&folder, &Arc::new(MemoryStorage::default()));
+    play.begin(None);
+    for _ in 0..199 {
+        play.advance();
+        play.step(0.0);
+    }
+    let mut menus = Menus::default();
+    let began = Instant::now();
+    menus.show(&play, "history");
+    let shown = began.elapsed();
+    told(&mut menus, &play);
+    let laid_out = began.elapsed() - shown;
+    let began = Instant::now();
+    menus
+        .view()
+        .unwrap()
+        .draw(Duration::ZERO, 1.0, |_| None, &mut Vec::new());
+    println!(
+        "filled {shown:?}, laid out {laid_out:?}, drawn {:?}",
+        began.elapsed()
     );
 }

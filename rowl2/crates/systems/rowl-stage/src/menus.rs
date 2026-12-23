@@ -4,6 +4,7 @@ use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
 use rowl_ui::{Action, Data, Way};
 
+use crate::history;
 use crate::play::Play;
 use crate::screen::ScreenView;
 use crate::settings;
@@ -11,9 +12,10 @@ use crate::slots;
 use crate::words::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 8] = [
+const OWN: [(&str, &str); 9] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
+    ("history", include_str!("../screens/history.screen.json")),
     ("quit", include_str!("../screens/quit.screen.json")),
     ("leave", include_str!("../screens/leave.screen.json")),
     ("saves", include_str!("../screens/saves.screen.json")),
@@ -188,6 +190,7 @@ impl Menus {
         let slots = slots::values(&self.slots, values, word);
         data.extend(values.clone());
         data.extend(slots);
+        data.extend(history::values(play, values));
         let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
         let known = [
             ("title", text(play.title())),

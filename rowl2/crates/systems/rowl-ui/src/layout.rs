@@ -4,7 +4,7 @@ use rowl_schema::Value;
 use taffy::prelude::{length, percent};
 use taffy::style::{
     AlignItems, Dimension, FlexDirection, FlexWrap, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, Position, Style,
+    LengthPercentageAuto, Overflow, Position, Style,
 };
 use taffy::{Rect, Size};
 
@@ -148,6 +148,14 @@ fn set(style: &mut Style, name: &str, value: &Value) -> Option<bool> {
             };
         }
         "padding" => style.padding = sides(value)?,
+        "scroll" => {
+            style.overflow.y = match value {
+                Value::Bool(false) => Overflow::Visible,
+                Value::Bool(true) => Overflow::Scroll,
+                Value::Text(text) if text == "start" || text == "end" => Overflow::Scroll,
+                _ => return None,
+            }
+        }
         "align" => style.align_items = align(value)?,
         "align_self" => style.align_self = Some(align(value)?),
         "justify" => style.justify_content = justify(value)?,

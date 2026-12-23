@@ -656,3 +656,146 @@ fn a_slider_that_cannot_be_used_stays() {
     assert_eq!(page.slide(Some(0), Way::Left), None);
     assert_eq!(page.slide_to(Some(0), 50.0), None);
 }
+
+/// A list of `count` rows, each 50 high, in a box that is 200 high and begins at 100.
+fn scrolled(count: usize, scroll: Json, row: &str) -> Page {
+    let root = json!({"name": "root", "type": "box", "layout": {"padding": [0, 100]}, "children": [
+        {"name": "list", "type": "box", "layout": {"scroll": scroll, "height": 200, "shrink": 0},
+            "children": [{"name": "row", "type": row, "each": "rows", "do": "go",
+                "layout": {"height": 50}}]},
+        {"name": "close", "type": "button", "do": "close", "layout": {"height": 50}}]});
+    page(&sheet(root), json!({"rows": vec![1; count]}))
+}
+
+/// Where the first row begins.
+fn top(page: &Page) -> f32 {
+    page.pieces[find(page, "list") + 1].area.y
+}
+
+#[test]
+fn content_without_room_scrolls() {
+    let mut page = scrolled(10, json!(true), "box");
+    let list = find(&page, "list");
+    let state = |page: &Page| {
+        page.pieces[list]
+            .scroll
+            .map(|scroll| (scroll.at, scroll.most))
+    };
+    // The rows keep their height, and what comes after the list its place.
+    assert_eq!((state(&page), top(&page)), (Some((0.0, 300.0)), 100.0));
+    assert_eq!(page.pieces[find(&page, "close")].area.y, 300.0);
+    assert_eq!(page.scroll(list, 120.0), 120.0);
+    assert_eq!((state(&page), top(&page)), (Some((120.0, 300.0)), -20.0));
+    let row = |page: &Page, at: usize| page.pieces[list + 1 + at].seen();
+    assert_eq!(row(&page, 1), None);
+    assert_eq!(row(&page, 2), Some(Rect::new(0.0, 100.0, 1280.0, 30.0)));
+    assert_eq!(row(&page, 6), Some(Rect::new(0.0, 280.0, 1280.0, 20.0)));
+    assert_eq!(row(&page, 7), None);
+    // Not farther than there is something.
+    assert_eq!(page.scroll(list, f32::INFINITY), 180.0);
+    assert_eq!(page.scroll(list, 1.0), 0.0);
+    assert_eq!(page.scroll(list, f32::NAN), 0.0);
+    assert_eq!(page.scroll(list, -1e9), -300.0);
+    assert_eq!(page.scroll(0, 10.0), 0.0);
+    assert_eq!(top(&page), 100.0);
+
+    let end = scrolled(10, json!("end"), "box");
+    assert_eq!((state(&end), top(&end)), (Some((300.0, 300.0)), -200.0));
+    let short = scrolled(3, json!("end"), "box");
+    assert_eq!((state(&short), top(&short)), (Some((0.0, 0.0)), 100.0));
+}
+
+#[test]
+fn only_what_can_go_that_way_scrolls() {
+    let mut page = scrolled(10, json!(true), "box");
+    let list = find(&page, "list");
+    let on = [600.0, 150.0];
+    assert_eq!(page.scrolls_at(on, 1.0), Some(list));
+    assert_eq!(page.scrolls_at(on, -1.0), None);
+    assert_eq!(page.scrolls_at([600.0, 90.0], 1.0), None);
+    page.scroll(list, 300.0);
+    assert_eq!(page.scrolls_at(on, 1.0), None);
+    assert_eq!(page.scrolls_at(on, -1.0), Some(list));
+    // From a button elsewhere, from one of its own, and from nothing.
+    for chosen in [Some(find(&page, "close")), Some(list + 1), None] {
+        assert_eq!(page.scrolls_for(chosen), Some(list));
+    }
+    assert!(!page.holds_buttons(list) && page.holds_buttons(0));
+    assert_eq!(scrolled(3, json!(true), "box").scrolls_for(None), None);
+}
+
+#[test]
+fn keys_bring_buttons_into_sight() {
+    let mut page = scrolled(10, json!(true), "button");
+    let list = find(&page, "list");
+    assert!(page.holds_buttons(list));
+    // The last one is there, but hidden, so nobody can click on it.
+    let last = list + 10;
+    let hidden = page.pieces[last].area;
+    assert_eq!(page.at([600.0, hidden.y + 10.0]), None);
+    page.reveal(last);
+    assert_eq!(page.pieces[last].area.y, 250.0);
+    assert_eq!(page.at([600.0, 260.0]), Some(last));
+    page.reveal(list + 1);
+    assert_eq!(top(&page), 100.0);
+    page.reveal(list + 2);
+    assert_eq!(top(&page), 100.0);
+}
+
+#[test]
+fn the_place_stays_when_values_change() {
+    let root = json!({"name": "list", "type": "box", "layout": {"scroll": "end"}, "children": [
+        {"name": "row", "type": "box", "each": "rows", "layout": {"height": 100}}]});
+    let sheet = sheet(root);
+    let mut old = page(&sheet, json!({"rows": vec![1; 20]}));
+    let next = |old: &Page, count: usize| {
+        let mut page = sheet.page(data(json!({"rows": vec![1; count]})));
+        page.keep_scrolled(old);
+        page.lay_out(SIZE, letters);
+        (page.pieces[0].scroll.unwrap().at, page)
+    };
+    // Who reads the end sees what is new; who does not is left alone.
+    let (at, _) = next(&old, 21);
+    assert_eq!(at, 2100.0 - 720.0);
+    old.scroll(0, -500.0);
+    assert_eq!(next(&old, 21).0, 780.0);
+    let (at, fewer) = next(&old, 10);
+    assert_eq!((at, fewer.pieces[1].area.y), (280.0, -280.0));
+    assert_eq!(next(&old, 2).0, 0.0);
+}
+
+#[test]
+fn what_scrolls_in_something_that_scrolls() {
+    let row = |name: &str| json!({"name": name, "type": "box", "layout": {"height": 300}});
+    let root = json!({"name": "outer", "type": "box", "layout": {"scroll": true}, "children": [
+        row("a"), row("b"),
+        {"name": "inner", "type": "box", "children": [row("c"), row("d")],
+            "layout": {"scroll": true, "height": 400, "justify": "end"}}]});
+    let mut page = page(&sheet(root), json!({}));
+    let [outer, inner, d] = ["outer", "inner", "d"].map(|name| find(&page, name));
+    let most = |at: usize, page: &Page| page.pieces[at].scroll.unwrap().most;
+    // What the inner one hides does not make the outer one longer.
+    assert_eq!((most(outer, &page), most(inner, &page)), (280.0, 200.0));
+    // Content that is put at the end can be reached from its beginning on.
+    assert_eq!(page.pieces[find(&page, "c")].area.y, 600.0);
+    assert_eq!(page.pieces[d].seen(), None);
+    assert_eq!(page.scrolls_at([10.0, 650.0], 1.0), Some(inner));
+    page.reveal(d);
+    assert_eq!(
+        page.pieces[d].seen(),
+        Some(Rect::new(0.0, 420.0, 1280.0, 300.0))
+    );
+    assert_eq!(page.scrolls_at([10.0, 650.0], -1.0), Some(inner));
+    page.scroll(inner, -200.0);
+    assert_eq!(page.scrolls_at([10.0, 650.0], -1.0), Some(outer));
+}
+
+#[test]
+fn wrong_scrolling_is_told() {
+    let root = json!({"name": "root", "type": "box", "children": [
+        {"name": "odd", "type": "box", "layout": {"scroll": "sideways"}},
+        {"name": "empty", "type": "box", "layout": {"scroll": true}}]});
+    let (_, complaints) = Sheet::new(&screen(root));
+    let parts: Vec<Id> = complaints.iter().map(|complaint| complaint.part).collect();
+    assert_eq!(parts, [id("odd"), id("empty")]);
+}

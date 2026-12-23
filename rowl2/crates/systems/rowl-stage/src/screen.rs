@@ -22,6 +22,17 @@ const DISABLED: f32 = 0.5;
 const CHOSEN: Color = [1.0, 1.0, 1.0, 0.18];
 /// Rounding must not break a line that fits.
 const SLACK: f32 = 0.01;
+/// How thick the bar of something that scrolls is, and its color.
+const SCROLL_BAR: f32 = 6.0;
+const SCROLL_KNOB: Color = [1.0, 1.0, 1.0, 0.35];
+/// So near to the bar the pointer takes it.
+const NEAR_BAR: f32 = 20.0;
+/// A key and a line of the wheel go so far, in parts of what is seen.
+const KEY: f32 = 0.2;
+const WHEEL: f32 = 0.14;
+/// How quickly what still has to be scrolled gets less, for each second.
+const QUICK: f32 = 18.0;
+const SLOW: f32 = 4.0;
 /// Wider than any text.
 const ENDLESS: f32 = 1e5;
 
@@ -175,6 +186,40 @@ fn changed(look: &Data, state: &str) -> Option<Data> {
     Some(look)
 }
 
+/// Content that goes on moving by itself.
+#[derive(Clone, Copy, Debug)]
+struct Glide {
+    piece: usize,
+    left: f32,
+    /// [`QUICK`] or [`SLOW`].
+    slows: f32,
+    since: Option<Duration>,
+}
+
+/// What the pointer drags.
+#[derive(Clone, Copy, Debug)]
+struct Drag {
+    piece: usize,
+    /// How thick the bar is when it is dragged, not the content.
+    bar: Option<f32>,
+    /// Where the pointer was.
+    y: f32,
+}
+
+fn thickness(look: &Read<'_>) -> f32 {
+    look.number("thickness", SCROLL_BAR).clamp(0.0, NEAR_BAR)
+}
+
+/// Where the bar of something that scrolls can be, and where it is now.
+fn scroll_bar(piece: &Piece, thick: f32) -> Option<[Rect; 2]> {
+    let scroll = piece.scroll.filter(|scroll| scroll.most > 0.0)?;
+    let Rect { x, y, w, h } = piece.area;
+    let track = Rect::new(x + w - thick, y, thick, h);
+    let long = (h * h / (h + scroll.most)).clamp((3.0 * thick).min(h), h);
+    let top = y + (h - long) * scroll.at / scroll.most;
+    Some([track, Rect::new(track.x, top, thick, long)])
+}
+
 /// A screen that is shown.
 pub struct ScreenView {
     sheet: Sheet,
@@ -188,6 +233,8 @@ pub struct ScreenView {
     /// The text of each piece, and the color it has.
     blocks: Vec<Option<(Color, TextBlock)>>,
     chosen: Option<usize>,
+    glide: Option<Glide>,
+    drag: Option<Drag>,
     /// The sizes of the picture and of its images for which everything has its place.
     laid_out: Option<Sizes>,
 }
@@ -217,6 +264,8 @@ impl ScreenView {
             setter: fonts.setter(LETTERS),
             blocks: Vec::new(),
             chosen: None,
+            glide: None,
+            drag: None,
             laid_out: None,
         };
         (new, complaints)
@@ -228,7 +277,23 @@ impl ScreenView {
             return;
         }
         let key: Option<Key> = self.chosen.map(|at| self.page.pieces[at].key.clone());
-        self.page = self.sheet.page(data.clone());
+        let held = [
+            self.glide.map(|glide| glide.piece),
+            self.drag.map(|drag| drag.piece),
+        ];
+        let held = held.map(|at| at.map(|at| self.page.pieces[at].key.clone()));
+        let page = self.sheet.page(data.clone());
+        let before = std::mem::replace(&mut self.page, page);
+        self.page.keep_scrolled(&before);
+        let [glide, drag] = held.map(|key| self.page.find(&key?));
+        self.glide = self
+            .glide
+            .zip(glide)
+            .map(|(old, piece)| Glide { piece, ..old });
+        self.drag = self
+            .drag
+            .zip(drag)
+            .map(|(old, piece)| Drag { piece, ..old });
         self.data = data;
         self.blocks.clear();
         self.laid_out = None;
@@ -315,6 +380,9 @@ impl ScreenView {
         let size = size.map(|side| side / self.unit);
         let letters = self.letters(None);
         let (page, setter) = (&mut self.page, &mut self.setter);
+        // Finding a place for a text takes several tries, most of them the same.
+        let mut tried: Vec<Vec<(f32, TextBlock)>> = Vec::new();
+        tried.resize_with(page.pieces.len(), Vec::new);
         page.lay_out(size, |page, at, room| {
             let piece = &page.pieces[at];
             if !piece.text.is_empty() {
@@ -322,10 +390,16 @@ impl ScreenView {
                     align: Align::Left,
                     ..letters[at].look.clone()
                 };
-                let text = markup(page, piece);
-                let block = setter.lay_out(&text, &look, room.unwrap_or(ENDLESS));
+                let room = room.unwrap_or(ENDLESS);
+                let size = |block: &TextBlock| block.size.map(f32::ceil);
+                if let Some((_, block)) = tried[at].iter().find(|tried| fits(tried, room)) {
+                    return size(block);
+                }
+                let block = setter.lay_out(&markup(page, piece), &look, room);
                 // Rounded up, so that rounding elsewhere never breaks a line.
-                return block.size.map(f32::ceil);
+                let size = size(&block);
+                tried[at].push((room, block));
+                return size;
             }
             match piece.kind {
                 Kind::Image => {}
@@ -340,17 +414,35 @@ impl ScreenView {
                 _ => [wide, high],
             }
         });
-        let pieces = self.page.pieces.iter().zip(&letters);
+        let pieces = self.page.pieces.iter().zip(&letters).zip(tried);
         self.blocks = pieces
-            .map(|(piece, letters)| {
+            .map(|((piece, letters), tried)| {
                 if piece.text.is_empty() {
                     return None;
                 }
-                let text = markup(&self.page, piece);
-                let block = setter.lay_out(&text, &letters.look, piece.inner.w + SLACK);
+                let room = piece.inner.w + SLACK;
+                let mut tried = tried.into_iter();
+                let same = tried.find(|it| letters.look.align == Align::Left && fits(it, room));
+                let block = same.map_or_else(
+                    || setter.lay_out(&markup(&self.page, piece), &letters.look, room),
+                    |(_, block)| block,
+                );
                 Some((letters.look.color, block))
             })
             .collect();
+    }
+
+    /// What stands in it, from the first part to the last.
+    pub fn texts(&self) -> Vec<String> {
+        let pieces = self.page.pieces.iter();
+        let pieces = pieces.filter(|piece| !piece.text.is_empty());
+        pieces.map(|piece| markup(&self.page, piece).text).collect()
+    }
+
+    /// How far the first part that scrolls is scrolled, in its own units.
+    pub fn scrolled(&self) -> Option<f32> {
+        let scrolls = self.page.pieces.iter().filter_map(|piece| piece.scroll);
+        scrolls.map(|scroll| scroll.at).next()
     }
 
     /// Letters that no font has.
@@ -373,7 +465,150 @@ impl ScreenView {
 
     /// Goes on to another button.
     pub fn go(&mut self, way: Way) {
+        // Text without buttons can only be read by scrolling.
+        let by = match way {
+            Way::Up => -KEY,
+            Way::Down => KEY,
+            Way::Left | Way::Right | Way::Next | Way::Back => 0.0,
+        };
+        if by != 0.0
+            && let Some(at) = self.page.scrolls_for(self.chosen)
+            && !self.page.holds_buttons(at)
+            && self.can_scroll(at, by)
+        {
+            return self.scroll_on(at, by);
+        }
         self.chosen = self.page.go(self.chosen, way);
+        if let Some(chosen) = self.chosen {
+            self.glide = None;
+            self.page.reveal(chosen);
+        }
+    }
+
+    /// Whether there is more that way, also after what is still being scrolled.
+    fn can_scroll(&self, at: usize, by: f32) -> bool {
+        let Some(scroll) = self.page.pieces[at].scroll else {
+            return false;
+        };
+        let glide = self.glide.filter(|glide| glide.piece == at);
+        let to = scroll.at + glide.map_or(0.0, |glide| glide.left);
+        if by < 0.0 {
+            to > 0.5
+        } else {
+            to < scroll.most - 0.5
+        }
+    }
+
+    /// Scrolls by parts of what is seen, not at once.
+    fn scroll_on(&mut self, at: usize, by: f32) {
+        let by = by * self.page.pieces[at].area.h;
+        if !by.is_finite() {
+            return;
+        }
+        let before = self.glide.filter(|glide| glide.piece == at);
+        // Another way ends what was still to come.
+        let before = before.filter(|glide| glide.left * by > 0.0 && glide.slows == QUICK);
+        let Some(scroll) = self.page.pieces[at].scroll else {
+            return;
+        };
+        let left = before.map_or(0.0, |glide| glide.left) + by;
+        self.glide = Some(Glide {
+            piece: at,
+            left: left.clamp(-scroll.at, scroll.most - scroll.at),
+            slows: QUICK,
+            since: before.and_then(|glide| glide.since),
+        });
+    }
+
+    /// Scrolls by so many of the heights that are seen; to an end when it is infinite.
+    pub fn leap(&mut self, by: f32) {
+        if let Some(at) = self.page.scrolls_for(self.chosen) {
+            self.glide = None;
+            let high = self.page.pieces[at].area.h;
+            self.page
+                .scroll(at, if by.is_finite() { by * high } else { by });
+        }
+    }
+
+    /// The wheel was turned over a place, by so many lines; up is more than zero.
+    pub fn wheel(&mut self, place: [f32; 2], lines: f32) {
+        let by = -lines * WHEEL;
+        if by != 0.0
+            && let Some(at) = self.page.scrolls_at(place.map(|part| part / self.unit), by)
+        {
+            self.scroll_on(at, by);
+        }
+    }
+
+    /// The pointer begins to drag. Tells whether something there scrolls.
+    pub fn grab(&mut self, place: [f32; 2]) -> bool {
+        let [x, y] = place.map(|part| part / self.unit);
+        let page = &self.page;
+        let at = page.scrolls_at([x, y], 1.0);
+        self.drag = at.max(page.scrolls_at([x, y], -1.0)).map(|piece| {
+            let found = &page.pieces[piece];
+            let thick = thickness(&Read(Some(&found.look)));
+            let near = x > found.area.x + found.area.w - NEAR_BAR;
+            Drag {
+                piece,
+                bar: (near && thick > 0.0).then_some(thick),
+                y,
+            }
+        });
+        if self.drag.is_some() {
+            self.glide = None;
+        }
+        self.drag.is_some()
+    }
+
+    /// The pointer drags to a place.
+    pub fn drag(&mut self, place: [f32; 2]) {
+        let y = place[1] / self.unit;
+        let Some(drag) = &mut self.drag else {
+            return;
+        };
+        let by = y - std::mem::replace(&mut drag.y, y);
+        let Drag { piece, bar, .. } = *drag;
+        let found = &self.page.pieces[piece];
+        let by = match (bar.and_then(|thick| scroll_bar(found, thick)), found.scroll) {
+            (Some([track, knob]), Some(scroll)) => by * scroll.most / (track.h - knob.h).max(1.0),
+            _ => -by,
+        };
+        self.page.scroll(piece, by);
+    }
+
+    /// The pointer lets go while it moves so quickly, for each second.
+    pub fn drop(&mut self, speed: f32) {
+        if let Some(Drag { piece, bar, .. }) = self.drag.take()
+            && bar.is_none()
+        {
+            let left = -speed / self.unit / SLOW;
+            self.glide = left.is_finite().then_some(Glide {
+                piece,
+                left,
+                slows: SLOW,
+                since: None,
+            });
+        }
+    }
+
+    fn glide(&mut self, now: Duration) {
+        let Some(glide) = &mut self.glide else {
+            return;
+        };
+        let since = glide.since.replace(now).unwrap_or(now);
+        let time = now.saturating_sub(since).as_secs_f32();
+        let by = if glide.left.abs() < 0.5 {
+            glide.left
+        } else {
+            glide.left * (1.0 - (-time * glide.slows).exp())
+        };
+        glide.left -= by;
+        let Glide { piece, left, .. } = *glide;
+        let went = self.page.scroll(piece, by);
+        if left == 0.0 || (went - by).abs() > 0.01 {
+            self.glide = None;
+        }
     }
 
     /// What the chosen button does.
@@ -398,9 +633,9 @@ impl ScreenView {
         self.page.slide_to(self.chosen, place[0] / self.unit)
     }
 
-    /// Whether letters move all the time.
+    /// Whether something moves now.
     pub fn moves(&self) -> bool {
-        self.blocks.iter().flatten().any(|(_, block)| block.moves())
+        self.glide.is_some() || self.blocks.iter().flatten().any(|(_, block)| block.moves())
     }
 
     /// Adds it to a picture. `scale` is how many pixels of the window one of the picture has;
@@ -412,11 +647,22 @@ impl ScreenView {
         picture: impl Fn(&str) -> Option<(TextureId, [u32; 2])>,
         quads: &mut Vec<Quad>,
     ) {
+        self.glide(now);
         let letters = self.letters(self.chosen);
         self.setter.begin();
         let first = quads.len();
         let scale = scale * self.unit;
+        // Each is drawn over what it scrolls, but below what comes after that.
+        let mut bars: Vec<(usize, Quad)> = Vec::new();
         for (at, piece) in self.page.pieces.iter().enumerate() {
+            while let Some((_, bar)) = bars.pop_if(|(end, _)| *end <= at) {
+                quads.push(bar);
+            }
+            // What is scrolled away need not be drawn; a thousand lines would take their time.
+            if piece.clip.is_some() && piece.seen().is_none() {
+                continue;
+            }
+            let start = quads.len();
             let Letters {
                 look: text,
                 opacity,
@@ -497,6 +743,26 @@ impl ScreenView {
                 let knob = Rect::new(at + gap, y + gap, high - 2.0 * gap, high - 2.0 * gap);
                 bar(knob, own("knob", KNOB));
             }
+            let thick = thickness(&look);
+            if let Some([track, knob]) = scroll_bar(piece, thick) {
+                let colors = [("track", [0.0; 4]), ("knob", SCROLL_KNOB)];
+                let end = self.page.end_of(at);
+                // The last one is taken first.
+                for (area, (name, usual)) in [track, knob].into_iter().zip(colors).rev() {
+                    let color = faded(color(look.text(name)).unwrap_or(usual), *opacity);
+                    if color[3] > 0.0 && area.w > 0.0 {
+                        let bar = Quad {
+                            radius: thick / 2.0,
+                            clip: piece.clip,
+                            ..Quad::plain(area, color)
+                        };
+                        bars.push((end, bar));
+                    }
+                }
+            }
+            for quad in &mut quads[start..] {
+                quad.clip = piece.clip;
+            }
             let Some(Some((color, block))) = self.blocks.get_mut(at) else {
                 continue;
             };
@@ -519,13 +785,17 @@ impl ScreenView {
                 time: now.as_secs_f32(),
                 opacity: *opacity,
             };
+            let start = quads.len();
             self.setter.draw(block, show, quads);
+            for quad in &mut quads[start..] {
+                quad.clip = piece.clip;
+            }
         }
+        quads.extend(bars.into_iter().rev().map(|(_, bar)| bar));
         if self.unit != 1.0 {
             for quad in &mut quads[first..] {
-                let Rect { x, y, w, h } = quad.rect;
-                let [x, y, w, h] = [x, y, w, h].map(|part| part * self.unit);
-                quad.rect = Rect::new(x, y, w, h);
+                quad.rect = sized(quad.rect, self.unit);
+                quad.clip = quad.clip.map(|clip| sized(clip, self.unit));
                 quad.radius *= self.unit;
                 quad.ring *= self.unit;
             }
@@ -541,6 +811,16 @@ impl ScreenView {
     pub fn forget(&mut self) {
         self.setter.forget();
     }
+}
+
+/// Whether a text that was laid out for one width has the same lines in another one.
+fn fits((width, block): &(f32, TextBlock), room: f32) -> bool {
+    *width == room || (block.size[0] <= room && room <= *width)
+}
+
+fn sized(area: Rect, unit: f32) -> Rect {
+    let Rect { x, y, w, h } = area;
+    Rect::new(x * unit, y * unit, w * unit, h * unit)
 }
 
 /// 0.5 as `50%`.

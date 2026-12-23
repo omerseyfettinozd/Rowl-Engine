@@ -8,11 +8,13 @@
 mod focus;
 mod layout;
 mod page;
+mod scroll;
 mod sheet;
 mod slide;
 
 pub use focus::Way;
 pub use page::{Action, Key, Page, Piece};
+pub use scroll::Scroll;
 pub use sheet::{Complaint, Kind, Sheet};
 
 /// Values by name.

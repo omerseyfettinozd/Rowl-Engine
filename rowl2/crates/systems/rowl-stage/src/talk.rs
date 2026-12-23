@@ -182,8 +182,19 @@ fn style(project: &ProjectSet, id: Option<Id>) -> Option<&Fields> {
     }
 }
 
+/// Who says what stands in a component.
+pub(crate) fn speaker<'a>(project: &'a ProjectSet, data: &Read<'a>) -> &'a str {
+    let own = data.text("speaker");
+    let known = data.id("speaker_character");
+    let path = known.and_then(|id| project.path_of(id));
+    match path.and_then(|path| project.file(path)) {
+        Some(ProjectFile::Character(known)) if own.is_empty() => &known.name,
+        _ => own,
+    }
+}
+
 /// The data of a component, and the box of its object.
-fn component(scene: &StoryScene, id: Id) -> Option<(&Fields, Rect)> {
+pub(crate) fn component(scene: &StoryScene, id: Id) -> Option<(&Fields, Rect)> {
     let object = |object: &&rowl_schema::Object| object.components.iter().any(|part| part.id == id);
     let object = scene.doc().objects.iter().find(object)?;
     let part = object.components.iter().find(|part| part.id == id)?;
@@ -334,15 +345,7 @@ fn content(play: &Play) -> Content {
         panel.text = fields(data.list("lines").get(line.index))
             .text("text")
             .to_owned();
-        let mut speaker = data.text("speaker");
-        if let Some(path) = data
-            .id("speaker_character")
-            .and_then(|id| project.path_of(id))
-            && let (true, Some(ProjectFile::Character(known))) =
-                (speaker.is_empty(), project.file(path))
-        {
-            speaker = &known.name;
-        }
+        let speaker = speaker(project, &data);
         let speaker = (!speaker.trim().is_empty()).then(|| badge(&look, &panel, speaker, unit));
         let speed = match data.yes("typewriter_enabled", true) {
             true => data.number("text_speed", 30.0),

@@ -6,6 +6,7 @@ use rowl_util::Id;
 use taffy::{AvailableSpace, NodeId, Position, Size, Style, TaffyTree};
 
 use crate::Data;
+use crate::scroll::Scroll;
 use crate::sheet::{Kind, Part, Sheet, Test};
 
 /// More parts than anybody can see. Lists in lists would soon be too many otherwise.
@@ -50,6 +51,10 @@ pub struct Piece {
     pub area: Rect,
     /// Where its text goes: without the room that its layout keeps free along the edges.
     pub inner: Rect,
+    /// Its content can be scrolled.
+    pub scroll: Option<Scroll>,
+    /// It is in something that scrolls, and cannot be seen outside of this.
+    pub clip: Option<Rect>,
     scope: Option<usize>,
     style: Style,
 }
@@ -207,6 +212,8 @@ impl Page {
             look: self.resolve_all(&part.look, place.scope),
             area: Rect::default(),
             inner: Rect::default(),
+            scroll: part.scroll,
+            clip: None,
             scope: place.scope,
             style: part.style.clone(),
         });
@@ -305,6 +312,7 @@ impl Page {
                 found.content_box_height().max(0.0),
             );
         }
+        self.place_scrolled();
     }
 }
 

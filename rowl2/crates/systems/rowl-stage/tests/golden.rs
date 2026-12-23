@@ -266,6 +266,56 @@ fn screens_look_as_they_did() {
     );
 }
 
+/// Halfway down: cut off above and below, with its bar, and under what comes after it.
+#[test]
+fn what_scrolls_looks_as_it_did() {
+    let part = |name: &str, kind: &str, more: Json| {
+        let mut part = json!({"id": id(name).to_string(), "type": kind});
+        let more = more.as_object().unwrap().clone();
+        part.as_object_mut().unwrap().extend(more);
+        part
+    };
+    let row = part(
+        "row",
+        "button",
+        json!({"do": "go", "text": "{number}. satır", "each": "rows",
+        "layout": {"padding": 16},
+        "look": {"background": "#1e293b", "radius": 14, "border": "#38bdf8"}}),
+    );
+    let list = part(
+        "list",
+        "box",
+        json!({"children": [row],
+        "layout": {"scroll": true, "gap": 12, "padding": [20, 20, 44, 20], "height": 400},
+        "look": {"background": "#0f172a", "track": "#ffffff1a", "thickness": 12}}),
+    );
+    let over = part(
+        "over",
+        "box",
+        json!({"look": {"background": "#f59e0b"},
+        "layout": {"right": 90, "top": "50%", "width": 100, "height": 60}}),
+    );
+    let root = part(
+        "root",
+        "box",
+        json!({"children": [list, over],
+        "layout": {"padding": 120}, "look": {"size": 26}}),
+    );
+    let file = json!({"format": "rowl.screen/1", "id": id("scrolled").to_string(),
+        "name": "scrolled", "root": root});
+    let screen = Screen::from_json(file.to_string().as_bytes()).unwrap();
+    let folder = game();
+    let play = start(&folder, &Arc::new(MemoryStorage::default()), Some(id("a"))).unwrap();
+    let (mut view, complaints) = ScreenView::new(&screen, play.fonts());
+    assert_eq!(complaints, []);
+    view.fill(values(json!({"rows": vec![1; 14]})));
+    let mut studio = Studio::open().unwrap();
+    studio.shot_of(&play, &mut view, play.size()).unwrap();
+    view.leap(0.8);
+    let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
+    compare("scrolled", &picture);
+}
+
 /// The engine's own screens, in a picture that is not as high as the one they were made for.
 #[test]
 fn the_own_screens_look_as_they_did() {
@@ -287,7 +337,15 @@ fn the_own_screens_look_as_they_did() {
     play.set("skip_unread", Some(Value::Bool(true)));
     play.set("volume_music", Some(Value::Float(0.35)));
     let mut menus = Menus::default();
-    for name in ["title", "pause", "quit", "saves", "delete", "preferences"] {
+    for name in [
+        "title",
+        "pause",
+        "quit",
+        "saves",
+        "delete",
+        "preferences",
+        "history",
+    ] {
         assert!(menus.show(&play, name));
         menus.go(Way::Next);
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();
