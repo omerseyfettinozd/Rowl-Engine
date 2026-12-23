@@ -319,6 +319,9 @@ impl WindowApp for Player {
             self.play.advance();
             self.step(now);
         }
+        if let Some(blip) = self.talk.blip(now) {
+            self.play.blip(blip);
+        }
         if std::mem::take(&mut self.changed) {
             self.look();
         }

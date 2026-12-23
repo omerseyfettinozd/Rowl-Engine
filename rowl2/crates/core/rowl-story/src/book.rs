@@ -133,6 +133,11 @@ impl StoryScene {
     pub fn doc(&self) -> &Arc<SceneDoc> {
         &self.doc
     }
+
+    /// The components that are switched on, on objects that are, in object order.
+    pub fn components(&self) -> impl Iterator<Item = &Component> {
+        active(&self.doc)
+    }
 }
 
 /// The story of a project, checked and ready to play. Cheap to share, never changes.
@@ -275,11 +280,8 @@ impl Reader<'_> {
             shows: false,
             doc: Arc::new(scene.clone()),
         };
-        let active = scene.objects.iter().filter(|object| runs(scene, object));
-        for component in active.flat_map(|object| &object.components) {
-            if component.enabled {
-                self.component(component, &mut read);
-            }
+        for component in active(scene) {
+            self.component(component, &mut read);
         }
         for edge in &scene.flow.next {
             if let Some(to) = self.target(edge.id, &edge.to.to_string()) {
@@ -423,6 +425,12 @@ impl Reader<'_> {
             }
         }
     }
+}
+
+fn active(scene: &SceneDoc) -> impl Iterator<Item = &Component> {
+    let objects = scene.objects.iter().filter(|object| runs(scene, object));
+    let components = objects.flat_map(|object| &object.components);
+    components.filter(|component| component.enabled)
 }
 
 /// Whether an object and everything above it is active.

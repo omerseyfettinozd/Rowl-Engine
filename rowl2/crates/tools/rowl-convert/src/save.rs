@@ -183,6 +183,9 @@ pub fn convert_save(
                 Playing {
                     asset,
                     position_s: 0.0,
+                    gain: 1.0,
+                    looped: true,
+                    filter: String::new(),
                     extra: BTreeMap::new(),
                 },
             );

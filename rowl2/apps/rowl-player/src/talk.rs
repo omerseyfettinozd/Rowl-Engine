@@ -10,7 +10,7 @@ use rowl_story::{Shown, StoryScene};
 use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
 use rowl_util::Id;
 
-use crate::play::Play;
+use crate::play::{Blip, Play};
 
 /// The renderer numbers the images of the scenes from 0 on.
 const LETTERS: u64 = 1 << 32;
@@ -115,6 +115,41 @@ struct Speech {
     speed: f32,
     /// Seconds from the last letter until the story goes on by itself.
     auto: Option<f32>,
+    blips: Option<Blips>,
+}
+
+/// How letters sound.
+#[derive(Clone, Debug, PartialEq)]
+struct Blips {
+    blip: Blip,
+    /// How far the pitch goes up and down from letter to letter.
+    variance: f32,
+    /// Every how many letters.
+    every: usize,
+    /// Not with spaces, points and the like.
+    skip: bool,
+}
+
+/// Always the same for the same letter at the same place, from -1 to 1.
+fn chance(at: usize, sign: char) -> f32 {
+    let mixed = (at as u32).wrapping_mul(2_654_435_761) ^ (sign as u32).wrapping_mul(2_246_822_519);
+    (mixed % 1000) as f32 / 500.0 - 1.0
+}
+
+fn blips(data: &Read<'_>) -> Option<Blips> {
+    let own = fields(data.get("voice_blip"));
+    let asset = [data.text("typewriter_sound"), own.text("sound")];
+    let asset = asset.into_iter().find(|asset| !asset.is_empty())?;
+    Some(Blips {
+        blip: Blip {
+            asset: asset.to_owned(),
+            gain: own.number("gain", 0.85),
+            pitch: own.number("pitch", 1.0),
+        },
+        variance: own.number("variance", 0.08).clamp(0.0, 1.0),
+        every: own.number("cadence", 1.0).max(1.0) as usize,
+        skip: own.yes("skip_punctuation", true),
+    })
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -145,6 +180,8 @@ pub struct Talk {
     selected: Option<usize>,
     /// The story was already told to go on after this line.
     gone_on: bool,
+    /// Letters that were heard, or skipped.
+    heard: usize,
 }
 
 /// What there is at a place of the picture.
@@ -171,6 +208,7 @@ impl Default for Talk {
             whole: false,
             selected: None,
             gone_on: false,
+            heard: 0,
         }
     }
 }
@@ -363,6 +401,7 @@ fn content(play: &Play) -> Content {
             speaker,
             speed,
             auto,
+            blips: blips(&data),
         })
     });
     content.speech = said;
@@ -385,6 +424,7 @@ fn content(play: &Play) -> Content {
             speaker: None,
             speed: 0.0,
             auto: None,
+            blips: None,
         });
     }
     let (mut row, mut open) = (0, 0);
@@ -471,6 +511,7 @@ impl Talk {
             self.began = now;
             self.whole = false;
             self.gone_on = false;
+            self.heard = 0;
         }
         if content.buttons != self.content.buttons {
             self.selected = None;
@@ -501,6 +542,25 @@ impl Talk {
     /// The line begins now.
     pub fn begin(&mut self, now: Duration) {
         self.began = now;
+    }
+
+    /// The sound of the letters that are new since the last call; one for all of them. Letters that
+    /// are there at once make none.
+    pub fn blip(&mut self, now: Duration) -> Option<Blip> {
+        let there = self.letters(now);
+        let new = std::mem::replace(&mut self.heard, there)..there;
+        if self.speed() <= 0.0 {
+            return None;
+        }
+        let (speech, how) = (self.speech.as_ref()?, self.content.speech.as_ref()?);
+        let how = how.blips.as_ref()?;
+        let (at, sign) = new
+            .filter(|at| at % how.every == 0)
+            .filter_map(|at| Some((at, speech.sign(at)?)))
+            .find(|(_, sign)| !how.skip || sign.is_alphanumeric())?;
+        let mut blip = how.blip.clone();
+        blip.pitch = (blip.pitch + chance(at, sign) * how.variance).clamp(0.25, 4.0);
+        Some(blip)
     }
 
     /// Letters that no font has.

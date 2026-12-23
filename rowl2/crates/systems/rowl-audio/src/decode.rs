@@ -118,11 +118,13 @@ fn to_stereo(raw: &[f32], channels: usize, out: &mut Vec<f32>) {
 }
 
 impl Decoder {
-    pub(crate) fn open(file: File, rate: u32) -> Result<Self, String> {
+    /// With a pitch of 2 the sound is twice as fast and an octave higher.
+    pub(crate) fn open(file: File, pitch: f32, rate: u32) -> Result<Self, String> {
         let now = Opened::new(&file)?;
+        let from = (f64::from(now.rate) * f64::from(pitch)).round() as u32;
         Ok(Self {
             file,
-            resampler: Resampler::new(now.rate, rate),
+            resampler: Resampler::new(from, rate),
             skip: now.before,
             now,
             wanted: None,
@@ -272,7 +274,7 @@ mod tests {
     const RATE: u32 = 48_000;
 
     fn decoder(bytes: &[u8]) -> Decoder {
-        Decoder::open(File(bytes.into()), RATE).unwrap()
+        Decoder::open(File(bytes.into()), 1.0, RATE).unwrap()
     }
 
     fn rest(decoder: &mut Decoder) -> Vec<f32> {
@@ -365,11 +367,11 @@ mod tests {
 
     #[test]
     fn broken_files_end_or_are_refused() {
-        assert!(Decoder::open(File([][..].into()), RATE).is_err());
-        assert!(Decoder::open(File(vec![7; 5000].into()), RATE).is_err());
+        assert!(Decoder::open(File([][..].into()), 1.0, RATE).is_err());
+        assert!(Decoder::open(File(vec![7; 5000].into()), 1.0, RATE).is_err());
         for (name, file) in TONES {
             for cut in [file.len() / 3, file.len() / 2] {
-                if let Ok(mut decoder) = Decoder::open(File(file[..cut].into()), RATE) {
+                if let Ok(mut decoder) = Decoder::open(File(file[..cut].into()), 1.0, RATE) {
                     let sound = rest(&mut decoder);
                     assert!(sound.len() < 2 * 48_000, "{name}");
                 }
@@ -378,7 +380,7 @@ mod tests {
             for at in (400..torn.len()).step_by(97) {
                 torn[at] ^= 0x5a;
             }
-            if let Ok(mut decoder) = Decoder::open(File(torn.into()), RATE) {
+            if let Ok(mut decoder) = Decoder::open(File(torn.into()), 1.0, RATE) {
                 let sound = rest(&mut decoder);
                 assert!(sound.iter().all(|one| one.abs() <= 4.0), "{name}");
                 decoder.jump(0.5);

@@ -1,0 +1,466 @@
+use std::collections::BTreeMap;
+
+use rowl_module::{
+    Access, EventPolicy, EventRecord, EventTypeDesc, EventTypeId, Module, ModuleKind,
+    ModuleManifest, RegisterErrorKind, Registrar, SetupCtx, Stage, System, SystemCtx, SystemDesc,
+    SystemError,
+};
+use rowl_save::NowPlaying;
+use rowl_scene::{PreparedQuery, QuerySpec};
+use rowl_schema::{Component, ComponentTypeId, Field, FieldSchema, FieldType, Playing, Value};
+use rowl_story::{Story, start_scene};
+use rowl_util::Id;
+
+use crate::audio::Speaker;
+use crate::order::{Change, Channel, Filter, Music, Order, Sound};
+
+/// The channel of the music in saves.
+const MUSIC: &str = "music";
+/// Seconds in which a voice goes when the line is over.
+const CUT_OFF: f32 = 0.05;
+/// How the music changes when an old game goes on.
+const RESUME: Change = Change::Cross(0.3);
+/// Seconds of a change of music that names none.
+const CHANGE: f32 = 1.0;
+
+/// Plays the music, sounds and voices of the story.
+pub struct AudioModule {
+    manifest: ModuleManifest,
+    speaker: Option<Box<dyn Speaker>>,
+}
+
+impl AudioModule {
+    /// With whoever does the work.
+    pub fn new(speaker: impl Speaker) -> Result<Self, RegisterErrorKind> {
+        let bad = |_| RegisterErrorKind::Namespace("rowl.audio".to_owned());
+        let depends = ["rowl.engine", "rowl.story", "rowl.save"];
+        let depends: Result<_, _> = depends.into_iter().map(str::parse).collect();
+        let manifest = ModuleManifest {
+            id: "rowl.audio".parse().map_err(bad)?,
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            depends: depends.map_err(bad)?,
+            kind: ModuleKind::Builtin,
+        };
+        Ok(Self {
+            manifest,
+            speaker: Some(Box::new(speaker)),
+        })
+    }
+}
+
+/// The speaker, for both systems.
+struct Mouth(Box<dyn Speaker>);
+
+impl Module for AudioModule {
+    fn manifest(&self) -> &ModuleManifest {
+        &self.manifest
+    }
+
+    fn register(&mut self, registrar: &mut Registrar<'_>) -> Result<(), RegisterErrorKind> {
+        let speaker = self.speaker.take();
+        let speaker =
+            speaker.ok_or_else(|| RegisterErrorKind::UnknownKind("speaker".to_owned()))?;
+        registrar.resource(Mouth(speaker))?;
+        let mut event = |name: &str, fields: &[(&str, FieldType)], scripts| {
+            let fields = fields.iter();
+            registrar.event(EventTypeDesc {
+                name: name.to_owned(),
+                fields: fields
+                    .map(|(name, kind)| FieldSchema::new(*name, kind.clone()))
+                    .collect(),
+                private: Vec::new(),
+                policy: EventPolicy {
+                    scripts,
+                    editor: true,
+                    telemetry: true,
+                },
+            })
+        };
+        let channel = ("channel", FieldType::Text);
+        let play = [
+            ("asset", FieldType::Asset("audio".to_owned())),
+            channel.clone(),
+            ("gain", FieldType::Float),
+            ("pitch", FieldType::Float),
+            ("delay", FieldType::Float),
+            ("slot", FieldType::Int),
+        ];
+        let stop = [channel.clone(), ("seconds", FieldType::Float)];
+        let volume = [channel, ("value", FieldType::Float)];
+        let play = event("rowl.audio.play", &play, true)?;
+        let stop = event("rowl.audio.stop", &stop, true)?;
+        // How loud it is belongs to the player, not to the story.
+        let volume = event("rowl.audio.volume", &volume, false)?;
+        let component = registrar.lookup("rowl.music")?;
+        let conductor = Conductor {
+            wanted: None,
+            live: None,
+            component,
+            gain: registrar.field("rowl.music", "gain")?,
+            query: None,
+            play,
+            stop,
+            volume,
+            start: registrar.lookup_event("rowl.story.start")?,
+            enter: registrar.lookup_event("rowl.scene.enter")?,
+            exit: registrar.lookup_event("rowl.scene.exit")?,
+            resume: registrar.lookup_event("rowl.scene.resume")?,
+            line: registrar.lookup_event("rowl.story.line_shown")?,
+        };
+        let c = &conductor;
+        let mut access = Access::new()
+            .reads(component)
+            .reads_res::<Story>()
+            .writes_res::<Mouth>()
+            .writes_res::<NowPlaying>();
+        for kind in [
+            c.play, c.stop, c.volume, c.start, c.enter, c.exit, c.resume, c.line,
+        ] {
+            access = access.listens(kind);
+        }
+        registrar.system(
+            SystemDesc::new("rowl.audio.conduct", Stage::Audio, access),
+            conductor,
+        )?;
+        let access = Access::new()
+            .reads_res::<Mouth>()
+            .writes_res::<NowPlaying>();
+        registrar.system(
+            SystemDesc::new("rowl.audio.clock", Stage::Input, access),
+            Clock,
+        )
+    }
+}
+
+/// Tells how far the music is before anything is saved: many seconds may have passed since the last
+/// frame, while the player was only reading.
+struct Clock;
+
+impl System for Clock {
+    fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
+        let Some(head) = cx.res.get::<Mouth>()?.0.playhead() else {
+            return Ok(());
+        };
+        let playing = &mut cx.res.get_mut::<NowPlaying>()?.0;
+        if let Some(music) = playing.get_mut(MUSIC)
+            && music.asset == head.asset
+        {
+            music.position_s = head.seconds;
+            if head.over {
+                playing.remove(MUSIC);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Values as they stand in files and events.
+struct Read<'a>(&'a BTreeMap<String, Value>);
+
+impl<'a> Read<'a> {
+    fn text(&self, name: &str) -> &'a str {
+        match self.0.get(name) {
+            Some(Value::Text(text)) => text,
+            _ => "",
+        }
+    }
+
+    fn number(&self, name: &str, default: f64) -> f64 {
+        let number = match self.0.get(name) {
+            Some(Value::Float(number)) => *number,
+            Some(Value::Int(number)) => *number as f64,
+            _ => default,
+        };
+        if number.is_finite() { number } else { default }
+    }
+
+    fn id(&self, name: &str) -> Option<Id> {
+        self.text(name).parse().ok()
+    }
+}
+
+/// Decides what is heard.
+struct Conductor {
+    /// The music as it was left in the last frame.
+    wanted: Option<Playing>,
+    /// How loud the music of the live scene was then.
+    live: Option<f64>,
+    component: ComponentTypeId,
+    gain: Field<f64>,
+    query: Option<PreparedQuery>,
+    play: EventTypeId,
+    stop: EventTypeId,
+    volume: EventTypeId,
+    start: EventTypeId,
+    enter: EventTypeId,
+    exit: EventTypeId,
+    resume: EventTypeId,
+    line: EventTypeId,
+}
+
+fn same_but_for_time(a: Option<&Playing>, b: Option<&Playing>) -> bool {
+    let timeless = |playing: Option<&Playing>| {
+        playing.map(|playing| Playing {
+            position_s: 0.0,
+            ..playing.clone()
+        })
+    };
+    timeless(a) == timeless(b)
+}
+
+fn filter(name: &str) -> Filter {
+    Filter::parse(name).unwrap_or_else(|| {
+        tracing::warn!("there is no sound filter `{name}`");
+        Filter::None
+    })
+}
+
+fn music(playing: &Playing) -> Music {
+    Music {
+        asset: playing.asset.clone(),
+        from: playing.position_s,
+        gain: playing.gain as f32,
+        looped: playing.looped,
+        filter: filter(&playing.filter),
+    }
+}
+
+/// What a component does to the music.
+fn conduct(data: &Read<'_>, now: &mut Option<Playing>, change: &mut Change) {
+    let track = data.text("track");
+    if !track.is_empty() && now.as_ref().is_none_or(|now| now.asset != track) {
+        *now = Some(Playing {
+            asset: track.to_owned(),
+            position_s: 0.0,
+            gain: 1.0,
+            looped: true,
+            filter: String::new(),
+            extra: BTreeMap::new(),
+        });
+        let seconds = data.number("duration", 0.0);
+        let seconds = if seconds > 0.0 {
+            seconds as f32
+        } else {
+            CHANGE
+        };
+        *change = match data.text("transition") {
+            "fade" => Change::Fade(seconds),
+            "crossfade" => Change::Cross(seconds),
+            _ => Change::Cut,
+        };
+    }
+    // Without a track it is about the music that plays.
+    if let Some(now) = now {
+        now.gain = data.number("gain", 1.0);
+        now.looped = data.0.get("loop") != Some(&Value::Bool(false));
+        data.text("dsp_filter").clone_into(&mut now.filter);
+    }
+}
+
+fn sound(data: &Read<'_>, asset: &str) -> Sound {
+    let slot = match data.number("slot", 0.0) as i64 {
+        0 => None,
+        slot => u32::try_from(slot).ok(),
+    };
+    Sound {
+        asset: asset.to_owned(),
+        channel: Channel::Sound,
+        gain: data.number("gain", 1.0) as f32,
+        pitch: data.number("pitch", 1.0) as f32,
+        delay: data.number("delay", 0.0) as f32,
+        speaks: false,
+        slot,
+    }
+}
+
+/// The voice of a line.
+fn voice(story: &Story, data: &Read<'_>) -> Option<String> {
+    let scene = story.book().scene(data.id("scene")?)?;
+    let component = data.id("component")?;
+    let component = scene.components().find(|part| part.id == component)?;
+    let Some(Value::List(lines)) = component.data.get("lines") else {
+        return None;
+    };
+    let Value::Map(line) = lines.get(data.number("index", 0.0) as usize)? else {
+        return None;
+    };
+    let voice = Read(line).text("voice");
+    (!voice.is_empty()).then(|| voice.to_owned())
+}
+
+/// What is asked for in one frame.
+struct Score<'a> {
+    story: &'a Story,
+    now: Option<Playing>,
+    change: Change,
+    orders: Vec<Order>,
+}
+
+impl Score<'_> {
+    /// The line is over, and with it all that was said.
+    fn hush(&mut self) {
+        // Of the lines that went by in one frame only the last one is heard.
+        self.orders
+            .retain(|order| !matches!(order, Order::Play(sound) if sound.speaks));
+        self.orders.push(Order::Stop(Channel::Voice, CUT_OFF));
+    }
+}
+
+impl Conductor {
+    fn read(&self, event: &EventRecord, score: &mut Score<'_>) {
+        let data = Read(&event.data);
+        let kind = event.kind;
+        if kind == self.start {
+            // A new game begins in silence, unless its first scene has music.
+            if start_scene(score.story.book(), &event.data).is_some() {
+                score.now = None;
+                let channels = [Channel::Sound, Channel::Voice, Channel::Ambience];
+                let stop = channels.map(|channel| Order::Stop(channel, CUT_OFF));
+                score.orders.extend(stop);
+            }
+        } else if kind == self.enter {
+            let scene = data.id("scene").and_then(|id| score.story.book().scene(id));
+            for component in scene.into_iter().flat_map(|scene| scene.components()) {
+                self.enter(component, score);
+            }
+        } else if kind == self.exit || kind == self.resume {
+            score.orders.push(Order::DropWaiting);
+            score.hush();
+        } else if kind == self.line {
+            score.hush();
+            if let Some(asset) = voice(score.story, &data) {
+                score.orders.push(Order::Play(Sound {
+                    channel: Channel::Voice,
+                    speaks: true,
+                    ..sound(&Read(&BTreeMap::new()), &asset)
+                }));
+            }
+        } else if kind == self.play {
+            let channel = data.text("channel");
+            let known = Channel::parse(channel);
+            if known.is_none() && !channel.is_empty() {
+                tracing::warn!("there is no sound channel `{channel}`");
+            }
+            let asset = data.text("asset");
+            if known == Some(Channel::Music) {
+                let track = Value::Text(asset.to_owned());
+                let gain = Value::Float(data.number("gain", 1.0));
+                let music = [("track", track), ("gain", gain)];
+                let music = music.map(|(name, value)| (name.to_owned(), value));
+                conduct(&Read(&music.into()), &mut score.now, &mut score.change);
+            } else if !asset.is_empty() {
+                score.orders.push(Order::Play(Sound {
+                    channel: known.unwrap_or(Channel::Sound),
+                    ..sound(&data, asset)
+                }));
+            }
+        } else if kind == self.stop {
+            let seconds = data.number("seconds", f64::from(CUT_OFF)) as f32;
+            match Channel::parse(data.text("channel")) {
+                Some(Channel::Music) => {
+                    score.now = None;
+                    score.change = Change::Cross(seconds);
+                }
+                Some(channel) => score.orders.push(Order::Stop(channel, seconds)),
+                None => tracing::warn!("there is no sound channel `{}`", data.text("channel")),
+            }
+        } else if kind == self.volume {
+            let channel = data.text("channel");
+            let known = Channel::parse(channel);
+            if known.is_some() || channel.is_empty() {
+                let value = data.number("value", 1.0) as f32;
+                score.orders.push(Order::Volume(known, value));
+            }
+        }
+    }
+
+    fn enter(&self, component: &Component, score: &mut Score<'_>) {
+        let data = Read(&component.data);
+        match component.type_name.as_str() {
+            "rowl.music" => conduct(&data, &mut score.now, &mut score.change),
+            "rowl.sound" => {
+                let asset = data.text("track");
+                if !asset.is_empty() {
+                    let slot = u32::try_from(data.number("channel", 0.0) as i64);
+                    score.orders.push(Order::Play(Sound {
+                        slot: slot.ok().filter(|slot| *slot > 0),
+                        ..sound(&data, asset)
+                    }));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// How loud the music of the live scene is; a script or an animation may change it.
+    fn live(&mut self, cx: &SystemCtx<'_>) -> Result<Option<f64>, SystemError> {
+        let Some(query) = &mut self.query else {
+            return Ok(None);
+        };
+        let Some(object) = cx.scene.query(query).last().copied() else {
+            return Ok(None);
+        };
+        let music = cx.scene.get(object, self.component)?;
+        Ok(music.and_then(|music| music.read(self.gain)))
+    }
+}
+
+impl System for Conductor {
+    fn setup(&mut self, cx: &mut SetupCtx<'_>) -> Result<(), SystemError> {
+        self.query = Some(cx.prepare(QuerySpec::new().with(self.component)));
+        Ok(())
+    }
+
+    fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
+        let live = self.live(cx)?;
+        let events = cx.events.read();
+        // A loaded game, or a step back, puts its own music here.
+        let found = cx.res.get::<NowPlaying>()?.0.get(MUSIC).cloned();
+        let foreign = !same_but_for_time(found.as_ref(), self.wanted.as_ref());
+        let mut score = Score {
+            story: cx.res.get::<Story>()?,
+            now: found.clone(),
+            change: if foreign { RESUME } else { Change::Cut },
+            orders: Vec::new(),
+        };
+        for event in &events {
+            self.read(event, &mut score);
+        }
+        let Score {
+            mut now,
+            change,
+            mut orders,
+            ..
+        } = score;
+        if live != self.live {
+            self.live = live;
+            if let (Some(now), Some(live)) = (&mut now, live) {
+                now.gain = live;
+            }
+        }
+        let asset = |playing: &Option<Playing>| playing.as_ref().map(|now| now.asset.clone());
+        if asset(&now) != asset(&self.wanted) {
+            orders.push(Order::Music(now.as_ref().map(music), change));
+        } else if let Some(now) = &now
+            && !same_but_for_time(Some(now), self.wanted.as_ref())
+        {
+            orders.push(Order::MusicSound {
+                gain: now.gain as f32,
+                filter: filter(&now.filter),
+            });
+        }
+        if !orders.is_empty() {
+            let speaker = &mut cx.res.get_mut::<Mouth>()?.0;
+            orders.into_iter().for_each(|order| speaker.order(order));
+        }
+        if now != found {
+            let playing = &mut cx.res.get_mut::<NowPlaying>()?.0;
+            match now.clone() {
+                Some(now) => playing.insert(MUSIC.to_owned(), now),
+                None => playing.remove(MUSIC),
+            };
+        }
+        self.wanted = now;
+        Ok(())
+    }
+}

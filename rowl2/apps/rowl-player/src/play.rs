@@ -1,10 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use rowl_audio::{AudioModule, Read, Speaker};
 use rowl_game::{Files, Game, GameError};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::Storage;
@@ -26,6 +27,19 @@ pub struct Setup {
     pub device: Id,
     /// The scene to begin with; `None` for the first one of the game.
     pub scene: Option<Id>,
+    /// Makes who plays the sounds, out of what reads their files.
+    pub speaker: Box<dyn FnOnce(Read) -> Box<dyn Speaker>>,
+}
+
+/// The sound of a letter that appears.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Blip {
+    /// Such as `asset:audio/tick.ogg`.
+    pub asset: String,
+    /// How loud, from 0 to 1.
+    pub gain: f32,
+    /// Twice as high with 2.
+    pub pitch: f32,
 }
 
 /// A running game, without anything to see it with.
@@ -90,9 +104,17 @@ impl Play {
             clock: Box::new(since_1970),
         };
         let render = RenderModule::new(size).map_err(GameError::Module)?;
+        let sounds = files.clone();
+        let read = move |name: &str| sounds.asset(name).map_err(|error| error.to_string());
+        let speaker = (setup.speaker)(Box::new(read));
+        let audio = AudioModule::new(speaker).map_err(GameError::Module)?;
         let lines = Arc::default();
         let listener = Listener(Arc::clone(&lines));
-        let builder = game.runtime(saves)?.module(render).sink(listener);
+        let builder = game
+            .runtime(saves)?
+            .module(render)
+            .module(audio)
+            .sink(listener);
         let mut play = Self {
             files,
             runtime: builder.build().map_err(GameError::Build)?,
@@ -108,6 +130,20 @@ impl Play {
             Some(_) => Ok(play),
             None => Err(GameError::NoStart),
         }
+    }
+
+    /// Lets a letter be heard. The story does not go on.
+    pub fn blip(&mut self, blip: Blip) {
+        let data = [
+            ("asset", Value::Text(blip.asset)),
+            ("channel", Value::Text("voice".to_owned())),
+            ("gain", Value::Float(blip.gain.into())),
+            ("pitch", Value::Float(blip.pitch.into())),
+            // One takes the place of the other.
+            ("slot", Value::Int(1)),
+        ];
+        self.emit("rowl.audio.play", data);
+        self.step(0.0);
     }
 
     /// The name of the game.
@@ -128,11 +164,16 @@ impl Play {
     }
 
     fn send(&mut self, event: &str, data: Option<(&str, String)>) {
+        self.emit(event, data.map(|(name, text)| (name, Value::Text(text))));
+    }
+
+    fn emit<'a>(&mut self, event: &str, data: impl IntoIterator<Item = (&'a str, Value)>) {
         let Some(kind) = self.runtime.assembly().event(event) else {
             return;
         };
-        let data = data.map(|(name, text)| (name.to_owned(), Value::Text(text)));
-        if let Err(problems) = self.runtime.emit(kind, BTreeMap::from_iter(data)) {
+        let data = data.into_iter();
+        let data = data.map(|(name, value)| (name.to_owned(), value)).collect();
+        if let Err(problems) = self.runtime.emit(kind, data) {
             tracing::error!("{event}: {}", problems.join("; "));
         }
     }

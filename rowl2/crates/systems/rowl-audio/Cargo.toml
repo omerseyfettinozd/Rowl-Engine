@@ -10,8 +10,15 @@ publish.workspace = true
 [dependencies]
 cpal.workspace = true
 opusic-sys.workspace = true
+rowl-module.workspace = true
+rowl-save.workspace = true
+rowl-scene.workspace = true
+rowl-schema.workspace = true
+rowl-story.workspace = true
+rowl-util.workspace = true
 rtrb.workspace = true
 symphonia.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true

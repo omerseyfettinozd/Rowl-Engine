@@ -14,6 +14,7 @@ publish = false
 [workspace.dependencies]
 # Pinned exactly: only rowl-scene may use it, and an upgrade is a job of its own (ADR 0002).
 bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
+rowl-audio = { path = "crates/systems/rowl-audio" }
 rowl-frame = { path = "crates/core/rowl-frame" }
 rowl-game = { path = "crates/systems/rowl-game" }
 rowl-platform = { path = "crates/platform/rowl-platform" }

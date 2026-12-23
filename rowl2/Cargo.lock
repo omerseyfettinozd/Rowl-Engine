@@ -2890,8 +2890,15 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "opusic-sys",
+ "rowl-module",
+ "rowl-save",
+ "rowl-scene",
+ "rowl-schema",
+ "rowl-story",
+ "rowl-util",
  "rtrb",
  "symphonia",
+ "tracing",
 ]
 
 [[package]]
@@ -2966,6 +2973,7 @@ name = "rowl-player"
 version = "0.1.0"
 dependencies = [
  "pollster",
+ "rowl-audio",
  "rowl-frame",
  "rowl-game",
  "rowl-module",

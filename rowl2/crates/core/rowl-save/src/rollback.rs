@@ -138,8 +138,14 @@ impl Rollback {
 
     /// Records the step from `before` to `after`. One that changed nothing is not a step.
     pub fn record(&mut self, before: &Moment, after: &Moment) {
-        // The position in a track moves all the time; only another track is a change.
-        let same_track = |old: &Playing, new: &Playing| old.asset == new.asset;
+        // The position in a track moves all the time; that alone is no change.
+        let same_track = |old: &Playing, new: &Playing| {
+            let there = Playing {
+                position_s: new.position_s,
+                ..old.clone()
+            };
+            there == *new
+        };
         let step = RollbackStep {
             position: before.position.clone(),
             variables: or_empty(

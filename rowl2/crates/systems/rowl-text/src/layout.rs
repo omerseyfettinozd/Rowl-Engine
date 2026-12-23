@@ -161,6 +161,7 @@ pub struct TextBlock {
     pub(crate) bars: Vec<Bar>,
     pub(crate) inks: Vec<Ink>,
     moments: Vec<Moment>,
+    signs: Vec<char>,
     end: Moment,
     links: Vec<(Arc<str>, [Range<f32>; 2])>,
 }
@@ -175,6 +176,11 @@ impl TextBlock {
     /// The number of letters as readers count them.
     pub fn count(&self) -> usize {
         self.moments.len()
+    }
+
+    /// The first sign of a letter as readers count them.
+    pub fn sign(&self, letter: usize) -> Option<char> {
+        self.signs.get(letter).copied()
     }
 
     /// How many letters are there after some seconds, when so many appear in one. With 0 or less
@@ -441,6 +447,7 @@ impl Typesetter {
             bars: Vec::new(),
             inks: Vec::new(),
             moments: Vec::new(),
+            signs: Vec::new(),
             end: Moment::default(),
             links: Vec::new(),
         };
@@ -575,6 +582,7 @@ impl Typesetter {
             bars: Vec::new(),
             inks: Vec::new(),
             moments: Vec::new(),
+            signs: Vec::new(),
             links: Vec::new(),
             missing: std::mem::take(&mut block.missing),
             ..*block
@@ -621,6 +629,7 @@ impl TextBlock {
                 now.pause += pause;
             }
             self.moments.push(now);
+            self.signs.extend(markup.text[*start..].chars().next());
             now.letters += 1.0 / markup.style_at(*start).speed;
         }
         now.pause += pauses.map(|(_, pause)| pause).sum::<f32>();

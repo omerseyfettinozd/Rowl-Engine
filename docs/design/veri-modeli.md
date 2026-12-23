@@ -237,6 +237,7 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
 - Tür değişince: ondalıklı sayı tam sayıya kesilerek geçer (`12.9` → `12`), metin sayıya çevrilir, liste ve sözlük ancak bütün öğeleri çevrilebiliyorsa geçer.
 - `add` ve `sub` tam sayıda sınırda durur, taşıp eksiye dönmez. `remove` listeden ilk eşit öğeyi, sözlükten `key` anahtarını siler.
 - Oyuncu profili `rowl.player-profile/1`: `profile_id`, `game_id`, `settings` (oyun kendi ayarını ekleyebilir), `read_lines`, `persistent_vars`, `unlocked_extras`, `pending_platform_sync`.
+- `audio` içindeki her kanal ayrıca `gain`, `loop` ve `filter` tutar (iş 41). Varsayılan değerler (1, `true`, boş) yazılmaz. Bunlar olmadan yüklenen müzik, sahnenin istediği ses düzeyi ve filtreyle dönemezdi.
 - `.rowl/sync/` içerik sayılmaz: proje okuyucusu o klasörü görmez. Hesap kimliği hiçbir dosyaya yazılmaz.
 
 **Kayda girmeyenler:**

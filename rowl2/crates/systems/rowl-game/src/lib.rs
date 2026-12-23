@@ -76,8 +76,9 @@ impl fmt::Display for AssetError {
 impl std::error::Error for AssetError {}
 
 /// Every file of a project, from its folder and later from packages and mods.
-#[derive(Debug)]
-pub struct Files(Vfs);
+/// Cheap to share.
+#[derive(Clone, Debug)]
+pub struct Files(Arc<Vfs>);
 
 impl Files {
     /// The files of a project folder.
@@ -85,7 +86,7 @@ impl Files {
         let mut vfs = Vfs::new();
         let storage = DirStorage::open(folder).map_err(GameError::Folder)?;
         vfs.push("project", LayerSource::Dir(Box::new(storage)));
-        Ok(Self(vfs))
+        Ok(Self(Arc::new(vfs)))
     }
 
     /// The content of those files that say how the game goes, by path. Pictures and sounds are

@@ -1,0 +1,298 @@
+//! The story orders its music, sounds and voices. Nothing is heard here; the orders are read.
+#![deny(unsafe_code)]
+
+mod common;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::{Folder, Notes, id, object, project, scene, start_with};
+use rowl_audio::{Change, Channel, Filter, Music, Order, Playhead, Sound};
+use rowl_platform::MemoryStorage;
+use rowl_player::{Play, Talk};
+use serde_json::{Value as Json, json};
+
+fn say(scene: &str, lines: &[(&str, &str)]) -> Json {
+    let lines = lines.iter().enumerate().map(|(index, (text, voice))| {
+        let id = id(&format!("{scene}/{index}")).to_string();
+        json!({"content_id": id, "text": text, "voice": voice})
+    });
+    let data = json!({"text_speed": 10, "lines": lines.collect::<Vec<_>>(),
+        "voice_blip": {"sound": "asset:tick.wav", "variance": 0, "pitch": 2, "gain": 0.5}});
+    object(scene, "box", &[("dialogue", data)])
+}
+
+fn music(scene: &str, data: Json) -> Json {
+    object(scene, "music", &[("music", data)])
+}
+
+fn sound(scene: &str, name: &str, data: Json) -> Json {
+    object(scene, name, &[("sound", data)])
+}
+
+fn game(test: &str) -> Folder {
+    let mut off = sound("a", "off", json!({"track": "asset:off.ogg"}));
+    off["active"] = json!(false);
+    project(
+        test,
+        vec![
+            scene(
+                "a",
+                &[
+                    music("a", json!({"track": "asset:dawn.ogg", "gain": 0.8})),
+                    sound(
+                        "a",
+                        "door",
+                        json!({"track": "asset:door.ogg", "gain": 0.5,
+                        "pitch": 1.5, "delay": 2, "channel": 3}),
+                    ),
+                    sound("a", "none", json!({})),
+                    off,
+                    say(
+                        "a",
+                        &[("One.", "asset:one.ogg"), ("Two", ""), ("3", "asset:3.ogg")],
+                    ),
+                ],
+                &["b"],
+            ),
+            // The same music goes on, but it sounds different.
+            scene(
+                "b",
+                &[
+                    music(
+                        "b",
+                        json!({"track": "asset:dawn.ogg", "gain": 0.4,
+                        "dsp_filter": "underwater", "transition": "fade"}),
+                    ),
+                    say("b", &[("b", "")]),
+                ],
+                &["c"],
+            ),
+            scene(
+                "c",
+                &[music("c", json!({"gain": 0.3})), say("c", &[("c", "")])],
+                &["d"],
+            ),
+            scene(
+                "d",
+                &[
+                    music(
+                        "d",
+                        json!({"track": "asset:dusk.ogg", "transition": "crossfade",
+                        "duration": 2.5, "loop": false}),
+                    ),
+                    say("d", &[("d", "")]),
+                ],
+                &["e"],
+            ),
+            scene(
+                "e",
+                &[
+                    music("e", json!({"track": "asset:end.ogg", "transition": "fade"})),
+                    say("e", &[("e", "")]),
+                ],
+                &[],
+            ),
+        ],
+    )
+}
+
+fn playing(asset: &str, gain: f32) -> Music {
+    Music {
+        asset: asset.into(),
+        from: 0.0,
+        gain,
+        looped: true,
+        filter: Filter::None,
+    }
+}
+
+fn voice(asset: &str) -> Order {
+    Order::Play(Sound {
+        asset: asset.into(),
+        channel: Channel::Voice,
+        gain: 1.0,
+        pitch: 1.0,
+        delay: 0.0,
+        speaks: true,
+        slot: None,
+    })
+}
+
+fn hush() -> Order {
+    Order::Stop(Channel::Voice, 0.05)
+}
+
+/// What is ordered, without the end of voices.
+fn heard(notes: &Notes) -> Vec<Order> {
+    let mut orders = notes.take();
+    orders.retain(|order| *order != hush() && *order != Order::DropWaiting);
+    orders
+}
+
+fn next(play: &mut Play) {
+    play.advance();
+    play.step(0.1);
+}
+
+fn begin(test: &str) -> (Folder, Notes, Arc<MemoryStorage>, Play) {
+    let (folder, notes, saves) = (game(test), Notes::default(), Arc::default());
+    let play = start_with(&folder, &saves, None, Box::new(notes.clone())).unwrap();
+    (folder, notes, saves, play)
+}
+
+#[test]
+fn a_scene_is_heard_when_it_begins() {
+    let (_folder, notes, _, mut play) = begin("scene");
+    let door = Order::Play(Sound {
+        asset: "asset:door.ogg".into(),
+        channel: Channel::Sound,
+        gain: 0.5,
+        pitch: 1.5,
+        delay: 2.0,
+        speaks: false,
+        slot: Some(3),
+    });
+    let mut orders = notes.take();
+    // Whatever was heard before the game ends first.
+    let ends = |order: &Order| matches!(order, Order::Stop(..));
+    let first = orders.iter().position(|order| !ends(order)).unwrap();
+    assert_eq!(first, 3);
+    orders.retain(|order| !ends(order));
+    let dawn = Order::Music(Some(playing("asset:dawn.ogg", 0.8)), Change::Cut);
+    assert_eq!(orders, [door, voice("asset:one.ogg"), dawn]);
+    // A line ends the voice of the last one.
+    next(&mut play);
+    assert_eq!(notes.take(), [hush()]);
+    next(&mut play);
+    assert_eq!(notes.take(), [hush(), voice("asset:3.ogg")]);
+    play.step(1.0);
+    assert_eq!(notes.take(), []);
+    // What still waited in the scene is not heard any more.
+    next(&mut play);
+    assert!(notes.take().contains(&Order::DropWaiting));
+}
+
+#[test]
+fn music_goes_through_scenes() {
+    let (_folder, notes, _, mut play) = begin("music");
+    heard(&notes);
+    (0..3).for_each(|_| next(&mut play));
+    let sounds = |gain, filter| Order::MusicSound { gain, filter };
+    assert_eq!(heard(&notes)[1..], [sounds(0.4, Filter::Underwater)]);
+    next(&mut play);
+    assert_eq!(heard(&notes), [sounds(0.3, Filter::None)]);
+    next(&mut play);
+    let mut dusk = playing("asset:dusk.ogg", 1.0);
+    dusk.looped = false;
+    assert_eq!(
+        heard(&notes),
+        [Order::Music(Some(dusk), Change::Cross(2.5))]
+    );
+    // Without a duration it takes a second.
+    next(&mut play);
+    let end = Order::Music(Some(playing("asset:end.ogg", 1.0)), Change::Fade(1.0));
+    assert_eq!(heard(&notes), [end]);
+}
+
+#[test]
+fn a_loaded_game_goes_on_with_its_music() {
+    let (_folder, notes, _saves, mut play) = begin("load");
+    let place = |asset: &str, seconds, over| {
+        notes.put(Some(Playhead {
+            asset: asset.into(),
+            seconds,
+            over,
+        }));
+    };
+    // The time of other music, that is still heard, does not count.
+    place("asset:old.ogg", 99.0, false);
+    play.step(0.0);
+    place("asset:dawn.ogg", 12.5, false);
+    play.save("1");
+    play.step(0.0);
+    (0..5).for_each(|_| next(&mut play));
+    heard(&notes);
+    place("asset:dusk.ogg", 3.0, false);
+    play.load("1");
+    play.step(0.0);
+    let mut dawn = playing("asset:dawn.ogg", 0.8);
+    dawn.from = 12.5;
+    let back = [
+        voice("asset:one.ogg"),
+        Order::Music(Some(dawn), Change::Cross(0.3)),
+    ];
+    assert_eq!(heard(&notes), back);
+    // The same music simply goes on.
+    place("asset:dawn.ogg", 20.0, false);
+    play.load("1");
+    play.step(0.0);
+    assert_eq!(heard(&notes), [voice("asset:one.ogg")]);
+    // Music that is over is not begun again.
+    place("asset:dawn.ogg", 60.0, true);
+    play.save("2");
+    play.step(0.0);
+    next(&mut play);
+    notes.put(None);
+    heard(&notes);
+    play.load("2");
+    play.step(0.0);
+    assert_eq!(heard(&notes), [voice("asset:one.ogg")]);
+}
+
+#[test]
+fn a_step_back_brings_the_music_back() {
+    let (_folder, notes, _, mut play) = begin("back");
+    (0..5).for_each(|_| next(&mut play));
+    heard(&notes);
+    play.back();
+    play.step(0.0);
+    let dawn = playing("asset:dawn.ogg", 0.3);
+    assert_eq!(
+        heard(&notes),
+        [Order::Music(Some(dawn), Change::Cross(0.3))]
+    );
+    // Only how loud it is changes here.
+    play.back();
+    play.step(0.0);
+    let sounds = Order::MusicSound {
+        gain: 0.4,
+        filter: Filter::Underwater,
+    };
+    assert_eq!(heard(&notes), [sounds]);
+}
+
+#[test]
+fn letters_are_heard_while_they_appear() {
+    let (_folder, notes, _, mut play) = begin("letters");
+    let mut talk = Talk::default();
+    talk.refresh(&play, Duration::ZERO);
+    let at = Duration::from_millis;
+    let blip = talk.blip(at(10)).unwrap();
+    assert_eq!(
+        (blip.asset.as_str(), blip.gain, blip.pitch),
+        ("asset:tick.wav", 0.5, 2.0)
+    );
+    assert_eq!(talk.blip(at(20)), None);
+    // Two letters at once make one sound, and a point none.
+    assert!(talk.blip(at(210)).is_some());
+    assert_eq!(talk.blip(at(310)), None);
+    assert!(!talk.typing(at(310)));
+    // Nor do letters that the player did not wait for.
+    next(&mut play);
+    talk.refresh(&play, at(1000));
+    talk.finish(at(1000));
+    assert_eq!(talk.blip(at(1500)), None);
+    heard(&notes);
+    play.blip(blip);
+    let tick = Order::Play(Sound {
+        asset: "asset:tick.wav".into(),
+        channel: Channel::Voice,
+        gain: 0.5,
+        pitch: 2.0,
+        delay: 0.0,
+        speaks: false,
+        slot: Some(1),
+    });
+    assert_eq!(heard(&notes), [tick]);
+}

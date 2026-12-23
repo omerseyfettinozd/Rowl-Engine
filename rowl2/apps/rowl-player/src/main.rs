@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
+use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{DirStorage, FileErrorKind, MemoryStorage, RelPath, Storage, folders};
 use rowl_player::{Play, Player, Setup, Talk, compose};
@@ -133,6 +134,10 @@ fn start(options: Options) -> Result<(), Box<dyn Error>> {
         saves,
         device: device(),
         scene: options.scene,
+        speaker: match options.shot {
+            Some(_) => Box::new(|_| Box::new(Silence)),
+            None => Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),
+        },
     })?;
     if let Some(file) = options.shot {
         return shot(&play, &file);

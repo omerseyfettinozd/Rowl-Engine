@@ -2,8 +2,9 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use rowl_audio::{Order, Playhead, Silence, Speaker};
 use rowl_game::GameError;
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_player::{Play, Setup};
@@ -26,6 +27,7 @@ pub fn object(scene: &str, name: &str, components: &[(&str, Json)]) -> Json {
     json!({"id": id(&format!("{scene}/{name}")).to_string(), "name": name, "components": components})
 }
 
+#[allow(dead_code)]
 pub fn line(scene: &str) -> Json {
     let id = id(&format!("{scene}/line")).to_string();
     let lines = json!({"lines": [{"content_id": id, "text": "."}]});
@@ -82,10 +84,46 @@ pub fn project(test: &str, scenes: Vec<(String, Json)>) -> Folder {
     folder
 }
 
+/// Writes down what should be heard, and is as far in the music as the test wants.
+#[derive(Clone, Debug, Default)]
+pub struct Notes(Arc<Mutex<(Vec<Order>, Option<Playhead>)>>);
+
+#[allow(dead_code)]
+impl Notes {
+    /// What was ordered since the last call.
+    pub fn take(&self) -> Vec<Order> {
+        std::mem::take(&mut self.0.lock().unwrap().0)
+    }
+
+    pub fn put(&self, playhead: Option<Playhead>) {
+        self.0.lock().unwrap().1 = playhead;
+    }
+}
+
+impl Speaker for Notes {
+    fn order(&mut self, order: Order) {
+        self.0.lock().unwrap().0.push(order);
+    }
+
+    fn playhead(&self) -> Option<Playhead> {
+        self.0.lock().unwrap().1.clone()
+    }
+}
+
+#[allow(dead_code)]
 pub fn start(
     folder: &Folder,
     saves: &Arc<MemoryStorage>,
     scene: Option<Id>,
+) -> Result<Play, GameError> {
+    start_with(folder, saves, scene, Box::new(Silence))
+}
+
+pub fn start_with(
+    folder: &Folder,
+    saves: &Arc<MemoryStorage>,
+    scene: Option<Id>,
+    speaker: Box<dyn Speaker>,
 ) -> Result<Play, GameError> {
     let saves: Arc<dyn Storage> = Arc::clone(saves) as _;
     Play::start(Setup {
@@ -93,5 +131,6 @@ pub fn start(
         saves,
         device: Id::new_v7(),
         scene,
+        speaker: Box::new(|_| speaker),
     })
 }

@@ -5,6 +5,6 @@ mod play;
 mod talk;
 mod window;
 
-pub use play::{Play, Setup};
+pub use play::{Blip, Play, Setup};
 pub use talk::{Spot, Talk};
 pub use window::{Player, compose};

@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 pollster.workspace = true
+rowl-audio.workspace = true
 rowl-frame.workspace = true
 rowl-game.workspace = true
 rowl-module.workspace = true

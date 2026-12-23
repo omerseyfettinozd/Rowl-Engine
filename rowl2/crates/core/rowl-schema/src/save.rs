@@ -88,6 +88,12 @@ object! {
         asset "asset": String = required,
         /// Seconds from its start.
         position_s "position_s": f64 = or(0.0),
+        /// How loud, from 0 to 1, as the scene wants it.
+        gain "gain": f64 = omit(1.0),
+        /// Whether it begins again at its end.
+        looped "loop": bool = omit(true),
+        /// Name of the filter it goes through.
+        filter "filter": String = omit(String::new()),
     }
 }
 
