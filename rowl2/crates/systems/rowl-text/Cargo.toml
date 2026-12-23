@@ -11,6 +11,7 @@ publish.workspace = true
 glifo.workspace = true
 parley.workspace = true
 rowl-frame.workspace = true
+tracing.workspace = true
 vello_cpu.workspace = true
 
 [dev-dependencies]

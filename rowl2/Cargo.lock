@@ -3130,6 +3130,7 @@ dependencies = [
  "parley",
  "rowl-frame",
  "serde_json",
+ "tracing",
  "vello_cpu",
 ]
 

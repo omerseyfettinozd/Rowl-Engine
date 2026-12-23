@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use parley::FontData;
 use rowl_frame::{ImagePart, Quad, Rect, TextureId};
@@ -41,6 +42,54 @@ struct Key {
     skew: u32,
     bold: bool,
     step: u8,
+    /// The color of the text, for letters whose own colors it is one of.
+    ink: Option<[u8; 3]>,
+}
+
+/// What is known about a letter.
+#[derive(Clone, Copy)]
+enum Known {
+    /// Nothing can be seen, as with spaces.
+    Empty,
+    /// It is in a page.
+    There(Stamp),
+    /// It looks different with every color of the text.
+    Inked,
+}
+
+/// Whether letters of a font can have their own colors.
+fn has_colors(font: &FontData) -> bool {
+    let data = font.data.as_ref();
+    let number = |at: usize| {
+        let bytes = data.get(at..)?.first_chunk()?;
+        Some(u32::from_be_bytes(*bytes) as usize)
+    };
+    // A file may hold several fonts.
+    let start = match data.get(..4) {
+        Some(b"ttcf") => number(12 + 4 * font.index as usize).unwrap_or(0),
+        _ => 0,
+    };
+    let tables = data.get(start..).unwrap_or_default();
+    let count = tables.get(4..6).map_or(0, |count| {
+        usize::from(u16::from_be_bytes([count[0], count[1]]))
+    });
+    let tables = tables.get(12..).unwrap_or_default().as_chunks::<16>().0;
+    let mut names = tables.iter().take(count).map(|table| &table[..4]);
+    names.any(|name| [b"COLR", b"CBDT", b"sbix"].contains(&name.as_array().unwrap_or(b"none")))
+}
+
+/// What there is to see in a picture: its left, top, right and bottom pixel.
+fn bounds(pixels: &[[u8; 4]], side: usize) -> Option<[usize; 4]> {
+    let mut found: Option<[usize; 4]> = None;
+    for (y, row) in pixels.chunks(side).enumerate() {
+        let first = row.iter().position(|pixel| pixel[3] != 0);
+        let last = row.iter().rposition(|pixel| pixel[3] != 0);
+        if let (Some(first), Some(last)) = (first, last) {
+            let [left, top, right, _] = found.unwrap_or([first, y, last, y]);
+            found = Some([left.min(first), top, right.max(last), y]);
+        }
+    }
+    found
 }
 
 /// A letter in a page.
@@ -64,9 +113,9 @@ struct Page {
 
 pub(crate) struct Atlas {
     first: u64,
-    faces: Vec<Face>,
-    /// `None` for letters that show nothing, such as spaces.
-    stamps: BTreeMap<Key, Option<Stamp>>,
+    /// With whether their letters can have their own colors.
+    faces: Vec<(Face, bool)>,
+    stamps: BTreeMap<Key, Known>,
     pages: Vec<Page>,
     /// With more pages than this all letters are drawn anew.
     limit: usize,
@@ -93,9 +142,10 @@ impl Atlas {
     }
 
     pub fn face(&mut self, face: Face) -> usize {
-        let known = self.faces.iter().position(|known| *known == face);
+        let known = self.faces.iter().position(|(known, _)| *known == face);
         known.unwrap_or_else(|| {
-            self.faces.push(face);
+            let colors = has_colors(&face.data);
+            self.faces.push((face, colors));
             self.faces.len() - 1
         })
     }
@@ -126,17 +176,31 @@ impl Atlas {
         (self.pages.len() - 1, [0, 0])
     }
 
-    fn stamp(&mut self, key: Key, letter: &Letter, size: f32) -> Option<Stamp> {
-        if let Some(known) = self.stamps.get(&key) {
-            return *known;
+    fn stamp(&mut self, key: Key, letter: &Letter, size: f32, color: [f32; 4]) -> Option<Stamp> {
+        let known = self.stamps.get(&key).copied().unwrap_or_else(|| {
+            let known = self.draw(key, letter, size);
+            self.stamps.insert(key, known);
+            known
+        });
+        match known {
+            Known::There(stamp) => Some(stamp),
+            Known::Inked if key.ink.is_none() => {
+                let [r, g, b, _] = color.map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8);
+                let ink = Some([r, g, b]);
+                self.stamp(Key { ink, ..key }, letter, size, color)
+            }
+            Known::Empty | Known::Inked => None,
         }
-        let stamp = self.draw(letter, size, f32::from(key.step) / STEPS);
-        self.stamps.insert(key, stamp);
-        stamp
     }
 
-    /// Draws a letter in the middle of an empty picture and cuts out what there is.
-    fn draw(&mut self, letter: &Letter, size: f32, step: f32) -> Option<Stamp> {
+    /// Draws a letter into the middle of an empty picture; tells its width.
+    fn paint(
+        &mut self,
+        letter: &Letter,
+        size: f32,
+        [left, base]: [f32; 2],
+        [r, g, b]: [u8; 3],
+    ) -> Option<usize> {
         let advance = letter.advance.abs() * size / letter.size.max(f32::MIN_POSITIVE);
         let side = (advance + 2.0 * size)
             .max(3.0 * size)
@@ -150,11 +214,10 @@ impl Atlas {
             ));
         }
         let (_, pen, picture) = self.pen.as_mut()?;
-        let (left, base) = (size.ceil(), (size * 1.8).ceil());
         pen.reset();
-        pen.set_paint(AlphaColor::<Srgb>::WHITE);
-        pen.set_transform(Affine::translate((f64::from(left + step), f64::from(base))));
-        let face = &self.faces[letter.face];
+        pen.set_paint(AlphaColor::<Srgb>::from_rgba8(r, g, b, 255));
+        pen.set_transform(Affine::translate((f64::from(left), f64::from(base))));
+        let (face, _) = &self.faces[letter.face];
         let mut run = pen
             .glyph_run(&mut self.resources, &face.data)
             .font_size(size)
@@ -177,28 +240,67 @@ impl Atlas {
         // A letter that cannot be drawn leaves the picture empty.
         let _ = run.fill_glyphs([glyph].into_iter());
         pen.flush();
-        pen.render(&mut *picture, &mut self.resources);
+        pen.render(picture, &mut self.resources);
+        Some(usize::from(side))
+    }
 
-        let side = usize::from(side);
-        let (pixels, _) = picture.data_as_u8_slice().as_chunks::<4>();
-        let rows = pixels.chunks(side);
-        let mut found: Option<[usize; 4]> = None;
-        for (y, row) in rows.enumerate() {
-            let first = row.iter().position(|pixel| pixel[3] != 0);
-            let last = row.iter().rposition(|pixel| pixel[3] != 0);
-            if let (Some(first), Some(last)) = (first, last) {
-                let [left, top, right, _] = found.unwrap_or([first, y, last, y]);
-                found = Some([left.min(first), top, right.max(last), y]);
+    /// The picture of a letter, and its width. Fonts come from anywhere, and a broken one must
+    /// not end the game.
+    fn picture(
+        &mut self,
+        letter: &Letter,
+        size: f32,
+        at: [f32; 2],
+        color: [u8; 3],
+    ) -> Option<(&[[u8; 4]], usize)> {
+        let paint = AssertUnwindSafe(|| self.paint(letter, size, at, color));
+        let Ok(side) = catch_unwind(paint) else {
+            tracing::warn!(
+                "a font is broken: its glyph {} cannot be drawn",
+                letter.glyph
+            );
+            self.pen = None;
+            self.resources = Resources::new();
+            return None;
+        };
+        let (_, _, picture) = self.pen.as_ref()?;
+        Some((picture.data_as_u8_slice().as_chunks().0, side?))
+    }
+
+    /// Draws a letter and cuts out what there is.
+    fn draw(&mut self, key: Key, letter: &Letter, size: f32) -> Known {
+        let (left, base) = (size.ceil(), (size * 1.8).ceil());
+        let at = [left + f32::from(key.step) / STEPS, base];
+        let mut colored = key.ink.is_some();
+        if !colored && self.faces[key.face].1 {
+            // In black only the letter's own colors are left.
+            let Some((black, _)) = self.picture(letter, size, at, [0; 3]) else {
+                return Known::Empty;
+            };
+            colored = black.iter().any(|[r, g, b, _]| [r, g, b] != [&0; 3]);
+            let black = black.to_vec();
+            let Some((white, _)) = self.picture(letter, size, at, [255; 3]) else {
+                return Known::Empty;
+            };
+            let plain = white.iter().all(|[r, g, b, a]| [r, g, b] == [a; 3]);
+            if white == black {
+                colored = true;
+            } else if colored || !plain {
+                return Known::Inked;
             }
         }
-        let [x0, y0, x1, y1] = found?;
+        let ink = key.ink.unwrap_or([255; 3]);
+        let Some((pixels, side)) = self.picture(letter, size, at, ink) else {
+            return Known::Empty;
+        };
+        let Some([x0, y0, x1, y1]) = bounds(pixels, side) else {
+            return Known::Empty;
+        };
         // An empty pixel around it, so that neighbours never shine through.
         let (width, height) = (x1 - x0 + 3, y1 - y0 + 3);
         let mut rgba = vec![0; width * height * 4];
-        let mut colored = false;
         for y in y0..=y1 {
             let row = &pixels[y * side + x0..=y * side + x1];
-            colored |= row.iter().any(|[r, g, b, a]| r != a || g != a || b != a);
             let at = ((y - y0 + 1) * width + 1) * 4;
             rgba[at..at + row.len() * 4].copy_from_slice(row.as_flattened());
         }
@@ -211,7 +313,7 @@ impl Atlas {
             size,
             rgba,
         });
-        Some(Stamp {
+        Known::There(Stamp {
             page,
             at,
             size,
@@ -320,8 +422,9 @@ impl Typesetter {
                 skew: letter.skew.to_bits(),
                 bold: letter.bold,
                 step: (x.rem_euclid(1.0) * STEPS) as u8,
+                ink: None,
             };
-            let Some(stamp) = self.atlas.stamp(key, letter, size) else {
+            let Some(stamp) = self.atlas.stamp(key, letter, size, ink.color) else {
                 continue;
             };
             let left = (x.floor() + stamp.offset[0] * zoom) / scale;
