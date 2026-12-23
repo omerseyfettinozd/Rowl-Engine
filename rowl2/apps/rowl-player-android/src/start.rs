@@ -35,11 +35,11 @@ fn play(android: AndroidApp, started: Instant) -> Result<(), Box<dyn Error>> {
     };
     let player = Player::new(play, GpuWish::default());
     if cfg!(feature = "trial") {
-        return Ok(run_android(
-            android,
-            settings,
-            Trial::new(player, started, None),
-        )?);
+        // Some phones keep no log, and this folder can be read from a computer.
+        let report = android.external_data_path();
+        let report = report.map(|folder| folder.join("trial.json"));
+        let trial = Trial::new(player, started, report);
+        return Ok(run_android(android, settings, trial)?);
     }
     Ok(run_android(android, settings, player)?)
 }
