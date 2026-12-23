@@ -29,6 +29,8 @@ pub enum Kind {
     MusicRoom,
     /// The editor layout document.
     EditorLayout,
+    /// `schemas/<name>.json`
+    ComponentSchema,
 }
 
 impl Kind {
@@ -48,6 +50,7 @@ impl Kind {
         Kind::Gallery,
         Kind::MusicRoom,
         Kind::EditorLayout,
+        Kind::ComponentSchema,
     ];
 
     /// Returns the kind name used in the format text.
@@ -67,6 +70,7 @@ impl Kind {
             Kind::Gallery => "gallery",
             Kind::MusicRoom => "music-room",
             Kind::EditorLayout => "editor-layout",
+            Kind::ComponentSchema => "component-schema",
         }
     }
 
@@ -117,6 +121,7 @@ pub fn kind_of_path(path: &str) -> Option<Kind> {
         ["ui", "theme.json"] => Some(Kind::Theme),
         ["ui", file] => suffix_stem(file, ".screen.json").map(|_| Kind::Screen),
         ["locales", file] => suffix_stem(file, ".json").map(|_| Kind::Locale),
+        ["schemas", file] => suffix_stem(file, ".json").map(|_| Kind::ComponentSchema),
         ["extras", "achievements.json"] => Some(Kind::Achievements),
         ["extras", "gallery.json"] => Some(Kind::Gallery),
         ["extras", "music-room.json"] => Some(Kind::MusicRoom),

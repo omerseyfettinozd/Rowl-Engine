@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::value::Value;
 
-/// The text does not name a component type or a variable type.
+/// The text does not name a component, variable or field type.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct TypeError(&'static str);
+pub struct TypeError(pub(crate) &'static str);
 
 impl fmt::Display for TypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

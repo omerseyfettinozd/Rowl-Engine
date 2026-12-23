@@ -6,7 +6,8 @@
 /// - `required`: an error when missing,
 /// - `or(value)`: `value` when missing, always written,
 /// - `omit(value)`: `value` when missing, written only when different,
-/// - `map`: a map that is empty when missing and refuses repeated keys.
+/// - `map`: a map that is empty when missing and refuses repeated keys,
+/// - `omit_map`: the same, written only when not empty.
 macro_rules! object {
     (
         $(#[$meta:meta])*
@@ -103,18 +104,25 @@ macro_rules! object {
     (@kind $kind:ident) => { Some(Kind::$kind) };
 
     (@read map $map:ident) => { $map.next_value::<UniqueKeys<_, _>>()?.0 };
+    (@read omit_map $map:ident) => { $map.next_value::<UniqueKeys<_, _>>()?.0 };
     (@read $mode:ident $map:ident) => { $map.next_value()? };
 
     (@finish required $value:ident, $key:literal) => {
         $value.ok_or_else(|| A::Error::missing_field($key))?
     };
     (@finish map $value:ident, $key:literal) => { $value.unwrap_or_default() };
+    (@finish omit_map $value:ident, $key:literal) => { $value.unwrap_or_default() };
     (@finish $mode:ident $value:ident, $key:literal, $default:expr) => {
         $value.unwrap_or_else(|| $default)
     };
 
     (@write omit $map:ident, $value:expr, $key:literal, $default:expr) => {
         if $value != $default {
+            $map.serialize_entry($key, &$value)?;
+        }
+    };
+    (@write omit_map $map:ident, $value:expr, $key:literal) => {
+        if !$value.is_empty() {
             $map.serialize_entry($key, &$value)?;
         }
     };

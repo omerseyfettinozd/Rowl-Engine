@@ -1,6 +1,7 @@
 //! Project file formats. Reads bytes, never files.
 #![deny(unsafe_code)]
 
+mod component;
 mod doc;
 mod docs;
 mod error;
@@ -11,6 +12,7 @@ mod project_set;
 mod types;
 mod value;
 
+pub use component::{ComponentSchema, FieldSchema, FieldType};
 pub use doc::{Document, ProjectFile};
 pub use docs::{
     Achievements, Chapter, Character, Component, Edge, EditorLayout, Flow, Gallery, Locale,

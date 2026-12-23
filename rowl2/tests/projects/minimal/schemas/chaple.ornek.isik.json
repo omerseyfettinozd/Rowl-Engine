@@ -1,0 +1,17 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "chaple.ornek.isik",
+  "version": 1,
+  "label": "Schema.Light",
+  "fields": [
+    {
+      "name": "power",
+      "type": "float",
+      "default": 1.0,
+      "inspector": {
+        "max": 1,
+        "min": 0
+      }
+    }
+  ]
+}

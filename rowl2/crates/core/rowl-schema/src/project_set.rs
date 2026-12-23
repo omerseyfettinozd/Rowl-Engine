@@ -396,7 +396,8 @@ impl ProjectSet {
                 | ProjectFile::Achievements(_)
                 | ProjectFile::Gallery(_)
                 | ProjectFile::MusicRoom(_)
-                | ProjectFile::EditorLayout(_) => {}
+                | ProjectFile::EditorLayout(_)
+                | ProjectFile::ComponentSchema(_) => {}
             }
         }
 

@@ -3,6 +3,7 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 use serde_json::error::Category;
 
+use crate::component::ComponentSchema;
 use crate::docs::{
     Achievements, Chapter, Character, EditorLayout, Gallery, Locale, MusicRoom, Project, Redirects,
     Scene, Screen, Style, Theme, Variables,
@@ -62,7 +63,7 @@ macro_rules! project_file {
 
 project_file! {
     Project Chapter Scene Locale Redirects Variables Character Style Screen Theme Achievements
-    Gallery MusicRoom EditorLayout
+    Gallery MusicRoom EditorLayout ComponentSchema
 }
 
 impl ProjectFile {
@@ -90,7 +91,8 @@ impl ProjectFile {
             | ProjectFile::Achievements(_)
             | ProjectFile::Gallery(_)
             | ProjectFile::MusicRoom(_)
-            | ProjectFile::EditorLayout(_) => Vec::new(),
+            | ProjectFile::EditorLayout(_)
+            | ProjectFile::ComponentSchema(_) => Vec::new(),
         }
     }
 }
