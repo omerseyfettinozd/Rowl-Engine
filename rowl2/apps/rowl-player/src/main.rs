@@ -85,7 +85,7 @@ fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {
         },
     })?;
     if let Some(file) = options.shot {
-        let picture = Studio::open()?.png(&play, play.size())?;
+        let picture = Studio::open()?.png(&play, None, play.size())?;
         std::fs::write(file, picture)?;
         return Ok(());
     }

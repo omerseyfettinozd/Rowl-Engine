@@ -3165,6 +3165,7 @@ dependencies = [
  "rowl-script",
  "rowl-story",
  "rowl-text",
+ "rowl-ui",
  "rowl-util",
  "serde_json",
  "tracing",

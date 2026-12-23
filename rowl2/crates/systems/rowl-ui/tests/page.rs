@@ -44,8 +44,8 @@ fn data(json: Json) -> Data {
 }
 
 /// Letters of 10 by 20 that never break.
-fn letters(_: &Page, piece: &Piece, _: Option<f32>) -> [f32; 2] {
-    match piece.text.len() {
+fn letters(page: &Page, at: usize, _: Option<f32>) -> [f32; 2] {
+    match page.pieces[at].text.len() {
         0 => [0.0; 2],
         count => [count as f32 * 10.0, 20.0],
     }
@@ -258,8 +258,8 @@ fn content_is_measured_in_the_room_it_has() {
         {"name": "narrow", "type": "box", "layout": {"max_width": 60, "padding": 5},
             "children": [text]}]});
     let mut page = sheet(root).page(Data::new());
-    page.lay_out(SIZE, |_, piece, room| {
-        let whole = piece.text.len() as f32 * 10.0;
+    page.lay_out(SIZE, |page, at, room| {
+        let whole = page.pieces[at].text.len() as f32 * 10.0;
         if whole == 0.0 {
             return [0.0; 2];
         }
@@ -270,6 +270,8 @@ fn content_is_measured_in_the_room_it_has() {
     });
     assert_eq!(area(&page, "narrow"), Rect::new(0.0, 0.0, 60.0, 50.0));
     assert_eq!(area(&page, "text"), Rect::new(5.0, 5.0, 50.0, 40.0));
+    let narrow = &page.pieces[find(&page, "narrow")];
+    assert_eq!(narrow.inner, area(&page, "text"));
 }
 
 #[test]

@@ -24,4 +24,4 @@ pub use module::RenderModule;
 pub use painter::{Painted, Painter, Shown};
 pub use picture::Picture;
 pub use screen::{Screen, ScreenWindow};
-pub use view::{Camera, Fit, SceneView, Sprite};
+pub use view::{Camera, Fit, SceneView, Sprite, fit};

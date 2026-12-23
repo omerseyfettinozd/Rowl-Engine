@@ -16,6 +16,7 @@ use rowl_script::Limits;
 use rowl_story::{Shown, Story};
 use rowl_util::Id;
 
+use crate::fonts::Fonts;
 use crate::settings::{Settings, volumes};
 
 /// What a player needs to know to start a game.
@@ -50,6 +51,7 @@ pub struct Play {
     title: String,
     size: [u32; 2],
     project: Arc<ProjectSet>,
+    fonts: Fonts,
     lines: Arc<AtomicU64>,
     known: bool,
 }
@@ -153,6 +155,7 @@ impl Play {
         let (builder, size) = engine(&game, &files, saves, setup.speaker)?;
         let info = game.project().project();
         let mut play = Self {
+            fonts: Fonts::read(&files, info.and_then(|info| info.font.clone())),
             files,
             runtime: builder.sink(listener).build().map_err(GameError::Build)?,
             title: info.map_or_else(String::new, |info| info.name.clone()),
@@ -301,14 +304,7 @@ impl Play {
 
     /// The value of a variable of the story, as text.
     pub fn variable(&self, name: &str) -> Option<String> {
-        Some(match self.story()?.variable(name)? {
-            Value::Text(text) => text.clone(),
-            Value::Int(number) => number.to_string(),
-            Value::UInt(number) => number.to_string(),
-            Value::Float(number) => number.to_string(),
-            Value::Bool(yes) => yes.to_string(),
-            Value::Null | Value::List(_) | Value::Map(_) => return None,
-        })
+        words(self.story()?.variable(name)?)
     }
 
     /// On to the next line. In a menu nothing happens.
@@ -385,8 +381,25 @@ impl Play {
         images
     }
 
+    /// The fonts that the game brings.
+    pub fn fonts(&self) -> &Fonts {
+        &self.fonts
+    }
+
     /// The files of the game.
     pub fn files(&self) -> &Files {
         &self.files
     }
+}
+
+/// A value as a player reads it.
+pub(crate) fn words(value: &Value) -> Option<String> {
+    Some(match value {
+        Value::Text(text) => text.clone(),
+        Value::Int(number) => number.to_string(),
+        Value::UInt(number) => number.to_string(),
+        Value::Float(number) => number.to_string(),
+        Value::Bool(yes) => yes.to_string(),
+        Value::Null | Value::List(_) | Value::Map(_) => return None,
+    })
 }

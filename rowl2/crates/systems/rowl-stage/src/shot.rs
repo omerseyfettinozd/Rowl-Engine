@@ -5,6 +5,7 @@ use rowl_frame::{DrawList, Viewport};
 use rowl_render::{Gpu, Images, Painter, Picture, RenderError};
 
 use crate::play::Play;
+use crate::screen::ScreenView;
 use crate::talk::Talk;
 
 /// Puts what is said over a scene, for a window of a size.
@@ -21,6 +22,20 @@ pub fn compose(
         talk.draw(now, view.scale, picture, &mut list.quads);
     }
     list
+}
+
+/// Puts a screen of the player over everything else.
+pub fn overlay(
+    list: &mut DrawList,
+    screen: &mut ScreenView,
+    now: Duration,
+    size: [u32; 2],
+    images: &Images,
+) {
+    if let Some(view) = Viewport::fit(list.size, size.map(|side| side as f32)) {
+        screen.lay_out(list.size, |name| images.get(name).map(|(_, size)| size));
+        screen.draw(now, view.scale, |name| images.get(name), &mut list.quads);
+    }
 }
 
 /// Pictures that are not shown may take so much memory of the graphics card.
@@ -81,7 +96,7 @@ impl Studio {
 
     /// What a window of `size` would show now, with all that is said in the line.
     pub fn shot(&mut self, play: &Play, size: [u32; 2]) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, size)?;
+        let (gpu, picture, problems) = self.paint(play, None, size)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
@@ -89,9 +104,30 @@ impl Studio {
         })
     }
 
-    /// The same as the content of a PNG file.
-    pub fn png(&mut self, play: &Play, size: [u32; 2]) -> Result<Vec<u8>, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, size)?;
+    /// The same with a screen of the player over it.
+    pub fn shot_of(
+        &mut self,
+        play: &Play,
+        screen: &mut ScreenView,
+        size: [u32; 2],
+    ) -> Result<Shot, RenderError> {
+        let (gpu, picture, problems) = self.paint(play, Some(screen), size)?;
+        Ok(Shot {
+            size,
+            rgba: picture.read(gpu)?,
+            problems,
+        })
+    }
+
+    /// What [`Studio::shot`] shows as the content of a PNG file, with a screen over it if there
+    /// is one.
+    pub fn png(
+        &mut self,
+        play: &Play,
+        screen: Option<&mut ScreenView>,
+        size: [u32; 2],
+    ) -> Result<Vec<u8>, RenderError> {
+        let (gpu, picture, problems) = self.paint(play, screen, size)?;
         for problem in problems {
             tracing::warn!("{problem}");
         }
@@ -101,6 +137,7 @@ impl Studio {
     fn paint(
         &mut self,
         play: &Play,
+        mut screen: Option<&mut ScreenView>,
         size: [u32; 2],
     ) -> Result<(&Gpu, &Picture, Vec<String>), RenderError> {
         let (gpu, painter) = (&self.gpu, &mut self.painter);
@@ -111,23 +148,43 @@ impl Studio {
         self.talk.refresh(play, Duration::ZERO);
         self.talk.finish(Duration::ZERO);
         let mut problems = Vec::new();
-        let mut scene = DrawList::default();
-        if let Some(view) = play.view() {
-            let files = play.files();
-            let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
-            let shown = view.images().into_iter().chain(self.talk.images());
+        // A screen can be there without a scene.
+        let mut scene = DrawList {
+            size: play.size().map(|side| side as f32),
+            quads: Vec::new(),
+        };
+        let files = play.files();
+        let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
+        let view = play.view();
+        {
+            let shown = view.into_iter().flat_map(|view| view.images());
+            let shown = shown.chain(self.talk.images());
+            let shown = shown.chain(screen.iter().flat_map(|screen| screen.images()));
             let failed = self.images.prepare(gpu, painter, shown, read);
             let failed = failed.into_iter();
             problems.extend(failed.map(|(name, why)| format!("{name} cannot be shown: {why}")));
+        }
+        if let Some(view) = view {
             scene = view.draw_list(|name| self.images.get(name));
         }
         let (talk, images) = (&mut self.talk, &self.images);
-        let list = compose(&scene, talk, Duration::ZERO, size, images);
+        let mut list = compose(&scene, talk, Duration::ZERO, size, images);
         for part in talk.new_parts() {
             painter.set_part(gpu, &part)?;
         }
+        let mut missing = talk.missing();
+        if let Some(screen) = &mut screen {
+            // Its letters may be somewhere else.
+            screen.forget();
+            overlay(&mut list, screen, Duration::ZERO, size, images);
+            for part in screen.new_parts() {
+                painter.set_part(gpu, &part)?;
+            }
+            missing.extend(screen.missing());
+            // Its letters are in this studio, not where it is shown next.
+            screen.forget();
+        }
         painter.paint(gpu, &picture, &list);
-        let missing = talk.missing();
         if !missing.is_empty() {
             problems.push(format!("no font has {missing:?}"));
         }

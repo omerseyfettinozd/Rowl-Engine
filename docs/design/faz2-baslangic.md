@@ -19,7 +19,7 @@
 | Dil | — | Hepsi (OY-41, 58) |
 | Betik | Koşul, `on_enter`, `on_line`, `on_exit`, değişkenler (HK-06, 07, 09) | Sahne ve ses çağrıları (HK-08), rastgele sayı, `rowl.on` |
 
-`rowl-ui`, `rowl-anim`, `rowl-l10n`, `rowl-a11y` ve `rowl-video` bugün boş crate'tir. Video (OY-68) envanterde Faz 6'dır.
+`rowl-ui`, `rowl-anim`, `rowl-l10n`, `rowl-a11y` ve `rowl-video` bugün boş crate'tir. Video (OY-68) envanterde Faz 6'dır. Yazarın isteği (2026-12-24): dışarıda hazırlanmış 3B sahnenin 2B çıktısı arka plan, ara sahne ve **karakter animasyonu** olarak konabilmeli; bu yüzden videoda saydamlık da aranır. O gelene kadar yol, saydam kare dizisidir (iş 68).
 
 ## 2. Dalgalar
 
@@ -50,7 +50,7 @@
 | 65 | Sahne geçişleri | 63 | Eski motorun 13 türü altın karelerle |
 | 66 | Flaş, renk tonu, vinyet | 63 | Azaltılmış harekette flaş yok |
 | 67 | Karakter: yazarın adlandırdığı sınırsız katman ve ifade, konuşan vurgusu, ağız hareketi | 63 | Dönüşen eski proje aynı görünür |
-| 68 | Sprite sayfası animasyonu | 63 | Görünmeyen animasyon kare çizdirmez |
+| 68 | Sprite sayfası ve kare dizisi animasyonu (Blender gibi araçlardan saydam PNG kareleri dahil) | 63 | Görünmeyen animasyon kare çizdirmez |
 | 69 | `rowl-l10n`: katalog, yedek dil zinciri, çoğul | — | Bozuk satır atlanır ve bildirilir |
 | 70 | Menü metinleri katalogdan; dil seçimi | 61, 69 | Koda gömülü oyuncu metni kalmaz |
 | 71 | Yazı ölçeği, yüksek karşıtlık, azaltılmış hareket, arayüzde ad ve rol | 61, 64 | Büyük yazı kutudan taşmaz |
@@ -103,7 +103,7 @@
 | `when`, `enabled` | Parça ne zaman var, ne zaman kullanılabilir. Hikâyedeki koşul diliyle aynıdır |
 | `each` | Bir listenin adı; parça her giriş için yinelenir, girişin alanları içeride kullanılır, sırası `number` adındadır |
 | `layout` | `direction`, `wrap`, `gap`, `padding`, `align`, `align_self`, `justify`, `grow`, `shrink`, en ve boy (`width`, `min_width`, `max_width`…), `left/top/right/bottom` |
-| `look` | Görünüş; anlamı iş 58'de sabitlenir |
+| `look` | Görünüş; aşağıda, iş 58a |
 
 - Ölçüler projenin kendi çözünürlüğünde piksel ya da `"50%"`. `padding` tek sayı, `[yatay, dikey]` ya da `[sol, üst, sağ, alt]`.
 - **Motor hiçbir ekranı tanımaz.** Başlık ve kayıt ekranı sınamada yalnız veriyle kuruldu.
@@ -111,3 +111,30 @@
 - **Odak:** ok tuşları aynı satır ya da sütunda gider ve uçtan başa döner; orada başka düğme yoksa o yöndeki en yakına geçer. `Sonraki/önceki` her düğmeye ulaşır.
 - **Sınır:** bir ekranda en çok 10 bin parça; iç içe listeler motoru kilitlemez.
 - **Eksik:** çizim ve diyalog kutusunun taşınması (iş 58), sürgü ve onay kutusu (iş 61), kaydırma (iş 62).
+
+### İş 58a: ekranların çizimi (2026-12-24)
+
+- `rowl-stage` `ScreenView`: bir ekranı değerlerle doldurur, sahnenin üstüne çizer, seçili düğmenin işini söyler.
+- **`look` içinde:**
+
+| Ad | Değer |
+|---|---|
+| `background`, `border`, `color`, `tint` | Renk; `color` yazının, `tint` resmin rengi |
+| `border_width`, `radius`, `opacity` | Sayı |
+| `font`, `size`, `line_height` | Yazı |
+| `align` | `start`, `center`, `right`, `justify` |
+| `vertical` | `start`, `center`, `end` |
+| `image`, `fit` | Resim; `cover`, `contain`, `stretch` |
+| `hover`, `disabled` | Seçiliyken ve kullanılamazken değişenler; yerleşimi oynatamaz |
+
+- Yazı ayarları içerideki parçalara miras kalır, saydamlık çarpılır. Görünüşte de `"{ad}"` kullanılır: kayıt yuvasının resmi böyle gelir.
+- Yazar `hover` ya da `disabled` vermezse seçili düğme hafif aydınlanır, kullanılamayan yarı saydam olur. Oyuncu nerede olduğunu her zaman görür.
+- Altın kareler: `title`, `saves`. Eski `a` ve `b` değişmedi.
+- **Eksik:** diyalog kutusu ve seçim hâlâ kendi koduyla çizilir (58b); ekranlar oyuncu penceresine iş 59'da bağlanır.
+
+### Yazarın yazı tipleri (2026-12-24)
+
+- Dosya `assets/fonts/` içine konur (`.ttf`, `.otf`, `.ttc`); sayısı sınırsızdır. **Dosyanın uzantısız adı yazı tipinin adıdır;** alt klasördeyse klasörüyle (`baslik/kalin`). Büyük-küçük harf önemlidir. Dosyadaki aile adı da kullanılabilir.
+- Kullanım: tek kelime `<font=ad>…</font>`; konuşma kutusu ve düğme stilinde `font_family`, isim etiketinde `speaker_font_family`; ekranlarda `look.font`; bütün oyunda `project.rowl.json` içindeki `font`.
+- Seçilen yazı tipinde olmayan harf motorun ya da projenin başka yazı tipinden gelir. Bozuk dosya oyunu durdurmaz, günlüğe yazılır.
+- **Eksik:** editörde seçme alanı (Faz 3).

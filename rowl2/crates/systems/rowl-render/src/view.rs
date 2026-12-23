@@ -134,7 +134,10 @@ impl SceneView {
 }
 
 /// The place of an image in its box, and the part of it that is seen.
-fn fit(fit: Fit, space: Rect, [w, h]: [f32; 2]) -> (Rect, Rect) {
+pub fn fit(fit: Fit, space: Rect, [w, h]: [f32; 2]) -> (Rect, Rect) {
+    if [w, h, space.w, space.h].iter().any(|side| *side <= 0.0) {
+        return (Rect::new(space.x, space.y, 0.0, 0.0), Rect::FULL);
+    }
     // How much of the box an image of the same height, and of the same width, takes.
     let (wide, high) = (space.h * w / h / space.w, space.w * h / w / space.h);
     match fit {

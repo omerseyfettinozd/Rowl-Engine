@@ -278,7 +278,10 @@ impl Typesetter {
 
     /// Adds a font file; it also helps out where other fonts lack letters, after those that were
     /// added before. Tells the names of its families.
-    pub fn add_font(&mut self, file: Vec<u8>) -> Result<Vec<String>, BadFont> {
+    pub fn add_font(
+        &mut self,
+        file: impl AsRef<[u8]> + Send + Sync + 'static,
+    ) -> Result<Vec<String>, BadFont> {
         self.register(Blob::new(Arc::new(file)))
     }
 

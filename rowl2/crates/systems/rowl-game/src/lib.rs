@@ -137,6 +137,15 @@ impl Files {
         Ok(files)
     }
 
+    /// The fonts that the project brings, by path. Their order does not change.
+    pub fn fonts(&self) -> Vec<RelPath> {
+        let files = self.0.files().unwrap_or_default().into_iter();
+        let fonts = files.filter(|file| is_font(file.path.as_str()));
+        let mut fonts: Vec<_> = fonts.map(|file| file.path).collect();
+        fonts.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        fonts
+    }
+
     /// What the project says about itself.
     pub fn project(&self) -> Result<Project, GameError> {
         const NAME: &str = "project.rowl.json";
@@ -219,6 +228,15 @@ fn manifest(name: &str) -> Result<ModuleManifest, GameError> {
 fn is_script(path: &str) -> bool {
     let name = path.strip_prefix("assets/").unwrap_or("");
     name.ends_with(".luau") || name.ends_with(".lua")
+}
+
+fn is_font(path: &str) -> bool {
+    let name = path.strip_prefix("assets/fonts/").unwrap_or("");
+    let Some((name, ending)) = name.rsplit_once('.') else {
+        return false;
+    };
+    let named = !name.is_empty() && !name.ends_with('/');
+    named && ["ttf", "otf", "ttc"].contains(&&*ending.to_ascii_lowercase())
 }
 
 fn scripts(files: &BTreeMap<String, Vec<u8>>, limits: Limits) -> Result<LuauScripts, GameError> {

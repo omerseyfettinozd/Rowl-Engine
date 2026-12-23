@@ -1,15 +1,17 @@
 //! What is said and asked, in boxes over the picture. It is simple on purpose: `rowl-ui` will
 //! bring the real thing.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::time::Duration;
 
-use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId, color};
-use rowl_schema::{ProjectFile, ProjectSet, Value};
+use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId};
+use rowl_schema::{ProjectFile, ProjectSet};
 use rowl_story::{Shown, Story, StoryScene};
-use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
+use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
 use rowl_util::Id;
 
+use crate::fonts::Fonts;
+use crate::panel::{Fields, Panel, Read, align, fields, image};
 use crate::play::{Blip, Play};
 use crate::settings::Settings;
 
@@ -29,93 +31,6 @@ const ECHO: Duration = Duration::from_millis(500);
 const FRAME: Duration = Duration::from_millis(16);
 /// The picture that all sizes without a style are made for.
 const HEIGHT: f32 = 1080.0;
-/// How far letters shrink so that a long text stays in its box.
-const SHRINK: [f32; 6] = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5];
-
-type Fields = BTreeMap<String, Value>;
-
-/// Values as they stand in the files, with something to fall back on.
-struct Read<'a>(Option<&'a Fields>);
-
-impl<'a> Read<'a> {
-    fn get(&self, name: &str) -> Option<&'a Value> {
-        self.0?.get(name)
-    }
-
-    fn number(&self, name: &str, default: f32) -> f32 {
-        let number = match self.get(name) {
-            Some(Value::Int(number)) => *number as f32,
-            Some(Value::Float(number)) => *number as f32,
-            _ => default,
-        };
-        if number.is_finite() { number } else { default }
-    }
-
-    fn text(&self, name: &str) -> &'a str {
-        match self.get(name) {
-            Some(Value::Text(text)) => text,
-            _ => "",
-        }
-    }
-
-    fn yes(&self, name: &str, default: bool) -> bool {
-        match self.get(name) {
-            Some(Value::Bool(yes)) => *yes,
-            _ => default,
-        }
-    }
-
-    fn color(&self, name: &str, default: &str) -> Color {
-        let read = color(self.text(name)).or_else(|| color(default));
-        read.unwrap_or([1.0; 4])
-    }
-
-    fn id(&self, name: &str) -> Option<Id> {
-        self.text(name).parse().ok()
-    }
-
-    fn pair(&self, name: &str) -> [f32; 2] {
-        let Some(Value::List(pair)) = self.get(name) else {
-            return [0.0; 2];
-        };
-        [0, 1].map(|at| match pair.get(at) {
-            Some(Value::Int(number)) => *number as f32,
-            Some(Value::Float(number)) => *number as f32,
-            _ => 0.0,
-        })
-    }
-
-    fn list(&self, name: &str) -> &'a [Value] {
-        match self.get(name) {
-            Some(Value::List(list)) => list,
-            _ => &[],
-        }
-    }
-}
-
-fn fields(value: Option<&Value>) -> Read<'_> {
-    match value {
-        Some(Value::Map(map)) => Read(Some(map)),
-        _ => Read(None),
-    }
-}
-
-/// A box and what is in it.
-#[derive(Clone, Debug, PartialEq)]
-struct Panel {
-    area: Rect,
-    fill: Color,
-    /// Its color while the pointer is over it.
-    hover: Color,
-    edge: Color,
-    ring: f32,
-    radius: f32,
-    image: Option<String>,
-    text: String,
-    look: Look,
-    /// From the edge to the text, sideways and from above.
-    space: [f32; 2],
-}
 
 #[derive(Clone, Debug, PartialEq)]
 struct Speech {
@@ -199,6 +114,8 @@ impl Pace {
 /// Shows what the story says, letter by letter, and the options to choose from.
 pub struct Talk {
     setter: Typesetter,
+    /// The fonts that it has.
+    fonts: Fonts,
     content: Content,
     speech: Option<TextBlock>,
     speaker: Option<TextBlock>,
@@ -238,6 +155,7 @@ impl Default for Talk {
     fn default() -> Self {
         Self {
             setter: Typesetter::new(LETTERS),
+            fonts: Fonts::default(),
             content: Content::default(),
             speech: None,
             speaker: None,
@@ -264,17 +182,6 @@ fn style(project: &ProjectSet, id: Option<Id>) -> Option<&Fields> {
     }
 }
 
-fn align(name: &str, default: Align) -> Align {
-    match name.to_ascii_lowercase().as_str() {
-        // Arabic begins on the right even where the author thought of the left.
-        "left" | "start" => Align::Start,
-        "center" => Align::Center,
-        "right" => Align::Right,
-        "justify" => Align::Justify,
-        _ => default,
-    }
-}
-
 /// The data of a component, and the box of its object.
 fn component(scene: &StoryScene, id: Id) -> Option<(&Fields, Rect)> {
     let object = |object: &&rowl_schema::Object| object.components.iter().any(|part| part.id == id);
@@ -289,11 +196,6 @@ fn component(scene: &StoryScene, id: Id) -> Option<(&Fields, Rect)> {
     let (wide, high) = (w * scale, h * scale);
     let area = Rect::new(x + (w - wide) / 2.0, y + (h - high) / 2.0, wide, high);
     Some((&part.data, area))
-}
-
-fn image(style: &Read<'_>, names: &[&str]) -> Option<String> {
-    let mut names = names.iter().map(|name| style.text(name));
-    names.find(|name| !name.is_empty()).map(str::to_owned)
 }
 
 /// The box that holds what is said, still without text.
@@ -317,12 +219,20 @@ fn speech_panel(style: &Read<'_>, area: Rect, size: [f32; 2]) -> Panel {
         image: image(style, &["custom_box_texture"]),
         text: String::new(),
         look: Look {
+            font: font(style, "font_family"),
             size: style.number("font_size", 24.0 * unit).max(1.0),
             color: style.color("text_color", "#F1F5F9"),
             align: align(style.text("text_alignment"), Align::Start),
             ..Look::default()
         },
         space: [24.0 * unit, 28.0 * unit],
+    }
+}
+
+fn font(style: &Read<'_>, name: &str) -> String {
+    match style.text(name) {
+        "" | "Default" => Look::default().font,
+        name => name.to_owned(),
     }
 }
 
@@ -351,6 +261,10 @@ fn badge(style: &Read<'_>, below: &Panel, name: &str, unit: f32) -> Panel {
         look: Look {
             size,
             color: [letters, letters, letters, 1.0],
+            font: match style.text("speaker_font_family") {
+                "" => below.look.font.clone(),
+                _ => font(style, "speaker_font_family"),
+            },
             // The badge is made as wide as the name.
             align: Align::Left,
             ..Look::default()
@@ -384,10 +298,6 @@ fn button(style: &Read<'_>, row: usize, open: bool, text: &str, size: [f32; 2]) 
         let fill = faded(style.color("disabled_color", "#1E293B"));
         (fill, fill)
     };
-    let font = match style.text("font_family") {
-        "" | "Default" => Look::default().font,
-        name => name.to_owned(),
-    };
     Panel {
         area,
         fill,
@@ -398,7 +308,7 @@ fn button(style: &Read<'_>, row: usize, open: bool, text: &str, size: [f32; 2]) 
         image: image(style, &["normal_image", "background_image"]),
         text: text.to_owned(),
         look: Look {
-            font,
+            font: font(style, "font_family"),
             size: style.number("font_size", 22.0 * unit).max(1.0),
             color: letters,
             align: align(style.text("text_alignment"), Align::Center),
@@ -494,62 +404,15 @@ fn content(play: &Play) -> Content {
     content
 }
 
-impl Panel {
-    /// The box itself; `picture` finds the texture of its image.
-    fn draw(
-        &self,
-        hovered: bool,
-        picture: &impl Fn(&str) -> Option<TextureId>,
-        quads: &mut Vec<Quad>,
-    ) {
-        let shape = Quad {
-            radius: self.radius,
-            ..Quad::plain(self.area, if hovered { self.hover } else { self.fill })
-        };
-        if let Some(texture) = self.image.as_deref().and_then(picture) {
-            let opacity = [1.0, 1.0, 1.0, self.fill[3]];
-            quads.push(Quad {
-                texture: Some(texture),
-                color: opacity,
-                ..shape
-            });
-        } else {
-            quads.push(shape.clone());
-            if self.ring > 0.0 && self.edge[3] > 0.0 {
-                quads.push(Quad {
-                    color: self.edge,
-                    ring: self.ring,
-                    ..shape
-                });
-            }
-        }
-    }
-
-    /// The text, in letters that are small enough for the box.
-    fn lay_out(&self, setter: &mut Typesetter, play: &Play, room: [f32; 2]) -> TextBlock {
-        let text = Markup::with_variables(&self.text, |name| play.variable(name));
-        let mut fitting = |size| {
-            let look = Look {
-                size: self.look.size * size,
-                ..self.look.clone()
-            };
-            setter.lay_out(&text, &look, room[0])
-        };
-        let mut block = fitting(SHRINK[0]);
-        for size in &SHRINK[1..] {
-            if block.size[1] <= room[1] {
-                break;
-            }
-            block = fitting(*size);
-        }
-        block
-    }
-}
-
 impl Talk {
     /// Takes in what the story says now.
     pub fn refresh(&mut self, play: &Play, now: Duration) {
         let content = content(play);
+        // Another game, or the author changed them.
+        if self.fonts != *play.fonts() {
+            self.fonts = play.fonts().clone();
+            self.setter = self.fonts.setter(LETTERS);
+        }
         self.settings = play.settings();
         if self.lines != play.lines() {
             self.lines = play.lines();

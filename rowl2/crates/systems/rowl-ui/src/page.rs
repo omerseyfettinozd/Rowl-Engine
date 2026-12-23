@@ -48,6 +48,8 @@ pub struct Piece {
     pub look: Data,
     /// Where it is.
     pub area: Rect,
+    /// Where its text goes: without the room that its layout keeps free along the edges.
+    pub inner: Rect,
     scope: Option<usize>,
     style: Style,
 }
@@ -134,7 +136,16 @@ impl Page {
             let found = self.look_up(scope, name);
             return found.cloned().unwrap_or(Value::Null);
         }
+        if let Value::Map(inner) = value {
+            return Value::Map(self.resolve_all(inner, scope));
+        }
         value.clone()
+    }
+
+    fn resolve_all(&self, values: &Data, scope: Option<usize>) -> Data {
+        let values = values.iter();
+        let values = values.map(|(name, value)| (name.clone(), self.resolve(value, scope)));
+        values.collect()
     }
 
     /// Entries count even when nothing of them is shown.
@@ -179,11 +190,9 @@ impl Page {
             return;
         }
         let enabled = place.enabled && self.holds(&part.enabled, place.scope);
-        let with = part.with.iter();
-        let with = with.map(|(name, value)| (name.clone(), self.resolve(value, place.scope)));
         let action = (!part.action.is_empty()).then(|| Action {
             name: part.action.clone(),
-            with: with.collect(),
+            with: self.resolve_all(&part.with, place.scope),
         });
         self.pieces.push(Piece {
             key: Key {
@@ -195,8 +204,9 @@ impl Page {
             text: part.text.clone(),
             action,
             enabled,
-            look: part.look.clone(),
+            look: self.resolve_all(&part.look, place.scope),
             area: Rect::default(),
+            inner: Rect::default(),
             scope: place.scope,
             style: part.style.clone(),
         });
@@ -210,12 +220,12 @@ impl Page {
         }
     }
 
-    /// Finds out where everything is. `measure` tells how large the content of a piece is, its
-    /// text or its picture, when it may be so wide; `None` when nothing keeps it.
+    /// Finds out where everything is. `measure` tells how large the content of a piece is (by
+    /// its number), its text or its picture, when it may be so wide; `None` when nothing keeps it.
     pub fn lay_out(
         &mut self,
         size: [f32; 2],
-        mut measure: impl FnMut(&Self, &Piece, Option<f32>) -> [f32; 2],
+        mut measure: impl FnMut(&Self, usize, Option<f32>) -> [f32; 2],
     ) {
         let mut tree: TaffyTree<usize> = TaffyTree::new();
         // The parts keep their fractions; the letters in them have a place of their own anyway.
@@ -251,7 +261,7 @@ impl Page {
                 style,
                 |_, _| 0.0,
                 |known, space| {
-                    let Some(piece) = at.and_then(|at| self.pieces.get(*at)) else {
+                    let Some(at) = at else {
                         return Size::ZERO;
                     };
                     if let (Some(width), Some(height)) = (known.width, known.height) {
@@ -262,7 +272,7 @@ impl Page {
                         AvailableSpace::MinContent => Some(0.0),
                         AvailableSpace::MaxContent => None,
                     });
-                    let [width, height] = measure(self, piece, room);
+                    let [width, height] = measure(self, *at, room);
                     Size {
                         width: known.width.unwrap_or(width),
                         height: known.height.unwrap_or(height),
@@ -281,11 +291,18 @@ impl Page {
                 .parent
                 .map(|parent| self.pieces[parent].area);
             let from = from.unwrap_or_default();
-            self.pieces[at].area = Rect::new(
+            let piece = &mut self.pieces[at];
+            piece.area = Rect::new(
                 from.x + found.location.x,
                 from.y + found.location.y,
                 found.size.width,
                 found.size.height,
+            );
+            piece.inner = Rect::new(
+                from.x + found.content_box_x(),
+                from.y + found.content_box_y(),
+                found.content_box_width().max(0.0),
+                found.content_box_height().max(0.0),
             );
         }
     }

@@ -12,7 +12,9 @@ use std::sync::Arc;
 
 use common::{Folder, id, object, project, scene, start};
 use rowl_platform::MemoryStorage;
-use rowl_stage::Studio;
+use rowl_schema::{Document, Screen};
+use rowl_stage::{Fonts, ScreenView, Studio};
+use rowl_ui::{Data, Way};
 use serde_json::{Value as Json, json};
 
 /// Other graphics cards round otherwise. What is less than this nobody can see.
@@ -102,43 +104,164 @@ fn here() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden"))
 }
 
+/// Compares a picture with the one that is kept.
+fn compare(name: &str, now: &[u8]) {
+    let file = here().join(format!("{name}.png"));
+    if std::env::var_os("ROWL_BLESS").is_some() {
+        fs::write(&file, now).unwrap();
+        return;
+    }
+    let kept = rowl_basis::pixels(&fs::read(&file).unwrap()).unwrap();
+    let shown = rowl_basis::pixels(now).unwrap();
+    assert_eq!(shown.0, kept.0, "{name}");
+    let (mut most, mut seen) = (0, 0);
+    let pairs = shown
+        .1
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(kept.1.as_chunks::<4>().0);
+    for (one, other) in pairs {
+        let apart = one.iter().zip(other).map(|(a, b)| a.abs_diff(*b)).max();
+        let apart = apart.unwrap_or_default();
+        most = most.max(apart);
+        seen += usize::from(apart > SEEN);
+    }
+    let all = kept.1.len() / 4;
+    println!("{name}: at most {most} apart, {seen} of {all} pixels by more than {SEEN}");
+    if most > MOST || seen * 1000 > all {
+        let new = std::env::temp_dir().join(format!("rowl-golden-{name}.png"));
+        fs::write(&new, now).unwrap();
+        panic!(
+            "{name} looks different (at most {most}, {seen} of {all} pixels): see {}",
+            new.display()
+        );
+    }
+}
+
 #[test]
 fn scenes_look_as_they_did() {
     let folder = game();
     let mut studio = Studio::open().unwrap();
     for name in ["a", "b"] {
         let play = start(&folder, &Arc::new(MemoryStorage::default()), Some(id(name))).unwrap();
-        let now = studio.png(&play, play.size()).unwrap();
-        let file = here().join(format!("{name}.png"));
-        if std::env::var_os("ROWL_BLESS").is_some() {
-            fs::write(&file, &now).unwrap();
-            continue;
-        }
-        let kept = rowl_basis::pixels(&fs::read(&file).unwrap()).unwrap();
-        let shown = rowl_basis::pixels(&now).unwrap();
-        assert_eq!(shown.0, kept.0, "{name}");
-        let (mut most, mut seen) = (0, 0);
-        let pairs = shown
-            .1
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(kept.1.as_chunks::<4>().0);
-        for (one, other) in pairs {
-            let apart = one.iter().zip(other).map(|(a, b)| a.abs_diff(*b)).max();
-            let apart = apart.unwrap_or_default();
-            most = most.max(apart);
-            seen += usize::from(apart > SEEN);
-        }
-        let all = kept.1.len() / 4;
-        println!("{name}: at most {most} apart, {seen} of {all} pixels by more than {SEEN}");
-        if most > MOST || seen * 1000 > all {
-            let new = std::env::temp_dir().join(format!("rowl-golden-{name}.png"));
-            fs::write(&new, &now).unwrap();
-            panic!(
-                "{name} looks different (at most {most}, {seen} of {all} pixels): see {}",
-                new.display()
-            );
+        let now = studio.png(&play, None, play.size()).unwrap();
+        compare(name, &now);
+    }
+}
+
+/// A screen whose parts have a `name` instead of an id.
+fn screen(mut root: Json) -> ScreenView {
+    fn give_ids(node: &mut Json) {
+        let name = node["name"].take();
+        let map = node.as_object_mut().unwrap();
+        map.remove("name");
+        map.insert("id".into(), json!(id(name.as_str().unwrap()).to_string()));
+        for child in map
+            .get_mut("children")
+            .into_iter()
+            .flat_map(|it| it.as_array_mut().unwrap())
+        {
+            give_ids(child);
         }
     }
+    give_ids(&mut root);
+    let file = json!({"format": "rowl.screen/1", "id": id("s").to_string(), "name": "s",
+        "root": root});
+    let (screen, complaints) = ScreenView::new(&from(file), &Fonts::default());
+    assert_eq!(complaints, []);
+    screen
+}
+
+fn from(file: Json) -> Screen {
+    Screen::from_json(file.to_string().as_bytes()).unwrap()
+}
+
+fn title() -> ScreenView {
+    let button = |name: &str, text: &str| {
+        json!({"name": name, "type": "button", "do": name, "text": text, "enabled":
+            if name == "continue" { "saves > 0" } else { "true" },
+            "layout": {"padding": [28, 14]},
+            "look": {"background": "#1e293bd9", "border": "#38bdf8", "radius": 14, "align": "left",
+                "size": 26, "hover": {"background": "#f59e0b", "color": "#1c1917"}}})
+    };
+    screen(json!({"name": "root", "type": "box",
+    "layout": {"padding": [90, 70], "justify": "end", "gap": 36},
+    "look": {"background": "#0b1020a0"},
+    "children": [
+        {"name": "face", "type": "image", "look": {"image": "asset:images/face.png",
+            "fit": "contain", "opacity": 0.9},
+            "layout": {"right": 90, "top": 160, "width": 400, "height": 400}},
+        {"name": "game", "type": "text", "text": "{title}<br><size=34>bir görsel roman</size>",
+            "look": {"size": 76, "color": "#fde68a", "line_height": 1.1}},
+        {"name": "menu", "type": "box", "layout": {"gap": 14, "width": 320}, "children": [
+            button("start", "Başla"), button("continue", "Devam et"),
+            button("quit", "Çıkış")]},
+        {"name": "version", "type": "text", "text": "0.2", "look": {"size": 18, "opacity": 0.6},
+            "layout": {"right": 24, "bottom": 18}},
+    ]}))
+}
+
+fn saves() -> ScreenView {
+    screen(
+        json!({"name": "root", "type": "box", "layout": {"padding": 60, "gap": 24},
+        "look": {"background": "#020617e6", "size": 22},
+        "children": [
+            {"name": "head", "type": "text", "text": "Kayıtlar", "look": {"size": 44}},
+            {"name": "grid", "type": "box", "layout": {"direction": "row", "wrap": true, "gap": 20},
+                "children": [
+                {"name": "slot", "type": "button", "do": "load", "with": {"slot": "{number}"},
+                    "each": "slots", "enabled": "not empty",
+                    "layout": {"width": 373, "padding": 14, "gap": 10},
+                    "look": {"background": "#1e293b", "radius": 12, "border": "#334155",
+                        "hover": {"border": "#fbbf24", "border_width": 4, "color": "#fbbf24"},
+                        "disabled": {"background": "#0f172a", "color": "#64748b"}},
+                    "children": [
+                        {"name": "picture", "type": "image", "when": "not empty",
+                            "layout": {"height": 170}, "look": {"image": "{picture}", "radius": 8}},
+                        {"name": "scene", "type": "text", "text": "{number}. {scene}",
+                            "when": "not empty"},
+                        {"name": "none", "type": "text", "text": "Boş", "when": "empty",
+                            "layout": {"grow": 1}, "look": {"align": "center", "vertical": "center"}},
+                    ]},
+            ]},
+        ]}),
+    )
+}
+
+fn values(json: Json) -> Data {
+    serde_json::from_value(json).unwrap()
+}
+
+#[test]
+fn screens_look_as_they_did() {
+    let folder = game();
+    let play = start(&folder, &Arc::new(MemoryStorage::default()), Some(id("a"))).unwrap();
+    let mut studio = Studio::open().unwrap();
+
+    let mut title = title();
+    title.fill(values(json!({"title": "Iğdır'da Işık", "saves": 0})));
+    title.go(Way::Down);
+    compare(
+        "title",
+        &studio.png(&play, Some(&mut title), play.size()).unwrap(),
+    );
+
+    let mut saves = saves();
+    let slots = json!([
+        {"empty": false, "scene": "Çayır", "picture": "asset:images/sky.png"},
+        {"empty": true},
+        {"empty": false, "scene": "Uzun bir adı olan sahne, iki satıra taşar",
+            "picture": "asset:images/face.png"},
+    ]);
+    saves.fill(values(json!({"slots": slots})));
+    // On the third one.
+    studio.shot_of(&play, &mut saves, play.size()).unwrap();
+    assert!(!saves.point([600.0, 250.0]));
+    assert!(saves.point([1000.0, 250.0]));
+    assert_eq!(saves.choose().unwrap().with, values(json!({"slot": 3})));
+    compare(
+        "saves",
+        &studio.png(&play, Some(&mut saves), play.size()).unwrap(),
+    );
 }
