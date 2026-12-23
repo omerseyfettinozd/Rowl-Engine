@@ -60,7 +60,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Ölçüm (PC, `rowl-storybot/examples/bench.rs`):** 1000 sahnelik tipik hikâye: yükleme 28 ms, gezme 15 ms. 5000 sahne: 131 ms ve 77 ms. 2^30 durumlu kötü örnek 6 sn'de örneklenir ve rapor bunu söyler.
 - **Kayıt hızı (PC, `rowl-save/examples/bench.rs`, 233 KiB'lik uzun oyun):** diske yazma 3,7 ms (p99 7,7; bütçe 30), okuma 1,0 ms (bütçe 150).
 - **Bilinen fark:** Eski motor `condition` bileşenini hiç çalıştırmıyordu; dönüşen oyunda çalışır ve yol değişebilir. Dönüştürücü bunu uyarır.
-- **Doğrulanmadı:** Dönüşen oyunun görüntüsü (çizim D6'da); eski motorun yazdığı gerçek bir kayıt dosyası; Android hızı.
+- **Doğrulanmadı:** Dönüşen oyunun görüntüsü (çizim D5'te); eski motorun yazdığı gerçek bir kayıt dosyası; Android hızı.
 
 **D5 sürüyor (2026-12-23).**
 - **İş 36, işaretçi hareketleri bitti (`rowl-platform::input`):** dokunma, uzun basma, sürükleme, iki parmak, fare, kalem, tekerlek, odak kaybı. İkinci parmak ilkinin işini bitirir; iki parmaktan sonra herkes kalkana kadar yeni hareket başlamaz. Fare uzun basmaz: yavaş tıklama da tıklamadır. **Kalan:** klavye ve gerçek pencere olayları (iş 32 ile).
@@ -81,7 +81,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 
 ### 0.3 Bir işin yolu
 
-1. Şef arayüzü ve kabul testlerini yazar. Testler işçiye gösterilmez, yalnız sözleşme gösterilir.
+1. Şef arayüzü ve kabul testlerini yazar. Testler işçiye gösterilirse mutasyon turu ve şefin ek testleri şarttır (§0.3.1).
 2. İşçi dosyayı üretir. Dış modeller depoya yazmaz; çıktıyı şef uygular.
 3. Şef derler, testleri ve katman denetimini koşar, farkı okur.
 4. Başka bir model denetler. Bulgu ancak kodda doğrulanırsa düzeltilir.
@@ -90,6 +90,55 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 
 - Aynı dosyaya iki işçi verilmez. Aynı anda en çok bir Sonnet ve üç dış işçi çalışır.
 - Claude 5 saatlik kotası %85'e gelince yeni iş verilmez, ara sonuç kaydedilir.
+
+### 0.3.1 D0–D5 başında orkestrasyon gerçekte nasıl işledi (2026-12-23)
+
+Yeni oturum buradan aynı düzenle sürdürür. Sayılar oturum kaydından ve depodan (`407e96e`) çıkarıldı.
+
+**Kim ne yazdı.** Pay, `rowl2` içindeki 19.475 satır test dışı Rust kodunda ilk yazana göre yaklaşıktır; şefin sonraki düzeltmeleri de o satırların içindedir.
+
+| Model | Çağrı | Pay | Yazdığı | Sonuç |
+|---|---|---|---|---|
+| Opus 5.6 (şef) | bütün oturum | ~%53 | `rowl-schema` (Ember denemesinden sonra yeniden), `rowl-scene`, `rowl-module`, `rowl-runtime`, `rowl-save`, `rowl-story`, `rowl-storybot`; sözleşmeler, kabul testleri, bütün düzeltmeler | — |
+| Sonnet 5.6 medium | 3 iş + 1 sınav | ~%30 | `rowl-telemetry`, `rowl-vfs` (imzalı paket), `rowl-convert` | Üçü de kullanıldı; denetim ve bot sonradan hata buldu, şef düzeltti |
+| Muse Ember 1.1 max | 7 iş | ~%17 | katman denetimi, `rowl-util`, `rowl-platform`, 11 şema JSON'u, `gaps.rs` testleri, `input.rs`; proje biçimleri | 6'sı düzeltmeyle kullanıldı; proje biçimleri derlenmedi ve yeniden yazıldı |
+| Gemini Helium high | 8 denetim | kod yok | D0, D1 (3), D2 (2), D3, D4 | Her denetimde gerçek hata çıktı; D3'te 8 bulgudan 7'si, D4'te 8'den 7'si düzeltildi |
+
+- Plandan sapma: 26, 27 ve 30 Sonnet'e yazılmıştı, şef yazdı (kayıt çekirdeğiyle iç içeydi). D5'te 33, 37, 41, 42 plandaki gibi Sonnet'e verilebilir.
+- `rowl-platform::input` Helium denetiminden geçmedi; iş 36 klavyeyle tamamlanınca denetlenir.
+
+**Hangi iş kime.** Çekirdek, birbirine bağlı ya da karar isteyen: Opus. Kendi klasöründe kalan ama depoda gezmeyi isteyen, 1000 satırdan büyük iş: Sonnet. Sözleşmesi bir isteme sığan yeni dosya, test ya da veri: Ember. Hatayı arayan ikinci göz: Helium.
+
+**Çağrılar.** `A=~/.claude/skills/ajan-orkestra`, `S` = oturumun scratchpad klasörü.
+
+```bash
+# Ember: yazar (3-7 dk). Arka planda koş.
+$A/ajan.sh $S/is.md 'opencode/muse-ember-1.1-free#max' /tmp $S/is.prompt 1500
+# Çıktıyı uygula. Kök, istemdeki yolların başladığı klasördür (rowl2/).
+python3 $A/extract_files.py $S/is.md "$PWD"
+# Helium: denetler (2-6 dk).
+$A/ajan.sh $S/denetim.md gemini /tmp $S/denetim.prompt 840
+# Mutasyon: testler gerçekten bir şey yakalıyor mu?
+nice cargo mutants -p <crate> -f '**/<dosya>.rs' -j 4 --timeout 60 -o $S/mut
+```
+
+- Sonnet: Agent aracı, `model: sonnet`, `effort: medium`, yalnız tek klasöre yazma izni. O çalışırken şef başka klasörde sürer.
+- Kısa döngü `rowl2/chk.sh <crate...>`; commit öncesi `rowl2/check.sh` (push'ta kendiliğinden koşar).
+
+**İstem kalıbı.** Dış model depoyu görmez, her şey istemin içindedir.
+
+- Yazan: rol ve "araç kullanma, dosya okuma"; yazılacak dosya yolu; madde madde sözleşme (sınır değerleri ve bozuk girdi dahil); yasaklar (`unsafe`, `unwrap`, yeni bağımlılık); ilgili kodun tamamı; çıktı biçimi `=== FILE: <yol> ===`.
+- Denetleyen: "yalnız gerçek hata, üslup yok"; bağlam; sözleşme özeti; odak (veri kaybı, yanlış akış, panik, sessizce yutulan hata); en çok 10 bulgu (dosya + kopyalanmış satır, önem, güven, somut senaryo, düzeltme); "emin değilsen yazma"; kodun tamamı.
+
+**Öğrenilenler**
+
+- Ember var olmayan API uydurabilir (`Duration::saturating_duration_since`); derleyici yakalar, düzeltmesi küçüktür. Çok dosyalı büyük işte (proje biçimleri, 11 dosya) başarısız oldu: ona 1–4 dosyalık iş ver.
+- Ember'e testleri de göstermek işe yaradı (iş 36: derlenince 8 testin hepsi geçti). Bedeli: işçi teste göre yazar. Bu yüzden ardından mutasyon koşulur ve şef testi genişletir (26 kaçak 4'e indi).
+- Mutasyon ve Helium farklı hataları bulur, ikisi de gerekir: mutasyon testsiz satırı, Helium yanlış davranışı. İkisi aynı anda koşabilir.
+- Bot üçüncü denetçidir: dönüştürücüdeki çift `set_variables` hatasını ne test ne Helium buldu.
+- Helium bulgusu da kanıt değildir; her biri kodda doğrulanır.
+- `cargo mutants` çalışma alanını kopyalar, `samples/` orada yoktur (`rowl-convert` için `-- --test mapping --test hostile --test save --test gaps`).
+- Kota: Ember ücretsiz; Helium haftalık Gemini kotasından; Sonnet ve Opus aynı Claude 5 saatlik kotasından yer. %85'te yeni Claude işi verilmez, Ember işi sürebilir.
 
 ### 0.4 Rol seçiminin dayanağı
 
