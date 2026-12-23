@@ -269,6 +269,7 @@ Bütün grafın parmak izine dayalı **kilit kaldırılır.** Kimlik kontrolü y
 **Geri sarma (rollback):** Bugün sınırlı sayıda tam durum kopyası saklanıyor (K=4). Bunun yerine **fark kayıtları** tutulur: değişen değişkenler ve bileşen durumları. Böylece aynı boyutta çok daha uzun bir geri sarma geçmişi tutulur. Sınır ayarlanabilir; varsayılan 50 adım.
 - **Karar 18:** Geri sarma geçmişi kayda yazılır (`rollback` alanı). Kayıt yüklendikten sonra da geri sarılabilir. Adım sayısını yazar ayarlar (`project.rowl.json` → `rollback_steps`, varsayılan 50, 0 kapatır).
 - **Adım biçimi (D3; `RollbackStep`):** `position` ve yalnız değişenlerin eski değeri: `variables` (`null` = yoktu), `state` (boş = değişmemişti), `audio` (`null` = sessizdi), `trail_added`, `history_added`. En eski adım başta. Müziğin çalma yeri değişiklik sayılmaz.
+- **Açık (iş 28, D4):** Oyun sırasında oluşturulan nesneler kayda girmez; `state` yalnız sahne dosyasındaki bileşenleri tanır. Hikâye çekirdeği nesne oluşturacaksa ayrı alan gerekir.
 - Adımın sahnesi hikâyeden silinmişse o adım atlanır, bir öncekine gidilir.
 
 **Kayıt koruması (karar 17):**

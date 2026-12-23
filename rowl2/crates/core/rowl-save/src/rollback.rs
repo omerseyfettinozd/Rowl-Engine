@@ -71,11 +71,25 @@ fn shorten<T>(list: &mut Vec<T>, by: u32) {
 }
 
 /// Number of entries at the end of `new` that are not from `old`, whose oldest may be gone.
+///
+/// Finds the longest start of `new` that `old` ends with, in linear time (Knuth-Morris-Pratt):
+/// both lists can be long and full of repeats.
 fn added<T: PartialEq>(old: &[T], new: &[T]) -> u32 {
-    let kept = (0..=new.len())
-        .rev()
-        .find(|kept| old.ends_with(&new[..*kept]));
-    u32::try_from(new.len() - kept.unwrap_or(0)).unwrap_or(u32::MAX)
+    // For each start of `new`, the longest shorter start that it ends with.
+    let mut shorter = vec![0; new.len()];
+    let extend = |shorter: &[usize], mut kept: usize, next: &T| {
+        while kept > 0 && new.get(kept) != Some(next) {
+            kept = shorter[kept - 1];
+        }
+        kept + usize::from(new.get(kept) == Some(next))
+    };
+    for end in 1..new.len() {
+        shorter[end] = extend(&shorter, shorter[end - 1], &new[end]);
+    }
+    let kept = old
+        .iter()
+        .fold(0, |kept, next| extend(&shorter, kept, next));
+    u32::try_from(new.len() - kept).unwrap_or(u32::MAX)
 }
 
 /// The keys whose values are not the `same`, each with its old value.
@@ -184,5 +198,32 @@ impl Rollback {
     /// The steps for [`Save::rollback`].
     pub fn to_steps(&self) -> Vec<RollbackStep> {
         self.steps.iter().cloned().collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::added;
+
+    #[test]
+    fn added_entries_agree_with_the_plain_search() {
+        // All pairs of lists of up to 5 entries from {0, 1, 2}.
+        let lists: Vec<Vec<u8>> = (0..=5_u32)
+            .flat_map(|len| {
+                (0..3_u32.pow(len)).map(move |n| {
+                    let digit = |place| u8::try_from(n / 3_u32.pow(place) % 3).unwrap();
+                    (0..len).map(digit).collect()
+                })
+            })
+            .collect();
+        for old in &lists {
+            for new in &lists {
+                let kept = (0..=new.len())
+                    .rev()
+                    .find(|kept| old.ends_with(&new[..*kept]));
+                let plain = u32::try_from(new.len() - kept.unwrap()).unwrap();
+                assert_eq!(added(old, new), plain, "{old:?} {new:?}");
+            }
+        }
     }
 }

@@ -14,6 +14,8 @@ pub enum SceneError {
     UnknownComponent(Id, ComponentType),
     /// A field did not fit its schema and took its default: component and `path: reason`.
     BadField(Id, String),
+    /// The parent of this object is missing or below it; the object stands alone.
+    BadParent(Id),
     /// The object is not live any more.
     Gone,
     /// The object has no such component, or the component no such field.
@@ -33,6 +35,7 @@ impl fmt::Display for SceneError {
                 write!(f, "component {id} has the unknown type `{kind}`")
             }
             SceneError::BadField(id, reason) => write!(f, "component {id}: {reason}"),
+            SceneError::BadParent(id) => write!(f, "object {id} has no usable parent"),
             SceneError::Gone => write!(f, "the object is gone"),
             SceneError::NotThere => write!(f, "no such component or field"),
             SceneError::Required(kind) => write!(f, "`{kind}` of the same object needs it"),
@@ -49,6 +52,7 @@ impl Coded for SceneError {
             SceneError::DuplicateComponent(..) => "scene.duplicate_component",
             SceneError::UnknownComponent(..) => "scene.unknown_component",
             SceneError::BadField(..) => "scene.bad_field",
+            SceneError::BadParent(_) => "scene.bad_parent",
             SceneError::Gone => "scene.gone",
             SceneError::NotThere => "scene.not_there",
             SceneError::Required(_) => "scene.required",

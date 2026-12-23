@@ -86,6 +86,15 @@ impl Cell {
 }
 
 impl Row {
+    /// Takes the place of `old`: what differs from it, or did from the scene, is a change.
+    pub(crate) fn follow(&mut self, old: &Row) {
+        let cells = self.cells.iter().zip(&old.cells);
+        for (touched, ((new, old), before)) in self.touched.iter_mut().zip(cells.zip(&old.touched))
+        {
+            *touched = *before || new != old;
+        }
+    }
+
     /// Builds the row of a component; fields that are missing or do not fit take their default.
     ///
     /// Returns the fields that did not fit as well, as `path: reason`.

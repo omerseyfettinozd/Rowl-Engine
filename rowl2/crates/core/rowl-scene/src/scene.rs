@@ -43,6 +43,8 @@ pub(crate) struct Meta {
     active: bool,
     /// Active, and so are all its parents.
     pub(crate) live: bool,
+    /// The scene's stamp when `live` last became true again.
+    pub(crate) shown: u64,
 }
 
 /// The live objects of a running game.
@@ -118,15 +120,19 @@ impl Scene {
             match self.create(object.id, Some(scene.id), &object.name, object.active) {
                 Ok(entity) => {
                     self.load_components(entity, object, &mut problems);
-                    added.push((entity, object.parent));
+                    added.push((entity, object));
                 }
                 Err(error) => problems.push(error),
             }
         }
         // A child may come before its parent in the file.
-        for (entity, parent) in added {
-            if let Some(parent) = parent.and_then(|id| self.by_id(id)) {
-                self.attach(entity, parent);
+        for (entity, object) in added {
+            let Some(parent) = object.parent else {
+                continue;
+            };
+            let parent = self.by_id(parent);
+            if !parent.is_some_and(|parent| self.attach(entity, parent)) {
+                problems.push(SceneError::BadParent(object.id));
             }
         }
         problems
@@ -177,6 +183,7 @@ impl Scene {
             order: self.next_order,
             active,
             live: active,
+            shown: 0,
         };
         self.next_order += 1;
         let entity = self.world.spawn(meta).id();
@@ -206,13 +213,18 @@ impl Scene {
 
     /// Recomputes `live` from an object downwards.
     fn refresh_live(&mut self, object: EntityId) {
+        self.stamp += 1;
         let mut open = vec![object.0];
         while let Some(entity) = open.pop() {
             let above = self.world.get::<Meta>(entity).and_then(|meta| meta.parent);
             let above = above.and_then(|parent| self.world.get::<Meta>(parent));
             let above = above.is_none_or(|parent| parent.live);
             if let Some(mut meta) = self.world.get_mut::<Meta>(entity) {
-                meta.live = above && meta.active;
+                let live = above && meta.active;
+                if live && !meta.live {
+                    meta.shown = self.stamp;
+                }
+                meta.live = live;
                 open.extend_from_slice(&meta.children);
             }
         }
@@ -334,9 +346,10 @@ impl Scene {
     /// What a save needs: by component id, the `saved` fields that changed since loading.
     pub fn state(&self) -> BTreeMap<Id, BTreeMap<String, Value>> {
         let mut state = BTreeMap::new();
+        let objects: Vec<EntityId> = self.iter_ids().collect();
         for (kind, schema) in self.schemas.iter() {
-            for entity in self.by_id.values() {
-                let Some(ComponentRef { row, .. }) = self.component(EntityId(*entity), kind) else {
+            for object in &objects {
+                let Some(ComponentRef { row, .. }) = self.component(*object, kind) else {
                     continue;
                 };
                 let fields = schema.fields.iter().zip(&row.cells).zip(&row.touched);
@@ -355,10 +368,9 @@ impl Scene {
     /// Puts saved fields back; what no longer exists or fits is skipped.
     pub fn restore(&mut self, state: &BTreeMap<Id, BTreeMap<String, Value>>) {
         let schemas = Arc::clone(&self.schemas);
-        let objects: Vec<Entity> = self.by_id.values().copied().collect();
+        let objects: Vec<EntityId> = self.iter_ids().collect();
         for (kind, schema) in schemas.iter() {
-            for entity in &objects {
-                let object = EntityId(*entity);
+            for &object in &objects {
                 let saved = self
                     .component(object, kind)
                     .and_then(|c| state.get(&c.id()));

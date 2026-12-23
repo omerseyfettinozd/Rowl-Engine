@@ -305,6 +305,11 @@ fn everything_missing_is_reported_at_once() {
         r.service::<dyn Greeter>(Arc::new(Hello))
     })]);
     assert!(matches!(found[0].1, Kind::Duplicate(_)));
+    let found = errors(vec![
+        module("rowl.a", Builtin, &[], |r| r.resource(1_u8)),
+        module("rowl.b", Builtin, &[], |r| r.resource(2_u8)),
+    ]);
+    assert_eq!(found, [("rowl.b".to_owned(), Kind::Duplicate("u8".into()))]);
     let error = Assembly::build(vec![module("rowl.a", Builtin, &["rowl.b"], ok)]).unwrap_err();
     assert_eq!(
         error[0].to_string(),

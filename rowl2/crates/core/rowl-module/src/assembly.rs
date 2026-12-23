@@ -105,7 +105,7 @@ fn sort_modules(modules: &mut Vec<Box<dyn Module>>) -> Result<(), Vec<RegisterEr
         // The sort is stable, so mods keep their order.
         match manifest.kind {
             Builtin => (0, Some(manifest.id.clone())),
-            Project => (1, None),
+            Project => (1, Some(manifest.id.clone())),
             _ => (2, None),
         }
     });

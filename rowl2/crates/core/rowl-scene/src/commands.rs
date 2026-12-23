@@ -131,9 +131,14 @@ impl Scene {
         while let Some((kind, data)) = open.pop() {
             let schema = schemas.get(kind).ok_or(SceneError::NotThere)?;
             // A replaced component stays the same one for saves.
-            let old = self.component(object, kind).map(|component| component.id());
-            let id = old.unwrap_or_else(Id::new_v7);
-            let (row, bad) = Row::new(schema, id, data);
+            let old = self
+                .component(object, kind)
+                .map(|component| component.row.clone());
+            let id = old.as_ref().map_or_else(Id::new_v7, |old| old.id);
+            let (mut row, bad) = Row::new(schema, id, data);
+            if let Some(old) = old {
+                row.follow(&old);
+            }
             problems.extend(
                 bad.into_iter()
                     .map(|reason| SceneError::BadField(id, reason)),

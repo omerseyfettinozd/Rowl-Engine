@@ -31,7 +31,8 @@ impl QuerySpec {
         self
     }
 
-    /// Only objects with this component, added or changed since the last run of this query.
+    /// Only objects with this component, added or changed since the last run of this query, or
+    /// switched on again since then: a change while they were off would be missed otherwise.
     /// With several, one changed is enough.
     #[must_use]
     pub fn changed(mut self, kind: ComponentTypeId) -> Self {
@@ -104,7 +105,9 @@ impl Scene {
             let object = EntityId(entity);
             let row = |kind: &ComponentTypeId| self.component(object, *kind).map(|c| c.row);
             let on = |kind: &ComponentTypeId| row(kind).is_some_and(|row| row.enabled);
-            let new = |kind: &ComponentTypeId| row(kind).is_some_and(|row| row.changed > since);
+            let new = |kind: &ComponentTypeId| {
+                row(kind).is_some_and(|row| row.changed.max(meta.shown) > since)
+            };
             if meta.live
                 && spec.with.iter().all(on)
                 && !spec.without.iter().any(on)

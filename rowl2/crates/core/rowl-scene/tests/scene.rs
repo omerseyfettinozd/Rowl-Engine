@@ -404,7 +404,7 @@ fn unloading_takes_only_its_own_scene() {
 #[test]
 fn a_cycle_of_parents_is_cut() {
     let mut t = new();
-    t.load(
+    let problems = t.load(
         1,
         &[
             (10, Some(11), true, &[]),
@@ -412,6 +412,10 @@ fn a_cycle_of_parents_is_cut() {
             (12, Some(12), true, &[]),
         ],
     );
+    let bad = |n| SceneError::BadParent(id(n));
+    assert_eq!(problems, [bad(11), bad(12)]);
+    assert_eq!(t.load(2, &[(20, Some(99), true, &[])]), [bad(20)]);
+    t.scene.unload(id(2));
     assert_eq!(t.scene.parent(t.at(10)), Some(t.at(11)));
     assert_eq!(t.scene.parent(t.at(11)), None);
     assert_eq!(t.scene.parent(t.at(12)), None);
@@ -462,4 +466,47 @@ fn handles_survive_as_bits() {
         EntityId::from_bits(u64::MAX).and_then(|o| t.scene.id_of(o)),
         None
     );
+}
+
+#[test]
+fn a_replaced_component_keeps_its_changes_in_the_save() {
+    let mut t = new();
+    t.load(1, &[(10, None, true, &[("t.all", r#"{"n":1,"on":true}"#)])]);
+    let object = t.at(10);
+    let replace = |t: &mut Test, json: &str| {
+        let mut commands = Commands::default();
+        commands.insert(object, t.all, data(json));
+        assert_eq!(t.scene.apply(commands), []);
+        t.scene.state().remove(&id(1000)).unwrap_or_default()
+    };
+    assert_eq!(replace(&mut t, r#"{"n":1,"on":true}"#), data("{}"));
+    assert_eq!(replace(&mut t, r#"{"n":5,"on":true}"#), data(r#"{"n":5}"#));
+    // Back at the first value, but a save made in between may say otherwise.
+    assert_eq!(replace(&mut t, r#"{"n":1,"on":true}"#), data(r#"{"n":1}"#));
+}
+
+#[test]
+fn a_change_while_switched_off_is_seen_later() {
+    let mut t = new();
+    let one: &[(&str, &str)] = &[("t.all", "{}")];
+    t.load(
+        1,
+        &[
+            (10, None, true, &[]),
+            (11, Some(10), true, one),
+            (12, None, true, one),
+        ],
+    );
+    let (parent, child) = (t.at(10), t.at(11));
+    let mut query = t.scene.prepare(QuerySpec::new().changed(t.all));
+    assert_eq!(t.run(&mut query), ["o11", "o12"]);
+    t.scene.set_active(parent, false).unwrap();
+    let mut component = t.scene.component_mut(child, t.all).unwrap();
+    component.set_by_name("n", &Value::Int(1)).unwrap();
+    assert_eq!(t.run(&mut query), [""; 0]);
+    t.scene.set_active(parent, true).unwrap();
+    assert_eq!(t.run(&mut query), ["o11"]);
+    // Switching on what is on already is no change.
+    t.scene.set_active(parent, true).unwrap();
+    assert_eq!(t.run(&mut query), [""; 0]);
 }

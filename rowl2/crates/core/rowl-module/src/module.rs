@@ -213,12 +213,15 @@ impl Registrar<'_> {
         self.all.needed.push(need);
     }
 
-    /// Puts a resource in, for the systems of this module.
+    /// Puts a resource in. There is one per Rust type, so modules use types of their own.
     pub fn resource<T: Send + Sync + 'static>(
         &mut self,
         value: T,
     ) -> Result<(), RegisterErrorKind> {
         self.builtin_only("resource")?;
+        if self.all.resources.get::<T>().is_some() {
+            return Err(RegisterErrorKind::Duplicate(type_name::<T>().to_owned()));
+        }
         self.all.resources.insert(value);
         Ok(())
     }
