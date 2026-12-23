@@ -54,6 +54,12 @@ internal = ["rowl-util", "rowl-telemetry"]
 layer = 1
 internal = ["rowl-util"]
 
+[crates.rowl-basis]
+layer = 1
+internal = []
+# unsafe: calls Basis Universal (C++)
+unsafe_modules = ["src/native.rs"]
+
 [crates.rowl-scene]
 layer = 1
 engine_names = []

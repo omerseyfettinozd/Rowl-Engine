@@ -15,6 +15,7 @@ publish = false
 # Pinned exactly: only rowl-scene may use it, and an upgrade is a job of its own (ADR 0002).
 bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
 rowl-audio = { path = "crates/systems/rowl-audio" }
+rowl-basis = { path = "crates/core/rowl-basis" }
 rowl-frame = { path = "crates/core/rowl-frame" }
 rowl-game = { path = "crates/systems/rowl-game" }
 rowl-platform = { path = "crates/platform/rowl-platform" }
@@ -57,10 +58,15 @@ raw-window-handle = "0.6.2"
 # The clock of the standard library does not work in browsers.
 web-time = "1.1"
 bytemuck = "1"
+# Two readers that check what rowl-basis writes; the player has neither.
+basisu = "=0.1.1"
+ktx2 = "=0.5.0"
+cc = { version = "1.2", features = ["parallel"] }
 pollster = "1.0.3"
 uuid = { version = "1.30", features = ["v5", "v7"] }
 memmap2 = "0.9.12"
 # "pure": no C or assembly, so every target builds without a cross compiler.
+getrandom = "0.4"
 blake3 = { version = "1.8", features = ["pure"] }
 ed25519-dalek = "3.0"
 # Pure Rust zstd decoder, for the same reason.

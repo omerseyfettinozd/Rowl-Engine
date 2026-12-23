@@ -278,6 +278,101 @@ fn pictures_are_read_once_and_dropped_when_there_are_too_many() {
     assert_eq!(bench.draw([10, 5], vec![all]).0.missing, [texture].into());
 }
 
+/// Four fields: red, green, blue and half clear white.
+fn fields([width, height]: [u32; 2]) -> Vec<u8> {
+    let at = |x, y| match (x < width / 2, y < height / 2) {
+        (true, true) => [255, 0, 0, 255],
+        (false, true) => [0, 255, 0, 255],
+        (true, false) => [0, 0, 255, 255],
+        (false, false) => [255, 255, 255, 128],
+    };
+    let all = (0..height).flat_map(|y| (0..width).flat_map(move |x| at(x, y)));
+    all.collect()
+}
+
+/// A picture of a package looks like the one it was made of, also when its sides are no
+/// multiples of four, up to its last row and column.
+#[test]
+fn pictures_of_packages_look_the_same() {
+    use rowl_basis::{Kind, write};
+    let mut bench = bench();
+    for size in [[64, 32], [30, 18], [45, 35], [1, 1], [2, 7]] {
+        let rgba = fields(size);
+        let read = |name: &str| match name {
+            "small" => write(size, &rgba, Kind::default()).map_err(|error| error.to_string()),
+            _ => {
+                let picture = image::RgbaImage::from_raw(size[0], size[1], rgba.clone()).unwrap();
+                let mut file = std::io::Cursor::new(Vec::new());
+                let format = image::ImageFormat::Png;
+                picture
+                    .write_to(&mut file, format)
+                    .map_err(|error| error.to_string())?;
+                Ok(file.into_inner())
+            }
+        };
+        let mut images = Images::new(0);
+        let failed = images.prepare(&bench.gpu, &mut bench.painter, ["small", "png"], read);
+        assert_eq!(failed, []);
+        // Larger, as large and smaller than it is.
+        for screen in [[400, 200], size, [16, 8]] {
+            let mut draw = |name| {
+                let (id, known) = images.get(name).unwrap();
+                assert_eq!(known, size);
+                let all = Quad::image(Rect::new(0.0, 0.0, 100.0, 50.0), id);
+                bench.draw(screen, vec![all]).1
+            };
+            let (small, png) = (draw("small"), draw("png"));
+            // Smaller copies of filled sides are a part of a pixel wider.
+            let small_here = screen[0] < size[0] || (screen[0] / 2).min(screen[1]) < size[1];
+            let most = if small_here { 48 } else { 24 };
+            for (x, y) in (0..screen[0]).flat_map(|x| (0..screen[1]).map(move |y| (x, y))) {
+                let (a, b) = (small(x, y), png(x, y));
+                let far = a.iter().zip(b).map(|(a, b)| a.abs_diff(b)).max().unwrap();
+                assert!(
+                    far <= most,
+                    "{size:?} on {screen:?} at {x},{y}: {a:?} is not {b:?}"
+                );
+            }
+        }
+        images.clear(&mut bench.painter);
+    }
+}
+
+/// Files of other programs say themselves whether colours are multiplied by alpha.
+#[test]
+fn a_picture_that_is_not_multiplied_is_multiplied() {
+    let mut bench = bench();
+    let white: Vec<u8> = [255, 255, 255, 128].repeat(64);
+    let mut file = rowl_basis::write([8, 8], &white, rowl_basis::Kind::default()).unwrap();
+    let flags = u32::from_le_bytes(file[48..52].try_into().unwrap()) as usize + 15;
+    file[flags] &= !1;
+    let mut images = Images::new(0);
+    let read = |_: &str| Ok(file.clone());
+    let failed = images.prepare(&bench.gpu, &mut bench.painter, ["a"], read);
+    assert_eq!(failed, []);
+    let all = Quad::image(Rect::new(0.0, 0.0, 100.0, 50.0), images.get("a").unwrap().0);
+    // The writer made 128 of 255, and the renderer makes a half of it once more.
+    near(bench.draw([10, 5], vec![all]).1(5, 2), [64, 64, 64, 255]);
+}
+
+/// On a card that knows a small format, a picture of a package takes a quarter of the memory.
+#[test]
+fn pictures_of_packages_take_less_memory() {
+    let mut bench = bench();
+    let rgba = fields([128, 128]);
+    let file = rowl_basis::write([128, 128], &rgba, rowl_basis::Kind::default()).unwrap();
+    // Four of them in 88 KB: one as pixels takes 87.
+    let mut images = Images::new(90_000);
+    let names = ["a", "b", "c", "d"];
+    let read = |_: &str| Ok(file.clone());
+    assert_eq!(
+        images.prepare(&bench.gpu, &mut bench.painter, names, read),
+        []
+    );
+    images.prepare(&bench.gpu, &mut bench.painter, [], read);
+    assert!(names.iter().all(|name| images.get(name).is_some()));
+}
+
 #[test]
 fn an_image_is_filled_bit_by_bit() {
     let mut bench = bench();

@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 use std::fmt;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -19,8 +18,8 @@ use rowl_util::Id;
 
 /// What a player needs to know to start a game.
 pub struct Setup {
-    /// The folder of the project.
-    pub folder: PathBuf,
+    /// The files of the project.
+    pub files: Files,
     /// Where the saves of this game go.
     pub saves: Arc<dyn Storage>,
     /// This computer, for saves that come from several.
@@ -98,7 +97,7 @@ fn since_1970() -> Duration {
 impl Play {
     /// Reads the project and starts the game.
     pub fn start(setup: Setup) -> Result<Self, GameError> {
-        let files = Files::open(&setup.folder)?;
+        let files = setup.files;
         let game = Game::new(&files.story()?, Limits::default())?;
         let info = game.project().project();
         let (title, size) = info.map_or((String::new(), [1920, 1080]), |info| {

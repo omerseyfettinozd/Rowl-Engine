@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use rowl_audio::{Order, Playhead, Silence, Speaker, Speakers};
-use rowl_game::GameError;
+use rowl_game::{Files, GameError};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_player::{Play, Setup};
 use rowl_util::Id;
@@ -137,7 +137,7 @@ pub fn start_with(
 ) -> Result<Play, GameError> {
     let saves: Arc<dyn Storage> = Arc::clone(saves) as _;
     Play::start(Setup {
-        folder: folder.0.clone(),
+        files: Files::open(&folder.0)?,
         saves,
         device: Id::new_v7(),
         scene,

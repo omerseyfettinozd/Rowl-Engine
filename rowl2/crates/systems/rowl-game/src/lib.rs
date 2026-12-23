@@ -10,13 +10,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use rowl_module::{ModuleKind, ModuleManifest, RegisterErrorKind};
-use rowl_platform::{DirStorage, FileError, PathError, RelPath};
+use rowl_platform::{DirStorage, FileError, PathError, RandomRead, RelPath};
 use rowl_runtime::{BuildError, DataModule, RuntimeBuilder};
 use rowl_save::{SaveModule, SaveSetup};
-use rowl_schema::{ProjectFile, ProjectSet, kind_of_path};
+use rowl_schema::{Project, ProjectFile, ProjectSet, kind_of_path};
 use rowl_script::{Limits, LuauScripts, ScriptModule};
 use rowl_story::StoryModule;
-use rowl_vfs::{LayerSource, Vfs, VfsError};
+use rowl_vfs::{LayerSource, Package, PackageError, Trust, Vfs, VfsError};
 
 /// No project file comes near this.
 const MAX_FILE: u64 = 64 << 20;
@@ -28,6 +28,10 @@ const MAX_ASSET: u64 = 256 << 20;
 pub enum GameError {
     /// The folder cannot be opened.
     Folder(FileError),
+    /// The name of the package cannot be used.
+    Name(PathError),
+    /// It is no package, or it is damaged.
+    Package(PackageError),
     /// A file cannot be read.
     Files(VfsError),
     /// The engine does not start with it.
@@ -36,6 +40,8 @@ pub enum GameError {
     Module(RegisterErrorKind),
     /// The script engine does not start.
     Scripts(String),
+    /// Its first file is damaged.
+    NoProject,
     /// It has no start scene.
     NoStart,
 }
@@ -44,10 +50,13 @@ impl fmt::Display for GameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             GameError::Folder(error) => write!(f, "{error}"),
+            GameError::Name(error) => write!(f, "{error}"),
+            GameError::Package(error) => write!(f, "{error}"),
             GameError::Files(error) => write!(f, "{error}"),
             GameError::Build(error) => write!(f, "{error}"),
             GameError::Module(error) => write!(f, "{error:?}"),
             GameError::Scripts(error) => write!(f, "{error}"),
+            GameError::NoProject => f.write_str("the project does not say what it is"),
             GameError::NoStart => f.write_str("the project has no start scene"),
         }
     }
@@ -89,6 +98,31 @@ impl Files {
         Ok(Self(Arc::new(vfs)))
     }
 
+    /// The files of a package, whoever signed it: who can change the package of a game can change
+    /// its program, too.
+    pub fn package(source: impl RandomRead + 'static) -> Result<Self, GameError> {
+        let package = Package::open(source, &Trust::AnySigner).map_err(GameError::Package)?;
+        let mut vfs = Vfs::new();
+        vfs.push("project", LayerSource::Package(package));
+        Ok(Self(Arc::new(vfs)))
+    }
+
+    /// The files of a project folder or of a `.rowlpkg` file.
+    pub fn open_any(path: &Path) -> Result<Self, GameError> {
+        let (Some(folder), Some(name), true) = (path.parent(), path.file_name(), path.is_file())
+        else {
+            return Self::open(path);
+        };
+        let folder = if folder.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            folder
+        };
+        let storage = DirStorage::open(folder).map_err(GameError::Folder)?;
+        let name = RelPath::new(&name.to_string_lossy()).map_err(GameError::Name)?;
+        Self::package(storage.open_random(&name).map_err(GameError::Folder)?)
+    }
+
     /// The content of those files that say how the game goes, by path. Pictures and sounds are
     /// not among them.
     pub fn story(&self) -> Result<BTreeMap<String, Vec<u8>>, GameError> {
@@ -101,6 +135,15 @@ impl Files {
             }
         }
         Ok(files)
+    }
+
+    /// What the project says about itself.
+    pub fn project(&self) -> Result<Project, GameError> {
+        const NAME: &str = "project.rowl.json";
+        let path = RelPath::new(NAME).map_err(GameError::Name)?;
+        let info = self.0.read(&path, MAX_FILE).map_err(GameError::Files)?;
+        let project = ProjectSet::load([(NAME, &*info)].into_iter());
+        project.project().cloned().ok_or(GameError::NoProject)
     }
 
     /// The content of an asset as the project names it: `asset:images/meadow.jpg`.

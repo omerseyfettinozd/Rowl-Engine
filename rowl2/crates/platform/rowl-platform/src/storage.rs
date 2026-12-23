@@ -55,6 +55,25 @@ pub trait Storage: Send + Sync {
     fn list(&self, path: Option<&RelPath>) -> Result<Vec<Entry>, FileError>;
 }
 
+/// Several may share one storage.
+impl<S: Storage + ?Sized> Storage for std::sync::Arc<S> {
+    fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, FileError> {
+        (**self).read(path, max_len)
+    }
+
+    fn write(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError> {
+        (**self).write(path, data)
+    }
+
+    fn remove(&self, path: &RelPath) -> Result<(), FileError> {
+        (**self).remove(path)
+    }
+
+    fn list(&self, path: Option<&RelPath>) -> Result<Vec<Entry>, FileError> {
+        (**self).list(path)
+    }
+}
+
 impl FileError {
     /// Returns the path associated with this error.
     pub fn path(&self) -> &str {

@@ -14,6 +14,7 @@ workspace = true
 bytemuck.workspace = true
 image.workspace = true
 raw-window-handle.workspace = true
+rowl-basis.workspace = true
 rowl-frame.workspace = true
 rowl-module.workspace = true
 rowl-scene.workspace = true
@@ -26,3 +27,4 @@ wgpu = { workspace = true, features = ["webgl"] }
 
 [dev-dependencies]
 pollster.workspace = true
+rowl-basis = { workspace = true, features = ["encoder"] }

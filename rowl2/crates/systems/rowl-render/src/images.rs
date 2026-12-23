@@ -1,17 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Cursor;
 
-use image::{ImageDecoder, ImageReader};
+use rowl_basis::{Level, Reader, Target};
 use rowl_frame::TextureId;
 
 use crate::error::RenderError;
 use crate::gpu::Gpu;
 use crate::painter::Painter;
-
-/// Longest side of a picture; more is a mistake or an attack.
-const MAX_SIDE: u32 = 16_384;
-/// Bytes one picture may take while it is unpacked.
-const MAX_ALLOC: u64 = 1 << 30;
 
 /// The pictures of a game on the graphics card: read when they are first shown, and dropped,
 /// those not shown for the longest time first, when they take too much memory.
@@ -35,42 +29,65 @@ struct Known {
 struct Image {
     texture: TextureId,
     size: [u32; 2],
+    /// Memory on the card.
+    bytes: u64,
 }
 
-impl Image {
-    fn bytes(&self) -> u64 {
-        // The smaller copies take a third.
-        u64::from(self.size[0]) * u64::from(self.size[1]) * 4 * 4 / 3
+/// A picture file, ready for the graphics card.
+struct Ready {
+    target: Target,
+    levels: Vec<Level>,
+    /// The picture is at the top left of the first level.
+    shown: [u32; 2],
+}
+
+/// `small` is the format in which large images take less memory, `most` the longest side that the
+/// card takes.
+fn unpack(file: &[u8], small: Option<Target>, most: u32) -> Result<Ready, String> {
+    if rowl_basis::is_ktx2(file) {
+        return unpack_ktx2(file, small, most);
     }
+    let (size, rgba) = rowl_basis::pixels(file)?;
+    Ok(Ready {
+        target: Target::Rgba,
+        levels: rowl_basis::levels(size, &rgba),
+        shown: size,
+    })
 }
 
-/// The pixels of a picture file, turned the way a photo says.
-struct Pixels {
-    size: [u32; 2],
-    rgba: Vec<u8>,
-}
-
-fn unpack(file: &[u8]) -> Result<Pixels, String> {
-    let read = || {
-        let mut reader = ImageReader::new(Cursor::new(file)).with_guessed_format()?;
-        let mut limits = image::Limits::default();
-        limits.max_image_width = Some(MAX_SIDE);
-        limits.max_image_height = Some(MAX_SIDE);
-        limits.max_alloc = Some(MAX_ALLOC);
-        reader.limits(limits);
-        let mut decoder = reader.into_decoder()?;
-        // A photo without this knowledge is as it should be.
-        let turn = decoder.orientation();
-        let mut picture = image::DynamicImage::from_decoder(decoder)?;
-        if let Ok(turn) = turn {
-            picture.apply_orientation(turn);
+fn unpack_ktx2(file: &[u8], small: Option<Target>, most: u32) -> Result<Ready, String> {
+    let mut reader = Reader::open(file)?;
+    let (size, shown) = (reader.size(), reader.shown());
+    // Before memory is taken for it.
+    if size.iter().any(|side| *side > most) {
+        let [width, height] = size;
+        return Err(RenderError::BadImage {
+            width,
+            height,
+            most,
         }
-        image::ImageResult::Ok(picture.into_rgba8())
-    };
-    let picture = read().map_err(|error| error.to_string())?;
-    Ok(Pixels {
-        size: [picture.width(), picture.height()],
-        rgba: picture.into_raw(),
+        .to_string());
+    }
+    // Cards refuse other sizes; ours all fit, those of other programs may not.
+    let fits = size.iter().all(|side| side.is_multiple_of(4));
+    let target = small.filter(|_| fits && reader.premultiplied());
+    let target = target.unwrap_or(Target::Rgba);
+    if !reader.premultiplied() {
+        let levels = rowl_basis::levels(size, &reader.level(0, target)?);
+        return Ok(Ready {
+            target,
+            levels,
+            shown,
+        });
+    }
+    let levels = (0..reader.levels()).map(|level| {
+        let size = reader.level_size(level);
+        Ok((size, reader.level(level, target)?))
+    });
+    Ok(Ready {
+        target,
+        levels: levels.collect::<Result<_, String>>()?,
+        shown,
     })
 }
 
@@ -111,15 +128,26 @@ impl Images {
             }
         }
         let new = Vec::from_iter(new);
-        let read = |name: &&str| read(name).and_then(|file| unpack(&file));
+        let (small, most) = (gpu.small_images(), gpu.longest_side());
+        let read = |name: &&str| read(name).and_then(|file| unpack(&file, small, most));
         let mut failed = Vec::new();
-        for (name, pixels) in new.iter().zip(in_parallel(&new, read)) {
+        for (name, ready) in new.iter().zip(in_parallel(&new, read)) {
             let texture = TextureId(self.next);
             self.next += 1;
-            let image = pixels.and_then(|Pixels { size, rgba }| {
-                let done = painter.set_image(gpu, texture, size, &rgba);
+            let image = ready.and_then(|ready: Ready| {
+                let Ready {
+                    target,
+                    levels,
+                    shown,
+                } = &ready;
+                let done = painter.set_ready(gpu, texture, *target, levels, *shown);
                 done.map_err(|error: RenderError| error.to_string())?;
-                Ok(Image { texture, size })
+                let bytes = levels.iter().map(|level| level.1.len() as u64).sum();
+                Ok(Image {
+                    texture,
+                    size: *shown,
+                    bytes,
+                })
             });
             let image = image.map_err(|error| failed.push(((*name).to_owned(), error)));
             let known = Known {
@@ -142,7 +170,7 @@ impl Images {
 
     fn make_room(&mut self, painter: &mut Painter) {
         let all = self.known.values().filter_map(|known| known.image);
-        let mut bytes: u64 = all.map(|image| image.bytes()).sum();
+        let mut bytes: u64 = all.map(|image| image.bytes).sum();
         while bytes > self.budget {
             let old = self
                 .known
@@ -154,7 +182,7 @@ impl Images {
             let Some(old) = old else { break };
             if let Some(image) = self.known.remove(&old).and_then(|known| known.image) {
                 painter.remove_image(image.texture);
-                bytes -= image.bytes();
+                bytes -= image.bytes;
             }
         }
     }
@@ -186,4 +214,19 @@ fn in_parallel<T: Sync, R: Send>(all: &[T], work: impl Fn(&T) -> R + Sync) -> Ve
 #[cfg(target_arch = "wasm32")]
 fn in_parallel<T, R>(all: &[T], work: impl Fn(&T) -> R) -> Vec<R> {
     all.iter().map(work).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A small file may be a huge picture; no memory is taken for what no card can show.
+    #[test]
+    fn a_picture_larger_than_the_card_takes_is_refused() {
+        let kind = rowl_basis::Kind::default();
+        let file = rowl_basis::write([64, 4], &[9; 64 * 4 * 4], kind).unwrap();
+        assert!(unpack(&file, None, 64).is_ok());
+        let why = unpack(&file, None, 63).err().unwrap();
+        assert!(why.contains("64x4"), "{why}");
+    }
 }

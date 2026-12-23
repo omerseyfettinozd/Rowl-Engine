@@ -32,6 +32,7 @@ step fmt    cargo fmt --all --check
 step layers cargo xtask check-layers
 step api    cargo xtask check-api
 step clippy cargo clippy --locked --workspace --all-targets -- -D warnings
+step encoder cargo test --locked -p rowl-basis --features encoder
 step test   cargo test --locked --workspace
 step samples play_samples
 for t in wasm32-unknown-unknown x86_64-pc-windows-msvc aarch64-linux-android aarch64-apple-darwin; do

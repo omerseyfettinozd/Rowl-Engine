@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use rowl_basis::Target;
+
 use crate::choice::{Card, GpuWish, choose};
 use crate::error::RenderError;
 use crate::screen::{Screen, ScreenWindow};
@@ -73,8 +75,13 @@ impl Gpu {
         // What WebGL2 can do is enough. Only the size of images follows the card, since pictures
         // of 4K are common.
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
+        let known = small_images().map(|(kind, _)| kind & adapter.features());
+        let small = known
+            .into_iter()
+            .fold(wgpu::Features::empty(), |all, one| all | one);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
+                required_features: small,
                 required_limits: limits,
                 ..Default::default()
             })
@@ -104,9 +111,26 @@ impl Gpu {
         })
     }
 
+    /// The format in which large images take a quarter of the memory, if the card knows one.
+    pub(crate) fn small_images(&self) -> Option<Target> {
+        let known = self.device.features();
+        let mut all = small_images().into_iter();
+        all.find(|(kind, _)| known.contains(*kind))
+            .map(|(_, target)| target)
+    }
+
     pub(crate) fn longest_side(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
     }
+}
+
+/// Best first. A card may know several.
+fn small_images() -> [(wgpu::Features, Target); 3] {
+    [
+        (wgpu::Features::TEXTURE_COMPRESSION_BC, Target::Bc7),
+        (wgpu::Features::TEXTURE_COMPRESSION_ASTC, Target::Astc),
+        (wgpu::Features::TEXTURE_COMPRESSION_ETC2, Target::Etc2),
+    ]
 }
 
 async fn ask_system(

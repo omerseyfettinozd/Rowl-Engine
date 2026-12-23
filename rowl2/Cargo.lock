@@ -179,6 +179,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
+name = "basisu"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fa6599689dacf7411a7b8529925ab952ead3fa57a1566dc06fc17f85bbe7c65d"
+dependencies = [
+ "portable-atomic",
+ "ruzstd",
+]
+
+[[package]]
 name = "bevy_ecs"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1667,6 +1677,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
+name = "ktx2"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d50be8a24c37debdf3170be6ca396d5b5b165f37f94837891adac735ca416b8"
+dependencies = [
+ "bitflags 2.13.2",
+]
+
+[[package]]
 name = "kurbo"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2902,6 +2921,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rowl-basis"
+version = "0.1.0"
+dependencies = [
+ "basisu",
+ "cc",
+ "image",
+ "ktx2",
+]
+
+[[package]]
 name = "rowl-convert"
 version = "0.1.0"
 dependencies = [
@@ -2958,6 +2987,15 @@ version = "0.1.0"
 [[package]]
 name = "rowl-pack"
 version = "0.1.0"
+dependencies = [
+ "blake3",
+ "getrandom",
+ "image",
+ "rowl-basis",
+ "rowl-game",
+ "rowl-platform",
+ "rowl-vfs",
+]
 
 [[package]]
 name = "rowl-platform"
@@ -3011,6 +3049,7 @@ dependencies = [
  "image",
  "pollster",
  "raw-window-handle",
+ "rowl-basis",
  "rowl-frame",
  "rowl-module",
  "rowl-scene",

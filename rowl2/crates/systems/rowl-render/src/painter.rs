@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use rowl_basis::{Level, Target};
 use rowl_frame::{Blend, DrawList, ImagePart, TextureId};
 
 use crate::error::RenderError;
@@ -36,6 +37,13 @@ struct Pipelines {
     multiply: wgpu::RenderPipeline,
 }
 
+/// An image on the graphics card.
+struct Held {
+    group: wgpu::BindGroup,
+    /// The part of it, from the top left, that holds the picture.
+    filled: [f32; 2],
+}
+
 /// Holds the images and draws the lists.
 pub struct Painter {
     layout: wgpu::BindGroupLayout,
@@ -44,7 +52,7 @@ pub struct Painter {
     /// One set for each format that was drawn on so far; there are two or three.
     pipelines: Vec<Pipelines>,
     white: wgpu::BindGroup,
-    images: BTreeMap<TextureId, wgpu::BindGroup>,
+    images: BTreeMap<TextureId, Held>,
     /// Images that are filled bit by bit; they are in `images` as well.
     partial: BTreeMap<TextureId, wgpu::Texture>,
     vertices: wgpu::Buffer,
@@ -110,10 +118,31 @@ impl Painter {
         rgba: &[u8],
     ) -> Result<(), RenderError> {
         let view = texture::upload(gpu, size, rgba)?;
-        let image = bind(&gpu.device, &self.layout, &self.sampler, &view);
-        self.images.insert(id, image);
+        self.hold(gpu, id, &view, [1.0, 1.0]);
         self.partial.remove(&id);
         Ok(())
+    }
+
+    /// Adds an image that is ready for the card, of which only `shown` pixels are the picture.
+    pub(crate) fn set_ready(
+        &mut self,
+        gpu: &Gpu,
+        id: TextureId,
+        target: Target,
+        levels: &[Level],
+        shown: [u32; 2],
+    ) -> Result<(), RenderError> {
+        let view = texture::upload_levels(gpu, target, levels)?;
+        let size = levels[0].0;
+        let filled = [0, 1].map(|side| shown[side] as f32 / size[side] as f32);
+        self.hold(gpu, id, &view, filled);
+        self.partial.remove(&id);
+        Ok(())
+    }
+
+    fn hold(&mut self, gpu: &Gpu, id: TextureId, view: &wgpu::TextureView, filled: [f32; 2]) {
+        let group = bind(&gpu.device, &self.layout, &self.sampler, view);
+        self.images.insert(id, Held { group, filled });
     }
 
     /// Fills a part of an image; the first one makes it.
@@ -125,8 +154,7 @@ impl Painter {
             None => {
                 let texture = texture::empty(gpu, part.image_size)?;
                 let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-                let image = bind(&gpu.device, &self.layout, &self.sampler, &view);
-                self.images.insert(part.image, image);
+                self.hold(gpu, part.image, &view, [1.0, 1.0]);
                 self.partial.insert(part.image, texture.clone());
                 texture
             }
@@ -193,7 +221,10 @@ impl Painter {
     ) -> Painted {
         let pipelines = self.pipelines(gpu, format);
         let pipelines = &self.pipelines[pipelines];
-        self.mesh.build(list, size);
+        let images = &self.images;
+        self.mesh.build(list, size, |id| {
+            images.get(&id).map_or([1.0, 1.0], |image| image.filled)
+        });
         let bytes: &[u8] = bytemuck::cast_slice(&self.mesh.vertices);
         if bytes.len() as u64 > self.vertices.size() {
             self.vertices =
@@ -224,7 +255,7 @@ impl Painter {
                 let image = match batch.texture {
                     None => &self.white,
                     Some(id) => match self.images.get(&id) {
-                        Some(image) => image,
+                        Some(image) => &image.group,
                         None => {
                             painted.missing.insert(id);
                             continue;

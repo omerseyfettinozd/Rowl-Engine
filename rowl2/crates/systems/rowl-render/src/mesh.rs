@@ -28,7 +28,13 @@ pub(crate) struct Mesh {
 }
 
 impl Mesh {
-    pub(crate) fn build(&mut self, list: &DrawList, target: [u32; 2]) {
+    /// `filled` tells which part of an image, from the top left, holds the picture.
+    pub(crate) fn build(
+        &mut self,
+        list: &DrawList,
+        target: [u32; 2],
+        filled: impl Fn(TextureId) -> [f32; 2],
+    ) {
         self.vertices.clear();
         self.batches.clear();
         let window = target.map(|side| side as f32);
@@ -44,6 +50,7 @@ impl Mesh {
             let color = [r * a, g * a, b * a, a];
             let half = [quad.rect.w.abs() / 2.0, quad.rect.h.abs() / 2.0];
             let radius = quad.radius.clamp(0.0, half[0].min(half[1]).max(0.0));
+            let filled = quad.texture.map_or([1.0, 1.0], &filled);
             let ring = quad.ring.max(0.0);
             let corner = |right: f32, down: f32| -> Vertex {
                 let (rect, uv) = (&quad.rect, &quad.uv);
@@ -55,8 +62,8 @@ impl Mesh {
                 [
                     x * 2.0 - 1.0,
                     1.0 - y * 2.0,
-                    uv.x + uv.w * right,
-                    uv.y + uv.h * down,
+                    (uv.x + uv.w * right) * filled[0],
+                    (uv.y + uv.h * down) * filled[1],
                     color[0],
                     color[1],
                     color[2],
@@ -133,7 +140,10 @@ mod tests {
 
     fn mesh(quads: Vec<Quad>, target: [u32; 2]) -> Mesh {
         let mut mesh = Mesh::default();
-        mesh.build(&list(quads), target);
+        mesh.build(&list(quads), target, |id| match id.0 {
+            9 => [0.5, 0.25],
+            _ => [1.0, 1.0],
+        });
         mesh
     }
 
@@ -153,6 +163,17 @@ mod tests {
         assert_eq!(last[..8], [0.5, -1.0, 1.0, 1.0, 0.5, 0.25, 0.0, 0.5]);
         assert_eq!(last[8..], [100.0, 50.0, 100.0, 50.0, 0.0, 0.0]);
         assert_eq!(mesh.batches[0].clip, [100, 0, 200, 100]);
+    }
+
+    #[test]
+    fn only_the_filled_part_of_an_image_is_shown() {
+        let part = Quad {
+            uv: Rect::new(0.5, 0.5, 0.5, 0.5),
+            ..Quad::image(Rect::new(0.0, 0.0, 200.0, 100.0), TextureId(9))
+        };
+        let mesh = mesh(vec![part], [200, 100]);
+        assert_eq!(mesh.vertices[0][2..4], [0.25, 0.125]);
+        assert_eq!(mesh.vertices[5][2..4], [0.5, 0.25]);
     }
 
     #[test]

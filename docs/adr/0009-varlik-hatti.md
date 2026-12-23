@@ -117,3 +117,10 @@ Neden: KTX2 GPU belleği 4 kat az (8100 KB → 2025 KB). UASTC neredeyse kayıps
 2023'ten beri güncellenmeyen `basis-universal` 0.3.1 paketi yerine **resmî Basis Universal 2.5** (commit `c9891ef`, Apache-2.0) ince kendi bağımızla kullanılır.
 Açma hızı eskisine yakın. Saf Rust `basisu` 0.1.1 PC'de bayt bayt aynı çıktıyı verdi, UASTC'de 1,2–2,5 kat yavaş; yedek kalır. 2.5'in kodlayıcısı iş 40'ta ölçülür.
 Ölçüm: `spikes/part-compare/MEASURE.md`.
+
+## Ek — Faz 1'de yazılan hat (2026-12-23, iş 40)
+- `rowl2/crates/core/rowl-basis`: resmî Basis Universal 2.5 (`vendor/basis_universal`, `c9891ef`) ile KTX2 yazar ve açar. Yazılan dosyayı iki bağımsız okuyucu açar: `ktx2` 0.5 (kap) ve `basisu` 0.1.1 (resim; BC7/ASTC/ETC2/RGBA bayt bayt aynı). `libktx` ile denenmedi (makinede yok).
+- Resim ve küçük kopyaları saydamlıkla çarpılmış saklanır, dosya bunu söyler (DFD bayrağı). Kenarlar dörde tamamlanır, asıl boy `RowlSize` notundadır.
+- **BC7 önbelleği yapılmadı, gerek kalmadı:** açma işi çekirdeklere bölünür. 1920×1080 resim bütün küçük kopyalarıyla PC'de 8–12 ms (aynı resmin JPEG/PNG yolu 65 ms); önbellek ilk açılışı hızlandırmazdı.
+- Boyut: 1920×1080 arka plan 422 KB JPEG → 2341 KB KTX2 (44,7 dB); 560×700 karakter 633 KB PNG → 370 KB (44,4 dB). JPEG'den gelen arka planlar paketi büyütür. RDO bu resimlerde yalnız %1–11 kazandırdı ve yazmayı 5 kat yavaşlattı (6,5 sn); yazılanlar projede `.rowl/cache` içinde saklanır.
+- `rowl-pack <proje> <oyun.rowlpkg> --key <dosya>` resimleri çevirir, imzalı tek dosya yapar; oyuncu bu dosyayı doğrudan açar.

@@ -1,0 +1,93 @@
+/// Size and pixels.
+pub type Level = ([u32; 2], Vec<u8>);
+
+/// The picture and ever smaller copies of it, multiplied by alpha: then edges stay clean when it
+/// is scaled, and a large picture does not flicker on a small screen.
+///
+/// `rgba` has the red, green, blue and alpha of each pixel, row by row, not multiplied.
+pub fn levels(size: [u32; 2], rgba: &[u8]) -> Vec<Level> {
+    let mut first = rgba.to_vec();
+    for pixel in first.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(pixel[3]);
+        for value in &mut pixel[..3] {
+            *value = ((u32::from(*value) * alpha + 127) / 255) as u8;
+        }
+    }
+    let mut levels = vec![(size, first)];
+    while let Some(([w, h], pixels)) = levels.last()
+        && (*w > 1 || *h > 1)
+    {
+        let (small_w, small_h) = ((w / 2).max(1), (h / 2).max(1));
+        // How much of each old column or row is in a new one; an odd side does not divide evenly.
+        let shares = |new: u32, old: u32, at: u32| {
+            let (from, to) = (at * old, (at + 1) * old);
+            (from / new..to.div_ceil(new)).map(move |part| {
+                let share = to.min((part + 1) * new) - from.max(part * new);
+                (part as usize, u64::from(share))
+            })
+        };
+        let all = u64::from(*w) * u64::from(*h);
+        let mut small = Vec::with_capacity(small_w as usize * small_h as usize * 4);
+        for y in 0..small_h {
+            for x in 0..small_w {
+                let mut sum = [0_u64; 4];
+                for (row, high) in shares(small_h, *h, y) {
+                    for (column, wide) in shares(small_w, *w, x) {
+                        let at = (row * *w as usize + column) * 4;
+                        for (sum, value) in sum.iter_mut().zip(&pixels[at..at + 4]) {
+                            *sum += u64::from(*value) * high * wide;
+                        }
+                    }
+                }
+                small.extend(sum.map(|sum| ((sum + all / 2) / all) as u8));
+            }
+        }
+        levels.push(([small_w, small_h], small));
+    }
+    levels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smaller_copies_end_at_one_pixel() {
+        let red_and_clear = [[200, 0, 0, 255], [255, 255, 255, 0]].concat();
+        // Clear pixels have no colour that could leak into the edge.
+        assert_eq!(
+            levels([2, 1], &red_and_clear),
+            [
+                ([2, 1], vec![200, 0, 0, 255, 0, 0, 0, 0]),
+                ([1, 1], vec![100, 0, 0, 128]),
+            ]
+        );
+        let tall: Vec<_> = levels([1, 4], &[9; 16])
+            .iter()
+            .map(|level| level.0)
+            .collect();
+        assert_eq!(tall, [[1, 4], [1, 2], [1, 1]]);
+        let sizes: Vec<_> = levels([5, 3], &[9; 60])
+            .iter()
+            .map(|level| level.0)
+            .collect();
+        assert_eq!(sizes, [[5, 3], [2, 1], [1, 1]]);
+        let row = [10, 20, 30].map(|v| [v, v, v, 255]).concat();
+        assert_eq!(levels([3, 1], &row)[1].1, [20, 20, 20, 255]);
+        // An odd side keeps its brightness: 510 in 7 pixels, 218.6 in 3.
+        let line = [0, 0, 255, 0, 255, 0, 0].map(|v| [v, v, v, 255]).concat();
+        let small = &levels([7, 1], &line)[1].1;
+        assert_eq!([small[0], small[4], small[8]], [36, 146, 36]);
+        // Each small pixel is made of the four above it.
+        let grey = |v: &[u8]| v.iter().flat_map(|&v| [v, v, v, 255]).collect::<Vec<_>>();
+        let fields = [
+            [10, 10, 50, 50],
+            [10, 10, 50, 50],
+            [90, 90, 130, 130],
+            [90, 90, 130, 130],
+        ];
+        let levels = levels([4, 4], &grey(&fields.concat()));
+        assert_eq!(levels[1].1, grey(&[10, 50, 90, 130]));
+        assert_eq!(levels[2].1, grey(&[70]));
+    }
+}

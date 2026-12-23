@@ -8,13 +8,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rowl_audio::{Audio, Read, Silence, Speaker};
+use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{DirStorage, FileErrorKind, MemoryStorage, RelPath, Storage, folders};
 use rowl_player::{Play, Player, Setup, Talk, compose};
 use rowl_render::{Gpu, GpuWish, Images, Painter, Picture};
 use rowl_util::Id;
 
-const HELP: &str = "rowl-player <project folder> [options]
+const HELP: &str = "rowl-player <project folder or .rowlpkg file> [options]
 
   --scene <id>       begin with this scene
   --gpu <which>      low, high, or a part of the name of a graphics card
@@ -23,7 +24,7 @@ const HELP: &str = "rowl-player <project folder> [options]
 ";
 
 struct Options {
-    folder: PathBuf,
+    project: PathBuf,
     scene: Option<Id>,
     gpu: GpuWish,
     window: bool,
@@ -33,7 +34,7 @@ struct Options {
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut folder = None;
     let mut options = Options {
-        folder: PathBuf::new(),
+        project: PathBuf::new(),
         scene: None,
         gpu: GpuWish::default(),
         window: false,
@@ -55,7 +56,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             _ => folder = Some(PathBuf::from(arg)),
         }
     }
-    options.folder = folder.ok_or("which project?")?;
+    options.project = folder.ok_or("which project?")?;
     Ok(options)
 }
 
@@ -83,10 +84,8 @@ fn device() -> Id {
 }
 
 /// The folder of the saves of one game.
-fn saves(folder: &Path) -> Result<Arc<dyn Storage>, Box<dyn Error>> {
-    let info = std::fs::read(folder.join("project.rowl.json"))?;
-    let project = rowl_schema::ProjectSet::load([("project.rowl.json", &*info)].into_iter());
-    let id = project.project().ok_or("the folder holds no project")?.id;
+fn saves(files: &Files) -> Result<Arc<dyn Storage>, Box<dyn Error>> {
+    let id = files.project()?.id;
     let data = folders::user_data().ok_or("this system has no folder for saves")?;
     let data = data.join("rowl/saves").join(id.to_string());
     std::fs::create_dir_all(&data)?;
@@ -125,12 +124,13 @@ fn shot(play: &Play, file: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn start(options: Options) -> Result<(), Box<dyn Error>> {
+    let files = Files::open_any(&options.project)?;
     let saves = match options.shot {
         Some(_) => Arc::new(MemoryStorage::default()),
-        None => saves(&options.folder)?,
+        None => saves(&files)?,
     };
     let play = Play::start(Setup {
-        folder: options.folder,
+        files,
         saves,
         device: device(),
         scene: options.scene,
