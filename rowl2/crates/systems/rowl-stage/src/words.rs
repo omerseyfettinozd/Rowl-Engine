@@ -3,7 +3,7 @@
 use rowl_schema::Project;
 
 /// Name, English, Turkish.
-const WORDS: [[&str; 3]; 32] = [
+const WORDS: [[&str; 3]; 47] = [
     ["start", "New game", "Yeni oyun"],
     ["continue", "Continue", "Devam et"],
     ["resume", "Resume", "Oyuna dön"],
@@ -26,6 +26,33 @@ const WORDS: [[&str; 3]; 32] = [
         "Hiçbir kayıt açılamadı.",
     ],
     ["close", "Close", "Kapat"],
+    ["preferences", "Settings", "Ayarlar"],
+    ["reading", "Text", "Metin"],
+    ["sound", "Sound", "Ses"],
+    ["text_speed", "Text speed", "Metin hızı"],
+    [
+        "text_at_once",
+        "Show lines at once",
+        "Satırı bir anda göster",
+    ],
+    [
+        "auto_wait",
+        "Automatic mode: waiting time",
+        "Otomatik mod: bekleme",
+    ],
+    [
+        "skip_unread",
+        "Skip unread lines too",
+        "Okunmamışları da atla",
+    ],
+    ["volume", "Everything", "Genel"],
+    ["volume_music", "Music", "Müzik"],
+    ["volume_sound", "Effects", "Efektler"],
+    ["volume_voice", "Voices", "Konuşma"],
+    ["volume_ambience", "Ambience", "Ortam"],
+    ["volume_ui", "Menus", "Menü sesleri"],
+    ["reset", "Defaults", "Varsayılana dön"],
+    ["fullscreen", "Full screen", "Tam ekran"],
     ["save", "Save", "Kaydet"],
     ["load", "Load", "Yükle"],
     ["empty", "Empty", "Boş"],

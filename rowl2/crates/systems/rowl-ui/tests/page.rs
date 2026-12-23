@@ -536,3 +536,120 @@ fn among_several_the_better_one_is_next() {
     assert_eq!(page.go(of("quit"), Way::Back), of("continue"));
     assert_eq!(page.go(of("continue"), Way::Back), of("start"));
 }
+
+fn slider(name: &str, with: Json) -> Json {
+    json!({"name": name, "type": "slider", "do": "set", "with": with,
+        "layout": {"width": 220, "height": 40, "padding": 10}})
+}
+
+fn value_of(action: Option<rowl_ui::Action>) -> Value {
+    action.unwrap().with["value"].clone()
+}
+
+#[test]
+fn a_slider_goes_by_steps() {
+    let with = json!({"name": "volume", "value": "{volume}", "step": 0.1});
+    let root = json!({"name": "root", "type": "box", "layout": {"align": "start"},
+        "children": [slider("volume", with)]});
+    let sheet = sheet(root);
+    let at = |volume: Json| {
+        let page = page(&sheet, json!({"volume": volume}));
+        let slider = find(&page, "volume");
+        (page, slider)
+    };
+    let key = |volume: Json, way| {
+        let (page, slider) = at(volume);
+        value_of(page.slide(Some(slider), way))
+    };
+    // Written as short as a person would.
+    assert_eq!(key(json!(0.2), Way::Right), Value::Float(0.3));
+    assert_eq!(key(json!(0.3), Way::Left), Value::Float(0.2));
+    assert_eq!(key(json!(0.95), Way::Right), Value::Float(1.0));
+    assert_eq!(key(json!(1), Way::Right), Value::Float(1.0));
+    // One without a value, or with one of no sense, is at its beginning.
+    for odd in [json!(null), json!("loud"), json!(-7)] {
+        assert_eq!(key(odd, Way::Left), Value::Float(0.0));
+    }
+    let (page, slider) = at(json!(0.5));
+    assert_eq!(page.slide(Some(slider), Way::Down), None);
+    assert_eq!(page.slide(None, Way::Left), None);
+    assert!((page.pieces[slider].part() - 0.5).abs() < 1e-6);
+
+    // The knob is 20 wide, so its middle goes from 20 to 200.
+    assert_eq!(
+        page.pieces[slider].track(),
+        Rect::new(20.0, 10.0, 180.0, 20.0)
+    );
+    for (x, value) in [
+        (-50.0, 0.0),
+        (20.0, 0.0),
+        (112.0, 0.5),
+        (200.0, 1.0),
+        (900.0, 1.0),
+    ] {
+        assert_eq!(
+            value_of(page.slide_to(Some(slider), x)),
+            Value::Float(value)
+        );
+    }
+    assert_eq!(page.slide_to(Some(0), 50.0), None);
+    let pressed = page.pieces[slider].press().unwrap();
+    assert_eq!(pressed.with["name"], Value::Text("volume".into()));
+}
+
+#[test]
+fn the_last_step_may_be_shorter() {
+    let odd = [
+        (
+            json!({"from": 1, "to": 2, "step": 0.4, "value": 1.8}),
+            2.0,
+            1.4,
+        ),
+        // A range or steps of no sense are as usual.
+        (json!({"from": 5, "to": 5, "value": 0.5}), 0.55, 0.45),
+        (
+            json!({"from": -1e308, "to": 1e308, "value": 0.5}),
+            0.55,
+            0.45,
+        ),
+        // Steps too fine to be written short.
+        (json!({"to": 1e-6, "step": 4e-7, "value": 4e-7}), 8e-7, 0.0),
+        (json!({"step": -1, "value": 0.5}), 0.55, 0.45),
+        (json!({"step": 9, "value": 0.5}), 0.55, 0.45),
+    ];
+    for (with, more, less) in odd {
+        let page = page(&sheet(slider("one", with)), json!({}));
+        assert_eq!(
+            value_of(page.slide(Some(0), Way::Right)),
+            Value::Float(more)
+        );
+        assert_eq!(value_of(page.slide(Some(0), Way::Left)), Value::Float(less));
+    }
+}
+
+#[test]
+fn a_check_turns_around() {
+    let root = json!({"name": "one", "type": "check", "do": "set",
+        "with": {"name": "skip", "value": "{skip}"}});
+    let sheet = sheet(root);
+    for (now, on, next) in [
+        (json!(true), true, false),
+        (json!(false), false, true),
+        (json!(null), false, true),
+        (json!(1), false, true),
+    ] {
+        let page = page(&sheet, json!({"skip": now}));
+        assert_eq!(page.pieces[0].is_on(), on);
+        assert_eq!(value_of(page.pieces[0].press()), Value::Bool(next));
+        assert_eq!(page.go(None, Way::Next), Some(0));
+    }
+}
+
+#[test]
+fn a_slider_that_cannot_be_used_stays() {
+    let mut root = slider("one", json!({"value": 0.5}));
+    root["enabled"] = json!("false");
+    let page = page(&sheet(root), json!({}));
+    assert_eq!(page.slide(Some(0), Way::Left), None);
+    assert_eq!(page.slide_to(Some(0), 50.0), None);
+}

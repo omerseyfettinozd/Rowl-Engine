@@ -110,7 +110,10 @@ fn from_the_title_into_the_story_and_back() {
     let mut menus = Menus::at_title(&mut play);
     assert_eq!((menus.name(), play.playing()), (Some("title"), false));
     // Nothing to go on with, and nothing behind the title.
-    assert_eq!(buttons(&mut menus), ["start", "open quit"]);
+    assert_eq!(
+        buttons(&mut menus),
+        ["start", "open preferences", "open quit"]
+    );
     menus.close(&play);
     assert_eq!(menus.name(), Some("title"));
 
@@ -126,7 +129,14 @@ fn from_the_title_into_the_story_and_back() {
     assert!(menus.show(&play, "pause"));
     assert_eq!(
         buttons(&mut menus),
-        ["close", "back", "open saves", "open leave", "open quit"]
+        [
+            "close",
+            "back",
+            "open saves",
+            "open preferences",
+            "open leave",
+            "open quit"
+        ]
     );
     press_with(&mut menus, &mut play, "open", ("screen", text("leave")));
     assert_eq!(menus.name(), Some("leave"));
@@ -164,7 +174,13 @@ fn who_leaves_goes_on_there() {
     let mut menus = Menus::at_title(&mut play);
     assert_eq!(
         buttons(&mut menus),
-        ["continue", "start", "open saves", "open quit"]
+        [
+            "continue",
+            "start",
+            "open saves",
+            "open preferences",
+            "open quit"
+        ]
     );
     press(&mut menus, &mut play, "continue");
     assert_eq!(
@@ -216,7 +232,10 @@ fn a_bad_save_is_passed_over() {
     }
     let mut play = open(&folder, &saves);
     let mut menus = Menus::at_title(&mut play);
-    assert_eq!(buttons(&mut menus), ["start", "open saves", "open quit"]);
+    assert_eq!(
+        buttons(&mut menus),
+        ["start", "open saves", "open preferences", "open quit"]
+    );
     assert!(!play.resume_newest() && !play.playing());
 }
 
@@ -242,7 +261,13 @@ fn an_author_decides_about_every_screen() {
     assert!(menus.show(&play, "pause"));
     assert_eq!(
         buttons(&mut menus),
-        ["close", "back", "open saves", "open quit"]
+        [
+            "close",
+            "back",
+            "open saves",
+            "open preferences",
+            "open quit"
+        ]
     );
 
     // One of that name is found by itself, one of another name when the project says so.
@@ -464,4 +489,75 @@ fn a_screen_keeps_values_of_its_own() {
     // Never past the last page.
     press(&mut menus, &mut play, "turn");
     assert!(buttons(&mut menus).is_empty());
+}
+
+/// Goes to the slider or check of a setting.
+fn go_to(menus: &mut Menus, setting: &str) {
+    for _ in 0..40 {
+        menus.go(Way::Next);
+        let action = menus.view().unwrap().choose().unwrap();
+        if action.with.get("name") == Some(&text(setting)) {
+            return;
+        }
+    }
+    panic!("nothing changes {setting}");
+}
+
+#[test]
+fn every_setting_can_be_changed() {
+    let folder = game(json!({}));
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = open(&folder, &saves);
+    let mut menus = Menus::at_title(&mut play);
+    press_with(
+        &mut menus,
+        &mut play,
+        "open",
+        ("screen", text("preferences")),
+    );
+    for name in ["text_at_once", "skip_unread"] {
+        go_to(&mut menus, name);
+        assert!(!menus.slide(&mut play, Way::Right));
+        menus.press(&mut play);
+        assert_eq!(play.setting(name), Some(&Value::Bool(true)));
+        // The same button turns it off again.
+        menus.press(&mut play);
+        assert_eq!(play.setting(name), Some(&Value::Bool(false)));
+        menus.press(&mut play);
+    }
+    let sliders = [
+        ("text_speed", 1.25),
+        ("auto_wait", 1.25),
+        ("volume", 0.95),
+        ("volume_music", 0.95),
+        ("volume_sound", 0.95),
+        ("volume_voice", 0.95),
+        ("volume_ambience", 0.95),
+        ("volume_ui", 0.95),
+    ];
+    for (name, value) in sliders {
+        go_to(&mut menus, name);
+        let way = if value > 1.0 { Way::Right } else { Way::Left };
+        assert!(!menus.slide(&mut play, Way::Down) && menus.slide(&mut play, way));
+        assert_eq!(play.setting(name), Some(&Value::Float(value)));
+    }
+    let settings = play.settings();
+    assert_eq!((settings.text_speed, settings.auto_wait), (1.25, 1.25));
+    assert!(settings.text_at_once && settings.skip_unread);
+    // They are there for the next game.
+    play.set("own", Some(Value::Int(3)));
+    play.flush();
+    let mut play = open(&folder, &saves);
+    assert_eq!(play.settings(), settings);
+    // All of the engine's own are as usual again; what the game keeps there stays.
+    let mut menus = Menus::at_title(&mut play);
+    menus.show(&play, "preferences");
+    press(&mut menus, &mut play, "reset");
+    assert_eq!(play.settings(), rowl_stage::Settings::default());
+    assert_eq!(play.setting("volume"), None);
+    assert_eq!(play.setting("own"), Some(&Value::Int(3)));
+    assert_eq!(
+        press(&mut menus, &mut play, "fullscreen"),
+        Some(Wish::Fullscreen)
+    );
 }

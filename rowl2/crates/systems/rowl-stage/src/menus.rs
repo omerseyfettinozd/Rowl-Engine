@@ -2,20 +2,25 @@
 
 use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
-use rowl_ui::{Data, Way};
+use rowl_ui::{Action, Data, Way};
 
 use crate::play::Play;
 use crate::screen::ScreenView;
+use crate::settings;
 use crate::slots;
 use crate::words::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 7] = [
+const OWN: [(&str, &str); 8] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("quit", include_str!("../screens/quit.screen.json")),
     ("leave", include_str!("../screens/leave.screen.json")),
     ("saves", include_str!("../screens/saves.screen.json")),
+    (
+        "preferences",
+        include_str!("../screens/preferences.screen.json"),
+    ),
     (
         "overwrite",
         include_str!("../screens/overwrite.screen.json"),
@@ -32,6 +37,8 @@ pub enum Wish {
     Title,
     /// The program is to end.
     Quit,
+    /// The window is to fill the screen, or no longer.
+    Fullscreen,
     /// Lines go on by themselves.
     Auto,
     /// Lines that were read are skipped.
@@ -170,6 +177,7 @@ impl Menus {
         let text = |text: &str| Value::Text(text.to_owned());
         // What the game calls its own settings must not hide the rest.
         let mut data: Data = play.all_settings();
+        data.extend(settings::known(&data));
         for (name, word) in words(info) {
             data.insert(format!("word_{name}"), text(word));
         }
@@ -184,6 +192,10 @@ impl Menus {
         let known = [
             ("title", text(play.title())),
             ("version", text(info.map_or("", |info| &info.version))),
+            (
+                "has_window",
+                Value::Bool(!cfg!(any(target_os = "android", target_os = "ios"))),
+            ),
             ("has_title", Value::Bool(find(play, "title").is_some())),
             ("playing", Value::Bool(play.playing())),
             ("can_continue", Value::Bool(healthy)),
@@ -198,7 +210,47 @@ impl Menus {
 
     /// Does what the chosen button is for.
     pub fn press(&mut self, play: &mut Play) -> Option<Wish> {
-        let action = self.open.last()?.view.choose()?.clone();
+        let view = &self.open.last()?.view;
+        let action = view.choose().filter(|_| !view.slides())?;
+        self.act(play, &action)
+    }
+
+    /// Moves the chosen slider with a key. Tells whether it is one, and this key is for it.
+    pub fn slide(&mut self, play: &mut Play, way: Way) -> bool {
+        let action = self.view().and_then(|view| view.slide(way));
+        action.is_some_and(|action| {
+            self.slid(play, action);
+            true
+        })
+    }
+
+    /// Puts the knob of the chosen slider at a place. Tells whether it is one.
+    pub fn slide_to(&mut self, play: &mut Play, place: [f32; 2]) -> bool {
+        let action = self.view().and_then(|view| view.slide_to(place));
+        action.is_some_and(|action| {
+            self.slid(play, action);
+            true
+        })
+    }
+
+    /// Many of these come while a knob is held, so nothing else may happen.
+    fn slid(&mut self, play: &mut Play, mut action: Action) {
+        if matches!(action.name.as_str(), "set" | "change") {
+            action.with.remove("close");
+            let name = match action.with.get("name") {
+                Some(Value::Text(name)) if action.name == "set" => name.as_str(),
+                _ => "",
+            };
+            if !name.is_empty() && play.setting(name) == action.with.get("value") {
+                return;
+            }
+            self.act(play, &action);
+        } else {
+            tracing::warn!("no slider can do `{}`", action.name);
+        }
+    }
+
+    fn act(&mut self, play: &mut Play, action: &Action) -> Option<Wish> {
         let with = |name: &str| match action.with.get(name) {
             Some(Value::Text(text)) => text.as_str(),
             _ => "",
@@ -271,6 +323,16 @@ impl Menus {
                 self.close_then = close;
                 return Some(Wish::Save(slot.to_owned()));
             }
+            "reset" => {
+                let known = settings::known(&Data::new());
+                for name in known.into_keys() {
+                    if play.setting(&name).is_some() {
+                        play.set(&name, None);
+                    }
+                }
+                return self.did(play, close);
+            }
+            "fullscreen" => return Some(Wish::Fullscreen),
             "title" => return Some(Wish::Title),
             "quit" => return Some(Wish::Quit),
             "auto" | "skip" => {

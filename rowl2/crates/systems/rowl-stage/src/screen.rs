@@ -39,7 +39,7 @@ struct Letters {
 }
 
 /// What stands in the look of a part. In `hover` and `disabled` there is what changes then.
-const NAMES: [&str; 16] = [
+const NAMES: [&str; 20] = [
     "background",
     "border",
     "border_width",
@@ -54,10 +54,29 @@ const NAMES: [&str; 16] = [
     "fit",
     "tint",
     "opacity",
+    "track",
+    "fill",
+    "knob",
+    "thickness",
     "hover",
     "disabled",
 ];
-const COLORS: [&str; 4] = ["background", "border", "color", "tint"];
+const COLORS: [&str; 7] = [
+    "background",
+    "border",
+    "color",
+    "tint",
+    "track",
+    "fill",
+    "knob",
+];
+/// The colors of a slider or check whose author says nothing about them.
+const TRACK: Color = [1.0, 1.0, 1.0, 0.2];
+const FILL: Color = [0.22, 0.74, 0.97, 1.0];
+const KNOB: Color = [1.0; 4];
+/// How large they are then.
+const SLIDER: [f32; 2] = [240.0, 28.0];
+const CHECK: [f32; 2] = [56.0, 30.0];
 /// Where the parts are must not change under the pointer.
 const FIXED: [&str; 6] = ["font", "size", "line_height", "align", "vertical", "fit"];
 
@@ -308,8 +327,11 @@ impl ScreenView {
                 // Rounded up, so that rounding elsewhere never breaks a line.
                 return block.size.map(f32::ceil);
             }
-            if piece.kind != Kind::Image {
-                return [0.0; 2];
+            match piece.kind {
+                Kind::Image => {}
+                Kind::Slider => return SLIDER,
+                Kind::Check => return CHECK,
+                Kind::Panel | Kind::Text | Kind::Button => return [0.0; 2],
             }
             let size = image(&Read(Some(&piece.look))).and_then(&picture);
             let [wide, high] = size.map_or([0.0; 2], |size| size.map(|side| side as f32));
@@ -355,8 +377,25 @@ impl ScreenView {
     }
 
     /// What the chosen button does.
-    pub fn choose(&self) -> Option<&Action> {
-        self.page.pieces[self.chosen?].action.as_ref()
+    pub fn choose(&self) -> Option<Action> {
+        self.page.pieces[self.chosen?].press()
+    }
+
+    /// Whether the chosen part is a slider. It does nothing when it is only pressed.
+    pub fn slides(&self) -> bool {
+        let chosen = self.chosen.map(|at| self.page.pieces[at].kind);
+        chosen == Some(Kind::Slider)
+    }
+
+    /// What the chosen slider does when a key moves it; `None` when it is no slider, or another
+    /// key.
+    pub fn slide(&self, way: Way) -> Option<Action> {
+        self.page.slide(self.chosen, way)
+    }
+
+    /// What the chosen slider does when its knob is put at a place.
+    pub fn slide_to(&self, place: [f32; 2]) -> Option<Action> {
+        self.page.slide_to(self.chosen, place[0] / self.unit)
     }
 
     /// Whether letters move all the time.
@@ -423,6 +462,41 @@ impl ScreenView {
                     });
                 }
             }
+            let own = |name: &str, usual: Color| color(look.text(name)).unwrap_or(usual);
+            let mut bar = |area: Rect, color: Color| {
+                fill(Quad {
+                    radius: area.h.min(area.w) / 2.0,
+                    ..Quad::plain(area, faded(color, *opacity))
+                });
+            };
+            if piece.kind == Kind::Slider {
+                let track = piece.track();
+                let thick = look.number("thickness", 8.0).clamp(0.0, piece.inner.h);
+                let middle = track.y + track.h / 2.0;
+                let (wide, top) = (track.w * piece.part(), middle - thick / 2.0);
+                bar(Rect::new(track.x, top, track.w, thick), own("track", TRACK));
+                bar(Rect::new(track.x, top, wide, thick), own("fill", FILL));
+                let edge = track.x - piece.inner.x;
+                let knob = Rect::new(track.x + wide - edge, middle - edge, 2.0 * edge, 2.0 * edge);
+                bar(knob, own("knob", KNOB));
+            }
+            if piece.kind == Kind::Check {
+                // At the right end, as far from it as its text is from the left one.
+                let high = CHECK[1].min(piece.area.h);
+                let wide = high * CHECK[0] / CHECK[1];
+                let Rect { x, y, w, h } = piece.area;
+                let x = x + w - wide - (piece.inner.x - x);
+                let y = y + (h - high) / 2.0;
+                let (color, at) = if piece.is_on() {
+                    (own("fill", FILL), x + wide - high)
+                } else {
+                    (own("track", TRACK), x)
+                };
+                bar(Rect::new(x, y, wide, high), color);
+                let gap = high * 0.12;
+                let knob = Rect::new(at + gap, y + gap, high - 2.0 * gap, high - 2.0 * gap);
+                bar(knob, own("knob", KNOB));
+            }
             let Some(Some((color, block))) = self.blocks.get_mut(at) else {
                 continue;
             };
@@ -434,7 +508,7 @@ impl ScreenView {
             let Rect { x, y, h, .. } = piece.inner;
             let free = h - block.size[1];
             let above = match (look.text("vertical"), piece.kind) {
-                ("center", _) | ("", Kind::Button) => free / 2.0,
+                ("center", _) | ("", Kind::Button | Kind::Check) => free / 2.0,
                 ("end", _) => free,
                 _ => 0.0,
             };
@@ -469,6 +543,20 @@ impl ScreenView {
     }
 }
 
+/// 0.5 as `50%`.
+fn percent(value: &Value) -> Option<String> {
+    let number = match value {
+        Value::Int(number) => *number as f64,
+        Value::UInt(number) => *number as f64,
+        Value::Float(number) => *number,
+        _ => return None,
+    };
+    Some(format!("{:.0}%", number * 100.0))
+}
+
 fn markup(page: &Page, piece: &Piece) -> Markup {
-    Markup::with_variables(&piece.text, |name| words(page.value(piece, name)?))
+    Markup::with_variables(&piece.text, |name| match name.strip_suffix('%') {
+        Some(name) => percent(page.value(piece, name)?),
+        None => words(page.value(piece, name)?),
+    })
 }

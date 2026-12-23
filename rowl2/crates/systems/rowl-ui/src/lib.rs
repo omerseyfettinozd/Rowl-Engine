@@ -9,6 +9,7 @@ mod focus;
 mod layout;
 mod page;
 mod sheet;
+mod slide;
 
 pub use focus::Way;
 pub use page::{Action, Key, Page, Piece};

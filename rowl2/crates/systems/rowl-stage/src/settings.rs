@@ -53,6 +53,27 @@ impl Settings {
     }
 }
 
+/// Every setting that the engine understands, with the value it has now.
+pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value> {
+    let Settings {
+        text_speed,
+        text_at_once,
+        auto_wait,
+        skip_unread,
+    } = Settings::of(values);
+    let mut known = BTreeMap::from([
+        ("text_speed".to_owned(), Value::Float(text_speed.into())),
+        ("text_at_once".to_owned(), Value::Bool(text_at_once)),
+        ("auto_wait".to_owned(), Value::Float(auto_wait.into())),
+        ("skip_unread".to_owned(), Value::Bool(skip_unread)),
+    ]);
+    known.extend(volumes(values).map(|(channel, value)| {
+        let end = if channel.is_empty() { "" } else { "_" };
+        (format!("volume{end}{channel}"), Value::Float(value.into()))
+    }));
+    known
+}
+
 /// How loud something is, from 0 to 1: `volume` for everything, `volume_music` and so on for a
 /// channel. With the name of the channel.
 pub(crate) fn volumes(

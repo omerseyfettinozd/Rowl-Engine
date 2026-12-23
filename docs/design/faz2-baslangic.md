@@ -89,11 +89,11 @@
 - Oyun başka adlarla kendi ayarını ekleyebilir; motor onları olduğu gibi saklar. Anlamsız değer olağana döner, dosyadaki hâli silinmez.
 - Sesler oyunun ilk sesinden önce ayarlanır.
 - Kendi kendine ilerleyen satır, seslendirme bittikten yarım saniye sonra geçer. Atlayan oyuncu beklemez.
-- **Eksik:** ayar ekranı (iş 61). O gelene kadar ayarlar yalnız koddan ya da dosyadan değişir.
+- Ayar ekranı iş 61 ile geldi.
 
 ### İş 57: ekran biçimi ve `rowl-ui` çekirdeği (2026-12-24)
 
-- **Dosya:** `ui/<ad>.screen.json`, `root` altında iç içe parçalar. Parça türleri: `box`, `text`, `image`, `button`.
+- **Dosya:** `ui/<ad>.screen.json`, `root` altında iç içe parçalar. Parça türleri: `box`, `text`, `image`, `button`; iş 61'den beri `slider` ve `check`.
 - **Bir parça:**
 
 | Alan | Anlamı |
@@ -155,6 +155,15 @@
 - Yeni düğme işleri: `save {slot, ask}` (`ask`: yuva doluysa önce açılacak ekran), `delete {slot}`, `turn {by}`, `change {name, value}` (ekranın kendi değeri). `close: true` iş başarılınca ekranı kapatır.
 - Yeni değerler: `slots` ve `kept` listeleri (`slot`, `number`, `empty`, `bad`, `problem`, `chapter`, `scene`, `line`, `time`, `played`, `picture`), `page`, `pages`, `has_saves`.
 - Yeni bağımlılık: `jiff` (yalnız yerel saat için).
+
+### İş 61: ayarlar ekranı (2026-12-24)
+
+- Başlıktan ve duraklatmadan açılır (`preferences`). İş 56'daki **her ayar** buradan değişir ve değişir değişmez duyulur ya da görünür. "Varsayılana dön" yalnız motorun ayarlarını sıfırlar; oyunun kendi ayarları kalır. Tam ekran düğmesi telefonda yoktur.
+- **İki yeni parça türü:** `slider` (sayı) ve `check` (açık/kapalı). İkisi de düğme gibi seçilir; `do` işi yeni değeri `value` olarak alır: `{"type": "slider", "do": "set", "with": {"name": "volume", "value": "{volume}", "from": 0, "to": 1, "step": 0.05}}`. `do: "change"` ile ekranın kendi değerini de değiştirirler.
+- Sürgü sürüklenir, dokunulur ya da sol/sağ okla adım adım gider.
+- `look` ekleri: `track`, `fill`, `knob` (renk), `thickness`.
+- Metinde `{volume%}` sayıyı yüzde yazar.
+- Yeni düğme işleri: `reset`, `fullscreen`. Yeni değerler: motorun bütün ayarları her zaman, `has_window`.
 
 ### Yazarın yazı tipleri (2026-12-24)
 

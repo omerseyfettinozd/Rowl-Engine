@@ -127,6 +127,36 @@
             }
           },
           {
+            "id": "af8ff1a1-4da6-51dd-ba9e-8d42bffefe29",
+            "type": "button",
+            "do": "open",
+            "text": "{word_preferences}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "preferences"
+            }
+          },
+          {
             "id": "665c3b52-c44e-5093-8a54-d1ddd8a98101",
             "type": "button",
             "do": "open",

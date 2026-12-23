@@ -67,6 +67,8 @@ pub struct Player {
     gestures: Gestures,
     /// While the key that skips is held: how the story went before.
     held: Option<Pace>,
+    /// The knob of a slider is held.
+    sliding: bool,
     /// The key that turns the way around is held.
     shift: bool,
     /// How far the wheel was turned since the last step back, in lines.
@@ -126,6 +128,7 @@ impl Player {
             eyes: None,
             gestures: Gestures::new(Settings::default()),
             held: None,
+            sliding: false,
             shift: false,
             wheel: 0.0,
             told: Duration::ZERO,
@@ -246,7 +249,7 @@ impl Player {
     }
 
     /// Does what the chosen button of a screen is for.
-    fn press(&mut self, now: Duration) {
+    fn press(&mut self, window: &Window, now: Duration) {
         let wish = self.menus.press(&mut self.play);
         self.go_on(now);
         match wish {
@@ -261,6 +264,7 @@ impl Player {
                 self.menus.saved(&self.play, done);
                 self.go_on(now);
             }
+            Some(Wish::Fullscreen) => window.set_fullscreen(!window.fullscreen()),
             Some(Wish::Auto) => self.talk.set_pace(Pace::Auto, now),
             Some(Wish::Skip) => self.talk.set_pace(self.talk.skipping(), now),
             None => {}
@@ -292,9 +296,22 @@ impl Player {
         }
     }
 
+    /// Puts the knob of the chosen slider at a place, if it is one.
+    fn slide_to(&mut self, now: Duration, place: Option<[f32; 2]>) -> bool {
+        let done = place.is_some_and(|place| self.menus.slide_to(&mut self.play, place));
+        if done {
+            self.talk.refresh(&self.play, now);
+            self.changed = true;
+        }
+        done
+    }
+
     /// A pointer while a screen is open.
     fn point(&mut self, window: &Window, now: Duration, gesture: Gesture) {
-        self.settle();
+        // A mouse tells of many places between two pictures, and a held knob needs only its track.
+        if !(self.sliding && matches!(gesture, Gesture::Drag { .. })) {
+            self.settle();
+        }
         let place = |play: &Play, at| {
             let view = Viewport::fit(
                 play.size().map(|side| side as f32),
@@ -315,7 +332,22 @@ impl Player {
                 button: Button::Main,
                 at,
                 ..
-            } if on(self, at) => self.press(now),
+            } if on(self, at) => {
+                if !self.slide_to(now, place(&self.play, at)) {
+                    self.press(window, now);
+                }
+            }
+            Gesture::DragStart {
+                button: Button::Main,
+                from,
+                ..
+            } => {
+                let place = place(&self.play, from);
+                self.sliding = on(self, from) && self.slide_to(now, place);
+            }
+            Gesture::Drag { at, .. } if self.sliding => {
+                self.slide_to(now, place(&self.play, at));
+            }
             Gesture::Tap {
                 button: Button::Second,
                 ..
@@ -327,20 +359,28 @@ impl Player {
     /// A key while a screen is open.
     fn menu_key(&mut self, window: &Window, now: Duration, key: &Key) {
         self.settle();
-        self.menus.go(match key.code.as_str() {
+        let way = match key.code.as_str() {
             "ArrowLeft" => Way::Left,
             "ArrowRight" => Way::Right,
             "ArrowUp" => Way::Up,
             "ArrowDown" => Way::Down,
             "Tab" if self.shift => Way::Back,
             "Tab" => Way::Next,
-            "Enter" | "NumpadEnter" | "Space" if !key.repeat => return self.press(now),
+            "Enter" | "NumpadEnter" | "Space" if !key.repeat => return self.press(window, now),
             // The key for a pause does not end the game.
             "KeyP" if self.menus.name() == Some("title") => return,
             "Escape" | "KeyP" | "BrowserBack" if !key.repeat => return self.close(now),
             "F11" if !key.repeat => return window.set_fullscreen(!window.fullscreen()),
             _ => return,
-        });
+        };
+        // The knob in the hand of the pointer may be another one than that of the keys.
+        self.sliding = false;
+        if self.menus.slide(&mut self.play, way) {
+            self.talk.refresh(&self.play, now);
+            self.changed = true;
+        } else {
+            self.menus.go(way);
+        }
     }
 
     /// All letters of the line, or the next line.
@@ -362,6 +402,9 @@ impl Player {
     }
 
     fn gesture(&mut self, window: &Window, now: Duration, gesture: Gesture) {
+        if matches!(gesture, Gesture::DragEnd { .. } | Gesture::DragCancel) {
+            self.sliding = false;
+        }
         if self.menus.name().is_some() {
             return self.point(window, now, gesture);
         }
@@ -589,6 +632,7 @@ impl WindowApp for Player {
             // The key that is held is let go elsewhere.
             WindowInput::Focused(false) => {
                 self.shift = false;
+                self.sliding = false;
                 self.let_go(now);
                 self.stop_skipping(now);
             }

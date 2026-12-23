@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use common::{Folder, id, object, project, scene, start};
 use rowl_platform::{MemoryStorage, RelPath, Storage};
-use rowl_schema::{Document, Screen};
+use rowl_schema::{Document, Screen, Value};
 use rowl_stage::{Fonts, Menus, ScreenView, Studio};
 use rowl_ui::{Data, Way};
 use serde_json::{Value as Json, json};
@@ -284,8 +284,10 @@ fn the_own_screens_look_as_they_did() {
     }
     let broken = RelPath::new("save-3.json").unwrap();
     saves.write(&broken, b"{").unwrap();
+    play.set("skip_unread", Some(Value::Bool(true)));
+    play.set("volume_music", Some(Value::Float(0.35)));
     let mut menus = Menus::default();
-    for name in ["title", "pause", "quit", "saves", "delete"] {
+    for name in ["title", "pause", "quit", "saves", "delete", "preferences"] {
         assert!(menus.show(&play, name));
         menus.go(Way::Next);
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();

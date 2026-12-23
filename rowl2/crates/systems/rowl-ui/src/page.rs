@@ -57,7 +57,7 @@ pub struct Piece {
 impl Piece {
     /// Whether it can be chosen.
     pub fn open(&self) -> bool {
-        self.kind == Kind::Button && self.enabled
+        self.kind.takes() && self.enabled
     }
 }
 

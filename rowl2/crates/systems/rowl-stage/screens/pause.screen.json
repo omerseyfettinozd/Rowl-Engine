@@ -157,6 +157,36 @@
             }
           },
           {
+            "id": "2f0e1445-c8ca-5ada-ad14-f0904cab334c",
+            "type": "button",
+            "do": "open",
+            "text": "{word_preferences}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "preferences"
+            }
+          },
+          {
             "id": "c376b0c7-edd2-57fa-888d-e68bfdcffccc",
             "type": "button",
             "do": "open",

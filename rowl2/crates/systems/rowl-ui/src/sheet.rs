@@ -20,6 +20,10 @@ pub enum Kind {
     Image,
     /// Does something.
     Button,
+    /// Changes a number.
+    Slider,
+    /// Turns something on and off.
+    Check,
 }
 
 impl Kind {
@@ -29,8 +33,15 @@ impl Kind {
             "text" => Self::Text,
             "image" => Self::Image,
             "button" => Self::Button,
+            "slider" => Self::Slider,
+            "check" => Self::Check,
             _ => return None,
         })
+    }
+
+    /// Whether a player can use it.
+    pub fn takes(self) -> bool {
+        matches!(self, Self::Button | Self::Slider | Self::Check)
     }
 }
 
@@ -101,10 +112,10 @@ fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> 
         complain(format!("there is no part `{}`", node.type_name));
         Kind::Panel
     });
-    if kind == Kind::Button && node.action.is_empty() {
-        complain("the button does nothing".to_owned());
+    if kind.takes() && node.action.is_empty() {
+        complain(format!("the {} does nothing", node.type_name));
     }
-    if kind == Kind::Button && in_button {
+    if kind.takes() && in_button {
         complain("a button in a button cannot be reached with every key".to_owned());
     }
     if !node.text.is_empty() && !node.children.is_empty() {
@@ -127,7 +138,7 @@ fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> 
         children: node
             .children
             .iter()
-            .map(|child| part(child, in_button || kind == Kind::Button, complaints))
+            .map(|child| part(child, in_button || kind.takes(), complaints))
             .collect(),
     }
 }

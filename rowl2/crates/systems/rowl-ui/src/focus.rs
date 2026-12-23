@@ -2,6 +2,7 @@
 
 use rowl_frame::Rect;
 
+use crate::page::Action;
 use crate::page::{Page, Piece};
 use crate::sheet::Kind;
 
@@ -34,9 +35,30 @@ fn turned(area: Rect, way: Way) -> [f32; 4] {
 }
 
 impl Page {
+    /// What a slider does when a key moves it. `None` for all others, and for other keys.
+    pub fn slide(&self, at: Option<usize>, way: Way) -> Option<Action> {
+        let piece = self
+            .pieces
+            .get(at?)
+            .filter(|it| it.kind == Kind::Slider && it.enabled);
+        match way {
+            Way::Left => piece?.step(false),
+            Way::Right => piece?.step(true),
+            Way::Up | Way::Down | Way::Next | Way::Back => None,
+        }
+    }
+
+    /// What a slider does when its knob is put at a place.
+    pub fn slide_to(&self, at: Option<usize>, x: f32) -> Option<Action> {
+        let piece = self.pieces.get(at?)?;
+        (piece.kind == Kind::Slider && piece.enabled)
+            .then(|| piece.slide_to(x))
+            .flatten()
+    }
+
     /// The button at a place, the topmost one. It may be one that cannot be used.
     pub fn at(&self, place: [f32; 2]) -> Option<usize> {
-        let hit = |piece: &Piece| piece.kind == Kind::Button && piece.area.contains(place);
+        let hit = |piece: &Piece| piece.kind.takes() && piece.area.contains(place);
         self.pieces.iter().rposition(hit)
     }
 
