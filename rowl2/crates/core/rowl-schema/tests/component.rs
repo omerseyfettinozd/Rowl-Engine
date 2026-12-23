@@ -84,6 +84,7 @@ fn values_are_checked_against_their_type() {
             vec!["\"a.png\"", "\"asset:\"", "1"],
         ),
         ("ref:scene", vec!["null", id], vec!["\"x\"", "1"]),
+        ("id", vec!["null", id], vec!["\"x\"", "1"]),
         ("list<int>", vec!["[]", "[1]"], vec!["1", "[1.5]"]),
     ] {
         let s = schema(&format!(r#"{{"name":"x","type":"{kind}"}}"#));
@@ -172,6 +173,13 @@ fn missing_fields_take_their_values() {
         )
     );
     assert_eq!(s.check_data(&filled), [""; 0]);
+    // Values of the wrong shape are left for `check_data` to report.
+    let wrong = data(r#"{"s":[{}],"l":[[{}],{}],"n":[]}"#);
+    let mut kept = wrong.clone();
+    s.fill(&mut kept);
+    assert_eq!((&kept["s"], &kept["n"]), (&wrong["s"], &wrong["n"]));
+    let expected = data(r#"{"l":[[{}],{"y":""}]}"#);
+    assert_eq!(kept["l"], expected["l"]);
     let mut set = data(r#"{"n":1}"#);
     s.fill(&mut set);
     assert_eq!(set["n"], Value::Int(1));
@@ -210,7 +218,8 @@ fn the_registry_finds_types_and_fields_once() {
 
     let field = registry.field::<Option<Id>>("a.b", "b").unwrap();
     assert_eq!((field.component(), field.index()), (id, 1));
-    assert!(registry.field::<[f64; 2]>("a.b", "a").is_ok());
+    assert_eq!(format!("{field:?}"), "Field(0, 1)");
+    assert_eq!(registry.field::<[f64; 2]>("a.b", "a").unwrap().index(), 0);
     assert!(registry.field::<Value>("a.b", "a").is_ok());
     assert!(matches!(
         registry.field::<f64>("a.b", "a"),

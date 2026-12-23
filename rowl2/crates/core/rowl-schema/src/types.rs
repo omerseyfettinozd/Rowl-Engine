@@ -28,6 +28,17 @@ pub enum Scope {
     Persistent,
 }
 
+/// What the player sees of an option whose condition fails.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IfFalse {
+    /// Nothing.
+    #[default]
+    Hidden,
+    /// The option, but it cannot be chosen.
+    Locked,
+}
+
 /// A component type name such as `author.mod.kind`.
 ///
 /// 2 to 8 parts joined by dots, at most 128 bytes; a part is a lowercase letter followed by

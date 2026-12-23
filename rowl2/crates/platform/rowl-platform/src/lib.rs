@@ -4,8 +4,10 @@
 
 mod dir_storage;
 mod path;
+mod random_read;
 mod storage;
 
 pub use dir_storage::DirStorage;
 pub use path::{PathError, RelPath};
+pub use random_read::{FileSource, RandomRead};
 pub use storage::{Entry, FileError, FileErrorKind, Storage};

@@ -153,8 +153,23 @@ fn locale_stem(path: &str) -> &str {
 impl ProjectSet {
     /// Loads every recognizable project file and collects all problems found.
     pub fn load<'a>(files: impl Iterator<Item = (&'a str, &'a [u8])>) -> Self {
-        let mut entries: Vec<(&str, &[u8])> = files.collect();
-        entries.sort_by(|left, right| left.0.cmp(right.0));
+        Self::load_layers(std::iter::once(files))
+    }
+
+    /// Loads a project with its mods, the project first and then the mods in load order.
+    ///
+    /// A file of a mod replaces the one with the same path, and a scene, chapter, character, style
+    /// or screen also the one with the same id at another path. Variables, translations and
+    /// redirects are merged entry by entry. `project.rowl.json` counts only in the first layer.
+    pub fn load_layers<'a, L>(layers: impl Iterator<Item = L>) -> Self
+    where
+        L: Iterator<Item = (&'a str, &'a [u8])>,
+    {
+        let mut entries: Vec<(usize, &str, &[u8])> = Vec::new();
+        for (layer, files) in layers.enumerate() {
+            entries.extend(files.map(|(path, bytes)| (layer, path, bytes)));
+        }
+        entries.sort_by_key(|(layer, path, _)| (*layer, *path));
 
         let mut parsed: BTreeMap<String, ProjectFile> = BTreeMap::new();
         let mut problems: Vec<Problem> = Vec::new();
@@ -162,16 +177,38 @@ impl ProjectSet {
         let mut chapter_unreadable = false;
         let mut has_project = false;
 
-        for (path, bytes) in entries {
+        let mut by_own_id: BTreeMap<(Kind, Id), Vec<(usize, String)>> = BTreeMap::new();
+
+        for (layer, path, bytes) in entries {
             let Some(kind) = kind_of_path(path) else {
                 continue;
             };
             if kind == Kind::Project {
+                if layer > 0 {
+                    continue;
+                }
                 has_project = true;
             }
             match ProjectFile::from_json(kind, bytes) {
                 Ok(file) => {
-                    parsed.insert(path.to_owned(), file);
+                    if let Some(id) = file.own_id() {
+                        let owners = by_own_id.entry((kind, id)).or_default();
+                        // Two files of one layer with the same id are its own mistake; keep both
+                        // to report it.
+                        for (_, other) in owners.iter().filter(|(l, p)| *l < layer && p != path) {
+                            // Its path may have gone to another file since.
+                            if parsed.get(other).and_then(ProjectFile::own_id) == Some(id) {
+                                parsed.remove(other);
+                            }
+                        }
+                        owners.push((layer, path.to_owned()));
+                    }
+                    match parsed.entry(path.to_owned()) {
+                        Entry::Occupied(mut below) => file.put_over(below.get_mut()),
+                        Entry::Vacant(free) => {
+                            free.insert(file);
+                        }
+                    }
                 }
                 Err(error) => {
                     if kind == Kind::Scene {

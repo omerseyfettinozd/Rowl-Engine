@@ -9,3 +9,13 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+blake3.workspace = true
+ed25519-dalek.workspace = true
+rowl-platform.workspace = true
+rowl-util.workspace = true
+ruzstd.workspace = true
+
+[dev-dependencies]
+zstd.workspace = true

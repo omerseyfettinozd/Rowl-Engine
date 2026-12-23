@@ -87,7 +87,9 @@ fn sample_opens_without_problems_and_is_canonical() {
         kinds.push(kind);
     }
     for k in Kind::ALL {
-        assert!(kinds.contains(k), "{k:?} is missing from the sample");
+        // The player's game writes these two; they are never part of a project.
+        let of_player = matches!(k, Kind::Save | Kind::Profile);
+        assert_ne!(kinds.contains(k), of_player, "{k:?}");
         assert_eq!(k.version(), 1);
     }
     let p = set.project().unwrap();

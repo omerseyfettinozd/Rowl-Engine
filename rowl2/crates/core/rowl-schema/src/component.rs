@@ -82,6 +82,8 @@ pub enum FieldType {
     Struct,
     /// `any`, a value whose type depends on something else, such as a variable
     Any,
+    /// `id`, the identity of the value itself; `null` until the editor gives one
+    Id,
     /// `asset:<kind>`, text such as `asset:images/a.png`; `null` when not chosen yet
     Asset(String),
     /// `ref:<kind>`, an id; `null` when not chosen yet
@@ -90,7 +92,7 @@ pub enum FieldType {
     List(Box<FieldType>),
 }
 
-const SIMPLE: [(&str, FieldType); 10] = [
+const SIMPLE: [(&str, FieldType); 11] = [
     ("bool", FieldType::Bool),
     ("int", FieldType::Int),
     ("float", FieldType::Float),
@@ -101,6 +103,7 @@ const SIMPLE: [(&str, FieldType); 10] = [
     ("enum", FieldType::Enum),
     ("struct", FieldType::Struct),
     ("any", FieldType::Any),
+    ("id", FieldType::Id),
 ];
 const MAX_DEPTH: usize = 8;
 
@@ -179,6 +182,13 @@ fn is_color(text: &str) -> bool {
 }
 
 impl FieldSchema {
+    /// Whether `value` fits the field.
+    pub(crate) fn accepts(&self, value: &Value) -> bool {
+        let mut problems = Vec::new();
+        self.check_value(&self.type_name, value, "", &mut problems);
+        problems.is_empty()
+    }
+
     /// Collects what is wrong with `value`, as `path: reason`.
     fn check_value(&self, kind: &FieldType, value: &Value, path: &str, out: &mut Vec<String>) {
         let number = |v: &Value| match v {
@@ -191,7 +201,7 @@ impl FieldSchema {
             | (FieldType::Bool, Value::Bool(_))
             | (FieldType::Int, Value::Int(_))
             | (FieldType::Text | FieldType::Translated, Value::Text(_))
-            | (FieldType::Asset(_) | FieldType::Ref(_), Value::Null) => true,
+            | (FieldType::Asset(_) | FieldType::Ref(_) | FieldType::Id, Value::Null) => true,
             (FieldType::Float, value) => number(value),
             (FieldType::Color, Value::Text(text)) => is_color(text),
             (FieldType::Vec2, Value::List(items)) => items.len() == 2 && items.iter().all(number),
@@ -199,7 +209,7 @@ impl FieldSchema {
             (FieldType::Asset(_), Value::Text(text)) => {
                 text.strip_prefix("asset:").is_some_and(|p| !p.is_empty())
             }
-            (FieldType::Ref(_), Value::Text(text)) => text.parse::<Id>().is_ok(),
+            (FieldType::Ref(_) | FieldType::Id, Value::Text(text)) => text.parse::<Id>().is_ok(),
             (FieldType::List(item), Value::List(items)) => {
                 for (index, value) in items.iter().enumerate() {
                     self.check_value(item, value, &format!("{path}[{index}]"), out);
@@ -277,7 +287,7 @@ fn empty_value(field: &FieldSchema) -> Value {
         FieldType::Vec2 => Value::List(vec![Value::Float(0.0), Value::Float(0.0)]),
         FieldType::Enum => Value::Text(field.values.first().cloned().unwrap_or_default()),
         FieldType::Struct => Value::Map(BTreeMap::new()),
-        FieldType::Any | FieldType::Asset(_) | FieldType::Ref(_) => Value::Null,
+        FieldType::Any | FieldType::Id | FieldType::Asset(_) | FieldType::Ref(_) => Value::Null,
         FieldType::List(_) => Value::List(Vec::new()),
     }
 }
@@ -287,16 +297,18 @@ fn fill_fields(fields: &[FieldSchema], data: &mut BTreeMap<String, Value>) {
         let value = data
             .entry(field.name.clone())
             .or_insert_with(|| field.default.clone().unwrap_or_else(|| empty_value(field)));
-        fill_value(field, value);
+        fill_value(field, &field.type_name, value);
     }
 }
 
-fn fill_value(field: &FieldSchema, value: &mut Value) {
-    match value {
-        Value::Map(members) if *field.type_name.innermost() == FieldType::Struct => {
-            fill_fields(&field.fields, members);
+fn fill_value(field: &FieldSchema, kind: &FieldType, value: &mut Value) {
+    match (kind, value) {
+        (FieldType::Struct, Value::Map(members)) => fill_fields(&field.fields, members),
+        (FieldType::List(item), Value::List(items)) => {
+            items
+                .iter_mut()
+                .for_each(|value| fill_value(field, item, value));
         }
-        Value::List(items) => items.iter_mut().for_each(|item| fill_value(field, item)),
         _ => {}
     }
 }

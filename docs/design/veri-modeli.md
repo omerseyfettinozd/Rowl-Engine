@@ -218,7 +218,7 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
   "saved_at": "2026-11-29T18:04:11Z",
   "playtime_s": 4211.5,
   "label": { "chapter": "Sabah", "scene": "Yol Ayrımı", "line": "Şafak sökerken…" },
-  "position": { "scene": "<sahne-uuid>", "line": "<content_id>", "line_index": 0 },
+  "position": { "chapter": "<bölüm-uuid>", "scene": "<sahne-uuid>", "line": "<content_id>", "line_index": 0 },
   "variables": { "<değişken-uuid>": 12, "<değişken-uuid>": true },
   "state": { "<bileşen-uuid>": { "visible": false, "expression": "smile" } },
   "audio": { "music": { "asset": "asset:audio/dawn.ogg", "position_s": 31.2 } },
@@ -229,6 +229,15 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
 ```
 
 **`save_id` ve `device_id` (K58, 2026-12-12):** Kaydın kendi UUID v7 kimliği ve kaydı yazan cihazın rastgele kimliği (donanım bilgisi değil). Yuva numarası cihazlar arasında çakıştığı için ileride bulut eşitleme kaydı bu kimlikle tanır. Bugün yalnız yazılır, kullanılmaz. Eşitleme durumu kayıt dosyasına değil yerel `.rowl/sync/` klasörüne yazılır (`cevrimici-temel.md`).
+
+**Kesinleşen noktalar (D2, 2026-12-23; `rowl-schema/src/save.rs`):**
+- `position.chapter` eklendi: sahne silinince bölüm başını bulmanın başka yolu yok.
+- `game_id`, `project.rowl.json` içindeki `id` alanıdır. Ayrı bir `project_uuid` alanı yoktur; `cevrimici-temel.md` bu alanı kasteder.
+- Yüklemede giriş etkileri hiçbir durumda çalışmaz.
+- Tür değişince: ondalıklı sayı tam sayıya kesilerek geçer (`12.9` → `12`), metin sayıya çevrilir, liste ve sözlük ancak bütün öğeleri çevrilebiliyorsa geçer.
+- `add` ve `sub` tam sayıda sınırda durur, taşıp eksiye dönmez. `remove` listeden ilk eşit öğeyi, sözlükten `key` anahtarını siler.
+- Oyuncu profili `rowl.player-profile/1`: `profile_id`, `game_id`, `settings` (oyun kendi ayarını ekleyebilir), `read_lines`, `persistent_vars`, `unlocked_extras`, `pending_platform_sync`.
+- `.rowl/sync/` içerik sayılmaz: proje okuyucusu o klasörü görmez. Hesap kimliği hiçbir dosyaya yazılmaz.
 
 **Kayda girmeyenler:**
 - Ses seviyeleri ve diğer oyuncu tercihleri: `player-profile.json` içinde zaten var.
@@ -273,6 +282,7 @@ Bütün grafın parmak izine dayalı **kilit kaldırılır.** Kimlik kontrolü y
   - `mods/<mod>/` içinde aynı dizin yapısı bulunur.
   - Aynı UUID'li sahne veya varlık, alttaki katmanın üstüne yazılır; yeni UUID eklenir.
   - Yükleme sırası `project.rowl.json` → `mods` listesine göre belirlenir.
+- Değişken, çeviri ve yönlendirme dosyaları bütünüyle değişmez, girdi girdi birleşir. Modun `project.rowl.json` dosyası yok sayılır.
 - Modun şemaları `schemas/` altında, türleri `yazar.mod.*` ad alanında durur.
 
 ## 11. Test: `samples/first_light` kâğıt üstünde
@@ -406,7 +416,7 @@ Chaple 3 soruyu "en iyi yol neyse onu yapalım" diye bıraktı. Her biri için s
 - **Gizli hata:** Bütün seçeneklerin koşulu yanlışsa oyun takılır.
 
 **Karar: C.**
-- Seçenekte `if_false: "hidden" | "locked"` alanı bulunur. Projenin varsayılanı `hidden`'dır (`project.rowl.json`).
+- Seçenekte `if_false: "default" | "hidden" | "locked"` alanı bulunur. Projenin varsayılanı `hidden`'dır (`project.rowl.json`).
 - `locked` seçeneğe isteğe bağlı bir **kilit ipucu** eklenebilir (`locked_hint`, çevrilir; ör. "10 altın gerekir").
 - **Hepsi yanlışsa:**
   - Editörün denetleyicisi bu durum mümkünse uyarır.

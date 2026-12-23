@@ -1,4 +1,4 @@
-/// A kind of project file, identified by its path and format text.
+/// A kind of file, identified by its format text; project files also by their path.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Kind {
     /// The root project document.
@@ -31,10 +31,14 @@ pub enum Kind {
     EditorLayout,
     /// `schemas/<name>.json`
     ComponentSchema,
+    /// `save-<n>.json`, written by the player's game and not part of the project
+    Save,
+    /// `player-profile.json`, likewise
+    Profile,
 }
 
 impl Kind {
-    /// Every supported project file kind.
+    /// Every kind of file.
     pub const ALL: &'static [Kind] = &[
         Kind::Project,
         Kind::Chapter,
@@ -51,6 +55,8 @@ impl Kind {
         Kind::MusicRoom,
         Kind::EditorLayout,
         Kind::ComponentSchema,
+        Kind::Save,
+        Kind::Profile,
     ];
 
     /// Returns the kind name used in the format text.
@@ -71,6 +77,8 @@ impl Kind {
             Kind::MusicRoom => "music-room",
             Kind::EditorLayout => "editor-layout",
             Kind::ComponentSchema => "component-schema",
+            Kind::Save => "save",
+            Kind::Profile => "player-profile",
         }
     }
 
@@ -79,7 +87,6 @@ impl Kind {
         1
     }
 
-    /// Builds the complete format text for this kind.
     /// Starts every format text.
     pub(crate) const PREFIX: &'static str = "rowl.";
 
@@ -101,7 +108,10 @@ fn suffix_stem<'a>(segment: &'a str, suffix: &str) -> Option<&'a str> {
         .filter(|stem| valid_segment(stem))
 }
 
-/// Returns the document kind determined by a project-relative path.
+/// Returns the kind of the project file at a project-relative path.
+///
+/// Everything else is `None`, also `.rowl/sync/`, where a future online service keeps its state:
+/// it must never end up in the content files.
 pub fn kind_of_path(path: &str) -> Option<Kind> {
     match path {
         "project.rowl.json" => return Some(Kind::Project),

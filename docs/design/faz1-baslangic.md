@@ -33,6 +33,14 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - 45, 46 ve 49 yalnız D0–D2'ye bağlıdır; D3–D4 sürerken boş işçiyle öne alınabilir.
 - Riskli işler dalganın başında denenir: 23 (`dynamic.rs`), 37 (daktilo, ruby, glifo ↔ wgpu atlası), 47 (panik sözleşmesi).
 
+**D2 bitti (2026-12-23).** İş 8, 9, 10, 11, 12, 14, 15, 20, 22.
+- **Şema:** 11 yerleşik bileşen `rowl2/schemas/` altında. Modla aynı kapıdan girer. JSON Schema çıktısı bağımsız bir doğrulayıcıyla karşılaştırılır.
+- **Kayıt:** `rowl.save/1`, `rowl.player-profile/1`, değişken işlemleri, hikâye değişince devam noktası, seçim yedeği.
+- **Paket:** `rowl-vfs`, paket v2 (blake3 + ed25519). İçerik her okumada doğrulanır. Bozuk katman alttakine düşmez, hata verir.
+- **Ölçüm (tek iş parçacığı, 64 MB):** ham okuma 2150 MB/s, zstd okuma 255 MB/s (`ruzstd`; C zstd yalnız çözmede 1165 MB/s). 50 bin girişli paket 11 ms'de açılır.
+- **Karar:** Çözücü saf Rust (`ruzstd`): C zstd beş hedefte çapraz derleyici ister. Görsel ve ses zaten sıkışıktır, ham saklanır. Android'de yükleme yavaş çıkarsa kapı B'de yeniden bakılır.
+- **Doğrulanmadı:** Windows, macOS, Android ve web yalnız derlendi, çalıştırılmadı.
+
 ### 0.2 Kim ne yapar
 
 | Rol | Model | İşler |

@@ -10,7 +10,7 @@ use crate::doc::{Document, FORMAT_KEY, read_document, write_document};
 use crate::error::DocError;
 use crate::kinds::Kind;
 use crate::object::object;
-use crate::types::{ComponentType, Scope, VarType};
+use crate::types::{ComponentType, IfFalse, Scope, VarType};
 use crate::value::{UniqueKeys, Value, read_unique};
 
 object! {
@@ -30,6 +30,8 @@ object! {
         languages "languages": Vec<String> = or(Vec::new()),
         /// Mods in load order.
         mods "mods": Vec<String> = or(Vec::new()),
+        /// What happens to a choice option whose condition fails, unless it says so itself.
+        if_false "if_false": IfFalse = omit(IfFalse::Hidden),
         /// Raised by the editor after every completed save.
         revision "revision": u64 = required,
     }
@@ -46,6 +48,7 @@ impl Project {
             resolution: [1920, 1080],
             languages: Vec::new(),
             mods: Vec::new(),
+            if_false: IfFalse::Hidden,
             revision: 0,
             extra: BTreeMap::new(),
         }

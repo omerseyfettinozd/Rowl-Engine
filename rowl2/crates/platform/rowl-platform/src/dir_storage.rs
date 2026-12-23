@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::path::RelPath;
+use crate::random_read::FileSource;
 use crate::storage::{Entry, FileError, FileErrorKind, Storage};
 
 const TEMP_PREFIX: &str = ".rowl-tmp-";
@@ -24,6 +25,24 @@ impl DirStorage {
             return Err(fail.kind(FileErrorKind::NotADirectory));
         }
         Ok(Self { root })
+    }
+
+    /// Opens a file for reading by offset, with the same link checks as `read`.
+    pub fn open_random(&self, path: &RelPath) -> Result<FileSource, FileError> {
+        let (file, len) = self.open_file(path)?;
+        Ok(FileSource::new(file, len))
+    }
+
+    fn open_file(&self, path: &RelPath) -> Result<(File, u64), FileError> {
+        let fail = Fail(path.as_str());
+        let resolved = self.resolve(path)?;
+        // Checked before opening: opening a pipe would block, opening a directory fails on Windows.
+        if !fs::metadata(&resolved).map_err(|e| fail.io(e))?.is_file() {
+            return Err(fail.kind(FileErrorKind::NotAFile));
+        }
+        let file = File::open(&resolved).map_err(|e| fail.io(e))?;
+        let len = file.metadata().map_err(|e| fail.io(e))?.len();
+        Ok((file, len))
     }
 
     /// Follows links in every parent directory; the last part is returned unresolved.
@@ -78,13 +97,7 @@ impl DirStorage {
 impl Storage for DirStorage {
     fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, FileError> {
         let fail = Fail(path.as_str());
-        let resolved = self.resolve(path)?;
-        // Checked before opening: opening a pipe would block, opening a directory fails on Windows.
-        if !fs::metadata(&resolved).map_err(|e| fail.io(e))?.is_file() {
-            return Err(fail.kind(FileErrorKind::NotAFile));
-        }
-        let file = File::open(&resolved).map_err(|e| fail.io(e))?;
-        let len = file.metadata().map_err(|e| fail.io(e))?.len();
+        let (file, len) = self.open_file(path)?;
         if len > max_len {
             return Err(fail.kind(FileErrorKind::TooLarge));
         }
@@ -161,15 +174,22 @@ impl Storage for DirStorage {
             if name.starts_with(TEMP_PREFIX) || RelPath::new(&name).is_err() {
                 continue;
             }
-            // A child that disappears during the listing, or a link that leads outside, is left out.
+            // A child that disappears during the listing is left out.
             let Ok(mut meta) = fs::symlink_metadata(child.path()) else {
                 continue;
             };
             if is_link(&meta) {
-                let Ok(target) = self
+                let target = self
                     .follow(&child.path(), fail)
-                    .and_then(|target| fs::metadata(target).map_err(|e| fail.io(e)))
-                else {
+                    .and_then(|target| fs::metadata(target).map_err(|e| fail.io(e)));
+                // A link that leads nowhere or outside is listed as a file, and reading it fails:
+                // leaving it out would hide the mistake.
+                let Ok(target) = target else {
+                    entries.push(Entry {
+                        name,
+                        is_dir: false,
+                        len: 0,
+                    });
                     continue;
                 };
                 meta = target;

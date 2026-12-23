@@ -28,7 +28,7 @@
       "fields": [
         {
           "name": "content_id",
-          "type": "string",
+          "type": "id",
           "label": "Schema.Dialogue.Lines.ContentId"
         },
         {

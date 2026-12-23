@@ -14,9 +14,8 @@
     },
     {
       "name": "prompt_content_id",
-      "type": "string",
-      "label": "Schema.Choice.PromptContentId",
-      "default": ""
+      "type": "id",
+      "label": "Schema.Choice.PromptContentId"
     },
     {
       "name": "options",
@@ -26,12 +25,12 @@
       "fields": [
         {
           "name": "id",
-          "type": "string",
+          "type": "id",
           "label": "Schema.Choice.Options.Id"
         },
         {
           "name": "content_id",
-          "type": "string",
+          "type": "id",
           "label": "Schema.Choice.Options.ContentId"
         },
         {

@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use rowl_platform::{DirStorage, FileErrorKind as K, RelPath, Storage};
+use rowl_platform::{DirStorage, FileErrorKind as K, RandomRead, RelPath, Storage};
 
 struct Tmp(PathBuf);
 impl Tmp {
@@ -84,6 +84,8 @@ fn paths_are_portable() {
         "a/b ",
         "con",
         "NUL.txt",
+        "conin$",
+        "COM\u{b9}.txt",
         "a/Com1.tar.gz",
         "lpt9",
         "PRN",
@@ -268,15 +270,19 @@ fn link_chains_and_missing_targets_are_refused() {
     }
     assert!(t.root().join("b").is_symlink());
     assert_eq!(fs::read_dir(t.0.join("out")).unwrap().count(), 0);
-    let names: Vec<_> = s
-        .list(None)
-        .unwrap()
-        .into_iter()
-        .map(|e| (e.name, e.is_dir))
-        .collect();
+    let listed = s.list(None).unwrap();
+    let names: Vec<_> = listed.iter().map(|e| (e.name.as_str(), e.is_dir)).collect();
+    // Links that cannot be read show up as files.
     assert_eq!(
         names,
-        [("inside".to_owned(), true), ("nested".to_owned(), true)]
+        [
+            ("a", false),
+            ("b", false),
+            ("c", false),
+            ("inside", true),
+            ("loop", false),
+            ("nested", true)
+        ]
     );
     s.write(&p("inside/deep/x"), b"1").unwrap();
     assert_eq!(fs::read(t.root().join("nested/deep/x")).unwrap(), b"1");
@@ -292,5 +298,58 @@ fn a_file_that_grows_past_the_limit_is_refused() {
     if let Ok(s) = DirStorage::open(Path::new("/proc/self")) {
         assert_eq!(kind(s.read(&p("status"), 10)), K::TooLarge);
         assert!(s.read(&p("status"), 1 << 20).unwrap().len() > 10);
+    }
+}
+
+#[test]
+fn random_reads_of_memory() {
+    let data = vec![1u8, 2, 3, 4];
+    assert_eq!(RandomRead::len(&data), 4);
+    assert!(!RandomRead::is_empty(&data));
+    assert!(RandomRead::is_empty(&Vec::new()));
+    let mut buf = [0; 2];
+    data.read_at(2, &mut buf).unwrap();
+    assert_eq!(buf, [3, 4]);
+    data.read_at(4, &mut []).unwrap();
+    for offset in [3, 4, 5, u64::MAX] {
+        assert!(data.read_at(offset, &mut buf).is_err(), "{offset}");
+    }
+}
+
+#[test]
+fn random_reads_of_files() {
+    let tmp = Tmp::new();
+    let data: Vec<u8> = (0..=255).cycle().take(1 << 16).collect();
+    tmp.open().write(&p("d/f.bin"), &data).unwrap();
+    let file = tmp.open().open_random(&p("d/f.bin")).unwrap();
+    assert_eq!(file.len(), data.len() as u64);
+    std::thread::scope(|scope| {
+        for thread in 0..8 {
+            let (file, data) = (&file, &data);
+            scope.spawn(move || {
+                for step in 0..200 {
+                    let at = (thread * 997 + step * 313) % (data.len() - 100);
+                    let mut buf = [0; 100];
+                    file.read_at(at as u64, &mut buf).unwrap();
+                    assert_eq!(buf[..], data[at..at + 100]);
+                }
+            });
+        }
+    });
+    assert!(file.read_at(data.len() as u64 - 1, &mut [0; 2]).is_err());
+}
+
+#[test]
+fn random_open_refuses_what_read_refuses() {
+    let tmp = Tmp::new();
+    let store = tmp.open();
+    store.write(&p("d/f"), b"x").unwrap();
+    assert_eq!(kind(store.open_random(&p("d"))), K::NotAFile);
+    assert_eq!(kind(store.open_random(&p("none"))), K::NotFound);
+    #[cfg(unix)]
+    {
+        fs::write(tmp.0.join("secret"), b"s").unwrap();
+        std::os::unix::fs::symlink(tmp.0.join("secret"), tmp.root().join("out")).unwrap();
+        assert_eq!(kind(store.open_random(&p("out"))), K::Outside);
     }
 }

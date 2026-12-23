@@ -11,8 +11,10 @@ mod object;
 mod problem;
 mod project_set;
 mod registry;
+mod save;
 mod types;
 mod value;
+mod var_ops;
 
 pub use component::{ComponentSchema, FieldSchema, FieldType};
 pub use doc::{Document, ProjectFile};
@@ -26,5 +28,9 @@ pub use kinds::{Kind, kind_of_path};
 pub use problem::Problem;
 pub use project_set::ProjectSet;
 pub use registry::{ComponentTypeId, Field, FieldValue, RegistryError, SchemaRegistry};
-pub use types::{ComponentType, Scope, TypeError, VarType};
+pub use save::{
+    HistoryEntry, Playing, Position, Profile, Resume, ResumeVia, Save, SaveLabel, Unlock,
+};
+pub use types::{ComponentType, IfFalse, Scope, TypeError, VarType};
 pub use value::Value;
+pub use var_ops::{VarOp, VarOpError};

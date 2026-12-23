@@ -53,10 +53,10 @@ fn built_in_schemas_are_valid() {
             assert!(field.label.is_some(), "{at} has no label");
             let starts_null = matches!(
                 field.type_name,
-                FieldType::Asset(_) | FieldType::Ref(_) | FieldType::Any
+                FieldType::Asset(_) | FieldType::Ref(_) | FieldType::Id | FieldType::Any
             );
             assert!(
-                field.default.is_some() || starts_null || field.name.ends_with("id"),
+                field.default.is_some() || starts_null,
                 "{at} has no default"
             );
         }

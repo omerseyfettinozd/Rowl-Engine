@@ -75,7 +75,7 @@ field_value! {
     [f64; 2]: FieldType::Vec2,
     String: FieldType::Text | FieldType::Translated | FieldType::Color | FieldType::Enum,
     Option<String>: FieldType::Asset(_),
-    Option<Id>: FieldType::Ref(_),
+    Option<Id>: FieldType::Ref(_) | FieldType::Id,
     Value: _,
 }
 

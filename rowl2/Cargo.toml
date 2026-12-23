@@ -12,6 +12,8 @@ publish = false
 
 # Every dependency version lives here; crates only write `workspace = true` (rule 9).
 [workspace.dependencies]
+rowl-platform = { path = "crates/platform/rowl-platform" }
+rowl-schema = { path = "crates/core/rowl-schema" }
 rowl-util = { path = "crates/core/rowl-util" }
 serde = { version = "1.0", features = ["derive"] }
 # Tests only: the published JSON Schemas are checked with an independent validator.
@@ -21,6 +23,13 @@ serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 toml = "1.2"
 uuid = { version = "1.30", features = ["v5", "v7"] }
 memmap2 = "0.9.12"
+# "pure": no C or assembly, so every target builds without a cross compiler.
+blake3 = { version = "1.8", features = ["pure"] }
+ed25519-dalek = "3.0"
+# Pure Rust zstd decoder, for the same reason.
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+# Tests and benches only (C library).
+zstd = "0.14"
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["std"] }
 
@@ -34,3 +43,9 @@ undocumented_unsafe_blocks = "deny"
 [profile.release]
 # ADR 0003: the bridge catches panics, so "abort" is forbidden here.
 panic = "unwind"
+
+# The package tests sign, hash and unpack a lot; unoptimised that takes minutes, not seconds.
+[profile.dev.package]
+blake3.opt-level = 3
+curve25519-dalek.opt-level = 3
+ruzstd.opt-level = 3

@@ -48,6 +48,9 @@ macro_rules! project_file {
             pub fn from_json(kind: Kind, bytes: &[u8]) -> Result<Self, DocError> {
                 match kind {
                     $( Kind::$kind => $kind::from_json(bytes).map(ProjectFile::$kind), )*
+                    Kind::Save | Kind::Profile => Err(DocError::BadFormat {
+                        message: format!("`{}` is not a project file", kind.name()),
+                    }),
                 }
             }
 
@@ -67,6 +70,40 @@ project_file! {
 }
 
 impl ProjectFile {
+    /// The id of the thing the whole file describes, if it has one.
+    pub(crate) fn own_id(&self) -> Option<Id> {
+        match self {
+            ProjectFile::Chapter(file) => Some(file.id),
+            ProjectFile::Scene(file) => Some(file.id),
+            ProjectFile::Character(file) => Some(file.id),
+            ProjectFile::Style(file) => Some(file.id),
+            ProjectFile::Screen(file) => Some(file.id),
+            _ => None,
+        }
+    }
+
+    /// Puts this file of a mod over the one at the same path. Files that are collections are
+    /// merged entry by entry, so that a mod need not repeat the whole game.
+    pub(crate) fn put_over(self, below: &mut ProjectFile) {
+        match (self, below) {
+            (ProjectFile::Variables(above), ProjectFile::Variables(below)) => {
+                for variable in above.variables {
+                    match below.variables.iter_mut().find(|v| v.id == variable.id) {
+                        Some(old) => *old = variable,
+                        None => below.variables.push(variable),
+                    }
+                }
+            }
+            (ProjectFile::Locale(above), ProjectFile::Locale(below)) => {
+                below.entries.extend(above.entries);
+            }
+            (ProjectFile::Redirects(above), ProjectFile::Redirects(below)) => {
+                below.redirects.extend(above.redirects);
+            }
+            (above, below) => *below = above,
+        }
+    }
+
     /// Every id the file declares, in file order.
     pub(crate) fn declared_ids(&self) -> Vec<Id> {
         match self {

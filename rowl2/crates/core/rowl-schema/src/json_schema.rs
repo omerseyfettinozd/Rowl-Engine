@@ -21,8 +21,8 @@ fn value_schema(field: &FieldSchema, kind: &FieldType) -> Json {
         FieldType::Enum => json!({"enum": field.values}),
         FieldType::Struct => object_schema(&field.fields),
         FieldType::Any => json!({}),
-        FieldType::Asset(_) => json!({"type": ["string", "null"], "pattern": "^asset:."}),
-        FieldType::Ref(_) => json!({"type": ["string", "null"], "format": "uuid"}),
+        FieldType::Asset(_) => json!({"type": ["string", "null"], "pattern": r"^asset:[\s\S]"}),
+        FieldType::Ref(_) | FieldType::Id => json!({"type": ["string", "null"], "format": "uuid"}),
         FieldType::List(item) => json!({"type": "array", "items": value_schema(field, item)}),
     }
 }
