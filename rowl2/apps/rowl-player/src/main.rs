@@ -11,8 +11,9 @@ use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{MemoryStorage, folders};
-use rowl_player::{Play, Player, Setup, Trial, device, saves, shot};
+use rowl_player::{Player, Trial, device, saves};
 use rowl_render::GpuWish;
+use rowl_stage::{Play, Setup, Studio};
 use rowl_util::Id;
 
 const HELP: &str = "rowl-player <project folder or .rowlpkg file> [options]
@@ -84,7 +85,8 @@ fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {
         },
     })?;
     if let Some(file) = options.shot {
-        std::fs::write(file, shot(&play)?)?;
+        let picture = Studio::open()?.png(&play, play.size())?;
+        std::fs::write(file, picture)?;
         return Ok(());
     }
     let settings = WindowSettings {

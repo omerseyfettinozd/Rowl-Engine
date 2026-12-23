@@ -1,6 +1,6 @@
 //! What a player sees is compared with pictures that somebody has looked at.
 //!
-//! When a picture has to change, `ROWL_BLESS=1 cargo test -p rowl-player --test golden` writes the
+//! When a picture has to change, `ROWL_BLESS=1 cargo test -p rowl-stage --test golden` writes the
 //! new ones. Look at them before they are committed.
 #![deny(unsafe_code)]
 
@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use common::{Folder, id, object, project, scene, start};
 use rowl_platform::MemoryStorage;
-use rowl_player::shot;
+use rowl_stage::Studio;
 use serde_json::{Value as Json, json};
 
 /// Other graphics cards round otherwise. What is less than this nobody can see.
@@ -105,9 +105,10 @@ fn here() -> &'static Path {
 #[test]
 fn scenes_look_as_they_did() {
     let folder = game();
+    let mut studio = Studio::open().unwrap();
     for name in ["a", "b"] {
         let play = start(&folder, &Arc::new(MemoryStorage::default()), Some(id(name))).unwrap();
-        let now = shot(&play).unwrap();
+        let now = studio.png(&play, play.size()).unwrap();
         let file = here().join(format!("{name}.png"));
         if std::env::var_os("ROWL_BLESS").is_some() {
             fs::write(&file, &now).unwrap();

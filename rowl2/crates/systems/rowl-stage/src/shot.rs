@@ -1,0 +1,136 @@
+use std::fmt;
+use std::time::Duration;
+
+use rowl_frame::{DrawList, Viewport};
+use rowl_render::{Gpu, Images, Painter, Picture, RenderError};
+
+use crate::play::Play;
+use crate::talk::Talk;
+
+/// Puts what is said over a scene, for a window of a size.
+pub fn compose(
+    scene: &DrawList,
+    talk: &mut Talk,
+    now: Duration,
+    size: [u32; 2],
+    images: &Images,
+) -> DrawList {
+    let mut list = scene.clone();
+    if let Some(view) = Viewport::fit(scene.size, size.map(|side| side as f32)) {
+        let picture = |name: &str| images.get(name).map(|(texture, _)| texture);
+        talk.draw(now, view.scale, picture, &mut list.quads);
+    }
+    list
+}
+
+/// Pictures that are not shown may take so much memory of the graphics card.
+const IMAGE_BUDGET: u64 = 256 << 20;
+
+/// Makes pictures of games without a window, one after the other. What several of them show is
+/// kept, so the next picture of the same game is made quickly.
+pub struct Studio {
+    gpu: Gpu,
+    painter: Painter,
+    images: Images,
+    talk: Talk,
+    picture: Option<([u32; 2], Picture)>,
+}
+
+/// A picture that a [`Studio`] made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shot {
+    /// Width and height.
+    pub size: [u32; 2],
+    /// Row by row from the top, four bytes each: red, green, blue, and how solid it is.
+    pub rgba: Vec<u8>,
+    /// What cannot be seen as it should, in words.
+    pub problems: Vec<String>,
+}
+
+impl fmt::Debug for Studio {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Studio")
+            .field("gpu", &self.gpu.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Studio {
+    /// Asks the system for a graphics card.
+    pub fn open() -> Result<Self, RenderError> {
+        let gpu = pollster::block_on(Gpu::without_window())?;
+        tracing::info!("drawing with {}", gpu.name);
+        Ok(Self {
+            painter: Painter::new(&gpu)?,
+            images: Images::new(IMAGE_BUDGET),
+            talk: Talk::default(),
+            picture: None,
+            gpu,
+        })
+    }
+
+    /// The graphics card does not answer any more; a new studio is needed.
+    pub fn lost(&self) -> bool {
+        self.gpu.lost()
+    }
+
+    /// The files of the images changed.
+    pub fn forget_images(&mut self) {
+        self.images.clear(&mut self.painter);
+    }
+
+    /// What a window of `size` would show now, with all that is said in the line.
+    pub fn shot(&mut self, play: &Play, size: [u32; 2]) -> Result<Shot, RenderError> {
+        let (gpu, picture, problems) = self.paint(play, size)?;
+        Ok(Shot {
+            size,
+            rgba: picture.read(gpu)?,
+            problems,
+        })
+    }
+
+    /// The same as the content of a PNG file.
+    pub fn png(&mut self, play: &Play, size: [u32; 2]) -> Result<Vec<u8>, RenderError> {
+        let (gpu, picture, problems) = self.paint(play, size)?;
+        for problem in problems {
+            tracing::warn!("{problem}");
+        }
+        picture.png(gpu)
+    }
+
+    fn paint(
+        &mut self,
+        play: &Play,
+        size: [u32; 2],
+    ) -> Result<(&Gpu, &Picture, Vec<String>), RenderError> {
+        let (gpu, painter) = (&self.gpu, &mut self.painter);
+        let picture = match self.picture.take_if(|(was, _)| *was == size) {
+            Some((_, picture)) => picture,
+            None => Picture::new(gpu, size)?,
+        };
+        self.talk.refresh(play, Duration::ZERO);
+        self.talk.finish(Duration::ZERO);
+        let mut problems = Vec::new();
+        let mut scene = DrawList::default();
+        if let Some(view) = play.view() {
+            let files = play.files();
+            let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
+            let shown = view.images().into_iter().chain(self.talk.images());
+            let failed = self.images.prepare(gpu, painter, shown, read);
+            let failed = failed.into_iter();
+            problems.extend(failed.map(|(name, why)| format!("{name} cannot be shown: {why}")));
+            scene = view.draw_list(|name| self.images.get(name));
+        }
+        let (talk, images) = (&mut self.talk, &self.images);
+        let list = compose(&scene, talk, Duration::ZERO, size, images);
+        for part in talk.new_parts() {
+            painter.set_part(gpu, &part)?;
+        }
+        painter.paint(gpu, &picture, &list);
+        let missing = talk.missing();
+        if !missing.is_empty() {
+            problems.push(format!("no font has {missing:?}"));
+        }
+        Ok((gpu, &self.picture.insert((size, picture)).1, problems))
+    }
+}

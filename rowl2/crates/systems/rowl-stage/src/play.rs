@@ -1,17 +1,17 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use rowl_audio::{AudioModule, Read, Speaker};
+use rowl_audio::{AudioModule, Read, Silence, Speaker};
 use rowl_game::{Files, Game, GameError};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
-use rowl_platform::Storage;
+use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
-use rowl_runtime::Runtime;
+use rowl_runtime::{Runtime, RuntimeBuilder};
 use rowl_save::SaveSetup;
-use rowl_schema::{ProjectSet, Value};
+use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
 use rowl_story::{Shown, Story};
 use rowl_util::Id;
@@ -94,37 +94,65 @@ fn since_1970() -> Duration {
     now.unwrap_or_default()
 }
 
+/// The engine with all that a game can use, and the size of its picture.
+fn engine(
+    game: &Game,
+    files: &Files,
+    saves: SaveSetup,
+    speaker: Box<dyn FnOnce(Read) -> Box<dyn Speaker>>,
+) -> Result<(RuntimeBuilder, [u32; 2]), GameError> {
+    let info = game.project().project();
+    let size = info.map_or([1920, 1080], |info| info.resolution);
+    let render = RenderModule::new(size).map_err(GameError::Module)?;
+    let sounds = files.clone();
+    let read = move |name: &str| sounds.asset(name).map_err(|error| error.to_string());
+    let audio = AudioModule::new(speaker(Box::new(read))).map_err(GameError::Module)?;
+    Ok((game.runtime(saves)?.module(render).module(audio), size))
+}
+
+/// Every component type that objects of a project can have, those of the project among them.
+pub fn component_types(
+    story: &BTreeMap<String, Vec<u8>>,
+    files: &Files,
+) -> Result<Arc<SchemaRegistry>, GameError> {
+    let game = Game::new(story, Limits::default())?;
+    let saves = SaveSetup {
+        storage: Arc::new(MemoryStorage::default()),
+        device: Id::new_v7(),
+        secret: Vec::new(),
+        clock: Box::new(since_1970),
+    };
+    let (builder, _) = engine(&game, files, saves, Box::new(|_| Box::new(Silence)))?;
+    let runtime = builder.build().map_err(GameError::Build)?;
+    Ok(Arc::clone(&runtime.assembly().schemas))
+}
+
 impl Play {
     /// Reads the project and starts the game.
     pub fn start(setup: Setup) -> Result<Self, GameError> {
+        let story = setup.files.story()?;
+        Self::with_story(&story, setup)
+    }
+
+    /// Starts a game whose story is not the one in its files; `story` has what [`Files::story`]
+    /// would give. The files only serve pictures and sounds.
+    pub fn with_story(story: &BTreeMap<String, Vec<u8>>, setup: Setup) -> Result<Self, GameError> {
         let files = setup.files;
-        let game = Game::new(&files.story()?, Limits::default())?;
-        let info = game.project().project();
-        let (title, size) = info.map_or((String::new(), [1920, 1080]), |info| {
-            (info.name.clone(), info.resolution)
-        });
+        let game = Game::new(story, Limits::default())?;
+        let lines = Arc::default();
+        let listener = Listener(Arc::clone(&lines));
         let saves = SaveSetup {
             storage: setup.saves,
             device: setup.device,
             secret: Vec::new(),
             clock: Box::new(since_1970),
         };
-        let render = RenderModule::new(size).map_err(GameError::Module)?;
-        let sounds = files.clone();
-        let read = move |name: &str| sounds.asset(name).map_err(|error| error.to_string());
-        let speaker = (setup.speaker)(Box::new(read));
-        let audio = AudioModule::new(speaker).map_err(GameError::Module)?;
-        let lines = Arc::default();
-        let listener = Listener(Arc::clone(&lines));
-        let builder = game
-            .runtime(saves)?
-            .module(render)
-            .module(audio)
-            .sink(listener);
+        let (builder, size) = engine(&game, &files, saves, setup.speaker)?;
+        let info = game.project().project();
         let mut play = Self {
             files,
-            runtime: builder.build().map_err(GameError::Build)?,
-            title,
+            runtime: builder.sink(listener).build().map_err(GameError::Build)?,
+            title: info.map_or_else(String::new, |info| info.name.clone()),
             size,
             project: Arc::clone(game.project()),
             lines,

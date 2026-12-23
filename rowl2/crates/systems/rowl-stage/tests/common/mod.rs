@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use rowl_audio::{Order, Playhead, Silence, Speaker, Speakers};
 use rowl_game::{Files, GameError};
 use rowl_platform::{MemoryStorage, Storage};
-use rowl_player::{Play, Setup};
+use rowl_stage::{Play, Setup};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 

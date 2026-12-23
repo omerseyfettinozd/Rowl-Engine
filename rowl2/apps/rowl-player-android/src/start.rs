@@ -7,8 +7,9 @@ use rowl_game::Files;
 use rowl_platform::MemoryStorage;
 use rowl_platform::android::{AndroidApp, packed_file};
 use rowl_platform::window::{WindowSettings, run_android};
-use rowl_player::{Play, Player, Setup, Trial, device, saves};
+use rowl_player::{Player, Trial, device, saves};
 use rowl_render::GpuWish;
+use rowl_stage::{Play, Setup};
 
 /// The game inside of the program.
 const GAME: &str = "game.rowlpkg";

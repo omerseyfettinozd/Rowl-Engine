@@ -9,8 +9,8 @@ use std::sync::Arc;
 use common::{Folder, id, line, object, project, scene, start};
 use rowl_game::GameError;
 use rowl_platform::{RelPath, Storage};
-use rowl_player::Play;
 use rowl_render::{Camera, Fit};
+use rowl_stage::Play;
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 

@@ -5,8 +5,7 @@ use rowl_platform::input::{Button, Gesture, Gestures, Settings};
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
 
-use crate::play::Play;
-use crate::talk::{Spot, Talk};
+use rowl_stage::{Play, Spot, Talk, compose};
 
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
@@ -238,22 +237,6 @@ impl Player {
             self.ahead = new.map(str::to_owned).collect();
         }
     }
-}
-
-/// Puts what is said over a scene, for a window of a size.
-pub fn compose(
-    scene: &DrawList,
-    talk: &mut Talk,
-    now: Duration,
-    size: [u32; 2],
-    images: &Images,
-) -> DrawList {
-    let mut list = scene.clone();
-    if let Some(view) = Viewport::fit(scene.size, size.map(|side| side as f32)) {
-        let picture = |name: &str| images.get(name).map(|(texture, _)| texture);
-        talk.draw(now, view.scale, picture, &mut list.quads);
-    }
-    list
 }
 
 impl WindowApp for Player {

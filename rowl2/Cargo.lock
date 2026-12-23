@@ -2943,6 +2943,15 @@ dependencies = [
 [[package]]
 name = "rowl-editor-core"
 version = "0.1.0"
+dependencies = [
+ "rowl-audio",
+ "rowl-game",
+ "rowl-platform",
+ "rowl-schema",
+ "rowl-stage",
+ "rowl-util",
+ "serde_json",
+]
 
 [[package]]
 name = "rowl-ffi"
@@ -3012,20 +3021,12 @@ version = "0.1.0"
 dependencies = [
  "pollster",
  "rowl-audio",
- "rowl-basis",
  "rowl-frame",
  "rowl-game",
- "rowl-module",
  "rowl-platform",
  "rowl-render",
- "rowl-runtime",
- "rowl-save",
- "rowl-schema",
- "rowl-script",
- "rowl-story",
- "rowl-text",
+ "rowl-stage",
  "rowl-util",
- "serde_json",
  "tracing",
  "tracing-subscriber",
 ]
@@ -3039,6 +3040,7 @@ dependencies = [
  "rowl-platform",
  "rowl-player",
  "rowl-render",
+ "rowl-stage",
  "tracing",
  "tracing-subscriber",
 ]
@@ -3128,6 +3130,29 @@ dependencies = [
  "rowl-schema",
  "rowl-story",
  "rowl-util",
+]
+
+[[package]]
+name = "rowl-stage"
+version = "0.1.0"
+dependencies = [
+ "pollster",
+ "rowl-audio",
+ "rowl-basis",
+ "rowl-frame",
+ "rowl-game",
+ "rowl-module",
+ "rowl-platform",
+ "rowl-render",
+ "rowl-runtime",
+ "rowl-save",
+ "rowl-schema",
+ "rowl-script",
+ "rowl-story",
+ "rowl-text",
+ "rowl-util",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

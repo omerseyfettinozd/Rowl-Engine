@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::{Folder, id, line, object, project, scene, start};
 use rowl_frame::{Quad, TextureId};
-use rowl_player::{Play, Spot, Talk};
+use rowl_stage::{Play, Spot, Talk};
 use serde_json::{Value as Json, json};
 
 const LETTERS: u64 = 1 << 32;

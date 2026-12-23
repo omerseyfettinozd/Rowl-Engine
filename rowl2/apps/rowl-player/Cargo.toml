@@ -12,22 +12,12 @@ pollster.workspace = true
 rowl-audio.workspace = true
 rowl-frame.workspace = true
 rowl-game.workspace = true
-rowl-module.workspace = true
 rowl-platform.workspace = true
 rowl-render.workspace = true
-rowl-runtime.workspace = true
-rowl-save.workspace = true
-rowl-schema.workspace = true
-rowl-script.workspace = true
-rowl-story.workspace = true
-rowl-text.workspace = true
+rowl-stage.workspace = true
 rowl-util.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt"] }
-
-[dev-dependencies]
-rowl-basis.workspace = true
-serde_json.workspace = true
 
 [lints]
 workspace = true

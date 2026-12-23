@@ -11,10 +11,10 @@ use rowl_audio::{AudioModule, Change, Channel, Filter, Music, Order, Playhead, S
 use rowl_game::{Files, Game};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::MemoryStorage;
-use rowl_player::{Play, Talk};
 use rowl_save::SaveSetup;
 use rowl_schema::Value;
 use rowl_script::Limits;
+use rowl_stage::{Play, Talk};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
