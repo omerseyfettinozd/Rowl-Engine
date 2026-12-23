@@ -56,7 +56,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Dönüştürücü (`rowl-convert`):** Üç eski örnek hatasız dönüşür. Kaynağa dokunulmaz, her kayıp raporda satır satır yazar.
 - **Bot (`rowl-storybot`):** Bütün dalları gezer, bulduğu yolları gerçek motorda oynar, her yerde kaydedip yükler, sahne silip eski kaydı yükler.
 - **Kapı A:** `check.sh` içindeki `samples` adımı. `first_light` 3/3 sahne ve 2/2 seçenek, sorun 0.
-- **`kayip_tablo`:** 172/184 sahne. Kalan 12 sahne `hoca.lua` betiğinin verdiği ipucuna bağlı; betikler D5'te çalışınca açılır. Bağımsız bir arama iki sayıyı da doğruladı (betiksiz 172, betikle 184).
+- **`kayip_tablo`:** 172/184 sahne. Kalan 12 sahne `hoca.lua` betiğinin verdiği ipucuna bağlıydı; iş 42 ile açıldı (184/184). Bağımsız bir arama iki sayıyı da doğruladı (betiksiz 172, betikle 184).
 - **Ölçüm (PC, `rowl-storybot/examples/bench.rs`):** 1000 sahnelik tipik hikâye: yükleme 28 ms, gezme 15 ms. 5000 sahne: 131 ms ve 77 ms. 2^30 durumlu kötü örnek 6 sn'de örneklenir ve rapor bunu söyler.
 - **Kayıt hızı (PC, `rowl-save/examples/bench.rs`, 233 KiB'lik uzun oyun):** diske yazma 3,7 ms (p99 7,7; bütçe 30), okuma 1,0 ms (bütçe 150).
 - **Bilinen fark:** Eski motor `condition` bileşenini hiç çalıştırmıyordu; dönüşen oyunda çalışır ve yol değişebilir. Dönüştürücü bunu uyarır.
@@ -64,6 +64,15 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 
 **D5 sürüyor (2026-12-23).**
 - **İş 36, işaretçi hareketleri bitti (`rowl-platform::input`):** dokunma, uzun basma, sürükleme, iki parmak, fare, kalem, tekerlek, odak kaybı. İkinci parmak ilkinin işini bitirir; iki parmaktan sonra herkes kalkana kadar yeni hareket başlamaz. Fare uzun basmaz: yavaş tıklama da tıklamadır. **Kalan:** klavye ve gerçek pencere olayları (iş 32 ile).
+- **İş 42, Luau betikleri bitti (`rowl-script`).**
+  - **Ne zaman çalışır:** `on_enter` sahneye girince, değişken işlemlerinden sonra ve ilk satırla koşullardan önce. `on_line(n)` her yeni satırda, `on_exit` yol seçildikten sonra. Yükleme, geri sarma ve oyunun bitişi betik çalıştırmaz. Alan boşsa bu adlar kullanılır, doluysa yazarın verdiği ad.
+  - **Neden hikâyenin içinde:** Taslaktaki `Script` aşaması geç kalırdı; koşullar girişte hesaplanır. Bu yüzden betiği `Story` çağırır, bot da aynı yoldan geçer.
+  - **Hafıza:** Betik iki çağrı arasında hiçbir şey saklamaz, kalıcı olan yalnız değişkenlerdir. Kayıt ve geri sarma bu sayede doğru kalır. Hatalı çağrının değişiklikleri geri alınır.
+  - **API:** `rowl.var_get`, `rowl.var_set`, `print` (`rowl.script.print` olayı, editör konsolu için) ve koşullarda `has`. Bilinmeyen ad ve kayıplı dönüşüm (2.5 → tam sayı) hatadır.
+  - **Sınırlar:** 5 ms ve 64 MiB. 1000'den az kesme gören çağrı 50 ms'ye kadar bekler; yoksa bilgisayar meşgulken masum betik kesilirdi (ADR 0007'den sapma). Botta süre sınırı 100 ms.
+  - **`kayip_tablo` 184/184 sahne**, `second_signal` 4/4, `first_light` 3/3, sorun 0. Dönüştürücü yalnız betiklerin kullandığı değişkenleri de bildirir.
+  - **Ölçüm (PC, `rowl-script/examples/bench.rs`):** `on_enter` p99 15 µs, koşul p99 9 µs, yeni koşulu derlemek p99 35 µs.
+  - **Eksik:** `math.random` kapalı (kayıtla uyumlu bir zar tasarlanmadı). Modların olay dinlemesi (`rowl.on`), genel betik API kaydı (`ScriptApiDesc`) ve şema göç betikleri yapılmadı. Android, web ve iOS'ta bu crate derlenmedi; kapı onu yalnız Linux'ta koşar.
 
 ### 0.2 Kim ne yapar
 
@@ -138,6 +147,8 @@ nice cargo mutants -p <crate> -f '**/<dosya>.rs' -j 4 --timeout 60 -o $S/mut
 - Bot üçüncü denetçidir: dönüştürücüdeki çift `set_variables` hatasını ne test ne Helium buldu.
 - Helium bulgusu da kanıt değildir; her biri kodda doğrulanır.
 - `cargo mutants` çalışma alanını kopyalar, `samples/` orada yoktur (`rowl-convert` için `-- --test mapping --test hostile --test save --test gaps`).
+- Uzun sözleşmeli ve zor API'li işte (iş 42, `luau.rs`) Ember'in dosyası derlenmedi, var olmayan mlua çağrıları içeriyordu ve sınırın iki katı uzundu; şef yeniden yazdı. Kabul testleri olduğu gibi kaldı. Güvenlik sınırı ya da az bilinen kütüphane isteyen iş şefin.
+- `extract_files.py` kod çiti ister; istemin sonunda çit içinde çıktı iste.
 - Kota: Ember ücretsiz; Helium haftalık Gemini kotasından; Sonnet ve Opus aynı Claude 5 saatlik kotasından yer. %85'te yeni Claude işi verilmez, Ember işi sürebilir.
 
 ### 0.4 Rol seçiminin dayanağı

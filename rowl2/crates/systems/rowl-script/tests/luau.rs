@@ -316,6 +316,60 @@ fn endless_tables_are_refused() {
     assert!(n_after(&engine, deep).is_ok());
 }
 
+/// Each limit by itself, at its edge.
+#[test]
+fn values_have_limits() {
+    let engine = patient_engine();
+    let nested = |n| format!("local t = {{}} for _ = 1, {n} do t = {{t}} end rowl.var_set('n', t)");
+    let long = |n| format!("rowl.var_set('n', table.create({n}, 1))");
+    let text = |n| {
+        let one = "string.rep('x', 1048576)";
+        format!("rowl.var_set('n', table.create({n}, {one}))")
+    };
+    for (most, least) in [
+        (nested(32), nested(33)),
+        (long(49_999), long(50_000)),
+        (text(16), text(17)),
+    ] {
+        assert!(n_after(&engine, &most).is_ok(), "{most}");
+        let error = n_after(&engine, &least).unwrap_err();
+        assert!(error.contains("too large"), "{least}: {error}");
+    }
+}
+
+/// A variable that takes its time, like a computer that is busy with something else.
+struct Slow(Duration);
+
+impl ScriptVariables for Slow {
+    fn get(&self, _: &str) -> Option<Value> {
+        std::thread::sleep(self.0);
+        Some(Value::Int(1))
+    }
+
+    fn set(&mut self, _: &str, _: &Value) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_busy_computer_is_not_the_fault_of_the_script() {
+    let engine = engine_with(Limits {
+        time: Duration::from_millis(50),
+        ..Limits::default()
+    });
+    let twice = "function on_enter() rowl.var_get('n') rowl.var_get('n') end";
+    let run = |milliseconds| {
+        let mut slow = Slow(Duration::from_millis(milliseconds));
+        engine.run(&script(twice), ScriptMoment::Enter, &mut slow)
+    };
+    assert_eq!(run(80), Ok(()));
+    assert!(run(600).unwrap_err().contains("too long"));
+    // A script that does much has only the plain limit.
+    let start = Instant::now();
+    assert!(n_after(&engine, "while true do end").is_err());
+    assert!(start.elapsed() < Duration::from_millis(400));
+}
+
 #[test]
 fn a_script_that_takes_too_long_is_stopped() {
     let engine = engine();

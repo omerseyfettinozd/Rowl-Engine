@@ -282,7 +282,7 @@ impl Registrar<'_> {
 
 - Bir katman 1 crate'i ihtiyacını trait olarak tanımlar. Bir katman 2 crate'i bu trait'i uygular. `rowl-runtime` ikisini bağlar.
 - **Örnekler:**
-  - `rowl-story::ConditionEval`: `when` ifadeleri için. `rowl-script` uygular.
+  - `rowl-story::StoryScripts` (taslakta `ConditionEval`): basit olmayan `when` ifadeleri ve sahne betikleri için. `rowl-script` uygular. Betikler `Script` aşamasında değil, hikâye akışının içinde koşar.
   - `rowl-schema::MigrationRunner`: şema göç betikleri için. `rowl-script` uygular.
   - `rowl-module::TextCatalog`: `content_id` → metin. `rowl-l10n` uygular, `rowl-ui` kullanır.
 - Hizmet bulunamazsa dondurma aşaması hata verir. Kare içinde "yok" durumu olmaz.

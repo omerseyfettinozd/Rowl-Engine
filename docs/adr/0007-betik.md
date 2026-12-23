@@ -82,6 +82,7 @@ Rhai ve WASM puanlanmadı (ölçülmediler).
 
 - Her VM'de bellek sınırı (başlangıç 64 MiB; 1000 koşul ~3,5 MB kullandı, ölçümle düşürülebilir) ve her çağrıda 5 ms süre sınırı.
 - Süre aşıldıysa betik hatayı yutsa bile çağrı başarısız sayılır.
+- **Uygulama (2026-12-23):** 1000'den az kesme gören çağrı 50 ms'ye kadar sürebilir; süreyi betik değil, meşgul bilgisayar doldurmuştur. Her çağrı kendi boş ortamında koşar, aralarında hiçbir şey kalmaz. `math.random` kapalıdır: yüklenen oyun ve geri sarma başka sayı görürdü.
 - `getfenv`, `setfenv`, `newproxy`, `collectgarbage`, `loadstring`, `require` silinir; modül yükleme motorun kendi API'sinden geçer.
 - Yalnız **kaynak metin** yüklenir, bayt kodu kabul edilmez.
 - Her mod kendi ortamında çalışır: denemede aynı VM'deki genel adlar betikler arasında görünür kaldı. Mod başına ortam mı ayrı VM mi, K33/K34'te karar.
