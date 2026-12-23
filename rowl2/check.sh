@@ -8,19 +8,24 @@ step() {
   shift
   log=$(mktemp)
   if "$@" >"$log" 2>&1; then
-    printf 'ok    %-8s %3ds\n' "$name" $((SECONDS - start))
+    printf 'ok    %-26s %3ds\n' "$name" $((SECONDS - start))
   else
-    printf 'FAIL  %-8s %3ds\n' "$name" $((SECONDS - start))
+    printf 'FAIL  %-26s %3ds\n' "$name" $((SECONDS - start))
     cat "$log"
     failed+=("$name")
   fi
   rm -f "$log"
 }
+portable=(-p rowl-platform -p rowl-util -p rowl-telemetry -p rowl-schema)
 step lock   cargo metadata --locked --format-version 1
 step fmt    cargo fmt --all --check
 step layers cargo xtask check-layers
 step clippy cargo clippy --locked --workspace --all-targets -- -D warnings
 step test   cargo test --locked --workspace
+for t in wasm32-unknown-unknown x86_64-pc-windows-msvc aarch64-linux-android aarch64-apple-darwin; do
+  # Crates that build C code need an SDK of the target; they are checked on real devices instead.
+  step "${t%%-unknown*}" cargo clippy --locked --target "$t" "${portable[@]}" -- -D warnings
+done
 step deny   cargo deny --locked check
 if ((${#failed[@]})); then
   echo "check: FAILED (${failed[*]})"

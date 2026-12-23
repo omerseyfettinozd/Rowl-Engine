@@ -1,2 +1,25 @@
-//! Component schemas, their registry and JSON Schema output. Reads bytes, never files.
+//! Project file formats. Reads bytes, never files.
 #![deny(unsafe_code)]
+
+mod doc;
+mod docs;
+mod error;
+mod kinds;
+mod object;
+mod problem;
+mod project_set;
+mod types;
+mod value;
+
+pub use doc::{Document, ProjectFile};
+pub use docs::{
+    Achievements, Chapter, Character, Component, Edge, EditorLayout, Flow, Gallery, Locale,
+    LocaleEntry, MusicRoom, Object, Project, Redirects, Scene, Screen, Style, Theme, Variable,
+    Variables,
+};
+pub use error::DocError;
+pub use kinds::{Kind, kind_of_path};
+pub use problem::Problem;
+pub use project_set::ProjectSet;
+pub use types::{ComponentType, Scope, TypeError, VarType};
+pub use value::Value;

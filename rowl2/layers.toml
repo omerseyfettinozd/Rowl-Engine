@@ -34,6 +34,8 @@ internal = []
 [crates.rowl-telemetry]
 layer = 1
 internal = ["rowl-util"]
+# unsafe: memory mapping of the crash ring file
+unsafe_modules = ["src/ring_map.rs"]
 
 [crates.rowl-vfs]
 layer = 1

@@ -1,0 +1,71 @@
+{
+  "format": "rowl.scene/1",
+  "id": "65e3c132-1b09-5da6-9e75-41e0ba065b66",
+  "title": "Yol Ayrımı",
+  "chapter": "c0e11dc6-8d0a-5d28-b4d4-8c7a5d982928",
+  "objects": [
+    {
+      "id": "8dfe13ca-8e60-5939-92f4-818c3ec68975",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6b463791-ff00-58fb-a1c2-21bb8a68dd8c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "scale": 1.0,
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "2d8d9a70-6665-58fd-b1be-788e1a363caf",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "cover",
+            "image": "asset:images/meadow.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "43333552-920f-5bf9-92b7-f4c4bf36b2c4",
+      "name": "Margot",
+      "active": true,
+      "parent": "8dfe13ca-8e60-5939-92f4-818c3ec68975",
+      "components": [
+        {
+          "id": "90f825c5-dc94-5209-8e45-34703b8b4b50",
+          "type": "chaple.ornek.isik",
+          "enabled": true,
+          "data": {
+            "power": 0.5
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "a5bf1277-ed8e-5f36-930a-fb8a199f3add",
+        "to": "57e0584c-137e-5dde-8ae0-5be982b0901b",
+        "when": "gold >= 10"
+      },
+      {
+        "id": "c7f8d0c8-2cd5-50bb-b0fb-e75177df926f",
+        "to": "65e3c132-1b09-5da6-9e75-41e0ba065b66",
+        "when": null
+      }
+    ]
+  }
+}

@@ -23,6 +23,13 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 | D7 Editör temeli | 45, 46, 47, 48, 49, 50, 51, 52, 53 | Köprü, boş kabuk, tek alan düzenleme, önizleme | **Kapı C:** bir satır değişir, git farkı tek alan, önizleme 33 ms içinde yenilenir |
 
 - **D0 bitti (2026-12-23).** 32 crate, kural 0–5, 7, 9 ve 18 (ağ yasağı), 12 kabul testi. Yerel kapı: `rowl2/check.sh`. Yasak bağlantı, GPL lisansı, bozuk kilit ve eksik araç denendi, dördü de kırmızı verdi. Kural 6 ve 8, ilgili crate'ler dolunca eklenir (D2–D3).
+- **D1 bitti (2026-12-23).** İş 5, 6, 7, 16, 17, 19.
+  - `rowl-util`: kimlik (UUID v7, eski projeler için UUIDv5), `ShortId`, hata kodu ve ciddiyet. UUIDv5 sonuçları Python'un `uuid` modülüyle karşılaştırıldı.
+  - `rowl-platform`: taşınabilir yol ve klasör deposu. Yazma atomiktir; proje klasörünün dışına çıkan bağlantı reddedilir. Android SAF ölçülmedi.
+  - `rowl-telemetry`: olay, dönen JSONL dosyası ve çökme halkası. Olay p99 0,55 µs (PC, 200 bin olay; bütçe 1 µs). Dosyaya yazma yalnız `flush` çağrısında olur.
+  - `rowl-schema`: 14 dosya türü, örnek proje `rowl2/tests/projects/minimal`. 10 bin sahne (13 MB) 0,23 sn'de açılır.
+  - **Kapı genişledi:** `check.sh` bu dört crate'i Windows, Android, macOS ve web hedeflerinde de derler (çalıştırmaz). `rowl2/hooks/pre-push` kapıyı her push'tan önce koşar.
+  - **Yeni adım:** Testler `cargo mutants` ile sınanır; kaçan mutant ya testle kapatılır ya da neden zararsız olduğu bilinir.
 - 45, 46 ve 49 yalnız D0–D2'ye bağlıdır; D3–D4 sürerken boş işçiyle öne alınabilir.
 - Riskli işler dalganın başında denenir: 23 (`dynamic.rs`), 37 (daktilo, ruby, glifo ↔ wgpu atlası), 47 (panik sözleşmesi).
 

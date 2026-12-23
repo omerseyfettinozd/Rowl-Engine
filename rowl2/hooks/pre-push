@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Runs the local gate before every push. Enable once per clone:
+#   git config core.hooksPath rowl2/hooks
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+cd "$(dirname "$0")/.." || exit 1
+if [[ -n $(git status --porcelain -- .) ]]; then
+  echo "pre-push: rowl2/ has uncommitted changes, the gate would not test what you push" >&2
+  exit 1
+fi
+exec ./check.sh

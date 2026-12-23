@@ -12,8 +12,15 @@ publish = false
 
 # Every dependency version lives here; crates only write `workspace = true` (rule 9).
 [workspace.dependencies]
-serde_json = "1.0.157"
+rowl-util = { path = "crates/core/rowl-util" }
+serde = { version = "1.0", features = ["derive"] }
+# float_roundtrip: without it a read number may differ from the written one in the last digit.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 toml = "1.2"
+uuid = { version = "1.30", features = ["v5", "v7"] }
+memmap2 = "0.9.12"
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

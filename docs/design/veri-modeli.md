@@ -62,7 +62,13 @@ MyGame/
   - `ref:character` alanları `characters/` altındaki tanımlara bağlanır.
   - Kutu stili ref'leri `styles/` altındaki dosyalara bağlanır.
   - `ui/` dosyalarının biçimi K13 kararıyla, `extras/` dosyalarının içeriği ise K22 envanteriyle kesinleşir.
-  - Her dosya `"format": "rowl.<tür>/1"` ve UUID taşır.
+  - Her dosya `"format": "rowl.<tür>/1"` taşır. Bağlantı verilebilen dosyalar (proje, bölüm, sahne, karakter, stil, ekran) ayrıca `id` (UUID) taşır. Projede yeri tek olan dosyalar (`variables`, `redirects`, `theme`, `extras/*`, `locales/*`, `layout`) kimlik taşımaz; onlara yolla ulaşılır.
+- **Kesinleşen kurallar (D1, 2026-12-23; kod: `rowl2/crates/core/rowl-schema`):**
+  - Oyunun kimliği `project.rowl.json` içindeki `id` alanıdır; eski `project_uuid` değeri buraya aynen geçer.
+  - Tanınmayan alan silinmez, dosya yeniden yazılırken korunur.
+  - Yazım tek biçimlidir: aynı içerik her zaman aynı baytları verir. Böylece git farkı yalnız gerçek değişikliği gösterir.
+  - Sürümü bizden yeni dosya açılmaz, "daha yeni sürüm" hatası verir.
+  - Bir dosya bozuksa proje yine açılır; bütün sorunlar dosya yolu ve hata koduyla listelenir.
 
 ## 4. Kimlikler
 

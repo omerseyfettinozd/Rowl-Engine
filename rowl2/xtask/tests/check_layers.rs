@@ -387,3 +387,104 @@ fn default_root_follows_the_running_checkout() {
         .unwrap();
     assert_eq!(out(&o), "check-layers: ok (10 crates)\n", "{}", show(&o));
 }
+
+// The tests below close gaps found with `cargo mutants -p xtask`.
+
+#[test]
+fn other_inner_attributes_are_not_a_deny() {
+    for code in [
+        "#![warn(missing_docs)]\n",
+        "#![deny(missing_docs)]\n",
+        "#![allow(dead_code)]\n",
+        "#![deny()]\n",
+        "#![doc = \"unsafe_code\"]\n",
+    ] {
+        let w = Ws::new();
+        w.write("c/util/src/lib.rs", code);
+        w.bad(&[("rule 7: util:", "src/lib.rs")]);
+    }
+}
+
+#[test]
+fn only_lib_and_bin_roots_need_the_deny() {
+    let w = Ws::new();
+    w.write("c/util/tests/t.rs", "fn a() {}\n");
+    w.write("c/util/examples/e.rs", "fn main() {}\n");
+    w.write("c/util/notes.txt", "#[allow(unsafe_code)]\n");
+    w.ok();
+}
+
+#[cfg(unix)]
+#[test]
+fn links_are_not_followed_into_directories() {
+    use std::os::unix::fs::symlink;
+    let w = Ws::new();
+    w.write("other/x.rs", "#[allow(unsafe_code)]\nfn a() {}\n");
+    symlink(w.0.join("other"), w.0.join("c/util/src/dir")).unwrap();
+    symlink(w.0.join("missing"), w.0.join("c/util/src/note.txt")).unwrap();
+    w.ok();
+    symlink(w.0.join("other/x.rs"), w.0.join("c/util/src/x.rs")).unwrap();
+    w.bad(&[("rule 7: util:", "src/x.rs:1")]);
+}
+
+#[test]
+fn exempt_members_may_use_each_other() {
+    let w = Ws::new();
+    w.write(
+        "layers.toml",
+        &LAYERS
+            .replace("[\"tool\"]", "[\"tool\", \"player\"]")
+            .replace("[crates.player]\nlayer = 5\n", ""),
+    );
+    w.dep("player", "dependencies", "tool.workspace = true");
+    let o = w.run();
+    assert_eq!(out(&o), "check-layers: ok (9 crates)\n");
+}
+
+#[test]
+fn network_is_followed_through_members() {
+    let w = Ws::new();
+    w.dep("util", "dependencies", "ui.workspace = true");
+    w.dep("ui", "dependencies", "online.workspace = true");
+    w.bad(&[
+        ("rule 1: util:", "ui"),
+        ("rule 1: ui:", "online"),
+        ("rule 18: util:", "online"),
+        ("rule 18: ui:", "online"),
+    ]);
+}
+
+#[test]
+fn lower_layer_edges_follow_the_internal_list() {
+    let w = Ws::new();
+    w.write(
+        "layers.toml",
+        &LAYERS.replace(
+            "[crates.runtime]\nlayer = 3",
+            "[crates.runtime]\nlayer = 3\ninternal = [\"ui\"]",
+        ),
+    );
+    w.dep("runtime", "dependencies", "ui.workspace = true");
+    w.ok();
+    w.append("c/runtime/Cargo.toml", "text.workspace = true\n");
+    w.bad(&[("rule 2: runtime:", "text")]);
+}
+
+#[test]
+fn root_argument_is_given_once() {
+    let w = Ws::new();
+    let root = w.0.to_str().unwrap();
+    let eq = format!("--root={root}");
+    for (args, code) in [
+        (vec!["check-layers", &eq], 0),
+        (vec!["check-layers", &eq, &eq], 2),
+        (vec!["check-layers", "--root", root, "--root", root], 2),
+        (vec!["check-layers", "--root="], 2),
+    ] {
+        let o = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .args(&args)
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(code), "{args:?}");
+    }
+}

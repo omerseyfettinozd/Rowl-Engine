@@ -2,3 +2,5 @@
 channel = "1.99.1"
 profile = "minimal"
 components = ["clippy", "rustfmt"]
+# check.sh type-checks the portable crates for every platform the engine ships on.
+targets = ["wasm32-unknown-unknown", "x86_64-pc-windows-msvc", "aarch64-linux-android", "aarch64-apple-darwin"]

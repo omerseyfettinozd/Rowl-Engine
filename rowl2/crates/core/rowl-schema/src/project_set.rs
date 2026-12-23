@@ -1,0 +1,472 @@
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
+
+use rowl_util::{Coded, ErrorCode, Id, Severity};
+
+use crate::doc::ProjectFile;
+use crate::docs::{Chapter, Project, Scene};
+use crate::kinds::{Kind, kind_of_path};
+use crate::problem::Problem;
+
+/// Keywords that cannot be used as variable names.
+const LUA_KEYWORDS: &[&str] = &[
+    "and", "break", "continue", "do", "else", "elseif", "end", "export", "false", "for",
+    "function", "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then",
+    "true", "type", "until", "while",
+];
+
+/// A parsed set of project files plus every problem found while loading it.
+#[derive(Debug, Default)]
+pub struct ProjectSet {
+    /// Parsed files keyed by project-relative path.
+    files: BTreeMap<String, ProjectFile>,
+    /// Loading and cross-file problems sorted by path and code.
+    problems: Vec<Problem>,
+    /// The first path declaring each shared identifier.
+    path_by_id: BTreeMap<Id, String>,
+    /// The first path declaring each scene identifier.
+    scene_paths: BTreeMap<Id, String>,
+    /// The first path declaring each chapter identifier.
+    chapter_paths: BTreeMap<Id, String>,
+    /// The path of the parsed project file, when present.
+    project_path: Option<String>,
+    /// Scene redirects collected from redirects documents.
+    redirects: BTreeMap<Id, Id>,
+}
+
+/// Adds one recoverable problem to a collection.
+fn add_problem(problems: &mut Vec<Problem>, path: &str, code: &'static str, message: String) {
+    problems.push(Problem::new(
+        path.to_owned(),
+        ErrorCode::new(code),
+        message,
+        Severity::Recoverable,
+    ));
+}
+
+/// Records one shared identifier, reporting its first repetition once.
+fn record_id(
+    by_id: &mut BTreeMap<Id, String>,
+    reported: &mut BTreeSet<Id>,
+    problems: &mut Vec<Problem>,
+    id: Id,
+    path: &str,
+) {
+    match by_id.entry(id) {
+        Entry::Vacant(entry) => {
+            entry.insert(path.to_owned());
+        }
+        Entry::Occupied(_) => {
+            if reported.insert(id) {
+                add_problem(
+                    problems,
+                    path,
+                    "schema.duplicate_id",
+                    format!("duplicate id {id}"),
+                );
+            }
+        }
+    }
+}
+
+/// Returns whether a scene object parent chain contains a cycle.
+fn scene_has_parent_cycle(scene: &Scene) -> bool {
+    let mut index: BTreeMap<Id, usize> = BTreeMap::new();
+    for (position, object) in scene.objects.iter().enumerate() {
+        index.entry(object.id).or_insert(position);
+    }
+    let mut finished: BTreeSet<usize> = BTreeSet::new();
+    for start in 0..scene.objects.len() {
+        if finished.contains(&start) {
+            continue;
+        }
+        let mut path: BTreeSet<usize> = BTreeSet::new();
+        let mut current = start;
+        loop {
+            if finished.contains(&current) {
+                break;
+            }
+            if !path.insert(current) {
+                return true;
+            }
+            let Some(object) = scene.objects.get(current) else {
+                break;
+            };
+            let Some(parent) = object.parent else {
+                break;
+            };
+            let Some(&next) = index.get(&parent) else {
+                break;
+            };
+            current = next;
+        }
+        finished.extend(path);
+    }
+    false
+}
+
+/// Returns whether a scene redirect chain contains a cycle.
+fn redirects_have_cycle(redirects: &BTreeMap<Id, Id>) -> bool {
+    let mut finished: BTreeSet<Id> = BTreeSet::new();
+    for &start in redirects.keys() {
+        if finished.contains(&start) {
+            continue;
+        }
+        let mut path: BTreeSet<Id> = BTreeSet::new();
+        let mut current = start;
+        loop {
+            if finished.contains(&current) {
+                break;
+            }
+            if !path.insert(current) {
+                return true;
+            }
+            let Some(&next) = redirects.get(&current) else {
+                break;
+            };
+            current = next;
+        }
+        finished.extend(path);
+    }
+    false
+}
+
+/// Returns whether a text identifier is a valid script variable name.
+fn valid_variable_name(name: &str) -> bool {
+    if name.is_empty() || LUA_KEYWORDS.contains(&name) {
+        return false;
+    }
+    let mut bytes = name.bytes();
+    match bytes.next() {
+        Some(first) if first.is_ascii_alphabetic() || first == b'_' => {}
+        _ => return false,
+    }
+    bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
+/// Returns the file stem of a locale document path.
+fn locale_stem(path: &str) -> &str {
+    let segment = path.rsplit('/').next().unwrap_or(path);
+    segment.strip_suffix(".json").unwrap_or(segment)
+}
+
+impl ProjectSet {
+    /// Loads every recognizable project file and collects all problems found.
+    pub fn load<'a>(files: impl Iterator<Item = (&'a str, &'a [u8])>) -> Self {
+        let mut entries: Vec<(&str, &[u8])> = files.collect();
+        entries.sort_by(|left, right| left.0.cmp(right.0));
+
+        let mut parsed: BTreeMap<String, ProjectFile> = BTreeMap::new();
+        let mut problems: Vec<Problem> = Vec::new();
+        let mut scene_unreadable = false;
+        let mut chapter_unreadable = false;
+        let mut has_project = false;
+
+        for (path, bytes) in entries {
+            let Some(kind) = kind_of_path(path) else {
+                continue;
+            };
+            if kind == Kind::Project {
+                has_project = true;
+            }
+            match ProjectFile::from_json(kind, bytes) {
+                Ok(file) => {
+                    parsed.insert(path.to_owned(), file);
+                }
+                Err(error) => {
+                    if kind == Kind::Scene {
+                        scene_unreadable = true;
+                    }
+                    if kind == Kind::Chapter {
+                        chapter_unreadable = true;
+                    }
+                    problems.push(Problem::new(
+                        path.to_owned(),
+                        error.code(),
+                        error.to_string(),
+                        error.severity(),
+                    ));
+                }
+            }
+        }
+
+        let mut by_id: BTreeMap<Id, String> = BTreeMap::new();
+        let mut scene_paths: BTreeMap<Id, String> = BTreeMap::new();
+        let mut chapter_paths: BTreeMap<Id, String> = BTreeMap::new();
+        let mut project_path: Option<String> = None;
+        let mut redirects: BTreeMap<Id, Id> = BTreeMap::new();
+        let mut reported_ids: BTreeSet<Id> = BTreeSet::new();
+
+        for (path, file) in &parsed {
+            for id in file.declared_ids() {
+                record_id(&mut by_id, &mut reported_ids, &mut problems, id, path);
+            }
+            match file {
+                ProjectFile::Project(_) => project_path = Some(path.clone()),
+                ProjectFile::Chapter(chapter) => {
+                    chapter_paths
+                        .entry(chapter.id)
+                        .or_insert_with(|| path.clone());
+                }
+                ProjectFile::Scene(scene) => {
+                    scene_paths.entry(scene.id).or_insert_with(|| path.clone());
+                }
+                ProjectFile::Redirects(file) => redirects.clone_from(&file.redirects),
+                _ => {}
+            }
+        }
+
+        let mut set = Self {
+            files: parsed,
+            problems,
+            path_by_id: by_id,
+            scene_paths,
+            chapter_paths,
+            project_path,
+            redirects,
+        };
+        set.check_files(scene_unreadable, chapter_unreadable);
+        if !has_project {
+            set.problems.push(Problem::new(
+                "project.rowl.json".to_owned(),
+                ErrorCode::new("schema.missing_file"),
+                "missing project file".to_owned(),
+                Severity::Fatal,
+            ));
+        }
+        set.problems.sort_by(|left, right| {
+            left.path()
+                .cmp(right.path())
+                .then_with(|| left.code().as_str().cmp(right.code().as_str()))
+        });
+        set
+    }
+
+    /// Checks links and document-local rules across every parsed file.
+    fn check_files(&mut self, scene_unreadable: bool, chapter_unreadable: bool) {
+        let mut problems: Vec<Problem> = Vec::new();
+        let mut seen_variable_names: BTreeSet<String> = BTreeSet::new();
+
+        for (path, file) in &self.files {
+            match file {
+                ProjectFile::Project(document) => {
+                    if let Some(start_scene) = document.start_scene
+                        && !scene_unreadable
+                        && !self.scene_paths.contains_key(&start_scene)
+                    {
+                        add_problem(
+                            &mut problems,
+                            path,
+                            "schema.missing_target",
+                            format!("start scene {start_scene} does not exist"),
+                        );
+                    }
+                }
+                ProjectFile::Chapter(document) => {
+                    if let Some(start_scene) = document.start_scene
+                        && !scene_unreadable
+                        && !self.scene_paths.contains_key(&start_scene)
+                    {
+                        add_problem(
+                            &mut problems,
+                            path,
+                            "schema.missing_target",
+                            format!("start scene {start_scene} does not exist"),
+                        );
+                    }
+                }
+                ProjectFile::Scene(document) => {
+                    if !chapter_unreadable && !self.chapter_paths.contains_key(&document.chapter) {
+                        add_problem(
+                            &mut problems,
+                            path,
+                            "schema.missing_target",
+                            format!("chapter {} does not exist", document.chapter),
+                        );
+                    }
+                    let object_ids: BTreeSet<Id> =
+                        document.objects.iter().map(|object| object.id).collect();
+                    for object in &document.objects {
+                        if let Some(parent) = object.parent
+                            && !object_ids.contains(&parent)
+                        {
+                            add_problem(
+                                &mut problems,
+                                path,
+                                "schema.missing_target",
+                                format!("parent object {parent} does not exist in this scene"),
+                            );
+                        }
+                    }
+                    for edge in &document.flow.next {
+                        if !scene_unreadable && !self.scene_paths.contains_key(&edge.to) {
+                            add_problem(
+                                &mut problems,
+                                path,
+                                "schema.missing_target",
+                                format!("scene {} does not exist", edge.to),
+                            );
+                        }
+                    }
+                    if scene_has_parent_cycle(document) {
+                        add_problem(
+                            &mut problems,
+                            path,
+                            "schema.parent_cycle",
+                            format!("scene {} has a parent cycle", document.id),
+                        );
+                    }
+                }
+                ProjectFile::Locale(document) => {
+                    if locale_stem(path) != document.locale {
+                        add_problem(
+                            &mut problems,
+                            path,
+                            "schema.locale_mismatch",
+                            format!("locale {} does not match file name", document.locale),
+                        );
+                    }
+                }
+                ProjectFile::Redirects(document) => {
+                    for (from, to) in &document.redirects {
+                        if self.scene_paths.contains_key(from) {
+                            add_problem(
+                                &mut problems,
+                                path,
+                                "schema.redirect_shadows_scene",
+                                format!("redirect {from} shadows a scene"),
+                            );
+                        }
+                        if !scene_unreadable
+                            && !self.scene_paths.contains_key(to)
+                            && !document.redirects.contains_key(to)
+                        {
+                            add_problem(
+                                &mut problems,
+                                path,
+                                "schema.missing_target",
+                                format!("redirect target {to} does not exist"),
+                            );
+                        }
+                    }
+                    if redirects_have_cycle(&document.redirects) {
+                        add_problem(
+                            &mut problems,
+                            path,
+                            "schema.redirect_cycle",
+                            "redirects contain a cycle".to_owned(),
+                        );
+                    }
+                }
+                ProjectFile::Variables(document) => {
+                    for variable in &document.variables {
+                        if !seen_variable_names.insert(variable.name.clone()) {
+                            add_problem(
+                                &mut problems,
+                                path,
+                                "schema.duplicate_name",
+                                format!("duplicate variable name {}", variable.name),
+                            );
+                        }
+                        if !valid_variable_name(&variable.name) {
+                            add_problem(
+                                &mut problems,
+                                path,
+                                "schema.bad_name",
+                                format!("invalid variable name {}", variable.name),
+                            );
+                        }
+                        if !variable.type_name.accepts(&variable.default) {
+                            add_problem(
+                                &mut problems,
+                                path,
+                                "schema.wrong_type",
+                                format!(
+                                    "default value for variable {} has the wrong type",
+                                    variable.name
+                                ),
+                            );
+                        }
+                    }
+                }
+                ProjectFile::Character(_)
+                | ProjectFile::Style(_)
+                | ProjectFile::Screen(_)
+                | ProjectFile::Theme(_)
+                | ProjectFile::Achievements(_)
+                | ProjectFile::Gallery(_)
+                | ProjectFile::MusicRoom(_)
+                | ProjectFile::EditorLayout(_) => {}
+            }
+        }
+
+        self.problems.extend(problems);
+    }
+
+    /// Returns every problem found while loading the file set.
+    pub fn problems(&self) -> &[Problem] {
+        &self.problems
+    }
+
+    /// Iterates parsed files in project-relative path order.
+    pub fn files(&self) -> impl Iterator<Item = (&str, &ProjectFile)> {
+        self.files.iter().map(|(path, file)| (path.as_str(), file))
+    }
+
+    /// Returns the parsed file at one project-relative path.
+    pub fn file(&self, path: &str) -> Option<&ProjectFile> {
+        self.files.get(path)
+    }
+
+    /// Returns the parsed project document, when present.
+    pub fn project(&self) -> Option<&Project> {
+        let path = self.project_path.as_ref()?;
+        match self.files.get(path) {
+            Some(ProjectFile::Project(document)) => Some(document),
+            _ => None,
+        }
+    }
+
+    /// Returns the parsed scene with the given identifier, when present.
+    pub fn scene(&self, id: Id) -> Option<&Scene> {
+        let path = self.scene_paths.get(&id)?;
+        match self.files.get(path) {
+            Some(ProjectFile::Scene(document)) => Some(document),
+            _ => None,
+        }
+    }
+
+    /// Returns the parsed chapter with the given identifier, when present.
+    pub fn chapter(&self, id: Id) -> Option<&Chapter> {
+        let path = self.chapter_paths.get(&id)?;
+        match self.files.get(path) {
+            Some(ProjectFile::Chapter(document)) => Some(document),
+            _ => None,
+        }
+    }
+
+    /// Returns the first path declaring the given shared identifier.
+    pub fn path_of(&self, id: Id) -> Option<&str> {
+        self.path_by_id.get(&id).map(String::as_str)
+    }
+
+    /// Resolves a live scene identifier or follows scene redirects to one.
+    pub fn resolve_scene(&self, id: Id) -> Option<Id> {
+        if self.scene_paths.contains_key(&id) {
+            return Some(id);
+        }
+        let mut visited: BTreeSet<Id> = BTreeSet::new();
+        visited.insert(id);
+        let mut current = id;
+        loop {
+            let next = *self.redirects.get(&current)?;
+            if self.scene_paths.contains_key(&next) {
+                return Some(next);
+            }
+            if !visited.insert(next) {
+                return None;
+            }
+            current = next;
+        }
+    }
+}

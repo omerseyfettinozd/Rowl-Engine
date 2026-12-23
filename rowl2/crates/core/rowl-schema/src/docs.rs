@@ -1,0 +1,251 @@
+use std::collections::BTreeMap;
+use std::fmt;
+
+use rowl_util::Id;
+use serde::de::{Error, IgnoredAny, MapAccess, Visitor};
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::doc::{Document, FORMAT_KEY, read_document, write_document};
+use crate::error::DocError;
+use crate::kinds::Kind;
+use crate::object::object;
+use crate::types::{ComponentType, Scope, VarType};
+use crate::value::{UniqueKeys, Value, read_unique};
+
+object! {
+    /// `project.rowl.json`
+    Project = Project {
+        /// Identity of the game; saves belong to it.
+        id "id": Id = required,
+        /// Name shown to the player.
+        name "name": String = required,
+        /// The author's own version text.
+        version "version": String = required,
+        /// Scene a new game starts in; `None` until the author picks one.
+        start_scene "start_scene": Option<Id> = or(None),
+        /// Design resolution, width and height.
+        resolution "resolution": [u32; 2] = required,
+        /// Language codes the game ships, the first is the default.
+        languages "languages": Vec<String> = or(Vec::new()),
+        /// Mods in load order.
+        mods "mods": Vec<String> = or(Vec::new()),
+        /// Raised by the editor after every completed save.
+        revision "revision": u64 = required,
+    }
+}
+
+impl Project {
+    /// A new game with a new identity.
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            id: Id::new_v7(),
+            name: name.into(),
+            version: "0.1.0".to_owned(),
+            start_scene: None,
+            resolution: [1920, 1080],
+            languages: Vec::new(),
+            mods: Vec::new(),
+            revision: 0,
+            extra: BTreeMap::new(),
+        }
+    }
+}
+
+object! {
+    /// `chapters/<name>/chapter.json`
+    Chapter = Chapter {
+        /// Identity of the chapter.
+        id "id": Id = required,
+        /// Title shown to the player.
+        title "title": String = required,
+        /// First scene of the chapter; `None` until the author picks one.
+        start_scene "start_scene": Option<Id> = or(None),
+        /// Position among the chapters.
+        order "order": i64 = required,
+    }
+}
+
+object! {
+    /// `chapters/<name>/<name>.scene.json`
+    Scene = Scene {
+        /// Identity of the scene.
+        id "id": Id = required,
+        /// Title used in the editor and in save labels.
+        title "title": String = required,
+        /// Chapter the scene belongs to.
+        chapter "chapter": Id = required,
+        /// Objects in drawing order.
+        objects "objects": Vec<Object> = or(Vec::new()),
+        /// Where the story goes next.
+        flow "flow": Flow = or(Flow::default()),
+    }
+}
+
+object! {
+    /// An object of a scene.
+    Object {
+        /// Identity of the object.
+        id "id": Id = required,
+        /// Name shown in the editor.
+        name "name": String = required,
+        /// An inactive object stays in the file but does not run.
+        active "active": bool = or(true),
+        /// Object of the same scene that this one moves with; `None` at the top level.
+        parent "parent": Option<Id> = or(None),
+        /// Components in the order they were added.
+        components "components": Vec<Component> = or(Vec::new()),
+    }
+}
+
+object! {
+    /// A component of an object.
+    Component {
+        /// Identity of the component.
+        id "id": Id = required,
+        /// Which schema describes `data`.
+        type_name "type": ComponentType = required,
+        /// A disabled component stays in the file but does not run.
+        enabled "enabled": bool = or(true),
+        /// Field values; the component schema checks them.
+        data "data": BTreeMap<String, Value> = map,
+    }
+}
+
+object! {
+    /// Outgoing connections of a scene.
+    #[derive(Default)]
+    Flow {
+        /// Tried in order; the first edge whose condition holds is taken.
+        next "next": Vec<Edge> = or(Vec::new()),
+    }
+}
+
+object! {
+    /// A connection to another scene.
+    Edge {
+        /// Identity of the edge.
+        id "id": Id = required,
+        /// Target scene.
+        to "to": Id = required,
+        /// Condition; `None` always holds.
+        when "when": Option<String> = or(None),
+    }
+}
+
+object! {
+    /// `characters/<name>.character.json`
+    Character = Character {
+        /// Identity of the character.
+        id "id": Id = required,
+        /// Name of the character.
+        name "name": String = required,
+    }
+}
+
+object! {
+    /// `styles/<name>.style.json`
+    Style = Style {
+        /// Identity of the style.
+        id "id": Id = required,
+        /// Name of the style.
+        name "name": String = required,
+    }
+}
+
+object! {
+    /// `ui/<name>.screen.json`
+    Screen = Screen {
+        /// Identity of the screen.
+        id "id": Id = required,
+        /// Name of the screen.
+        name "name": String = required,
+    }
+}
+
+object! {
+    /// `ui/theme.json`; its fields are not fixed yet and live in `extra`.
+    #[derive(Default)]
+    Theme = Theme {}
+}
+
+object! {
+    /// `extras/achievements.json`; its fields are not fixed yet and live in `extra`.
+    #[derive(Default)]
+    Achievements = Achievements {}
+}
+
+object! {
+    /// `extras/gallery.json`; its fields are not fixed yet and live in `extra`.
+    #[derive(Default)]
+    Gallery = Gallery {}
+}
+
+object! {
+    /// `extras/music-room.json`; its fields are not fixed yet and live in `extra`.
+    #[derive(Default)]
+    MusicRoom = MusicRoom {}
+}
+
+object! {
+    /// `.rowl-editor/layout.json`, never shipped with a game; its fields live in `extra`.
+    #[derive(Default)]
+    EditorLayout = EditorLayout {}
+}
+
+object! {
+    /// `redirects.json`: where saves of a deleted scene continue.
+    #[derive(Default)]
+    Redirects = Redirects {
+        /// Deleted scene to the scene that replaces it.
+        redirects "redirects": BTreeMap<Id, Id> = map,
+    }
+}
+
+object! {
+    /// `locales/<locale>.json`
+    #[derive(Default)]
+    Locale = Locale {
+        /// Language code, the same as the file name.
+        locale "locale": String = required,
+        /// Translations by content id.
+        entries "entries": BTreeMap<Id, LocaleEntry> = map,
+    }
+}
+
+object! {
+    /// The translation of one line.
+    LocaleEntry {
+        /// The translated line.
+        text "text": String = required,
+        /// The translated speaker name, if it differs per line.
+        speaker "speaker": Option<String> = omit(None),
+        /// Description for screen readers.
+        alt_text "alt_text": Option<String> = omit(None),
+    }
+}
+
+object! {
+    /// `variables.json`
+    #[derive(Default)]
+    Variables = Variables {
+        /// Declarations in the author's order.
+        variables "variables": Vec<Variable> = or(Vec::new()),
+    }
+}
+
+object! {
+    /// The declaration of one variable.
+    Variable {
+        /// Identity of the variable; saves use it, so the name may change.
+        id "id": Id = required,
+        /// Name used in conditions and scripts.
+        name "name": String = required,
+        /// Type of the value.
+        type_name "type": VarType = required,
+        /// Value at the start of a game.
+        default "default": Value = required,
+        /// How long the value lives.
+        scope "scope": Scope = omit(Scope::Game),
+    }
+}

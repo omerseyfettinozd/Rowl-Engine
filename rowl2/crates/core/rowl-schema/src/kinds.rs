@@ -1,0 +1,125 @@
+/// A kind of project file, identified by its path and format text.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum Kind {
+    /// The root project document.
+    Project,
+    /// A chapter document.
+    Chapter,
+    /// A scene document.
+    Scene,
+    /// A locale document.
+    Locale,
+    /// The redirects document.
+    Redirects,
+    /// The variables document.
+    Variables,
+    /// A character document.
+    Character,
+    /// A style document.
+    Style,
+    /// A screen document.
+    Screen,
+    /// The theme document.
+    Theme,
+    /// The achievements document.
+    Achievements,
+    /// The gallery document.
+    Gallery,
+    /// The music room document.
+    MusicRoom,
+    /// The editor layout document.
+    EditorLayout,
+}
+
+impl Kind {
+    /// Every supported project file kind.
+    pub const ALL: &'static [Kind] = &[
+        Kind::Project,
+        Kind::Chapter,
+        Kind::Scene,
+        Kind::Locale,
+        Kind::Redirects,
+        Kind::Variables,
+        Kind::Character,
+        Kind::Style,
+        Kind::Screen,
+        Kind::Theme,
+        Kind::Achievements,
+        Kind::Gallery,
+        Kind::MusicRoom,
+        Kind::EditorLayout,
+    ];
+
+    /// Returns the kind name used in the format text.
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Project => "project",
+            Kind::Chapter => "chapter",
+            Kind::Scene => "scene",
+            Kind::Locale => "locale",
+            Kind::Redirects => "redirects",
+            Kind::Variables => "variables",
+            Kind::Character => "character",
+            Kind::Style => "style",
+            Kind::Screen => "screen",
+            Kind::Theme => "theme",
+            Kind::Achievements => "achievements",
+            Kind::Gallery => "gallery",
+            Kind::MusicRoom => "music-room",
+            Kind::EditorLayout => "editor-layout",
+        }
+    }
+
+    /// Returns the supported format version for this kind.
+    pub fn version(self) -> u32 {
+        1
+    }
+
+    /// Builds the complete format text for this kind.
+    /// Starts every format text.
+    pub(crate) const PREFIX: &'static str = "rowl.";
+
+    /// The text of the `format` field.
+    pub(crate) fn format_text(self) -> String {
+        format!("{}{}/{}", Self::PREFIX, self.name(), self.version())
+    }
+}
+
+/// Returns whether one path segment can name a project directory or file stem.
+fn valid_segment(segment: &str) -> bool {
+    !segment.is_empty() && segment != "." && segment != ".."
+}
+
+/// Returns the nonempty stem before a required suffix in one path segment.
+fn suffix_stem<'a>(segment: &'a str, suffix: &str) -> Option<&'a str> {
+    segment
+        .strip_suffix(suffix)
+        .filter(|stem| valid_segment(stem))
+}
+
+/// Returns the document kind determined by a project-relative path.
+pub fn kind_of_path(path: &str) -> Option<Kind> {
+    match path {
+        "project.rowl.json" => return Some(Kind::Project),
+        "redirects.json" => return Some(Kind::Redirects),
+        "variables.json" => return Some(Kind::Variables),
+        ".rowl-editor/layout.json" => return Some(Kind::EditorLayout),
+        _ => {}
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    match parts.as_slice() {
+        ["chapters", chapter, "chapter.json"] if valid_segment(chapter) => Some(Kind::Chapter),
+        ["chapters", chapter, file] if valid_segment(chapter) => {
+            suffix_stem(file, ".scene.json").map(|_| Kind::Scene)
+        }
+        ["characters", file] => suffix_stem(file, ".character.json").map(|_| Kind::Character),
+        ["styles", file] => suffix_stem(file, ".style.json").map(|_| Kind::Style),
+        ["ui", "theme.json"] => Some(Kind::Theme),
+        ["ui", file] => suffix_stem(file, ".screen.json").map(|_| Kind::Screen),
+        ["locales", file] => suffix_stem(file, ".json").map(|_| Kind::Locale),
+        ["extras", "achievements.json"] => Some(Kind::Achievements),
+        ["extras", "gallery.json"] => Some(Kind::Gallery),
+        ["extras", "music-room.json"] => Some(Kind::MusicRoom),
+        _ => None,
+    }
+}

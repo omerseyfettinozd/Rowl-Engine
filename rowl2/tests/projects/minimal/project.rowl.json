@@ -1,0 +1,17 @@
+{
+  "format": "rowl.project/1",
+  "id": "3f9c2e8a-5d41-4b7e-9a60-1c2d3e4f5a6b",
+  "name": "Minimal",
+  "version": "0.1.0",
+  "start_scene": "65e3c132-1b09-5da6-9e75-41e0ba065b66",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "mods": [],
+  "revision": 1
+}
