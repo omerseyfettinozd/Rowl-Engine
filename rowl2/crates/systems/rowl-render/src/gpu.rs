@@ -1,5 +1,7 @@
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::task::Poll;
 
 use rowl_basis::Target;
 
@@ -21,9 +23,21 @@ pub struct Gpu {
 impl Gpu {
     /// Opens a card for pictures that no window shows.
     pub async fn without_window() -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = ask_system(&instance, None, wgpu::PowerPreference::None).await?;
-        Self::open(instance, adapter).await
+        let mut failed = RenderError::NoGpu("the system has no way to draw".to_owned());
+        // OpenGL only where there is nothing else: the program around may use it for itself, such
+        // as the windows of the editor, and both share what they know about the display.
+        for backends in [wgpu::Backends::PRIMARY, wgpu::Backends::GL] {
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends,
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
+            });
+            let asked = ask_system(&instance, None, wgpu::PowerPreference::None);
+            match without_panic(asked).await {
+                Ok(adapter) => return Self::open(instance, adapter).await,
+                Err(error) => failed = error,
+            }
+        }
+        Err(failed)
     }
 
     /// Opens the card that fits a window of `size` pixels best.
@@ -198,6 +212,22 @@ async fn ask_system(
         .map_err(|error| RenderError::NoGpu(error.to_string()))
 }
 
+/// The search for an OpenGL card panics when the program around uses OpenGL too (`khronos-egl` 6
+/// expects a reason where the system gives none). Nothing of the search is used after that.
+async fn without_panic<T>(
+    search: impl Future<Output = Result<T, RenderError>>,
+) -> Result<T, RenderError> {
+    let mut search = std::pin::pin!(search);
+    std::future::poll_fn(|context| {
+        let step = AssertUnwindSafe(|| search.as_mut().poll(context));
+        catch_unwind(step).unwrap_or_else(|_| {
+            let text = "the search for a card broke down".to_owned();
+            Poll::Ready(Err(RenderError::NoGpu(text)))
+        })
+    })
+    .await
+}
+
 fn card(adapter: &wgpu::Adapter) -> Card {
     let info = adapter.get_info();
     Card {
@@ -217,4 +247,21 @@ fn monitors() -> Vec<Card> {
 #[cfg(not(target_os = "linux"))]
 fn monitors() -> Vec<Card> {
     Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_that_breaks_down_finds_nothing() {
+        let found = pollster::block_on(without_panic(async { Ok(5) }));
+        assert!(matches!(found, Ok(5)));
+        let broken = async {
+            let nothing: Option<Result<(), RenderError>> = None;
+            nothing.expect("on purpose")
+        };
+        let found = pollster::block_on(without_panic(broken));
+        assert!(matches!(found, Err(RenderError::NoGpu(_))));
+    }
 }

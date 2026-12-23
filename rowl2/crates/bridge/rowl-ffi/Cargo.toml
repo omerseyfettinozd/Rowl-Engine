@@ -7,5 +7,13 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rowl-editor-core.workspace = true
+rowl-util.workspace = true
+serde_json.workspace = true
+
 [lints]
 workspace = true

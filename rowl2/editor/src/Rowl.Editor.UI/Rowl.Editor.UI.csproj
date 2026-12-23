@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Views are made by code that gives them what they need, never by their name. -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <ProjectReference Include="../Rowl.Editor.Core/Rowl.Editor.Core.csproj" />
+    <ProjectReference Include="../Rowl.Bridge/Rowl.Bridge.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Rowl.Bridge;
+
+/// <summary>What happened in a project.</summary>
+public enum EngineEventKind
+{
+    /// <summary>The thing with this id was changed, or its change was taken back or done again.</summary>
+    Changed = 1,
+
+    /// <summary>Other programs changed files.</summary>
+    Refreshed = 2,
+}
+
+/// <param name="Id">Empty for <see cref="EngineEventKind.Refreshed"/>.</param>
+public readonly record struct EngineEvent(EngineEventKind Kind, string Id);
+
+/// <summary>
+/// An open project of the engine. Answers are JSON in UTF-8. Every member may be called from any
+/// thread; the calls wait for each other.
+/// </summary>
+public sealed unsafe class EngineProject : IDisposable
+{
+    private readonly ulong handle;
+    private int closed;
+
+    private EngineProject(ulong handle) => this.handle = handle;
+
+    public static EngineProject Open(string folder)
+    {
+        Engine.NeedVersion();
+        var path = Encoding.UTF8.GetBytes(folder);
+        ulong handle = 0;
+        fixed (byte* start = path)
+        {
+            Engine.Check(NativeMethods.rowl_project_open(start, (nuint)path.Length, &handle));
+        }
+        return new EngineProject(handle);
+    }
+
+    /// <summary>The project with its chapters and scenes.</summary>
+    public byte[] Outline() =>
+        Engine.Read((buffer, size, needed) => NativeMethods.rowl_outline(handle, buffer, size, needed));
+
+    /// <summary>Everything that is not right.</summary>
+    public byte[] Problems() =>
+        Engine.Read((buffer, size, needed) => NativeMethods.rowl_problems(handle, buffer, size, needed));
+
+    /// <summary>The objects of a scene.</summary>
+    public byte[] Scene(string id)
+    {
+        var name = Encoding.UTF8.GetBytes(id);
+        return Engine.Read((buffer, size, needed) =>
+        {
+            fixed (byte* start = name)
+            {
+                return NativeMethods.rowl_scene(handle, start, (nuint)name.Length, buffer, size, needed);
+            }
+        });
+    }
+
+    /// <summary>A component with its data and the description of its fields.</summary>
+    public byte[] Component(string id)
+    {
+        var name = Encoding.UTF8.GetBytes(id);
+        return Engine.Read((buffer, size, needed) =>
+        {
+            fixed (byte* start = name)
+            {
+                return NativeMethods.rowl_component(handle, start, (nuint)name.Length, buffer, size, needed);
+            }
+        });
+    }
+
+    /// <summary>Changes one value and writes its file.</summary>
+    /// <param name="id">What the path starts at.</param>
+    /// <param name="path">Such as <c>/data/lines/0/text</c>.</param>
+    /// <param name="value">JSON, or null to take the value away.</param>
+    /// <param name="join">One step with the change before, if that was the same value.</param>
+    public void Set(string id, string path, string? value, bool join)
+    {
+        var name = Encoding.UTF8.GetBytes(id);
+        var way = Encoding.UTF8.GetBytes(path);
+        var json = value is null ? null : Encoding.UTF8.GetBytes(value);
+        // Nothing at all has no address, but it is not "no value".
+        var given = json is { Length: 0 } ? new byte[1] : json;
+        fixed (byte* nameStart = name, wayStart = way, valueStart = given)
+        {
+            Engine.Check(NativeMethods.rowl_set(
+                handle, nameStart, (nuint)name.Length, wayStart, (nuint)way.Length,
+                valueStart, (nuint)(json?.Length ?? 0), join ? (byte)1 : (byte)0));
+        }
+    }
+
+    public void Undo() => Engine.Check(NativeMethods.rowl_undo(handle));
+
+    public void Redo() => Engine.Check(NativeMethods.rowl_redo(handle));
+
+    /// <summary>How many changes can be taken back, and how many done again.</summary>
+    public (int Undo, int Redo) History()
+    {
+        uint undo = 0, redo = 0;
+        Engine.Check(NativeMethods.rowl_history(handle, &undo, &redo));
+        return ((int)undo, (int)redo);
+    }
+
+    /// <summary>Looks for changes of other programs.</summary>
+    public bool Refresh()
+    {
+        byte changed = 0;
+        Engine.Check(NativeMethods.rowl_refresh(handle, &changed));
+        return changed != 0;
+    }
+
+    /// <summary>
+    /// Draws what the player would show first in a scene: row by row from the top, four bytes for each
+    /// pixel (red, green, blue, and how solid it is).
+    /// </summary>
+    public void Snapshot(string scene, int width, int height, Span<byte> pixels)
+    {
+        var name = Encoding.UTF8.GetBytes(scene);
+        nuint needed = 0;
+        fixed (byte* start = name, target = pixels)
+        {
+            Engine.Check(NativeMethods.rowl_view_snapshot(
+                handle, start, (nuint)name.Length, (uint)Math.Max(width, 0), (uint)Math.Max(height, 0),
+                target, (nuint)pixels.Length, &needed));
+        }
+    }
+
+    /// <summary>What could not be shown in the last picture: a list of texts.</summary>
+    public byte[] SnapshotProblems() =>
+        Engine.Read((buffer, size, needed) => NativeMethods.rowl_view_problems(handle, buffer, size, needed));
+
+    /// <summary>
+    /// Tells a listener what happens, on the thread that did it. After the answer has been disposed of
+    /// the listener is not called any more, not even by another thread.
+    /// </summary>
+    public IDisposable Subscribe(Action<EngineEvent> listener)
+    {
+        ArgumentNullException.ThrowIfNull(listener);
+        return new Subscription(handle, listener);
+    }
+
+    /// <summary>Closes the project; its listeners are not called any more.</summary>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref closed, 1) == 0)
+        {
+            // Broken down or shut down: it is closed already.
+            _ = NativeMethods.rowl_project_close(handle);
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void Told(nuint userData, int kind, byte* id, nuint length)
+    {
+        // Nothing may be thrown into the engine.
+        try
+        {
+            if (GCHandle.FromIntPtr((nint)userData).Target is Action<EngineEvent> listener)
+            {
+                var text = Encoding.UTF8.GetString(id, (int)length);
+                listener(new EngineEvent((EngineEventKind)kind, text));
+            }
+        }
+        catch (Exception error)
+        {
+            ListenerFailed?.Invoke(error);
+        }
+    }
+
+    /// <summary>A listener threw something; the engine never hears about it.</summary>
+    public static event Action<Exception>? ListenerFailed;
+
+    private sealed class Subscription : IDisposable
+    {
+        private readonly ulong project;
+        private readonly ulong number;
+        private GCHandle listener;
+        private int over;
+
+        public Subscription(ulong project, Action<EngineEvent> target)
+        {
+            this.project = project;
+            listener = GCHandle.Alloc(target);
+            ulong given = 0;
+            try
+            {
+                Engine.Check(NativeMethods.rowl_subscribe(
+                    project, &Told, (nuint)GCHandle.ToIntPtr(listener), &given));
+            }
+            catch
+            {
+                listener.Free();
+                throw;
+            }
+            number = given;
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref over, 1) != 0)
+            {
+                return;
+            }
+            // Whatever this answers, nobody is called any more: a closed project tells nobody.
+            _ = NativeMethods.rowl_unsubscribe(project, number);
+            listener.Free();
+        }
+    }
+}

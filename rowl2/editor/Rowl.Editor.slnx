@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Rowl.Bridge/Rowl.Bridge.csproj" />
+    <Project Path="src/Rowl.Editor.Core/Rowl.Editor.Core.csproj" />
+    <Project Path="src/Rowl.Editor.UI/Rowl.Editor.UI.csproj" />
+    <Project Path="src/Rowl.Editor.Desktop/Rowl.Editor.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Rowl.Bridge.Tests/Rowl.Bridge.Tests.csproj" />
+    <Project Path="tests/Rowl.Editor.Core.Tests/Rowl.Editor.Core.Tests.csproj" />
+    <Project Path="tests/Rowl.Editor.UITests/Rowl.Editor.UITests.csproj" />
+  </Folder>
+</Solution>

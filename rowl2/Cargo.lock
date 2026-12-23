@@ -741,6 +741,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "csbindgen"
+version = "1.9.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "950f59b281d7e20f050b4efd56d7c36c0deb853bf9ea1f20b985a75ae5b03b34"
+dependencies = [
+ "regex",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "cursor-icon"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2956,6 +2966,11 @@ dependencies = [
 [[package]]
 name = "rowl-ffi"
 version = "0.1.0"
+dependencies = [
+ "rowl-editor-core",
+ "rowl-util",
+ "serde_json",
+]
 
 [[package]]
 name = "rowl-frame"
@@ -4867,6 +4882,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "csbindgen",
  "serde_json",
  "toml",
 ]

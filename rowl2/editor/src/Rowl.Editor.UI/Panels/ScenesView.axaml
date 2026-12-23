@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Rowl.Editor.Core.ViewModels"
+             xmlns:m="using:Rowl.Editor.Core.Models"
+             xmlns:p="using:Rowl.Editor.UI.Panels"
+             x:Class="Rowl.Editor.UI.Panels.ScenesView"
+             x:DataType="vm:ScenesViewModel">
+  <Grid RowDefinitions="*,5,*">
+    <ListBox x:Name="Scenes" ItemsSource="{Binding Scenes}" SelectedItem="{Binding SelectedScene}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="m:SceneEntry">
+          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <GridSplitter Grid.Row="1" ResizeDirection="Rows" />
+    <ListBox x:Name="Objects" Grid.Row="2" ItemsSource="{Binding Objects}" SelectedItem="{Binding SelectedObject}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ObjectRow">
+          <TextBlock Text="{Binding Name}" Margin="{Binding Depth, Converter={x:Static p:ScenesView.Indent}}"
+                     TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </Grid>
+</UserControl>

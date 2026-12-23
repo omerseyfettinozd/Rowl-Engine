@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+namespace Rowl.Editor.Core.Services;
+
+/// <summary>Tells everybody who wants to know, one after the other, on the thread of the interface.</summary>
+public interface IEventBus
+{
+    void Publish<T>(T what)
+        where T : notnull;
+
+    /// <summary>Until the answer is disposed of.</summary>
+    IDisposable Subscribe<T>(Action<T> listener)
+        where T : notnull;
+}
+
+public sealed class EventBus : IEventBus
+{
+    private readonly Dictionary<Type, List<Delegate>> listeners = [];
+
+    public void Publish<T>(T what)
+        where T : notnull
+    {
+        if (!listeners.TryGetValue(typeof(T), out var list))
+        {
+            return;
+        }
+        // Whoever leaves while this goes on is not told any more.
+        foreach (var listener in list.ToArray())
+        {
+            if (list.Contains(listener))
+            {
+                ((Action<T>)listener)(what);
+            }
+        }
+    }
+
+    public IDisposable Subscribe<T>(Action<T> listener)
+        where T : notnull
+    {
+        if (!listeners.TryGetValue(typeof(T), out var list))
+        {
+            listeners[typeof(T)] = list = [];
+        }
+        // Its own object: the same method may be on the list twice.
+        Action<T> own = what => listener(what);
+        list.Add(own);
+        return new Leaving(() => list.Remove(own));
+    }
+
+    private sealed class Leaving(Action leave) : IDisposable
+    {
+        public void Dispose() => leave();
+    }
+}
+
+/// <summary>Something in the project is different now.</summary>
+/// <param name="Id">What was changed; null when it may be anything.</param>
+public sealed record ProjectChanged(string? Id);
+
+/// <summary>How many steps can be taken back or done again.</summary>
+public sealed record HistoryChanged(int Undo, int Redo);
+
+/// <summary>The engine broke down and was started again; the steps to take back are gone.</summary>
+public sealed record EngineRestarted(string Reason);
+
+public sealed record SelectionChanged(string? Scene, string? Object);

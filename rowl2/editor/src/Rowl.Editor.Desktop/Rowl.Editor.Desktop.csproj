@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>rowl-editor</AssemblyName>
+    <RootNamespace>Rowl.Editor.Desktop</RootNamespace>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rowl.Editor.UITests" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" />
+    <ProjectReference Include="../Rowl.Editor.UI/Rowl.Editor.UI.csproj" />
+  </ItemGroup>
+</Project>

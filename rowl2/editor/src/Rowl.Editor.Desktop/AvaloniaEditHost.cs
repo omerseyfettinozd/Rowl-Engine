@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Styling;
+using AvaloniaEdit;
+using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.UI.Panels;
+
+namespace Rowl.Editor.Desktop;
+
+/// <summary>Long texts on desktops: made for texts of any length (ADR 0006).</summary>
+internal sealed class AvaloniaEditHost : ILongTextHost
+{
+    private static readonly Uri Look = new("avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml");
+
+    /// <summary>Without these the control has no look and cannot be written in.</summary>
+    public static IEnumerable<IStyle> Styles => [new StyleInclude(Look) { Source = Look }];
+
+    public Control Create(FieldViewModel field)
+    {
+        var editor = new TextEditor
+        {
+            WordWrap = true,
+            ShowLineNumbers = false,
+            MinHeight = 48,
+            MaxHeight = 320,
+            Text = field.Text,
+        };
+        // The project has its own steps to take back.
+        editor.Document.UndoStack.SizeLimit = 0;
+        editor.TextChanged += (_, _) => field.Text = editor.Text;
+        editor.TextArea.LostFocus += (_, _) => field.Leave();
+        field.PropertyChanged += (object? _, PropertyChangedEventArgs what) =>
+        {
+            if (what.PropertyName == nameof(field.Text) && editor.Text != field.Text)
+            {
+                var caret = editor.CaretOffset;
+                editor.Text = field.Text;
+                editor.CaretOffset = Math.Min(caret, editor.Document.TextLength);
+            }
+        };
+        // A press may show the caret by scrolling the panel. The text would move below the pointer, which
+        // selects it, and the next letter would replace it: so nothing scrolls until the button is up.
+        var pressed = false;
+        editor.AddHandler(InputElement.PointerPressedEvent, (_, _) => pressed = true, RoutingStrategies.Tunnel);
+        editor.AddHandler(InputElement.PointerReleasedEvent, (_, _) => pressed = false, RoutingStrategies.Tunnel);
+        editor.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) => pressed = false, handledEventsToo: true);
+        editor.AddHandler(Control.RequestBringIntoViewEvent, (_, what) => what.Handled |= pressed);
+        return editor;
+    }
+}

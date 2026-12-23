@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Rowl.Editor.Core/Rowl.Editor.Core.csproj" />
+  </ItemGroup>
+</Project>

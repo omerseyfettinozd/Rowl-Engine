@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.ComponentModel;
+using Rowl.Editor.Core.Commands;
+using Rowl.Editor.Core.Services;
+
+namespace Rowl.Editor.Core.Panels;
+
+/// <summary>What a panel is, without knowing how it looks. Panels of plugins are described the same way.</summary>
+public interface IPanelDescriptor
+{
+    /// <summary>Stays the same for ever: layouts are saved with it.</summary>
+    string Id { get; }
+
+    string TitleKey { get; }
+
+    PhonePanelBehavior PhoneBehavior { get; }
+
+    IPanelViewModel CreateViewModel(IEditorServices services);
+}
+
+/// <summary>What becomes of a panel where there is only room for one.</summary>
+public enum PhonePanelBehavior
+{
+    PrimaryTab,
+    BottomSheet,
+    ModeOnly,
+    DesktopTabletOnly,
+}
+
+/// <summary>What a panel shows. Disposing of it ends all it listens to.</summary>
+public interface IPanelViewModel : INotifyPropertyChanged, IDisposable;
+
+/// <summary>All a panel gets; panels do not know each other.</summary>
+public interface IEditorServices
+{
+    IProject Project { get; }
+
+    ICommandBus Commands { get; }
+
+    IEventBus Events { get; }
+
+    ISelectionService Selection { get; }
+}
+
+public sealed record EditorServices(
+    IProject Project, ICommandBus Commands, IEventBus Events, ISelectionService Selection) : IEditorServices;
+
+public sealed record PanelDescriptor(
+    string Id, string TitleKey, PhonePanelBehavior PhoneBehavior, Func<IEditorServices, IPanelViewModel> Create)
+    : IPanelDescriptor
+{
+    public IPanelViewModel CreateViewModel(IEditorServices services) => Create(services);
+}
+
+/// <summary>The one list of all panels there are.</summary>
+public interface IPanelRegistry
+{
+    IReadOnlyList<IPanelDescriptor> All { get; }
+
+    IPanelDescriptor? Find(string id);
+
+    void Add(IPanelDescriptor panel);
+}
+
+public sealed class PanelRegistry : IPanelRegistry
+{
+    private readonly List<IPanelDescriptor> panels = [];
+
+    public IReadOnlyList<IPanelDescriptor> All => panels;
+
+    public IPanelDescriptor? Find(string id) => panels.Find(panel => panel.Id == id);
+
+    public void Add(IPanelDescriptor panel)
+    {
+        if (Find(panel.Id) is not null)
+        {
+            throw new ArgumentException($"There is a panel {panel.Id} already.", nameof(panel));
+        }
+        panels.Add(panel);
+    }
+}
+
+/// <summary>
+/// The panels of an open project. Each is made once, when it is first needed, and lives until the
+/// project is closed: another layout only shows it at another place.
+/// </summary>
+public sealed class PanelSet(IPanelRegistry registry, IEditorServices services) : IDisposable
+{
+    private readonly Dictionary<string, IPanelViewModel> open = [];
+
+    public IPanelViewModel Get(string id)
+    {
+        if (!open.TryGetValue(id, out var panel))
+        {
+            var descriptor = registry.Find(id) ?? throw new KeyNotFoundException($"There is no panel {id}.");
+            open[id] = panel = descriptor.CreateViewModel(services);
+        }
+        return panel;
+    }
+
+    public void Dispose()
+    {
+        foreach (var panel in open.Values)
+        {
+            panel.Dispose();
+        }
+        open.Clear();
+    }
+}

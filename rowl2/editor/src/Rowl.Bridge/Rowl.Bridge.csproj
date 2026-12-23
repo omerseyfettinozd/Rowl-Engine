@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EngineRoot>$(MSBuildThisFileDirectory)../../../</EngineRoot>
+    <EngineOutput Condition="'$(CARGO_TARGET_DIR)' != ''">$(CARGO_TARGET_DIR)/release/</EngineOutput>
+    <EngineOutput Condition="'$(EngineOutput)' == ''">$(EngineRoot)target/release/</EngineOutput>
+    <EngineFile Condition="$([MSBuild]::IsOSPlatform('Linux'))">librowl_ffi.so</EngineFile>
+    <EngineFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">librowl_ffi.dylib</EngineFile>
+    <EngineFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">rowl_ffi.dll</EngineFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rowl.Bridge.Tests" />
+    <None Include="$(EngineOutput)$(EngineFile)" Link="$(EngineFile)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <!-- Always asked, so that the editor never runs with an old engine; cargo knows what is new. -->
+  <Target Name="BuildEngine" BeforeTargets="BeforeBuild">
+    <Exec Command="cargo build --locked --release -q -p rowl-ffi" WorkingDirectory="$(EngineRoot)" />
+  </Target>
+</Project>

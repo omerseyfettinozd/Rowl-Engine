@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Rowl.Editor.Core.Models;
+
+/// <summary>The project with its chapters and scenes. <see cref="Project"/> is null if its file is broken.</summary>
+public sealed record ProjectOutline(
+    ProjectInfo? Project, IReadOnlyList<ChapterEntry> Chapters, IReadOnlyList<SceneEntry> Scenes);
+
+public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
+
+public sealed record ChapterEntry(string Id, string Title, string Path);
+
+public sealed record SceneEntry(string Id, string Title, string Path, string Chapter);
+
+public sealed record SceneContent(string Id, string Title, IReadOnlyList<SceneObject> Objects);
+
+public sealed record SceneObject(
+    string Id, string Name, bool Active, string? Parent, IReadOnlyList<ObjectComponent> Components);
+
+public sealed record ObjectComponent(string Id, string Type, bool Enabled);
+
+/// <summary>A component with its data; without <see cref="Fields"/> when nobody knows its type.</summary>
+public sealed record ComponentContent(
+    string Id, string Object, string Type, bool Enabled, string? Label, JsonElement Data,
+    IReadOnlyList<FieldSchema>? Fields);
+
+public sealed record FieldSchema(
+    string Name, string Type, string? Label, JsonElement? Default, IReadOnlyList<string>? Values,
+    IReadOnlyList<FieldSchema>? Fields);
+
+public sealed record Issue(string Path, string Code, string Message, string Severity);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(ProjectOutline))]
+[JsonSerializable(typeof(SceneContent))]
+[JsonSerializable(typeof(ComponentContent))]
+[JsonSerializable(typeof(IReadOnlyList<Issue>))]
+[JsonSerializable(typeof(IReadOnlyList<string>))]
+public sealed partial class EngineJson : JsonSerializerContext;

@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using Rowl.Bridge;
+using Rowl.Editor.Core.Commands;
+using Rowl.Editor.Core.Models;
+
+namespace Rowl.Editor.Core.Services;
+
+/// <summary>Reads the open project. Only commands change it.</summary>
+public interface IProject
+{
+    string Folder { get; }
+
+    Task<ProjectOutline> OutlineAsync();
+
+    Task<SceneContent> SceneAsync(string scene);
+
+    Task<ComponentContent> ComponentAsync(string component);
+
+    Task<IReadOnlyList<Issue>> IssuesAsync();
+
+    /// <summary>Draws a scene into <paramref name="pixels"/> and tells what could not be shown.</summary>
+    Task<IReadOnlyList<string>> DrawAsync(string scene, int width, int height, Memory<byte> pixels);
+
+    /// <summary>Looks for changes of other programs.</summary>
+    Task RefreshAsync();
+}
+
+/// <summary>
+/// An open project. The engine has one thread of its own: calls go there one after the other, so the
+/// interface never waits. What happens is told on the thread that opened the project.
+/// </summary>
+public sealed class ProjectSession : IProject, ICommandBus, IDisposable
+{
+    private readonly IEventBus events;
+    private readonly SynchronizationContext? home = SynchronizationContext.Current;
+    private readonly WorkQueue queue = new("engine");
+    private EngineProject engine = null!;
+    private IDisposable listening = null!;
+
+    private ProjectSession(string folder, IEventBus events)
+    {
+        Folder = folder;
+        this.events = events;
+    }
+
+    public string Folder { get; }
+
+    public static async Task<ProjectSession> OpenAsync(string folder, IEventBus events)
+    {
+        var session = new ProjectSession(folder, events);
+        try
+        {
+            await session.queue.Run(session.Start);
+        }
+        catch
+        {
+            session.queue.Dispose();
+            throw;
+        }
+        return session;
+    }
+
+    public Task<ProjectOutline> OutlineAsync() =>
+        Ask(project => Read(project.Outline(), EngineJson.Default.ProjectOutline));
+
+    public Task<SceneContent> SceneAsync(string scene) =>
+        Ask(project => Read(project.Scene(scene), EngineJson.Default.SceneContent));
+
+    public Task<ComponentContent> ComponentAsync(string component) =>
+        Ask(project => Read(project.Component(component), EngineJson.Default.ComponentContent));
+
+    public Task<IReadOnlyList<Issue>> IssuesAsync() =>
+        Ask(project => Read(project.Problems(), EngineJson.Default.IReadOnlyListIssue));
+
+    public Task<IReadOnlyList<string>> DrawAsync(string scene, int width, int height, Memory<byte> pixels) =>
+        Ask(project =>
+        {
+            project.Snapshot(scene, width, height, pixels.Span);
+            return Read(project.SnapshotProblems(), EngineJson.Default.IReadOnlyListString);
+        });
+
+    public Task RefreshAsync() => Ask(project => project.Refresh());
+
+    public Task DispatchAsync(IEditorCommand command) => Change(project => command.Run(new Writer(project)));
+
+    public Task UndoAsync() => Change(project => project.Undo());
+
+    public Task RedoAsync() => Change(project => project.Redo());
+
+    /// <summary>What was asked before is still done, and is over with this.</summary>
+    public void Dispose()
+    {
+        _ = queue.Run(() =>
+        {
+            listening.Dispose();
+            engine.Dispose();
+        });
+        queue.Dispose();
+    }
+
+    private static T Read<T>(byte[] json, JsonTypeInfo<T> type) =>
+        JsonSerializer.Deserialize(json, type) ?? throw new JsonException("The engine answered nothing.");
+
+    private void Start()
+    {
+        engine = EngineProject.Open(Folder);
+        listening = engine.Subscribe(what =>
+            Tell(new ProjectChanged(what.Kind == EngineEventKind.Changed ? what.Id : null)));
+    }
+
+    private Task Change(Action<EngineProject> work) => Ask(project =>
+    {
+        work(project);
+        var (undo, redo) = project.History();
+        Tell(new HistoryChanged(undo, redo));
+        return true;
+    });
+
+    private Task<T> Ask<T>(Func<EngineProject, T> work) => queue.Run(() =>
+    {
+        try
+        {
+            return work(engine);
+        }
+        catch (BridgeException error) when (error.Code == BridgeError.Panic)
+        {
+            // Everything is on the disk already, so nothing but the steps to take back is lost.
+            listening.Dispose();
+            engine.Dispose();
+            Engine.Shutdown();
+            Start();
+            Tell(new EngineRestarted(error.Message));
+            Tell(new HistoryChanged(0, 0));
+            Tell(new ProjectChanged(null));
+            throw;
+        }
+    });
+
+    private void Tell<T>(T what)
+        where T : notnull
+    {
+        if (home is null)
+        {
+            events.Publish(what);
+        }
+        else
+        {
+            home.Post(_ => events.Publish(what), null);
+        }
+    }
+
+    private sealed class Writer(EngineProject project) : IProjectWriter
+    {
+        public void Set(string id, string path, string? json, bool join) => project.Set(id, path, json, join);
+    }
+}

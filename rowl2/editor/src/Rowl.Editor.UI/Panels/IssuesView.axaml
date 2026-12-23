@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Rowl.Editor.Core.ViewModels"
+             xmlns:m="using:Rowl.Editor.Core.Models"
+             xmlns:ui="using:Rowl.Editor.UI"
+             x:Class="Rowl.Editor.UI.Panels.IssuesView"
+             x:DataType="vm:IssuesViewModel">
+  <Panel>
+    <TextBlock Text="{ui:Word Issues.Empty}" IsVisible="{Binding IsEmpty}" Classes="quiet" Margin="12" />
+    <ListBox ItemsSource="{Binding Issues}" IsVisible="{Binding !IsEmpty}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="m:Issue">
+          <StackPanel>
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Path}" Classes="quiet" TextTrimming="PrefixCharacterEllipsis" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </Panel>
+</UserControl>

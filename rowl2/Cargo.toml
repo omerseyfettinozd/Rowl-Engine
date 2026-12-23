@@ -12,10 +12,13 @@ publish = false
 
 # Every dependency version lives here; crates only write `workspace = true` (rule 9).
 [workspace.dependencies]
+# Writes the C# side of the bridge; exact, so that everybody gets the same text.
+csbindgen = "=1.9.8"
 # Pinned exactly: only rowl-scene may use it, and an upgrade is a job of its own (ADR 0002).
 bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
 rowl-audio = { path = "crates/systems/rowl-audio" }
 rowl-basis = { path = "crates/core/rowl-basis" }
+rowl-editor-core = { path = "crates/bridge/rowl-editor-core" }
 rowl-frame = { path = "crates/core/rowl-frame" }
 rowl-game = { path = "crates/systems/rowl-game" }
 rowl-platform = { path = "crates/platform/rowl-platform" }

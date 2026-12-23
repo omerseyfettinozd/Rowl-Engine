@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Rowl.Editor.Core.ViewModels"
+             x:Class="Rowl.Editor.UI.Panels.InspectorView"
+             x:DataType="vm:InspectorViewModel">
+  <Panel>
+    <TextBlock Text="{Binding Notice}" Classes="quiet" Margin="12" />
+    <ScrollViewer>
+      <StackPanel x:Name="Components" Spacing="16" Margin="12,8,16,12" />
+    </ScrollViewer>
+  </Panel>
+</UserControl>

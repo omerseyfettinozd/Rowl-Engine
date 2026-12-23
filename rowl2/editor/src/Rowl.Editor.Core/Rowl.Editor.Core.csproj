@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <ProjectReference Include="../Rowl.Bridge/Rowl.Bridge.csproj" />
+    <InternalsVisibleTo Include="Rowl.Editor.Core.Tests" />
+    <EmbeddedResource Include="Strings/*.json" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

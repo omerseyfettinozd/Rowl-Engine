@@ -139,6 +139,10 @@ fn check(root: &Path) -> Result<Outcome, String> {
     check_workspace_inheritance(&members, &mut violations)?;
 
     let mut lines: Vec<String> = violations.iter().map(ToString::to_string).collect();
+    let editor = root.join("editor/src");
+    if editor.is_dir() {
+        lines.extend(crate::editor::check(&editor)?);
+    }
     lines.sort();
     lines.dedup();
     if lines.is_empty() {
