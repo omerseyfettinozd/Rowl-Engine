@@ -215,12 +215,6 @@ impl Player {
         }
     }
 
-    /// This way through the story, or the usual one if it is on already.
-    fn toggle(&mut self, pace: Pace, now: Duration) {
-        let on = self.talk.pace() == pace;
-        self.talk.set_pace(if on { Pace::Own } else { pace }, now);
-    }
-
     fn key(&mut self, window: &Window, now: Duration, key: &Key) {
         let hold = matches!(key.code.as_str(), "ControlLeft" | "ControlRight");
         if hold && !key.down {
@@ -231,9 +225,9 @@ impl Player {
         }
         if hold {
             self.held.get_or_insert(self.talk.pace());
-            return self.talk.set_pace(Pace::Skip, now);
+            return self.talk.set_pace(self.talk.skipping(), now);
         }
-        if key.code != "Tab" && self.stop_skipping(now) {
+        if self.stop_skipping(now) {
             return;
         }
         match key.code.as_str() {
@@ -247,8 +241,12 @@ impl Player {
             }
             // The key of a phone that goes back.
             "Backspace" | "PageUp" | "BrowserBack" => self.play.back(),
-            "KeyA" => return self.toggle(Pace::Auto, now),
-            "Tab" => return self.toggle(Pace::Skip, now),
+            "KeyA" => {
+                let auto = self.talk.pace() == Pace::Auto;
+                let pace = if auto { Pace::Own } else { Pace::Auto };
+                return self.talk.set_pace(pace, now);
+            }
+            "Tab" => return self.talk.set_pace(self.talk.skipping(), now),
             "F5" => self.play.save(QUICK),
             "F9" => self.play.load(QUICK),
             "F11" => return window.set_fullscreen(!window.fullscreen()),
@@ -384,6 +382,7 @@ impl WindowApp for Player {
         }
         // What nobody could see yet is not over.
         let seen = self.shown.as_ref() == Some(&self.list) && !self.hidden;
+        self.talk.listen(self.play.speaks(), now);
         if seen && self.talk.is_due(now) {
             self.play.advance();
             self.step(now);

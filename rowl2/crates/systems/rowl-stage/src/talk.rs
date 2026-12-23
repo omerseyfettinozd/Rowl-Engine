@@ -11,6 +11,7 @@ use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
 use rowl_util::Id;
 
 use crate::play::{Blip, Play};
+use crate::settings::Settings;
 
 /// The renderer numbers the images of the scenes from 0 on.
 const LETTERS: u64 = 1 << 32;
@@ -22,6 +23,8 @@ const READING: f32 = 1.5;
 const LETTER: f32 = 0.04;
 /// And never longer than this.
 const LONGEST: f32 = 30.0;
+/// How long a line stays after it was spoken.
+const ECHO: Duration = Duration::from_millis(500);
 /// Time between two pictures of letters that move.
 const FRAME: Duration = Duration::from_millis(16);
 /// The picture that all sizes without a style are made for.
@@ -211,6 +214,11 @@ pub struct Talk {
     /// Letters that were heard, or skipped.
     heard: usize,
     pace: Pace,
+    settings: Settings,
+    /// How fast the letters of this line come. Not the setting, so that none of them jumps.
+    haste: f32,
+    /// When the voice of this line was heard the last time.
+    heard_voice: Option<Duration>,
     /// The player had read this line before.
     known: bool,
 }
@@ -241,6 +249,9 @@ impl Default for Talk {
             gone_on: false,
             heard: 0,
             pace: Pace::Own,
+            settings: Settings::default(),
+            haste: 1.0,
+            heard_voice: None,
             known: false,
         }
     }
@@ -539,6 +550,7 @@ impl Talk {
     /// Takes in what the story says now.
     pub fn refresh(&mut self, play: &Play, now: Duration) {
         let content = content(play);
+        self.settings = play.settings();
         if self.lines != play.lines() {
             self.lines = play.lines();
             self.began = now;
@@ -546,6 +558,12 @@ impl Talk {
             self.gone_on = false;
             self.heard = 0;
             self.known = play.known();
+            self.heard_voice = None;
+            self.haste = if self.settings.text_at_once {
+                0.0
+            } else {
+                self.settings.text_speed
+            };
         }
         if content.buttons != self.content.buttons {
             self.selected = None;
@@ -586,6 +604,15 @@ impl Talk {
     /// How the story is gone through. Skipping ends by itself, see [`Pace`].
     pub fn pace(&self) -> Pace {
         self.pace
+    }
+
+    /// How the player skips.
+    pub fn skipping(&self) -> Pace {
+        if self.settings.skip_unread {
+            Pace::SkipAll
+        } else {
+            Pace::Skip
+        }
     }
 
     /// Goes through the story like this from now on.
@@ -632,7 +659,7 @@ impl Talk {
 
     fn speed(&self) -> f32 {
         match &self.content.speech {
-            Some(speech) if !self.whole && !self.pace.skips() => speech.speed,
+            Some(speech) if !self.whole && !self.pace.skips() => speech.speed * self.haste,
             _ => 0.0,
         }
     }
@@ -668,10 +695,21 @@ impl Talk {
         let speech = self.speech.as_ref()?;
         let wait = of_author.or_else(|| {
             let read = READING + speech.count() as f32 * LETTER;
-            (self.pace == Pace::Auto).then_some(read.min(LONGEST))
+            let read = read.min(LONGEST) * self.settings.auto_wait;
+            (self.pace == Pace::Auto).then_some(read)
         })?;
         let typed = speech.seconds(self.speed());
-        Some(self.began + Duration::try_from_secs_f32(typed + wait).ok()?)
+        let read = self.began + Duration::try_from_secs_f32(typed + wait).ok()?;
+        // Nobody is cut off. While somebody speaks this is always a little ahead.
+        let spoken = self.heard_voice.map(|heard| heard + ECHO);
+        Some(spoken.map_or(read, |spoken| spoken.max(read)))
+    }
+
+    /// To be told whether the line is still being spoken before [`Self::is_due`] is asked.
+    pub fn listen(&mut self, speaks: bool, now: Duration) {
+        if speaks {
+            self.heard_voice = Some(now);
+        }
     }
 
     /// Whether it is time for the next line; true only once for a line.

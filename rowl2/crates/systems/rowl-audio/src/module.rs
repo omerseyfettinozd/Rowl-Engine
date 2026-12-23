@@ -51,11 +51,24 @@ impl AudioModule {
 /// Name, type and what a number is when nobody says it.
 type EventField = (&'static str, FieldType, Option<f64>);
 
-/// The speaker, for both systems.
-struct Mouth {
+/// Who plays the sounds, as a resource.
+pub struct Mouth {
     speaker: Box<dyn Speaker>,
     /// The music came to its end, and [`NowPlaying`] was told so.
     over: bool,
+}
+
+impl Mouth {
+    /// Whether a line is still being spoken.
+    pub fn speaks(&self) -> bool {
+        self.speaker.speaks()
+    }
+}
+
+impl std::fmt::Debug for Mouth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Mouth").finish_non_exhaustive()
+    }
 }
 
 impl Module for AudioModule {

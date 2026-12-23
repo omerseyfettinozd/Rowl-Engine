@@ -6,9 +6,11 @@ mod common;
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{Folder, id, line, object, project, scene, start};
+use common::{Folder, Notes, id, line, object, project, scene, start, start_with};
+use rowl_audio::{Channel, Order};
 use rowl_frame::{Quad, TextureId};
-use rowl_stage::{Pace, Play, Spot, Talk};
+use rowl_schema::Value;
+use rowl_stage::{Pace, Play, Settings, Spot, Talk};
 use serde_json::{Value as Json, json};
 
 const LETTERS: u64 = 1 << 32;
@@ -571,4 +573,119 @@ fn a_loaded_line_is_known_only_if_it_was_read() {
     play.load("one");
     play.step(0.0);
     assert!(play.known());
+}
+
+#[test]
+fn the_player_sets_how_fast_it_goes() {
+    let folder = long_game("settings");
+    let saves = Arc::default();
+    let mut play = start(&folder, &saves, None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    assert_eq!(play.settings(), Settings::default());
+    assert_eq!(talk.skipping(), Pace::Skip);
+    let set = |play: &mut Play, name: &str, value: Value| play.set(name, Some(value));
+    set(&mut play, "text_speed", Value::Float(0.5));
+    set(&mut play, "auto_wait", Value::Int(2));
+    set(&mut play, "skip_unread", Value::Bool(true));
+    set(&mut play, "of_the_game", Value::Text("kept".to_owned()));
+    // The line that is there stays as it is; the next one has five letters a second.
+    talk.refresh(&play, at(0.0));
+    assert!(!talk.typing(at(0.15)));
+    next(&mut play, &mut talk, 1.0);
+    assert!(talk.typing(at(1.55)) && !talk.typing(at(1.65)));
+    talk.set_pace(Pace::Auto, at(1.0));
+    let due = 1.0 + 0.8 + 2.0 * (1.5 + 4.0 * 0.04);
+    assert!(!talk.is_due(at(due - 0.05)) && talk.is_due(at(due + 0.05)));
+    assert_eq!(talk.skipping(), Pace::SkipAll);
+    play.flush();
+    drop(play);
+
+    // They hold for the next game too, whatever is wrong with some of them.
+    let mut play = start(&folder, &saves, None).unwrap();
+    let half = Settings {
+        text_speed: 0.5,
+        auto_wait: 2.0,
+        skip_unread: true,
+        ..Settings::default()
+    };
+    assert_eq!(play.settings(), half);
+    let own = Value::Text("kept".to_owned());
+    assert_eq!(play.setting("of_the_game"), Some(&own));
+    set(&mut play, "text_speed", Value::Float(f64::NAN));
+    assert_eq!(play.settings(), half);
+    set(&mut play, "text_speed", Value::Float(1e300));
+    set(&mut play, "auto_wait", Value::Text("long".to_owned()));
+    play.set("skip_unread", None);
+    set(&mut play, "text_at_once", Value::Bool(true));
+    let odd = Settings {
+        text_speed: 8.0,
+        text_at_once: true,
+        ..Settings::default()
+    };
+    assert!(play.settings() == odd && play.setting("skip_unread").is_none());
+    talk.refresh(&play, at(9.0));
+    next(&mut play, &mut talk, 10.0);
+    assert!(!talk.typing(at(10.0)));
+}
+
+#[test]
+fn the_player_sets_how_loud_it_is() {
+    let folder = long_game("volumes");
+    let saves = Arc::default();
+    let begin = || {
+        let notes = Notes::default();
+        let play = start_with(&folder, &saves, None, Box::new(notes.clone())).unwrap();
+        (notes, play)
+    };
+    let volumes = |notes: &Notes| {
+        let mut orders = notes.take();
+        orders.retain(|order| matches!(order, Order::Volume(..)));
+        orders
+    };
+    let (notes, mut play) = begin();
+    assert_eq!(volumes(&notes), []);
+    play.set("volume", Some(Value::Float(0.5)));
+    assert_eq!(volumes(&notes), [Order::Volume(None, 0.5)]);
+    play.set("volume_music", Some(Value::Int(-3)));
+    let music = Order::Volume(Some(Channel::Music), 0.0);
+    assert_eq!(volumes(&notes), std::slice::from_ref(&music));
+    play.set("text_speed", Some(Value::Int(2)));
+    assert_eq!(volumes(&notes), []);
+    play.flush();
+    drop(play);
+    // Before anything else is heard.
+    let (notes, mut play) = begin();
+    assert_eq!(notes.take()[..2], [Order::Volume(None, 0.5), music]);
+    play.set("volume", None);
+    assert_eq!(volumes(&notes), [Order::Volume(None, 1.0)]);
+}
+
+#[test]
+fn nobody_is_cut_off() {
+    let folder = long_game("voice");
+    let notes = Notes::default();
+    let mut play = start_with(&folder, &Arc::default(), None, Box::new(notes.clone())).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    talk.set_pace(Pace::Auto, at(0.0));
+    notes.speak(true);
+    for now in 0..50 {
+        let now = at(now as f32 / 10.0);
+        talk.listen(play.speaks(), now);
+        assert!(!talk.is_due(now));
+        assert!(talk.wait(now).unwrap() <= Duration::from_millis(1800));
+    }
+    notes.speak(false);
+    talk.listen(play.speaks(), at(5.0));
+    assert!(!talk.is_due(at(5.35)) && talk.is_due(at(5.45)));
+    // The next line has a time of its own, and whoever skips waits for nobody.
+    next(&mut play, &mut talk, 6.0);
+    talk.listen(play.speaks(), at(6.0));
+    assert!(!talk.is_due(at(8.0)) && talk.is_due(at(8.1)));
+    next(&mut play, &mut talk, 9.0);
+    notes.speak(true);
+    talk.listen(play.speaks(), at(9.0));
+    talk.set_pace(Pace::SkipAll, at(9.0));
+    assert!(talk.is_due(at(9.06)));
 }

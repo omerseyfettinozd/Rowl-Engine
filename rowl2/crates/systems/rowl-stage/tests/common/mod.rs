@@ -88,7 +88,7 @@ pub fn project(test: &str, scenes: Vec<(String, Json)>) -> Folder {
 #[derive(Clone, Debug, Default)]
 pub struct Notes(Arc<Mutex<Page>>);
 
-type Page = (Vec<Order>, Option<Playhead>, Option<Speakers>);
+type Page = (Vec<Order>, Option<Playhead>, Option<Speakers>, bool);
 
 #[allow(dead_code)]
 impl Notes {
@@ -99,6 +99,10 @@ impl Notes {
 
     pub fn put(&self, playhead: Option<Playhead>) {
         self.0.lock().unwrap().1 = playhead;
+    }
+
+    pub fn speak(&self, speaks: bool) {
+        self.0.lock().unwrap().3 = speaks;
     }
 
     pub fn plug(&self, speakers: Option<Speakers>) {
@@ -117,6 +121,10 @@ impl Speaker for Notes {
 
     fn speakers(&self) -> Option<Speakers> {
         self.0.lock().unwrap().2.clone()
+    }
+
+    fn speaks(&self) -> bool {
+        self.0.lock().unwrap().3
     }
 }
 

@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use crate::desk::{Desk, Shared, playhead};
-use crate::mixer::{Mixer, Numbers};
+use crate::desk::{Desk, Shared, Speeches, playhead};
+use crate::mixer::{Mixer, Numbers, VOICES};
 use crate::order::{Change, Channel, Filter, Music, Order, Sound};
 
 const RATE: u32 = 48_000;
@@ -56,19 +56,22 @@ struct Room {
     desk: Desk,
     mixer: Mixer,
     place: Shared,
+    speeches: Speeches,
     numbers: Arc<Numbers>,
 }
 
 impl Room {
     fn new() -> Self {
         let place = Shared::default();
-        let mut desk = Desk::new(Box::new(read), Arc::clone(&place));
+        let speeches = Speeches::default();
+        let mut desk = Desk::new(Box::new(read), Arc::clone(&place), Arc::clone(&speeches));
         let numbers = Arc::<Numbers>::default();
         let mixer = desk.connect(RATE, Arc::clone(&numbers));
         Self {
             desk,
             mixer,
             place,
+            speeches,
             numbers,
         }
     }
@@ -550,4 +553,41 @@ fn whatever_is_ordered_it_never_clicks_or_breaks() {
         assert!(step(&heard) < 0.06, "{told}: {}", step(&heard));
     }
     assert_eq!(room.gaps(), 0);
+}
+
+#[test]
+fn a_speech_counts_until_it_is_over() {
+    let mut room = Room::new();
+    let say = |room: &mut Room, asset: &str| {
+        // As `Audio` does it.
+        room.speeches.fetch_add(1, Ordering::Relaxed);
+        room.desk.order(Order::Play(Sound {
+            channel: Channel::Voice,
+            speaks: true,
+            ..sound(asset)
+        }));
+    };
+    let left = |room: &Room| room.speeches.load(Ordering::Relaxed);
+    say(&mut room, "count");
+    room.hear(0.9);
+    assert_eq!(left(&room), 1);
+    room.hear(0.3);
+    assert_eq!(left(&room), 0);
+    // One that is cut off is over, too, and one that cannot be read never began.
+    say(&mut room, "count");
+    room.hear(0.1);
+    room.desk.order(Order::Stop(Channel::Voice, 0.05));
+    room.hear(0.2);
+    assert_eq!(left(&room), 0);
+    say(&mut room, "missing");
+    assert_eq!(left(&room), 0);
+    // Too many at once, and speakers that go away.
+    for _ in 0..VOICES + 3 {
+        say(&mut room, "count");
+    }
+    assert_eq!(left(&room), VOICES);
+    room.desk.disconnect();
+    assert_eq!(left(&room), 0);
+    say(&mut room, "count");
+    assert_eq!(left(&room), 0);
 }

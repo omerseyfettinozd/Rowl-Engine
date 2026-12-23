@@ -13,7 +13,7 @@ mod resample;
 
 pub use audio::{Audio, Silence, Speaker};
 pub use desk::{Playhead, Read};
-pub use module::AudioModule;
+pub use module::{AudioModule, Mouth};
 pub use order::{Change, Channel, Filter, Music, Order, Sound};
 pub use output::Speakers;
 

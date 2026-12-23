@@ -4,17 +4,19 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use rowl_audio::{AudioModule, Read, Silence, Speaker};
+use rowl_audio::{AudioModule, Mouth, Read, Silence, Speaker};
 use rowl_game::{Files, Game, GameError};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
 use rowl_runtime::{Runtime, RuntimeBuilder};
-use rowl_save::{ReadLines, SaveSetup};
+use rowl_save::{PlayerSettings, ReadLines, SaveSetup};
 use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
 use rowl_story::{Shown, Story};
 use rowl_util::Id;
+
+use crate::settings::{Settings, volumes};
 
 /// What a player needs to know to start a game.
 pub struct Setup {
@@ -159,6 +161,9 @@ impl Play {
             lines,
             known: false,
         };
+        // The settings of the player are read before anything is heard.
+        play.step(0.0);
+        play.set_volumes(&BTreeMap::new());
         let scene = setup.scene.map(|scene| ("scene", scene.to_string()));
         play.send("rowl.story.start", scene);
         play.step(0.0);
@@ -180,6 +185,57 @@ impl Play {
         ];
         self.emit("rowl.audio.play", data);
         self.step(0.0);
+    }
+
+    /// Whether the line is still being spoken.
+    pub fn speaks(&self) -> bool {
+        let mouth = self.runtime.assembly().resources.get();
+        mouth.is_some_and(Mouth::speaks)
+    }
+
+    fn set_values(&self) -> Option<&BTreeMap<String, Value>> {
+        let settings = self.runtime.assembly().resources.get::<PlayerSettings>();
+        settings.map(|settings| &settings.0)
+    }
+
+    /// What the player has set.
+    pub fn settings(&self) -> Settings {
+        self.set_values().map(Settings::of).unwrap_or_default()
+    }
+
+    /// A setting as it was set, one of the game's own among them.
+    pub fn setting(&self, name: &str) -> Option<&Value> {
+        self.set_values()?.get(name)
+    }
+
+    /// Changes a setting, see [`Settings`]; `None` makes it as usual. `volume` is for everything
+    /// that is heard, `volume_music`, `volume_sound`, `volume_voice`, `volume_ambience` and
+    /// `volume_ui` for some of it, each from 0 to 1. A game may use other names for its own.
+    pub fn set(&mut self, name: &str, value: Option<Value>) {
+        let before = self.set_values().cloned().unwrap_or_default();
+        let data = [
+            ("name", Value::Text(name.to_owned())),
+            ("value", value.unwrap_or(Value::Null)),
+        ];
+        self.emit("rowl.save.setting", data);
+        self.step(0.0);
+        self.set_volumes(&before);
+        self.step(0.0);
+    }
+
+    /// Orders the volumes that are not as they were.
+    fn set_volumes(&mut self, before: &BTreeMap<String, Value>) {
+        let now = self.set_values().cloned().unwrap_or_default();
+        for (new, old) in volumes(&now).zip(volumes(before)) {
+            if new != old {
+                let (channel, value) = new;
+                let data = [
+                    ("channel", Value::Text(channel.to_owned())),
+                    ("value", Value::Float(value.into())),
+                ];
+                self.emit("rowl.audio.volume", data);
+            }
+        }
     }
 
     /// The name of the game.

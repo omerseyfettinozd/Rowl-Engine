@@ -1,7 +1,7 @@
 //! Between the game and the mixer: reads files, unpacks them bit by bit, and does what is ordered.
 
 use std::collections::VecDeque;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -65,6 +65,18 @@ impl Place {
 
 pub(crate) type Shared = Arc<Mutex<Option<Place>>>;
 
+/// How many sounds that speak were ordered and are not over yet.
+pub(crate) type Speeches = Arc<AtomicUsize>;
+
+/// One of them. It counts until it is dropped.
+struct Speech(Speeches);
+
+impl Drop for Speech {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 pub(crate) fn playhead(shared: &Shared) -> Option<Playhead> {
     let mut place = shared.lock().unwrap_or_else(PoisonError::into_inner);
     let place = place.as_mut()?;
@@ -102,6 +114,7 @@ struct Stream {
     /// How many it were when the file began the last time.
     begun: u64,
     left: Left,
+    _speech: Option<Speech>,
 }
 
 impl Stream {
@@ -168,12 +181,13 @@ pub(crate) struct Desk {
     /// The music that should play, and its voice.
     music: Option<(u32, Music)>,
     place: Shared,
+    speeches: Speeches,
     volumes: Vec<(Option<Channel>, f32)>,
     files: VecDeque<(String, File)>,
 }
 
 impl Desk {
-    pub(crate) fn new(read: Read, place: Shared) -> Self {
+    pub(crate) fn new(read: Read, place: Shared, speeches: Speeches) -> Self {
         Self {
             read,
             line: None,
@@ -182,6 +196,7 @@ impl Desk {
             last_id: 0,
             music: None,
             place,
+            speeches,
             volumes: Vec::new(),
             files: VecDeque::new(),
         }
@@ -389,6 +404,7 @@ impl Desk {
         }
         // More would not be heard anyway.
         if self.streams.len() >= VOICES {
+            drop(sound.speaks.then(|| Speech(Arc::clone(&self.speeches))));
             return;
         }
         let entry = Entry {
@@ -423,6 +439,7 @@ impl Desk {
 
     /// Makes a voice; tells its id.
     fn start(&mut self, sound: &Sound, music: Option<&Music>, entry: &Entry) -> Option<u32> {
+        let speech = sound.speaks.then(|| Speech(Arc::clone(&self.speeches)));
         let rate = self.line.as_ref()?.rate;
         let pitch = if sound.pitch.is_finite() {
             sound.pitch.clamp(PITCH[0], PITCH[1])
@@ -470,6 +487,7 @@ impl Desk {
             given: 0,
             begun: 0,
             left: Left::File,
+            _speech: speech,
         };
         let place = music.is_some().then_some(&self.place);
         let first = frames(FIRST, rate) as usize * 2;

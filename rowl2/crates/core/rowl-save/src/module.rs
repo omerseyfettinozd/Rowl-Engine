@@ -49,11 +49,16 @@ impl fmt::Debug for SaveSetup {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReadLines(pub BTreeSet<Id>);
 
+/// What the player has set, by name, for all saves. It is there from the first frame on.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlayerSettings(pub BTreeMap<String, Value>);
+
 /// Saves, loads and goes back, and keeps the player's profile.
 ///
 /// It obeys `rowl.save.write` and `rowl.save.load` with a `slot`, `rowl.save.back`, and
-/// `rowl.save.flush`, to be sent before the app may be stopped. [`SaveFiles`] is a service, for
-/// showing the slots, and [`ReadLines`] a resource.
+/// `rowl.save.flush`, to be sent before the app may be stopped. `rowl.save.setting` with a `name`
+/// changes one of the [`PlayerSettings`] to its `value`, or forgets it without one. [`SaveFiles`]
+/// is a service, for showing the slots, and [`ReadLines`] a resource.
 #[derive(Debug)]
 pub struct SaveModule {
     manifest: ModuleManifest,
@@ -120,8 +125,10 @@ impl Module for SaveModule {
         registrar.service(Arc::clone(&files))?;
         registrar.resource(NowPlaying::default())?;
         registrar.resource(ReadLines::default())?;
+        registrar.resource(PlayerSettings::default())?;
 
         let slot = [("slot", FieldType::Text)];
+        let setting = [("name", FieldType::Text), ("value", FieldType::Any)];
         let loaded = [
             ("slot", FieldType::Text),
             ("scene", FieldType::Id),
@@ -149,6 +156,7 @@ impl Module for SaveModule {
                 load: event(registrar, "rowl.save.load", &slot, false)?,
                 back: event(registrar, "rowl.save.back", &[], false)?,
                 flush: event(registrar, "rowl.save.flush", &[], false)?,
+                setting: event(registrar, "rowl.save.setting", &setting, false)?,
                 written: event(registrar, "rowl.save.written", &slot, true)?,
                 loaded: event(registrar, "rowl.save.loaded", &loaded, true)?,
                 failed: event(registrar, "rowl.save.failed", &failed, false)?,
@@ -162,9 +170,10 @@ impl Module for SaveModule {
         let mut access = Access::new()
             .writes_res::<Story>()
             .writes_res::<NowPlaying>()
-            .writes_res::<ReadLines>();
+            .writes_res::<ReadLines>()
+            .writes_res::<PlayerSettings>();
         for kind in [
-            e.write, e.load, e.back, e.flush, e.start, e.enter, e.line, e.end,
+            e.write, e.load, e.back, e.flush, e.setting, e.start, e.enter, e.line, e.end,
         ] {
             access = access.listens(kind);
         }
@@ -183,6 +192,7 @@ struct Events {
     load: EventTypeId,
     back: EventTypeId,
     flush: EventTypeId,
+    setting: EventTypeId,
     written: EventTypeId,
     loaded: EventTypeId,
     failed: EventTypeId,
@@ -250,6 +260,7 @@ impl System for Keeper {
             let story = cx.res.get_mut::<Story>()?;
             story.set_persistent(&player.profile.persistent_vars);
             cx.res.get_mut::<ReadLines>()?.0 = player.profile.read_lines.iter().copied().collect();
+            cx.res.get_mut::<PlayerSettings>()?.0 = player.profile.settings.clone();
             self.profile = Some(player);
         }
         let story = cx.res.get::<Story>()?;
@@ -344,6 +355,9 @@ impl Keeper {
                 if let Some(old) = self.back(cx)? {
                     state = old;
                 }
+                Ok(())
+            } else if event.kind == self.events.setting {
+                self.set(&event.data, cx.res.get_mut::<PlayerSettings>()?);
                 Ok(())
             } else if event.kind == self.events.flush {
                 self.flush(slot, out);
@@ -570,6 +584,24 @@ impl Keeper {
                 player.dirty = true;
             }
         }
+    }
+
+    /// Changes a setting. It comes into the file with everything else.
+    fn set(&mut self, data: &Data, settings: &mut PlayerSettings) {
+        let (Some(player), Some(Value::Text(name))) = (&mut self.profile, data.get("name")) else {
+            return;
+        };
+        let new = data.get("value").filter(|value| **value != Value::Null);
+        let odd = matches!(new, Some(Value::Float(number)) if !number.is_finite());
+        if odd || name.is_empty() || settings.0.get(name) == new {
+            return;
+        }
+        match new {
+            Some(value) => settings.0.insert(name.clone(), value.clone()),
+            None => settings.0.remove(name),
+        };
+        player.profile.settings.clone_from(&settings.0);
+        player.dirty = true;
     }
 
     /// Writes the profile if something is new.

@@ -1,0 +1,70 @@
+//! What the player has set, as the engine understands it. A game can keep settings of its own next
+//! to these.
+
+use std::collections::BTreeMap;
+
+use rowl_audio::Channel;
+use rowl_schema::Value;
+
+/// What one player prefers, in every save of a game.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Settings {
+    /// `text_speed`: letters come so many times as fast as the author wants, from 0.25 to 8.
+    pub text_speed: f32,
+    /// `text_at_once`: a line is there with all its letters.
+    pub text_at_once: bool,
+    /// `auto_wait`: a line that goes on by itself stays so many times as long, from 0.25 to 4.
+    pub auto_wait: f32,
+    /// `skip_unread`: skipping does not stop at lines that were never read.
+    pub skip_unread: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            text_speed: 1.0,
+            text_at_once: false,
+            auto_wait: 1.0,
+            skip_unread: false,
+        }
+    }
+}
+
+fn number(value: Option<&Value>, [least, most]: [f64; 2]) -> f32 {
+    let number = match value {
+        Some(Value::Float(number)) if number.is_finite() => *number,
+        Some(Value::Int(number)) => *number as f64,
+        _ => 1.0,
+    };
+    number.clamp(least, most) as f32
+}
+
+impl Settings {
+    /// The settings by name. What is missing or makes no sense is as usual.
+    pub fn of(values: &BTreeMap<String, Value>) -> Self {
+        let number = |name: &str, range| number(values.get(name), range);
+        let yes = |name: &str| values.get(name) == Some(&Value::Bool(true));
+        Self {
+            text_speed: number("text_speed", [0.25, 8.0]),
+            text_at_once: yes("text_at_once"),
+            auto_wait: number("auto_wait", [0.25, 4.0]),
+            skip_unread: yes("skip_unread"),
+        }
+    }
+}
+
+/// How loud something is, from 0 to 1: `volume` for everything, `volume_music` and so on for a
+/// channel. With the name of the channel.
+pub(crate) fn volumes(
+    values: &BTreeMap<String, Value>,
+) -> impl Iterator<Item = (&'static str, f32)> {
+    let channels = Channel::ALL.into_iter().map(Channel::name);
+    std::iter::once("").chain(channels).map(|channel| {
+        let value = if channel.is_empty() {
+            values.get("volume")
+        } else {
+            values.get(&format!("volume_{channel}"))
+        };
+        (channel, number(value, [0.0, 1.0]))
+    })
+}

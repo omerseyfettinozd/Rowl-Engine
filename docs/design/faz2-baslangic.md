@@ -10,12 +10,12 @@
 | Alan | Var | Eksik |
 |---|---|---|
 | Diyalog, seçim | Kutu, daktilo, blip, koşullu ve kilitli seçenek, stil dosyası (OY-01, 02, 03, 05, 07, 08) | Kutu ve düğmeleri `rowl-stage` çizer; `rowl-ui`'ye taşınacak |
-| İlerletme | Okundu kaydı (OY-11), otomatik ilerleme, atlama (OY-09, 10; iş 54) | Ekranda düğme, oyuncunun seçtiği hız |
+| İlerletme | Okundu kaydı (OY-11), otomatik ilerleme, atlama (OY-09, 10; iş 54) | Ekranda düğme |
 | Menüler | Hızlı kayıt (OY-19), kayıt listesi verisi | Başlık, duraklatma, kayıt yuvaları, tercihler, geçmiş (OY-13, 17, 18, 20–23), devam et (OY-21) |
-| Profil | Dosya, okunanlar, kalıcı değişkenler | `settings` alanı hiç uygulanmıyor (OY-25) |
+| Profil | Dosya, okunanlar, kalıcı değişkenler, ayarlar (iş 55–56) | Ayar ekranı, dil (OY-23, 25) |
 | Sahne | Arka plan, sprite, kamera konumu ve yakınlığı, paralaks (OY-43, 44) | Geçişler, sarsıntı, flaş, renk tonu, vinyet, kamera süresi (OY-48, 49, 51, 52); katman ve ifade (OY-45, 46), sprite sayfası (OY-47) |
 | Metin | Zengin metin, şekillendirme, yedek yazı tipi (OY-54, 54b, 55, 57) | Yazı ölçeği, yüksek karşıtlık (OY-33, 34) |
-| Ses | Müzik geçişi, SFX, filtre, bastırma, cihaz değişimi (OY-59, 60, 63, 64, 66), satır seslendirmesi | Oyuncunun ses ayarı (OY-61), ortam yatağı (OY-62), uzun müzikte bellek ölçümü (OY-65) |
+| Ses | Müzik geçişi, SFX, filtre, bastırma, cihaz değişimi, kanal sesleri (OY-59–61, 63, 64, 66), satır seslendirmesi | Ortam yatağı (OY-62), uzun müzikte bellek ölçümü (OY-65) |
 | Dil | — | Hepsi (OY-41, 58) |
 | Betik | Koşul, `on_enter`, `on_line`, `on_exit`, değişkenler (HK-06, 07, 09) | Sahne ve ses çağrıları (HK-08), rastgele sayı, `rowl.on` |
 
@@ -70,4 +70,23 @@
 - **Otomatik bekleme:** harfler bitince 1,5 sn ve harf başına 0,04 sn, en çok 30 sn. Yazarın satıra koyduğu süre önceliklidir.
 - **Atlama:** satır başına 50 ms. Menü, okunmamış satır ve hikâye sonu bitirir. Pencere odağı gidince de durur.
 - **Okundu bilgisi:** satır gösterilmeden önceki duruma bakılır; bir satır kendini okunmuş göstermez.
-- **Eksik:** seslendirilen satırda sesin bitmesi beklenmiyor (iş 56).
+- Seslendirilen satırda sesin bitmesi iş 56 ile geldi.
+
+### İş 55 ve 56: oyuncu ayarları (2026-12-24)
+
+- **Yer:** `player-profile.json` içindeki `settings`. Bütün kayıtlar için ortaktır; kayıtla, oyunun sonunda ve pencere kapanırken yazılır.
+- **Adlar:**
+
+| Ad | Değer | Etki |
+|---|---|---|
+| `text_speed` | 0,25–8, olağan 1 | Yazarın harf hızının katı; süren satırı değiştirmez |
+| `text_at_once` | evet/hayır | Satır bir anda gelir |
+| `auto_wait` | 0,25–4, olağan 1 | Otomatik moddaki beklemenin katı; yazarın verdiği süreye dokunmaz |
+| `skip_unread` | evet/hayır | Atlama okunmamış satırda durmaz |
+| `volume` | 0–1 | Her şeyin sesi |
+| `volume_music`, `_sound`, `_voice`, `_ambience`, `_ui` | 0–1 | Kanalın sesi |
+
+- Oyun başka adlarla kendi ayarını ekleyebilir; motor onları olduğu gibi saklar. Anlamsız değer olağana döner, dosyadaki hâli silinmez.
+- Sesler oyunun ilk sesinden önce ayarlanır.
+- Kendi kendine ilerleyen satır, seslendirme bittikten yarım saniye sonra geçer. Atlayan oyuncu beklemez.
+- **Eksik:** ayar ekranı (iş 61). O gelene kadar ayarlar yalnız koddan ya da dosyadan değişir.
