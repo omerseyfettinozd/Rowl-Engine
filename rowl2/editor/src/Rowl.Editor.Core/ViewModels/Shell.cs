@@ -45,6 +45,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public IPanelRegistry Registry { get; }
 
+    /// <summary>The folder of the open project.</summary>
+    public string? Folder => session?.Folder;
+
+    /// <summary>Says something that is not about the project itself.</summary>
+    public void Tell(string notice) => Notice = notice;
+
+    /// <summary>Phones end programs without telling them, so this is done whenever nobody looks.</summary>
+    public void SaveLayout() => store.Write(Layout.Save());
+
     /// <summary>Opens the folder of a project; the one before is closed if that worked.</summary>
     public async Task<bool> OpenAsync(string folder)
     {
@@ -106,7 +115,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         opening++;
-        store.Write(Layout.Save());
+        SaveLayout();
         Close();
     }
 
@@ -141,14 +150,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         session = null;
         (CanUndo, CanRedo) = (false, false);
     }
-}
-
-/// <summary>Keeps where the panels are.</summary>
-public interface ILayoutStore
-{
-    string? Read();
-
-    void Write(string layout);
 }
 
 /// <summary>The panels that come with the editor. They are added like those of anybody else.</summary>

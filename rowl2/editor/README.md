@@ -9,6 +9,7 @@ The editor of Rowl. It talks to the engine through `rowl-ffi` only; its licence 
 | `Rowl.Editor.Core` | Proje oturumu, komutlar, panel kaydı, panel modelleri. Avalonia bilmez |
 | `Rowl.Editor.UI` | Pencere, paneller, sahne görünümü |
 | `Rowl.Editor.Desktop` | Masaüstü girişi; uzun metinler AvaloniaEdit ile |
+| `Rowl.Editor.Android` | Android girişi; uzun metinler sistemin kutusuyla. Çözümde değil, kendi `build.sh` betiği var |
 
 ```bash
 dotnet run -c Release --project src/Rowl.Editor.Desktop -- <proje klasörü>

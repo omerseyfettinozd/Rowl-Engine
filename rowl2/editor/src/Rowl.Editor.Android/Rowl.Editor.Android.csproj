@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Not in the solution: it needs the Android workload of .NET. build.sh makes everything. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>28</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <ApplicationId>com.rowl.editor</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Mistakes of the system are shown to authors, so they need their words. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <RootNamespace>Rowl.Editor.Android</RootNamespace>
+    <!-- The engine for one kind of processor: librowl_ffi.so and libc++_shared.so. -->
+    <EngineLibraries Condition="'$(EngineLibraries)' == ''">$(MSBuildThisFileDirectory)obj/engine/</EngineLibraries>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" />
+    <ProjectReference Include="../Rowl.Editor.UI/Rowl.Editor.UI.csproj" />
+    <AndroidNativeLibrary Include="$(EngineLibraries)arm64-v8a/*.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="$(EngineLibraries)x86_64/*.so" Abi="x86_64" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using Android.App;
+using Android.Content.PM;
+using Android.Runtime;
+using Android.Views;
+using Avalonia;
+using Avalonia.Android;
+using Avalonia.Styling;
+using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.UI;
+using Rowl.Editor.UI.Panels;
+
+namespace Rowl.Editor.Android;
+
+/// <summary>The window. No change of the phone may restart it, or the author would lose their place.</summary>
+[Activity(Name = "com.rowl.editor.MainActivity", Label = "Rowl", MainLauncher = true, Exported = true,
+    LaunchMode = LaunchMode.SingleTask, Theme = "@style/Theme.AppCompat.DayNight.NoActionBar",
+    WindowSoftInputMode = SoftInput.AdjustResize,
+    ConfigurationChanges = ConfigChanges.ColorMode | ConfigChanges.Density | ConfigChanges.FontScale
+        | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.LayoutDirection
+        | ConfigChanges.Locale | ConfigChanges.Navigation | ConfigChanges.Orientation
+        | ConfigChanges.ScreenLayout | ConfigChanges.ScreenSize | ConfigChanges.SmallestScreenSize
+        | ConfigChanges.Touchscreen | ConfigChanges.UiMode)]
+public sealed class MainActivity : AvaloniaMainActivity
+{
+    private static ShellViewModel? Shell => (Avalonia.Application.Current as EditorApp)?.Shell;
+
+    /// <summary>The window that is seen, for what the system shows above it.</summary>
+    internal static MainActivity? Seen { get; private set; }
+
+    /// <summary>Only the first window opens a project by itself.</summary>
+    private static bool started;
+
+    protected override async void OnStart()
+    {
+        base.OnStart();
+        Seen = this;
+        if (Shell is { Folder: not null } shell)
+        {
+            await shell.ReturnAsync();
+        }
+        else if (!started && Shell is { } empty && DeviceProjects.Last is { } last)
+        {
+            started = true;
+            await empty.OpenAsync(last);
+        }
+    }
+
+    /// <summary>
+    /// The system may end the program after this without another word. A project that ended it by itself
+    /// is not remembered, or it would do so again at every start.
+    /// </summary>
+    protected override void OnStop()
+    {
+        Shell?.SaveLayout();
+        DeviceProjects.Last = Shell?.Folder;
+        Seen = Seen == this ? null : Seen;
+        base.OnStop();
+    }
+
+    protected override void OnDestroy()
+    {
+        DeviceProjects.Forget();
+        base.OnDestroy();
+    }
+}
+
+[Application]
+public sealed class EditorProcess(IntPtr handle, JniHandleOwnership transfer)
+    : AvaloniaAndroidApplication<EditorApp>(handle, transfer)
+{
+    protected override AppBuilder CreateAppBuilder() =>
+        AppBuilder.Configure(() => new EditorApp(new AndroidPlatform())).UseAndroid();
+}
+
+internal sealed class AndroidPlatform : IPlatform
+{
+    public ILongTextHost LongText { get; } = new EditTextHost();
+
+    public ILayoutStore Layouts { get; } = new LayoutFile(Path.Combine(DeviceProjects.Private, "layout.json"));
+
+    public IProjectPicker Projects { get; } = new DeviceProjects();
+
+    public IEnumerable<IStyle> Styles => [];
+}

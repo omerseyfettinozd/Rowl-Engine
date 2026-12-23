@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Desktop;
 using Rowl.Editor.UI;
@@ -37,6 +38,8 @@ public static class TestApp
         public ILongTextHost LongText { get; } = new AvaloniaEditHost();
 
         public ILayoutStore Layouts { get; } = new Nowhere();
+
+        public IProjectPicker Projects { get; } = new FolderPicker();
 
         public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
     }
@@ -210,6 +213,70 @@ public sealed class EditorTests : IDisposable
         window.MouseUp(from + new Point(100, 0), MouseButton.Left);
         var share = ((SplitLayout)shell.Layout).Share;
         Assert.InRange(share, 0.28, 0.32);
+    }
+
+    [AvaloniaFact]
+    public async Task A_phone_has_all_panels_in_one_box_and_a_larger_screen_its_own_again()
+    {
+        await shell.OpenAsync(game.Folder);
+        var before = shell.Layout;
+        window.Width = 360;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Single(All<ScenesView>());
+        Assert.Empty(All<CopySceneView>());
+        Click(All<ToggleButton>().Single(tab => tab.Tag as string == BuiltInPanels.Scene));
+        window.UpdateLayout();
+        Assert.Empty(All<ScenesView>());
+        Assert.Single(All<CopySceneView>());
+        Assert.Equal(before, shell.Layout);
+
+        window.Width = 1200;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(All<ScenesView>());
+        Assert.Single(All<CopySceneView>());
+        Assert.Equal(before, shell.Layout);
+    }
+
+    [AvaloniaFact]
+    public async Task A_project_is_copied_into_the_program_and_out_again()
+    {
+        var home = Path.Combine(Path.GetTempPath(), $"home-{Guid.NewGuid():N}");
+        var away = Path.Combine(home, "away");
+        Directory.CreateDirectory(away);
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(game.Folder, ".rowl", "cache"));
+            await File.WriteAllTextAsync(Path.Combine(game.Folder, ".rowl", "cache", "picture"), "made again");
+            Directory.CreateDirectory(Path.Combine(game.Folder, ".rowl-editor"));
+            await File.WriteAllTextAsync(Path.Combine(game.Folder, ".rowl-editor", "notes.json"), "{}");
+            using var from = await window.StorageProvider.TryGetFolderFromPathAsync(new Uri(game.Folder));
+            using var into = await window.StorageProvider.TryGetFolderFromPathAsync(new Uri(away));
+
+            var first = await FolderCopy.TakeAsync(from!, home);
+            var second = await FolderCopy.TakeAsync(from!, home);
+            await FolderCopy.GiveAsync(first, into!);
+            await FolderCopy.GiveAsync(first, into!);
+
+            Assert.Equal(first + " 2", second);
+            var there = Path.Combine(away, Path.GetFileName(first));
+            string[] ours = [.. Files(game.Folder).Where(file => !file.StartsWith(Path.Combine(".rowl", "cache"), StringComparison.Ordinal))];
+            Assert.Contains(Path.Combine(".rowl-editor", "notes.json"), ours);
+            Assert.Equal(ours, Files(first));
+            Assert.Equal(ours, Files(there));
+            Assert.Equal(ours, Files(there + " 2"));
+            Assert.False(Directory.Exists(Path.Combine(first, ".rowl")));
+            Assert.All(ours, file => Assert.Equal(
+                File.ReadAllBytes(Path.Combine(game.Folder, file)), File.ReadAllBytes(Path.Combine(there, file))));
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+
+        static string[] Files(string folder) =>
+            [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Select(file => Path.GetRelativePath(folder, file)).Order(StringComparer.Ordinal)];
     }
 
     [AvaloniaFact]

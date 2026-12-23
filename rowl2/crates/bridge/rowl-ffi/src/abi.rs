@@ -381,6 +381,14 @@ pub extern "C" fn rowl_unsubscribe(project: u64, subscription: u64) -> RowlStatu
     })
 }
 
+/// The library for windows wants this on Android, where it can start a program by itself. Here the
+/// editor has started already, and without this the system would not load the engine at all.
+#[cfg(target_os = "android")]
+// SAFETY: no other function has this name. Only `ANativeActivity_onCreate` calls it, and Android
+// calls that only for an activity that names this library; the editor has none.
+#[unsafe(no_mangle)]
+fn android_main() {}
+
 #[cfg(test)]
 mod tests {
     use std::fs;

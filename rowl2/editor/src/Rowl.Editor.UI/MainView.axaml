@@ -9,14 +9,14 @@
     <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
   </UserControl.KeyBindings>
-  <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="8,6">
+  <DockPanel x:Name="Everything">
+    <WrapPanel DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="8,6">
       <Button x:Name="Open" Content="{ui:Word App.Open}" Click="OnOpen" />
       <Button x:Name="Undo" Content="{ui:Word App.Undo}" Command="{Binding UndoCommand}" />
       <Button x:Name="Redo" Content="{ui:Word App.Redo}" Command="{Binding RedoCommand}" />
       <TextBlock x:Name="Notice" Text="{Binding Notice}" VerticalAlignment="Center" Margin="8,0"
-                 TextTrimming="CharacterEllipsis" />
-    </StackPanel>
+                 TextWrapping="Wrap" />
+    </WrapPanel>
     <Decorator x:Name="Place" />
   </DockPanel>
 </UserControl>

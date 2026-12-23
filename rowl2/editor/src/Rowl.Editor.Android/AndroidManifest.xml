@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <!-- The projects of the author are inside: the system asks before they go with the program. -->
+  <application android:label="Rowl" android:allowBackup="true" android:hasFragileUserData="true" />
+</manifest>

@@ -117,7 +117,8 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - `Dock.Avalonia` kullanılmadı: yerleşim kendi modelimiz (`PanelLayout`), her panel her yere gidebilir. Sürükleyerek taşıma Faz 3'te.
 - `include/rowl.h` üretilmez; C arayüzünün tek kullanıcısı C#. Üretilen dosyayı `build.rs` değil `cargo xtask bindings` yazar.
 - Testler makinedeki .NET 11 çalışma zamanıyla koşar (hedef net10.0).
-- **Yapılmadı:** `Rowl.Editor.Android` ve yerel `EditText` (iş 45 ve 53'ün Android yarısı): makinede .NET Android iş yükü yok. Editörün `LICENSE` dosyası da yok; metni ve hak sahibinin adını Chaple onaylamalı.
+- **Android editörü (iş 45 ve 53'ün Android yarısı) yapıldı:** `Rowl.Editor.Android`, uzun metinde sistemin `EditText` kutusu. Android 9 ve 16 emülatöründe denendi: klasörden proje alma, sahne çizimi, yazma, geri alma, klavye payı, döndürme, süreç ölümünden dönme, projeyi klasöre geri verme (yalnız değişen satırlar farklı). Projeler uygulamanın kendi klasörüne kopyalanır, çünkü motor gerçek dosya ister; SAF ile yerinde açma K38. Gerçek telefonda denenmedi. Çözümde değil, kapı onu derlemez: `editor/src/Rowl.Editor.Android/build.sh`.
+- **Yapılmadı:** Editörün `LICENSE` dosyası; metni ve hak sahibinin adını Chaple onaylamalı.
 
 ### 0.2 Kim ne yapar
 

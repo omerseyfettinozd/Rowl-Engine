@@ -5,6 +5,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
 
@@ -16,6 +17,8 @@ public interface IPlatform
     ILongTextHost LongText { get; }
 
     ILayoutStore Layouts { get; }
+
+    IProjectPicker Projects { get; }
 
     /// <summary>How the controls look that only this platform has.</summary>
     IEnumerable<IStyle> Styles { get; }
@@ -45,15 +48,19 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, platform.LongText);
         Shell = new ShellViewModel(registry, platform.Layouts);
-        var main = new MainView(Shell, views);
+        MainView Main() => new(Shell, views, platform.Projects);
         switch (ApplicationLifetime)
         {
             case IClassicDesktopStyleApplicationLifetime desktop:
-                desktop.MainWindow = new MainWindow(Shell, main);
+                desktop.MainWindow = new MainWindow(Shell, Main());
                 desktop.Exit += (_, _) => Shell.Dispose();
                 break;
+            // Phones may take a window away and want a new one, while the project stays open.
+            case IActivityApplicationLifetime activities:
+                activities.MainViewFactory = Main;
+                break;
             case ISingleViewApplicationLifetime single:
-                single.MainView = main;
+                single.MainView = Main();
                 break;
         }
         base.OnFrameworkInitializationCompleted();

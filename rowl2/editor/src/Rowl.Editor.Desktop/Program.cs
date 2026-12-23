@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using Avalonia;
 using Avalonia.Styling;
+using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI;
 using Rowl.Editor.UI.Panels;
@@ -47,36 +48,7 @@ internal sealed class DesktopPlatform : IPlatform
     public ILayoutStore Layouts { get; } = new LayoutFile(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rowl-editor", "layout.json"));
 
+    public IProjectPicker Projects { get; } = new FolderPicker();
+
     public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
-}
-
-/// <summary>The layout of this person on this computer. Without it the editor starts as it came.</summary>
-internal sealed class LayoutFile(string path) : ILayoutStore
-{
-    public string? Read()
-    {
-        try
-        {
-            return File.Exists(path) ? File.ReadAllText(path) : null;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    public void Write(string layout)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var next = path + ".new";
-            File.WriteAllText(next, layout);
-            File.Move(next, path, overwrite: true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // Closing the editor must not fail because of this.
-        }
-    }
 }
