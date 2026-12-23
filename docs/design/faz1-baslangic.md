@@ -5,6 +5,82 @@
 - Premium, çevrim içi hizmet ve ödeme işi yoktur. Yalnız K58 kancaları vardır (`cevrimici-temel.md:9-11`).
 - Ölçülmeyenler "ölçülmedi" diye kalır. Sayı uydurulmaz.
 
+## 0. Çalışma planı (2026-12-23)
+
+Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir dalga, kapısı yeşil olmadan bitmiş sayılmaz.
+
+### 0.1 Dalgalar
+
+| Dalga | İşler | Ne çıkar | Kapı |
+|---|---|---|---|
+| D0 İskelet | 1, 2, 3, 4, 18 | Boş `rowl2/` ağacı, katman ve lisans denetimi, tek komutluk yerel kapı | Bilerek konan yasak bağlantı ve yasak lisans kırmızı verir; temiz ağaç yeşil |
+| D1 Veri ve temel | 5, 6, 7, 16, 17, 19 | Proje biçimi, kimlikler, telemetri, dosya erişimi | Örnek proje okunur; kimlik çevirisi iki koşuda bayt bayt aynı; telemetri p99 bütçede |
+| D2 Şema ve paket | 8, 9, 10, 11, 12, 14, 15, 20, 22 | Bileşen şemaları, değişkenler, kayıt biçimi, imzalı paket | Bilinmeyen alan korunur; bozuk paket reddedilir; fuzz temiz |
+| D3 Çalışan çekirdek | 13, 23, 24, 25, 31 | Sahne, modül düzeni, başsız çalışma anı, geri sarma kaydı | Aynı girdi aynı olay sırasını verir; bevy türü dışarı sızmaz; Miri sonucu yazılır |
+| D4 Hikâye | 26, 27, 28, 29, 30 | Konuşma, seçim, koşul, kayıt, dönüştürücü, bot | **Kapı A:** `first_light` dönüşür, bot bütün dalları gezer, kaydet/yükle geçer |
+| D5 Oyuncu (masaüstü) | 32, 33, 36, 37, 38, 39, 40, 41, 42, 43 | Pencere, çizim, metin, ses, betik | Linux'ta oynanır; altın kareler tolerans içinde |
+| D6 Oyuncu (Android) | 21, 34, 35, 44 | Android arka ucu, askı dönüşü | **Kapı B:** iş 44'ün ölçümleri. Telefon gerekince Chaple'a sorulur |
+| D7 Editör temeli | 45, 46, 47, 48, 49, 50, 51, 52, 53 | Köprü, boş kabuk, tek alan düzenleme, önizleme | **Kapı C:** bir satır değişir, git farkı tek alan, önizleme 33 ms içinde yenilenir |
+
+- 45, 46 ve 49 yalnız D0–D2'ye bağlıdır; D3–D4 sürerken boş işçiyle öne alınabilir.
+- Riskli işler dalganın başında denenir: 23 (`dynamic.rs`), 37 (daktilo, ruby, glifo ↔ wgpu atlası), 47 (panik sözleşmesi).
+
+### 0.2 Kim ne yapar
+
+| Rol | Model | İşler |
+|---|---|---|
+| Şef ve çekirdek yazarı | Opus 5.6 | Plan, arayüz ve test sözleşmesi, birleştirme, ölçüm, commit. Kendi yazdığı: 3, 9, 11, 13, 22, 23, 24, 25, 28, 47, 48 |
+| Zor işçi (çok dosyalı, depoda gezen) | Sonnet 5.6, medium | 17, 20, 26, 27, 29, 30, 32–35, 37, 41, 42, 44, 49, 50, 51 |
+| Kalıplı işçi (sınırı belli, tek seferde dosya üreten) | Gemini Helium, medium | 1, 2, 5–8, 10, 12, 14–16, 18, 19, 21, 31, 36, 38–40, 43, 45, 46, 52, 53; Opus ve Sonnet kodunun ikinci göz denetimi |
+| Yedek ve angarya | Muse Ember 1.1 max (opencode, ücretsiz); o da tıkanırsa SubQ Savant 1.4 | 4, belge ve test verisi, basit düzeltmeler |
+
+- Hydrogen kullanılmaz (Chaple, 2026-12-23).
+- Yazan model kendi kodunu denetlemez.
+
+### 0.3 Bir işin yolu
+
+1. Şef arayüzü ve kabul testlerini yazar. Testler işçiye gösterilmez, yalnız sözleşme gösterilir.
+2. İşçi dosyayı üretir. Dış modeller depoya yazmaz; çıktıyı şef uygular.
+3. Şef derler, testleri ve katman denetimini koşar, farkı okur.
+4. Başka bir model denetler. Bulgu ancak kodda doğrulanırsa düzeltilir.
+5. İki denemede geçmeyen iş bir üst modele çıkar: Helium → Sonnet → Opus.
+6. Kapı yeşilse commit ve push yapılır, bu tablo güncellenir.
+
+- Aynı dosyaya iki işçi verilmez. Aynı anda en çok bir Sonnet ve üç dış işçi çalışır.
+- Claude 5 saatlik kotası %85'e gelince yeni iş verilmez, ara sonuç kaydedilir.
+
+### 0.4 Rol seçiminin dayanağı
+
+Artificial Analysis ham verisi, 2026-12-23. Kod ajanı puanı 100 üzerinden; maliyet iş başına.
+
+| Model ve ayar | Kod ajanı puanı | Maliyet | Çıktı token'ı |
+|---|---|---|---|
+| Opus 5.6 medium | 57,6 | 1,64 $ | 26 bin |
+| Sonnet 5.6 medium | 50,2 | 0,66 $ | 22 bin |
+| DeepSeek V4.1 Flash 1214 max | 49,0 | 0,43 $ | 79 bin |
+| Gemini Helium high | 46,9 | 1,27 $ | 52 bin |
+| Muse Ember 1.1 max | 45,9 | 0,08 $ | 50 bin |
+| GLM-5.3 max | 40,1 | 5,41 $ | 98 bin |
+| Gemini Helium medium | 33,8 | 0,63 $ | 26 bin |
+
+Kendi sınavımız: biçim koruyan JSON düzenleme (iş 49'un küçük hâli), tek deneme, 16 gizli test. Tek görev olduğu için yalnız eleme sayılır, sıralama kanıtı değildir.
+
+| Model | Geçen test | Süre |
+|---|---|---|
+| Sonnet 5.6 medium | 16/16 | 39 sn |
+| Gemini Helium medium | 16/16 | 47 sn |
+| Muse Ember 1.1 (opencode varsayılan ayarı) | 16/16 | 120 sn |
+| big-pickle (kimliği belirsiz) | 16/16 | 220 sn |
+| SubQ Savant 1.4 | 16/16 | 258 sn |
+| Hy4 Flash | 15/16 | 114 sn |
+| Iceman | 16/16 | 457 sn |
+| DeepSeek V4.1 Flash | derlenmedi | 537 sn |
+| MiMo V2.6 Flash, Nemotron 3.5 Super VL | 540 sn'de yanıt yok | — |
+
+GLM-5.3 (OpenRouter ücretsiz) ve NVIDIA üstündeki Kimi ile GLM deneme çağrısına bile yanıt vermedi.
+
+- Helium medium sınırı belli tek dosyada tam puan aldı, ama uzun ajan işinde Helium high'ın 13 puan altında. Bu yüzden ona depoda gezme gerektiren iş verilmez.
+
 ## 1. İskelet
 
 | # | İş | Neden (kaynak belge:satır) | Bağımlı | Büyüklük (S/M/L) | Bitti ölçütü |
@@ -90,7 +166,7 @@
 | Karar | Etki | Kaynak |
 |---|---|---|
 | JSON kararı onayı netleşmeli. ADR 0001 "onay Chaple'da" der, yol haritası onaylandı der | Veri biçimi satırları 5-15 netleşmeden başlamaz | `0001-veri-bicimi.md:3`; `faz0-yol-haritasi.md:89` |
-| Dock kesin kararı ve Chaple'ın gerçek pencerede denemesi | Yalnız editör kabuğu bekler. İskelet ve çekirdek beklemez | `faz0-yol-haritasi.md:97` |
+| K27 düzeltme listesi (Chaple hazırlıyor) | Karar 35 Faz 1'i buna bağlar. Teknik olarak yalnız D7 editör işleri etkilenir | `faz0-yol-haritasi.md` karar 35, 38 |
 | Komut ve kalıcı geçmiş deposunun sahibi | Satır 50'nin kalıcı geçmiş kısmı bekler. Tek alan yolu beklemez | `editor-modulleri.md:242` |
 | Gerçek orta ve alt sınır cihazı alımı | Satır 44 kalibrasyonu bekler. Emülatör işi beklemez | `butceler.md:108`; `faz0-yol-haritasi.md:114` |
 
