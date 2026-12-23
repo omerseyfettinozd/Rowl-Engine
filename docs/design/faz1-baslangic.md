@@ -118,7 +118,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - `include/rowl.h` üretilmez; C arayüzünün tek kullanıcısı C#. Üretilen dosyayı `build.rs` değil `cargo xtask bindings` yazar.
 - Testler makinedeki .NET 11 çalışma zamanıyla koşar (hedef net10.0).
 - **Android editörü (iş 45 ve 53'ün Android yarısı) yapıldı:** `Rowl.Editor.Android`, uzun metinde sistemin `EditText` kutusu. Android 9 ve 16 emülatöründe denendi: klasörden proje alma, sahne çizimi, yazma, geri alma, klavye payı, döndürme, süreç ölümünden dönme, projeyi klasöre geri verme (yalnız değişen satırlar farklı). Projeler uygulamanın kendi klasörüne kopyalanır, çünkü motor gerçek dosya ister; SAF ile yerinde açma K38. Gerçek telefonda denenmedi. Çözümde değil, kapı onu derlemez: `editor/src/Rowl.Editor.Android/build.sh`.
-- **Yapılmadı:** Editörün `LICENSE` dosyası; metni ve hak sahibinin adını Chaple onaylamalı.
+- Editörün lisansı `rowl2/editor/LICENSE`: FSL-1.1-MIT, hak sahibi Ömer Seyfettin Özdemir (2026-12-23).
 
 ### 0.2 Kim ne yapar
 
@@ -313,7 +313,7 @@ GLM-5.3 (OpenRouter ücretsiz) ve NVIDIA üstündeki Kimi ile GLM deneme çağr�
 
 | Karar | Etki | Kaynak |
 |---|---|---|
-| K27 düzeltme listesi (Chaple hazırlıyor) | Karar 41: Faz 1 beklemez, yalnız D7 editör işleri bekler | `faz0-yol-haritasi.md` karar 35, 38, 41 |
+| K27 düzeltme listesi: geldi, prototipte yapıldı | Bekleten yok | `faz0-yol-haritasi.md` karar 43 |
 | Komut ve kalıcı geçmiş deposunun sahibi | Satır 50'nin kalıcı geçmiş kısmı bekler. Tek alan yolu beklemez | `editor-modulleri.md:242` |
 | Gerçek orta ve alt sınır cihazı alımı | Satır 44 kalibrasyonu bekler. Emülatör işi beklemez | `butceler.md:108`; `faz0-yol-haritasi.md:114` |
 
