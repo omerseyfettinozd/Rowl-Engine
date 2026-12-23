@@ -2,8 +2,8 @@ use crate::error::RenderError;
 
 /// A graphics card that is ready to draw.
 pub struct Gpu {
-    /// Which card and driver it is.
-    pub info: wgpu::AdapterInfo,
+    /// The card and how it is reached, for logs and reports.
+    pub name: String,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
 }
@@ -29,8 +29,9 @@ impl Gpu {
             })
             .await
             .map_err(|error| RenderError::NoGpu(error.to_string()))?;
+        let info = adapter.get_info();
         Ok(Self {
-            info: adapter.get_info(),
+            name: format!("{} ({})", info.name, info.backend),
             device,
             queue,
         })

@@ -6,13 +6,11 @@ use crate::gpu::Gpu;
 /// A target that no window shows: for the small pictures of saves, and for tests.
 pub struct Picture {
     texture: wgpu::Texture,
-    /// What to paint on.
-    pub view: wgpu::TextureView,
+    pub(crate) view: wgpu::TextureView,
 }
 
 impl Picture {
-    /// The format of every picture, for the painter.
-    pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+    pub(crate) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
     /// A picture of `width` times `height` pixels.
     pub fn new(gpu: &Gpu, [width, height]: [u32; 2]) -> Result<Self, RenderError> {
@@ -41,6 +39,10 @@ impl Picture {
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         Ok(Self { texture, view })
+    }
+
+    pub(crate) fn size(&self) -> [u32; 2] {
+        [self.texture.width(), self.texture.height()]
     }
 
     /// The pixels, row by row, four bytes each. It waits for the graphics card, so not for

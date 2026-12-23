@@ -13,7 +13,7 @@ struct Bench {
 
 fn bench() -> Bench {
     let gpu = pollster::block_on(Gpu::without_window()).unwrap();
-    let painter = Painter::new(&gpu, Picture::FORMAT).unwrap();
+    let painter = Painter::new(&gpu).unwrap();
     Bench { gpu, painter }
 }
 
@@ -29,7 +29,7 @@ impl Bench {
             size: [100.0, 50.0],
             quads,
         };
-        let painted = self.painter.paint(&self.gpu, &picture.view, size, &list);
+        let painted = self.painter.paint(&self.gpu, &picture, &list);
         let pixels = picture.read(&self.gpu).unwrap();
         assert_eq!(pixels.len(), size[0] as usize * size[1] as usize * 4);
         let at = move |x, y| {
@@ -48,6 +48,7 @@ fn near(a: [u8; 4], b: [u8; 4]) {
 #[test]
 fn quads_are_where_they_belong() {
     let mut bench = bench();
+    assert!(!bench.gpu.name.is_empty());
     let half = Quad::plain(Rect::new(0.0, 0.0, 50.0, 50.0), RED);
     let turned = Quad {
         transform: Transform::rotate(90.0).then(Transform::translate(90.0, 10.0)),

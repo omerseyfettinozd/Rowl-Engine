@@ -5,6 +5,7 @@ use rowl_frame::{Blend, DrawList, TextureId};
 use crate::error::RenderError;
 use crate::gpu::Gpu;
 use crate::mesh::{Mesh, Vertex};
+use crate::picture::Picture;
 use crate::texture;
 
 /// What came of drawing one frame.
@@ -30,8 +31,12 @@ pub struct Painter {
 }
 
 impl Painter {
-    /// A painter for targets of one format.
-    pub fn new(gpu: &Gpu, format: wgpu::TextureFormat) -> Result<Self, RenderError> {
+    /// A painter for pictures.
+    pub fn new(gpu: &Gpu) -> Result<Self, RenderError> {
+        Self::with_format(gpu, Picture::FORMAT)
+    }
+
+    fn with_format(gpu: &Gpu, format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         let device = &gpu.device;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
@@ -99,8 +104,12 @@ impl Painter {
         self.images.remove(&id);
     }
 
-    /// Draws a list on a target of `size` pixels, over black.
-    pub fn paint(
+    /// Draws a list on a picture, over black.
+    pub fn paint(&mut self, gpu: &Gpu, picture: &Picture, list: &DrawList) -> Painted {
+        self.paint_on(gpu, &picture.view, picture.size(), list)
+    }
+
+    fn paint_on(
         &mut self,
         gpu: &Gpu,
         target: &wgpu::TextureView,
