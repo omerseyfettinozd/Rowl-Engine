@@ -596,6 +596,28 @@ mod tests {
     }
 
     #[test]
+    fn what_is_wrong_is_told() {
+        let game = game();
+        let project = game.project;
+        // SAFETY: `read` gives places that live through the call.
+        let problems =
+            || read(|to, size, needed| unsafe { rowl_problems(project, to, size, needed) });
+        // SAFETY: as above.
+        let shown =
+            || read(|to, size, needed| unsafe { rowl_view_problems(project, to, size, needed) });
+        assert_eq!((problems().as_str(), shown().as_str()), ("[]", "[]"));
+        fs::write(game.folder.join("chapters/c/a.scene.json"), "{").unwrap();
+        let mut changed = 0;
+        // SAFETY: it lives through the call.
+        let status = unsafe { rowl_refresh(project, &mut changed) };
+        assert_eq!(status, RowlStatus::Ok);
+        assert!(problems().contains("a.scene.json"));
+        let open = crate::bridge::project(project).unwrap_or_else(|_| panic!("it is open"));
+        open.leave_problem("a picture is missing");
+        assert_eq!(shown(), r#"["a picture is missing"]"#);
+    }
+
+    #[test]
     fn listeners_can_leave_after_a_panic() {
         extern "C" fn slow(entered: usize, _: i32, _: *const u8, _: usize) {
             // SAFETY: the test keeps it until the call is over.

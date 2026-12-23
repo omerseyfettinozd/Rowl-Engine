@@ -432,3 +432,14 @@ fn mistakes_have_words() {
         "Editor { files: 4, undo: 0, redo: 0, .. }"
     );
 }
+
+#[test]
+fn a_file_that_cannot_be_read_is_not_taken_for_a_missing_one() {
+    let folder = project("unreadable");
+    let mut editor = folder.open();
+    let path = folder.0.join(FILE);
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    let done = editor.set(id(SCENE), "/title", Some(&json!("Yeni")), false);
+    assert!(matches!(done, Err(EditError::File(_))), "{done:?}");
+}

@@ -292,6 +292,11 @@ impl Project {
         Ok(shot.rgba)
     }
 
+    #[cfg(test)]
+    pub(crate) fn leave_problem(&self, text: &str) {
+        lock(&self.problems).push(text.to_owned());
+    }
+
     pub(crate) fn picture_problems(&self) -> String {
         Json::from(lock(&self.problems).clone()).to_string()
     }
