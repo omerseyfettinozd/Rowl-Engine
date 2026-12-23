@@ -1,0 +1,42 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.script",
+  "version": 1,
+  "label": "Schema.Script",
+  "icon": "script",
+  "category": "logic",
+  "fields": [
+    {
+      "name": "file",
+      "type": "asset:script",
+      "label": "Schema.Script.File"
+    },
+    {
+      "name": "code",
+      "type": "string",
+      "label": "Schema.Script.Code",
+      "default": "",
+      "inspector": {
+        "multiline": true
+      }
+    },
+    {
+      "name": "on_enter",
+      "type": "string",
+      "label": "Schema.Script.OnEnter",
+      "default": ""
+    },
+    {
+      "name": "on_line",
+      "type": "string",
+      "label": "Schema.Script.OnLine",
+      "default": ""
+    },
+    {
+      "name": "on_exit",
+      "type": "string",
+      "label": "Schema.Script.OnExit",
+      "default": ""
+    }
+  ]
+}

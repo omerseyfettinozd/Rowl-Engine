@@ -1,0 +1,154 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.transition",
+  "version": 1,
+  "label": "Schema.Transition",
+  "icon": "transition",
+  "category": "scene",
+  "fields": [
+    {
+      "name": "effect",
+      "type": "enum",
+      "label": "Schema.Transition.Effect",
+      "default": "fade",
+      "values": [
+        "fade",
+        "dissolve",
+        "wipe",
+        "iris",
+        "slide",
+        "push",
+        "flash"
+      ]
+    },
+    {
+      "name": "duration",
+      "type": "float",
+      "label": "Schema.Transition.Duration",
+      "default": 1,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "direction",
+      "type": "enum",
+      "label": "Schema.Transition.Direction",
+      "default": "left",
+      "values": [
+        "left",
+        "right",
+        "up",
+        "down"
+      ]
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "label": "Schema.Transition.Color",
+      "default": "#000000"
+    },
+    {
+      "name": "flash",
+      "type": "struct",
+      "label": "Schema.Transition.Flash",
+      "default": {
+        "color": "#ffffff",
+        "duration": 0,
+        "intensity": 0
+      },
+      "fields": [
+        {
+          "name": "color",
+          "type": "color",
+          "label": "Schema.Transition.Flash.Color",
+          "default": "#ffffff"
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "label": "Schema.Transition.Flash.Duration",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "intensity",
+          "type": "float",
+          "label": "Schema.Transition.Flash.Intensity",
+          "default": 0,
+          "inspector": {
+            "max": 1,
+            "min": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "tint",
+      "type": "struct",
+      "label": "Schema.Transition.Tint",
+      "default": {
+        "color": "#ffffff",
+        "opacity": 0
+      },
+      "fields": [
+        {
+          "name": "color",
+          "type": "color",
+          "label": "Schema.Transition.Tint.Color",
+          "default": "#ffffff"
+        },
+        {
+          "name": "opacity",
+          "type": "float",
+          "label": "Schema.Transition.Tint.Opacity",
+          "default": 0,
+          "inspector": {
+            "max": 1,
+            "min": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "vignette",
+      "type": "struct",
+      "label": "Schema.Transition.Vignette",
+      "default": {
+        "color": "#000000",
+        "intensity": 0,
+        "radius": 0.75
+      },
+      "fields": [
+        {
+          "name": "color",
+          "type": "color",
+          "label": "Schema.Transition.Vignette.Color",
+          "default": "#000000"
+        },
+        {
+          "name": "intensity",
+          "type": "float",
+          "label": "Schema.Transition.Vignette.Intensity",
+          "default": 0,
+          "inspector": {
+            "max": 1,
+            "min": 0
+          }
+        },
+        {
+          "name": "radius",
+          "type": "float",
+          "label": "Schema.Transition.Vignette.Radius",
+          "default": 0.75,
+          "inspector": {
+            "max": 1,
+            "min": 0
+          }
+        }
+      ]
+    }
+  ]
+}

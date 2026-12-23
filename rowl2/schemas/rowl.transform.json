@@ -1,0 +1,147 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.transform",
+  "version": 1,
+  "label": "Schema.Transform",
+  "icon": "move",
+  "category": "scene",
+  "fields": [
+    {
+      "name": "position",
+      "type": "vec2",
+      "label": "Schema.Transform.Position",
+      "default": [
+        0,
+        0
+      ],
+      "saved": true
+    },
+    {
+      "name": "size",
+      "type": "vec2",
+      "label": "Schema.Transform.Size",
+      "default": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "scale",
+      "type": "float",
+      "label": "Schema.Transform.Scale",
+      "default": 1,
+      "saved": true
+    },
+    {
+      "name": "rotation",
+      "type": "float",
+      "label": "Schema.Transform.Rotation",
+      "default": 0,
+      "saved": true
+    },
+    {
+      "name": "layer",
+      "type": "int",
+      "label": "Schema.Transform.Layer",
+      "default": 0
+    },
+    {
+      "name": "enter",
+      "type": "struct",
+      "label": "Schema.Transform.Enter",
+      "default": {
+        "direction": "left",
+        "duration": 0,
+        "effect": "none"
+      },
+      "fields": [
+        {
+          "name": "effect",
+          "type": "enum",
+          "label": "Schema.Transform.Enter.Effect",
+          "default": "none",
+          "values": [
+            "none",
+            "fade",
+            "dissolve",
+            "wipe",
+            "iris",
+            "slide",
+            "push",
+            "flash"
+          ]
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "label": "Schema.Transform.Enter.Duration",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "label": "Schema.Transform.Enter.Direction",
+          "default": "left",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exit",
+      "type": "struct",
+      "label": "Schema.Transform.Exit",
+      "default": {
+        "direction": "left",
+        "duration": 0,
+        "effect": "none"
+      },
+      "fields": [
+        {
+          "name": "effect",
+          "type": "enum",
+          "label": "Schema.Transform.Exit.Effect",
+          "default": "none",
+          "values": [
+            "none",
+            "fade",
+            "dissolve",
+            "wipe",
+            "iris",
+            "slide",
+            "push",
+            "flash"
+          ]
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "label": "Schema.Transform.Exit.Duration",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "label": "Schema.Transform.Exit.Direction",
+          "default": "left",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -266,7 +266,47 @@ fn check_declarations(fields: &[FieldSchema], path: &str, out: &mut Vec<String>)
     }
 }
 
+/// The value of a field without a default: the plainest one that fits.
+fn empty_value(field: &FieldSchema) -> Value {
+    match &field.type_name {
+        FieldType::Bool => Value::Bool(false),
+        FieldType::Int => Value::Int(0),
+        FieldType::Float => Value::Float(0.0),
+        FieldType::Text | FieldType::Translated => Value::Text(String::new()),
+        FieldType::Color => Value::Text("#ffffff".to_owned()),
+        FieldType::Vec2 => Value::List(vec![Value::Float(0.0), Value::Float(0.0)]),
+        FieldType::Enum => Value::Text(field.values.first().cloned().unwrap_or_default()),
+        FieldType::Struct => Value::Map(BTreeMap::new()),
+        FieldType::Any | FieldType::Asset(_) | FieldType::Ref(_) => Value::Null,
+        FieldType::List(_) => Value::List(Vec::new()),
+    }
+}
+
+fn fill_fields(fields: &[FieldSchema], data: &mut BTreeMap<String, Value>) {
+    for field in fields {
+        let value = data
+            .entry(field.name.clone())
+            .or_insert_with(|| field.default.clone().unwrap_or_else(|| empty_value(field)));
+        fill_value(field, value);
+    }
+}
+
+fn fill_value(field: &FieldSchema, value: &mut Value) {
+    match value {
+        Value::Map(members) if *field.type_name.innermost() == FieldType::Struct => {
+            fill_fields(&field.fields, members);
+        }
+        Value::List(items) => items.iter_mut().for_each(|item| fill_value(field, item)),
+        _ => {}
+    }
+}
+
 impl ComponentSchema {
+    /// Gives every missing field its value, inside structs too; present ones are not touched.
+    pub fn fill(&self, data: &mut BTreeMap<String, Value>) {
+        fill_fields(&self.fields, data);
+    }
+
     /// What is wrong with the schema itself, as `path: reason`; empty when it can be used.
     pub fn check(&self) -> Vec<String> {
         let mut out = Vec::new();

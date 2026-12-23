@@ -140,6 +140,14 @@ Nesne kimlikleri (`"bg1"`) de `"obj:" + düğüm + ":" + eski_id` ile aynı yold
 | `camera` | `rowl.camera` | konum, yakınlaşma, dönüş, kaydırma/yakınlaşma süresi, yumuşatma, sarsıntı (şiddet/süre/frekans) |
 | `transition` | `rowl.transition` | tür, süre, renk, flaş (renk/süre/şiddet), renk tonu (renk/opaklık) |
 
+**Kesin alanlar `rowl2/schemas/rowl.*.json` dosyalarındadır (D2, 2026-12-23).** Tablodan ayrılan ya da tabloda yazmayan noktalar:
+- `rowl.camera.position` ekran merkezinden sapmadır, varsayılanı `[0, 0]`. Eski kayıttaki `x`, `y` değerinden `960, 540` çıkarılır.
+- `rowl.dialogue.text_speed` saniyedeki harf sayısıdır, 0 anında gösterir. Eskisi harf başına milisaniyeydi: `1000 / eski`.
+- Süreler saniyedir. Geçişte yön ayrı alandır (`direction`), türün adında değildir.
+- Daktilo ve konuşma sesi (`typewriter_sound`, `voice_blip`), vinyet, saydamlık ve paralaks şemaya girdi. Kutu ve düğme görünümü stil dosyasındadır (`box_style`).
+- Seçeneğin `if_false` alanında üçüncü değer `default` vardır: projenin ayarını kullanır.
+- `asset:` ve `ref:` alanlarının boş değeri `null`'dır. Eksik alan varsayılanını alır, bilinmeyen alan korunur.
+
 Bugünkü bütün alanlar bu tabloda bir yere taşınır. Alan alan eşleme §11'de.
 
 **Nesne giriş/çıkış efekti (karar 37, 2026-12-13):** `rowl.transform` taşıyan her nesne `enter` / `exit` alır: `{ effect, duration, direction? }`. `effect` listesi `rowl.transition` türleriyle aynıdır (solma, dissolve, silme, iris, kayma/itme, flaş); modların kaydettiği geçiş efektleri de seçilebilir. Aşağıdaki şema örneğindeki karakter `enter` enum'u bu genel alana taşınır.

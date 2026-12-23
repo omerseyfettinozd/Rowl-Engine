@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use rowl_schema::{ComponentSchema, Document, FieldType, Value};
+use rowl_schema::{ComponentSchema, Document, FieldType, RegistryError, SchemaRegistry, Value};
+use rowl_util::Id;
 
 fn schema(fields: &str) -> ComponentSchema {
     let text = format!(
@@ -87,7 +88,14 @@ fn values_are_checked_against_their_type() {
     ] {
         let s = schema(&format!(r#"{{"name":"x","type":"{kind}"}}"#));
         assert_eq!(s.check(), [""; 0], "{kind}");
+        let published = jsonschema::options()
+            .should_validate_formats(true)
+            .build(&s.to_json_schema())
+            .unwrap();
+        let outside =
+            |v: &str| published.is_valid(&serde_json::from_str(&format!("{{\"x\":{v}}}")).unwrap());
         for v in good {
+            assert!(outside(v), "{kind} {v}");
             assert_eq!(
                 s.check_data(&data(&format!("{{\"x\":{v}}}"))),
                 [""; 0],
@@ -95,6 +103,7 @@ fn values_are_checked_against_their_type() {
             );
         }
         for v in bad {
+            assert!(!outside(v) || v == "1.0", "{kind} {v}");
             assert_eq!(
                 s.check_data(&data(&format!("{{\"x\":{v}}}"))).len(),
                 1,
@@ -147,4 +156,79 @@ fn bad_declarations_are_found() {
     s.version = 0;
     s.requires = vec![s.type_name.clone()];
     assert_eq!(s.check().len(), 2);
+}
+
+#[test]
+fn missing_fields_take_their_values() {
+    let s = schema(
+        r#"{"name":"n","type":"int","default":7},{"name":"c","type":"color"},{"name":"e","type":"enum","values":["p","q"]},{"name":"r","type":"ref:scene"},{"name":"v","type":"vec2"},{"name":"s","type":"struct","fields":[{"name":"x","type":"bool"}]},{"name":"l","type":"list<struct>","fields":[{"name":"y","type":"string"}]}"#,
+    );
+    let mut filled = data(r#"{"l":[{"z":1}],"new":2}"#);
+    s.fill(&mut filled);
+    assert_eq!(
+        filled,
+        data(
+            r##"{"n":7,"c":"#ffffff","e":"p","r":null,"v":[0.0,0.0],"s":{"x":false},"l":[{"y":"","z":1}],"new":2}"##
+        )
+    );
+    assert_eq!(s.check_data(&filled), [""; 0]);
+    let mut set = data(r#"{"n":1}"#);
+    s.fill(&mut set);
+    assert_eq!(set["n"], Value::Int(1));
+}
+
+#[test]
+fn the_registry_finds_types_and_fields_once() {
+    let mut registry = SchemaRegistry::default();
+    let first = schema(r#"{"name":"a","type":"vec2"},{"name":"b","type":"ref:scene"}"#);
+    let id = registry.register(first.clone()).unwrap();
+    assert!(matches!(
+        registry.register(first.clone()),
+        Err(RegistryError::Duplicate(_))
+    ));
+    assert!(matches!(
+        registry.register(schema(r#"{"name":"x","type":"enum"}"#)),
+        Err(RegistryError::Invalid(_, problems)) if problems.len() == 1
+    ));
+    let mut second = schema("");
+    second.type_name = "a.c".parse().unwrap();
+    second.requires = vec!["a.b".parse().unwrap(), "a.missing".parse().unwrap()];
+    let second_id = registry.register(second).unwrap();
+    assert_eq!((id.index(), second_id.index()), (0, 1));
+    assert_eq!(registry.lookup("a.b"), Ok(id));
+    assert_eq!(registry.get(id), Some(&first));
+    assert_eq!(
+        registry.iter().map(|(id, _)| id).collect::<Vec<_>>(),
+        [id, second_id]
+    );
+    let missing = registry.missing_requirements();
+    assert_eq!(missing.len(), 1);
+    assert_eq!(
+        (missing[0].0.as_str(), missing[0].1.as_str()),
+        ("a.c", "a.missing")
+    );
+
+    let field = registry.field::<Option<Id>>("a.b", "b").unwrap();
+    assert_eq!((field.component(), field.index()), (id, 1));
+    assert!(registry.field::<[f64; 2]>("a.b", "a").is_ok());
+    assert!(registry.field::<Value>("a.b", "a").is_ok());
+    assert!(matches!(
+        registry.field::<f64>("a.b", "a"),
+        Err(RegistryError::WrongType(..))
+    ));
+    assert!(matches!(
+        registry.field::<f64>("a.b", "z"),
+        Err(RegistryError::UnknownField(..))
+    ));
+    let message = |e: RegistryError| e.to_string();
+    let wrong = registry.field::<f64>("a.b", "a").unwrap_err();
+    assert_eq!(message(wrong), "field `a` of component `a.b` is `vec2`");
+    let twice = registry.register(first).unwrap_err();
+    assert_eq!(message(twice), "component `a.b` is registered twice");
+    for unknown in ["a.z", "not a name"] {
+        assert!(matches!(
+            registry.field::<f64>(unknown, "a"),
+            Err(RegistryError::UnknownComponent(_))
+        ));
+    }
 }

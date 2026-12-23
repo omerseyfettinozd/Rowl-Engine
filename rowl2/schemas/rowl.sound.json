@@ -1,0 +1,40 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.sound",
+  "version": 1,
+  "label": "Schema.Sound",
+  "icon": "sound",
+  "category": "audio",
+  "fields": [
+    {
+      "name": "track",
+      "type": "asset:audio",
+      "label": "Schema.Sound.Track"
+    },
+    {
+      "name": "delay",
+      "type": "float",
+      "label": "Schema.Sound.Delay",
+      "default": 0,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "channel",
+      "type": "int",
+      "label": "Schema.Sound.Channel",
+      "default": 0
+    },
+    {
+      "name": "gain",
+      "type": "float",
+      "label": "Schema.Sound.Gain",
+      "default": 1,
+      "inspector": {
+        "max": 1,
+        "min": 0
+      }
+    }
+  ]
+}

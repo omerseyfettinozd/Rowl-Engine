@@ -1,0 +1,59 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.music",
+  "version": 1,
+  "label": "Schema.Music",
+  "icon": "music",
+  "category": "audio",
+  "fields": [
+    {
+      "name": "track",
+      "type": "asset:audio",
+      "label": "Schema.Music.Track"
+    },
+    {
+      "name": "transition",
+      "type": "enum",
+      "label": "Schema.Music.Transition",
+      "default": "default",
+      "values": [
+        "default",
+        "none",
+        "fade",
+        "crossfade"
+      ]
+    },
+    {
+      "name": "duration",
+      "type": "float",
+      "label": "Schema.Music.Duration",
+      "default": 0,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "loop",
+      "type": "bool",
+      "label": "Schema.Music.Loop",
+      "default": true
+    },
+    {
+      "name": "gain",
+      "type": "float",
+      "label": "Schema.Music.Gain",
+      "default": 1,
+      "saved": true,
+      "inspector": {
+        "max": 1,
+        "min": 0
+      }
+    },
+    {
+      "name": "dsp_filter",
+      "type": "string",
+      "label": "Schema.Music.DspFilter",
+      "default": ""
+    }
+  ]
+}

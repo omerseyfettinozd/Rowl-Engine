@@ -1,0 +1,49 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.set_variables",
+  "version": 1,
+  "label": "Schema.SetVariables",
+  "icon": "variable",
+  "category": "logic",
+  "fields": [
+    {
+      "name": "ops",
+      "type": "list<struct>",
+      "label": "Schema.SetVariables.Ops",
+      "default": [],
+      "fields": [
+        {
+          "name": "var",
+          "type": "ref:variable",
+          "label": "Schema.SetVariables.Ops.Var"
+        },
+        {
+          "name": "op",
+          "type": "enum",
+          "label": "Schema.SetVariables.Ops.Op",
+          "default": "set",
+          "values": [
+            "set",
+            "add",
+            "sub",
+            "toggle",
+            "push",
+            "remove",
+            "set_key"
+          ]
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "label": "Schema.SetVariables.Ops.Key",
+          "default": ""
+        },
+        {
+          "name": "value",
+          "type": "any",
+          "label": "Schema.SetVariables.Ops.Value"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.character",
+  "version": 1,
+  "label": "Schema.Character",
+  "icon": "person",
+  "category": "scene",
+  "requires": [
+    "rowl.transform",
+    "rowl.sprite"
+  ],
+  "fields": [
+    {
+      "name": "definition",
+      "type": "ref:character",
+      "label": "Schema.Character.Definition"
+    },
+    {
+      "name": "expression",
+      "type": "string",
+      "label": "Schema.Character.Expression",
+      "default": "neutral",
+      "saved": true,
+      "inspector": {
+        "source": "definition.expressions",
+        "widget": "dropdown"
+      }
+    },
+    {
+      "name": "visible",
+      "type": "bool",
+      "label": "Schema.Character.Visible",
+      "default": true,
+      "saved": true
+    }
+  ]
+}

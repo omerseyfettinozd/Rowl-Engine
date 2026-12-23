@@ -1,0 +1,91 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.choice",
+  "version": 1,
+  "label": "Schema.Choice",
+  "icon": "choice",
+  "category": "story",
+  "fields": [
+    {
+      "name": "prompt",
+      "type": "text",
+      "label": "Schema.Choice.Prompt",
+      "default": ""
+    },
+    {
+      "name": "prompt_content_id",
+      "type": "string",
+      "label": "Schema.Choice.PromptContentId",
+      "default": ""
+    },
+    {
+      "name": "options",
+      "type": "list<struct>",
+      "label": "Schema.Choice.Options",
+      "default": [],
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "label": "Schema.Choice.Options.Id"
+        },
+        {
+          "name": "content_id",
+          "type": "string",
+          "label": "Schema.Choice.Options.ContentId"
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "label": "Schema.Choice.Options.Text",
+          "default": ""
+        },
+        {
+          "name": "to",
+          "type": "ref:scene",
+          "label": "Schema.Choice.Options.To"
+        },
+        {
+          "name": "when",
+          "type": "string",
+          "label": "Schema.Choice.Options.When",
+          "default": ""
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "label": "Schema.Choice.Options.Label",
+          "default": ""
+        },
+        {
+          "name": "if_false",
+          "type": "enum",
+          "label": "Schema.Choice.Options.IfFalse",
+          "default": "default",
+          "values": [
+            "default",
+            "hidden",
+            "locked"
+          ]
+        },
+        {
+          "name": "locked_hint",
+          "type": "text",
+          "label": "Schema.Choice.Options.LockedHint",
+          "default": ""
+        },
+        {
+          "name": "always",
+          "type": "bool",
+          "label": "Schema.Choice.Options.Always",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "box_style",
+      "type": "ref:style",
+      "label": "Schema.Choice.BoxStyle"
+    }
+  ]
+}

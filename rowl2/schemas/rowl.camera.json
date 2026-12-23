@@ -1,0 +1,128 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.camera",
+  "version": 1,
+  "label": "Schema.Camera",
+  "icon": "camera",
+  "category": "scene",
+  "fields": [
+    {
+      "name": "position",
+      "type": "vec2",
+      "label": "Schema.Camera.Position",
+      "default": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "zoom",
+      "type": "float",
+      "label": "Schema.Camera.Zoom",
+      "default": 1,
+      "inspector": {
+        "max": 10,
+        "min": 0.1
+      }
+    },
+    {
+      "name": "rotation",
+      "type": "float",
+      "label": "Schema.Camera.Rotation",
+      "default": 0
+    },
+    {
+      "name": "pan_duration",
+      "type": "float",
+      "label": "Schema.Camera.PanDuration",
+      "default": 0,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "zoom_duration",
+      "type": "float",
+      "label": "Schema.Camera.ZoomDuration",
+      "default": 0,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "easing",
+      "type": "enum",
+      "label": "Schema.Camera.Easing",
+      "default": "ease_in_out",
+      "values": [
+        "linear",
+        "ease_in",
+        "ease_out",
+        "ease_in_out",
+        "smooth_step"
+      ]
+    },
+    {
+      "name": "shake",
+      "type": "struct",
+      "label": "Schema.Camera.Shake",
+      "default": {
+        "damping": 1,
+        "direction": [
+          1,
+          1
+        ],
+        "duration": 0,
+        "frequency": 25,
+        "intensity": 0
+      },
+      "fields": [
+        {
+          "name": "intensity",
+          "type": "float",
+          "label": "Schema.Camera.Shake.Intensity",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "duration",
+          "type": "float",
+          "label": "Schema.Camera.Shake.Duration",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "frequency",
+          "type": "float",
+          "label": "Schema.Camera.Shake.Frequency",
+          "default": 25,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "damping",
+          "type": "float",
+          "label": "Schema.Camera.Shake.Damping",
+          "default": 1,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "direction",
+          "type": "vec2",
+          "label": "Schema.Camera.Shake.Direction",
+          "default": [
+            1,
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}

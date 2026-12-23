@@ -1,0 +1,55 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.sprite",
+  "version": 1,
+  "label": "Schema.Sprite",
+  "icon": "image",
+  "category": "scene",
+  "requires": [
+    "rowl.transform"
+  ],
+  "fields": [
+    {
+      "name": "image",
+      "type": "asset:image",
+      "label": "Schema.Sprite.Image"
+    },
+    {
+      "name": "fit",
+      "type": "enum",
+      "label": "Schema.Sprite.Fit",
+      "default": "cover",
+      "values": [
+        "cover",
+        "contain",
+        "stretch"
+      ]
+    },
+    {
+      "name": "tint",
+      "type": "color",
+      "label": "Schema.Sprite.Tint",
+      "default": "#ffffff"
+    },
+    {
+      "name": "opacity",
+      "type": "float",
+      "label": "Schema.Sprite.Opacity",
+      "default": 1,
+      "saved": true,
+      "inspector": {
+        "max": 1,
+        "min": 0
+      }
+    },
+    {
+      "name": "parallax",
+      "type": "vec2",
+      "label": "Schema.Sprite.Parallax",
+      "default": [
+        1,
+        1
+      ]
+    }
+  ]
+}

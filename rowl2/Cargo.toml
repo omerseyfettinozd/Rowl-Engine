@@ -14,6 +14,8 @@ publish = false
 [workspace.dependencies]
 rowl-util = { path = "crates/core/rowl-util" }
 serde = { version = "1.0", features = ["derive"] }
+# Tests only: the published JSON Schemas are checked with an independent validator.
+jsonschema = { version = "0.67.0", default-features = false }
 # float_roundtrip: without it a read number may differ from the written one in the last digit.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 toml = "1.2"

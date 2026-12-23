@@ -1,0 +1,153 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.dialogue",
+  "version": 1,
+  "label": "Schema.Dialogue",
+  "icon": "dialogue",
+  "category": "story",
+  "requires": [
+    "rowl.transform"
+  ],
+  "fields": [
+    {
+      "name": "speaker_character",
+      "type": "ref:character",
+      "label": "Schema.Dialogue.SpeakerCharacter"
+    },
+    {
+      "name": "speaker",
+      "type": "string",
+      "label": "Schema.Dialogue.Speaker",
+      "default": ""
+    },
+    {
+      "name": "lines",
+      "type": "list<struct>",
+      "label": "Schema.Dialogue.Lines",
+      "default": [],
+      "fields": [
+        {
+          "name": "content_id",
+          "type": "string",
+          "label": "Schema.Dialogue.Lines.ContentId"
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "label": "Schema.Dialogue.Lines.Text",
+          "default": ""
+        },
+        {
+          "name": "voice",
+          "type": "asset:audio",
+          "label": "Schema.Dialogue.Lines.Voice"
+        }
+      ]
+    },
+    {
+      "name": "typewriter_enabled",
+      "type": "bool",
+      "label": "Schema.Dialogue.TypewriterEnabled",
+      "default": true
+    },
+    {
+      "name": "text_speed",
+      "type": "float",
+      "label": "Schema.Dialogue.TextSpeed",
+      "default": 30,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "typewriter_sound",
+      "type": "asset:audio",
+      "label": "Schema.Dialogue.TypewriterSound"
+    },
+    {
+      "name": "voice_blip",
+      "type": "struct",
+      "label": "Schema.Dialogue.VoiceBlip",
+      "default": {
+        "cadence": 1,
+        "gain": 0.85,
+        "pitch": 1,
+        "skip_punctuation": true,
+        "sound": null,
+        "variance": 0.08
+      },
+      "fields": [
+        {
+          "name": "sound",
+          "type": "asset:audio",
+          "label": "Schema.Dialogue.VoiceBlip.Sound"
+        },
+        {
+          "name": "pitch",
+          "type": "float",
+          "label": "Schema.Dialogue.VoiceBlip.Pitch",
+          "default": 1,
+          "inspector": {
+            "max": 4,
+            "min": 0.25
+          }
+        },
+        {
+          "name": "variance",
+          "type": "float",
+          "label": "Schema.Dialogue.VoiceBlip.Variance",
+          "default": 0.08,
+          "inspector": {
+            "max": 0.5,
+            "min": 0
+          }
+        },
+        {
+          "name": "cadence",
+          "type": "int",
+          "label": "Schema.Dialogue.VoiceBlip.Cadence",
+          "default": 1,
+          "inspector": {
+            "min": 1
+          }
+        },
+        {
+          "name": "skip_punctuation",
+          "type": "bool",
+          "label": "Schema.Dialogue.VoiceBlip.SkipPunctuation",
+          "default": true
+        },
+        {
+          "name": "gain",
+          "type": "float",
+          "label": "Schema.Dialogue.VoiceBlip.Gain",
+          "default": 0.85,
+          "inspector": {
+            "max": 1,
+            "min": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "auto_advance",
+      "type": "bool",
+      "label": "Schema.Dialogue.AutoAdvance",
+      "default": false
+    },
+    {
+      "name": "auto_advance_delay",
+      "type": "float",
+      "label": "Schema.Dialogue.AutoAdvanceDelay",
+      "default": 2,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "box_style",
+      "type": "ref:style",
+      "label": "Schema.Dialogue.BoxStyle"
+    }
+  ]
+}
