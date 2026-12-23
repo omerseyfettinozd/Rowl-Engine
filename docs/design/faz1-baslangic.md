@@ -55,12 +55,12 @@
 
 | # | İş | Neden (kaynak belge:satır) | Bağımlı | Büyüklük (S/M/L) | Bitti ölçütü |
 |---|---|---|---|---|---|
-| 32 | Çizim temelini kur. wgpu 31, winit ve cosmic-text sahiplerini ayır | `olcumler-2026-12-11.md:15`; `0004-cizim-metin.md:101-102`; `motor-modulleri.md:97-102` | 25 | M | Oyuncu temeli Linux'ta pencere açar. Dış kütüphane tek sahibe bağlı olur |
+| 32 | Çizim temelini kur. wgpu 31, winit ve parley sahiplerini ayır | `olcumler-2026-12-11.md:15`; `0004-cizim-metin.md:101-102`; `motor-modulleri.md:97-102` | 25 | M | Oyuncu temeli Linux'ta pencere açar. Dış kütüphane tek sahibe bağlı olur |
 | 33 | GPU adaptörünü ekranı süren GPU'ya göre seç. Dilimde denendi (DRM bağlı ekran → PCI eşleşmesi, 2026-12-12) | `dikey-dilim.md:74` | 32 | S | MUX'suz dizüstünde siyah pencere testi geçer. Varsayılan `HighPerformance` kalır |
 | 34 | Android arka ucunu kur. Önce yüzeysiz Vulkan yoklaması, sonra tek arka uç, hata olursa GL'e dönüş | `olcumler-2026-12-11.md:28,160`; `butceler.md:35-36` | 32 | M | Vulkan yoklaması ve GL geri dönüşü çalışır. API 28 runtime denetimi vardır |
 | 35 | Cihazı tut, yalnız yüzeyi yenile. Uyumsuz yüzeyde tam kuruluma düş | `olcumler-2026-12-11.md:165,174` | 32, 34 | M | Askıdan dönüşte yüzey-yalnız yol çalışır. Tam kuruluma düşüş korunur |
 | 36 | Giriş temelini kur. Dokunma, fare, klavye ve çok parmak davranışı | `kod-duzeni.md:42`; `dikey-dilim.md:48-49,78` | 19 | S | Çok parmak davranışı testle sabitlenir. Belirsiz bırakılmaz |
-| 37 | Metin temelini kur. cosmic-text yerleşimi ve Android yazı tipi yükleme | `0004-cizim-metin.md:102`; `faz0-yol-haritasi.md:123` | 32 | M | Türkçe ve Arapça doğru dizilir. Android yazı tipleri platforma göre yüklenir |
+| 37 | Metin temelini kur. parley yerleşimi, paketle gelen yazı tipleri ve yedek listesi; önce daktilo, ruby ve wgpu atlası doğrulanır | `0004-cizim-metin.md:102`; `faz0-yol-haritasi.md:123` | 32 | M | Türkçe ve Arapça doğru dizilir. Eksik glif 0; Android sistem yazı tipleri yalnız açık yedek listesiyle kullanılır |
 | 38 | COLRv1 emoji çizicisini tamamla | `olcumler-2026-12-11.md:25,177,191` | 37 | M | Honor sistem emojisi renkli çizilir. Eksik yollar testte görünür olur |
 | 39 | Geniş ruby taşmasını düzelt | `faz0-yol-haritasi.md:123` | 37 | S | Geniş okunuş tabana sığar ya da sıkışır. Taşma testi geçer |
 | 40 | KTX2 yazıcısını uygun hale getir. libktx uyumlu yazıcı ve PC BC7 dönüşüm önbelleği | `0009-varlik-hatti.md:80-82,98-100`; `olcumler-2026-12-11.md:94` | 32 | M | Üretilen dosya dış araçla açılır. UASTC, RDO ve zstd3 varsayılan olur. Arayüzde ETC1S kullanılmaz |

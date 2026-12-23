@@ -7,7 +7,7 @@
   - `K32` (`docs/design/motor-modulleri.md`): katman tablosu, `cargo xtask check-layers` kuralları, `rowl-pack`, `rowl-ffi`, `rowl-storybot`.
   - `K3` + `K23` (`docs/adr/0003-kopru-ve-surec.md`): `csbindgen` (`1.9.8`) + `cbindgen` (`0.29.4`), aynı süreç kuralı ve release profilinde `panic = "abort"` yasağı.
   - `K41` (`docs/adr/0006-editor-arayuz-dili.md`): .NET 10 + Avalonia 12, masaüstü `AvaloniaEdit`, Android yerel `EditText`, NativeAOT / ReadyToRun.
-  - `K4` + `K5` (`docs/adr/0004-cizim-metin.md`), `K7` (`docs/adr/0007-betik.md`): `wgpu`, `cosmic-text`, `mlua` (`luau` + `vendored`, JIT kapalı), `wasm32` için `wasi-sdk` 34 + `wasm-bindgen`.
+  - `K4` + `K5` (`docs/adr/0004-cizim-metin.md`), `K7` (`docs/adr/0007-betik.md`): `wgpu`, `parley`, `mlua` (`luau` + `vendored`, JIT kapalı), `wasm32` için `wasi-sdk` 34 + `wasm-bindgen`.
   - `K24` (`docs/adr/0008-sahne-gomme.md`): Android `native` (`SurfaceView`), masaüstü `copy`, `scripts/android-checks.sh`.
   - `K25` (`docs/design/ios-magaza-kisitlari.md`), `K26` (`docs/design/butceler.md`), `K34` + `K46` (`docs/design/paket-guvenligi.md`), `K37` (`docs/design/ajan-test-altyapisi.md`), `K10` (`docs/design/editor-modulleri.md`), `K1` (`docs/design/veri-modeli.md`), `K38`, `K39`, `K51`.
 

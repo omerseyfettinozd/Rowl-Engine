@@ -49,7 +49,7 @@ kipinde ilk paragraf parley'de 237 ms, cosmic'te 17 ms. Sistem yazı tipleri aç
 | wasm, iOS, macOS, Windows `cargo check` | Geçti | Geçti |
 
 ## Sonuç
-**Öneri: parley'e geç.** Paket kipinde görüntü aynı, hız 1,1–17 kat iyi, bakımsız bağımlılık yok. Bedeli: +0,55 MB ikili, daha
+**Karar: parley (Chaple, 2026-12-23).** Paket kipinde görüntü aynı, hız 1,1–17 kat iyi, bakımsız bağımlılık yok. Bedeli: +0,55 MB ikili, daha
 çok bağımlılık, yedek yazı tipi listesini bizim yönetmemiz. Zaten paketle yazı tipi dağıttığımız için bu liste bizde olmalı.
 
 Koşullar: yedekler aile adıyla verilir; Android'de sistem yazı tipine sessizce güvenilmez, eksik glif sayısı testte 0 olmalı.

@@ -29,6 +29,9 @@
 4. **Sağdan sola, emoji ve yedek yazı tipi** için ek etiket gerekmez. cosmic-text kendiliğinden çözer (ADR 0004 + bu deneme).
 5. **Dikey yazı** (Japonca tategaki) ilk sürümde yok. cosmic-text desteklemiyor. Gerekirse 1.0 sonrası değerlendirilir.
 
+> **2026-12-23:** K5 parley'e geçti (ADR 0004 Ek). Bu bölüm ve cosmic-text geçen yerler eski denemeyi anlatır; etiketler
+> değişmez, etiket → parley stil karşılığı ve ruby Faz 1 iş 37'de yazılıp denenir.
+
 ## 2. Yerleşim (cosmic-text 0.19)
 - Ayrıştırıcının stil akışı cosmic-text span'lerine çevrilir:
 

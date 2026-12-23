@@ -45,7 +45,9 @@ ADR'nin yeniden bakma koşullarından biri K35 (ruby, dikey yazı). İki kütüp
 - cosmic-text lehine: bizde Türkçe, Arapça ve emoji ile PC ve telefonda çalıştığı kanıtlı; `ttf-parser` sorunu ana dalında çözülmüş.
 - parley riski: Android'de `Monospace` ailesi boş kalıyor (#1023, #1024 açık); emoji seçimi için açık işler var.
 
-**Öneri:** Faz 1 iş 37'den (metin temeli) önce aynı deneme sahnesiyle parley ölçülsün. İskelet ve iş 1–31 bunu beklemez.
+**Sonuç (aynı gün):** ölçüldü, Chaple parley'i seçti (ADR 0004 Ek).
+
+**O günkü öneri:** Faz 1 iş 37'den (metin temeli) önce aynı deneme sahnesiyle parley ölçülsün. İskelet ve iş 1–31 bunu beklemez.
 
 ## Belgelerde olmayan dış konular
 

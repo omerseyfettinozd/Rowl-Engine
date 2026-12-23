@@ -6,7 +6,7 @@
   - K31 (`kod-duzeni.md`): kod `rowl2/` altında, katman tablosu, `cargo xtask check-layers`.
   - K1 (`veri-modeli.md`): sahne → nesne → bileşen, şema her şeyi anlatır.
   - K2 / ADR 0002: `bevy_ecs = "=0.20.1"`. Dinamik bileşen `ComponentDescriptor` + `insert_by_id` ile yapılır, unsafe tek modülde kalır.
-  - ADR 0004 (wgpu + cosmic-text), ADR 0005 (cpal + kendi karıştırıcımız + libopus), ADR 0007 (Luau, JIT kapalı).
+  - ADR 0004 (wgpu + parley), ADR 0005 (cpal + kendi karıştırıcımız + libopus), ADR 0007 (Luau, JIT kapalı).
   - K8: WASM eklentisi wasmtime ile, Faz 5'te gelir. Mimari şimdiden buna uygun kurulur.
   - K11 (`telemetri.md`): her etkinlik veridir.
   - Karar 6: yerleşik = mod. Karar 13: UUID ↔ kısa sayı.
@@ -62,7 +62,7 @@ Temel, `kod-duzeni.md` §3–§4'tür. K32 buna iki yeni crate önerir (bkz. §1
 | 1 | `rowl-story` | Hikâye akışı, değişkenler, koşul çağrısı (trait üzerinden). Hikâye şemalarını ve sistemlerini kaydeden modül | 0 + katman 1'de solundakiler | save ve üstü |
 | 1 | `rowl-save` | Kayıt, profil, geri sarma, yönlendirmeler | 0 + katman 1'de solundakiler (story dahil) | Katman 2 ve üstü |
 | 2 | `rowl-render` | wgpu ile çizim; kare verisini çizer | 0, 1 | Diğer bütün sistemler |
-| 2 | `rowl-text` | cosmic-text ile metin dizme ve zengin metin → `rowl-frame` glif listesi | 0, 1 | Diğer sistemler |
+| 2 | `rowl-text` | parley ile metin dizme ve zengin metin → `rowl-frame` glif listesi | 0, 1 | Diğer sistemler |
 | 2 | `rowl-audio` | cpal, karıştırıcı, çözücüler (libopus, lewton) | 0, 1 | Diğer sistemler |
 | 2 | `rowl-script` | Luau; betik API'sini VM'e bağlar; koşul değerlendirici; kota | 0, 1 | Diğer sistemler |
 | 2 | `rowl-ui` | Oyun içi arayüz ve tema; girdiyi arayüz eylemine çevirir; düzeni kare verisine yazar | 0, 1 | Diğer sistemler |
@@ -98,7 +98,7 @@ Her ağır dış kütüphanenin tek bir sahibi vardır. Kütüphane yükseltilin
 | `mlua` | `rowl-script` | ADR 0007: motorun geri kalanı mlua türü görmez |
 | `wgpu` | `rowl-render` | Yüzey `raw-window-handle` ile kurulur |
 | `winit` | `rowl-platform` | |
-| `cosmic-text` | `rowl-text` | |
+| `parley` | `rowl-text` | |
 | `cpal`, `opusic-sys`, `lewton` | `rowl-audio` | |
 | `wasmtime` | `rowl-wasm` (Faz 5) | |
 

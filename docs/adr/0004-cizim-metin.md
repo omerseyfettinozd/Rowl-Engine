@@ -99,7 +99,7 @@ devamı, swash, unicode-bidi, fontdb) kurulu. Elle yolda bidi, satır kaydırma,
 
 ## Karar
 - **K4: wgpu (30.x) + winit (0.30.x).** Hız eşit; wgpu web dahil 6 hedefte derleniyor, modlar için tek gölgelendirici dili (WGSL) ve çalışma anı doğrulaması veriyor, Rust tarafı çok daha olgun.
-- **K5: cosmic-text (0.19.x).** Sağdan sola, emoji ve yedek yazı tipi ek iş olmadan doğru; paragraf dizgisi 0,1 ms. FriBidi/HarfBuzz/FreeType yığını tamamen kalkar.
+- **K5: parley (0.14.x)** (Chaple, 2026-12-23; aşağıdaki Ek). Önceki seçim, artık yedek: **cosmic-text (0.19.x).** Sağdan sola, emoji ve yedek yazı tipi ek iş olmadan doğru; paragraf dizgisi 0,1 ms. FriBidi/HarfBuzz/FreeType yığını tamamen kalkar.
 
 ## Sonuçlar
 - İyi: Tek Rust yığını; LGPL yok; web oyuncusu wgpu'nun WebGPU/WebGL2 yoluyla açık; metin ve çizim kodu platformdan bağımsız.
@@ -110,14 +110,14 @@ devamı, swash, unicode-bidi, fontdb) kurulu. Elle yolda bidi, satır kaydırma,
 ## Yeniden bakma koşulu
 - Redmi ölçümü 30 FPS'i ya da K26 alt uç bütçesini tutmazsa; bellek düzeltmelerinden sonra Honor PSS'i 120 MB'ın altına inmezse.
 - wgpu'nun GLES yolu Redmi'de çalışmazsa.
-- cosmic-text bakımı durursa ya da K35 (ruby, dikey yazı) gereksinimini karşılamazsa.
+- parley daktilo efektini, ruby gereksinimini (K35) ya da wgpu atlasına bağlamayı karşılamazsa → cosmic-text.
 
-## Ek — parley karşılaştırması (2026-12-23, K5 için öneri; onay Chaple'da)
+## Ek — parley karşılaştırması ve karar değişikliği (Chaple kabul etti, 2026-12-23)
 `spikes/text-compare/MEASURE.md`. İlk puanlamada parley aday değildi. PC ve Honor'da aynı 13 metinle ölçüldü:
 - Motorla gelen yazı tiplerinde görüntü pratikte aynı, eksik glif ikisinde de 0.
 - parley her paket metninde daha hızlı (Honor karışık paragraf 66 / 152 µs, konuşma geçmişi 2,1 / 4,1 ms).
 - cosmic-text 0.19.0 bakımsız `ttf-parser`'a bağlı; parley değil.
 - parley'de yedek yazı tipi listesi bizde olmalı: ayarsız hâliyle Honor'da Japonca ve bayrak emojisi kutu çıktı, liste verilince düzeldi.
 
-**Öneri:** K5 parley 0.14.x olsun. Faz 1 iş 37'de daktilo (küme konumu), ruby ve wgpu atlası ilk iş olarak doğrulanır;
+**Karar:** K5 parley 0.14.x. Faz 1 iş 37'de daktilo (küme konumu), ruby ve wgpu atlası ilk iş olarak doğrulanır;
 biri tıkanırsa cosmic-text yedek kalır.
