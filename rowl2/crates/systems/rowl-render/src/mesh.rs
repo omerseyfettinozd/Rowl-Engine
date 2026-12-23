@@ -1,0 +1,200 @@
+//! Turns a draw list into triangles and as few draw calls as its order allows.
+
+use std::ops::Range;
+
+use rowl_frame::{Blend, DrawList, Rect, TextureId, Viewport};
+
+/// Place on the screen (-1 to 1), place in the image, colour multiplied by alpha.
+pub(crate) type Vertex = [f32; 8];
+
+/// Quads drawn in one frame; the ones in front are left out beyond that.
+pub(crate) const MAX_QUADS: usize = 100_000;
+
+/// Neighbours that are drawn with one call.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Batch {
+    pub(crate) texture: Option<TextureId>,
+    pub(crate) blend: Blend,
+    /// Left, top, width and height in pixels of the target.
+    pub(crate) clip: [u32; 4],
+    pub(crate) vertices: Range<u32>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Mesh {
+    pub(crate) vertices: Vec<Vertex>,
+    pub(crate) batches: Vec<Batch>,
+}
+
+impl Mesh {
+    pub(crate) fn build(&mut self, list: &DrawList, target: [u32; 2]) {
+        self.vertices.clear();
+        self.batches.clear();
+        let window = target.map(|side| side as f32);
+        let Some(view) = Viewport::fit(list.size, window) else {
+            return;
+        };
+        for quad in list.quads.iter().take(MAX_QUADS) {
+            let whole = Rect::new(0.0, 0.0, list.size[0], list.size[1]);
+            let Some(clip) = pixels(&view, &quad.clip.unwrap_or(whole), target) else {
+                continue;
+            };
+            let [r, g, b, a] = quad.color;
+            let color = [r * a, g * a, b * a, a];
+            let corner = |right: f32, down: f32| -> Vertex {
+                let (rect, uv) = (&quad.rect, &quad.uv);
+                let [x, y] = quad
+                    .transform
+                    .apply([rect.x + rect.w * right, rect.y + rect.h * down]);
+                let x = (view.area.x + x * view.scale) / window[0];
+                let y = (view.area.y + y * view.scale) / window[1];
+                [
+                    x * 2.0 - 1.0,
+                    1.0 - y * 2.0,
+                    uv.x + uv.w * right,
+                    uv.y + uv.h * down,
+                    color[0],
+                    color[1],
+                    color[2],
+                    color[3],
+                ]
+            };
+            let corners = [
+                corner(0.0, 0.0),
+                corner(1.0, 0.0),
+                corner(0.0, 1.0),
+                corner(1.0, 1.0),
+            ];
+            // A script may have made a size of zero or worse.
+            if corners.iter().flatten().any(|number| !number.is_finite()) {
+                continue;
+            }
+            let start = self.vertices.len() as u32;
+            self.vertices
+                .extend([0, 1, 2, 2, 1, 3].map(|corner| corners[corner]));
+            let end = self.vertices.len() as u32;
+            match self.batches.last_mut() {
+                Some(last)
+                    if last.texture == quad.texture
+                        && last.blend == quad.blend
+                        && last.clip == clip =>
+                {
+                    last.vertices.end = end;
+                }
+                _ => self.batches.push(Batch {
+                    texture: quad.texture,
+                    blend: quad.blend,
+                    clip,
+                    vertices: start..end,
+                }),
+            }
+        }
+    }
+}
+
+/// A rectangle of the picture in whole pixels of the target, never outside of the picture.
+fn pixels(view: &Viewport, rect: &Rect, target: [u32; 2]) -> Option<[u32; 4]> {
+    let side = |start: f32, length: f32, area: f32, area_length: f32, most: u32| {
+        let edge = |at: f32| {
+            let at = (area + at * view.scale).clamp(area, area + area_length);
+            (at.round() as u32).min(most)
+        };
+        let (from, to) = (edge(start), edge(start + length));
+        (to > from).then(|| (from, to - from))
+    };
+    let area = &view.area;
+    let (x, w) = side(rect.x, rect.w, area.x, area.w, target[0])?;
+    let (y, h) = side(rect.y, rect.h, area.y, area.h, target[1])?;
+    Some([x, y, w, h])
+}
+
+#[cfg(test)]
+mod tests {
+    use rowl_frame::{Quad, Transform};
+
+    use super::*;
+
+    fn list(quads: Vec<Quad>) -> DrawList {
+        DrawList {
+            size: [200.0, 100.0],
+            quads,
+        }
+    }
+
+    fn mesh(quads: Vec<Quad>, target: [u32; 2]) -> Mesh {
+        let mut mesh = Mesh::default();
+        mesh.build(&list(quads), target);
+        mesh
+    }
+
+    fn quad() -> Quad {
+        Quad::plain(Rect::new(0.0, 0.0, 200.0, 100.0), [1.0, 0.5, 0.0, 0.5])
+    }
+
+    #[test]
+    fn corners_are_fitted_and_colours_multiplied() {
+        // Twice the width that is needed: bars at the left and right.
+        let mesh = mesh(vec![quad()], [400, 100]);
+        let [first, .., last] = &mesh.vertices[..] else {
+            panic!()
+        };
+        assert_eq!(first, &[-0.5, 1.0, 0.0, 0.0, 0.5, 0.25, 0.0, 0.5]);
+        assert_eq!(last, &[0.5, -1.0, 1.0, 1.0, 0.5, 0.25, 0.0, 0.5]);
+        assert_eq!(mesh.batches[0].clip, [100, 0, 200, 100]);
+    }
+
+    #[test]
+    fn neighbours_that_are_alike_share_a_call() {
+        let image = |n| Quad::image(Rect::new(0.0, 0.0, 1.0, 1.0), TextureId(n));
+        let add = Quad {
+            blend: Blend::Add,
+            ..image(2)
+        };
+        let clipped = Quad {
+            clip: Some(Rect::new(10.0, 10.0, 5.0, 5.0)),
+            ..add.clone()
+        };
+        let quads = vec![
+            quad(),
+            quad(),
+            image(1),
+            image(1),
+            image(2),
+            add,
+            clipped,
+            quad(),
+        ];
+        let mesh = mesh(quads, [200, 100]);
+        let ranges: Vec<_> = mesh.batches.iter().map(|b| b.vertices.clone()).collect();
+        assert_eq!(ranges, [0..12, 12..24, 24..30, 30..36, 36..42, 42..48]);
+        assert_eq!(mesh.batches[4].clip, [10, 10, 5, 5]);
+    }
+
+    #[test]
+    fn what_cannot_be_seen_or_counted_is_left_out() {
+        let clip = |x, w| Quad {
+            clip: Some(Rect::new(x, 0.0, w, 100.0)),
+            ..quad()
+        };
+        let broken = Quad {
+            transform: Transform::scale(f32::NAN, 1.0),
+            ..quad()
+        };
+        let quads = vec![
+            clip(300.0, 5.0),
+            clip(-9.0, 5.0),
+            clip(5.0, 0.0),
+            clip(9.0, -5.0),
+            broken,
+        ];
+        assert!(mesh(quads, [200, 100]).batches.is_empty());
+        assert!(mesh(vec![quad()], [0, 100]).batches.is_empty());
+        // A clip that reaches out of the picture never uncovers the bars.
+        assert_eq!(
+            mesh(vec![clip(-50.0, 900.0)], [400, 100]).batches[0].clip,
+            [100, 0, 200, 100]
+        );
+        let many = mesh(vec![quad(); MAX_QUADS + 1], [200, 100]);
+        assert_eq!(many.vertices.len(), MAX_QUADS * 6);
+    }
+}

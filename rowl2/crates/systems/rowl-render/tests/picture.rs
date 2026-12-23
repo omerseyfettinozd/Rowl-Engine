@@ -1,0 +1,163 @@
+//! Real pictures from the graphics card, looked at pixel by pixel.
+#![deny(unsafe_code)]
+
+use rowl_frame::{Blend, DrawList, Quad, Rect, TextureId, Transform};
+use rowl_render::{Gpu, Painted, Painter, Picture, RenderError};
+
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+
+struct Bench {
+    gpu: Gpu,
+    painter: Painter,
+}
+
+fn bench() -> Bench {
+    let gpu = pollster::block_on(Gpu::without_window()).unwrap();
+    let painter = Painter::new(&gpu, Picture::FORMAT).unwrap();
+    Bench { gpu, painter }
+}
+
+impl Bench {
+    /// Draws on a picture project of 100x50 and gives a way to look at the pixels.
+    fn draw(
+        &mut self,
+        size: [u32; 2],
+        quads: Vec<Quad>,
+    ) -> (Painted, impl Fn(u32, u32) -> [u8; 4] + use<>) {
+        let picture = Picture::new(&self.gpu, size).unwrap();
+        let list = DrawList {
+            size: [100.0, 50.0],
+            quads,
+        };
+        let painted = self.painter.paint(&self.gpu, &picture.view, size, &list);
+        let pixels = picture.read(&self.gpu).unwrap();
+        assert_eq!(pixels.len(), size[0] as usize * size[1] as usize * 4);
+        let at = move |x, y| {
+            let at = (y * size[0] + x) as usize * 4;
+            pixels[at..at + 4].try_into().unwrap()
+        };
+        (painted, at)
+    }
+}
+
+fn near(a: [u8; 4], b: [u8; 4]) {
+    let close = a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 1);
+    assert!(close, "{a:?} is not {b:?}");
+}
+
+#[test]
+fn quads_are_where_they_belong() {
+    let mut bench = bench();
+    let half = Quad::plain(Rect::new(0.0, 0.0, 50.0, 50.0), RED);
+    let turned = Quad {
+        transform: Transform::rotate(90.0).then(Transform::translate(90.0, 10.0)),
+        ..Quad::plain(Rect::new(0.0, 0.0, 20.0, 10.0), [0.0, 1.0, 0.0, 1.0])
+    };
+    let outside = Quad::plain(
+        Rect::new(-500.0, -500.0, 510.0, 510.0),
+        [0.0, 0.0, 1.0, 1.0],
+    );
+    // 200x200 for a picture of 2:1 leaves 50 rows above and below. The width needs no padding,
+    // 70 does.
+    let quads = vec![half, turned, outside];
+    let (painted, at) = bench.draw([200, 200], quads.clone());
+    assert_eq!(painted.calls, 1);
+    assert_eq!(at(60, 100), [255, 0, 0, 255]);
+    assert_eq!(at(140, 100), [0, 0, 0, 255]);
+    // From x 80 to 90 and y 10 to 30 of the picture.
+    assert_eq!(at(161, 71), [0, 255, 0, 255]);
+    assert_eq!(at(178, 108), [0, 255, 0, 255]);
+    assert_eq!(at(181, 90), [0, 0, 0, 255]);
+    assert_eq!(at(170, 112), [0, 0, 0, 255]);
+    assert_eq!(at(5, 55), [0, 0, 255, 255]);
+    assert_eq!(at(5, 45), [0, 0, 0, 255], "the bars stay black");
+    let (_, at) = bench.draw([70, 35], quads);
+    assert_eq!(at(20, 30), [255, 0, 0, 255]);
+    assert_eq!(at(69, 34), [0, 0, 0, 255]);
+}
+
+#[test]
+fn colours_mix_like_in_a_paint_program() {
+    let mut bench = bench();
+    let all = Rect::new(0.0, 0.0, 100.0, 50.0);
+    let grey = |blend| {
+        let top = Quad {
+            blend,
+            ..Quad::plain(all, [1.0, 0.5, 0.0, 0.5])
+        };
+        vec![Quad::plain(all, [0.4, 0.4, 0.4, 1.0]), top]
+    };
+    for (blend, expected) in [
+        (Blend::Normal, [179, 115, 51, 255]),
+        (Blend::Add, [230, 166, 102, 255]),
+        (Blend::Multiply, [102, 77, 51, 255]),
+    ] {
+        let (_, at) = bench.draw([20, 10], grey(blend));
+        near(at(10, 5), expected);
+    }
+}
+
+#[test]
+fn images_are_drawn_and_missing_ones_are_told() {
+    let mut bench = bench();
+    let (left, right) = ([200, 100, 0, 255], [255, 255, 255, 0]);
+    let pixels = [left, right].concat();
+    let id = TextureId(7);
+    let set = |bench: &mut Bench, size, pixels: &[u8]| {
+        bench.painter.set_image(&bench.gpu, id, size, pixels)
+    };
+    set(&mut bench, [2, 1], &pixels).unwrap();
+    let all = Rect::new(0.0, 0.0, 100.0, 50.0);
+    let part = Quad {
+        uv: Rect::new(0.0, 0.0, 0.25, 1.0),
+        color: [1.0, 1.0, 1.0, 0.5],
+        ..Quad::image(all, id)
+    };
+    let (painted, at) = bench.draw([100, 50], vec![Quad::image(all, id)]);
+    assert_eq!(
+        painted,
+        Painted {
+            calls: 1,
+            ..Painted::default()
+        }
+    );
+    near(at(5, 25), left);
+    near(at(95, 25), [0, 0, 0, 255]);
+    // Halfway the colour only gets darker; the white of the clear pixel is not seen.
+    let middle = at(50, 25);
+    assert!(middle[0].abs_diff(100) < 4 && middle[2] == 0, "{middle:?}");
+    let (_, at) = bench.draw([100, 50], vec![part]);
+    near(at(50, 25), [100, 50, 0, 255]);
+
+    let missing = Quad::image(all, TextureId(8));
+    let (painted, at) = bench.draw([100, 50], vec![missing, Quad::plain(all, RED)]);
+    assert_eq!((painted.calls, painted.missing), (1, [TextureId(8)].into()));
+    assert_eq!(at(50, 25), [255, 0, 0, 255]);
+
+    for (size, bytes) in [
+        ([2, 1], 7),
+        ([0, 1], 0),
+        ([1, 0], 0),
+        ([100_000, 1], 400_000),
+    ] {
+        let error = set(&mut bench, size, &vec![0; bytes]).unwrap_err();
+        assert!(
+            matches!(error, RenderError::BadImage { .. }),
+            "{size:?}: {error}"
+        );
+    }
+    bench.painter.remove_image(id);
+    let (painted, _) = bench.draw([100, 50], vec![Quad::image(all, id)]);
+    assert_eq!(painted.missing, [id].into());
+}
+
+#[test]
+fn many_quads_and_no_quads() {
+    let mut bench = bench();
+    let (painted, at) = bench.draw([10, 5], Vec::new());
+    assert_eq!((painted.calls, at(5, 2)), (0, [0, 0, 0, 255]));
+    let quads = (0..5_000).map(|n| Quad::plain(Rect::new(n as f32 / 50.0, 0.0, 1.0, 50.0), RED));
+    let (painted, at) = bench.draw([100, 50], quads.collect());
+    assert_eq!((painted.calls, at(99, 25)), (1, [255, 0, 0, 255]));
+    assert!(Picture::new(&bench.gpu, [0, 5]).is_err());
+}

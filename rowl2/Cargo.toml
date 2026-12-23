@@ -14,6 +14,7 @@ publish = false
 [workspace.dependencies]
 # Pinned exactly: only rowl-scene may use it, and an upgrade is a job of its own (ADR 0002).
 bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
+rowl-frame = { path = "crates/core/rowl-frame" }
 rowl-platform = { path = "crates/platform/rowl-platform" }
 rowl-story = { path = "crates/core/rowl-story" }
 rowl-telemetry = { path = "crates/core/rowl-telemetry" }
@@ -33,6 +34,10 @@ mlua = { version = "=0.12.3", features = ["luau", "send", "vendored"] }
 # float_roundtrip: without it a read number may differ from the written one in the last digit.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 toml = "1.2"
+# Only rowl-render may use it; the web needs WebGL2 as well (ADR 0004).
+wgpu = "31.0.1"
+bytemuck = "1"
+pollster = "1.0.3"
 uuid = { version = "1.30", features = ["v5", "v7"] }
 memmap2 = "0.9.12"
 # "pure": no C or assembly, so every target builds without a cross compiler.

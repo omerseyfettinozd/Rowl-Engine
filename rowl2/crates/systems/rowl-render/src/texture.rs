@@ -1,0 +1,115 @@
+//! Images in the memory of the graphics card.
+
+use crate::error::RenderError;
+use crate::gpu::Gpu;
+
+/// The picture and ever smaller copies of it, multiplied by alpha: then edges stay clean when it
+/// is scaled, and a large picture does not flicker on a small screen.
+fn levels(width: u32, height: u32, rgba: &[u8]) -> Vec<([u32; 2], Vec<u8>)> {
+    let mut first = rgba.to_vec();
+    for pixel in first.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(pixel[3]);
+        for value in &mut pixel[..3] {
+            *value = ((u32::from(*value) * alpha + 127) / 255) as u8;
+        }
+    }
+    let mut levels = vec![([width, height], first)];
+    while let Some(([w, h], pixels)) = levels.last()
+        && (*w > 1 || *h > 1)
+    {
+        let (small_w, small_h) = ((w / 2).max(1), (h / 2).max(1));
+        let mut small = Vec::with_capacity(small_w as usize * small_h as usize * 4);
+        for y in 0..small_h {
+            // An odd side gives its last row to the last pixel as well.
+            let rows = y * h / small_h..((y + 1) * h).div_ceil(small_h);
+            for x in 0..small_w {
+                let columns = x * w / small_w..((x + 1) * w).div_ceil(small_w);
+                let mut sum = [0_u32; 4];
+                for row in rows.clone() {
+                    for column in columns.clone() {
+                        let at = (row as usize * *w as usize + column as usize) * 4;
+                        for (sum, value) in sum.iter_mut().zip(&pixels[at..at + 4]) {
+                            *sum += u32::from(*value);
+                        }
+                    }
+                }
+                let count = rows.len() as u32 * columns.len() as u32;
+                small.extend(sum.map(|sum| ((sum + count / 2) / count) as u8));
+            }
+        }
+        levels.push(([small_w, small_h], small));
+    }
+    levels
+}
+
+pub(crate) fn upload(
+    gpu: &Gpu,
+    [width, height]: [u32; 2],
+    rgba: &[u8],
+) -> Result<wgpu::TextureView, RenderError> {
+    let most = gpu.longest_side();
+    let sides = 1..=most;
+    let bytes = u64::from(width) * u64::from(height) * 4;
+    if !sides.contains(&width) || !sides.contains(&height) || rgba.len() as u64 != bytes {
+        return Err(RenderError::BadImage {
+            width,
+            height,
+            most,
+        });
+    }
+    let levels = levels(width, height, rgba);
+    let extent = |[width, height]: [u32; 2]| wgpu::Extent3d {
+        width,
+        height,
+        depth_or_array_layers: 1,
+    };
+    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("image"),
+        size: extent([width, height]),
+        mip_level_count: levels.len() as u32,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    for (level, (size, pixels)) in levels.iter().enumerate() {
+        gpu.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                mip_level: level as u32,
+                ..texture.as_image_copy()
+            },
+            pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(size[0] * 4),
+                rows_per_image: None,
+            },
+            extent(*size),
+        );
+    }
+    Ok(texture.create_view(&wgpu::TextureViewDescriptor::default()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smaller_copies_end_at_one_pixel() {
+        let red_and_clear = [[200, 0, 0, 255], [255, 255, 255, 0]].concat();
+        // Clear pixels have no colour that could leak into the edge.
+        assert_eq!(
+            levels(2, 1, &red_and_clear),
+            [
+                ([2, 1], vec![200, 0, 0, 255, 0, 0, 0, 0]),
+                ([1, 1], vec![100, 0, 0, 128]),
+            ]
+        );
+        let sizes: Vec<_> = levels(5, 3, &[9; 60]).iter().map(|level| level.0).collect();
+        assert_eq!(sizes, [[5, 3], [2, 1], [1, 1]]);
+        let row = [10, 20, 30].map(|v| [v, v, v, 255]).concat();
+        assert_eq!(levels(3, 1, &row)[1].1, [20, 20, 20, 255]);
+    }
+}
