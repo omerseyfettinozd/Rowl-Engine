@@ -62,6 +62,9 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Bilinen fark:** Eski motor `condition` bileşenini hiç çalıştırmıyordu; dönüşen oyunda çalışır ve yol değişebilir. Dönüştürücü bunu uyarır.
 - **Doğrulanmadı:** Dönüşen oyunun görüntüsü (çizim D6'da); eski motorun yazdığı gerçek bir kayıt dosyası; Android hızı.
 
+**D5 sürüyor (2026-12-23).**
+- **İş 36, işaretçi hareketleri bitti (`rowl-platform::input`):** dokunma, uzun basma, sürükleme, iki parmak, fare, kalem, tekerlek, odak kaybı. İkinci parmak ilkinin işini bitirir; iki parmaktan sonra herkes kalkana kadar yeni hareket başlamaz. Fare uzun basmaz: yavaş tıklama da tıklamadır. **Kalan:** klavye ve gerçek pencere olayları (iş 32 ile).
+
 ### 0.2 Kim ne yapar
 
 | Rol | Model | İşler |

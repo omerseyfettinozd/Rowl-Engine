@@ -1,8 +1,9 @@
-//! Portable file access for Rowl.
+//! Portable file access and input for Rowl.
 
 #![deny(unsafe_code)]
 
 mod dir_storage;
+pub mod input;
 mod memory_storage;
 mod path;
 mod random_read;
