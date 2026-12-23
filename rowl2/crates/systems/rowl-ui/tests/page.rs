@@ -593,6 +593,9 @@ fn a_slider_goes_by_steps() {
         );
     }
     assert_eq!(page.slide_to(Some(0), 50.0), None);
+    // It has no place yet.
+    let fresh = sheet.page(data(json!({"volume": 0.5})));
+    assert_eq!(fresh.slide_to(Some(slider), 50.0), None);
     let pressed = page.pieces[slider].press().unwrap();
     assert_eq!(pressed.with["name"], Value::Text("volume".into()));
 }

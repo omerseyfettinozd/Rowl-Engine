@@ -290,6 +290,10 @@ impl Player {
         if std::mem::take(&mut self.changed) {
             self.look();
         }
+        self.lay_out();
+    }
+
+    fn lay_out(&mut self) {
         let size = self.play.size().map(|side| side as f32);
         if let (Some(view), Some(eyes)) = (self.menus.view(), &self.eyes) {
             view.lay_out(size, |name| eyes.images.get(name).map(|(_, size)| size));
@@ -309,7 +313,9 @@ impl Player {
     /// A pointer while a screen is open.
     fn point(&mut self, window: &Window, now: Duration, gesture: Gesture) {
         // A mouse tells of many places between two pictures, and a held knob needs only its track.
-        if !(self.sliding && matches!(gesture, Gesture::Drag { .. })) {
+        if self.sliding && matches!(gesture, Gesture::Drag { .. }) {
+            self.lay_out();
+        } else {
             self.settle();
         }
         let place = |play: &Play, at| {

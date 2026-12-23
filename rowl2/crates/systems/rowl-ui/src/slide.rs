@@ -81,7 +81,11 @@ impl Piece {
         let action = self.action.as_ref()?;
         let range @ [from, to, _] = range(action);
         let track = self.track();
-        let part = f64::from((x - track.x) / track.w.max(1.0));
+        if track.w <= 0.0 {
+            // Without a place there is no telling what is meant.
+            return None;
+        }
+        let part = f64::from((x - track.x) / track.w);
         let part = if part.is_finite() {
             part.clamp(0.0, 1.0)
         } else {
