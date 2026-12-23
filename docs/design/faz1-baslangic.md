@@ -74,7 +74,7 @@ Kendi sınavımız: biçim koruyan JSON düzenleme (iş 49'un küçük hâli), t
 | SubQ Savant 1.4 | 16/16 | 258 sn |
 | Hy4 Flash | 15/16 | 114 sn |
 | Iceman | 16/16 | 457 sn |
-| DeepSeek V4.1 Flash | derlenmedi | 537 sn |
+| DeepSeek V4.1 Flash | kod yarıda kesildi, derlenmedi | 537 sn |
 | MiMo V2.6 Flash, Nemotron 3.5 Super VL | 540 sn'de yanıt yok | — |
 
 GLM-5.3 (OpenRouter ücretsiz) ve NVIDIA üstündeki Kimi ile GLM deneme çağrısına bile yanıt vermedi.
