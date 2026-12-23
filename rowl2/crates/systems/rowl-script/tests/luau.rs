@@ -326,6 +326,8 @@ fn a_script_that_takes_too_long_is_stopped() {
         "coroutine.wrap(function() while true do end end)()",
         "while true do pcall(coroutine.wrap(function() while true do end end)) end",
         "string.rep('a', 200000):find(string.rep('a?', 60) .. string.rep('a', 60) .. 'b')",
+        "string.find(string.rep('a', 80), 'a*a*a*a*a*a*a*a*b')",
+        "string.gsub(string.rep('a', 80), 'a*a*a*a*a*a*a*a*b', 'x')",
         "table.sort(table.create(100000, 1), function() while true do end end)",
         "setmetatable({}, {__index = function() while true do end end}).x = nil local y = setmetatable({}, {__index = function() while true do end end}).x",
         "while true do pcall(rowl.var_get, 'n') end",
@@ -372,6 +374,38 @@ fn a_script_that_takes_too_much_memory_is_stopped() {
         let some = "local s = string.rep('x', 10000000) rowl.var_set('n', #s)";
         assert_eq!(n_after(&engine, some), Ok(Value::Int(10_000_000)));
     }
+}
+
+/// One text many times is little for Luau, but must not be written out anywhere.
+#[test]
+fn printing_much_costs_little() {
+    let engine = patient_engine();
+    let start = Instant::now();
+    let much = "local s = string.rep('x', 10000000) print(table.unpack(table.create(5000, s)))";
+    n_after(&engine, much).unwrap();
+    assert_eq!(engine.take_prints()[0].len(), 4_096);
+    assert!(
+        start.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+/// Compiled scripts count against the memory, so old ones have to go.
+#[test]
+fn many_big_scripts_do_not_fill_the_memory() {
+    let limits = Limits {
+        time: Duration::from_secs(1),
+        memory: 8 << 20,
+    };
+    let engine = engine_with(limits);
+    for n in 0..60 {
+        let filler: String = (0..8_000).map(|i| format!("'{n} {i} text',")).collect();
+        let body = format!("local t = {{{filler}}} rowl.var_set('n', #t)");
+        assert_eq!(n_after(&engine, &body), Ok(Value::Int(8_000)), "{n}");
+    }
+    let long = format!("-- {}", "x".repeat(1 << 20));
+    assert!(error(&long).contains("too long"));
 }
 
 #[test]
@@ -464,6 +498,9 @@ fn prints_are_kept_for_the_editor() {
     // Also those before an error, but never more than fit.
     let _ = n_after(&engine, "print('before') error('x')");
     assert_eq!(engine.take_prints(), ["before"]);
+    let nested = "print(setmetatable({}, {__tostring = function() print('in') return 'out' end}))";
+    n_after(&engine, nested).unwrap();
+    assert_eq!(engine.take_prints(), ["in", "out"]);
     let _ = n_after(&engine, "for i = 1, 3000 do print(i) end");
     let prints = engine.take_prints();
     assert_eq!((prints.len(), &*prints[0]), (1_000, "1"));

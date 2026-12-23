@@ -12,8 +12,8 @@ use rowl_story::{SceneScript, ScriptMoment, ScriptVariables, StoryScripts};
 
 /// Longer scripts are refused: the compiler does not count against [`Limits`].
 const MAX_SOURCE: usize = 1 << 20;
-/// Compiled scripts and conditions that are kept.
-const MAX_COMPILED: usize = 1_000;
+/// Bytes of source text whose compiled code is kept.
+const MAX_COMPILED: usize = 8 << 20;
 /// Luau interrupts itself at every call and turn of a loop.
 const MIN_INTERRUPTS: u32 = 1_000;
 const MAX_DEPTH: usize = 32;
@@ -73,8 +73,9 @@ struct Vm {
     globals: Table,
     /// By name and source.
     compiled: HashMap<(String, String), Function>,
+    compiled_bytes: usize,
     /// Texts of the files read so far.
-    files: BTreeMap<String, String>,
+    files: BTreeMap<String, Arc<str>>,
 }
 
 /// Stops calls that take too long.
@@ -289,12 +290,20 @@ impl Vm {
         globals.raw_set("has", has)?;
         let prints = Arc::clone(prints);
         let print = lua.create_function(move |_, all: MultiValue| {
-            let all: mlua::Result<Vec<String>> = all.iter().map(mlua::Value::to_string).collect();
-            let line = all?.join("\t");
-            let mut prints = lock(&prints);
-            if prints.len() < MAX_PRINTS {
-                prints.push(cut(&line, MAX_PRINT).to_owned());
+            if lock(&prints).len() >= MAX_PRINTS {
+                return Ok(());
             }
+            // One long text may be there many times, which costs memory only here.
+            let mut line = String::new();
+            for (at, value) in all.iter().enumerate() {
+                if line.len() > MAX_PRINT {
+                    break;
+                }
+                line += if at == 0 { "" } else { "\t" };
+                line += &value.to_string()?;
+            }
+            // A `__tostring` of the script may have printed as well, so nothing is locked before.
+            lock(&prints).push(cut(&line, MAX_PRINT).to_owned());
             Ok(())
         })?;
         globals.raw_set("print", print)?;
@@ -305,6 +314,7 @@ impl Vm {
             lua,
             globals,
             compiled: HashMap::new(),
+            compiled_bytes: 0,
             files: BTreeMap::new(),
         })
     }
@@ -326,11 +336,17 @@ impl Vm {
             function = Ok(chunk.set_mode(ChunkMode::Text).into_function()?);
         }
         let function = function?;
-        if self.compiled.len() >= MAX_COMPILED {
-            self.compiled.clear();
+        if self.compiled_bytes > MAX_COMPILED {
+            self.forget_compiled();
         }
+        self.compiled_bytes += source.len();
         self.compiled.insert(key, function.clone());
         Ok(function)
+    }
+
+    fn forget_compiled(&mut self) {
+        self.compiled.clear();
+        self.compiled_bytes = 0;
     }
 
     /// A new world for one call: `index` is where names come from that are not in it.
@@ -457,7 +473,7 @@ impl LuauScripts {
         std::mem::take(&mut lock(&self.prints))
     }
 
-    fn finish<T>(&self, vm: &Vm, result: mlua::Result<T>) -> Result<T, String> {
+    fn finish<T>(&self, vm: &mut Vm, result: mlua::Result<T>) -> Result<T, String> {
         let stopped = lock(&self.watch.stopped).take();
         let result = match stopped {
             Some(why) => Err(why),
@@ -468,6 +484,10 @@ impl LuauScripts {
         if result.is_err() || vm.lua.used_memory() > self.memory / 4 {
             // It fails only when a finalizer does, and scripts have none.
             let _ = vm.lua.gc_collect();
+            if vm.lua.used_memory() > self.memory / 4 {
+                vm.forget_compiled();
+                let _ = vm.lua.gc_collect();
+            }
         }
         result
     }
@@ -481,7 +501,7 @@ impl StoryScripts for LuauScripts {
     ) -> Result<bool, String> {
         let mut vm = lock(&self.vm);
         let result = vm.holds(&self.watch, source, variable);
-        self.finish(&vm, result)
+        self.finish(&mut vm, result)
     }
 
     fn run(
@@ -500,15 +520,18 @@ impl StoryScripts for LuauScripts {
             vm.run(&self.watch, ("script", &script.code), function, variables)
         } else if let Some(path) = &script.file {
             let text = match vm.files.get(path) {
-                Some(text) => text.clone(),
-                None => (self.load)(path).map_err(|error| format!("{path}: {error}"))?,
+                Some(text) => Arc::clone(text),
+                None => {
+                    let text = (self.load)(path).map_err(|error| format!("{path}: {error}"))?;
+                    let text = Arc::<str>::from(text);
+                    vm.files.insert(path.clone(), Arc::clone(&text));
+                    text
+                }
             };
-            let result = vm.run(&self.watch, (path, &text), function, variables);
-            vm.files.insert(path.clone(), text);
-            result
+            vm.run(&self.watch, (path, &text), function, variables)
         } else {
             Ok(())
         };
-        self.finish(&vm, result)
+        self.finish(&mut vm, result)
     }
 }

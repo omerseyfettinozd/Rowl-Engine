@@ -1246,6 +1246,7 @@ dependencies = [
  "rowl-save",
  "rowl-scene",
  "rowl-schema",
+ "rowl-script",
  "rowl-story",
  "rowl-telemetry",
  "rowl-util",

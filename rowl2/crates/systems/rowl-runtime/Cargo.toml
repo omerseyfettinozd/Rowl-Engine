@@ -18,6 +18,7 @@ tracing.workspace = true
 [dev-dependencies]
 rowl-platform.workspace = true
 rowl-save.workspace = true
+rowl-script.workspace = true
 rowl-story.workspace = true
 rowl-telemetry.workspace = true
 tracing-subscriber = { workspace = true, features = ["registry"] }

@@ -416,7 +416,7 @@ fn script_code<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
 
 /// The names in calls such as `rowl.var_set("gold", 1)`; names that are computed are not found.
 fn script_variables(code: &str) -> impl Iterator<Item = &str> {
-    let calls = ["var_get", "var_set"].map(|call| code.split(call).skip(1));
+    let calls = ["rowl.var_get", "rowl.var_set"].map(|call| code.split(call).skip(1));
     calls.into_iter().flatten().filter_map(|rest| {
         let rest = rest.trim_start();
         // Lua may leave the parenthesis out.

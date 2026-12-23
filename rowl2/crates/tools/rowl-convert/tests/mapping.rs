@@ -320,7 +320,8 @@ fn audio_camera_transition_and_script() {
 #[test]
 fn variables_of_scripts_are_declared() {
     let code = r#"rowl.var_set('from_code', 1) rowl.var_get 'plain' rowl.var_get(name)
-        rowl.var_get('') rowl.var_get('no\x') rowl.var_set("known", 2) rowl.var_get('open"#;
+        rowl.var_get('') rowl.var_get('no\x') rowl.var_set("known", 2) print("var_get", "x")
+        rowl.var_get('open"#;
     let code = j!({"code": code}).to_string();
     let known = r#"{"key": "known", "operation": "set", "value": 1}"#;
     let components = [("script", &*code), ("variable", known)];

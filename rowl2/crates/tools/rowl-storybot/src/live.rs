@@ -41,8 +41,10 @@ pub(crate) fn live_variables(book: &StoryBook) -> BTreeMap<Id, Vec<bool>> {
         let mut changed = vec![false; count];
         for change in &scene.changes {
             let first = !std::mem::replace(&mut changed[change.variable], true);
+            // A value that does not fit is refused, and the old one stays.
+            let kind = &book.variables()[change.variable].type_name;
             replaced[at][change.variable] |=
-                first && change.op == VarOp::Set && change.key.is_empty();
+                first && change.op == VarOp::Set && kind.accepts(&change.value);
         }
     }
 
