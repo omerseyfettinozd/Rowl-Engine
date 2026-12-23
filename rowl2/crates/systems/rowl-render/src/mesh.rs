@@ -144,6 +144,32 @@ mod tests {
     }
 
     #[test]
+    fn a_part_of_an_image_is_scaled_with_the_picture() {
+        let part = Quad {
+            uv: Rect::new(0.25, 0.5, 0.5, 0.25),
+            ..Quad::image(Rect::new(50.0, 25.0, 100.0, 50.0), TextureId(1))
+        };
+        let mesh = mesh(vec![part], [400, 300]);
+        let places: Vec<_> = mesh.vertices[..3]
+            .iter()
+            .map(|v| [v[0], v[1], v[2], v[3]])
+            .collect();
+        // The picture is 400x200 below a bar of 50: from (100, 100) to (300, 200).
+        let (top, bottom) = (1.0 - 200.0 / 300.0, 1.0 - 400.0 / 300.0);
+        for (place, expected) in places.iter().zip([
+            [-0.5, top, 0.25, 0.5],
+            [0.5, top, 0.75, 0.5],
+            [-0.5, bottom, 0.25, 0.75],
+        ]) {
+            let close = place
+                .iter()
+                .zip(expected)
+                .all(|(a, b)| (a - b).abs() < 1e-5);
+            assert!(close, "{place:?} is not {expected:?}");
+        }
+    }
+
+    #[test]
     fn neighbours_that_are_alike_share_a_call() {
         let image = |n| Quad::image(Rect::new(0.0, 0.0, 1.0, 1.0), TextureId(n));
         let add = Quad {

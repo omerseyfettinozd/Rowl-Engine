@@ -162,3 +162,36 @@ fn many_quads_and_no_quads() {
     assert_eq!((painted.calls, at(99, 25)), (1, [255, 0, 0, 255]));
     assert!(Picture::new(&bench.gpu, [0, 5]).is_err());
 }
+
+/// Stripes finer than the screen become grey instead of flickering black and white.
+#[test]
+fn large_images_stay_calm_on_small_screens() {
+    let mut bench = bench();
+    let id = TextureId(1);
+    let stripes: Vec<u8> = (0..1024 * 512)
+        .flat_map(|at| {
+            [if at % 8 < 4 { 0 } else { 255 }; 3]
+                .into_iter()
+                .chain([255])
+        })
+        .collect();
+    bench
+        .painter
+        .set_image(&bench.gpu, id, [1024, 512], &stripes)
+        .unwrap();
+    let all = Rect::new(0.0, 0.0, 100.0, 50.0);
+    let (_, at) = bench.draw([64, 32], vec![Quad::image(all, id)]);
+    for x in 0..64 {
+        assert!(at(x, 16)[0].abs_diff(128) < 5, "{x}: {:?}", at(x, 16));
+    }
+}
+
+#[test]
+fn errors_say_what_to_do() {
+    let error = RenderError::BadImage {
+        width: 9,
+        height: 0,
+        most: 8,
+    };
+    assert!(error.to_string().contains("9x0") && error.to_string().contains("1 to 8"));
+}

@@ -107,9 +107,22 @@ mod tests {
                 ([1, 1], vec![100, 0, 0, 128]),
             ]
         );
+        let tall: Vec<_> = levels(1, 4, &[9; 16]).iter().map(|level| level.0).collect();
+        assert_eq!(tall, [[1, 4], [1, 2], [1, 1]]);
         let sizes: Vec<_> = levels(5, 3, &[9; 60]).iter().map(|level| level.0).collect();
         assert_eq!(sizes, [[5, 3], [2, 1], [1, 1]]);
         let row = [10, 20, 30].map(|v| [v, v, v, 255]).concat();
         assert_eq!(levels(3, 1, &row)[1].1, [20, 20, 20, 255]);
+        // Each small pixel is made of the four above it.
+        let grey = |v: &[u8]| v.iter().flat_map(|&v| [v, v, v, 255]).collect::<Vec<_>>();
+        let fields = [
+            [10, 10, 50, 50],
+            [10, 10, 50, 50],
+            [90, 90, 130, 130],
+            [90, 90, 130, 130],
+        ];
+        let levels = levels(4, 4, &grey(&fields.concat()));
+        assert_eq!(levels[1].1, grey(&[10, 50, 90, 130]));
+        assert_eq!(levels[2].1, grey(&[70]));
     }
 }

@@ -1,7 +1,7 @@
 //! Places, transforms and the fit to a window.
 #![deny(unsafe_code)]
 
-use rowl_frame::{Rect, Transform, Viewport};
+use rowl_frame::{Quad, Rect, TextureId, Transform, Viewport};
 
 fn near(a: [f32; 2], b: [f32; 2]) {
     let close = (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3;
@@ -65,4 +65,32 @@ fn the_picture_fits_into_every_window() {
         assert_eq!(Viewport::fit(picture, bad), None);
         assert_eq!(Viewport::fit(bad, picture), None);
     }
+}
+
+/// Two of them in one step come to the same as one after the other, whatever they do.
+#[test]
+fn joined_transforms_do_what_both_do() {
+    let first = Transform([2.0, 3.0, 5.0, 7.0, 11.0, 13.0]);
+    let next = Transform([0.5, 4.0, 6.0, 0.25, 9.0, 8.0]);
+    near(first.apply([10.0, 100.0]), [531.0, 743.0]);
+    for point in [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [3.0, 4.0]] {
+        near(
+            first.then(next).apply(point),
+            next.apply(first.apply(point)),
+        );
+    }
+}
+
+#[test]
+fn points_below_the_upper_bar() {
+    let tall = Viewport::fit([100.0, 100.0], [200.0, 400.0]).unwrap();
+    near(tall.to_picture([50.0, 150.0]), [25.0, 25.0]);
+}
+
+#[test]
+fn an_image_is_shown_whole_and_unchanged() {
+    let rect = Rect::new(1.0, 2.0, 3.0, 4.0);
+    let quad = Quad::image(rect, TextureId(5));
+    assert_eq!((quad.rect, quad.texture), (rect, Some(TextureId(5))));
+    assert_eq!((quad.uv, quad.color), (Rect::FULL, [1.0; 4]));
 }
