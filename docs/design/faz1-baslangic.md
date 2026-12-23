@@ -58,8 +58,9 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Kapı A:** `check.sh` içindeki `samples` adımı. `first_light` 3/3 sahne ve 2/2 seçenek, sorun 0.
 - **`kayip_tablo`:** 172/184 sahne. Kalan 12 sahne `hoca.lua` betiğinin verdiği ipucuna bağlı; betikler D5'te çalışınca açılır. Bağımsız bir arama iki sayıyı da doğruladı (betiksiz 172, betikle 184).
 - **Ölçüm (PC, `rowl-storybot/examples/bench.rs`):** 1000 sahnelik tipik hikâye: yükleme 28 ms, gezme 15 ms. 5000 sahne: 131 ms ve 77 ms. 2^30 durumlu kötü örnek 6 sn'de örneklenir ve rapor bunu söyler.
+- **Kayıt hızı (PC, `rowl-save/examples/bench.rs`, 233 KiB'lik uzun oyun):** diske yazma 3,7 ms (p99 7,7; bütçe 30), okuma 1,0 ms (bütçe 150).
 - **Bilinen fark:** Eski motor `condition` bileşenini hiç çalıştırmıyordu; dönüşen oyunda çalışır ve yol değişebilir. Dönüştürücü bunu uyarır.
-- **Doğrulanmadı:** Dönüşen oyunun görüntüsü (çizim D6'da); eski motorun yazdığı gerçek bir kayıt dosyası; kayıt yazma süresi.
+- **Doğrulanmadı:** Dönüşen oyunun görüntüsü (çizim D6'da); eski motorun yazdığı gerçek bir kayıt dosyası; Android hızı.
 
 ### 0.2 Kim ne yapar
 
