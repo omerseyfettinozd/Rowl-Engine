@@ -280,8 +280,21 @@ impl Player {
         self.changed = true;
     }
 
+    /// Finds out where the buttons are when nothing was drawn since the screen changed. Without
+    /// that a quick click would meet nothing.
+    fn settle(&mut self) {
+        if std::mem::take(&mut self.changed) {
+            self.look();
+        }
+        let size = self.play.size().map(|side| side as f32);
+        if let (Some(view), Some(eyes)) = (self.menus.view(), &self.eyes) {
+            view.lay_out(size, |name| eyes.images.get(name).map(|(_, size)| size));
+        }
+    }
+
     /// A pointer while a screen is open.
     fn point(&mut self, window: &Window, now: Duration, gesture: Gesture) {
+        self.settle();
         let place = |play: &Play, at| {
             let view = Viewport::fit(
                 play.size().map(|side| side as f32),
@@ -313,6 +326,7 @@ impl Player {
 
     /// A key while a screen is open.
     fn menu_key(&mut self, window: &Window, now: Duration, key: &Key) {
+        self.settle();
         self.menus.go(match key.code.as_str() {
             "ArrowLeft" => Way::Left,
             "ArrowRight" => Way::Right,
