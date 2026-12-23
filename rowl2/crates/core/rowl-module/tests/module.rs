@@ -353,9 +353,9 @@ fn systems_run_by_stage_wish_and_registration() {
             "rowl.a.last"
         ]
     );
-    assert_eq!(assembly.stage(Stage::Anim).len(), 4);
-    assert_eq!(assembly.stage(Stage::Input)[0].desc.name, "rowl.b.input");
-    assert!(assembly.stage(Stage::Story).is_empty());
+    assert_eq!(assembly.stage(Stage::Anim).0.len(), 4);
+    assert_eq!(assembly.stage(Stage::Input).0[0].desc.name, "rowl.b.input");
+    assert!(assembly.stage(Stage::Story).0.is_empty());
     assert!(Stage::ALL.is_sorted());
 }
 

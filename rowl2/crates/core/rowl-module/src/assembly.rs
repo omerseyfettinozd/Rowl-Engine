@@ -269,12 +269,12 @@ impl Assembly {
         self.event_names.get(name).copied()
     }
 
-    /// The systems of one stage, in running order.
-    pub fn stage(&mut self, stage: Stage) -> &mut [SystemSlot] {
+    /// The systems of one stage in running order, and the resources they run with.
+    pub fn stage(&mut self, stage: Stage) -> (&mut [SystemSlot], &mut Resources) {
         let from = self.systems.partition_point(|slot| slot.desc.stage < stage);
         let to = self
             .systems
             .partition_point(|slot| slot.desc.stage <= stage);
-        &mut self.systems[from..to]
+        (&mut self.systems[from..to], &mut self.resources)
     }
 }

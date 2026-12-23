@@ -15,6 +15,7 @@ publish = false
 # Pinned exactly: only rowl-scene may use it, and an upgrade is a job of its own (ADR 0002).
 bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
 rowl-platform = { path = "crates/platform/rowl-platform" }
+rowl-telemetry = { path = "crates/core/rowl-telemetry" }
 rowl-module = { path = "crates/core/rowl-module" }
 rowl-scene = { path = "crates/core/rowl-scene" }
 rowl-schema = { path = "crates/core/rowl-schema" }

@@ -1153,6 +1153,16 @@ version = "0.1.0"
 [[package]]
 name = "rowl-runtime"
 version = "0.1.0"
+dependencies = [
+ "rowl-module",
+ "rowl-scene",
+ "rowl-schema",
+ "rowl-telemetry",
+ "rowl-util",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+]
 
 [[package]]
 name = "rowl-save"

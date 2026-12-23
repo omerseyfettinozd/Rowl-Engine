@@ -182,6 +182,21 @@ fn is_color(text: &str) -> bool {
 }
 
 impl FieldSchema {
+    /// A field with only a name and a type, for descriptions built in code.
+    pub fn new(name: impl Into<String>, type_name: FieldType) -> Self {
+        Self {
+            name: name.into(),
+            type_name,
+            label: None,
+            default: None,
+            values: Vec::new(),
+            fields: Vec::new(),
+            saved: false,
+            inspector: BTreeMap::new(),
+            extra: BTreeMap::new(),
+        }
+    }
+
     /// Whether `value` fits the field.
     pub fn accepts(&self, value: &Value) -> bool {
         let mut problems = Vec::new();
