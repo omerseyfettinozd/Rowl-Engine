@@ -2,7 +2,7 @@
 #![deny(unsafe_code)]
 
 use rowl_frame::{Blend, DrawList, Quad, Rect, TextureId, Transform};
-use rowl_render::{Gpu, Painted, Painter, Picture, RenderError};
+use rowl_render::{Gpu, Images, Painted, Painter, Picture, RenderError};
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
@@ -197,4 +197,69 @@ fn errors_say_what_to_do() {
         most: 8,
     };
     assert!(error.to_string().contains("9x0") && error.to_string().contains("1 to 8"));
+}
+
+fn png(size: [u32; 2], color: [u8; 4]) -> Vec<u8> {
+    let picture = image::RgbaImage::from_pixel(size[0], size[1], image::Rgba(color));
+    let mut file = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut file, image::ImageFormat::Png)
+        .unwrap();
+    file.into_inner()
+}
+
+#[test]
+fn pictures_are_read_once_and_dropped_when_there_are_too_many() {
+    use std::sync::Mutex;
+    let mut bench = bench();
+    let reads = Mutex::new(Vec::new());
+    let read = |name: &str| {
+        reads.lock().unwrap().push(name.to_owned());
+        match name {
+            "broken" => Ok(b"no picture".to_vec()),
+            "missing" => Err("not there".to_owned()),
+            _ => Ok(png([30, 20], [0, 255, 0, 255])),
+        }
+    };
+    let taken = |reads: &Mutex<Vec<String>>| {
+        let mut reads = std::mem::take(&mut *reads.lock().unwrap());
+        reads.sort();
+        reads
+    };
+    // Room for two pictures of 3200 bytes.
+    let mut images = Images::new(7_000);
+    let mut show = |names: &[&str]| {
+        let names = names.iter().copied();
+        let failed = images.prepare(&bench.gpu, &mut bench.painter, names, read);
+        let there = |name| images.get(name).is_some();
+        (failed, ["a", "b", "c"].map(there))
+    };
+    let (failed, there) = show(&["a", "broken", "missing"]);
+    let names: Vec<_> = failed.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        (names, there),
+        (vec!["broken", "missing"], [true, false, false])
+    );
+    assert_eq!(failed[1].1, "not there");
+    assert_eq!(taken(&reads), ["a", "broken", "missing"]);
+    assert_eq!(show(&["a", "broken", "missing"]).0, []);
+    assert!(taken(&reads).is_empty());
+    assert_eq!(show(&["b"]).1, [true, true, false]);
+    assert_eq!(show(&["a"]).1, [true, true, false]);
+    // `b` was not seen for longer.
+    assert_eq!(show(&["c"]).1, [true, false, true]);
+    // What is on the screen stays, even when it is too much.
+    assert_eq!(show(&["a", "b", "c"]).1, [true, true, true]);
+    assert_eq!(taken(&reads), ["b", "b", "c"]);
+
+    let (texture, size) = images.get("a").unwrap();
+    assert_eq!(size, [30, 20]);
+    let all = Quad::image(Rect::new(0.0, 0.0, 100.0, 50.0), texture);
+    assert_eq!(
+        bench.draw([10, 5], vec![all.clone()]).1(5, 2),
+        [0, 255, 0, 255]
+    );
+    images.clear(&mut bench.painter);
+    assert_eq!(images.get("a"), None);
+    assert_eq!(bench.draw([10, 5], vec![all]).0.missing, [texture].into());
 }

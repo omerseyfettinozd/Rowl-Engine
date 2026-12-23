@@ -45,6 +45,24 @@ impl Picture {
         [self.texture.width(), self.texture.height()]
     }
 
+    /// The picture as a PNG file; see [`read`](Self::read).
+    pub fn png(&self, gpu: &Gpu) -> Result<Vec<u8>, RenderError> {
+        let [width, height] = self.size();
+        let pixels = self.read(gpu)?;
+        let mut file = std::io::Cursor::new(Vec::new());
+        let color = image::ExtendedColorType::Rgba8;
+        image::write_buffer_with_format(
+            &mut file,
+            &pixels,
+            width,
+            height,
+            color,
+            image::ImageFormat::Png,
+        )
+        .map_err(|error| RenderError::Read(error.to_string()))?;
+        Ok(file.into_inner())
+    }
+
     /// The pixels, row by row, four bytes each. It waits for the graphics card, so not for
     /// browsers, which cannot wait.
     pub fn read(&self, gpu: &Gpu) -> Result<Vec<u8>, RenderError> {

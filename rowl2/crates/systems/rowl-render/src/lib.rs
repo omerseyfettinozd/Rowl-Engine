@@ -7,15 +7,21 @@
 mod choice;
 mod error;
 mod gpu;
+mod images;
 mod mesh;
+mod module;
 mod painter;
 mod picture;
 mod screen;
 mod texture;
+mod view;
 
 pub use choice::GpuWish;
 pub use error::RenderError;
 pub use gpu::Gpu;
+pub use images::Images;
+pub use module::RenderModule;
 pub use painter::{Painted, Painter, Shown};
 pub use picture::Picture;
 pub use screen::{Screen, ScreenWindow};
+pub use view::{Camera, Fit, SceneView, Sprite};

@@ -12,8 +12,12 @@ workspace = true
 
 [dependencies]
 bytemuck.workspace = true
+image.workspace = true
 raw-window-handle.workspace = true
 rowl-frame.workspace = true
+rowl-module.workspace = true
+rowl-scene.workspace = true
+rowl-schema.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 

@@ -68,7 +68,8 @@ impl DataModule {
     }
 }
 
-/// The built-in components whose own modules do not exist yet.
+/// The built-in components that every game has, with or without a screen. What shows them, such
+/// as the module of the renderer, finds their fields here.
 const COMPONENTS: [&str; 7] = [
     include_str!("../../../../schemas/rowl.transform.json"),
     include_str!("../../../../schemas/rowl.sprite.json"),

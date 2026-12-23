@@ -106,6 +106,10 @@ layer = 2
 layer = 3
 engine_names = ["src/module.rs"]
 
+[crates.rowl-game]
+layer = 3
+same_layer = ["rowl-runtime"]
+
 [crates.rowl-editor-core]
 layer = 4
 

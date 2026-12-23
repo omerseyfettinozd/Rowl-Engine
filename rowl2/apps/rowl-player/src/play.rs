@@ -1,0 +1,213 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use rowl_game::{Files, Game, GameError};
+use rowl_module::{EventRecord, EventSink, EventTypeDesc};
+use rowl_platform::Storage;
+use rowl_render::{RenderModule, SceneView};
+use rowl_runtime::Runtime;
+use rowl_save::SaveSetup;
+use rowl_schema::Value;
+use rowl_script::Limits;
+use rowl_story::{Shown, Story};
+use rowl_util::Id;
+
+/// What a player needs to know to start a game.
+pub struct Setup {
+    /// The folder of the project.
+    pub folder: PathBuf,
+    /// Where the saves of this game go.
+    pub saves: Arc<dyn Storage>,
+    /// This computer, for saves that come from several.
+    pub device: Id,
+    /// The scene to begin with; `None` for the first one of the game.
+    pub scene: Option<Id>,
+}
+
+/// A running game, without anything to see it with.
+pub struct Play {
+    files: Files,
+    runtime: Runtime,
+    title: String,
+    size: [u32; 2],
+}
+
+impl fmt::Debug for Play {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Play")
+            .field("title", &self.title)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Tells the author what goes wrong.
+struct Problems;
+
+impl EventSink for Problems {
+    fn accept(&mut self, desc: &EventTypeDesc, event: &EventRecord) {
+        let text = |name| match event.data.get(name) {
+            Some(Value::Text(text)) => text.as_str(),
+            _ => "",
+        };
+        match desc.name.as_str() {
+            "rowl.engine.error" | "rowl.story.problem" | "rowl.save.failed" => {
+                tracing::warn!("{}: {}", text("code"), text("message"));
+            }
+            "rowl.script.print" => tracing::info!("script: {}", text("text")),
+            _ => {}
+        }
+    }
+}
+
+fn since_1970() -> Duration {
+    // A clock before 1970 is wrong anyway.
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.unwrap_or_default()
+}
+
+impl Play {
+    /// Reads the project and starts the game.
+    pub fn start(setup: Setup) -> Result<Self, GameError> {
+        let files = Files::open(&setup.folder)?;
+        let game = Game::new(&files.story()?, Limits::default())?;
+        let info = game.project().project();
+        let (title, size) = info.map_or((String::new(), [1920, 1080]), |info| {
+            (info.name.clone(), info.resolution)
+        });
+        let saves = SaveSetup {
+            storage: setup.saves,
+            device: setup.device,
+            secret: Vec::new(),
+            clock: Box::new(since_1970),
+        };
+        let render = RenderModule::new(size).map_err(GameError::Module)?;
+        let builder = game.runtime(saves)?.module(render).sink(Problems);
+        let mut play = Self {
+            files,
+            runtime: builder.build().map_err(GameError::Build)?,
+            title,
+            size,
+        };
+        let scene = setup.scene.map(|scene| ("scene", scene.to_string()));
+        play.send("rowl.story.start", scene);
+        play.step(0.0);
+        match play.story().and_then(Story::scene) {
+            Some(_) => Ok(play),
+            None => Err(GameError::NoStart),
+        }
+    }
+
+    /// The name of the game.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The size of its picture.
+    pub fn size(&self) -> [u32; 2] {
+        self.size
+    }
+
+    /// Lets time go on.
+    pub fn step(&mut self, seconds: f64) {
+        if let Err(error) = self.runtime.frame(seconds) {
+            tracing::error!("the game had to stop: {}", error.message);
+        }
+    }
+
+    fn send(&mut self, event: &str, data: Option<(&str, String)>) {
+        let Some(kind) = self.runtime.assembly().event(event) else {
+            return;
+        };
+        let data = data.map(|(name, text)| (name.to_owned(), Value::Text(text)));
+        if let Err(problems) = self.runtime.emit(kind, BTreeMap::from_iter(data)) {
+            tracing::error!("{event}: {}", problems.join("; "));
+        }
+    }
+
+    /// The story, to look at.
+    pub fn story(&self) -> Option<&Story> {
+        self.runtime.assembly().resources.get()
+    }
+
+    /// On to the next line. In a menu nothing happens.
+    pub fn advance(&mut self) {
+        self.send("rowl.story.advance", None);
+    }
+
+    /// Takes the `number`th option that can be chosen, counted from 0.
+    pub fn choose(&mut self, number: usize) {
+        let option = self.story().and_then(Story::menu).and_then(|options| {
+            let mut open = options.filter(|(_, shown)| *shown == Shown::Open);
+            open.nth(number).map(|(option, _)| option.id)
+        });
+        if let Some(option) = option {
+            self.send("rowl.story.choose", Some(("option", option.to_string())));
+        }
+    }
+
+    /// One line back.
+    pub fn back(&mut self) {
+        self.send("rowl.save.back", None);
+    }
+
+    /// Writes a save.
+    pub fn save(&mut self, slot: &str) {
+        self.send("rowl.save.write", Some(("slot", slot.to_owned())));
+    }
+
+    /// Goes on from a save.
+    pub fn load(&mut self, slot: &str) {
+        self.send("rowl.save.load", Some(("slot", slot.to_owned())));
+    }
+
+    /// Writes down what is not yet on the disk; to be called before the program may end.
+    pub fn flush(&mut self) {
+        self.send("rowl.save.flush", None);
+        self.step(0.0);
+    }
+
+    /// What there is to see.
+    pub fn view(&self) -> Option<&SceneView> {
+        self.runtime.assembly().resources.get()
+    }
+
+    /// The images of the scenes that may come next, to have them ready.
+    pub fn images_ahead(&self) -> BTreeSet<&str> {
+        let mut images = BTreeSet::new();
+        let Some(story) = self.story() else {
+            return images;
+        };
+        let mut seen = BTreeSet::new();
+        let mut open: Vec<_> = story.scene().into_iter().collect();
+        while let Some(from) = open.pop() {
+            let options = from.choice.iter().flat_map(|choice| &choice.options);
+            let chosen = options.filter_map(|option| option.to);
+            for to in chosen.chain(from.exits.iter().map(|exit| exit.to)) {
+                let Some(scene) = story.book().scene(to).filter(|_| seen.insert(to)) else {
+                    continue;
+                };
+                // The story goes right through scenes that show nothing.
+                if !scene.shows {
+                    open.push(scene);
+                }
+                let objects = scene.doc().objects.iter();
+                for component in objects.flat_map(|object| &object.components) {
+                    if component.type_name.as_str() == "rowl.sprite"
+                        && let Some(Value::Text(image)) = component.data.get("image")
+                    {
+                        images.insert(image.as_str());
+                    }
+                }
+            }
+        }
+        images
+    }
+
+    /// The files of the game.
+    pub fn files(&self) -> &Files {
+        &self.files
+    }
+}

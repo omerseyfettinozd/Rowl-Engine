@@ -1,0 +1,18 @@
+[package]
+name = "rowl-game"
+description = "Opens a project: its files, scripts and modules, ready to run."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rowl-module.workspace = true
+rowl-platform.workspace = true
+rowl-runtime.workspace = true
+rowl-save.workspace = true
+rowl-schema.workspace = true
+rowl-script.workspace = true
+rowl-story.workspace = true
+rowl-vfs.workspace = true

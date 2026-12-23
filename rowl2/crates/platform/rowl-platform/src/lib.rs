@@ -3,6 +3,7 @@
 #![deny(unsafe_code)]
 
 mod dir_storage;
+pub mod folders;
 pub mod input;
 mod memory_storage;
 mod path;
