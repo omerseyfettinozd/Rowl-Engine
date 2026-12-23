@@ -1,0 +1,149 @@
+use std::fmt;
+
+use rowl_schema::{Screen, ScreenNode};
+use rowl_story::Condition;
+use rowl_util::Id;
+use taffy::Style;
+
+use crate::Data;
+use crate::layout::style;
+
+/// What a part of a screen is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    /// Only holds other parts.
+    #[default]
+    Panel,
+    /// Shows its text.
+    Text,
+    /// Shows a picture.
+    Image,
+    /// Does something.
+    Button,
+}
+
+impl Kind {
+    fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "box" => Self::Panel,
+            "text" => Self::Text,
+            "image" => Self::Image,
+            "button" => Self::Button,
+            _ => return None,
+        })
+    }
+}
+
+/// Something in a screen that cannot work, for its author. The rest of the screen does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Complaint {
+    /// The part it is about.
+    pub part: Id,
+    /// What is wrong.
+    pub what: String,
+}
+
+impl fmt::Display for Complaint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.part, self.what)
+    }
+}
+
+/// Whether something holds.
+#[derive(Clone, Debug)]
+pub(crate) enum Test {
+    Always,
+    /// It could not be read.
+    Never,
+    When(Condition),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Part {
+    pub id: Id,
+    pub kind: Kind,
+    pub text: String,
+    pub action: String,
+    pub with: Data,
+    pub when: Test,
+    pub enabled: Test,
+    pub each: Option<String>,
+    pub style: Style,
+    pub look: Data,
+    pub children: Vec<Part>,
+}
+
+/// A screen, ready to be filled with values.
+#[derive(Clone, Debug)]
+pub struct Sheet {
+    pub(crate) root: Option<Part>,
+}
+
+fn test(text: Option<&str>, name: &str, complain: &mut dyn FnMut(String)) -> Test {
+    match text.map(Condition::parse) {
+        None => Test::Always,
+        Some(Ok(condition)) => Test::When(condition),
+        Some(Err(error)) => {
+            complain(format!("`{name}` cannot be read: {error}"));
+            Test::Never
+        }
+    }
+}
+
+fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> Part {
+    let mut complain = |what| {
+        complaints.push(Complaint {
+            part: node.id,
+            what,
+        });
+    };
+    let kind = Kind::parse(&node.type_name).unwrap_or_else(|| {
+        complain(format!("there is no part `{}`", node.type_name));
+        Kind::Panel
+    });
+    if kind == Kind::Button && node.action.is_empty() {
+        complain("the button does nothing".to_owned());
+    }
+    if kind == Kind::Button && in_button {
+        complain("a button in a button cannot be reached with every key".to_owned());
+    }
+    if !node.text.is_empty() && !node.children.is_empty() {
+        complain("a text next to other parts needs a part of its own".to_owned());
+    }
+    let when = test(node.when.as_deref(), "when", &mut complain);
+    let enabled = test(node.enabled.as_deref(), "enabled", &mut complain);
+    let style = style(&node.layout, &mut complain);
+    Part {
+        id: node.id,
+        kind,
+        text: node.text.clone(),
+        action: node.action.clone(),
+        with: node.with.clone(),
+        when,
+        enabled,
+        each: node.each.clone(),
+        style,
+        look: node.look.clone(),
+        children: node
+            .children
+            .iter()
+            .map(|child| part(child, in_button || kind == Kind::Button, complaints))
+            .collect(),
+    }
+}
+
+impl Sheet {
+    /// Reads a screen, and tells what in it cannot work.
+    pub fn new(screen: &Screen) -> (Self, Vec<Complaint>) {
+        let mut complaints = Vec::new();
+        let root = screen.root.as_ref();
+        let root = root.map(|root| part(root, false, &mut complaints));
+        if let Some(root) = root.as_ref().filter(|root| root.each.is_some()) {
+            complaints.push(Complaint {
+                part: root.id,
+                what: "the whole screen cannot be repeated".to_owned(),
+            });
+        }
+        (Self { root }, complaints)
+    }
+}

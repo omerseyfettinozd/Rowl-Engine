@@ -169,6 +169,37 @@ object! {
         id "id": Id = required,
         /// Name of the screen.
         name "name": String = required,
+        /// What is on it.
+        root "root": Option<ScreenNode> = omit(None),
+    }
+}
+
+object! {
+    /// A part of a screen, with the parts in it. What can stand in `layout` and `look` is up to
+    /// the interface of the game.
+    ScreenNode {
+        /// Identity of the part.
+        id "id": Id = required,
+        /// Such as `box`, `text`, `image` or `button`.
+        type_name "type": String = required,
+        /// Its text. `{name}` stands for a value.
+        text "text": String = omit(String::new()),
+        /// What a button does.
+        action "do": String = omit(String::new()),
+        /// More about what it does. A text that is only `{name}` stands for the value itself.
+        with "with": BTreeMap<String, Value> = omit_map,
+        /// Condition under which it is there; `None` always.
+        when "when": Option<String> = omit(None),
+        /// Condition under which it can be used; `None` always.
+        enabled "enabled": Option<String> = omit(None),
+        /// Name of a list. The part is there once for each entry, whose fields can be used in it.
+        each "each": Option<String> = omit(None),
+        /// Where it is and how large.
+        layout "layout": BTreeMap<String, Value> = omit_map,
+        /// How it looks.
+        look "look": BTreeMap<String, Value> = omit_map,
+        /// The parts in it, the last one on top.
+        children "children": Vec<ScreenNode> = omit(Vec::new()),
     }
 }
 

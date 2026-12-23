@@ -54,6 +54,8 @@ symphonia = { version = "0.6.1", default-features = false, features = ["ogg", "v
 parley = { version = "=0.14.0", default-features = false, features = ["std"] }
 glifo = "=0.6.0"
 vello_cpu = "=0.5.0"
+# Layout of screens (K13).
+taffy = { version = "=0.17.0", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 toml = "1.2"
 # Only rowl-render may use it; the web needs WebGL2 as well (ADR 0004).
 wgpu = "31.0.1"

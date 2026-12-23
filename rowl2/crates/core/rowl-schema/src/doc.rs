@@ -111,7 +111,15 @@ impl ProjectFile {
             ProjectFile::Chapter(file) => vec![file.id],
             ProjectFile::Character(file) => vec![file.id],
             ProjectFile::Style(file) => vec![file.id],
-            ProjectFile::Screen(file) => vec![file.id],
+            ProjectFile::Screen(file) => {
+                let mut ids = vec![file.id];
+                let mut open: Vec<_> = file.root.iter().collect();
+                while let Some(node) = open.pop() {
+                    ids.push(node.id);
+                    open.extend(node.children.iter().rev());
+                }
+                ids
+            }
             ProjectFile::Variables(file) => file.variables.iter().map(|v| v.id).collect(),
             ProjectFile::Scene(file) => {
                 let mut ids = vec![file.id];

@@ -20,8 +20,8 @@ pub use component::{ComponentSchema, FieldSchema, FieldType, check_fields, fill_
 pub use doc::{Document, ProjectFile};
 pub use docs::{
     Achievements, Chapter, Character, Component, Edge, EditorLayout, Flow, Gallery, Locale,
-    LocaleEntry, MusicRoom, Object, Project, Redirects, Scene, Screen, Style, Theme, Variable,
-    Variables,
+    LocaleEntry, MusicRoom, Object, Project, Redirects, Scene, Screen, ScreenNode, Style, Theme,
+    Variable, Variables,
 };
 pub use error::DocError;
 pub use kinds::{Kind, kind_of_path};

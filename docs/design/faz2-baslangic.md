@@ -90,3 +90,24 @@
 - Sesler oyunun ilk sesinden önce ayarlanır.
 - Kendi kendine ilerleyen satır, seslendirme bittikten yarım saniye sonra geçer. Atlayan oyuncu beklemez.
 - **Eksik:** ayar ekranı (iş 61). O gelene kadar ayarlar yalnız koddan ya da dosyadan değişir.
+
+### İş 57: ekran biçimi ve `rowl-ui` çekirdeği (2026-12-24)
+
+- **Dosya:** `ui/<ad>.screen.json`, `root` altında iç içe parçalar. Parça türleri: `box`, `text`, `image`, `button`.
+- **Bir parça:**
+
+| Alan | Anlamı |
+|---|---|
+| `text` | Metin; `{ad}` bir değerin yerini tutar |
+| `do`, `with` | Düğmenin işi ve ayrıntısı; `"{ad}"` değerin kendisidir |
+| `when`, `enabled` | Parça ne zaman var, ne zaman kullanılabilir. Hikâyedeki koşul diliyle aynıdır |
+| `each` | Bir listenin adı; parça her giriş için yinelenir, girişin alanları içeride kullanılır, sırası `number` adındadır |
+| `layout` | `direction`, `wrap`, `gap`, `padding`, `align`, `align_self`, `justify`, `grow`, `shrink`, en ve boy (`width`, `min_width`, `max_width`…), `left/top/right/bottom` |
+| `look` | Görünüş; anlamı iş 58'de sabitlenir |
+
+- Ölçüler projenin kendi çözünürlüğünde piksel ya da `"50%"`. `padding` tek sayı, `[yatay, dikey]` ya da `[sol, üst, sağ, alt]`.
+- **Motor hiçbir ekranı tanımaz.** Başlık ve kayıt ekranı sınamada yalnız veriyle kuruldu.
+- **Çalışmayan parça ekranı bozmaz:** yazara hangi parçada neyin yanlış olduğu söylenir, gerisi çalışır.
+- **Odak:** ok tuşları aynı satır ya da sütunda gider ve uçtan başa döner; orada başka düğme yoksa o yöndeki en yakına geçer. `Sonraki/önceki` her düğmeye ulaşır.
+- **Sınır:** bir ekranda en çok 10 bin parça; iç içe listeler motoru kilitlemez.
+- **Eksik:** çizim ve diyalog kutusunun taşınması (iş 58), sürgü ve onay kutusu (iş 61), kaydırma (iş 62).
