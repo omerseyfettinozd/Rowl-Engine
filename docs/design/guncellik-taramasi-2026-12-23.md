@@ -103,7 +103,9 @@ ve Xcode 26 istiyor. ABD eyaletlerinin uygulama mağazası yaş yasaları (Texas
 Bu kez alt bağımlılıklar da tarandı: denemelerdeki 21 kilit dosyası, 862 paket sürümü (OSV). Rakipler crates.io, GitHub ve web
 aramasıyla arandı. **Yeni ölçüm yapılmadı; aşağıdaki hız iddiaları proje sahiplerinindir.**
 
-**Sonuç:** Şimdi değiştirilecek karar yok. Üç parça, işi gelince ölçülmeli (öneri):
+**Güncelleme (aynı gün, ölçüldü):** Vorbis → Symphonia, resim açma → resmî Basis Universal 2.5, harf çizme → glifo; Opus libopus kalır. Ölçüm: `spikes/part-compare/MEASURE.md`.
+
+**Ölçümden önceki sonuç:** Şimdi değiştirilecek karar yok. Üç parça, işi gelince ölçülmeli (öneri):
 
 | Parça | Bugünkü seçim ve sorunu | Aday | Ne zaman |
 |---|---|---|---|

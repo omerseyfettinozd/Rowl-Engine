@@ -121,3 +121,9 @@ devamı, swash, unicode-bidi, fontdb) kurulu. Elle yolda bidi, satır kaydırma,
 
 **Karar:** K5 parley 0.14.x. Faz 1 iş 37'de daktilo (küme konumu), ruby ve wgpu atlası ilk iş olarak doğrulanır;
 biri tıkanırsa cosmic-text yedek kalır.
+
+## Ek — harf çizici: glifo (2026-12-23)
+
+Glifler swash yerine **glifo 0.6.0** (`vello_cpu` 0.5.0) ile çizilir. Honor'un COLRv1 emojilerini swash hiç çizemedi, glifo 12/12 doğru çizdi; CBDT emojide
+6 kat hızlı, düz harfte glif başına 1–4 µs yavaş (yalnız ilk çizim). Deneysel olduğu için sürüm sabitlenir ve `rowl-text` dışına sızmaz; yedek swash.
+Chaple'ın ölçütüyle seçildi: test iyi çıkarsa güncel olan, ticari lisansı temiz. Ölçüm: `spikes/part-compare/MEASURE.md`.

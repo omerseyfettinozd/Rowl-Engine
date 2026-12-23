@@ -1,0 +1,10 @@
+[package]
+name = "bench-image"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+basis-universal = "=0.3.1"
+basisu = "=0.1.1"
+image = { version = "=0.25.10", default-features = false, features = ["png"] }

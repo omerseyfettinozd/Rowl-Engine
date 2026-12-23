@@ -63,7 +63,7 @@ Temel, `kod-duzeni.md` §3–§4'tür. K32 buna iki yeni crate önerir (bkz. §1
 | 1 | `rowl-save` | Kayıt, profil, geri sarma, yönlendirmeler | 0 + katman 1'de solundakiler (story dahil) | Katman 2 ve üstü |
 | 2 | `rowl-render` | wgpu ile çizim; kare verisini çizer | 0, 1 | Diğer bütün sistemler |
 | 2 | `rowl-text` | parley ile metin dizme ve zengin metin → `rowl-frame` glif listesi | 0, 1 | Diğer sistemler |
-| 2 | `rowl-audio` | cpal, karıştırıcı, çözücüler (libopus, lewton) | 0, 1 | Diğer sistemler |
+| 2 | `rowl-audio` | cpal, karıştırıcı, çözücüler (libopus, Symphonia) | 0, 1 | Diğer sistemler |
 | 2 | `rowl-script` | Luau; betik API'sini VM'e bağlar; koşul değerlendirici; kota | 0, 1 | Diğer sistemler |
 | 2 | `rowl-ui` | Oyun içi arayüz ve tema; girdiyi arayüz eylemine çevirir; düzeni kare verisine yazar | 0, 1 | Diğer sistemler |
 | 2 | `rowl-anim` | Bileşen alanlarını zamana göre değiştirir | 0, 1 | Diğer sistemler |
@@ -99,7 +99,7 @@ Her ağır dış kütüphanenin tek bir sahibi vardır. Kütüphane yükseltilin
 | `wgpu` | `rowl-render` | Yüzey `raw-window-handle` ile kurulur |
 | `winit` | `rowl-platform` | |
 | `parley` | `rowl-text` | |
-| `cpal`, `opusic-sys`, `lewton` | `rowl-audio` | |
+| `cpal`, `opusic-sys`, `symphonia` | `rowl-audio` | |
 | `wasmtime` | `rowl-wasm` (Faz 5) | |
 
 ### 2.3 `cargo xtask check-layers` denetimleri

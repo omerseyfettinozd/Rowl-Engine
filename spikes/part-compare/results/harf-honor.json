@@ -1,0 +1,12 @@
+[
+{"yazi":"latin","px":40,"glif":93,"swash_us":6.4,"glifo_us":10.2,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":4.05,"en_buyuk":67},
+{"yazi":"latin","px":96,"glif":93,"swash_us":15.1,"glifo_us":23.1,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":2.46,"en_buyuk":70},
+{"yazi":"arapca","px":40,"glif":30,"swash_us":7.9,"glifo_us":11.3,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":6.09,"en_buyuk":67},
+{"yazi":"arapca","px":96,"glif":30,"swash_us":22.3,"glifo_us":27.2,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":3.84,"en_buyuk":73},
+{"yazi":"japonca","px":40,"glif":35,"swash_us":13.7,"glifo_us":16.7,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":3.79,"en_buyuk":63},
+{"yazi":"japonca","px":96,"glif":35,"swash_us":32.4,"glifo_us":34.9,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":2.11,"en_buyuk":68},
+{"yazi":"emoji_cbdt","px":40,"glif":12,"swash_us":469.8,"glifo_us":74.8,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":18.95,"en_buyuk":241},
+{"yazi":"emoji_cbdt","px":96,"glif":12,"swash_us":814.9,"glifo_us":156.0,"swash_bos":0,"glifo_bos":0,"ort_alfa_farki":7.91,"en_buyuk":227},
+{"yazi":"emoji_colrv1","px":40,"glif":12,"swash_us":1.0,"glifo_us":69.1,"swash_bos":12,"glifo_bos":0,"ort_alfa_farki":232.79,"en_buyuk":255},
+{"yazi":"emoji_colrv1","px":96,"glif":12,"swash_us":2.2,"glifo_us":119.8,"swash_bos":12,"glifo_bos":0,"ort_alfa_farki":245.12,"en_buyuk":255}
+]

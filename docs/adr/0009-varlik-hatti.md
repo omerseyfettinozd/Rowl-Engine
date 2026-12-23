@@ -111,3 +111,9 @@ Neden: KTX2 GPU belleği 4 kat az (8100 KB → 2025 KB). UASTC neredeyse kayıps
 - PC BC7 önbelleği 41 ms maliyetini kapatmazsa.
 - basis-universal'in yerine geçen bakımlı yol çıkarsa ya da bağ kıran sürüm gelirse.
 - iOS'ta ASTC yolu sorun çıkarırsa (ölçülmedi; bkz. Ölçülmeyenler).
+
+## Ek — Basis Universal 2.5 (2026-12-23)
+
+2023'ten beri güncellenmeyen `basis-universal` 0.3.1 paketi yerine **resmî Basis Universal 2.5** (commit `c9891ef`, Apache-2.0) ince kendi bağımızla kullanılır.
+Açma hızı eskisine yakın. Saf Rust `basisu` 0.1.1 PC'de bayt bayt aynı çıktıyı verdi, UASTC'de 1,2–2,5 kat yavaş; yedek kalır. 2.5'in kodlayıcısı iş 40'ta ölçülür.
+Ölçüm: `spikes/part-compare/MEASURE.md`.
