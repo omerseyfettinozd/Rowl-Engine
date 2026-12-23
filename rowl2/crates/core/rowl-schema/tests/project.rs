@@ -379,6 +379,11 @@ fn links_and_ids_are_checked_across_files() {
         broken(SCENE, "rowl.sprite", "Sprite"),
         one(SCENE, "schema.invalid")
     );
+    let twice = r#"rowl.sprite","data":{}},{"id":"00000000-0000-5000-8000-000000000001","type":"rowl.sprite"#;
+    assert_eq!(
+        broken(SCENE, "rowl.sprite", twice),
+        one(SCENE, "schema.duplicate_component")
+    );
 
     // A broken scene is one problem in its own file, not a missing target everywhere else.
     assert_eq!(broken(MEADOW, "{", ""), one(MEADOW, "schema.syntax"));

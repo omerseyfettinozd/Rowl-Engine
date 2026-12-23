@@ -370,7 +370,8 @@ type Log = Arc<Mutex<Vec<String>>>;
 fn frames(assembly: &mut Assembly, scene: &mut Scene, count: u64, log: &Log) {
     let mut bus = assembly.event_bus();
     for slot in &mut assembly.systems {
-        slot.setup(scene, &assembly.services).unwrap();
+        slot.setup(scene, &assembly.services, &mut assembly.resources)
+            .unwrap();
     }
     for frame in 1..=count {
         bus.begin_frame(frame);

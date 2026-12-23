@@ -70,7 +70,7 @@ internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-sc
 
 [crates.rowl-save]
 layer = 1
-engine_names = []
+engine_names = ["src/module.rs"]
 internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene", "rowl-module", "rowl-story"]
 
 [crates.rowl-render]

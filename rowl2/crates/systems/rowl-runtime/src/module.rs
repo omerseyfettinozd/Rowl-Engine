@@ -4,7 +4,7 @@ use rowl_module::{
     EventPolicy, EventTypeDesc, Module, ModuleId, ModuleKind, ModuleManifest, RegisterErrorKind,
     Registrar,
 };
-use rowl_schema::{ComponentSchema, FieldSchema, FieldType, Value};
+use rowl_schema::{ComponentSchema, Document, FieldSchema, FieldType, Value};
 use rowl_util::Severity;
 
 /// The name of the engine's own module.
@@ -34,7 +34,7 @@ impl DataModule {
         }
     }
 
-    /// The events of the runtime itself; every game has it.
+    /// What every game has: the events of the runtime itself and the plain components.
     pub(crate) fn engine(id: ModuleId) -> Self {
         let error = EventTypeDesc {
             name: ERROR.to_owned(),
@@ -58,9 +58,27 @@ impl DataModule {
             depends: Vec::new(),
             kind: ModuleKind::Builtin,
         };
-        Self::new(manifest, Vec::new(), vec![error])
+        // They are part of the program; a test makes sure that none is left out here.
+        let schemas = COMPONENTS.map(|text| ComponentSchema::from_json(text.as_bytes()));
+        Self::new(
+            manifest,
+            schemas.into_iter().flatten().collect(),
+            vec![error],
+        )
     }
 }
+
+/// The built-in components whose own modules do not exist yet.
+const COMPONENTS: [&str; 8] = [
+    include_str!("../../../../schemas/rowl.transform.json"),
+    include_str!("../../../../schemas/rowl.sprite.json"),
+    include_str!("../../../../schemas/rowl.character.json"),
+    include_str!("../../../../schemas/rowl.camera.json"),
+    include_str!("../../../../schemas/rowl.transition.json"),
+    include_str!("../../../../schemas/rowl.music.json"),
+    include_str!("../../../../schemas/rowl.sound.json"),
+    include_str!("../../../../schemas/rowl.script.json"),
+];
 
 /// The data of an [`ERROR`] event.
 pub(crate) fn error_data(
@@ -101,5 +119,16 @@ impl Module for DataModule {
             registrar.event(event)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_built_in_component_can_be_read() {
+        let engine = DataModule::engine(ENGINE.parse().unwrap());
+        assert_eq!(engine.schemas.len(), COMPONENTS.len());
     }
 }

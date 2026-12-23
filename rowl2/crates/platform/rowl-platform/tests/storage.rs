@@ -353,3 +353,68 @@ fn random_open_refuses_what_read_refuses() {
         assert_eq!(kind(store.open_random(&p("out"))), K::Outside);
     }
 }
+
+#[test]
+fn memory_behaves_like_a_folder() {
+    use rowl_platform::{FileErrorKind, MemoryStorage};
+    let path = |path: &str| RelPath::new(path).unwrap();
+    let dir = std::env::temp_dir().join(format!("rowl-memory-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let folder = DirStorage::open(&dir).unwrap();
+    let memory = MemoryStorage::default();
+    let both: [&dyn Storage; 2] = [&folder, &memory];
+    // Everything either one does, as text.
+    let logs = both.map(|storage| {
+        let mut log = Vec::new();
+        let mut note = |what: String| log.push(what);
+        for (name, data) in [
+            ("b.txt", "1"),
+            ("a/x/y.txt", "22"),
+            ("a/z.txt", "3"),
+            ("b.txt", "444"),
+        ] {
+            let done = storage.write(&path(name), data.as_bytes());
+            note(format!("{:?}", done.map_err(|e| e.kind())));
+        }
+        for name in ["b.txt", "a", "a/x/y.txt", "no", "a/x"] {
+            let read = storage.read(&path(name), 2).map_err(|e| e.kind());
+            note(format!("{name}: {read:?}"));
+            let list = storage.list(Some(&path(name))).map_err(|e| e.kind());
+            let names = list.map(|list| {
+                let mut names: Vec<_> = list.into_iter().map(|e| (e.name, e.is_dir)).collect();
+                names.sort();
+                names
+            });
+            note(format!("{name}: {names:?}"));
+        }
+        let mut top: Vec<_> = storage
+            .list(None)
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.name, e.is_dir))
+            .collect();
+        top.sort();
+        note(format!("{top:?}"));
+        for name in ["a", "no", "b.txt", "b.txt"] {
+            note(format!(
+                "{:?}",
+                storage.remove(&path(name)).map_err(|e| e.kind())
+            ));
+        }
+        note(format!(
+            "{:?}",
+            storage.write(&path("a"), b"").map_err(|e| e.kind())
+        ));
+        assert!(storage.write(&path("a/z.txt/below"), b"").is_err());
+        log
+    });
+    assert_eq!(logs[0], logs[1]);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let small = MemoryStorage::with_limit(3);
+    small.write(&path("a"), b"12").unwrap();
+    small.write(&path("a"), b"123").unwrap();
+    let full = small.write(&path("b"), b"1").unwrap_err();
+    assert_eq!(full.kind(), FileErrorKind::NoSpace);
+    assert_eq!(small.read(&path("a"), 9).unwrap(), b"123");
+}

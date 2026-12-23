@@ -1,0 +1,605 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::sync::Arc;
+use std::time::Duration;
+
+use rowl_module::{
+    Access, EventPolicy, EventRecord, EventTypeDesc, EventTypeId, Module, ModuleKind,
+    ModuleManifest, RegisterErrorKind, Registrar, Stage, System, SystemCtx, SystemDesc,
+    SystemError,
+};
+use rowl_platform::Storage;
+use rowl_schema::{
+    FieldSchema, FieldType, Playing, Position, Profile, ProjectSet, ResumeVia, Save, SaveLabel,
+    Scope, Value,
+};
+use rowl_story::{FLOW, Past, Story, start_scene};
+use rowl_util::{Coded, Id};
+
+use crate::files::{SaveError, SaveFiles};
+use crate::rollback::{Moment, Rollback};
+use crate::signature::SaveKey;
+use crate::time::utc_text;
+
+/// What plays right now, by channel. The audio system keeps it up to date; after
+/// `rowl.scene.resume` it plays what stands here instead.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NowPlaying(pub BTreeMap<String, Playing>);
+
+/// What saving needs from outside the engine.
+pub struct SaveSetup {
+    /// The folder of this game's saves.
+    pub storage: Arc<dyn Storage>,
+    /// A random id of this device. It must not lie in a folder that is copied between devices.
+    pub device: Id,
+    /// What the export wrote into the game for signing.
+    pub secret: Vec<u8>,
+    /// The time since 1970.
+    pub clock: Box<dyn Fn() -> Duration + Send>,
+}
+
+impl fmt::Debug for SaveSetup {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SaveSetup(..)")
+    }
+}
+
+/// Saves, loads and goes back, and keeps the player's profile.
+///
+/// It obeys `rowl.save.write` and `rowl.save.load` with a `slot`, `rowl.save.back`, and
+/// `rowl.save.flush`, to be sent before the app may be stopped. [`SaveFiles`] is a service, for
+/// showing the slots.
+#[derive(Debug)]
+pub struct SaveModule {
+    manifest: ModuleManifest,
+    project: Arc<ProjectSet>,
+    setup: Option<SaveSetup>,
+}
+
+impl SaveModule {
+    /// Saving for the game `project`, which must have a project file.
+    pub fn new(project: Arc<ProjectSet>, setup: SaveSetup) -> Result<Self, RegisterErrorKind> {
+        let id = |name: &str| {
+            let bad = |_| RegisterErrorKind::Namespace(name.to_owned());
+            name.parse().map_err(bad)
+        };
+        let manifest = ModuleManifest {
+            id: id("rowl.save")?,
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+            depends: vec![id("rowl.story")?],
+            kind: ModuleKind::Builtin,
+        };
+        Ok(Self {
+            manifest,
+            project,
+            setup: Some(setup),
+        })
+    }
+}
+
+fn event(
+    registrar: &mut Registrar<'_>,
+    name: &str,
+    fields: &[(&str, FieldType)],
+    scripts: bool,
+) -> Result<EventTypeId, RegisterErrorKind> {
+    let fields = fields.iter();
+    registrar.event(EventTypeDesc {
+        name: name.to_owned(),
+        fields: fields
+            .map(|(name, kind)| FieldSchema::new(*name, kind.clone()))
+            .collect(),
+        private: Vec::new(),
+        policy: EventPolicy {
+            scripts,
+            editor: true,
+            telemetry: true,
+        },
+    })
+}
+
+impl Module for SaveModule {
+    fn manifest(&self) -> &ModuleManifest {
+        &self.manifest
+    }
+
+    fn register(&mut self, registrar: &mut Registrar<'_>) -> Result<(), RegisterErrorKind> {
+        let info = self.project.project().zip(self.setup.take());
+        let Some((info, setup)) = info else {
+            return Err(RegisterErrorKind::UnknownKind("project".to_owned()));
+        };
+        let key = info
+            .save_signing
+            .then(|| SaveKey::new(info.id, &setup.secret));
+        let files = Arc::new(SaveFiles::new(setup.storage, info.id, key));
+        registrar.service(Arc::clone(&files))?;
+        registrar.resource(NowPlaying::default())?;
+
+        let slot = [("slot", FieldType::Text)];
+        let loaded = [
+            ("slot", FieldType::Text),
+            ("scene", FieldType::Id),
+            ("via", FieldType::Text),
+            ("modified", FieldType::Bool),
+        ];
+        let failed = [
+            ("slot", FieldType::Text),
+            ("code", FieldType::Text),
+            ("message", FieldType::Text),
+        ];
+        let keeper = Keeper {
+            files,
+            project: Arc::clone(&self.project),
+            device: setup.device,
+            clock: setup.clock,
+            rollback: Rollback::new(info.rollback_steps, Vec::new()),
+            last: None,
+            playtime_s: 0.0,
+            modified: false,
+            profile: None,
+            later: Vec::new(),
+            events: Events {
+                write: event(registrar, "rowl.save.write", &slot, false)?,
+                load: event(registrar, "rowl.save.load", &slot, false)?,
+                back: event(registrar, "rowl.save.back", &[], false)?,
+                flush: event(registrar, "rowl.save.flush", &[], false)?,
+                written: event(registrar, "rowl.save.written", &slot, true)?,
+                loaded: event(registrar, "rowl.save.loaded", &loaded, true)?,
+                failed: event(registrar, "rowl.save.failed", &failed, false)?,
+                start: registrar.lookup_event("rowl.story.start")?,
+                enter: registrar.lookup_event("rowl.scene.enter")?,
+                line: registrar.lookup_event("rowl.story.line_shown")?,
+                end: registrar.lookup_event("rowl.story.end")?,
+            },
+        };
+        let e = &keeper.events;
+        let mut access = Access::new()
+            .writes_res::<Story>()
+            .writes_res::<NowPlaying>();
+        for kind in [
+            e.write, e.load, e.back, e.flush, e.start, e.enter, e.line, e.end,
+        ] {
+            access = access.listens(kind);
+        }
+        for kind in [e.written, e.loaded, e.failed] {
+            access = access.emits(kind);
+        }
+        let mut desc = SystemDesc::new("rowl.save.keeper", Stage::Story, access);
+        // What it reads is settled then: the story has not moved yet in this frame.
+        desc.before.push(FLOW.to_owned());
+        registrar.system(desc, keeper)
+    }
+}
+
+struct Events {
+    write: EventTypeId,
+    load: EventTypeId,
+    back: EventTypeId,
+    flush: EventTypeId,
+    written: EventTypeId,
+    loaded: EventTypeId,
+    failed: EventTypeId,
+    start: EventTypeId,
+    enter: EventTypeId,
+    line: EventTypeId,
+    end: EventTypeId,
+}
+
+/// The profile while the game runs.
+struct Player {
+    profile: Profile,
+    read: BTreeSet<Id>,
+    /// Something is not in the file yet.
+    dirty: bool,
+    /// The file is of a newer version or of another game and has to stay as it is.
+    keep_file: bool,
+}
+
+struct Keeper {
+    files: Arc<SaveFiles>,
+    project: Arc<ProjectSet>,
+    device: Id,
+    clock: Box<dyn Fn() -> Duration + Send>,
+    rollback: Rollback,
+    /// The moment the last recorded step led to.
+    last: Option<Moment>,
+    playtime_s: f64,
+    modified: bool,
+    /// `None` until the first frame.
+    profile: Option<Player>,
+    /// Asked for after a new game in the same frame, which the story starts only after us.
+    later: Vec<EventRecord>,
+    events: Events,
+}
+
+type Data = BTreeMap<String, Value>;
+
+fn data<const N: usize>(fields: [(&str, Value); N]) -> Data {
+    let fields = fields.into_iter();
+    fields
+        .map(|(name, value)| (name.to_owned(), value))
+        .collect()
+}
+
+/// The game as it stands. `state` is that of the live scene.
+fn moment(story: &Story, playing: &NowPlaying, state: State) -> Option<Moment> {
+    Some(Moment {
+        position: story.position()?,
+        variables: story.values(Scope::Game),
+        state,
+        audio: playing.0.clone(),
+        trail: story.trail().to_vec(),
+        history: story.history().to_vec(),
+    })
+}
+
+/// By component id, the changed fields.
+type State = BTreeMap<Id, Data>;
+
+impl System for Keeper {
+    fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
+        let mut out = Vec::new();
+        if self.profile.is_none() {
+            let player = self.read_profile(&mut out);
+            let story = cx.res.get_mut::<Story>()?;
+            story.set_persistent(&player.profile.persistent_vars);
+            self.profile = Some(player);
+        }
+        let story = cx.res.get::<Story>()?;
+        if story.scene().is_some() && !story.is_over() {
+            self.playtime_s += cx.time.delta;
+        }
+        let mut events = std::mem::take(&mut self.later);
+        events.extend(cx.events.read());
+        if !events.is_empty() {
+            self.handle(cx, events, &mut out)?;
+        }
+        for (kind, data) in out {
+            cx.events.emit(kind, data)?;
+        }
+        Ok(())
+    }
+}
+
+type Out = Vec<(EventTypeId, Data)>;
+
+impl Keeper {
+    fn handle(
+        &mut self,
+        cx: &mut SystemCtx<'_>,
+        events: Vec<EventRecord>,
+        out: &mut Out,
+    ) -> Result<(), SystemError> {
+        // The story's own events are from the last frame and come first. Together they are one
+        // step, however many lines it showed.
+        let mut state = cx.scene.objects().state();
+        let mut stepped = false;
+        let mut ended = false;
+        for event in &events {
+            if event.kind == self.events.enter {
+                stepped = true;
+            } else if event.kind == self.events.end {
+                ended = true;
+            } else if event.kind == self.events.line
+                && event.data.get("again") != Some(&Value::Bool(true))
+            {
+                stepped = true;
+                if let Some(Value::Text(line)) = event.data.get("line") {
+                    self.saw(line.parse().ok());
+                }
+            }
+        }
+        if stepped {
+            let now = moment(
+                cx.res.get::<Story>()?,
+                cx.res.get::<NowPlaying>()?,
+                state.clone(),
+            );
+            if let (Some(last), Some(now)) = (&self.last, &now) {
+                self.rollback.record(last, now);
+            }
+            self.last = now;
+        }
+        self.note_persistent(cx.res.get::<Story>()?);
+        if ended {
+            self.flush("", out);
+        }
+        let mut events = events.into_iter();
+        while let Some(event) = events.next() {
+            let slot = match event.data.get("slot") {
+                Some(Value::Text(slot)) => slot.as_str(),
+                _ => "",
+            };
+            let done = if event.kind == self.events.start {
+                if start_scene(cx.res.get::<Story>()?.book(), &event.data).is_none() {
+                    continue;
+                }
+                self.rollback = Rollback::new(self.limit(), Vec::new());
+                self.last = None;
+                self.playtime_s = 0.0;
+                self.modified = false;
+                let requests = events.filter(|event| event.kind != self.events.start);
+                self.later = requests.collect();
+                return Ok(());
+            } else if event.kind == self.events.write {
+                let story = cx.res.get::<Story>()?;
+                let now = moment(story, cx.res.get::<NowPlaying>()?, state.clone());
+                self.write(slot, story, now, out)
+            } else if event.kind == self.events.load {
+                match self.load(slot, cx, out)? {
+                    Ok(loaded) => {
+                        state = loaded;
+                        Ok(())
+                    }
+                    Err(error) => Err(error),
+                }
+            } else if event.kind == self.events.back {
+                if let Some(old) = self.back(cx)? {
+                    state = old;
+                }
+                Ok(())
+            } else if event.kind == self.events.flush {
+                self.flush(slot, out);
+                Ok(())
+            } else {
+                Ok(())
+            };
+            if let Err(error) = done {
+                self.failed(slot, &error, out);
+            }
+        }
+        Ok(())
+    }
+
+    fn limit(&self) -> u32 {
+        self.project.project().map_or(0, |info| info.rollback_steps)
+    }
+
+    fn failed(&self, slot: &str, error: &SaveError, out: &mut Out) {
+        let fields = [
+            ("slot", Value::Text(slot.to_owned())),
+            ("code", Value::Text(error.code().to_string())),
+            ("message", Value::Text(error.to_string())),
+        ];
+        out.push((self.events.failed, data(fields)));
+    }
+
+    fn write(
+        &mut self,
+        slot: &str,
+        story: &Story,
+        now: Option<Moment>,
+        out: &mut Out,
+    ) -> Result<(), SaveError> {
+        let now = now.ok_or(SaveError::NoScene)?;
+        let info = self.project.project().ok_or(SaveError::NoScene)?;
+        let mut save = Save {
+            save_id: Id::new_v7(),
+            device_id: self.device,
+            game_id: info.id,
+            game_version: info.version.clone(),
+            saved_at: utc_text((self.clock)()),
+            playtime_s: self.playtime_s,
+            label: self.label(story),
+            position: now.position.clone(),
+            variables: BTreeMap::new(),
+            state: BTreeMap::new(),
+            audio: BTreeMap::new(),
+            trail: Vec::new(),
+            history: Vec::new(),
+            rollback: self.steps_to(&now),
+            modified: self.modified,
+            signature: None,
+            extra: BTreeMap::new(),
+        };
+        now.store(&mut save);
+        self.files.write(slot, save)?;
+        let slot_value = Value::Text(slot.to_owned());
+        out.push((self.events.written, data([("slot", slot_value)])));
+        self.flush(slot, out);
+        Ok(())
+    }
+
+    /// The recorded steps, the last one changed so that it starts from `now`: scripts may have
+    /// changed something since it was recorded.
+    fn steps_to(&self, now: &Moment) -> Vec<rowl_schema::RollbackStep> {
+        let mut steps = self.rollback.clone();
+        if let Some(mut before) = self.last.clone()
+            && steps.back(&mut before, |_| true)
+        {
+            steps.record(&before, now);
+        }
+        steps.to_steps()
+    }
+
+    /// Titles and text in the project's own language.
+    fn label(&self, story: &Story) -> SaveLabel {
+        let scene = story.scene();
+        let chapter = scene.and_then(|scene| self.project.chapter(scene.chapter));
+        let line = scene.zip(story.line()).and_then(|(scene, line)| {
+            let components = scene.doc().objects.iter().flat_map(|o| &o.components);
+            let mut components = components.filter(|c| c.id == line.component);
+            let lines = components.next()?.data.get("lines");
+            let Some(Value::List(lines)) = lines else {
+                return None;
+            };
+            match lines.get(line.index)? {
+                Value::Map(line) => line.get("text").cloned(),
+                _ => None,
+            }
+        });
+        SaveLabel {
+            chapter: chapter.map_or_else(String::new, |chapter| chapter.title.clone()),
+            scene: scene.map_or_else(String::new, |scene| scene.doc().title.clone()),
+            line: match line {
+                Some(Value::Text(text)) => text,
+                _ => String::new(),
+            },
+            extra: BTreeMap::new(),
+        }
+    }
+
+    /// Loads a slot. Nothing changes unless the whole save is good. Returns the state of the
+    /// scene, which is live from the next stage on.
+    fn load(
+        &mut self,
+        slot: &str,
+        cx: &mut SystemCtx<'_>,
+        out: &mut Out,
+    ) -> Result<Result<State, SaveError>, SystemError> {
+        let save = match self.files.read(slot) {
+            Ok(save) => save,
+            Err(error) => return Ok(Err(error)),
+        };
+        let Some(place) = self.project.resume(&save) else {
+            return Ok(Err(SaveError::NoScene));
+        };
+        let mut to = Moment::of(&save);
+        if place.via != ResumeVia::Exact {
+            to.position.scene = place.scene;
+            to.position.line = None;
+            to.position.line_index = 0;
+            // They belong to components of the scene that is gone.
+            to.state.clear();
+            // The way after the scene we go back to never happened; anything else is a new step.
+            match to.trail.iter().rposition(|scene| *scene == place.scene) {
+                Some(at) => to.trail.truncate(at + 1),
+                _ => to.trail.push(place.scene),
+            }
+        }
+        let state = to.state.clone();
+        if !resume(cx, to)? {
+            return Ok(Err(SaveError::NoScene));
+        }
+        self.modified = self.files.is_modified(&save);
+        self.playtime_s = save.playtime_s.max(0.0);
+        self.rollback = Rollback::new(self.limit(), save.rollback);
+        self.last = moment(
+            cx.res.get::<Story>()?,
+            cx.res.get::<NowPlaying>()?,
+            state.clone(),
+        );
+        let via = match place.via {
+            ResumeVia::Exact => "exact",
+            ResumeVia::Redirect => "redirect",
+            ResumeVia::Trail => "trail",
+            ResumeVia::ChapterStart => "chapter_start",
+            ResumeVia::GameStart => "game_start",
+        };
+        let fields = [
+            ("slot", Value::Text(slot.to_owned())),
+            ("scene", Value::Text(place.scene.to_string())),
+            ("via", Value::Text(via.to_owned())),
+            ("modified", Value::Bool(self.modified)),
+        ];
+        out.push((self.events.loaded, data(fields)));
+        Ok(Ok(state))
+    }
+
+    /// Goes one step back, if there is one. Returns the state of the scene, as `load` does.
+    fn back(&mut self, cx: &mut SystemCtx<'_>) -> Result<Option<State>, SystemError> {
+        // From where the step led, not from now: what scripts did since is undone as well.
+        let Some(mut to) = self.last.clone() else {
+            return Ok(None);
+        };
+        let project = &self.project;
+        let exists = |position: &Position| project.scene(position.scene).is_some();
+        if !self.rollback.back(&mut to, exists) {
+            return Ok(None);
+        }
+        let state = to.state.clone();
+        if !resume(cx, to)? {
+            return Ok(None);
+        }
+        let (story, playing) = (cx.res.get::<Story>()?, cx.res.get::<NowPlaying>()?);
+        self.last = moment(story, playing, state.clone());
+        Ok(Some(state))
+    }
+
+    fn read_profile(&self, out: &mut Out) -> Player {
+        let read = self.files.read_profile();
+        let mut keep_file = false;
+        if let Err(error) = &read
+            && !matches!(error, SaveError::Empty)
+        {
+            keep_file = !matches!(error, SaveError::Broken(..));
+            self.failed("", error, out);
+        }
+        let game_id = self.project.project().map_or(self.device, |info| info.id);
+        let profile = read.unwrap_or_else(|_| Profile {
+            profile_id: Id::new_v7(),
+            game_id,
+            settings: BTreeMap::new(),
+            read_lines: Vec::new(),
+            persistent_vars: BTreeMap::new(),
+            unlocked_extras: BTreeMap::new(),
+            pending_platform_sync: Vec::new(),
+            extra: BTreeMap::new(),
+        });
+        Player {
+            read: profile.read_lines.iter().copied().collect(),
+            profile,
+            dirty: false,
+            keep_file,
+        }
+    }
+
+    fn saw(&mut self, line: Option<Id>) {
+        if let (Some(player), Some(line)) = (&mut self.profile, line)
+            && player.read.insert(line)
+        {
+            player.profile.read_lines.push(line);
+            player.dirty = true;
+        }
+    }
+
+    fn note_persistent(&mut self, story: &Story) {
+        let Some(player) = &mut self.profile else {
+            return;
+        };
+        for (id, value) in story.values(Scope::Persistent) {
+            // Values of variables that the story no longer has stay in the file.
+            if player.profile.persistent_vars.get(&id) != Some(&value) {
+                player.profile.persistent_vars.insert(id, value);
+                player.dirty = true;
+            }
+        }
+    }
+
+    /// Writes the profile if something is new.
+    fn flush(&mut self, slot: &str, out: &mut Out) {
+        let Some(player) = &mut self.profile else {
+            return;
+        };
+        if !player.dirty || player.keep_file {
+            return;
+        }
+        match self.files.write_profile(&player.profile) {
+            Ok(()) => player.dirty = false,
+            Err(error) => self.failed(slot, &error, out),
+        }
+    }
+}
+
+/// Puts the story and the music to a moment. `false`, and no change, when its scene is gone.
+fn resume(cx: &mut SystemCtx<'_>, to: Moment) -> Result<bool, SystemError> {
+    let story = cx.res.get_mut::<Story>()?;
+    let book = Arc::clone(story.book());
+    let Some(scene) = book.scene(to.position.scene) else {
+        return Ok(false);
+    };
+    // Lines without an id must not be found by one; that of the scene is never a line's.
+    let lines = scene.lines.iter().map(|line| line.id.unwrap_or(scene.id));
+    let line = to.position.line_in(&lines.collect::<Vec<_>>());
+    let past = Past {
+        variables: to.variables,
+        trail: to.trail,
+        history: to.history,
+        state: to.state,
+    };
+    let done = story.resume(scene.id, line, past);
+    if done {
+        cx.res.get_mut::<NowPlaying>()?.0 = to.audio;
+    }
+    Ok(done)
+}

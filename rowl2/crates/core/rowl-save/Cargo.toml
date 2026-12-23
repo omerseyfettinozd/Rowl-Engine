@@ -9,7 +9,10 @@ publish.workspace = true
 
 [dependencies]
 blake3.workspace = true
+rowl-module.workspace = true
+rowl-platform.workspace = true
 rowl-schema.workspace = true
+rowl-story.workspace = true
 rowl-util.workspace = true
 
 [dev-dependencies]

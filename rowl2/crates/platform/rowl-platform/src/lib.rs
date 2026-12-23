@@ -3,11 +3,13 @@
 #![deny(unsafe_code)]
 
 mod dir_storage;
+mod memory_storage;
 mod path;
 mod random_read;
 mod storage;
 
 pub use dir_storage::DirStorage;
+pub use memory_storage::MemoryStorage;
 pub use path::{PathError, RelPath};
 pub use random_read::{FileSource, RandomRead};
 pub use storage::{Entry, FileError, FileErrorKind, Storage};

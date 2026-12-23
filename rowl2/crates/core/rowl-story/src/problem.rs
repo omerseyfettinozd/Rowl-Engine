@@ -1,0 +1,95 @@
+use std::fmt;
+
+use rowl_schema::VarOpError;
+use rowl_util::{Coded, ErrorCode, Id, Severity};
+
+use crate::condition::{ConditionError, EvalError};
+
+/// Something in a scene that does not work. The story goes on without it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoryProblem {
+    /// The scene.
+    pub scene: Id,
+    /// The component, option or edge.
+    pub place: Id,
+    /// What is wrong.
+    pub error: StoryError,
+}
+
+/// See [`StoryProblem`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum StoryError {
+    /// The condition cannot be read; it never holds.
+    Condition(ConditionError),
+    /// Only the script engine can compute the condition and there is none; it does not hold.
+    NeedsScript,
+    /// The script engine could not compute the condition; it does not hold.
+    Script(String),
+    /// The condition has no result; it does not hold.
+    Eval(EvalError),
+    /// The target scene does not exist; the option or edge never holds.
+    DeadLink(String),
+    /// A change of a variable that does not exist or with an unknown operation; left out.
+    BadOperation(String),
+    /// A variable refused a change and keeps its value.
+    Refused(VarOpError),
+    /// The scene has a second choice; only the first one is asked.
+    SecondChoice,
+    /// A line without `content_id`: saves find it only by its position.
+    LineWithoutId,
+    /// No option of the choice holds.
+    AllFalse,
+    /// The scene has ways on but none of their conditions holds, so the story ends here.
+    NoWayOn,
+    /// The story ran through many scenes that show nothing without ever stopping.
+    Endless,
+}
+
+impl Coded for StoryError {
+    fn code(&self) -> ErrorCode {
+        ErrorCode::new(match self {
+            StoryError::Condition(_) => "story.bad_condition",
+            StoryError::NeedsScript => "story.needs_script",
+            StoryError::Script(_) => "story.condition_script",
+            StoryError::Eval(_) => "story.condition_failed",
+            StoryError::DeadLink(_) => "story.dead_link",
+            StoryError::BadOperation(_) => "story.bad_operation",
+            StoryError::Refused(_) => "story.operation_refused",
+            StoryError::SecondChoice => "story.second_choice",
+            StoryError::LineWithoutId => "story.line_without_id",
+            StoryError::AllFalse => "story.all_false",
+            StoryError::NoWayOn => "story.no_way_on",
+            StoryError::Endless => "story.endless",
+        })
+    }
+
+    fn severity(&self) -> Severity {
+        match self {
+            StoryError::SecondChoice | StoryError::LineWithoutId | StoryError::AllFalse => {
+                Severity::Warn
+            }
+            _ => Severity::Recoverable,
+        }
+    }
+}
+
+impl fmt::Display for StoryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            StoryError::Condition(error) => write!(f, "{error}"),
+            StoryError::NeedsScript => f.write_str("the condition needs the script engine"),
+            StoryError::Script(error) => write!(f, "the condition failed: {error}"),
+            StoryError::Eval(error) => write!(f, "the condition failed: {error}"),
+            StoryError::DeadLink(scene) => write!(f, "scene {scene} does not exist"),
+            StoryError::BadOperation(what) => f.write_str(what),
+            StoryError::Refused(error) => write!(f, "{error}"),
+            StoryError::SecondChoice => f.write_str("only the first choice of a scene is asked"),
+            StoryError::LineWithoutId => f.write_str("the line has no content id"),
+            StoryError::AllFalse => f.write_str("no option of the choice holds"),
+            StoryError::NoWayOn => f.write_str("no condition of the ways on holds"),
+            StoryError::Endless => f.write_str("the story runs in circles without a stop"),
+        }
+    }
+}
+
+impl std::error::Error for StoryError {}

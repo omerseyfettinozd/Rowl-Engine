@@ -146,6 +146,8 @@ pub struct SetupCtx<'a> {
     pub scene: &'a mut Scene,
     /// Every service.
     pub services: &'a Services,
+    /// Every resource, for those that need the scene or services to be made.
+    pub resources: &'a mut Resources,
 }
 
 impl SetupCtx<'_> {

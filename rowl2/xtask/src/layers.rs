@@ -47,6 +47,8 @@ struct Target {
 // Every metadata dependency entry counts, whatever its kind or rename.
 struct Dependency {
     name: String,
+    /// Only tests and benches see it, so it cannot show in the public API.
+    dev: bool,
 }
 
 struct Violation {
@@ -150,14 +152,19 @@ fn check(root: &Path) -> Result<Outcome, String> {
     }
 }
 
-/// The crates that own a library, each with that library. Those that do not use theirs yet
-/// are left out.
+/// The crates that own a library, each with that library. Those that do not use theirs yet,
+/// or only in tests, are left out.
 pub fn owners(root: &Path) -> Result<Vec<(String, String)>, String> {
     let config = load_config(root)?;
     let members = load_members(root)?;
     let uses = |(library, owner): &(String, String)| {
         let owner = members.iter().find(|member| member.name == *owner);
-        owner.is_some_and(|owner| owner.dependencies.iter().any(|used| used.name == *library))
+        owner.is_some_and(|owner| {
+            owner
+                .dependencies
+                .iter()
+                .any(|used| used.name == *library && !used.dev)
+        })
     };
     Ok(config.owned.into_iter().filter(uses).collect())
 }
@@ -380,7 +387,8 @@ fn load_members(root: &Path) -> Result<Vec<Member>, String> {
         for (dependency_index, dependency) in dependency_values.iter().enumerate() {
             let dependency_context = format!("{context} dependency {dependency_index}");
             let name = json_string(dependency, "name", &dependency_context)?;
-            dependencies.push(Dependency { name });
+            let dev = dependency["kind"] == "dev";
+            dependencies.push(Dependency { name, dev });
         }
 
         members.push(Member {

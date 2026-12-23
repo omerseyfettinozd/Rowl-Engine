@@ -285,6 +285,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
 
 [[package]]
+name = "bstr"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
+dependencies = [
+ "memchr",
+ "serde_core",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -506,6 +516,12 @@ dependencies = [
  "subtle",
  "zeroize",
 ]
+
+[[package]]
+name = "either"
+version = "1.19.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "email_address"
@@ -831,6 +847,40 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lua-src"
+version = "551.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc850974ab58b3b4bb65ac2415a077861a1c16b087629ee01cd04ccb9c82be61"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "luajit-src"
+version = "210.7.5+63c8f1a"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a98fb6f037124098f4c2283286a0431a4bb0b1d243b90ca1a4d34dd268ea5b96"
+dependencies = [
+ "cc",
+ "which",
+]
+
+[[package]]
+name = "luau0-src"
+version = "0.24.1+luau748"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab2f621c6f730cd6bce953ba86144e1c3acd1e7b4f0032bfac14d31ea2c9fb34"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "maybe-dangling"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59dbb09ed53f8e4f314e353dc6c1853ae5b4c480a668a422657804a544ea9f65"
+
+[[package]]
 name = "memchr"
 version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -850,6 +900,37 @@ name = "micromap"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74"
+
+[[package]]
+name = "mlua"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b9d9ed6deb2d17dbd89b71140f7fb8c6a3e5d897cd1bbc82ffaec1658bed6983"
+dependencies = [
+ "bstr",
+ "either",
+ "libc",
+ "maybe-dangling",
+ "mlua-sys",
+ "num-traits",
+ "parking_lot",
+ "rustc-hash 2.1.5",
+]
+
+[[package]]
+name = "mlua-sys"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8db86de232224cf3909104dd1a2b46eaf94f0f31e137dd15f1ff185a1e54a31f"
+dependencies = [
+ "cc",
+ "cfg-if",
+ "libc",
+ "lua-src",
+ "luajit-src",
+ "luau0-src",
+ "pkg-config",
+]
 
 [[package]]
 name = "mutants"
@@ -1091,6 +1172,12 @@ version = "0.1.0"
 [[package]]
 name = "rowl-convert"
 version = "0.1.0"
+dependencies = [
+ "rowl-schema",
+ "rowl-story",
+ "rowl-util",
+ "serde_json",
+]
 
 [[package]]
 name = "rowl-editor-core"
@@ -1155,8 +1242,11 @@ name = "rowl-runtime"
 version = "0.1.0"
 dependencies = [
  "rowl-module",
+ "rowl-platform",
+ "rowl-save",
  "rowl-scene",
  "rowl-schema",
+ "rowl-story",
  "rowl-telemetry",
  "rowl-util",
  "serde_json",
@@ -1169,7 +1259,10 @@ name = "rowl-save"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "rowl-module",
+ "rowl-platform",
  "rowl-schema",
+ "rowl-story",
  "rowl-util",
  "serde_json",
 ]
@@ -1197,17 +1290,36 @@ dependencies = [
 [[package]]
 name = "rowl-script"
 version = "0.1.0"
+dependencies = [
+ "mlua",
+ "rowl-schema",
+ "rowl-story",
+]
 
 [[package]]
 name = "rowl-story"
 version = "0.1.0"
 dependencies = [
+ "rowl-module",
  "rowl-schema",
+ "rowl-util",
+ "serde_json",
 ]
 
 [[package]]
 name = "rowl-storybot"
 version = "0.1.0"
+dependencies = [
+ "rowl-module",
+ "rowl-platform",
+ "rowl-runtime",
+ "rowl-save",
+ "rowl-schema",
+ "rowl-story",
+ "rowl-util",
+ "rowl-vfs",
+ "serde_json",
+]
 
 [[package]]
 name = "rowl-telemetry"
@@ -1802,6 +1914,15 @@ dependencies = [
  "serde",
  "static_assertions",
  "web-sys",
+]
+
+[[package]]
+name = "which"
+version = "8.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

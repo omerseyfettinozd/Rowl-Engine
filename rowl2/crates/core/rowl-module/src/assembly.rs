@@ -67,8 +67,17 @@ impl fmt::Debug for SystemSlot {
 
 impl SystemSlot {
     /// Prepares the system for a new scene.
-    pub fn setup(&mut self, scene: &mut Scene, services: &Services) -> Result<(), SystemError> {
-        self.system.setup(&mut SetupCtx { scene, services })
+    pub fn setup(
+        &mut self,
+        scene: &mut Scene,
+        services: &Services,
+        resources: &mut Resources,
+    ) -> Result<(), SystemError> {
+        self.system.setup(&mut SetupCtx {
+            scene,
+            services,
+            resources,
+        })
     }
 
     /// Runs the system once.

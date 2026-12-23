@@ -334,6 +334,20 @@ impl ProjectSet {
                                 format!("parent object {parent} does not exist in this scene"),
                             );
                         }
+                        let mut types = BTreeSet::new();
+                        for component in &object.components {
+                            if !types.insert(component.type_name.as_str()) {
+                                add_problem(
+                                    &mut problems,
+                                    path,
+                                    "schema.duplicate_component",
+                                    format!(
+                                        "object {} has two components `{}`",
+                                        object.id, component.type_name
+                                    ),
+                                );
+                            }
+                        }
                     }
                     for edge in &document.flow.next {
                         if !scene_unreadable && !self.scene_paths.contains_key(&edge.to) {

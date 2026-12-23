@@ -84,7 +84,7 @@ impl RuntimeBuilder {
         let error_event = error_event.ok_or_else(|| BuildError::Modules(Vec::new()))?;
         let mut scene = Scene::new(Arc::clone(&assembly.schemas));
         for slot in &mut assembly.systems {
-            let done = slot.setup(&mut scene, &assembly.services);
+            let done = slot.setup(&mut scene, &assembly.services, &mut assembly.resources);
             done.map_err(|error| BuildError::Setup(slot.desc.name.clone(), error))?;
         }
         let mut bus = assembly.event_bus();
@@ -176,6 +176,11 @@ impl Runtime {
     /// Everything that was registered.
     pub fn assembly(&self) -> &Assembly {
         &self.assembly
+    }
+
+    /// The state of a module, to change between frames.
+    pub fn resource_mut<T: 'static>(&mut self) -> Option<&mut T> {
+        self.assembly.resources.get_mut()
     }
 
     /// The clock of the last frame.

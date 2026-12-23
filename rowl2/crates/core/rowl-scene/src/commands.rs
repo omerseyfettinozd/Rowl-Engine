@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use rowl_schema::{ComponentTypeId, Value};
+use rowl_schema::{ComponentTypeId, Scene as SceneDoc, Value};
 use rowl_util::Id;
 
 use crate::error::SceneError;
@@ -29,6 +29,9 @@ enum Command {
     Despawn(Target),
     Insert(Target, ComponentTypeId, BTreeMap<String, Value>),
     Remove(Target, ComponentTypeId),
+    Load(Arc<SceneDoc>),
+    Unload(Id),
+    Restore(BTreeMap<Id, BTreeMap<String, Value>>),
 }
 
 /// Changes of the scene's structure, collected by systems and applied at the end of a stage.
@@ -61,6 +64,21 @@ impl Commands {
     /// Removes a component; refused while another one of the object requires it.
     pub fn remove(&mut self, object: impl Into<Target>, kind: ComponentTypeId) {
         self.0.push(Command::Remove(object.into(), kind));
+    }
+
+    /// Adds the objects of a scene file, as [`Scene::load`].
+    pub fn load(&mut self, scene: Arc<SceneDoc>) {
+        self.0.push(Command::Load(scene));
+    }
+
+    /// Removes the objects of a scene file, as [`Scene::unload`].
+    pub fn unload(&mut self, scene: Id) {
+        self.0.push(Command::Unload(scene));
+    }
+
+    /// Puts saved fields back, as [`Scene::restore`].
+    pub fn restore(&mut self, state: BTreeMap<Id, BTreeMap<String, Value>>) {
+        self.0.push(Command::Restore(state));
     }
 
     /// Whether there is nothing to do.
@@ -115,6 +133,9 @@ impl Scene {
                 let object = self.find(object)?;
                 self.remove_component(object, kind)?;
             }
+            Command::Load(scene) => problems.extend(self.load(&scene)),
+            Command::Unload(scene) => self.unload(scene),
+            Command::Restore(state) => self.restore(&state),
         }
         Ok(())
     }
