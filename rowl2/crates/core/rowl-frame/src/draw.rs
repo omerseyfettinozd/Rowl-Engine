@@ -1,0 +1,148 @@
+/// Red, green, blue and alpha from 0 to 1, as sRGB and not multiplied by alpha.
+pub type Color = [f32; 4];
+
+/// An image the renderer holds. Whoever loads images gives out the numbers.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct TextureId(pub u64);
+
+/// A rectangle by its left upper corner and size.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    /// Left edge.
+    pub x: f32,
+    /// Upper edge.
+    pub y: f32,
+    /// Width.
+    pub w: f32,
+    /// Height.
+    pub h: f32,
+}
+
+impl Rect {
+    /// The whole of an image, in parts of its size.
+    pub const FULL: Rect = Rect::new(0.0, 0.0, 1.0, 1.0);
+
+    /// A rectangle by its left upper corner and size.
+    pub const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    /// Whether a point is inside; the right and lower edges are not.
+    pub fn contains(&self, [x, y]: [f32; 2]) -> bool {
+        x >= self.x && y >= self.y && x < self.x + self.w && y < self.y + self.h
+    }
+}
+
+/// Moves points: `x' = a*x + c*y + e`, `y' = b*x + d*y + f`, for `[a, b, c, d, e, f]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Transform(pub [f32; 6]);
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self::IDENTITY
+    }
+}
+
+impl Transform {
+    /// Moves nothing.
+    pub const IDENTITY: Transform = Transform([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+
+    /// Moves by a distance.
+    pub const fn translate(x: f32, y: f32) -> Self {
+        Self([1.0, 0.0, 0.0, 1.0, x, y])
+    }
+
+    /// Scales around the origin.
+    pub const fn scale(x: f32, y: f32) -> Self {
+        Self([x, 0.0, 0.0, y, 0.0, 0.0])
+    }
+
+    /// Turns around the origin, clockwise on the screen.
+    pub fn rotate(degrees: f32) -> Self {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        Self([cos, sin, -sin, cos, 0.0, 0.0])
+    }
+
+    /// This one first, then `next`.
+    #[must_use]
+    pub fn then(self, next: Transform) -> Self {
+        let ([a, b, c, d, e, f], [na, nb, nc, nd, ne, nf]) = (self.0, next.0);
+        Self([
+            a * na + b * nc,
+            a * nb + b * nd,
+            c * na + d * nc,
+            c * nb + d * nd,
+            e * na + f * nc + ne,
+            e * nb + f * nd + nf,
+        ])
+    }
+
+    /// Where a point goes.
+    pub fn apply(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+        let [a, b, c, d, e, f] = self.0;
+        [a * x + c * y + e, b * x + d * y + f]
+    }
+}
+
+/// How a rectangle is mixed with what is below it.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum Blend {
+    /// Covers it as far as it is opaque.
+    #[default]
+    Normal,
+    /// Adds its light.
+    Add,
+    /// Darkens it.
+    Multiply,
+}
+
+/// An image or a plain colour on a rectangle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Quad {
+    /// Its place before `transform`.
+    pub rect: Rect,
+    /// Turns, scales and moves it.
+    pub transform: Transform,
+    /// The image; without one only `color` is drawn.
+    pub texture: Option<TextureId>,
+    /// The part of the image, in parts of its size.
+    pub uv: Rect,
+    /// Multiplies the image.
+    pub color: Color,
+    /// How it is mixed with what is below.
+    pub blend: Blend,
+    /// Nothing outside of this is drawn.
+    pub clip: Option<Rect>,
+}
+
+impl Quad {
+    /// A rectangle of one colour.
+    pub fn plain(rect: Rect, color: Color) -> Self {
+        Self {
+            rect,
+            transform: Transform::IDENTITY,
+            texture: None,
+            uv: Rect::FULL,
+            color,
+            blend: Blend::Normal,
+            clip: None,
+        }
+    }
+
+    /// A whole image.
+    pub fn image(rect: Rect, texture: TextureId) -> Self {
+        Self {
+            texture: Some(texture),
+            ..Self::plain(rect, [1.0; 4])
+        }
+    }
+}
+
+/// What one frame shows, from back to front.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DrawList {
+    /// The size of the project's picture.
+    pub size: [f32; 2],
+    /// Drawn in this order.
+    pub quads: Vec<Quad>,
+}
