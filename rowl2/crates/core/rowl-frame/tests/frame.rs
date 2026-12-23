@@ -1,7 +1,7 @@
 //! Places, transforms and the fit to a window.
 #![deny(unsafe_code)]
 
-use rowl_frame::{Quad, Rect, TextureId, Transform, Viewport};
+use rowl_frame::{Quad, Rect, TextureId, Transform, Viewport, color};
 
 fn near(a: [f32; 2], b: [f32; 2]) {
     let close = (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3;
@@ -46,7 +46,7 @@ fn the_picture_fits_into_every_window() {
     // A phone held upright has bars above and below, a wide screen at the sides.
     assert_eq!(
         fit(1080.0, 2400.0).area,
-        Rect::new(0.0, 896.25, 1080.0, 607.5)
+        Rect::new(0.0, 896.0, 1080.0, 607.5)
     );
     let wide = fit(3440.0, 1080.0);
     assert_eq!(
@@ -97,4 +97,22 @@ fn an_image_is_shown_whole_and_unchanged() {
     let quad = Quad::image(rect, TextureId(5));
     assert_eq!((quad.rect, quad.texture), (rect, Some(TextureId(5))));
     assert_eq!((quad.uv, quad.color), (Rect::FULL, [1.0; 4]));
+}
+
+#[test]
+fn colours_are_read() {
+    assert_eq!(color("#ff0033"), Some([1.0, 0.0, 0.2, 1.0]));
+    assert_eq!(color("#FF003300"), Some([1.0, 0.0, 0.2, 0.0]));
+    for bad in [
+        "",
+        "#",
+        "ff0033",
+        "#ff00",
+        "#ff00330",
+        "#ff0033000",
+        "#gg0000",
+        "#ş0000",
+    ] {
+        assert_eq!(color(bad), None, "{bad}");
+    }
 }

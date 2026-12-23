@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use rowl_game::{Files, Game, GameError};
@@ -10,7 +11,7 @@ use rowl_platform::Storage;
 use rowl_render::{RenderModule, SceneView};
 use rowl_runtime::Runtime;
 use rowl_save::SaveSetup;
-use rowl_schema::Value;
+use rowl_schema::{ProjectSet, Value};
 use rowl_script::Limits;
 use rowl_story::{Shown, Story};
 use rowl_util::Id;
@@ -33,6 +34,8 @@ pub struct Play {
     runtime: Runtime,
     title: String,
     size: [u32; 2],
+    project: Arc<ProjectSet>,
+    lines: Arc<AtomicU64>,
 }
 
 impl fmt::Debug for Play {
@@ -43,10 +46,10 @@ impl fmt::Debug for Play {
     }
 }
 
-/// Tells the author what goes wrong.
-struct Problems;
+/// Counts lines and tells the author what goes wrong.
+struct Listener(Arc<AtomicU64>);
 
-impl EventSink for Problems {
+impl EventSink for Listener {
     fn accept(&mut self, desc: &EventTypeDesc, event: &EventRecord) {
         let text = |name| match event.data.get(name) {
             Some(Value::Text(text)) => text.as_str(),
@@ -55,6 +58,9 @@ impl EventSink for Problems {
         match desc.name.as_str() {
             "rowl.engine.error" | "rowl.story.problem" | "rowl.save.failed" => {
                 tracing::warn!("{}: {}", text("code"), text("message"));
+            }
+            "rowl.story.line_shown" => {
+                self.0.fetch_add(1, Ordering::Relaxed);
             }
             "rowl.script.print" => tracing::info!("script: {}", text("text")),
             _ => {}
@@ -84,12 +90,16 @@ impl Play {
             clock: Box::new(since_1970),
         };
         let render = RenderModule::new(size).map_err(GameError::Module)?;
-        let builder = game.runtime(saves)?.module(render).sink(Problems);
+        let lines = Arc::default();
+        let listener = Listener(Arc::clone(&lines));
+        let builder = game.runtime(saves)?.module(render).sink(listener);
         let mut play = Self {
             files,
             runtime: builder.build().map_err(GameError::Build)?,
             title,
             size,
+            project: Arc::clone(game.project()),
+            lines,
         };
         let scene = setup.scene.map(|scene| ("scene", scene.to_string()));
         play.send("rowl.story.start", scene);
@@ -130,6 +140,28 @@ impl Play {
     /// The story, to look at.
     pub fn story(&self) -> Option<&Story> {
         self.runtime.assembly().resources.get()
+    }
+
+    /// The files the story is made of.
+    pub fn project(&self) -> &ProjectSet {
+        &self.project
+    }
+
+    /// How many lines were shown so far. A line that comes again counts again.
+    pub fn lines(&self) -> u64 {
+        self.lines.load(Ordering::Relaxed)
+    }
+
+    /// The value of a variable of the story, as text.
+    pub fn variable(&self, name: &str) -> Option<String> {
+        Some(match self.story()?.variable(name)? {
+            Value::Text(text) => text.clone(),
+            Value::Int(number) => number.to_string(),
+            Value::UInt(number) => number.to_string(),
+            Value::Float(number) => number.to_string(),
+            Value::Bool(yes) => yes.to_string(),
+            Value::Null | Value::List(_) | Value::Map(_) => return None,
+        })
     }
 
     /// On to the next line. In a menu nothing happens.

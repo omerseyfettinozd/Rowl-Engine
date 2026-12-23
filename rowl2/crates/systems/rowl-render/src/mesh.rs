@@ -4,8 +4,9 @@ use std::ops::Range;
 
 use rowl_frame::{Blend, DrawList, Rect, TextureId, Viewport};
 
-/// Place on the screen (-1 to 1), place in the image, colour multiplied by alpha.
-pub(crate) type Vertex = [f32; 8];
+/// Place on the screen (-1 to 1), place in the image, colour multiplied by alpha; place seen from
+/// the middle of the quad, half its size, radius of its corners and width of its ring.
+pub(crate) type Vertex = [f32; 14];
 
 /// Quads drawn in one frame; the ones in front are left out beyond that.
 pub(crate) const MAX_QUADS: usize = 100_000;
@@ -41,6 +42,9 @@ impl Mesh {
             };
             let [r, g, b, a] = quad.color;
             let color = [r * a, g * a, b * a, a];
+            let half = [quad.rect.w.abs() / 2.0, quad.rect.h.abs() / 2.0];
+            let radius = quad.radius.clamp(0.0, half[0].min(half[1]).max(0.0));
+            let ring = quad.ring.max(0.0);
             let corner = |right: f32, down: f32| -> Vertex {
                 let (rect, uv) = (&quad.rect, &quad.uv);
                 let [x, y] = quad
@@ -57,6 +61,12 @@ impl Mesh {
                     color[1],
                     color[2],
                     color[3],
+                    half[0] * (right * 2.0 - 1.0),
+                    half[1] * (down * 2.0 - 1.0),
+                    half[0],
+                    half[1],
+                    radius,
+                    ring,
                 ]
             };
             let corners = [
@@ -138,8 +148,10 @@ mod tests {
         let [first, .., last] = &mesh.vertices[..] else {
             panic!()
         };
-        assert_eq!(first, &[-0.5, 1.0, 0.0, 0.0, 0.5, 0.25, 0.0, 0.5]);
-        assert_eq!(last, &[0.5, -1.0, 1.0, 1.0, 0.5, 0.25, 0.0, 0.5]);
+        assert_eq!(first[..8], [-0.5, 1.0, 0.0, 0.0, 0.5, 0.25, 0.0, 0.5]);
+        assert_eq!(first[8..], [-100.0, -50.0, 100.0, 50.0, 0.0, 0.0]);
+        assert_eq!(last[..8], [0.5, -1.0, 1.0, 1.0, 0.5, 0.25, 0.0, 0.5]);
+        assert_eq!(last[8..], [100.0, 50.0, 100.0, 50.0, 0.0, 0.0]);
         assert_eq!(mesh.batches[0].clip, [100, 0, 200, 100]);
     }
 

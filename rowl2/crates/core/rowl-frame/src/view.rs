@@ -24,7 +24,13 @@ impl Viewport {
             return None;
         }
         Some(Self {
-            area: Rect::new((window[0] - w) / 2.0, (window[1] - h) / 2.0, w, h),
+            // It begins at a whole pixel, so that letters are as sharp as they can be.
+            area: Rect::new(
+                ((window[0] - w) / 2.0).round(),
+                ((window[1] - h) / 2.0).round(),
+                w,
+                h,
+            ),
             scale,
         })
     }

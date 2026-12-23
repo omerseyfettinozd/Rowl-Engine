@@ -7,5 +7,14 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+glifo.workspace = true
+parley.workspace = true
+rowl-frame.workspace = true
+vello_cpu.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

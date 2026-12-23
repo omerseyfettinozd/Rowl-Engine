@@ -1,16 +1,23 @@
 use std::time::Duration;
 
-use rowl_frame::DrawList;
+use rowl_frame::{DrawList, Viewport};
 use rowl_platform::input::{Button, Gesture, Gestures, Settings};
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
 
 use crate::play::Play;
+use crate::talk::{Spot, Talk};
 
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
 /// How long the system gets when it cannot take a picture.
 const BUSY: Duration = Duration::from_millis(16);
+
+/// How often in a row drawing may fail before the player gives up, and the time in between.
+const TRIES: u32 = 10;
+const AGAIN: Duration = Duration::from_millis(200);
+/// The longest time the game is told at once; nothing moves while the player only reads.
+const LONGEST: Duration = Duration::from_millis(100);
 
 /// The slot of the quick save.
 const QUICK: &str = "quick";
@@ -41,19 +48,28 @@ impl Eyes {
 /// A game in a window.
 pub struct Player {
     play: Play,
+    talk: Talk,
     wish: GpuWish,
     eyes: Option<Eyes>,
     gestures: Gestures,
+    /// How far the wheel was turned since the last step back, in lines.
+    wheel: f32,
     /// When the game was last told the time.
     told: Duration,
-    /// Something happened that the game has not seen yet.
-    waiting: bool,
+    /// The game went on, and what it shows was not looked at yet.
+    changed: bool,
     /// Images of the next scenes that are still to be loaded.
     ahead: Vec<String>,
     /// What the window shows.
     shown: Option<DrawList>,
+    /// The scene without what is said.
+    scene: DrawList,
     list: DrawList,
-    busy: bool,
+    /// How long to wait before the next try to draw.
+    busy: Option<Duration>,
+    failed: u32,
+    /// The graphics card or the surface of the window has to be opened again.
+    broken: bool,
     over: bool,
     first: bool,
 }
@@ -61,44 +77,110 @@ pub struct Player {
 impl Player {
     /// Shows a game that has started.
     pub fn new(play: Play, wish: GpuWish) -> Self {
+        let mut talk = Talk::default();
+        talk.refresh(&play, Duration::ZERO);
         Self {
             play,
+            talk,
             wish,
             eyes: None,
             gestures: Gestures::new(Settings::default()),
+            wheel: 0.0,
             told: Duration::ZERO,
-            waiting: false,
+            changed: false,
             ahead: Vec::new(),
             shown: None,
+            scene: DrawList::default(),
             list: DrawList::default(),
-            busy: false,
+            busy: None,
+            failed: 0,
+            broken: false,
             over: false,
             first: true,
         }
     }
 
-    fn gesture(&mut self, gesture: Gesture) {
+    /// Lets the game see what was done at once, so that the next key meets what came of it.
+    fn step(&mut self, now: Duration) {
+        let passed = now.saturating_sub(self.told).min(LONGEST);
+        self.told = now;
+        self.play.step(passed.as_secs_f64());
+        self.talk.refresh(&self.play, now);
+        self.changed = true;
+    }
+
+    /// Drawing did not work; it is tried again, but not forever.
+    fn try_again(&mut self) {
+        self.failed += 1;
+        self.over |= self.failed >= TRIES;
+        self.broken = true;
+        self.busy = Some(AGAIN);
+    }
+
+    /// All letters of the line, or the next line.
+    fn advance(&mut self, now: Duration) {
+        if self.talk.typing(now) {
+            self.talk.finish(now);
+        } else {
+            self.play.advance();
+        }
+    }
+
+    /// What there is at a place of the window.
+    fn spot(&self, window: &Window, at: [f32; 2]) -> Spot {
+        let size = self.play.size().map(|side| side as f32);
+        let view = Viewport::fit(size, window.size().map(|side| side as f32));
+        view.map_or(Spot::Empty, |view| self.talk.spot(view.to_picture(at)))
+    }
+
+    fn gesture(&mut self, window: &Window, now: Duration, gesture: Gesture) {
         match gesture {
             Gesture::Tap {
                 button: Button::Main,
+                at,
                 ..
-            } => self.play.advance(),
-            Gesture::Scroll { lines: [_, y], .. } if y > 0.0 => self.play.back(),
+            } => match self.spot(window, at) {
+                Spot::Open(option) => self.play.choose(option),
+                Spot::Locked => return,
+                Spot::Empty => self.advance(now),
+            },
+            Gesture::Hover { at } => {
+                return self.talk.select(match self.spot(window, at) {
+                    Spot::Open(option) => Some(option),
+                    Spot::Locked | Spot::Empty => None,
+                });
+            }
+            Gesture::Scroll { lines: [_, y], .. } => {
+                // A touchpad sends many small steps for what a wheel does in one.
+                self.wheel = (self.wheel + y).max(0.0);
+                if self.wheel < 1.0 {
+                    return;
+                }
+                self.wheel = 0.0;
+                self.play.back();
+            }
             _ => return,
         }
-        self.waiting = true;
+        self.step(now);
     }
 
-    fn key(&mut self, window: &Window, key: &Key) {
+    fn key(&mut self, window: &Window, now: Duration, key: &Key) {
         if !key.down || key.repeat {
             return;
         }
         match key.code.as_str() {
-            "Enter" | "NumpadEnter" | "Space" => self.play.advance(),
+            "Enter" | "NumpadEnter" | "Space" => match self.talk.selected() {
+                Some(option) => self.play.choose(option),
+                None => self.advance(now),
+            },
+            "ArrowDown" | "ArrowUp" => {
+                self.talk.select_next(key.code == "ArrowUp");
+                return;
+            }
             "Backspace" | "PageUp" => self.play.back(),
             "F5" => self.play.save(QUICK),
             "F9" => self.play.load(QUICK),
-            "F11" => window.set_fullscreen(!window.fullscreen()),
+            "F11" => return window.set_fullscreen(!window.fullscreen()),
             code => {
                 let digit = code
                     .strip_prefix("Digit")
@@ -109,7 +191,7 @@ impl Player {
                 }
             }
         }
-        self.waiting = true;
+        self.step(now);
     }
 
     /// Makes sure that the images of the scene are there, and one more.
@@ -119,7 +201,8 @@ impl Player {
         };
         let files = self.play.files();
         let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
-        let shown = view.images().into_iter().chain(more);
+        let shown = view.images().into_iter();
+        let shown = shown.chain(self.talk.images()).chain(more);
         let failed = eyes
             .images
             .prepare(&eyes.gpu, &mut eyes.painter, shown, read);
@@ -132,12 +215,28 @@ impl Player {
     fn look(&mut self) {
         self.load(None);
         if let (Some(eyes), Some(view)) = (&self.eyes, self.play.view()) {
-            self.list = view.draw_list(|name| eyes.images.get(name));
+            self.scene = view.draw_list(|name| eyes.images.get(name));
             let ahead = self.play.images_ahead().into_iter();
             let new = ahead.filter(|name| eyes.images.get(name).is_none());
             self.ahead = new.map(str::to_owned).collect();
         }
     }
+}
+
+/// Puts what is said over a scene, for a window of a size.
+pub fn compose(
+    scene: &DrawList,
+    talk: &mut Talk,
+    now: Duration,
+    size: [u32; 2],
+    images: &Images,
+) -> DrawList {
+    let mut list = scene.clone();
+    if let Some(view) = Viewport::fit(scene.size, size.map(|side| side as f32)) {
+        let picture = |name: &str| images.get(name).map(|(texture, _)| texture);
+        talk.draw(now, view.scale, picture, &mut list.quads);
+    }
+    list
 }
 
 impl WindowApp for Player {
@@ -159,7 +258,12 @@ impl WindowApp for Player {
         }
         if self.eyes.is_none() {
             match Eyes::open(window, &self.wish) {
-                Ok(eyes) => self.eyes = Some(eyes),
+                Ok(eyes) => {
+                    self.eyes = Some(eyes);
+                    self.talk.forget();
+                    // Its textures are gone.
+                    self.list = DrawList::default();
+                }
                 Err(error) => {
                     tracing::error!("{error}");
                     self.over = true;
@@ -182,10 +286,10 @@ impl WindowApp for Player {
                 let mut gestures = Vec::new();
                 self.gestures.feed(now, raw, &mut gestures);
                 for gesture in gestures {
-                    self.gesture(gesture);
+                    self.gesture(window, now, gesture);
                 }
             }
-            WindowInput::Key(key) => self.key(window, &key),
+            WindowInput::Key(key) => self.key(window, now, &key),
             WindowInput::Resized => {
                 let screen = self.eyes.as_mut().and_then(|eyes| {
                     let screen = eyes.screen.as_mut()?;
@@ -197,7 +301,8 @@ impl WindowApp for Player {
                 self.shown = None;
             }
             WindowInput::Close => self.over = true,
-            WindowInput::MouseLeft | WindowInput::Focused(_) => {}
+            WindowInput::MouseLeft => self.talk.select(None),
+            WindowInput::Focused(_) => {}
         }
     }
 
@@ -205,14 +310,32 @@ impl WindowApp for Player {
         if self.over {
             return Next::End;
         }
-        if std::mem::take(&mut self.waiting) {
-            let passed = now.saturating_sub(self.told);
-            self.told = now;
-            self.play.step(passed.as_secs_f64());
+        if self.first {
+            // Nobody could see the first line so far.
+            self.talk.begin(now);
+        }
+        // What nobody could see yet is not over.
+        if self.shown.as_ref() == Some(&self.list) && self.talk.is_due(now) {
+            self.play.advance();
+            self.step(now);
+        }
+        if std::mem::take(&mut self.changed) {
             self.look();
         }
-        if std::mem::take(&mut self.busy) {
-            return Next::After(BUSY);
+        if let Some(time) = self.busy.take() {
+            return Next::After(time);
+        }
+        if std::mem::take(&mut self.broken) {
+            self.opened(window);
+        }
+        if let Some(eyes) = &mut self.eyes {
+            let (scene, talk) = (&self.scene, &mut self.talk);
+            self.list = compose(scene, talk, now, window.size(), &eyes.images);
+            for part in self.talk.new_parts() {
+                if let Err(error) = eyes.painter.set_part(&eyes.gpu, &part) {
+                    tracing::warn!("letters cannot be shown: {error}");
+                }
+            }
         }
         if self.shown.as_ref() != Some(&self.list) {
             window.redraw();
@@ -221,7 +344,10 @@ impl WindowApp for Player {
             self.load(Some(&name));
             return Next::After(Duration::ZERO);
         }
-        Next::Wait
+        match self.talk.wait(now) {
+            Some(time) => Next::After(time),
+            None => Next::Wait,
+        }
     }
 
     fn draw(&mut self, window: &Window) {
@@ -236,20 +362,22 @@ impl WindowApp for Player {
         match done {
             _ if eyes.gpu.lost() => {
                 self.eyes = None;
-                self.opened(window);
+                self.try_again();
             }
             // The system tells when the window can be seen again.
-            Ok(Shown::Now(_) | Shown::Hidden) => {
+            Ok(Shown::Hidden) => self.shown = Some(self.list.clone()),
+            Ok(Shown::Now(_)) => {
+                self.failed = 0;
                 self.shown = Some(self.list.clone());
                 if std::mem::take(&mut self.first) {
                     tracing::info!("the first picture is there");
                 }
             }
-            Ok(Shown::Later) => self.busy = true,
+            Ok(Shown::Later) => self.busy = Some(BUSY),
             Err(error) => {
                 tracing::warn!("{error}");
                 eyes.screen = None;
-                self.opened(window);
+                self.try_again();
             }
         }
     }

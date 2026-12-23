@@ -19,6 +19,7 @@ rowl-save.workspace = true
 rowl-schema.workspace = true
 rowl-script.workspace = true
 rowl-story.workspace = true
+rowl-text.workspace = true
 rowl-util.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt"] }

@@ -96,7 +96,7 @@ impl SceneView {
     }
 
     fn quad(&self, sprite: &Sprite, texture: TextureId, [w, h]: [f32; 2]) -> Quad {
-        let size = match sprite.size {
+        let size = match sprite.size.map(|side| side.max(0.0)) {
             [0.0, 0.0] => [w, h],
             [0.0, high] => [high * w / h, high],
             [wide, 0.0] => [wide, wide * h / w],
@@ -149,17 +149,6 @@ fn fit(fit: Fit, space: Rect, [w, h]: [f32; 2]) -> (Rect, Rect) {
         }
         Fit::Stretch => (space, Rect::FULL),
     }
-}
-
-/// Reads `#rrggbb` or `#rrggbbaa`.
-pub(crate) fn color(text: &str) -> Option<Color> {
-    let digits = text.strip_prefix('#')?;
-    let part = |at: usize| {
-        let part = digits.get(at..at + 2)?;
-        Some(f32::from(u8::from_str_radix(part, 16).ok()?) / 255.0)
-    };
-    let alpha = if digits.len() == 6 { 1.0 } else { part(6)? };
-    (digits.len() <= 8).then_some([part(0)?, part(2)?, part(4)?, alpha])
 }
 
 #[cfg(test)]
@@ -225,6 +214,7 @@ mod tests {
             ([0.0, 0.0], [300.0, 400.0]),
             ([50.0, 0.0], [150.0, 250.0]),
             ([0.0, 80.0], [180.0, 280.0]),
+            ([-9.0, 80.0], [180.0, 280.0]),
         ] {
             let sprite = Sprite { size, ..sprite() };
             near(
@@ -312,23 +302,17 @@ mod tests {
         let list = view.draw_list(|path| (path == "b").then_some((TextureId(3), [1, 1])));
         assert_eq!(list.quads.len(), 1);
         assert_eq!(list.quads[0].texture, Some(TextureId(3)));
-    }
-
-    #[test]
-    fn colours_are_read() {
-        assert_eq!(color("#ff0033"), Some([1.0, 0.0, 0.2, 1.0]));
-        assert_eq!(color("#FF003300"), Some([1.0, 0.0, 0.2, 0.0]));
-        for bad in [
-            "",
-            "#",
-            "ff0033",
-            "#ff00",
-            "#ff00330",
-            "#ff0033000",
-            "#gg0000",
-            "#ş0000",
-        ] {
-            assert_eq!(color(bad), None, "{bad}");
-        }
+        let wide = Sprite {
+            fit: Fit::Cover,
+            color: [0.1, 0.2, 0.3, 0.4],
+            ..sprite()
+        };
+        let view = SceneView {
+            sprites: vec![wide],
+            ..view
+        };
+        let quad = &view.draw_list(|_| Some((TextureId(3), [1, 1]))).quads[0];
+        assert_eq!(quad.uv, Rect::new(0.0, 0.25, 1.0, 0.5));
+        assert_eq!(quad.color, [0.1, 0.2, 0.3, 0.4]);
     }
 }

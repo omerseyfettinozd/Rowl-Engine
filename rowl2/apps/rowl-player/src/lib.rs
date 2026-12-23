@@ -2,7 +2,9 @@
 #![deny(unsafe_code)]
 
 mod play;
+mod talk;
 mod window;
 
 pub use play::{Play, Setup};
-pub use window::Player;
+pub use talk::{Spot, Talk};
+pub use window::{Player, compose};

@@ -8,5 +8,5 @@
 mod draw;
 mod view;
 
-pub use draw::{Blend, Color, DrawList, Quad, Rect, TextureId, Transform};
+pub use draw::{Blend, Color, DrawList, ImagePart, Quad, Rect, TextureId, Transform, color};
 pub use view::Viewport;

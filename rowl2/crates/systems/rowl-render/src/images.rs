@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Cursor;
 
 use image::{ImageDecoder, ImageReader};
@@ -101,13 +101,16 @@ impl Images {
         read: impl Fn(&str) -> Result<Vec<u8>, String> + Sync,
     ) -> Vec<(String, String)> {
         self.time += 1;
-        let mut new = Vec::new();
+        let mut new = BTreeSet::new();
         for name in shown {
             match self.known.get_mut(name) {
                 Some(known) => known.seen = self.time,
-                None => new.push(name),
+                None => {
+                    new.insert(name);
+                }
             }
         }
+        let new = Vec::from_iter(new);
         let read = |name: &&str| read(name).and_then(|file| unpack(&file));
         let mut failed = Vec::new();
         for (name, pixels) in new.iter().zip(in_parallel(&new, read)) {

@@ -1,6 +1,17 @@
 /// Red, green, blue and alpha from 0 to 1, as sRGB and not multiplied by alpha.
 pub type Color = [f32; 4];
 
+/// Reads `#rrggbb` or `#rrggbbaa`.
+pub fn color(text: &str) -> Option<Color> {
+    let digits = text.strip_prefix('#')?;
+    let part = |at: usize| {
+        let part = digits.get(at..at + 2)?;
+        Some(f32::from(u8::from_str_radix(part, 16).ok()?) / 255.0)
+    };
+    let alpha = if digits.len() == 6 { 1.0 } else { part(6)? };
+    (digits.len() <= 8).then_some([part(0)?, part(2)?, part(4)?, alpha])
+}
+
 /// An image the renderer holds. Whoever loads images gives out the numbers.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct TextureId(pub u64);
@@ -113,6 +124,10 @@ pub struct Quad {
     pub blend: Blend,
     /// Nothing outside of this is drawn.
     pub clip: Option<Rect>,
+    /// How far its corners are rounded.
+    pub radius: f32,
+    /// Draws only a frame so wide along the inside of its edge; with 0 all of it is drawn.
+    pub ring: f32,
 }
 
 impl Quad {
@@ -126,6 +141,8 @@ impl Quad {
             color,
             blend: Blend::Normal,
             clip: None,
+            radius: 0.0,
+            ring: 0.0,
         }
     }
 
@@ -136,6 +153,21 @@ impl Quad {
             ..Self::plain(rect, [1.0; 4])
         }
     }
+}
+
+/// A piece of an image that is filled bit by bit, such as one full of letters.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImagePart {
+    /// The image; the first part makes it, clear everywhere else.
+    pub image: TextureId,
+    /// Width and height of the image. They never change.
+    pub image_size: [u32; 2],
+    /// Left upper corner of the part.
+    pub at: [u32; 2],
+    /// Width and height of the part.
+    pub size: [u32; 2],
+    /// Red, green, blue and alpha of each pixel of the part, row by row, multiplied by alpha.
+    pub rgba: Vec<u8>,
 }
 
 /// What one frame shows, from back to front.

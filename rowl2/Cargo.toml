@@ -18,6 +18,7 @@ rowl-frame = { path = "crates/core/rowl-frame" }
 rowl-game = { path = "crates/systems/rowl-game" }
 rowl-platform = { path = "crates/platform/rowl-platform" }
 rowl-story = { path = "crates/core/rowl-story" }
+rowl-text = { path = "crates/systems/rowl-text" }
 rowl-telemetry = { path = "crates/core/rowl-telemetry" }
 rowl-module = { path = "crates/core/rowl-module" }
 rowl-save = { path = "crates/core/rowl-save" }
@@ -37,6 +38,15 @@ mlua = { version = "=0.12.3", features = ["luau", "send", "vendored"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 # Pictures as authors have them; packages for players get KTX2 instead (ADR 0009).
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+# Sound (ADR 0005). `realtime` makes Android use its fast way out.
+cpal = { version = "=0.18.2", features = ["realtime"] }
+opusic-sys = "=0.7.9"
+rtrb = "0.4.1"
+symphonia = { version = "0.6.1", default-features = false, features = ["ogg", "vorbis", "wav", "pcm", "flac", "mp3"] }
+# Text (ADR 0004). glifo calls itself experimental and changes often.
+parley = { version = "=0.14.0", default-features = false, features = ["std"] }
+glifo = "=0.6.0"
+vello_cpu = "=0.5.0"
 toml = "1.2"
 # Only rowl-render may use it; the web needs WebGL2 as well (ADR 0004).
 wgpu = "31.0.1"
@@ -85,3 +95,7 @@ zune-jpeg.opt-level = 3
 png.opt-level = 3
 fdeflate.opt-level = 3
 miniz_oxide.opt-level = 3
+# Letters are drawn pixel by pixel.
+vello_cpu.opt-level = 3
+vello_common.opt-level = 3
+glifo.opt-level = 3

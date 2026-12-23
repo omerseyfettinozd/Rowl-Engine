@@ -1,0 +1,444 @@
+//! What the story says is shown in boxes, letter by letter, with options to choose from.
+#![deny(unsafe_code)]
+
+mod common;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::{Folder, id, line, object, project, scene, start};
+use rowl_frame::{Quad, TextureId};
+use rowl_player::{Play, Spot, Talk};
+use serde_json::{Value as Json, json};
+
+const LETTERS: u64 = 1 << 32;
+
+fn at(seconds: f32) -> Duration {
+    Duration::from_secs_f32(seconds)
+}
+
+fn say(scene: &str, mut data: Json) -> Json {
+    let place = json!({"position": [100, 400], "size": [1000, 200]});
+    let lines = data["lines"].as_array_mut().unwrap();
+    for (index, line) in lines.iter_mut().enumerate() {
+        let id = id(&format!("{scene}/{index}")).to_string();
+        *line = json!({"content_id": id, "text": line.clone()});
+    }
+    object(scene, "box", &[("transform", place), ("dialogue", data)])
+}
+
+fn game(test: &str) -> Folder {
+    let first = say(
+        "a",
+        json!({"speaker": "Ayşe", "text_speed": 10, "box_style": id("look").to_string(),
+            "lines": ["Merhaba", "<speed=0.5>{ad}</speed>"]}),
+    );
+    let option = |name: &str, data: Json| {
+        let mut option =
+            json!({"id": id(name).to_string(), "text": name, "to": id("b").to_string()});
+        option
+            .as_object_mut()
+            .unwrap()
+            .extend(data.as_object().unwrap().clone());
+        option
+    };
+    let options = json!({"box_style": id("menu").to_string(), "options": [
+        option("one", json!({})),
+        option("two", json!({"when": "1 > 2", "if_false": "hidden"})),
+        option("three", json!({"when": "1 > 2", "if_false": "locked", "locked_hint": "no"})),
+        option("four", json!({}))]});
+    let ask = object("a", "ask", &[("choice", options)]);
+    let auto = json!({"text_speed": 10, "auto_advance": true, "auto_advance_delay": 1,
+        "lines": ["ab", "<shake intensity=2>c</shake>"]});
+    let prompt = json!({"prompt": "Well?", "options": [option("five", json!({}))]});
+    let folder = project(
+        test,
+        vec![
+            scene("a", &[first, ask], &[]),
+            scene("b", &[say("b", auto)], &["c"]),
+            scene(
+                "c",
+                &[line("c"), object("c", "ask", &[("choice", prompt)])],
+                &[],
+            ),
+        ],
+    );
+    let looks = [
+        (
+            "look",
+            json!({"box_color": "#ff0000", "box_opacity": 0.5, "corner_radius": 7,
+            "border_thickness": 3, "border_color": "#00ff00", "speaker_color": "#ffffff"}),
+        ),
+        (
+            "menu",
+            json!({"buttons": [
+            {"x": 10, "y": 20, "width": 300, "height": 50, "background_color": "#0000ff",
+                "hover_color": "#00ffff", "normal_image": "asset:images/button.png"},
+            {},
+            {"x": 10, "y": 80, "width": 300, "height": 50, "disabled_color": "#111111"},
+            {"x": 10, "y": 140, "width": 300, "height": 50, "background_color": "#0000ff",
+                "hover_color": "#00ffff"}]}),
+        ),
+    ];
+    for (name, mut look) in looks {
+        look["format"] = json!("rowl.style/1");
+        look["id"] = json!(id(name).to_string());
+        look["name"] = json!(name);
+        folder.write(&format!("styles/{name}.style.json"), look);
+    }
+    let name = json!({"format": "rowl.variables/1", "variables": [
+        {"id": id("ad").to_string(), "name": "ad", "type": "string", "scope": "game",
+            "default": "Ay<b>"}]});
+    folder.write("variables.json", name);
+    folder
+}
+
+fn quads(talk: &mut Talk, now: f32) -> Vec<Quad> {
+    let mut quads = Vec::new();
+    let picture = |name: &str| (name == "asset:images/button.png").then_some(TextureId(3));
+    talk.draw(at(now), 1.0, picture, &mut quads);
+    quads
+}
+
+fn letters(quads: &[Quad]) -> usize {
+    let letter = |quad: &&Quad| quad.texture.is_some_and(|texture| texture.0 >= LETTERS);
+    quads.iter().filter(letter).count()
+}
+
+fn next(play: &mut Play, talk: &mut Talk, now: f32) {
+    play.advance();
+    play.step(0.0);
+    talk.refresh(play, at(now));
+}
+
+#[test]
+fn a_line_appears_letter_by_letter_in_its_box() {
+    let folder = game("line");
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(5.0));
+    let shown = quads(&mut talk, 5.0);
+    let (panel, edge) = (&shown[0], &shown[1]);
+    assert_eq!((panel.rect.x, panel.rect.y), (100.0, 400.0));
+    assert_eq!((panel.rect.w, panel.rect.h), (1000.0, 200.0));
+    assert_eq!((panel.color, panel.radius), ([1.0, 0.0, 0.0, 0.5], 7.0));
+    assert_eq!((edge.color, edge.ring), ([0.0, 1.0, 0.0, 1.0], 3.0));
+    // One letter of the line and the four of the name, dark on a light badge.
+    assert_eq!(letters(&shown), 1 + 4);
+    let badge = &shown[3];
+    assert_eq!((badge.color, badge.texture), ([1.0; 4], None));
+    assert!(badge.rect.y < 400.0 && badge.rect.w < 200.0, "{badge:?}");
+    assert!(shown[4].color[0] < 0.2);
+    assert!(!talk.new_parts().is_empty());
+
+    assert!(talk.typing(at(5.0)));
+    let wait = talk.wait(at(5.05)).unwrap().as_secs_f32();
+    assert!((wait - 0.051).abs() < 1e-3, "{wait}");
+    assert_eq!(letters(&quads(&mut talk, 5.35)), 4 + 4);
+    talk.finish(at(5.4));
+    assert_eq!(letters(&quads(&mut talk, 5.4)), 7 + 4);
+    assert!(!talk.typing(at(5.4)));
+    assert_eq!(talk.wait(at(5.4)), None);
+    assert!(!talk.is_due(at(99.0)));
+
+    // The next one is typed again; the value of a variable is no tag.
+    next(&mut play, &mut talk, 6.0);
+    assert!(talk.typing(at(6.0)));
+    assert_eq!(letters(&quads(&mut talk, 6.3)), 2 + 4);
+    assert_eq!(letters(&quads(&mut talk, 9.0)), 5 + 4);
+    assert!(talk.missing().is_empty());
+    // Back to the first line it is typed once more.
+    play.back();
+    play.step(0.0);
+    talk.refresh(&play, at(20.0));
+    assert!(talk.typing(at(20.0)));
+    talk.begin(at(30.0));
+    assert_eq!(letters(&quads(&mut talk, 30.0)), 1 + 4);
+}
+
+#[test]
+fn options_are_pointed_at_and_chosen() {
+    let folder = game("menu");
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    assert_eq!(talk.spot([20.0, 30.0]), Spot::Empty);
+    assert!(!talk.select_next(false));
+    next(&mut play, &mut talk, 0.0);
+    talk.finish(at(1.0));
+    let before = quads(&mut talk, 1.0).len();
+    next(&mut play, &mut talk, 1.0);
+    // The last line stays, and is not typed again.
+    assert!(!talk.typing(at(1.0)));
+    let shown = quads(&mut talk, 1.0);
+    let boxes: Vec<_> = shown[before..]
+        .iter()
+        .filter(|quad| quad.rect.w == 300.0 && quad.ring == 0.0)
+        .collect();
+    assert_eq!(boxes.len(), 3);
+    // The first has an image, the second one cannot be chosen.
+    assert_eq!(
+        (boxes[0].texture, boxes[0].color),
+        (Some(TextureId(3)), [1.0; 4])
+    );
+    let gray = 17.0 / 255.0;
+    assert_eq!(boxes[1].color, [gray, gray, gray, 1.0]);
+    assert_eq!(boxes[2].color, [0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(letters(&shown[before..]), 3 + "three(no)".len() + 4);
+    let images: Vec<_> = talk.images().collect();
+    assert_eq!(images, ["asset:images/button.png"]);
+
+    let options = [[20.0, 30.0], [20.0, 90.0], [20.0, 150.0], [20.0, 300.0]];
+    let options = options.map(|place| talk.spot(place));
+    assert_eq!(
+        options,
+        [Spot::Open(0), Spot::Locked, Spot::Open(1), Spot::Empty]
+    );
+    talk.select(Some(1));
+    let shown = quads(&mut talk, 1.0);
+    let hovered = |quad: &&Quad| quad.color == [0.0, 1.0, 1.0, 1.0];
+    let hovered: Vec<_> = shown.iter().filter(hovered).collect();
+    assert_eq!((hovered.len(), hovered[0].rect.y), (1, 140.0));
+    let mut go = |back| {
+        assert!(talk.select_next(back));
+        talk.selected()
+    };
+    assert_eq!(
+        [go(false), go(false), go(true), go(true)],
+        [0, 1, 0, 1].map(Some)
+    );
+    talk.select(None);
+    assert!(talk.select_next(true));
+    assert_eq!(talk.selected(), Some(1));
+    play.choose(1);
+    play.step(0.0);
+    talk.refresh(&play, at(2.0));
+    assert_eq!(
+        (talk.selected(), talk.spot([20.0, 30.0])),
+        (None, Spot::Empty)
+    );
+}
+
+#[test]
+fn some_lines_go_on_by_themselves() {
+    let folder = game("auto");
+    let mut play = start(&folder, &Arc::default(), Some(id("b"))).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    // Two letters at ten a second, and one second of rest.
+    assert!(!talk.is_due(at(1.19)));
+    let wait = talk.wait(at(0.7)).unwrap().as_secs_f32();
+    assert!((wait - 0.501).abs() < 1e-3, "{wait}");
+    // Who does not wait for the letters still has the time to read.
+    talk.finish(at(0.1));
+    assert!(!talk.is_due(at(1.05)) && talk.is_due(at(1.1)));
+    // Told once, it waits for the next line, even when there is none.
+    assert!(!talk.is_due(at(9.0)) && talk.wait(at(9.0)).is_none());
+    // Letters that shake need one picture after the other.
+    next(&mut play, &mut talk, 2.0);
+    assert!(talk.wait(at(2.2)).unwrap() <= Duration::from_millis(16));
+}
+
+#[test]
+fn a_question_takes_the_place_of_the_line() {
+    let folder = game("prompt");
+    let mut play = start(&folder, &Arc::default(), Some(id("c"))).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    assert_eq!(letters(&quads(&mut talk, 9.0)), 1);
+    next(&mut play, &mut talk, 9.0);
+    // `Well?` and the option, both at once and in boxes that nobody described.
+    let shown = quads(&mut talk, 9.0);
+    assert_eq!(letters(&shown), 5 + 4);
+    let picture = |quad: &Quad| {
+        let rect = &quad.rect;
+        rect.x >= 0.0 && rect.y >= 0.0 && rect.x + rect.w <= 1280.0 && rect.y + rect.h <= 720.0
+    };
+    assert!(shown.iter().all(picture));
+    assert_eq!(talk.spot([640.0, 370.0]), Spot::Open(0));
+}
+
+#[test]
+fn a_long_line_shrinks_to_stay_in_its_box() {
+    let text = "uzun bir satır ".repeat(60);
+    let long = say("a", json!({"typewriter_enabled": false, "lines": [text]}));
+    let folder = project("long", vec![scene("a", &[long], &[])]);
+    let play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    let shown = quads(&mut talk, 0.0);
+    assert_eq!(letters(&shown), "uzunbirsatır".chars().count() * 60);
+    let lowest = shown[2..].iter().map(|quad| quad.rect.y + quad.rect.h);
+    assert!(lowest.fold(0.0, f32::max) <= 600.0);
+}
+
+#[test]
+fn a_box_grows_with_its_object_and_its_text_is_aligned() {
+    let left = |align: &str, name: &str| {
+        let place = json!({"position": [100.5, 400.5], "size": [400, 100], "scale": 2.0});
+        let data = json!({"speaker": name, "typewriter_enabled": false,
+            "box_style": id("look").to_string(), "lines": [
+                {"content_id": id("a/0").to_string(), "text": "ab"}]});
+        let talk = object("a", "box", &[("transform", place), ("dialogue", data)]);
+        let folder = project("align", vec![scene("a", &[talk], &[])]);
+        let look = json!({"format": "rowl.style/1", "id": id("look").to_string(), "name": "look",
+            "text_alignment": align, "border_thickness": 0});
+        folder.write("styles/look.style.json", look);
+        let play = start(&folder, &Arc::default(), None).unwrap();
+        let mut talk = Talk::default();
+        talk.refresh(&play, at(0.0));
+        let shown = quads(&mut talk, 1.0);
+        // Twice as large around its middle.
+        let area = shown[0].rect;
+        assert_eq!(
+            (area.x, area.y, area.w, area.h),
+            (-99.5, 350.5, 800.0, 200.0)
+        );
+        // The box, two letters, the badge and the letters of the name on it.
+        let badge = shown[3].rect;
+        for letter in &shown[4..] {
+            let x = letter.rect.x;
+            assert!(
+                x > badge.x && x + letter.rect.w < badge.x + badge.w,
+                "{name}"
+            );
+        }
+        shown[1].rect.x
+    };
+    let [start, center, right] = ["left", "center", "Right"].map(|align| left(align, "Ayşe"));
+    assert!(start < 0.0, "{start}");
+    assert!((270.0..330.0).contains(&center), "{center}");
+    assert!(right > 600.0, "{right}");
+    // A name from right to left stays on its badge as well.
+    left("start", "ليلى");
+}
+
+/// Numbers with a decimal digit, to compare.
+fn round(quads: &[Quad]) -> Vec<[f32; 4]> {
+    let short = |side: f32| (side * 10.0).round() / 10.0;
+    let rects = quads.iter().map(|quad| quad.rect);
+    let rects = rects.map(|rect| [rect.x, rect.y, rect.w, rect.h].map(short));
+    rects.collect()
+}
+
+#[test]
+fn a_game_without_styles_has_the_usual_look() {
+    // In 1280 × 720 the usual measures, made for 1080 lines, are two thirds.
+    let said = json!({"speaker": "H", "typewriter_enabled": false, "lines": [
+        {"content_id": id("a/0").to_string(), "text": "H"}]});
+    let option = |name: &str, when: &str| {
+        json!({"id": id(name).to_string(), "text": "H", "to": id("b").to_string(), "when": when,
+            "if_false": "locked"})
+    };
+    let options = json!({"options": [option("one", ""), option("two", "1 > 2")]});
+    let small = json!({"position": [0, 0], "size": [0, 100]});
+    let folder = project(
+        "usual",
+        vec![
+            scene(
+                "a",
+                &[
+                    object("a", "box", &[("transform", small), ("dialogue", said)]),
+                    object("a", "ask", &[("choice", options)]),
+                ],
+                &[],
+            ),
+            scene("b", &[line("b")], &[]),
+        ],
+    );
+    let play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    let shown = quads(&mut talk, 0.0);
+    let looks = |shown: &[Quad]| -> Vec<_> {
+        let look = |quad: &Quad| (quad.color.map(|part| (part * 255.0).round()), quad.radius);
+        shown.iter().map(look).collect()
+    };
+    assert_eq!(
+        round(&shown),
+        [
+            [64.0, 550.7, 1152.0, 133.3],
+            [64.0, 550.7, 1152.0, 133.3],
+            [80.0, 573.0, 12.0, 14.0],
+            [77.3, 534.7, 31.0, 26.7],
+            [88.0, 542.0, 10.0, 12.0],
+        ]
+    );
+    assert_eq!(
+        looks(&shown),
+        [
+            ([15.0, 15.0, 26.0, 224.0], 8.0),
+            ([0.0, 240.0, 255.0, 255.0], 8.0),
+            ([241.0, 245.0, 249.0, 255.0], 0.0),
+            ([56.0, 189.0, 248.0, 255.0], 8.0),
+            ([20.0, 20.0, 20.0, 255.0], 0.0),
+        ]
+    );
+    assert_eq!(shown[1].ring, 2.0);
+
+    let mut play = play;
+    next(&mut play, &mut talk, 0.0);
+    let shown = quads(&mut talk, 0.0);
+    // The last line stays, with the options in rows below each other.
+    assert_eq!(
+        round(&shown)[5..],
+        [
+            [453.3, 346.7, 373.3, 42.7],
+            [453.3, 346.7, 373.3, 42.7],
+            [634.0, 361.0, 12.0, 13.0],
+            [453.3, 400.0, 373.3, 42.7],
+            [453.3, 400.0, 373.3, 42.7],
+            [634.0, 414.0, 12.0, 13.0],
+        ]
+    );
+    // The second one is locked, and pale.
+    assert_eq!(
+        looks(&shown)[5..],
+        [
+            ([30.0, 41.0, 59.0, 255.0], 8.0),
+            ([56.0, 189.0, 248.0, 255.0], 8.0),
+            ([255.0, 255.0, 255.0, 255.0], 0.0),
+            ([30.0, 41.0, 59.0, 255.0], 8.0),
+            ([56.0, 189.0, 248.0, 102.0], 8.0),
+            ([255.0, 255.0, 255.0, 128.0], 0.0),
+        ]
+    );
+}
+
+#[test]
+fn a_button_follows_its_style() {
+    let option = json!({"id": id("one").to_string(), "text": "HH", "to": id("b").to_string()});
+    let ask = json!({"box_style": id("menu").to_string(), "options": [option]});
+    let folder = project(
+        "button",
+        vec![
+            scene(
+                "a",
+                &[line("a"), object("a", "ask", &[("choice", ask)])],
+                &[],
+            ),
+            scene("b", &[line("b")], &[]),
+        ],
+    );
+    let look = json!({"format": "rowl.style/1", "id": id("menu").to_string(), "name": "menu",
+        "buttons": [{"x": 30, "y": 40, "width": 400, "height": 100, "opacity": 0.5,
+            "text_alignment": "left", "font_size": 60, "border_thickness": 0, "corner_radius": 0,
+            "text_color": "#ff0000", "background_color": "#ffffff"}]});
+    folder.write("styles/menu.style.json", look);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    next(&mut play, &mut talk, 0.0);
+    let shown = quads(&mut talk, 0.0);
+    let [button, first, _] = &shown[shown.len() - 3..] else {
+        panic!("a button with two letters");
+    };
+    assert_eq!(
+        round(&shown[shown.len() - 3..])[0],
+        [30.0, 40.0, 400.0, 100.0]
+    );
+    assert_eq!((button.color, button.radius), ([1.0, 1.0, 1.0, 0.5], 0.0));
+    assert_eq!(first.color, [1.0, 0.0, 0.0, 1.0]);
+    assert!((38.0..52.0).contains(&first.rect.x), "{first:?}");
+    // A capital letter is a bit lower than three quarters of its size.
+    assert!((40.0..47.0).contains(&first.rect.h), "{first:?}");
+}

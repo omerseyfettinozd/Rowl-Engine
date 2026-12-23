@@ -1,3 +1,4 @@
+use rowl_frame::color;
 use rowl_module::{
     Access, Module, ModuleKind, ModuleManifest, RegisterErrorKind, Registrar, SetupCtx, Stage,
     System, SystemCtx, SystemDesc, SystemError,
@@ -5,7 +6,7 @@ use rowl_module::{
 use rowl_scene::{PreparedQuery, QuerySpec};
 use rowl_schema::{ComponentTypeId, Field};
 
-use crate::view::{Camera, Fit, SceneView, Sprite, color};
+use crate::view::{Camera, Fit, SceneView, Sprite};
 
 /// Brings what a scene shows into a game: each frame it puts the images and the camera into
 /// the resource [`SceneView`]. It draws nothing itself, so it works without a window.

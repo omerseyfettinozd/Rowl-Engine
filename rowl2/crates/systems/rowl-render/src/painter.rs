@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use rowl_frame::{Blend, DrawList, TextureId};
+use rowl_frame::{Blend, DrawList, ImagePart, TextureId};
 
 use crate::error::RenderError;
 use crate::gpu::Gpu;
@@ -45,6 +45,8 @@ pub struct Painter {
     pipelines: Vec<Pipelines>,
     white: wgpu::BindGroup,
     images: BTreeMap<TextureId, wgpu::BindGroup>,
+    /// Images that are filled bit by bit; they are in `images` as well.
+    partial: BTreeMap<TextureId, wgpu::Texture>,
     vertices: wgpu::Buffer,
     mesh: Mesh,
 }
@@ -90,6 +92,7 @@ impl Painter {
             pipelines: Vec::new(),
             white: bind(device, &layout, &sampler, &white),
             images: BTreeMap::new(),
+            partial: BTreeMap::new(),
             vertices: vertex_buffer(device, 1024),
             mesh: Mesh::default(),
             layout,
@@ -109,12 +112,32 @@ impl Painter {
         let view = texture::upload(gpu, size, rgba)?;
         let image = bind(&gpu.device, &self.layout, &self.sampler, &view);
         self.images.insert(id, image);
+        self.partial.remove(&id);
         Ok(())
+    }
+
+    /// Fills a part of an image; the first one makes it.
+    pub fn set_part(&mut self, gpu: &Gpu, part: &ImagePart) -> Result<(), RenderError> {
+        let known = self.partial.get(&part.image);
+        let known = known.filter(|known| [known.width(), known.height()] == part.image_size);
+        let texture = match known {
+            Some(texture) => texture.clone(),
+            None => {
+                let texture = texture::empty(gpu, part.image_size)?;
+                let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+                let image = bind(&gpu.device, &self.layout, &self.sampler, &view);
+                self.images.insert(part.image, image);
+                self.partial.insert(part.image, texture.clone());
+                texture
+            }
+        };
+        texture::fill(gpu, &texture, part)
     }
 
     /// Frees the memory of an image.
     pub fn remove_image(&mut self, id: TextureId) {
         self.images.remove(&id);
+        self.partial.remove(&id);
     }
 
     /// Draws a list on a picture, over black.
@@ -290,7 +313,7 @@ fn pipeline(
             buffers: &[Some(wgpu::VertexBufferLayout {
                 array_stride: size_of::<Vertex>() as u64,
                 step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4],
+                attributes: &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x2, 4 => Float32x2, 5 => Float32x2],
             })],
         },
         fragment: Some(wgpu::FragmentState {

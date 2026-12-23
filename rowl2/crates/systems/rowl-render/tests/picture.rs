@@ -1,7 +1,7 @@
 //! Real pictures from the graphics card, looked at pixel by pixel.
 #![deny(unsafe_code)]
 
-use rowl_frame::{Blend, DrawList, Quad, Rect, TextureId, Transform};
+use rowl_frame::{Blend, DrawList, ImagePart, Quad, Rect, TextureId, Transform};
 use rowl_render::{Gpu, Images, Painted, Painter, Picture, RenderError};
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
@@ -43,6 +43,11 @@ impl Bench {
 fn near(a: [u8; 4], b: [u8; 4]) {
     let close = a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 1);
     assert!(close, "{a:?} is not {b:?}");
+}
+
+/// How far a pixel is from an edge is not computed exactly.
+fn near_red(at: [u8; 4]) {
+    assert!(at[0] >= 250 && at[1..] == [0, 0, 255], "{at:?}");
 }
 
 #[test]
@@ -226,12 +231,16 @@ fn pictures_are_read_once_and_dropped_when_there_are_too_many() {
         reads.sort();
         reads
     };
-    // Room for two pictures of 3200 bytes.
-    let mut images = Images::new(7_000);
+    // Room for exactly two pictures of 3200 bytes.
+    let mut images = Images::new(6_400);
     let mut show = |names: &[&str]| {
         let names = names.iter().copied();
         let failed = images.prepare(&bench.gpu, &mut bench.painter, names, read);
         let there = |name| images.get(name).is_some();
+        let numbers = ["a", "b", "c", "d"].map(|name| images.get(name).map(|(id, _)| id));
+        for (at, id) in numbers.iter().enumerate() {
+            assert!(id.is_none() || !numbers[..at].contains(id), "{numbers:?}");
+        }
         (failed, ["a", "b", "c"].map(there))
     };
     let (failed, there) = show(&["a", "broken", "missing"]);
@@ -244,13 +253,18 @@ fn pictures_are_read_once_and_dropped_when_there_are_too_many() {
     assert_eq!(taken(&reads), ["a", "broken", "missing"]);
     assert_eq!(show(&["a", "broken", "missing"]).0, []);
     assert!(taken(&reads).is_empty());
-    assert_eq!(show(&["b"]).1, [true, true, false]);
+    assert_eq!(show(&["b", "b"]).1, [true, true, false]);
     assert_eq!(show(&["a"]).1, [true, true, false]);
     // `b` was not seen for longer.
     assert_eq!(show(&["c"]).1, [true, false, true]);
     // What is on the screen stays, even when it is too much.
     assert_eq!(show(&["a", "b", "c"]).1, [true, true, true]);
     assert_eq!(taken(&reads), ["b", "b", "c"]);
+    // Two have to go for one, and those seen last are kept.
+    assert_eq!(show(&["b"]).1.iter().filter(|there| **there).count(), 2);
+    assert_eq!(show(&["a", "b", "c"]).1, [true; 3]);
+    assert_eq!(show(&["d"]).1.iter().filter(|there| **there).count(), 1);
+    assert_eq!(show(&["a"]).1, [true, false, false]);
 
     let (texture, size) = images.get("a").unwrap();
     assert_eq!(size, [30, 20]);
@@ -262,4 +276,68 @@ fn pictures_are_read_once_and_dropped_when_there_are_too_many() {
     images.clear(&mut bench.painter);
     assert_eq!(images.get("a"), None);
     assert_eq!(bench.draw([10, 5], vec![all]).0.missing, [texture].into());
+}
+
+#[test]
+fn an_image_is_filled_bit_by_bit() {
+    let mut bench = bench();
+    let part = |at, size: [u32; 2], color: [u8; 4]| ImagePart {
+        image: TextureId(9),
+        image_size: [10, 5],
+        at,
+        size,
+        rgba: color.repeat((size[0] * size[1]) as usize),
+    };
+    let red = part([1, 1], [2, 3], [255, 0, 0, 255]);
+    bench.painter.set_part(&bench.gpu, &red).unwrap();
+    let half = part([8, 0], [2, 5], [0, 128, 0, 128]);
+    bench.painter.set_part(&bench.gpu, &half).unwrap();
+    for bad in [[9, 1], [0, 3], [u32::MAX, 0]] {
+        let bad = part(bad, [2, 3], [9; 4]);
+        assert!(bench.painter.set_part(&bench.gpu, &bad).is_err());
+    }
+    let short = ImagePart {
+        rgba: Vec::new(),
+        ..red
+    };
+    assert!(bench.painter.set_part(&bench.gpu, &short).is_err());
+    let all = Quad::image(Rect::new(0.0, 0.0, 100.0, 50.0), TextureId(9));
+    let (_, pixel) = bench.draw([10, 5], vec![all]);
+    assert_eq!([pixel(1, 1), pixel(2, 3)], [[255, 0, 0, 255]; 2]);
+    assert_eq!([pixel(0, 0), pixel(3, 1), pixel(1, 4)], [[0, 0, 0, 255]; 3]);
+    assert_eq!([pixel(8, 0), pixel(9, 4)], [[0, 128, 0, 255]; 2]);
+}
+
+#[test]
+fn corners_are_rounded_and_rings_are_hollow() {
+    let mut bench = bench();
+    let round = Quad {
+        radius: 20.0,
+        ..Quad::plain(Rect::new(10.0, 5.0, 80.0, 40.0), RED)
+    };
+    let (_, at) = bench.draw([100, 50], vec![round.clone()]);
+    let black = [0, 0, 0, 255];
+    [at(50, 25), at(10, 25), at(89, 25), at(50, 5)]
+        .into_iter()
+        .for_each(near_red);
+    assert_eq!([at(11, 6), at(88, 43), at(9, 25), at(50, 4)], [black; 4]);
+    let ring = Quad {
+        ring: 3.0,
+        ..round.clone()
+    };
+    let (_, at) = bench.draw([100, 50], vec![ring]);
+    [at(50, 5), at(50, 7), at(12, 25)]
+        .into_iter()
+        .for_each(near_red);
+    for at in [at(50, 8), at(50, 25), at(13, 25), at(11, 6)] {
+        assert!(at[0] <= 5, "{at:?}");
+    }
+    // More than half of the height is a half circle.
+    let most = Quad {
+        radius: 900.0,
+        ..round.clone()
+    };
+    let (_, much) = bench.draw([100, 50], vec![most]);
+    let (_, half) = bench.draw([100, 50], vec![round]);
+    assert!((0..100).all(|x| (0..50).all(|y| much(x, y) == half(x, y))));
 }

@@ -1,5 +1,7 @@
 //! Images in the memory of the graphics card.
 
+use rowl_frame::ImagePart;
+
 use crate::error::RenderError;
 use crate::gpu::Gpu;
 
@@ -47,56 +49,105 @@ fn levels(width: u32, height: u32, rgba: &[u8]) -> Vec<([u32; 2], Vec<u8>)> {
     levels
 }
 
-pub(crate) fn upload(
-    gpu: &Gpu,
-    [width, height]: [u32; 2],
-    rgba: &[u8],
-) -> Result<wgpu::TextureView, RenderError> {
+fn check(gpu: &Gpu, [width, height]: [u32; 2], bytes: Option<usize>) -> Result<(), RenderError> {
     let most = gpu.longest_side();
     let sides = 1..=most;
-    if !sides.contains(&width)
-        || !sides.contains(&height)
-        || rgba.len() as u64 != u64::from(width) * u64::from(height) * 4
+    // Too large for 64 bits with the greatest numbers.
+    let needed = u128::from(width) * u128::from(height) * 4;
+    if sides.contains(&width)
+        && sides.contains(&height)
+        && bytes.is_none_or(|bytes| bytes as u128 == needed)
     {
-        return Err(RenderError::BadImage {
-            width,
-            height,
-            most,
-        });
+        return Ok(());
     }
-    let levels = levels(width, height, rgba);
-    let extent = |[width, height]: [u32; 2]| wgpu::Extent3d {
+    Err(RenderError::BadImage {
+        width,
+        height,
+        most,
+    })
+}
+
+fn extent([width, height]: [u32; 2]) -> wgpu::Extent3d {
+    wgpu::Extent3d {
         width,
         height,
         depth_or_array_layers: 1,
-    };
-    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+    }
+}
+
+fn create(gpu: &Gpu, size: [u32; 2], levels: u32) -> wgpu::Texture {
+    gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("image"),
-        size: extent([width, height]),
-        mip_level_count: levels.len() as u32,
+        size: extent(size),
+        mip_level_count: levels,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
         texture_binding_view_dimension: None,
-    });
+    })
+}
+
+fn write(gpu: &Gpu, to: wgpu::TexelCopyTextureInfo<'_>, size: [u32; 2], pixels: &[u8]) {
+    let layout = wgpu::TexelCopyBufferLayout {
+        offset: 0,
+        bytes_per_row: Some(size[0] * 4),
+        rows_per_image: None,
+    };
+    gpu.queue.write_texture(to, pixels, layout, extent(size));
+}
+
+pub(crate) fn upload(
+    gpu: &Gpu,
+    size: [u32; 2],
+    rgba: &[u8],
+) -> Result<wgpu::TextureView, RenderError> {
+    check(gpu, size, Some(rgba.len()))?;
+    let levels = levels(size[0], size[1], rgba);
+    let texture = create(gpu, size, levels.len() as u32);
     for (level, (size, pixels)) in levels.iter().enumerate() {
-        gpu.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                mip_level: level as u32,
-                ..texture.as_image_copy()
-            },
-            pixels,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(size[0] * 4),
-                rows_per_image: None,
-            },
-            extent(*size),
-        );
+        let to = wgpu::TexelCopyTextureInfo {
+            mip_level: level as u32,
+            ..texture.as_image_copy()
+        };
+        write(gpu, to, *size, pixels);
     }
     Ok(texture.create_view(&wgpu::TextureViewDescriptor::default()))
+}
+
+/// A clear image without smaller copies.
+pub(crate) fn empty(gpu: &Gpu, size: [u32; 2]) -> Result<wgpu::Texture, RenderError> {
+    check(gpu, size, None)?;
+    Ok(create(gpu, size, 1))
+}
+
+pub(crate) fn fill(
+    gpu: &Gpu,
+    texture: &wgpu::Texture,
+    part: &ImagePart,
+) -> Result<(), RenderError> {
+    check(gpu, part.size, Some(part.rgba.len()))?;
+    let end = [0, 1].map(|axis| u64::from(part.at[axis]) + u64::from(part.size[axis]));
+    if end[0] > u64::from(texture.width()) || end[1] > u64::from(texture.height()) {
+        let [width, height] = part.size;
+        let most = texture.width();
+        return Err(RenderError::BadImage {
+            width,
+            height,
+            most,
+        });
+    }
+    let to = wgpu::TexelCopyTextureInfo {
+        origin: wgpu::Origin3d {
+            x: part.at[0],
+            y: part.at[1],
+            z: 0,
+        },
+        ..texture.as_image_copy()
+    };
+    write(gpu, to, part.size, &part.rgba);
+    Ok(())
 }
 
 #[cfg(test)]
