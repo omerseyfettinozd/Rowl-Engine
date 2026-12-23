@@ -97,3 +97,32 @@ ve Xcode 26 istiyor. ABD eyaletlerinin uygulama mağazası yaş yasaları (Texas
 - https://www.goodwinlaw.com/en/insights/publications/2026/09/alerts-lifesciences-technology-preparing-for-eu-cyber-resilience-act
 - https://www.wiley.law/alert-Key-Developments-With-State-App-Store-Accountability-Acts-as-Texas-Act-Takes-Effect
 - https://github.com/BinomialLLC/basis_universal/wiki/KTX2-File-Format-Support-Technical-Details · https://docs.rs/crate/mf2/latest
+
+## Ek — "parley gibi değişebilecek başka karar var mı?" (2026-12-23, akşam)
+
+Bu kez alt bağımlılıklar da tarandı: denemelerdeki 21 kilit dosyası, 862 paket sürümü (OSV). Rakipler crates.io, GitHub ve web
+aramasıyla arandı. **Yeni ölçüm yapılmadı; aşağıdaki hız iddiaları proje sahiplerinindir.**
+
+**Sonuç:** Şimdi değiştirilecek karar yok. Üç parça, işi gelince ölçülmeli (öneri):
+
+| Parça | Bugünkü seçim ve sorunu | Aday | Ne zaman |
+|---|---|---|---|
+| Resim açma (K14) | `basis-universal` 0.3.1: son sürüm 2023-11, son itme 2024-04 | Açma: `basisu` 0.1.1 (saf Rust, yalnız açar, 2026-07'de çıktı, tek geliştirici). Yazma: resmî C++ kodlayıcıya kendi ince bağımız | İş 40 |
+| Ses açma (K6) | libopus sağlam ama C. `lewton` (Vorbis): son sürüm 2021-01 | Opus: `opus-rs` 0.1.42, `rusty-opus` 1.2.1, `ruopus` 0.2.0, `opurs` (crates.io'da yok). Vorbis: Symphonia 0.6.1 (MPL-2.0). ADR 0005'in "saf Rust ≥ 100× gerçek zaman" koşulu ölçülmeli | İş 41 |
+| Harfi ekrana çizme (K5'in alt parçası) | `swash` 0.2.11 etkin, ama COLRv1 emoji çizemiyor | `glifo` 0.6.0 (Linebender; skrifa tabanlı, kendini deneysel sayıyor) ya da mevcut skrifa COLRv1 çizicimiz | İş 37 |
+
+Bakıldı, değişmiyor:
+
+- **Luau:** saf Rust adaylar `ulua` 0.1.7 (2026-09'da çıktı) ve `ruau` 0.4.0 (kendini deneysel sayıyor) çok yeni; mlua kalır.
+- **Ses çatısı:** Firewheel 0.15.0 Bevy'nin varsayılanı olmaya aday, ama sık kırılıyor; cpal + kendi karıştırıcımız ölçümle seçildi.
+- **C# köprüsü:** csbindgen etkin (itme 2026-10-27); Interoptopus da etkin, geçiş için neden bulunmadı.
+- **Editör arayüzü:** Avalonia'nın yerine geçecek, Android'de kanıtlı bir aday bu aramada çıkmadı.
+- **Çeviri:** Fluent kalır; MF2 (`mf2` 3.0.0) erken.
+
+Sürüm sabitleme (iş 2): `serde_json` en az 1.0.157 (RUSTSEC-2026-0649, 0650, 0659), `wasmi` en az 2.0.6. `wasmtime` kullanılırsa en az
+51.0.2 (RUSTSEC-2026-0691, 0692, 0693). `paste` (assets, editor-ui, video denemeleri) bakımsız; açık değil, `deny.toml`'da izlenir.
+
+Kaynaklar: https://github.com/marcogomez/basisu · https://github.com/aclysma/basis-universal-rs · https://github.com/restsend/opus-rs ·
+https://github.com/dignifiedquire/opurs · https://github.com/jmg049/ruopus · https://github.com/Remade-With-Rust/rusty-opus ·
+https://github.com/pdeljanov/Symphonia · https://github.com/linebender/vello · https://github.com/webc-site/ulua ·
+https://github.com/cortesi/ruau · https://github.com/BillyDM/firewheel · https://osv.dev
