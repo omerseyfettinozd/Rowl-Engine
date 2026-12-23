@@ -3032,6 +3032,15 @@ dependencies = [
 [[package]]
 name = "rowl-player-android"
 version = "0.1.0"
+dependencies = [
+ "rowl-audio",
+ "rowl-game",
+ "rowl-platform",
+ "rowl-player",
+ "rowl-render",
+ "tracing",
+ "tracing-subscriber",
+]
 
 [[package]]
 name = "rowl-player-ios"

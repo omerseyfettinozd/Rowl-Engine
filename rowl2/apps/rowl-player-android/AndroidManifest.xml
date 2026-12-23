@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.rowl.player" android:versionCode="1" android:versionName="0.1">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- The process ends with the activity (rowl_create), so no change of the phone may restart it. -->
+    <application android:label="Rowl Player" android:hasCode="false" android:extractNativeLibs="false"
+        android:allowBackup="true" android:enableOnBackInvokedCallback="false" android:isGame="true" android:appCategory="game">
+        <activity android:name="android.app.NativeActivity" android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <meta-data android:name="android.app.lib_name" android:value="rowl_player_android" />
+            <meta-data android:name="android.app.func_name" android:value="rowl_create" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

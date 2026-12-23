@@ -2,6 +2,8 @@
 
 #![deny(unsafe_code)]
 
+#[cfg(target_os = "android")]
+pub mod android;
 mod dir_storage;
 pub mod folders;
 pub mod input;

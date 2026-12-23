@@ -12,7 +12,7 @@ use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopBuilder};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Fullscreen, WindowId};
 
@@ -172,8 +172,29 @@ impl HasDisplayHandle for WindowHandle {
 /// Opens a window and runs the application until it ends. Only for the main thread, and only
 /// once in a program; in a browser it does not come back.
 pub fn run(settings: WindowSettings, app: impl WindowApp + 'static) -> Result<(), WindowError> {
+    run_with(EventLoop::builder(), settings, app)
+}
+
+/// Like [`run`], for the program that the system gave to `android_main`.
+#[cfg(target_os = "android")]
+pub fn run_android(
+    android: crate::android::AndroidApp,
+    settings: WindowSettings,
+    app: impl WindowApp + 'static,
+) -> Result<(), WindowError> {
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    let mut events = EventLoop::builder();
+    events.with_android_app(android);
+    run_with(events, settings, app)
+}
+
+fn run_with(
+    mut events: EventLoopBuilder<()>,
+    settings: WindowSettings,
+    app: impl WindowApp + 'static,
+) -> Result<(), WindowError> {
     let error = |error: winit::error::EventLoopError| WindowError(error.to_string());
-    let events = EventLoop::new().map_err(error)?;
+    let events = events.build().map_err(error)?;
     let mut runner = Runner {
         settings,
         app,

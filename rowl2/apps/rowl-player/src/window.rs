@@ -177,7 +177,8 @@ impl Player {
                 self.talk.select_next(key.code == "ArrowUp");
                 return;
             }
-            "Backspace" | "PageUp" => self.play.back(),
+            // The key of a phone that goes back.
+            "Backspace" | "PageUp" | "BrowserBack" => self.play.back(),
             "F5" => self.play.save(QUICK),
             "F9" => self.play.load(QUICK),
             "F11" => return window.set_fullscreen(!window.fullscreen()),
@@ -249,7 +250,10 @@ impl WindowApp for Player {
         self.shown = None;
         if let Some(eyes) = &mut self.eyes {
             match eyes.gpu.screen(window.handle(), window.size()) {
-                Ok(screen) => eyes.screen = Some(screen),
+                Ok(screen) => {
+                    tracing::info!("the window is back");
+                    eyes.screen = Some(screen);
+                }
                 Err(error) => {
                     tracing::warn!("{error}; starting anew");
                     self.eyes = None;

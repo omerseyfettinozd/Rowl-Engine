@@ -19,6 +19,7 @@ rowl-basis = { path = "crates/core/rowl-basis" }
 rowl-frame = { path = "crates/core/rowl-frame" }
 rowl-game = { path = "crates/systems/rowl-game" }
 rowl-platform = { path = "crates/platform/rowl-platform" }
+rowl-player = { path = "apps/rowl-player" }
 rowl-story = { path = "crates/core/rowl-story" }
 rowl-text = { path = "crates/systems/rowl-text" }
 rowl-telemetry = { path = "crates/core/rowl-telemetry" }

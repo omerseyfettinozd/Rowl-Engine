@@ -28,7 +28,7 @@ crates = ["async-tungstenite", "curl", "h2", "hyper", "isahc", "quinn", "reqwest
 layer = 0
 internal = []
 # unsafe: window handles and OS calls
-unsafe_modules = ["src/native.rs"]
+unsafe_modules = ["src/android.rs", "src/native.rs"]
 
 [crates.rowl-util]
 layer = 1
@@ -148,6 +148,9 @@ layer = 5
 
 [crates.rowl-player-android]
 layer = 5
+same_layer = ["rowl-player"]
+# unsafe: the name by which Android calls the program
+unsafe_modules = ["src/start.rs"]
 
 [crates.rowl-player-ios]
 layer = 5

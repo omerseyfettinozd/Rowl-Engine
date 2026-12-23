@@ -10,8 +10,8 @@ use std::time::Duration;
 use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
-use rowl_platform::{DirStorage, FileErrorKind, MemoryStorage, RelPath, Storage, folders};
-use rowl_player::{Play, Player, Setup, Talk, compose};
+use rowl_platform::{MemoryStorage, folders};
+use rowl_player::{Play, Player, Setup, Talk, compose, device, saves};
 use rowl_render::{Gpu, GpuWish, Images, Painter, Picture};
 use rowl_util::Id;
 
@@ -60,38 +60,6 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     Ok(options)
 }
 
-/// The id of this computer, made at the first start.
-fn device() -> Id {
-    let kept = || {
-        let folder = folders::user_state()?.join("rowl");
-        std::fs::create_dir_all(&folder).ok()?;
-        let storage = DirStorage::open(&folder).ok()?;
-        let file = RelPath::new("device-id").ok()?;
-        let text = match storage.read(&file, 1024) {
-            Ok(text) => String::from_utf8(text).unwrap_or_default(),
-            Err(error) if error.kind() == FileErrorKind::NotFound => String::new(),
-            // It may be there the next time.
-            Err(_) => return None,
-        };
-        if let Ok(id) = text.trim().parse() {
-            return Some(id);
-        }
-        let id = Id::new_v7();
-        storage.write(&file, id.to_string().as_bytes()).ok()?;
-        Some(id)
-    };
-    kept().unwrap_or_else(Id::new_v7)
-}
-
-/// The folder of the saves of one game.
-fn saves(files: &Files) -> Result<Arc<dyn Storage>, Box<dyn Error>> {
-    let id = files.project()?.id;
-    let data = folders::user_data().ok_or("this system has no folder for saves")?;
-    let data = data.join("rowl/saves").join(id.to_string());
-    std::fs::create_dir_all(&data)?;
-    Ok(Arc::new(DirStorage::open(&data)?))
-}
-
 /// The picture at the start, with all that is said in its first line.
 fn shot(play: &Play, file: &Path) -> Result<(), Box<dyn Error>> {
     let gpu = pollster::block_on(Gpu::without_window())?;
@@ -127,12 +95,15 @@ fn start(options: Options) -> Result<(), Box<dyn Error>> {
     let files = Files::open_any(&options.project)?;
     let saves = match options.shot {
         Some(_) => Arc::new(MemoryStorage::default()),
-        None => saves(&files)?,
+        None => {
+            let data = folders::user_data().ok_or("this system has no folder for saves")?;
+            saves(&data.join("rowl"), &files)?
+        }
     };
     let play = Play::start(Setup {
         files,
         saves,
-        device: device(),
+        device: device(folders::user_state().map(|folder| folder.join("rowl"))),
         scene: options.scene,
         speaker: match options.shot {
             Some(_) => Box::new(|_| Box::new(Silence)),

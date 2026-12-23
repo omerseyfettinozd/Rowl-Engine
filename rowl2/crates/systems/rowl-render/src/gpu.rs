@@ -32,13 +32,36 @@ impl Gpu {
         size: [u32; 2],
         wish: &GpuWish,
     ) -> Result<(Self, Screen), RenderError> {
+        let mut failed = RenderError::NoGpu("the system has no way to draw".to_owned());
+        for backends in ways().await {
+            // What was made in vain is gone here: a window of Android belongs to who draws on it
+            // first, and nobody else can use it before that is dropped.
+            match Self::for_window_by(backends, window.clone(), size, wish).await {
+                Ok(done) => return Ok(done),
+                Err(error) => {
+                    tracing::warn!("drawing with {backends:?} does not work: {error}");
+                    failed = error;
+                }
+            }
+        }
+        Err(failed)
+    }
+
+    async fn for_window_by(
+        backends: wgpu::Backends,
+        window: impl ScreenWindow,
+        size: [u32; 2],
+        wish: &GpuWish,
+    ) -> Result<(Self, Screen), RenderError> {
         let display = Box::new(window.clone());
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(display));
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends,
+            ..wgpu::InstanceDescriptor::new_with_display_handle(display)
+        });
         let surface = instance
             .create_surface(window)
             .map_err(|error| RenderError::NoGpu(error.to_string()))?;
-        let mut fitting = instance.enumerate_adapters(wgpu::Backends::all()).await;
+        let mut fitting = instance.enumerate_adapters(backends).await;
         fitting.retain(|adapter| adapter.is_surface_supported(&surface));
         let cards: Vec<Card> = fitting.iter().map(card).collect();
         let adapter = match choose(&cards, &monitors(), wish) {
@@ -122,6 +145,33 @@ impl Gpu {
     pub(crate) fn longest_side(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
     }
+}
+
+/// Ways to draw, one after the other. Elsewhere one try finds the best of all.
+#[cfg(not(target_os = "android"))]
+async fn ways() -> Vec<wgpu::Backends> {
+    vec![wgpu::Backends::all()]
+}
+
+/// Vulkan only looks whether it is there before it gets the window: once it had it, OpenGL could
+/// not take it any more. Old phones have none, or one that does not work.
+#[cfg(target_os = "android")]
+async fn ways() -> Vec<wgpu::Backends> {
+    let vulkan = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::VULKAN,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    });
+    let works = ask_system(&vulkan, None, wgpu::PowerPreference::HighPerformance).await;
+    let mut ways = vec![wgpu::Backends::GL];
+    match works {
+        // A card that is only imitated is slower than the OpenGL of the same system.
+        Ok(card) if card.get_info().device_type != wgpu::DeviceType::Cpu => {
+            ways.insert(0, wgpu::Backends::VULKAN);
+        }
+        Ok(_) => tracing::info!("Vulkan has no real card"),
+        Err(error) => tracing::info!("no Vulkan: {error}"),
+    }
+    ways
 }
 
 /// Best first. A card may know several.
