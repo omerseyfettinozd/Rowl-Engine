@@ -18,6 +18,10 @@ pub(crate) fn live_variables(book: &StoryBook) -> BTreeMap<Id, Vec<bool>> {
     let mut replaced = live.clone();
     let mut before: Vec<Vec<usize>> = vec![Vec::new(); scenes.len()];
     for (at, scene) in scenes.iter().enumerate() {
+        // A script may read any variable by its name, whatever the changes on entering did.
+        if !scene.scripts.is_empty() {
+            live[at].fill(true);
+        }
         let options = scene.choice.iter().flat_map(|choice| &choice.options);
         let ways = options.map(|option| (&option.when, option.to));
         let ways = ways.chain(scene.exits.iter().map(|exit| (&exit.when, Some(exit.to))));

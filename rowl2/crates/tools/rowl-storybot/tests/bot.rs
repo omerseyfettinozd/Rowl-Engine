@@ -152,8 +152,8 @@ fn every_branch_is_found_and_played() {
     let mut all = found(&report);
     all.sort();
     assert_eq!(all, expected, "{}", report.text);
-    assert_eq!((report.problems, report.unsure), (3, 0));
-    for absent in ["Not everything", "scripts", "script helps", "Way:"] {
+    assert_eq!(report.problems, 3);
+    for absent in ["Not everything", "script", "Way:"] {
         assert!(!report.text.contains(absent), "{}", report.text);
     }
 
@@ -241,34 +241,70 @@ fn problems_come_with_the_shortest_way() {
     );
 }
 
+fn script(scene: &str, data: &Json) -> Json {
+    object(scene, "script", data)
+}
+
+/// Scripts open ways, in the search and in the engine alike.
 #[test]
-fn scripts_make_never_uncertain() {
-    let options = [("on", "b", ""), ("rich", "never", "gold > 5")];
-    let script = object("a", "script", &json!({"asset": "asset:scripts/a.luau"}));
-    let strange = Some("math.max(gold, 1) > 0");
+fn scripts_open_ways() {
+    let file = json!({"file": "asset:scripts/a.lua"});
+    let line = "function on_line(n) rowl.var_set('gold', rowl.var_get('gold') + n) end";
+    let options = [
+        ("on", "b", ""),
+        ("rich", "c", "gold > 5"),
+        ("poor", "d", "gold < 6"),
+    ];
+    let strange = Some("math.max(gold, 1) == 9");
+    let mut files = files(vec![
+        scene("a", &[script("a", &file)], &[("m", None)]),
+        // Two lines: 1 + 2 more.
+        scene(
+            "m",
+            &[script("m", &json!({"code": line})), choice("m", &options)],
+            &[],
+        ),
+        scene("b", &[], &[("c", strange), ("d", None)]),
+        scene("c", &[], &[]),
+        scene("d", &[], &[]),
+    ]);
+    let code = "function on_exit() rowl.var_set('gold', '6') end";
+    files.insert("assets/scripts/a.lua".into(), code.into());
+    let game = Game::new(files).unwrap();
+    let walk = explore(&game, Limits::default());
+    let engine = play(&game, &walk, u64::MAX).unwrap();
+    let report = report(&game, &walk, &engine);
+    let found = found(&report);
+    let expected = [
+        ("bot.never_open".to_owned(), "m".to_owned()),
+        ("bot.unreachable".to_owned(), "d".to_owned()),
+    ];
+    assert_eq!(found, expected, "{}", report.text);
+    assert_eq!(report.json["scenes_with_scripts"], 2);
+    assert!(report.text.contains("with scripts: 2\n"), "{}", report.text);
+    assert_eq!(report.json["scripted_conditions"], 1);
+    assert!(report.text.contains("computed: 1\n"), "{}", report.text);
+}
+
+#[test]
+fn broken_scripts_are_found() {
+    let gone = json!({"file": "asset:scripts/gone.luau"});
+    let endless = json!({"code": "function on_enter() while true do end end"});
     let report = run(
         vec![
-            scene("a", &[script, choice("a", &options)], &[]),
-            scene("b", &[], &[("c", strange)]),
-            scene("c", &[], &[]),
-            scene("never", &[], &[]),
+            scene("a", &[script("a", &gone)], &[("b", None)]),
+            scene("b", &[script("b", &endless)], &[]),
         ],
         Limits::default(),
     );
-    assert_eq!(report.json["scenes_with_scripts"], 1);
-    assert!(report.text.contains("were not run: 1\n"), "{}", report.text);
-    assert_eq!(report.json["scripted_conditions"], 1);
+    let of = |scene: &str| ("story.script_failed".to_owned(), scene.to_owned());
+    assert_eq!(found(&report), [of("a"), of("b")], "{}", report.text);
     assert!(
-        report.text.contains("taken as true: 1\n"),
-        "{}",
-        report.text
+        report
+            .text
+            .contains("scripts/gone.luau: the file does not exist")
     );
-    let (before, after) = report
-        .text
-        .split_once("## Unless a script helps: 2\n")
-        .unwrap();
-    assert!(!before.contains("bot.") && after.contains("bot.never_open"));
-    assert_eq!((report.problems, report.unsure), (0, 2), "{}", report.text);
+    assert!(report.text.contains("too long"), "{}", report.text);
 }
 
 #[test]

@@ -1292,8 +1292,10 @@ name = "rowl-script"
 version = "0.1.0"
 dependencies = [
  "mlua",
+ "rowl-module",
  "rowl-schema",
  "rowl-story",
+ "rowl-util",
 ]
 
 [[package]]
@@ -1315,6 +1317,7 @@ dependencies = [
  "rowl-runtime",
  "rowl-save",
  "rowl-schema",
+ "rowl-script",
  "rowl-story",
  "rowl-util",
  "rowl-vfs",

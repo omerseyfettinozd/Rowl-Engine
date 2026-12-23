@@ -93,7 +93,7 @@ pub fn convert(files: &BTreeMap<String, Vec<u8>>) -> Result<Conversion, ConvertE
                 if path == OLD_GRAPH || rest.starts_with("json/") {
                     report.warn(path, "", "not read as story data, copied unchanged");
                 }
-                assets.add(rest);
+                assets.add(rest, bytes);
                 format!("assets/{}", asset_name(rest))
             }
             None if free_path(path) => {

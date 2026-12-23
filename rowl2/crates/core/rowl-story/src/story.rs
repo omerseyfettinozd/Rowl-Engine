@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use rowl_schema::{HistoryEntry, Position, Scope, Value, Variable, Variables};
+use rowl_schema::{HistoryEntry, Position, Scope, Value, VarType, Variable, Variables};
 use rowl_util::Id;
 
-use crate::book::{ChoiceOption, Line, StoryBook, StoryScene, When};
+use crate::book::{ChoiceOption, Line, SceneScript, StoryBook, StoryScene, When};
 use crate::choice::{Menu, OptionState, Shown, choice_menu};
 use crate::problem::{StoryError, StoryProblem};
 
@@ -14,11 +14,81 @@ const MAX_SILENT: usize = 10_000;
 /// Entries kept in the trail and the history, so that saves of long games stay small.
 const MAX_PAST: usize = 1_000;
 
-/// Computes the conditions that [`crate::Condition`] cannot; the script engine offers it.
-pub trait ConditionScripts: Send + Sync {
-    /// Whether the condition holds. `variable` looks a variable up by name.
+/// The script engine as the story sees it.
+///
+/// A script keeps nothing between two calls: what has to last is in the variables. So a loaded
+/// game, a step back and the bot all see what the player saw.
+pub trait StoryScripts: Send + Sync {
+    /// Whether a condition holds that [`crate::Condition`] cannot compute. `variable` looks a
+    /// variable up by name.
     fn holds(&self, source: &str, variable: &dyn Fn(&str) -> Option<Value>)
     -> Result<bool, String>;
+
+    /// Calls the function of `script` for `moment`. When there is an error, the story forgets
+    /// every change the call made.
+    fn run(
+        &self,
+        script: &SceneScript,
+        moment: ScriptMoment,
+        variables: &mut dyn ScriptVariables,
+    ) -> Result<(), String>;
+}
+
+/// When a script of a scene runs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScriptMoment {
+    /// The story came into the scene; before its first line and its conditions.
+    Enter,
+    /// The line with this number, counted from 1 over the whole scene, is on the screen.
+    Line(usize),
+    /// The story goes on to another scene. Not when the game ends, starts anew or is loaded.
+    Exit,
+}
+
+/// The variables as a script sees them.
+pub trait ScriptVariables {
+    /// The value; `None` when no variable has the name.
+    fn get(&self, name: &str) -> Option<Value>;
+
+    /// Changes a variable. Numbers and texts are turned into its type if nothing gets lost.
+    fn set(&mut self, name: &str, value: &Value) -> Result<(), String>;
+}
+
+/// The values while a script runs; the story takes them over when it succeeds.
+struct Draft<'a> {
+    book: &'a StoryBook,
+    values: Vec<Value>,
+}
+
+impl ScriptVariables for Draft<'_> {
+    fn get(&self, name: &str) -> Option<Value> {
+        self.values.get(self.book.variable(name)?).cloned()
+    }
+
+    fn set(&mut self, name: &str, value: &Value) -> Result<(), String> {
+        let at = self.book.variable(name);
+        let kind = at.and_then(|at| self.book.variables().get(at));
+        let old = at.and_then(|at| self.values.get_mut(at));
+        let (Some(variable), Some(old)) = (kind, old) else {
+            return Err(format!("no variable is named `{name}`"));
+        };
+        let kind = &variable.type_name;
+        let fraction = match value {
+            Value::Float(number) => number.fract() != 0.0,
+            Value::Text(text) => text.parse::<f64>().is_ok_and(|n| n.fract() != 0.0),
+            _ => false,
+        };
+        let new = match (kind, value) {
+            (VarType::Int, _) if fraction => None,
+            // An empty table of a script may be either.
+            (VarType::Map(_), Value::List(items)) if items.is_empty() => {
+                Some(Value::Map(BTreeMap::new()))
+            }
+            _ => kind.convert(value),
+        };
+        *old = new.ok_or_else(|| format!("the value does not fit `{name}`, which is `{kind}`"))?;
+        Ok(())
+    }
 }
 
 /// What happened in the story, in order.
@@ -101,7 +171,7 @@ enum Asked {
 #[derive(Clone)]
 pub struct Story {
     book: Arc<StoryBook>,
-    scripts: Option<Arc<dyn ConditionScripts>>,
+    scripts: Option<Arc<dyn StoryScripts>>,
     now: Option<(Id, At)>,
     /// One per declared variable.
     values: Vec<Value>,
@@ -132,7 +202,7 @@ fn last<T>(list: &[T]) -> &[T] {
 
 impl Story {
     /// A story that has not started. All variables have their defaults.
-    pub fn new(book: Arc<StoryBook>, scripts: Option<Arc<dyn ConditionScripts>>) -> Self {
+    pub fn new(book: Arc<StoryBook>, scripts: Option<Arc<dyn StoryScripts>>) -> Self {
         let values = defaults(&book, None, &BTreeMap::new());
         Self {
             values: values.into_iter().flatten().collect(),
@@ -388,8 +458,15 @@ impl Story {
                 extra: BTreeMap::new(),
             });
         }
-        let scene = scene.id;
-        self.events.push(StoryEvent::Line { scene, line, again });
+        let event = StoryEvent::Line {
+            scene: scene.id,
+            line,
+            again,
+        };
+        self.events.push(event);
+        if !again {
+            self.run_scripts(scene, ScriptMoment::Line(at + 1));
+        }
     }
 
     /// Opens the menu of the scene, if it has one.
@@ -458,13 +535,18 @@ impl Story {
             let Some(scene) = book.scene(next) else {
                 return;
             };
-            if let Some((scene, _)) = self.now.take() {
-                self.events.push(StoryEvent::Exit { scene, by });
+            if let Some((old, _)) = self.now.take() {
+                // A new game has its fresh variables already.
+                if let Some(old) = by.and_then(|_| book.scene(old)) {
+                    self.run_scripts(old, ScriptMoment::Exit);
+                }
+                self.events.push(StoryEvent::Exit { scene: old, by });
             }
             self.now = Some((next, At::Still));
             keep_last(&mut self.trail);
             self.trail.push(next);
             self.change_variables(scene);
+            self.run_scripts(scene, ScriptMoment::Enter);
             self.events.push(StoryEvent::Enter(next));
             if !scene.lines.is_empty() {
                 return self.show(scene, 0, false);
@@ -480,6 +562,30 @@ impl Story {
             match self.way_on(scene) {
                 Some((to, exit)) => (next, by) = (to, Some(exit)),
                 None => return self.end(scene.id),
+            }
+        }
+    }
+
+    fn run_scripts(&mut self, scene: &StoryScene, moment: ScriptMoment) {
+        let mut scripts: Vec<&SceneScript> = scene.scripts.iter().collect();
+        if moment == ScriptMoment::Exit {
+            // What came first goes last, like brackets.
+            scripts.reverse();
+        }
+        for script in scripts {
+            let Some(engine) = &self.scripts else {
+                self.report(scene, script.component, StoryError::NeedsScript);
+                continue;
+            };
+            let mut draft = Draft {
+                book: &self.book,
+                values: self.values.clone(),
+            };
+            match engine.run(script, moment, &mut draft) {
+                Ok(()) => self.values = draft.values,
+                Err(error) => {
+                    self.report(scene, script.component, StoryError::ScriptFailed(error));
+                }
             }
         }
     }

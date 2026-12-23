@@ -13,6 +13,7 @@ use crate::problem::{StoryError, StoryProblem};
 pub(crate) const DIALOGUE: &str = "rowl.dialogue";
 pub(crate) const CHOICE: &str = "rowl.choice";
 pub(crate) const SET_VARIABLES: &str = "rowl.set_variables";
+pub(crate) const SCRIPT: &str = "rowl.script";
 
 /// When an option or edge is open.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,6 +89,23 @@ pub struct Change {
     pub value: Value,
 }
 
+/// A script of a scene.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SceneScript {
+    /// The component that holds it.
+    pub component: Id,
+    /// The text of the script; when it is blank, `file` is used.
+    pub code: String,
+    /// The script file below `assets/`, such as `scripts/shop.luau`.
+    pub file: Option<String>,
+    /// The function to call on entering. When blank, `on_enter` is called if there is one.
+    pub on_enter: String,
+    /// The same for every line, with `on_line`.
+    pub on_line: String,
+    /// The same for leaving, with `on_exit`.
+    pub on_exit: String,
+}
+
 /// The story part of a scene.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoryScene {
@@ -97,6 +115,8 @@ pub struct StoryScene {
     pub chapter: Id,
     /// Run on entering, in order.
     pub changes: Vec<Change>,
+    /// Run after the changes, in order.
+    pub scripts: Vec<SceneScript>,
     /// Lines of all its dialogues, in object order.
     pub lines: Vec<Line>,
     /// Asked after the last line.
@@ -248,6 +268,7 @@ impl Reader<'_> {
             id: scene.id,
             chapter: scene.chapter,
             changes: Vec::new(),
+            scripts: Vec::new(),
             lines: Vec::new(),
             choice: None,
             exits: Vec::new(),
@@ -301,6 +322,23 @@ impl Reader<'_> {
                         Ok(change) => scene.changes.push(change),
                         Err(what) => self.report(place, StoryError::BadOperation(what)),
                     }
+                }
+            }
+            SCRIPT => {
+                let own = |name| text(data, name).trim().to_owned();
+                let file = text(data, "file");
+                let file = file.strip_prefix("asset:").unwrap_or(file);
+                let script = SceneScript {
+                    component: place,
+                    code: text(data, "code").to_owned(),
+                    file: Some(file.to_owned()).filter(|file| !file.is_empty()),
+                    on_enter: own("on_enter"),
+                    on_line: own("on_line"),
+                    on_exit: own("on_exit"),
+                };
+                // A new component that the author has not filled in yet does nothing.
+                if script.file.is_some() || !script.code.trim().is_empty() {
+                    scene.scripts.push(script);
                 }
             }
             _ => {}

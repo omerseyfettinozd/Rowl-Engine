@@ -316,6 +316,35 @@ fn audio_camera_transition_and_script() {
     );
 }
 
+/// The old engine made a variable when a script set it; now it has to be declared.
+#[test]
+fn variables_of_scripts_are_declared() {
+    let code = r#"rowl.var_set('from_code', 1) rowl.var_get 'plain' rowl.var_get(name)
+        rowl.var_get('') rowl.var_get('no\x') rowl.var_set("known", 2) rowl.var_get('open"#;
+    let code = j!({"code": code}).to_string();
+    let known = r#"{"key": "known", "operation": "set", "value": 1}"#;
+    let components = [("script", &*code), ("variable", known)];
+    let mut files = project(&node(1, &components, ""));
+    let file = "function on_enter() rowl.var_set( \"from_file\" , 'yes') end";
+    files.insert("Assets/scripts/a.lua".into(), file.into());
+    files.insert("Assets/notes.txt".into(), "var_get('note')".into());
+    let out = converted(&files);
+    let variables = json(&out, "variables.json");
+    let variables = variables["variables"].as_array().unwrap();
+    let mut found: Vec<_> = variables
+        .iter()
+        .map(|v| (v["name"].as_str().unwrap(), v["type"].as_str().unwrap()))
+        .collect();
+    found.sort_unstable();
+    let expected = [
+        ("from_code", "string"),
+        ("from_file", "string"),
+        ("known", "int"),
+        ("plain", "string"),
+    ];
+    assert_eq!(found, expected);
+}
+
 #[test]
 fn chapters_groups_and_canvas_positions() {
     let graph = r##"{"format_version": 5, "start_node_id": 1,

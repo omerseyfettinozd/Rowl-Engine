@@ -6,7 +6,7 @@ use rowl_story::{Shown, Story, StoryEvent, StoryProblem};
 use rowl_util::{Coded, Id};
 
 use crate::live::live_variables;
-use crate::project::{Assume, Game};
+use crate::project::Game;
 
 /// How far the bot goes. Beyond this it says that it has not seen everything.
 #[derive(Clone, Copy, Debug)]
@@ -139,7 +139,7 @@ pub fn explore(game: &Game, limits: Limits) -> Walk {
         told: BTreeSet::new(),
         queue: VecDeque::new(),
     };
-    let mut story = Story::new(Arc::clone(&game.book), Some(Arc::new(Assume)));
+    let mut story = Story::new(Arc::clone(&game.book), Some(game.scripts()));
     if story.start() {
         let events = story.take_events();
         search.arrive(story, &events, None, Move::Start);

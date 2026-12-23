@@ -8,7 +8,8 @@ use rowl_schema::{
     ComponentSchema, Document, HistoryEntry, IfFalse, ProjectSet, SchemaRegistry, Scope, Value,
 };
 use rowl_story::{
-    ConditionScripts, Past, Shown, Story, StoryBook, StoryError, StoryEvent, StoryProblem,
+    Past, SceneScript, ScriptMoment, ScriptVariables, Shown, Story, StoryBook, StoryError,
+    StoryEvent, StoryProblem, StoryScripts,
 };
 use rowl_util::{Coded, Id, Severity};
 use serde_json::{Value as Json, json};
@@ -84,6 +85,9 @@ fn project(scenes: Vec<(String, Json)>) -> ProjectSet {
         json!({"format": "rowl.variables/1", "variables": [
             variable("gold", "int", json!(0), "game"),
             variable("ends", "int", json!(0), "persistent"),
+            variable("text", "string", json!(""), "game"),
+            variable("half", "float", json!(0.0), "game"),
+            variable("love", "map<string,int>", json!({}), "game"),
         ]}),
     );
     files.insert(
@@ -112,6 +116,7 @@ fn schemas() -> SchemaRegistry {
         include_str!("../../../../schemas/rowl.dialogue.json"),
         include_str!("../../../../schemas/rowl.choice.json"),
         include_str!("../../../../schemas/rowl.set_variables.json"),
+        include_str!("../../../../schemas/rowl.script.json"),
         include_str!("../../../../schemas/rowl.sprite.json"),
         include_str!("../../../../schemas/rowl.music.json"),
     ] {
@@ -412,10 +417,9 @@ fn a_loaded_game_goes_on_without_enter_effects() {
     assert!(matches!(events[1], StoryEvent::Line { again: true, .. }));
     assert_eq!(events.len(), 2);
     assert_eq!(gold(&story), Value::Int(42));
-    assert_eq!(
-        story.values(Scope::Game),
-        BTreeMap::from([(id("gold"), Value::Int(42))])
-    );
+    let values = story.values(Scope::Game);
+    assert_eq!(values.get(&id("gold")), Some(&Value::Int(42)));
+    assert_eq!((values.len(), values.get(&id("gone"))), (4, None));
     assert_eq!(story.values(Scope::Persistent).len(), 1);
     assert_eq!((story.trail().len(), story.history()), (2, &[entry][..]));
     story.advance();
@@ -444,7 +448,7 @@ fn long_games_keep_only_the_recent_past() {
 
 struct Fake;
 
-impl ConditionScripts for Fake {
+impl StoryScripts for Fake {
     fn holds(&self, source: &str, get: &dyn Fn(&str) -> Option<Value>) -> Result<bool, String> {
         assert_eq!(get("golld"), None);
         match source {
@@ -452,6 +456,212 @@ impl ConditionScripts for Fake {
             _ => Err("no such function".into()),
         }
     }
+
+    /// The code is words: `enter`, `line` and `exit` choose the moment of the words after them,
+    /// `+x` adds to the text, `fail` fails and `name=json` sets a variable.
+    fn run(
+        &self,
+        script: &SceneScript,
+        moment: ScriptMoment,
+        variables: &mut dyn ScriptVariables,
+    ) -> Result<(), String> {
+        let (name, line) = match moment {
+            ScriptMoment::Enter => ("enter", String::new()),
+            ScriptMoment::Line(line) => ("line", line.to_string()),
+            ScriptMoment::Exit => ("exit", String::new()),
+        };
+        let mut now = false;
+        for word in script.code.split(' ') {
+            if ["enter", "line", "exit"].contains(&word) {
+                now = word == name;
+            } else if now && word == "fail" {
+                return Err("as asked".into());
+            } else if let Some(more) = word.strip_prefix('+').filter(|_| now) {
+                let Some(Value::Text(old)) = variables.get("text") else {
+                    return Err("no text".into());
+                };
+                let new = Value::Text(format!("{old}{more}{line}"));
+                variables.set("text", &new)?;
+            } else if let Some((name, value)) = word.split_once('=').filter(|_| now) {
+                let value = serde_json::from_str(value).map_err(|e| e.to_string())?;
+                variables.set(name, &value)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn script(name: &str, code: &str) -> Json {
+    component("rowl.script", name, json!({"code": code}))
+}
+
+fn text(story: &Story) -> String {
+    match story.variable("text") {
+        Some(Value::Text(text)) => text.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn scripted(scenes: Vec<(String, Json)>) -> Story {
+    Story::new(book(scenes), Some(Arc::new(Fake)))
+}
+
+#[test]
+fn scripts_run_on_entering_on_every_line_and_on_leaving() {
+    let one = "enter +e line +l exit +x";
+    let two = "enter +E line +L exit +X";
+    let scenes = || {
+        let a = [
+            script("s", one),
+            lines("d", &["one", "two"]),
+            script("t", two),
+        ];
+        vec![
+            scene("a", &a, &[edge("b", None)]),
+            scene(
+                "b",
+                &[lines("e", &["three"]), script("u", "enter +b exit +never")],
+                &[],
+            ),
+        ]
+    };
+    let mut story = scripted(scenes());
+    story.start();
+    assert_eq!(text(&story), "eEl1L1");
+    story.advance();
+    assert_eq!(text(&story), "eEl1L1l2L2");
+    story.advance();
+    // The last script leaves first.
+    assert_eq!(text(&story), "eEl1L1l2L2Xxb");
+    story.advance();
+    assert!(story.is_over());
+    assert_eq!(text(&story), "eEl1L1l2L2Xxb", "the end is no way out");
+    // A new game begins with its own values, untouched by the last one.
+    story.start();
+    assert_eq!(text(&story), "eEl1L1");
+
+    // Loading runs nothing again; the next line does.
+    let past = Past {
+        variables: BTreeMap::from([(id("text"), Value::Text("saved".into()))]),
+        ..Past::default()
+    };
+    assert!(story.resume(id("a"), 0, past));
+    assert_eq!(text(&story), "saved");
+    story.advance();
+    assert_eq!(text(&story), "savedl2L2");
+}
+
+#[test]
+fn a_script_decides_the_way_out_of_its_scene() {
+    let next = [edge("c", Some("gold == 6")), edge("b", None)];
+    let a = [
+        script("s", "enter gold=6 exit gold=0"),
+        set("v", "gold", "set", json!(1)),
+    ];
+    // The scene shows nothing, so the story asks for the way at once.
+    let mut story = scripted(vec![
+        scene("a", &a, &next),
+        scene("b", &[], &[]),
+        scene("c", &[], &[]),
+    ]);
+    story.start();
+    assert_eq!(log(&mut story), "+a -a +c .");
+    // Leaving comes after the way was chosen.
+    assert_eq!(gold(&story), Value::Int(0));
+}
+
+#[test]
+fn a_failed_script_changes_nothing() {
+    let a = [
+        script("bad", "enter gold=5 fail"),
+        script("good", "enter +ok"),
+        script("typo", "enter +no golld=1"),
+        lines("d", &["one"]),
+    ];
+    let mut story = scripted(vec![scene("a", &a, &[])]);
+    story.start();
+    assert_eq!((gold(&story), text(&story)), (Value::Int(0), "ok".into()));
+    let problems: Vec<_> = story
+        .take_events()
+        .into_iter()
+        .filter_map(|event| match event {
+            StoryEvent::Problem(problem) => Some((problem.place, problem.error.to_string())),
+            _ => None,
+        })
+        .collect();
+    let expected = [
+        (id("bad"), "the script failed: as asked".to_owned()),
+        (
+            id("typo"),
+            "the script failed: no variable is named `golld`".to_owned(),
+        ),
+    ];
+    assert_eq!(problems, expected);
+    // Without a script engine the author is told.
+    let mut story = self::story(vec![scene("a", &a[..1], &[])]);
+    story.start();
+    assert_eq!(log(&mut story), "story.needs_script +a .");
+}
+
+#[test]
+fn what_scripts_set_becomes_the_type_of_the_variable() {
+    let after = |set: &str, name: &str| {
+        let code = format!("enter {set}");
+        let mut story = scripted(vec![scene("a", &[script("s", &code)], &[])]);
+        story.start();
+        let failed = log(&mut story).contains("story.script_failed");
+        (!failed).then(|| story.variable(name).cloned().unwrap())
+    };
+    let int = |n| Some(Value::Int(n));
+    let text = |text: &str| Some(Value::Text(text.into()));
+    assert_eq!(after("gold=3", "gold"), int(3));
+    assert_eq!(after("gold=3.0", "gold"), int(3));
+    assert_eq!(after("gold=\"4\"", "gold"), int(4));
+    assert_eq!(after("gold=\"1.000000\"", "gold"), int(1));
+    assert_eq!(after("gold=true", "gold"), int(1));
+    assert_eq!(after("half=1", "half"), Some(Value::Float(1.0)));
+    assert_eq!(after("half=2.5", "half"), Some(Value::Float(2.5)));
+    assert_eq!(after("text=5", "text"), text("5"));
+    assert_eq!(after("love={\"leyla\":2}", "love"), {
+        Some(Value::Map(BTreeMap::from([(
+            "leyla".into(),
+            Value::Int(2),
+        )])))
+    });
+    assert_eq!(after("love=[]", "love"), Some(Value::Map(BTreeMap::new())));
+    for lost in [
+        "gold=2.5",
+        "gold=\"2.5\"",
+        "gold=\"many\"",
+        "gold=null",
+        "gold=1e300",
+        "text=null",
+        "love=[1]",
+        "love=5",
+        "half=\"NaN\"",
+    ] {
+        assert_eq!(after(lost, "gold"), None, "{lost}");
+    }
+}
+
+#[test]
+fn a_script_without_text_is_no_script() {
+    let data = json!({"code": " \n", "file": null});
+    let file = json!({"file": "asset:scripts/a.luau", "on_line": " mine "});
+    let a = [
+        component("rowl.script", "empty", data),
+        component("rowl.script", "file", file),
+    ];
+    let book = book(vec![scene("a", &a, &[])]);
+    let expected = SceneScript {
+        component: id("file"),
+        code: String::new(),
+        file: Some("scripts/a.luau".into()),
+        on_enter: String::new(),
+        on_line: "mine".into(),
+        on_exit: String::new(),
+    };
+    assert_eq!(book.scene(id("a")).unwrap().scripts, [expected]);
 }
 
 #[test]

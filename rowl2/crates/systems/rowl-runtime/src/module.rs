@@ -69,7 +69,7 @@ impl DataModule {
 }
 
 /// The built-in components whose own modules do not exist yet.
-const COMPONENTS: [&str; 8] = [
+const COMPONENTS: [&str; 7] = [
     include_str!("../../../../schemas/rowl.transform.json"),
     include_str!("../../../../schemas/rowl.sprite.json"),
     include_str!("../../../../schemas/rowl.character.json"),
@@ -77,7 +77,6 @@ const COMPONENTS: [&str; 8] = [
     include_str!("../../../../schemas/rowl.transition.json"),
     include_str!("../../../../schemas/rowl.music.json"),
     include_str!("../../../../schemas/rowl.sound.json"),
-    include_str!("../../../../schemas/rowl.script.json"),
 ];
 
 /// The data of an [`ERROR`] event.

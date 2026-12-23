@@ -8,7 +8,7 @@ use rowl_schema::{Position, Scope, Value};
 use rowl_story::Story;
 use rowl_util::Id;
 
-use crate::project::{Assume, Game, GameError};
+use crate::project::{Game, GameError};
 use crate::search::{Move, Walk};
 
 /// Deleted scenes that are tried; each one means reading the project again.
@@ -155,7 +155,7 @@ pub fn play(game: &Game, walk: &Walk, max_frames: u64) -> Result<EngineResult, G
             break;
         }
         let mut player = Player::new(game)?;
-        let mut story = Story::new(Arc::clone(&game.book), Some(Arc::new(Assume)));
+        let mut story = Story::new(Arc::clone(&game.book), Some(game.scripts()));
         result.ways += 1;
         for node in way {
             let done = step(&mut player, &mut story, walk.nodes[node].step);

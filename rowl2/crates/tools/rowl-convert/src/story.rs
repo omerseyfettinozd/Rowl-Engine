@@ -397,6 +397,36 @@ fn variable_uses<'a>(value: &'a Value, found: &mut Vec<&'a Map>) {
     }
 }
 
+/// The code of every `script` component anywhere below `value`.
+fn script_code<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+    match value {
+        Value::List(items) => items.iter().for_each(|v| script_code(v, found)),
+        Value::Map(map) => {
+            if map.get("type") == Some(&Value::Text("script".to_owned()))
+                && let Some(Value::Map(data)) = map.get("data")
+                && let Some(Value::Text(code)) = data.get("code")
+            {
+                found.push(code);
+            }
+            map.values().for_each(|v| script_code(v, found));
+        }
+        _ => {}
+    }
+}
+
+/// The names in calls such as `rowl.var_set("gold", 1)`; names that are computed are not found.
+fn script_variables(code: &str) -> impl Iterator<Item = &str> {
+    let calls = ["var_get", "var_set"].map(|call| code.split(call).skip(1));
+    calls.into_iter().flatten().filter_map(|rest| {
+        let rest = rest.trim_start();
+        // Lua may leave the parenthesis out.
+        let rest = rest.strip_prefix('(').unwrap_or(rest).trim_start();
+        let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let (name, _) = rest[1..].split_once(quote)?;
+        (!name.is_empty() && !name.contains(['\\', '\n'])).then_some(name)
+    })
+}
+
 /// The old engine turned numeric text into numbers, so conditions compared numbers.
 pub(crate) fn old_number(value: &Value) -> Option<f64> {
     match value {
@@ -422,7 +452,9 @@ fn declare_variables<'a>(
     report: &mut Report,
 ) {
     let mut kinds: BTreeMap<String, VarType> = BTreeMap::new();
+    let mut scripts: Vec<&str> = story.assets.scripts.iter().map(String::as_str).collect();
     for node in nodes {
+        node.values().for_each(|v| script_code(v, &mut scripts));
         let mut uses = Vec::new();
         node.values().for_each(|v| variable_uses(v, &mut uses));
         for data in uses {
@@ -453,6 +485,14 @@ fn declare_variables<'a>(
                     *known = VarType::Float;
                 }
             }
+        }
+    }
+    for name in scripts.into_iter().flat_map(script_variables) {
+        if !kinds.contains_key(name) {
+            // For scripts every variable was a text; numbers still fit.
+            kinds.insert(name.to_owned(), VarType::Text);
+            let message = format!("variable `{name}` is used by scripts only, declared as string");
+            report.info(&story.file, "", message);
         }
     }
     let mut names = BTreeSet::new();

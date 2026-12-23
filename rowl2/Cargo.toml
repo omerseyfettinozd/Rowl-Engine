@@ -21,6 +21,7 @@ rowl-module = { path = "crates/core/rowl-module" }
 rowl-save = { path = "crates/core/rowl-save" }
 rowl-scene = { path = "crates/core/rowl-scene" }
 rowl-schema = { path = "crates/core/rowl-schema" }
+rowl-script = { path = "crates/systems/rowl-script" }
 rowl-runtime = { path = "crates/systems/rowl-runtime" }
 rowl-vfs = { path = "crates/core/rowl-vfs" }
 rowl-util = { path = "crates/core/rowl-util" }
@@ -28,7 +29,7 @@ serde = { version = "1.0", features = ["derive"] }
 # Tests only: the published JSON Schemas are checked with an independent validator.
 jsonschema = { version = "0.67.0", default-features = false }
 # Pinned exactly: conditions in rowl-story are tested against this Luau.
-mlua = { version = "=0.12.3", features = ["luau", "vendored"] }
+mlua = { version = "=0.12.3", features = ["luau", "send", "vendored"] }
 # float_roundtrip: without it a read number may differ from the written one in the last digit.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 toml = "1.2"
@@ -56,7 +57,9 @@ undocumented_unsafe_blocks = "deny"
 panic = "unwind"
 
 # The package tests sign, hash and unpack a lot; unoptimised that takes minutes, not seconds.
+# Scripts have a time limit, which unoptimised Luau would miss.
 [profile.dev.package]
+mlua-sys.opt-level = 3
 blake3.opt-level = 3
 curve25519-dalek.opt-level = 3
 ruzstd.opt-level = 3

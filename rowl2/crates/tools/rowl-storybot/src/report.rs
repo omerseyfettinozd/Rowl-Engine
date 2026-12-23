@@ -15,10 +15,8 @@ pub struct Report {
     pub json: Json,
     /// The same as Markdown.
     pub text: String,
-    /// Number of things that are certainly wrong.
+    /// Number of things that are wrong.
     pub problems: usize,
-    /// Number of things that are wrong unless a script, which the bot does not run, helps.
-    pub unsure: usize,
 }
 
 /// One thing to look at.
@@ -28,7 +26,6 @@ struct Finding {
     message: String,
     /// How to get there from a new game.
     way: Vec<String>,
-    certain: bool,
 }
 
 /// Puts everything together.
@@ -40,7 +37,6 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult) -> Report {
             place: problem.path().to_owned(),
             message: problem.message().to_owned(),
             way: Vec::new(),
-            certain: true,
         });
     }
     let scripts = scenes_with_scripts(game, walk);
@@ -50,8 +46,6 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult) -> Report {
             place: game.title(scene).to_owned(),
             message,
             way: node.map_or_else(Vec::new, |node| way(game, walk, node)),
-            // A script on the way may change a variable, and then this is wrong.
-            certain: scripts == 0 || !matches!(code, "bot.unreachable" | "bot.never_open"),
         });
     };
     for problem in game.book.problems() {
@@ -124,10 +118,7 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult) -> Report {
         .collect();
     let listed: Vec<Json> = findings
         .iter()
-        .map(|f| {
-            json!({"code": f.code, "place": f.place, "message": f.message, "way": f.way,
-            "certain": f.certain})
-        })
+        .map(|f| json!({"code": f.code, "place": f.place, "message": f.message, "way": f.way}))
         .collect();
     let json = json!({
         "format": "rowl.storybot-report/1",
@@ -159,24 +150,18 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult) -> Report {
     }
     if scripted > 0 {
         line(format!(
-            "- Conditions only scripts can compute, taken as true: {scripted}"
+            "- Conditions the script engine computed: {scripted}"
         ));
     }
     if scripts > 0 {
-        line(format!(
-            "- Scenes with scripts, which were not run: {scripts}"
-        ));
+        line(format!("- Scenes with scripts: {scripts}"));
     }
     line(format!(
         "- In the engine: {} ways, {} saves loaded, {} deleted scenes",
         engine.ways, engine.loads, engine.deleted
     ));
-    let (certain, unsure): (Vec<_>, Vec<_>) = findings.iter().partition(|f| f.certain);
-    line(format!("\n## Problems: {}\n", certain.len()));
-    for (at, finding) in certain.iter().chain(&unsure).enumerate() {
-        if at == certain.len() {
-            line(format!("\n## Unless a script helps: {}\n", unsure.len()));
-        }
+    line(format!("\n## Problems: {}\n", findings.len()));
+    for finding in &findings {
         line(format!(
             "- `{}` {}: {}",
             finding.code, finding.place, finding.message
@@ -188,19 +173,14 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult) -> Report {
     Report {
         json,
         text,
-        problems: certain.len(),
-        unsure: unsure.len(),
+        problems: findings.len(),
     }
 }
 
-/// Scenes the bot came to whose scripts might have done something there.
+/// Scenes the bot came to that have scripts.
 fn scenes_with_scripts(game: &Game, walk: &Walk) -> usize {
     let scenes = walk.scenes.keys().filter_map(|id| game.book.scene(*id));
-    let scripted = scenes.filter(|scene| {
-        let mut components = scene.doc().objects.iter().flat_map(|o| &o.components);
-        components.any(|component| component.type_name.as_str() == "rowl.script")
-    });
-    scripted.count()
+    scenes.filter(|scene| !scene.scripts.is_empty()).count()
 }
 
 /// The label or text of an option.

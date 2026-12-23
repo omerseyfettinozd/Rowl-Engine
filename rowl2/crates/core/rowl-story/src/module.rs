@@ -9,7 +9,7 @@ use rowl_schema::{ComponentSchema, Document, FieldSchema, FieldType, ProjectSet,
 use rowl_util::{Coded, ErrorCode, Id, Severity};
 
 use crate::book::StoryBook;
-use crate::story::{ConditionScripts, Story, StoryEvent};
+use crate::story::{Story, StoryEvent, StoryScripts};
 
 const SCHEMAS: [&str; 3] = [
     include_str!("../../../../schemas/rowl.dialogue.json"),
@@ -170,7 +170,7 @@ fn read_id(data: &BTreeMap<String, Value>, name: &str) -> Option<Id> {
 impl System for Flow {
     fn setup(&mut self, cx: &mut SetupCtx<'_>) -> Result<(), SystemError> {
         let book = Arc::new(StoryBook::new(&self.project, cx.scene.schemas()));
-        let scripts = cx.services.get::<dyn ConditionScripts>();
+        let scripts = cx.services.get::<dyn StoryScripts>();
         cx.resources.insert(Story::new(book, scripts));
         Ok(())
     }

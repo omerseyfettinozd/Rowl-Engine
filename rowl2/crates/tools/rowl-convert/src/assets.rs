@@ -26,11 +26,17 @@ pub(crate) fn asset_name(rest: &str) -> String {
 #[derive(Default)]
 pub(crate) struct Assets {
     names: BTreeSet<String>,
+    /// What the script files say.
+    pub(crate) scripts: Vec<String>,
 }
 
 impl Assets {
-    pub(crate) fn add(&mut self, rest: &str) {
+    pub(crate) fn add(&mut self, rest: &str, bytes: &[u8]) {
         self.names.insert(asset_name(rest));
+        if rest.ends_with(".lua") {
+            let text = String::from_utf8_lossy(bytes);
+            self.scripts.push(text.into_owned());
+        }
     }
 
     /// The new name of the file the old engine would have loaded for `old`, looking where it

@@ -1151,7 +1151,7 @@ fn script(
     data.warn(
         report,
         "",
-        "script kept as it is; it was written for the old script functions and is not checked",
+        "script kept as it is; it runs as Luau now, which differs from Lua 5.4 in places",
     );
     let out = map([("file", file), ("code", text(code))]);
     builder.add(story, "script", old.id, old.enabled, out);

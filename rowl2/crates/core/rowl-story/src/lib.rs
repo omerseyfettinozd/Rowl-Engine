@@ -8,9 +8,11 @@ mod module;
 mod problem;
 mod story;
 
-pub use book::{Change, Choice, ChoiceOption, Exit, Line, StoryBook, StoryScene, When};
+pub use book::{
+    Change, Choice, ChoiceOption, Exit, Line, SceneScript, StoryBook, StoryScene, When,
+};
 pub use choice::{Menu, OptionState, Shown, choice_menu};
 pub use condition::{Condition, ConditionError, ConditionErrorKind, EvalError};
 pub use module::{FLOW, StoryModule, start_scene};
 pub use problem::{StoryError, StoryProblem};
-pub use story::{ConditionScripts, Past, Story, StoryEvent};
+pub use story::{Past, ScriptMoment, ScriptVariables, Story, StoryEvent, StoryScripts};

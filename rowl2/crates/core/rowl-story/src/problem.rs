@@ -21,10 +21,12 @@ pub struct StoryProblem {
 pub enum StoryError {
     /// The condition cannot be read; it never holds.
     Condition(ConditionError),
-    /// Only the script engine can compute the condition and there is none; it does not hold.
+    /// There is no script engine to run a script or a condition; the condition does not hold.
     NeedsScript,
     /// The script engine could not compute the condition; it does not hold.
     Script(String),
+    /// A script of the scene failed; its changes are undone.
+    ScriptFailed(String),
     /// The condition has no result; it does not hold.
     Eval(EvalError),
     /// The target scene does not exist; the option or edge never holds.
@@ -51,6 +53,7 @@ impl Coded for StoryError {
             StoryError::Condition(_) => "story.bad_condition",
             StoryError::NeedsScript => "story.needs_script",
             StoryError::Script(_) => "story.condition_script",
+            StoryError::ScriptFailed(_) => "story.script_failed",
             StoryError::Eval(_) => "story.condition_failed",
             StoryError::DeadLink(_) => "story.dead_link",
             StoryError::BadOperation(_) => "story.bad_operation",
@@ -77,8 +80,9 @@ impl fmt::Display for StoryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             StoryError::Condition(error) => write!(f, "{error}"),
-            StoryError::NeedsScript => f.write_str("the condition needs the script engine"),
+            StoryError::NeedsScript => f.write_str("there is no script engine to run it"),
             StoryError::Script(error) => write!(f, "the condition failed: {error}"),
+            StoryError::ScriptFailed(error) => write!(f, "the script failed: {error}"),
             StoryError::Eval(error) => write!(f, "the condition failed: {error}"),
             StoryError::DeadLink(scene) => write!(f, "scene {scene} does not exist"),
             StoryError::BadOperation(what) => f.write_str(what),
