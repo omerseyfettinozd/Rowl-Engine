@@ -223,12 +223,22 @@ fn apply(text: &str, mut changes: Changes) -> String {
 /// Sets a value and leaves everything else as it is written, to the byte. The last member of
 /// the path is made if it is missing, and so are objects on the way there; an item can be put
 /// right after the end of a list. What has the value already stays as it is written.
+impl Step {
+    /// A number is a place in a list, but in an object it is a name like any other.
+    fn inside(&self, kind: &Kind) -> Self {
+        match (self, kind) {
+            (Self::Item(item), Kind::Object(_)) => Self::Key(item.to_string()),
+            _ => self.clone(),
+        }
+    }
+}
+
 pub(crate) fn set(text: &str, path: &[Step], value: &Json) -> Result<String, Refused> {
     let (mut node, old) = read(text)?;
     let mut old = &old;
     let layout = Layout::of(text);
     for (at, step) in path.iter().enumerate() {
-        let next = match (step, node.kind) {
+        let next = match (&step.inside(&node.kind), node.kind) {
             (Step::Key(key), Kind::Object(mut members)) => {
                 // As when it is read: the last one counts.
                 match members.iter().rposition(|member| member.key == *key) {
@@ -269,7 +279,7 @@ pub(crate) fn remove(text: &str, path: &[Step]) -> Result<String, Refused> {
     let (mut node, _) = read(text)?;
     let (last, way) = path.split_last().ok_or(Refused::NoPlace)?;
     for step in way {
-        node = match (step, node.kind) {
+        node = match (&step.inside(&node.kind), node.kind) {
             (Step::Key(key), Kind::Object(mut members)) => {
                 match members.iter().rposition(|member| member.key == *key) {
                     Some(found) => members.swap_remove(found).value,
@@ -282,7 +292,8 @@ pub(crate) fn remove(text: &str, path: &[Step]) -> Result<String, Refused> {
             _ => return Err(Refused::NoPlace),
         };
     }
-    let (parts, gone): (Vec<Range<usize>>, Vec<bool>) = match (last, &node.kind) {
+    let (parts, gone): (Vec<Range<usize>>, Vec<bool>) = match (&last.inside(&node.kind), &node.kind)
+    {
         (Step::Key(key), Kind::Object(members)) => members
             .iter()
             .map(|member| (member.start..member.value.span.end, member.key == *key))
@@ -388,7 +399,7 @@ fn add(
         let space = layout.space_at(whole.start);
         let inner = format!("{space}{}", layout.indent);
         // An empty one is written in one line even in a tall text.
-        let tall = layout.text.contains('\n');
+        let tall = layout.text.trim_end().contains('\n');
         let line = |space: &str| match tall {
             true => format!("{}{space}", layout.line_end),
             false => String::new(),
@@ -459,6 +470,27 @@ mod tests {
         );
         // What is the same already stays as it is written.
         assert_eq!(after(TALL, "c/0", json!({"t": "aı\"]", "u": 1.5})), TALL);
+    }
+
+    #[test]
+    fn a_number_can_be_the_name_of_a_member() {
+        let text = r#"{"0": {"1": 5}, "2": 6}"#;
+        assert_eq!(after(text, "0/1", json!(7)), text.replace('5', "7"));
+        assert_eq!(
+            after(text, "3", json!(7)),
+            text.replace("6}", "6, \"3\": 7}")
+        );
+        let without = remove(text, &steps("0/1")).unwrap();
+        assert_eq!(without, text.replace("\"1\": 5", ""));
+        assert_eq!(remove(text, &steps("2")).unwrap(), r#"{"0": {"1": 5}}"#);
+    }
+
+    #[test]
+    fn the_end_of_the_file_makes_no_text_tall() {
+        assert_eq!(
+            after("{\"a\": {}}\n", "a/b", json!(1)),
+            "{\"a\": {\"b\": 1}}\n"
+        );
     }
 
     #[test]
@@ -554,7 +586,7 @@ mod tests {
 
     #[test]
     fn what_leads_nowhere_is_refused() {
-        for path in ["b/z/3", "b/0", "c/x", "b/x/y", "b/q/0", "c/1/x"] {
+        for path in ["b/z/3", "c/x", "b/x/y", "b/q/0", "c/1/x"] {
             assert_eq!(
                 set(TALL, &steps(path), &json!(1)),
                 Err(Refused::NoPlace),

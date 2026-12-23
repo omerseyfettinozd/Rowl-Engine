@@ -80,6 +80,17 @@ impl Change {
     }
 }
 
+/// How many of the oldest changes have to go, so that at most so many with so many bytes stay. The
+/// last one always stays.
+fn too_old(sizes: &[usize], most: usize, most_bytes: usize) -> usize {
+    let mut bytes = 0;
+    let stay = sizes.iter().rev().enumerate().take_while(|(at, size)| {
+        bytes += **size;
+        *at == 0 || *at < most && bytes <= most_bytes
+    });
+    sizes.len() - stay.count()
+}
+
 /// An open project. Every change is on the disk when the call returns.
 pub struct Editor {
     storage: DirStorage,
@@ -118,7 +129,9 @@ fn steps(path: &str) -> Result<Vec<Step>, EditError> {
         return Err(bad());
     }
     let steps = parts.map(|part| {
-        let number = part.bytes().all(|byte| byte.is_ascii_digit());
+        // `01` is no number there.
+        let number =
+            part == "0" || !part.starts_with('0') && part.bytes().all(|byte| byte.is_ascii_digit());
         match part.parse() {
             Ok(item) if number => Step::Item(item),
             // `~1` stands for a slash and `~0` for a tilde (RFC 6901).
@@ -350,7 +363,13 @@ impl Editor {
         join: bool,
     ) -> Result<(), EditError> {
         let own = steps(path)?;
-        if matches!(own.first(), Some(Step::Key(key)) if key == "id" || key == "format") {
+        let Some(last) = own.last() else {
+            let whole = "only values inside of it can be changed";
+            return Err(EditError::Invalid(whole.to_owned()));
+        };
+        let is = |step: &Step, name: &str| matches!(step, Step::Key(key) if key == name);
+        // What a component keeps under this name is a value like any other.
+        if is(last, "id") && !is(&own[0], "data") || is(&own[0], "id") || is(&own[0], "format") {
             return Err(EditError::Invalid("an id cannot be changed".to_owned()));
         }
         let file = self.place(id)?.file.clone();
@@ -388,14 +407,8 @@ impl Editor {
                 what,
             }),
         }
-        let mut bytes: usize = self.undo.iter().map(Change::bytes).sum();
-        let mut old = 0;
-        while self.undo.len() - old > MAX_CHANGES
-            || (bytes > MAX_CHANGES_BYTES && self.undo.len() - old > 1)
-        {
-            bytes -= self.undo[old].bytes();
-            old += 1;
-        }
+        let sizes: Vec<usize> = self.undo.iter().map(Change::bytes).collect();
+        let old = too_old(&sizes, MAX_CHANGES, MAX_CHANGES_BYTES);
         self.undo.drain(..old);
         Ok(())
     }
@@ -534,5 +547,33 @@ impl Editor {
             none => none.insert(Studio::open().map_err(|error| failed(&error))?),
         };
         studio.shot(&play, size).map_err(|error| failed(&error))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_oldest_changes_are_forgotten() {
+        assert_eq!(too_old(&[], 3, 10), 0);
+        assert_eq!(too_old(&[1, 1, 1], 3, 10), 0);
+        assert_eq!(too_old(&[1, 1, 1, 1, 1], 3, 10), 2);
+        assert_eq!(too_old(&[4, 5, 5], 3, 10), 1);
+        assert_eq!(too_old(&[1, 5, 5], 3, 11), 0);
+        // One that is too large alone can still be taken back.
+        assert_eq!(too_old(&[1, 50], 3, 10), 1);
+        assert_eq!(too_old(&[50, 1], 3, 10), 1);
+    }
+
+    #[test]
+    fn a_change_is_as_large_as_both_of_its_texts() {
+        let change = Change {
+            file: "a".to_owned(),
+            before: vec![0; 3],
+            after: vec![0; 4],
+            what: (Id::new_v7(), String::new()),
+        };
+        assert_eq!(change.bytes(), 7);
     }
 }

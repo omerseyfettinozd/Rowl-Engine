@@ -8,7 +8,7 @@
 
 use crate::bridge::{
     Failure, Listener, Outcome, RowlListener, RowlStatus, close, guarded, last_error, open,
-    project, shut_down,
+    project, shut_down, tidied,
 };
 
 /// Longer sides cannot be drawn anywhere.
@@ -98,8 +98,10 @@ pub unsafe extern "C" fn rowl_last_error(
 /// Closes every project. This is the only way on after `Panic`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rowl_shutdown() -> RowlStatus {
-    shut_down();
-    guarded(|| Ok(()))
+    tidied(|| {
+        shut_down();
+        Ok(())
+    })
 }
 
 /// Breaks down on purpose, to see that the editor survives it.
@@ -130,7 +132,7 @@ pub unsafe extern "C" fn rowl_project_open(
 /// Closes a project. Its listeners are not called any more after this.
 #[unsafe(no_mangle)]
 pub extern "C" fn rowl_project_close(project: u64) -> RowlStatus {
-    guarded(|| close(project))
+    tidied(|| close(project))
 }
 
 /// The project with its chapters and scenes, as JSON.
@@ -372,7 +374,7 @@ pub unsafe extern "C" fn rowl_subscribe(
 /// calls this itself does not wait for calls that other threads are in.
 #[unsafe(no_mangle)]
 pub extern "C" fn rowl_unsubscribe(project: u64, subscription: u64) -> RowlStatus {
-    guarded(|| {
+    tidied(|| {
         let found = self::project(project)?.listeners.remove(subscription);
         let missing = || Failure::new(RowlStatus::NotFound, "nobody listens with this number");
         found.then_some(()).ok_or_else(missing)
@@ -384,6 +386,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::ptr::{null, null_mut};
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use rowl_util::Id;
@@ -590,6 +593,47 @@ mod tests {
         assert_eq!(rowl_project_close(project), RowlStatus::Ok);
         assert_eq!(rowl_project_close(project), RowlStatus::InvalidHandle);
         assert_eq!(rowl_undo(project), RowlStatus::InvalidHandle);
+    }
+
+    #[test]
+    fn listeners_can_leave_after_a_panic() {
+        extern "C" fn slow(entered: usize, _: i32, _: *const u8, _: usize) {
+            // SAFETY: the test keeps it until the call is over.
+            let state = unsafe { &*(entered as *const AtomicU32) };
+            state.store(1, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            state.store(2, Ordering::SeqCst);
+        }
+        let game = game();
+        let state = AtomicU32::new(0);
+        let mut number = 0;
+        let at = &raw const state as usize;
+        // SAFETY: both live until the listener has left.
+        let status = unsafe { rowl_subscribe(game.project, Some(slow), at, &mut number) };
+        assert_eq!(status, RowlStatus::Ok);
+        std::thread::scope(|scope| {
+            scope.spawn(|| set(game.project, SCENE, "/title", Some("\"Dam\"")));
+            while state.load(Ordering::SeqCst) == 0 {
+                std::thread::yield_now();
+            }
+            assert_eq!(rowl_debug_panic(), RowlStatus::Panic);
+            assert_eq!(rowl_unsubscribe(game.project, number), RowlStatus::Panic);
+            // It was waited for although the engine is broken.
+            assert_eq!(state.load(Ordering::SeqCst), 2);
+        });
+        assert_eq!(rowl_project_close(game.project), RowlStatus::Panic);
+        assert_eq!(rowl_shutdown(), RowlStatus::Ok);
+    }
+
+    #[test]
+    fn a_panic_of_the_life_before_breaks_nothing() {
+        let game = game();
+        let status = guarded(|| {
+            assert_eq!(rowl_shutdown(), RowlStatus::Ok);
+            panic!("too late")
+        });
+        assert_eq!(status, RowlStatus::Panic);
+        assert_eq!(try_open(game.folder.to_str().unwrap()).0, RowlStatus::Ok);
     }
 
     #[test]

@@ -32,8 +32,12 @@ impl Gpu {
                 ..wgpu::InstanceDescriptor::new_without_display_handle()
             });
             let asked = ask_system(&instance, None, wgpu::PowerPreference::None);
-            match without_panic(asked).await {
-                Ok(adapter) => return Self::open(instance, adapter).await,
+            let opened = match without_panic(asked).await {
+                Ok(adapter) => Self::open(instance, adapter).await,
+                Err(error) => Err(error),
+            };
+            match opened {
+                Ok(gpu) => return Ok(gpu),
                 Err(error) => failed = error,
             }
         }
@@ -164,7 +168,8 @@ impl Gpu {
 /// Ways to draw, one after the other. Elsewhere one try finds the best of all.
 #[cfg(not(target_os = "android"))]
 async fn ways() -> Vec<wgpu::Backends> {
-    vec![wgpu::Backends::all()]
+    // The second only where the card that was chosen does not work after all.
+    vec![wgpu::Backends::all(), wgpu::Backends::GL]
 }
 
 /// Vulkan only looks whether it is there before it gets the window: once it had it, OpenGL could
@@ -258,8 +263,8 @@ mod tests {
         let found = pollster::block_on(without_panic(async { Ok(5) }));
         assert!(matches!(found, Ok(5)));
         let broken = async {
-            let nothing: Option<Result<(), RenderError>> = None;
-            nothing.expect("on purpose")
+            let number: Result<u8, _> = "on purpose".parse();
+            Ok(number.unwrap())
         };
         let found = pollster::block_on(without_panic(broken));
         assert!(matches!(found, Err(RenderError::NoGpu(_))));

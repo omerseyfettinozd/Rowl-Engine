@@ -94,8 +94,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     {
         _ = queue.Run(() =>
         {
-            listening.Dispose();
-            engine.Dispose();
+            Stop();
         });
         queue.Dispose();
     }
@@ -105,9 +104,24 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     private void Start()
     {
-        engine = EngineProject.Open(Folder);
-        listening = engine.Subscribe(what =>
-            Tell(new ProjectChanged(what.Kind == EngineEventKind.Changed ? what.Id : null)));
+        var opened = EngineProject.Open(Folder);
+        try
+        {
+            listening = opened.Subscribe(what =>
+                Tell(new ProjectChanged(what.Kind == EngineEventKind.Changed ? what.Id : null)));
+        }
+        catch
+        {
+            opened.Dispose();
+            throw;
+        }
+        engine = opened;
+    }
+
+    private void Stop()
+    {
+        listening.Dispose();
+        engine.Dispose();
     }
 
     private Task Change(Action<EngineProject> work) => Ask(project =>
@@ -124,12 +138,16 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         {
             return work(engine);
         }
-        catch (BridgeException error) when (error.Code == BridgeError.Panic)
+        catch (BridgeException error) when (error.Code is BridgeError.Panic or BridgeError.InvalidHandle)
         {
             // Everything is on the disk already, so nothing but the steps to take back is lost.
-            listening.Dispose();
-            engine.Dispose();
-            Engine.Shutdown();
+            // It is closed when another project broke the engine down, or when it could not be opened
+            // the last time.
+            Stop();
+            if (error.Code == BridgeError.Panic)
+            {
+                Engine.Shutdown();
+            }
             Start();
             Tell(new EngineRestarted(error.Message));
             Tell(new HistoryChanged(0, 0));

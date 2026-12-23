@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rowl_editor_core::{EditError, Editor};
@@ -108,7 +108,13 @@ static PROJECTS: Mutex<Projects> = Mutex::new(Projects {
     last: 0,
     open: BTreeMap::new(),
 });
-static BROKEN: AtomicBool = AtomicBool::new(false);
+/// Every shutdown begins a new life of the engine, which is two more. A panic adds one, so odd means
+/// broken. A call that began in the life before cannot break this one.
+static LIFE: AtomicU64 = AtomicU64::new(0);
+
+fn is_broken() -> bool {
+    LIFE.load(Ordering::SeqCst) % 2 == 1
+}
 
 thread_local! {
     static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
@@ -125,20 +131,41 @@ pub(crate) fn last_error() -> String {
 
 /// Runs the body of a function of the ABI: no panic gets past this.
 pub(crate) fn guarded(work: impl FnOnce() -> Outcome<()>) -> RowlStatus {
-    let done = match BROKEN.load(Ordering::SeqCst) {
-        true => Err(Failure::new(
-            RowlStatus::Panic,
-            "the engine broke down before and has to be shut down",
-        )),
-        false => catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| {
-            BROKEN.store(true, Ordering::SeqCst);
-            let text = panic.downcast_ref::<String>().map(String::as_str);
-            let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
-            let text = text.unwrap_or("for an unknown reason");
-            let text = format!("the engine broke down: {text}");
-            Err(Failure(RowlStatus::Panic, text))
-        }),
-    };
+    match is_broken() {
+        true => ended(Err(broken_before())),
+        false => ended(caught(work)),
+    }
+}
+
+/// As [`guarded`], for what only ends something: that is done even when the engine broke down, and
+/// the caller hears of the breakdown afterwards.
+pub(crate) fn tidied(work: impl FnOnce() -> Outcome<()>) -> RowlStatus {
+    let done = caught(work);
+    match is_broken() && !matches!(done, Err(Failure(RowlStatus::Panic, _))) {
+        true => ended(Err(broken_before())),
+        false => ended(done),
+    }
+}
+
+fn broken_before() -> Failure {
+    let text = "the engine broke down before and has to be shut down";
+    Failure::new(RowlStatus::Panic, text)
+}
+
+fn caught(work: impl FnOnce() -> Outcome<()>) -> Outcome<()> {
+    let life = LIFE.load(Ordering::SeqCst) / 2 * 2;
+    catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| {
+        // It fails when the life is over, or broken already.
+        let _ = LIFE.compare_exchange(life, life + 1, Ordering::SeqCst, Ordering::SeqCst);
+        let text = panic.downcast_ref::<String>().map(String::as_str);
+        let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
+        let text = text.unwrap_or("for an unknown reason");
+        let text = format!("the engine broke down: {text}");
+        Err(Failure(RowlStatus::Panic, text))
+    })
+}
+
+fn ended(done: Outcome<()>) -> RowlStatus {
     let (status, text) = match done {
         Ok(()) => (RowlStatus::Ok, String::new()),
         Err(Failure(status, text)) => (status, text),
@@ -149,11 +176,14 @@ pub(crate) fn guarded(work: impl FnOnce() -> Outcome<()>) -> RowlStatus {
 
 /// Closes every project; after that the engine can be used again, even if it broke down.
 pub(crate) fn shut_down() {
+    let life = LIFE.load(Ordering::SeqCst) / 2;
     let open = std::mem::take(&mut lock(&PROJECTS).open);
     for project in open.values() {
         project.listeners.clear();
     }
-    BROKEN.store(false, Ordering::SeqCst);
+    // Unless somebody else did that while this waited for the listeners.
+    let next = |now: u64| (now / 2 == life).then_some((life + 1) * 2);
+    let _ = LIFE.try_update(Ordering::SeqCst, Ordering::SeqCst, next);
 }
 
 pub(crate) fn open(folder: &str) -> Outcome<u64> {

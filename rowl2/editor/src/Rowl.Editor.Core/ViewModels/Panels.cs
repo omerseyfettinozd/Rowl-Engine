@@ -12,13 +12,14 @@ namespace Rowl.Editor.Core.ViewModels;
 public abstract class PanelViewModel(IEditorServices services) : ObservableObject, IPanelViewModel
 {
     private readonly List<IDisposable> listening = [];
-    private bool closed;
+    /// <summary>Nobody sees it any more.</summary>
+    protected bool IsClosed { get; private set; }
 
     protected IEditorServices Services { get; } = services;
 
     public void Dispose()
     {
-        closed = true;
+        IsClosed = true;
         listening.ForEach(one => one.Dispose());
         listening.Clear();
         GC.SuppressFinalize(this);
@@ -29,7 +30,7 @@ public abstract class PanelViewModel(IEditorServices services) : ObservableObjec
 
     /// <summary>
     /// Asks the project and shows the answer. Whatever is not there any more is shown as nothing: it was
-    /// taken away while this asked.
+    /// taken away while this asked. After every other mistake the panel stays as it is.
     /// </summary>
     protected async void Show<T>(Func<IProject, Task<T>> ask, Action<T?> show)
         where T : class
@@ -39,11 +40,15 @@ public abstract class PanelViewModel(IEditorServices services) : ObservableObjec
         {
             answer = await ask(Services.Project);
         }
+        catch (BridgeException error) when (error.Code == BridgeError.NotFound)
+        {
+        }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
-            // The panel for issues tells what is wrong.
+            // The panel for issues tells what is wrong, and a new start of the engine shows everything anew.
+            return;
         }
-        if (!closed)
+        if (!IsClosed)
         {
             show(answer);
         }
@@ -327,6 +332,10 @@ public sealed partial class SceneViewModel : PanelViewModel
         try
         {
             var problems = await Services.Project.DrawAsync(scene, width, height, pixels.AsMemory(0, bytes));
+            if (IsClosed)
+            {
+                return;
+            }
             Notice = problems.Count == 0 ? null : string.Join('\n', problems);
         }
         catch (BridgeException error)

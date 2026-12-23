@@ -149,6 +149,117 @@ public sealed class EditorTests : IDisposable
         await Until(() => speed.Error is null, "no mistake");
     });
 
+    /// <summary>The speed of the dialogue as it is written in the file, if it is there.</summary>
+    private string? Speed() => game.SceneText.Split("\"text_speed\":") is [_, var rest]
+        ? rest.Split(',', '}', '\n')[0].Trim() : null;
+
+    [Fact]
+    public void A_number_can_be_written_letter_by_letter() => WithEditor(async shell =>
+    {
+        Words.Language = "tr";
+        var speed = Field(await Inspect(shell), "Yazı hızı");
+        foreach (var (text, json) in new[] { ("1", "1"), ("10", "10"), ("10.", "10"), ("10.0", "10"), ("10.05", "10.05") })
+        {
+            speed.Text = text;
+            await Until(() => Speed() == json, json);
+            await Task.Delay(30);
+            Assert.Equal((text, null), (speed.Text, speed.Error));
+        }
+        speed.Text = "1e-05";
+        await Until(() => Speed() != "10.05", "a small number");
+        Assert.Null(speed.Error);
+    });
+
+    [Fact]
+    public void A_mistake_right_after_a_number_stays() => WithEditor(async shell =>
+    {
+        Words.Language = "tr";
+        var speed = Field(await Inspect(shell), "Yazı hızı");
+        speed.Text = "1";
+        speed.Text = "1a";
+        await Until(() => Speed() == "1", "the number");
+        await Task.Delay(50);
+        Assert.Equal(("1a", "Bir sayı yaz"), (speed.Text, speed.Error));
+    });
+
+    /// <summary>Holds every command back until it is let go.</summary>
+    private sealed class SlowCommands(ICommandBus real) : ICommandBus
+    {
+        public TaskCompletionSource Go { get; } = new();
+
+        public List<string?> Sent { get; } = [];
+
+        public async Task DispatchAsync(IEditorCommand command)
+        {
+            Sent.Add(((SetFieldCommand)command).Json);
+            await Go.Task;
+            await real.DispatchAsync(command);
+        }
+
+        public Task UndoAsync() => real.UndoAsync();
+
+        public Task RedoAsync() => real.RedoAsync();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_waits_is_sent_unless_it_could_meet_another_row(bool rows) => Run(async () =>
+    {
+        Words.Language = "tr";
+        var events = new EventBus();
+        using var session = await ProjectSession.OpenAsync(game.Folder, events);
+        var slow = new SlowCommands(session);
+        var selection = new SelectionService(events);
+        using var inspector = new InspectorViewModel(new EditorServices(session, slow, events, selection));
+        selection.SelectScene(GameFolder.Scene);
+        selection.SelectObject(GameFolder.Object);
+        await Until(() => inspector.Components.Count == 2, "components");
+        var line = Field(inspector, "1. Metin");
+        line.Text = "a";
+        line.Text = "ab";
+        if (rows)
+        {
+            await session.DispatchAsync(new SetFieldCommand(GameFolder.Dialogue, "/data/lines/0", null));
+        }
+        else
+        {
+            selection.SelectObject(null);
+        }
+        await Until(() => inspector.Components.Count == 0 || Field(inspector, "1. Metin") != line, "other fields");
+        slow.Go.SetResult();
+        await Task.Delay(100);
+        Assert.Equal(rows ? ["\"a\""] : ["\"a\"", "\"ab\""], slow.Sent);
+    });
+
+    [Fact]
+    public void The_last_project_that_was_chosen_is_opened() => WithEditor(async shell =>
+    {
+        using var other = new GameFolder();
+        var first = shell.OpenAsync(game.Folder);
+        var second = shell.OpenAsync(other.Folder);
+        Assert.False(await first);
+        Assert.True(await second);
+        var line = Field(await Inspect(shell), "1. Metin");
+        line.Text = "Burada";
+        await Until(() => other.SceneText.Contains("Burada", StringComparison.Ordinal), "the change");
+        Assert.DoesNotContain("Burada", game.SceneText, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void A_breakdown_does_not_end_other_projects() => Run(async () =>
+    {
+        using var other = new GameFolder();
+        using var one = await ProjectSession.OpenAsync(game.Folder, new EventBus());
+        using var two = await ProjectSession.OpenAsync(other.Folder, new EventBus());
+        Assert.Throws<BridgeException>(Engine.BreakDown);
+        await Assert.ThrowsAsync<BridgeException>(one.OutlineAsync);
+        await one.OutlineAsync();
+        await Assert.ThrowsAsync<BridgeException>(two.OutlineAsync);
+        await two.OutlineAsync();
+        await one.OutlineAsync();
+    });
+
     [Fact]
     public void Changes_of_other_programs_are_seen_on_return() => WithEditor(async shell =>
     {

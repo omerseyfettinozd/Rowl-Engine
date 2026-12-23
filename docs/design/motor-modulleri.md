@@ -57,6 +57,7 @@ Temel, `kod-duzeni.md` §3–§4'tür. K32 buna iki yeni crate önerir (bkz. §1
 | 1 | `rowl-vfs` | Dosya, `.rowlpkg` ve mod katmanları | platform, util, telemetry | schema, scene ve üstü |
 | 1 | `rowl-schema` | Bileşen şeması, şema kayıt defteri, `ComponentTypeId`, `Value`, JSON Schema üretimi. Dosya okumaz; bayt ya da metin alır | util, telemetry | vfs, scene ve üstü |
 | 1 | `rowl-frame` (yeni) | Kare verisi: çizim listesi, glif listesi, erişilebilirlik ağacı. Yalnız veri, mantık yok | util | Diğer bütün `rowl-*` |
+| 1 | `rowl-basis` | Sıkıştırılmış resimler: KTX2 okuma ve çevirme, Basis Universal (Faz 1'de eklendi) | — | Bütün diğer crate'ler |
 | 1 | `rowl-scene` | bevy_ecs sarmalayıcısı, sahne dosyası → dünya, hiyerarşi, dinamik bileşen | util, telemetry, schema | vfs, module ve üstü |
 | 1 | `rowl-module` (yeni) | `Module`, `Registrar`, kayıt defterleri, `Stage`, `System`, olay yolu, hizmetler | platform, util, telemetry, vfs, schema, frame, scene | story, save ve üstü |
 | 1 | `rowl-story` | Hikâye akışı, değişkenler, koşul çağrısı (trait üzerinden). Hikâye şemalarını ve sistemlerini kaydeden modül | 0 + katman 1'de solundakiler | save ve üstü |
@@ -72,6 +73,8 @@ Temel, `kod-duzeni.md` §3–§4'tür. K32 buna iki yeni crate önerir (bkz. §1
 | 2 | `rowl-l10n` | Çeviri kataloğu; `TextCatalog` hizmetini sağlar | 0, 1 | Diğer sistemler |
 | 2 | `rowl-wasm` (Faz 5) | wasmtime eklenti barındırıcısı (K8) | 0, 1 | Diğer sistemler |
 | 3 | `rowl-runtime` | Modül listesi, kayıt ve dondurma, aşama çalıştırıcı, oyun döngüsü, hizmet bağlama | 0–2 | 4, 5 |
+| 3 | `rowl-game` | Proje klasörünü ya da imzalı paketi oyun olarak açar (Faz 1'de eklendi) | 0–2, `rowl-runtime` | 4, 5 |
+| 3 | `rowl-stage` | Penceresiz oynanan oyun ve resmi; oyuncu ile editör önizlemesi bunu paylaşır (Faz 1'de eklendi) | 0–2, `rowl-runtime`, `rowl-game` | 4, 5 |
 | 4 | `rowl-ffi` | C ABI; editör köprüsü; panik yakalama (K3) | 0–3 | Diğer katman 4 crate'leri |
 | 4 | `rowl-convert` | Eski proje ve kayıt dönüştürücü | 0–3 | Diğer katman 4 crate'leri |
 | 4 | `rowl-pack` | Paketleme; dışa aktarma adımlarını çalıştırır | 0–3 | Diğer katman 4 crate'leri |

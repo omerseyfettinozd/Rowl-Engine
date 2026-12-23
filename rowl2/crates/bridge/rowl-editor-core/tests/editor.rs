@@ -226,6 +226,8 @@ fn what_would_be_wrong_is_refused() {
         (SCENE, "/id", json!(OTHER)),
         (SCENE, "/format", json!("rowl.scene/2")),
         (OBJECT, "/active", json!("yes")),
+        (SCENE, "/objects/0/id", json!(OTHER)),
+        (OBJECT, "", json!({"id": OTHER})),
     ];
     for (what, path, value) in wrong {
         let done = editor.set(id(what), path, Some(&value), false);
@@ -238,8 +240,14 @@ fn what_would_be_wrong_is_refused() {
         editor.set(id(SCENE), "/title", None, false),
         Err(EditError::Invalid(_))
     ));
+    // The object is not gone when nothing in it was named.
+    assert!(matches!(
+        editor.set(id(OBJECT), "", None, false),
+        Err(EditError::Invalid(_))
+    ));
     for (what, path) in [
         (SAYS, "/data/lines/9/text"),
+        (SAYS, "/data/lines/00/text"),
         (SAYS, "data"),
         (GAME.replace('1', "9").as_str(), "/name"),
     ] {
@@ -362,4 +370,65 @@ fn a_folder_without_a_project_is_told() {
     let told = Editor::open(&folder.0);
     assert!(matches!(told, Err(EditError::Project(_))), "{told:?}");
     assert!(Editor::open(&folder.0.join("nowhere")).is_err());
+}
+
+#[test]
+fn every_file_with_an_id_can_be_changed() {
+    let folder = project("kinds");
+    let files = [
+        ("project.rowl.json", GAME, None),
+        ("chapters/c/chapter.json", CHAPTER, None),
+        (
+            "characters/a.character.json",
+            OBJECT,
+            Some("rowl.character/1"),
+        ),
+        ("styles/a.style.json", SAYS, Some("rowl.style/1")),
+        ("ui/a.screen.json", PLACE, Some("rowl.screen/1")),
+    ];
+    // Nothing else has these ids then.
+    fs::remove_file(folder.0.join(FILE)).unwrap();
+    for (path, own, format) in files {
+        if let Some(format) = format {
+            let text = json!({"format": format, "id": own, "name": "Bir"});
+            folder.write(path, &text.to_string());
+        }
+    }
+    let mut editor = folder.open();
+    for (path, own, _) in files {
+        let name = match own == CHAPTER {
+            true => "/title",
+            false => "/name",
+        };
+        editor
+            .set(id(own), name, Some(&json!("Yeni")), false)
+            .unwrap();
+        let text = fs::read_to_string(folder.0.join(path)).unwrap();
+        assert!(text.contains("\"Yeni\""), "{path}: {text}");
+    }
+}
+
+#[test]
+fn a_component_may_have_a_value_that_is_called_id() {
+    let folder = project("called-id");
+    let mut editor = folder.open();
+    let own = "00000000-0000-7000-8000-0000000000d9";
+    let line = json!({"content_id": own, "text": "Yeni.", "id": 5});
+    editor
+        .set(id(SAYS), "/data/lines/2", Some(&line), false)
+        .unwrap();
+    let done = editor.set(id(SAYS), "/data/lines/2/id", Some(&json!(6)), false);
+    assert!(done.is_ok(), "{done:?}");
+}
+
+#[test]
+fn mistakes_have_words() {
+    let folder = project("words");
+    let mut editor = folder.open();
+    let nothing = editor.undo().unwrap_err();
+    assert_eq!(nothing.to_string(), "there is nothing to undo or redo");
+    assert_eq!(
+        format!("{editor:?}"),
+        "Editor { files: 4, undo: 0, redo: 0, .. }"
+    );
 }

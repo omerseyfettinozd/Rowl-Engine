@@ -79,6 +79,14 @@ public sealed partial class InspectorViewModel : PanelViewModel
             && components.Zip(Components).All(pair => pair.Second.Take(pair.First));
         if (!same)
         {
+            if (item == shown)
+            {
+                // There are other rows now, so what still waits could end up in the wrong one.
+                foreach (var field in Components.SelectMany(component => component.Fields))
+                {
+                    field.Cancel();
+                }
+            }
             shown = item;
             Components.Clear();
             foreach (var component in components)
@@ -176,7 +184,11 @@ public sealed partial class FieldViewModel : ObservableObject
     private bool taking;
     private bool sending;
     private bool joins;
-    private string? waiting;
+    private (string Json, string Text)? waiting;
+    /// <summary>What is written in the field is nothing that could be sent.</summary>
+    private bool wrong;
+    /// <summary>What the project has, as far as this field knows.</summary>
+    private string taken = "";
 
     /// <summary>What is written in the field; for a choice its name.</summary>
     [ObservableProperty]
@@ -231,19 +243,29 @@ public sealed partial class FieldViewModel : ObservableObject
     internal void Take(FieldValue value)
     {
         // What the author is writing is newer.
-        if (sending || Error is not null && !value.IsHeading && Written(value) == taken)
+        var written = Written(value);
+        if (sending || Error is not null && Same(written, taken))
         {
             return;
         }
         taking = true;
-        taken = Written(value);
+        taken = written;
         IsOn = value.Value is { ValueKind: JsonValueKind.True };
-        Text = taken;
+        if (!Same(Text, taken))
+        {
+            Text = taken;
+        }
         Error = null;
+        wrong = false;
         taking = false;
     }
 
-    private string taken = "";
+    /// <summary>What was not sent yet is not sent any more.</summary>
+    internal void Cancel() => waiting = null;
+
+    /// <summary>Authors may write a number in another way than the project does, such as 10.0 on the way to 10.05.</summary>
+    private bool Same(string one, string other) => one == other
+        || Kind is FieldKind.Number or FieldKind.WholeNumber && Number(one) is { } number && number == Number(other);
 
     private static string Written(FieldValue value) => value.Value switch
     {
@@ -260,14 +282,16 @@ public sealed partial class FieldViewModel : ObservableObject
         }
         if (Kind is not (FieldKind.Number or FieldKind.WholeNumber))
         {
-            Send(Quoted(value));
+            Send(Quoted(value), value);
         }
         else if (Number(value) is { } number)
         {
-            Send(number);
+            Send(number, number);
         }
         else
         {
+            waiting = null;
+            wrong = true;
             Error = Words.Get(Kind == FieldKind.Number ? "Error.NotANumber" : "Error.NotAWholeNumber");
         }
     }
@@ -276,7 +300,7 @@ public sealed partial class FieldViewModel : ObservableObject
     {
         if (!taking && Kind == FieldKind.Switch)
         {
-            Send(value ? "true" : "false");
+            Send(value ? "true" : "false", value ? "true" : "false");
         }
     }
 
@@ -291,14 +315,16 @@ public sealed partial class FieldViewModel : ObservableObject
             return long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var whole)
                 ? whole.ToString(CultureInfo.InvariantCulture) : null;
         }
-        const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        const NumberStyles Style = NumberStyles.AllowLeadingSign
+            | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
         return double.TryParse(text, Style, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number)
             ? number.ToString("R", CultureInfo.InvariantCulture).Replace("E+", "e", StringComparison.Ordinal) : null;
     }
 
-    private async void Send(string json)
+    private async void Send(string json, string text)
     {
-        waiting = json;
+        wrong = false;
+        waiting = (json, text);
         if (sending)
         {
             return;
@@ -309,13 +335,14 @@ public sealed partial class FieldViewModel : ObservableObject
             waiting = null;
             try
             {
-                await commands.DispatchAsync(new SetFieldCommand(owner, path, next, joins));
+                await commands.DispatchAsync(new SetFieldCommand(owner, path, next.Json, joins));
                 joins = Kind is not (FieldKind.Switch or FieldKind.Choice);
-                Error = null;
+                taken = next.Text;
+                Error = wrong ? Error : null;
             }
             catch (BridgeException error)
             {
-                Error = Mistakes.InWords(error);
+                Error = wrong ? Error : Mistakes.InWords(error);
             }
             catch (ObjectDisposedException)
             {

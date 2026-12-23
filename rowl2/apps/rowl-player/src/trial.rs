@@ -120,10 +120,14 @@ impl Trial {
         if self.first.is_none() {
             return next;
         }
+        if next == Next::End {
+            self.end(None);
+            return Next::End;
+        }
         let pictures = self.player.pictures();
         match self.stage {
             Stage::Press(time) if self.answers.len() + self.silent >= PRESSES => {
-                self.stage = Stage::Settle(time);
+                self.stage = Stage::Settle(now.max(time));
             }
             Stage::Press(time) if now >= time => {
                 let mut code = "Enter";
@@ -137,9 +141,11 @@ impl Trial {
                     self.silent += 1;
                     code = "F9";
                 }
-                self.player.choose_any();
+                if code == "Enter" {
+                    self.player.choose_any();
+                }
                 self.press(window, now, code);
-                if code == "F5" {
+                if code != "Enter" {
                     self.pressed = None;
                 }
                 self.stage = Stage::Press(now + PAUSE);
@@ -147,7 +153,7 @@ impl Trial {
                 next = self.player.update(window, now);
             }
             Stage::Press(_) => {}
-            Stage::Settle(_) if next == Next::Wait => {
+            Stage::Settle(_) if next == Next::Wait && self.player.idle() => {
                 self.stage = Stage::Rest(now, pictures);
             }
             Stage::Settle(since) if now > since + RESTLESS => {
@@ -167,7 +173,10 @@ impl Trial {
             Stage::Rest(since, _) => (since + REST).saturating_sub(now),
         };
         match next {
-            Next::End => Next::End,
+            Next::End => {
+                self.end(None);
+                Next::End
+            }
             Next::After(time) => Next::After(time.min(own)),
             Next::Wait => Next::After(own),
         }

@@ -12,6 +12,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly ILayoutStore store;
     private ProjectSession? session;
+    private int opening;
 
     [ObservableProperty]
     public partial PanelSet? Panels { get; private set; }
@@ -47,8 +48,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Opens the folder of a project; the one before is closed if that worked.</summary>
     public async Task<bool> OpenAsync(string folder)
     {
+        var turn = ++opening;
         var events = new EventBus();
-        ProjectSession next;
+        ProjectSession? next = null;
         string? name;
         try
         {
@@ -57,13 +59,31 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         catch (BridgeException error)
         {
-            Notice = Words.Get("App.OpenFailed", error.Message);
+            next?.Dispose();
+            if (turn == opening)
+            {
+                Notice = Words.Get("App.OpenFailed", error.Message);
+            }
+            return false;
+        }
+        if (turn != opening)
+        {
+            // Another one was opened since, or the window was closed.
+            next.Dispose();
             return false;
         }
         Close();
         session = next;
-        events.Subscribe<HistoryChanged>(history => (CanUndo, CanRedo) = (history.Undo > 0, history.Redo > 0));
-        events.Subscribe<EngineRestarted>(_ => Notice = Words.Get("App.EngineRestarted"));
+        // What a project still had to tell when it was closed does not concern the next one.
+        events.Subscribe<HistoryChanged>(history =>
+        {
+            if (session == next)
+            {
+                (CanUndo, CanRedo) = (history.Undo > 0, history.Redo > 0);
+            }
+        });
+        events.Subscribe<EngineRestarted>(_ =>
+            Notice = session == next ? Words.Get("App.EngineRestarted") : Notice);
         Notice = null;
         Title = $"{name ?? Path.GetFileName(folder)} — {Words.Get("App.Title")}";
         Panels = new PanelSet(Registry, new EditorServices(next, next, events, new SelectionService(events)));
@@ -85,6 +105,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        opening++;
         store.Write(Layout.Save());
         Close();
     }
@@ -105,6 +126,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         catch (BridgeException error)
         {
             Notice = Mistakes.InWords(error);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The project was closed meanwhile.
         }
     }
 

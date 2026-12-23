@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -131,7 +132,9 @@ public sealed unsafe class EngineProject : IDisposable
         }
     }
 
-    /// <summary>What could not be shown in the last picture: a list of texts.</summary>
+    /// <summary>
+    /// What could not be shown in the last picture, whoever asked for that one: a list of texts.
+    /// </summary>
     public byte[] SnapshotProblems() =>
         Engine.Read((buffer, size, needed) => NativeMethods.rowl_view_problems(handle, buffer, size, needed));
 
@@ -161,7 +164,7 @@ public sealed unsafe class EngineProject : IDisposable
         // Nothing may be thrown into the engine.
         try
         {
-            if (GCHandle.FromIntPtr((nint)userData).Target is Action<EngineEvent> listener)
+            if (Listeners.TryGetValue(userData, out var listener))
             {
                 var text = Encoding.UTF8.GetString(id, (int)length);
                 listener(new EngineEvent((EngineEventKind)kind, text));
@@ -169,33 +172,49 @@ public sealed unsafe class EngineProject : IDisposable
         }
         catch (Exception error)
         {
-            ListenerFailed?.Invoke(error);
+            try
+            {
+                ListenerFailed?.Invoke(error);
+            }
+            catch (Exception)
+            {
+                // Who hears about mistakes made one; there is nobody left to tell.
+            }
         }
     }
 
     /// <summary>A listener threw something; the engine never hears about it.</summary>
     public static event Action<Exception>? ListenerFailed;
 
+    /// <summary>
+    /// Everybody who listens. The engine knows only the numbers, so a call that comes too late finds
+    /// nobody, whatever happened in between.
+    /// </summary>
+    private static readonly ConcurrentDictionary<nuint, Action<EngineEvent>> Listeners = new();
+
+    private static long lastListener;
+
     private sealed class Subscription : IDisposable
     {
         private readonly ulong project;
         private readonly ulong number;
-        private GCHandle listener;
+        private readonly nuint listener;
         private int over;
 
         public Subscription(ulong project, Action<EngineEvent> target)
         {
             this.project = project;
-            listener = GCHandle.Alloc(target);
+            listener = (nuint)Interlocked.Increment(ref lastListener);
+            Listeners[listener] = target;
             ulong given = 0;
             try
             {
                 Engine.Check(NativeMethods.rowl_subscribe(
-                    project, &Told, (nuint)GCHandle.ToIntPtr(listener), &given));
+                    project, &Told, listener, &given));
             }
             catch
             {
-                listener.Free();
+                Listeners.TryRemove(listener, out _);
                 throw;
             }
             number = given;
@@ -207,9 +226,9 @@ public sealed unsafe class EngineProject : IDisposable
             {
                 return;
             }
-            // Whatever this answers, nobody is called any more: a closed project tells nobody.
+            // This waits for a call that is still running; a closed project has none.
             _ = NativeMethods.rowl_unsubscribe(project, number);
-            listener.Free();
+            Listeners.TryRemove(listener, out _);
         }
     }
 }

@@ -66,6 +66,10 @@ pub struct Player {
     list: DrawList,
     /// How long to wait before the next try to draw.
     busy: Option<Duration>,
+    /// When that is over. Until then nothing is drawn, whatever else happens.
+    rest: Option<Duration>,
+    /// Nobody can see the window, so nothing of the story goes by.
+    hidden: bool,
     failed: u32,
     /// The graphics card or the surface of the window has to be opened again.
     broken: bool,
@@ -93,6 +97,8 @@ impl Player {
             scene: DrawList::default(),
             list: DrawList::default(),
             busy: None,
+            rest: None,
+            hidden: false,
             failed: 0,
             broken: false,
             over: false,
@@ -108,6 +114,12 @@ impl Player {
     /// The graphics card in use.
     pub(crate) fn graphics(&self) -> &str {
         self.eyes.as_ref().map_or("", |eyes| &eyes.gpu.name)
+    }
+
+    /// Whether the window shows everything there is and nothing is left to do.
+    pub(crate) fn idle(&self) -> bool {
+        let done = self.shown.as_ref() == Some(&self.list) && self.ahead.is_empty();
+        done && !self.changed && !self.broken && self.busy.is_none() && self.rest.is_none()
     }
 
     /// Marks an option if there are any.
@@ -247,7 +259,11 @@ impl WindowApp for Player {
             ..Settings::default()
         });
         self.shown = None;
+        self.hidden = false;
+        (self.broken, self.busy, self.rest) = (false, None, None);
         if let Some(eyes) = &mut self.eyes {
+            // A window has one surface at a time.
+            eyes.screen = None;
             match eyes.gpu.screen(window.handle(), window.size()) {
                 Ok(screen) => {
                     tracing::info!("the window is back");
@@ -302,6 +318,7 @@ impl WindowApp for Player {
                     screen.resize(gpu, window.size());
                 }
                 self.shown = None;
+                self.hidden = false;
             }
             WindowInput::Close => self.over = true,
             WindowInput::MouseLeft => self.talk.select(None),
@@ -318,18 +335,27 @@ impl WindowApp for Player {
             self.talk.begin(now);
         }
         // What nobody could see yet is not over.
-        if self.shown.as_ref() == Some(&self.list) && self.talk.is_due(now) {
+        let seen = self.shown.as_ref() == Some(&self.list) && !self.hidden;
+        if seen && self.talk.is_due(now) {
             self.play.advance();
             self.step(now);
         }
-        if let Some(blip) = self.talk.blip(now) {
+        if let Some(blip) = self.talk.blip(now)
+            && !self.hidden
+        {
             self.play.blip(blip);
         }
         if std::mem::take(&mut self.changed) {
             self.look();
         }
         if let Some(time) = self.busy.take() {
-            return Next::After(time);
+            self.rest = Some(now + time);
+        }
+        if let Some(end) = self.rest {
+            if now < end {
+                return Next::After(end - now);
+            }
+            self.rest = None;
         }
         if std::mem::take(&mut self.broken) {
             self.opened(window);
@@ -351,8 +377,9 @@ impl WindowApp for Player {
             return Next::After(Duration::ZERO);
         }
         match self.talk.wait(now) {
-            Some(time) => Next::After(time),
-            None => Next::Wait,
+            // The system tells when the window can be seen again.
+            Some(time) if !self.hidden => Next::After(time),
+            _ => Next::Wait,
         }
     }
 
@@ -370,10 +397,13 @@ impl WindowApp for Player {
                 self.eyes = None;
                 self.try_again();
             }
-            // The system tells when the window can be seen again.
-            Ok(Shown::Hidden) => self.shown = Some(self.list.clone()),
+            Ok(Shown::Hidden) => {
+                self.hidden = true;
+                self.shown = Some(self.list.clone());
+            }
             Ok(Shown::Now(_)) => {
                 self.failed = 0;
+                self.hidden = false;
                 self.shown = Some(self.list.clone());
                 self.pictures += 1;
                 if self.pictures == 1 {

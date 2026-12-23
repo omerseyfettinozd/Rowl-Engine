@@ -96,6 +96,29 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - BC7 disk önbelleği yapılmadı (ADR 0009 eki).
 - Android'de etkinlik bitince süreç de biter: winit aynı süreçte ikinci kez başlayamıyor.
 
+### 0.1.2 D7 sonucu: kapı C (2026-12-23)
+
+`first_light` projesi, editörün kendi kendini ölçtüğü kip (`rowl-editor <klasör> --trial <dosya>`): bir diyalog satırına 100 kez yazılır, yeni görüntünün çizildiği kareye kadar geçen süre ölçülür. RTX 5070, 1600×900 pencere, sahne 793×446.
+
+| Ölçü | 3 sahne | 10 bin sahne | Bütçe |
+|---|---|---|---|
+| Harf → görüntü, ortanca | 12,4 ms | 12,3 ms | — |
+| Harf → görüntü, p99 | 27,6 ms | 25,4 ms | 33 ms |
+| En uzun (100 ölçümde 1) | 43,4 ms | 36,2 ms | — |
+| Değişmeyen 1 sn'de çizilen görüntü | 0 | 0 | 0 |
+| Bellek | 515 MB | 848 MB | — |
+
+- Dosyada yalnız yazılan değer değişir; sıra, boşluk ve kaçışlar kalır (20 bin rastgele belgeyle de sınandı).
+- Görüntü motordan kopyalanır (`CopySceneView`). Pencere görünmüyorken sistem saniyede bir kare verir; ölçüm görünür pencerede yapılmalı.
+- Denemede çıkan ve düzeltilen hatalar: OpenGL araması Avalonia'nın yanında panik veriyordu (şimdi önce Vulkan); kapanışta motor iş parçacığı bitmeden süreç kapanıyordu; yarı görünen metne tıklamak satırın kalanını seçiyordu, yazınca siliniyordu.
+
+**Plandan sapmalar**
+- Yeni crate `rowl-stage`: penceresiz oyun ve resmi. Oyuncu ile editör aynı kodu kullanır.
+- `Dock.Avalonia` kullanılmadı: yerleşim kendi modelimiz (`PanelLayout`), her panel her yere gidebilir. Sürükleyerek taşıma Faz 3'te.
+- `include/rowl.h` üretilmez; C arayüzünün tek kullanıcısı C#. Üretilen dosyayı `build.rs` değil `cargo xtask bindings` yazar.
+- Testler makinedeki .NET 11 çalışma zamanıyla koşar (hedef net10.0).
+- **Yapılmadı:** `Rowl.Editor.Android` ve yerel `EditText` (iş 45 ve 53'ün Android yarısı): makinede .NET Android iş yükü yok. Editörün `LICENSE` dosyası da yok; metni ve hak sahibinin adını Chaple onaylamalı.
+
 ### 0.2 Kim ne yapar
 
 | Rol | Model | İşler |
