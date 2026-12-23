@@ -44,11 +44,16 @@ impl fmt::Debug for SaveSetup {
     }
 }
 
+/// The lines the player has read in any save, by content id. A line is among them from the frame
+/// after the one that shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReadLines(pub BTreeSet<Id>);
+
 /// Saves, loads and goes back, and keeps the player's profile.
 ///
 /// It obeys `rowl.save.write` and `rowl.save.load` with a `slot`, `rowl.save.back`, and
 /// `rowl.save.flush`, to be sent before the app may be stopped. [`SaveFiles`] is a service, for
-/// showing the slots.
+/// showing the slots, and [`ReadLines`] a resource.
 #[derive(Debug)]
 pub struct SaveModule {
     manifest: ModuleManifest,
@@ -114,6 +119,7 @@ impl Module for SaveModule {
         let files = Arc::new(SaveFiles::new(setup.storage, info.id, key));
         registrar.service(Arc::clone(&files))?;
         registrar.resource(NowPlaying::default())?;
+        registrar.resource(ReadLines::default())?;
 
         let slot = [("slot", FieldType::Text)];
         let loaded = [
@@ -155,7 +161,8 @@ impl Module for SaveModule {
         let e = &keeper.events;
         let mut access = Access::new()
             .writes_res::<Story>()
-            .writes_res::<NowPlaying>();
+            .writes_res::<NowPlaying>()
+            .writes_res::<ReadLines>();
         for kind in [
             e.write, e.load, e.back, e.flush, e.start, e.enter, e.line, e.end,
         ] {
@@ -188,7 +195,6 @@ struct Events {
 /// The profile while the game runs.
 struct Player {
     profile: Profile,
-    read: BTreeSet<Id>,
     /// Something is not in the file yet.
     dirty: bool,
     /// The file is of a newer version or of another game and has to stay as it is.
@@ -243,6 +249,7 @@ impl System for Keeper {
             let player = self.read_profile(&mut out);
             let story = cx.res.get_mut::<Story>()?;
             story.set_persistent(&player.profile.persistent_vars);
+            cx.res.get_mut::<ReadLines>()?.0 = player.profile.read_lines.iter().copied().collect();
             self.profile = Some(player);
         }
         let story = cx.res.get::<Story>()?;
@@ -285,7 +292,7 @@ impl Keeper {
             {
                 stepped = true;
                 if let Some(Value::Text(line)) = event.data.get("line") {
-                    self.saw(line.parse().ok());
+                    self.saw(cx.res.get_mut::<ReadLines>()?, line.parse().ok());
                 }
             }
         }
@@ -537,16 +544,15 @@ impl Keeper {
             extra: BTreeMap::new(),
         });
         Player {
-            read: profile.read_lines.iter().copied().collect(),
             profile,
             dirty: false,
             keep_file,
         }
     }
 
-    fn saw(&mut self, line: Option<Id>) {
+    fn saw(&mut self, read: &mut ReadLines, line: Option<Id>) {
         if let (Some(player), Some(line)) = (&mut self.profile, line)
-            && player.read.insert(line)
+            && read.0.insert(line)
         {
             player.profile.read_lines.push(line);
             player.dirty = true;

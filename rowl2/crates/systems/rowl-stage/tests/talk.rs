@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::{Folder, id, line, object, project, scene, start};
 use rowl_frame::{Quad, TextureId};
-use rowl_stage::{Play, Spot, Talk};
+use rowl_stage::{Pace, Play, Spot, Talk};
 use serde_json::{Value as Json, json};
 
 const LETTERS: u64 = 1 << 32;
@@ -441,4 +441,134 @@ fn a_button_follows_its_style() {
     assert!((38.0..52.0).contains(&first.rect.x), "{first:?}");
     // A capital letter is a bit lower than three quarters of its size.
     assert!((40.0..47.0).contains(&first.rect.h), "{first:?}");
+}
+
+/// Two lines, two more in the next scene, and then a menu.
+fn long_game(test: &str) -> Folder {
+    let lines = |scene: &str| say(scene, json!({"text_speed": 10, "lines": ["ab", "cdef"]}));
+    let id_of = |name: &str| id(name).to_string();
+    let option = json!({"id": id_of("back"), "text": "Again", "to": id_of("a")});
+    let ask = object("c", "ask", &[("choice", json!({"options": [option]}))]);
+    project(
+        test,
+        vec![
+            scene("a", &[lines("a")], &["b"]),
+            scene("b", &[lines("b")], &["c"]),
+            scene("c", &[line("c"), ask], &[]),
+        ],
+    )
+}
+
+/// Lets the story go on by itself for a while; the times at which it did.
+fn watch(play: &mut Play, talk: &mut Talk, from: f32, to: f32) -> Vec<f32> {
+    let (mut now, mut times) = (from, Vec::new());
+    while now < to {
+        if talk.is_due(at(now)) {
+            next(play, talk, now);
+            times.push((now * 100.0).round() / 100.0);
+        }
+        now += 0.01;
+    }
+    times
+}
+
+#[test]
+fn the_player_can_let_the_story_go_on_by_itself() {
+    let folder = long_game("pace-auto");
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    assert!(talk.pace() == Pace::Own && !talk.is_due(at(60.0)));
+    talk.set_pace(Pace::Auto, at(0.0));
+    // The letters come as always. Then there is time to read them, more for a longer line.
+    assert!(talk.typing(at(0.05)));
+    let first = 0.2 + 1.5 + 2.0 * 0.04;
+    let second = first + 0.4 + 1.5 + 4.0 * 0.04;
+    let times = watch(&mut play, &mut talk, 0.0, second + 0.5);
+    assert_eq!(times.len(), 2, "{times:?}");
+    assert!((times[0] - first).abs() < 0.03 && (times[1] - second).abs() < 0.05);
+    // A menu waits, and the way through the story stays as it was chosen.
+    watch(&mut play, &mut talk, second + 0.5, 60.0);
+    assert!(play.story().unwrap().menu().is_some() && talk.pace() == Pace::Auto);
+    assert!(talk.wait(at(61.0)).is_none());
+
+    // A line that was there for long gets its whole time when this is turned on.
+    play.choose(0);
+    play.step(0.0);
+    talk.refresh(&play, at(100.0));
+    talk.set_pace(Pace::Own, at(100.0));
+    talk.set_pace(Pace::Auto, at(130.0));
+    assert!(!talk.is_due(at(131.5)) && talk.is_due(at(131.6)));
+}
+
+#[test]
+fn only_what_was_read_is_skipped() {
+    let folder = long_game("pace-skip");
+    let saves = Arc::default();
+    let mut play = start(&folder, &saves, None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    // New lines cannot be skipped like this, not even the one that is already there.
+    talk.set_pace(Pace::Skip, at(0.05));
+    assert!(!play.known() && talk.pace() == Pace::Own && talk.typing(at(0.05)));
+    for now in [1.0, 2.0] {
+        next(&mut play, &mut talk, now);
+    }
+    // The first line of the second scene was seen, the second one was not.
+    play.flush();
+    drop(play);
+
+    let mut play = start(&folder, &saves, None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    assert!(play.known());
+    talk.set_pace(Pace::Skip, at(0.05));
+    assert!(!talk.typing(at(0.05)) && talk.blip(at(0.05)).is_none());
+    // It can be seen for a moment, counted from now.
+    assert!(!talk.is_due(at(0.09)));
+    let times = watch(&mut play, &mut talk, 0.05, 3.0);
+    assert_eq!(times.len(), 3, "{times:?}");
+    assert!(times[2] < 0.25, "{times:?}");
+    // There it stops, and the new line appears as it always does.
+    assert!(!play.known() && talk.pace() == Pace::Own && talk.typing(at(times[2])));
+
+    // Whoever wants to skips that too, up to the menu.
+    talk.set_pace(Pace::SkipAll, at(4.0));
+    assert_eq!(watch(&mut play, &mut talk, 4.0, 5.0).len(), 2);
+    assert!(play.story().unwrap().menu().is_some() && talk.pace() == Pace::Own);
+}
+
+#[test]
+fn skipping_ends_with_the_story() {
+    let lines = say("a", json!({"text_speed": 10, "lines": ["ab", "cd"]}));
+    let folder = project("pace-end", vec![scene("a", &[lines], &[])]);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    talk.set_pace(Pace::SkipAll, at(0.0));
+    watch(&mut play, &mut talk, 0.0, 1.0);
+    assert!(play.story().unwrap().is_over() && talk.pace() == Pace::Own);
+}
+
+#[test]
+fn a_loaded_line_is_known_only_if_it_was_read() {
+    let folder = long_game("pace-load");
+    let saves = Arc::default();
+    let mut play = start(&folder, &saves, None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    play.save("one");
+    next(&mut play, &mut talk, 1.0);
+    assert!(!play.known());
+    // Whoever goes back or loads sees a line again.
+    play.back();
+    play.step(0.0);
+    assert!(play.known());
+    next(&mut play, &mut talk, 2.0);
+    assert!(play.known());
+    next(&mut play, &mut talk, 3.0);
+    assert!(!play.known());
+    play.load("one");
+    play.step(0.0);
+    assert!(play.known());
 }

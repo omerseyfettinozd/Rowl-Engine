@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId, color};
 use rowl_schema::{ProjectFile, ProjectSet, Value};
-use rowl_story::{Shown, StoryScene};
+use rowl_story::{Shown, Story, StoryScene};
 use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
 use rowl_util::Id;
 
@@ -14,6 +14,14 @@ use crate::play::{Blip, Play};
 
 /// The renderer numbers the images of the scenes from 0 on.
 const LETTERS: u64 = 1 << 32;
+/// How long a line stays while the player skips.
+const SKIP: Duration = Duration::from_millis(50);
+/// Seconds that a line stays by itself, however short it is.
+const READING: f32 = 1.5;
+/// Seconds more for each letter.
+const LETTER: f32 = 0.04;
+/// And never longer than this.
+const LONGEST: f32 = 30.0;
 /// Time between two pictures of letters that move.
 const FRAME: Duration = Duration::from_millis(16);
 /// The picture that all sizes without a style are made for.
@@ -165,6 +173,26 @@ struct Content {
     buttons: Vec<Button>,
 }
 
+/// How the player wants to go through the story.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pace {
+    /// A line stays until the player goes on.
+    #[default]
+    Own,
+    /// A line goes on by itself when there was time to read it. Menus wait.
+    Auto,
+    /// Lines rush by until a menu, the end or a line that the player has not read.
+    Skip,
+    /// The same, but unread lines rush by too.
+    SkipAll,
+}
+
+impl Pace {
+    fn skips(self) -> bool {
+        matches!(self, Self::Skip | Self::SkipAll)
+    }
+}
+
 /// Shows what the story says, letter by letter, and the options to choose from.
 pub struct Talk {
     setter: Typesetter,
@@ -182,6 +210,9 @@ pub struct Talk {
     gone_on: bool,
     /// Letters that were heard, or skipped.
     heard: usize,
+    pace: Pace,
+    /// The player had read this line before.
+    known: bool,
 }
 
 /// What there is at a place of the picture.
@@ -209,6 +240,8 @@ impl Default for Talk {
             selected: None,
             gone_on: false,
             heard: 0,
+            pace: Pace::Own,
+            known: false,
         }
     }
 }
@@ -512,6 +545,7 @@ impl Talk {
             self.whole = false;
             self.gone_on = false;
             self.heard = 0;
+            self.known = play.known();
         }
         if content.buttons != self.content.buttons {
             self.selected = None;
@@ -537,6 +571,33 @@ impl Talk {
             panel.lay_out(setter, play, room)
         });
         self.buttons = buttons.collect();
+        let over = play.story().is_none_or(Story::is_over);
+        if over || !self.may(self.pace) {
+            self.pace = Pace::Own;
+        }
+    }
+
+    /// Whether this line can be gone through like this.
+    fn may(&self, pace: Pace) -> bool {
+        let line = self.content.speech.is_some() && self.content.buttons.is_empty();
+        !pace.skips() || line && (self.known || pace == Pace::SkipAll)
+    }
+
+    /// How the story is gone through. Skipping ends by itself, see [`Pace`].
+    pub fn pace(&self) -> Pace {
+        self.pace
+    }
+
+    /// Goes through the story like this from now on.
+    pub fn set_pace(&mut self, pace: Pace, now: Duration) {
+        if pace == self.pace || !self.may(pace) {
+            return;
+        }
+        if self.pace.skips() || pace.skips() || !self.typing(now) {
+            // A line that is all there gets its whole time, counted from now.
+            self.finish(now);
+        }
+        self.pace = pace;
     }
 
     /// The line begins now.
@@ -571,7 +632,7 @@ impl Talk {
 
     fn speed(&self) -> f32 {
         match &self.content.speech {
-            Some(speech) if !self.whole => speech.speed,
+            Some(speech) if !self.whole && !self.pace.skips() => speech.speed,
             _ => 0.0,
         }
     }
@@ -597,11 +658,19 @@ impl Talk {
 
     /// When the story goes on by itself.
     fn auto(&self) -> Option<Duration> {
-        let wait = self.content.speech.as_ref()?.auto?;
+        let of_author = self.content.speech.as_ref()?.auto;
         if self.gone_on || !self.content.buttons.is_empty() {
             return None;
         }
-        let typed = self.speech.as_ref()?.seconds(self.speed());
+        if self.pace.skips() {
+            return Some(self.began + SKIP);
+        }
+        let speech = self.speech.as_ref()?;
+        let wait = of_author.or_else(|| {
+            let read = READING + speech.count() as f32 * LETTER;
+            (self.pace == Pace::Auto).then_some(read.min(LONGEST))
+        })?;
+        let typed = speech.seconds(self.speed());
         Some(self.began + Duration::try_from_secs_f32(typed + wait).ok()?)
     }
 

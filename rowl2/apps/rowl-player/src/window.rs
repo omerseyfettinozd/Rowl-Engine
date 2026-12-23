@@ -5,7 +5,7 @@ use rowl_platform::input::{Button, Gesture, Gestures, Settings};
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
 
-use rowl_stage::{Play, Spot, Talk, compose};
+use rowl_stage::{Pace, Play, Spot, Talk, compose};
 
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
@@ -51,6 +51,8 @@ pub struct Player {
     wish: GpuWish,
     eyes: Option<Eyes>,
     gestures: Gestures,
+    /// While the key that skips is held: how the story went before.
+    held: Option<Pace>,
     /// How far the wheel was turned since the last step back, in lines.
     wheel: f32,
     /// When the game was last told the time.
@@ -89,6 +91,7 @@ impl Player {
             wish,
             eyes: None,
             gestures: Gestures::new(Settings::default()),
+            held: None,
             wheel: 0.0,
             told: Duration::ZERO,
             changed: false,
@@ -162,6 +165,8 @@ impl Player {
 
     fn gesture(&mut self, window: &Window, now: Duration, gesture: Gesture) {
         match gesture {
+            // Who skips wants to stop with it, not to go on.
+            Gesture::Tap { .. } if self.stop_skipping(now) => return,
             Gesture::Tap {
                 button: Button::Main,
                 at,
@@ -191,8 +196,44 @@ impl Player {
         self.step(now);
     }
 
+    /// Ends skipping; whether there was some.
+    fn stop_skipping(&mut self, now: Duration) -> bool {
+        let skips = matches!(self.talk.pace(), Pace::Skip | Pace::SkipAll);
+        if skips {
+            self.talk.set_pace(Pace::Own, now);
+        }
+        skips
+    }
+
+    /// The key that skips is no longer held.
+    fn let_go(&mut self, now: Duration) {
+        if let Some(before) = self.held.take() {
+            self.stop_skipping(now);
+            if before == Pace::Auto {
+                self.talk.set_pace(before, now);
+            }
+        }
+    }
+
+    /// This way through the story, or the usual one if it is on already.
+    fn toggle(&mut self, pace: Pace, now: Duration) {
+        let on = self.talk.pace() == pace;
+        self.talk.set_pace(if on { Pace::Own } else { pace }, now);
+    }
+
     fn key(&mut self, window: &Window, now: Duration, key: &Key) {
+        let hold = matches!(key.code.as_str(), "ControlLeft" | "ControlRight");
+        if hold && !key.down {
+            self.let_go(now);
+        }
         if !key.down || key.repeat {
+            return;
+        }
+        if hold {
+            self.held.get_or_insert(self.talk.pace());
+            return self.talk.set_pace(Pace::Skip, now);
+        }
+        if key.code != "Tab" && self.stop_skipping(now) {
             return;
         }
         match key.code.as_str() {
@@ -206,6 +247,8 @@ impl Player {
             }
             // The key of a phone that goes back.
             "Backspace" | "PageUp" | "BrowserBack" => self.play.back(),
+            "KeyA" => return self.toggle(Pace::Auto, now),
+            "Tab" => return self.toggle(Pace::Skip, now),
             "F5" => self.play.save(QUICK),
             "F9" => self.play.load(QUICK),
             "F11" => return window.set_fullscreen(!window.fullscreen()),
@@ -322,7 +365,12 @@ impl WindowApp for Player {
             }
             WindowInput::Close => self.over = true,
             WindowInput::MouseLeft => self.talk.select(None),
-            WindowInput::Focused(_) => {}
+            // The key that is held is let go elsewhere.
+            WindowInput::Focused(false) => {
+                self.let_go(now);
+                self.stop_skipping(now);
+            }
+            WindowInput::Focused(true) => {}
         }
     }
 

@@ -8,6 +8,6 @@ mod signature;
 mod time;
 
 pub use files::{SaveError, SaveFiles, Slot, SlotContent};
-pub use module::{NowPlaying, SaveModule, SaveSetup};
+pub use module::{NowPlaying, ReadLines, SaveModule, SaveSetup};
 pub use rollback::{Moment, Rollback};
 pub use signature::SaveKey;

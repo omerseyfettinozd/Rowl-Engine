@@ -7,4 +7,4 @@ mod talk;
 
 pub use play::{Blip, Play, Setup, component_types};
 pub use shot::{Shot, Studio, compose};
-pub use talk::{Spot, Talk};
+pub use talk::{Pace, Spot, Talk};

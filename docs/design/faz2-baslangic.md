@@ -1,0 +1,73 @@
+# Faz 2: sistemler
+
+- **Çıkış ölçütü** (`faz0-yol-haritasi.md` §10): oyuncu uygulaması Linux ve Android'de, K22 "oyuncu" listesinde eski motorla eşit.
+- Liste `ozellik-envanteri.md` içindeki Faz 2 satırlarıdır. Aşağıdaki durumlar 2026-12-23'te `rowl2` kodundan okundu.
+- Çalışma sırası Faz 1 ile aynı: sınama, kod, mutasyon, ikinci göz, `rowl2/check.sh`, commit.
+- Windows ve macOS'ta deneyecek makine yok. İkisi yalnız derlenir; çalıştığı söylenmez.
+
+## 1. Bugün ne var
+
+| Alan | Var | Eksik |
+|---|---|---|
+| Diyalog, seçim | Kutu, daktilo, blip, koşullu ve kilitli seçenek, stil dosyası (OY-01, 02, 03, 05, 07, 08) | Kutu ve düğmeleri `rowl-stage` çizer; `rowl-ui`'ye taşınacak |
+| İlerletme | Okundu kaydı (OY-11), otomatik ilerleme, atlama (OY-09, 10; iş 54) | Ekranda düğme, oyuncunun seçtiği hız |
+| Menüler | Hızlı kayıt (OY-19), kayıt listesi verisi | Başlık, duraklatma, kayıt yuvaları, tercihler, geçmiş (OY-13, 17, 18, 20–23), devam et (OY-21) |
+| Profil | Dosya, okunanlar, kalıcı değişkenler | `settings` alanı hiç uygulanmıyor (OY-25) |
+| Sahne | Arka plan, sprite, kamera konumu ve yakınlığı, paralaks (OY-43, 44) | Geçişler, sarsıntı, flaş, renk tonu, vinyet, kamera süresi (OY-48, 49, 51, 52); katman ve ifade (OY-45, 46), sprite sayfası (OY-47) |
+| Metin | Zengin metin, şekillendirme, yedek yazı tipi (OY-54, 54b, 55, 57) | Yazı ölçeği, yüksek karşıtlık (OY-33, 34) |
+| Ses | Müzik geçişi, SFX, filtre, bastırma, cihaz değişimi (OY-59, 60, 63, 64, 66), satır seslendirmesi | Oyuncunun ses ayarı (OY-61), ortam yatağı (OY-62), uzun müzikte bellek ölçümü (OY-65) |
+| Dil | — | Hepsi (OY-41, 58) |
+| Betik | Koşul, `on_enter`, `on_line`, `on_exit`, değişkenler (HK-06, 07, 09) | Sahne ve ses çağrıları (HK-08), rastgele sayı, `rowl.on` |
+
+`rowl-ui`, `rowl-anim`, `rowl-l10n`, `rowl-a11y` ve `rowl-video` bugün boş crate'tir. Video (OY-68) envanterde Faz 6'dır.
+
+## 2. Dalgalar
+
+| Dalga | İşler | Kapı |
+|---|---|---|
+| E1 İlerletme ve ayar | 54–56 | Okunmamış satır atlanmaz; ayar kapanıp açılınca kalır |
+| E2 Oyuncu ekranları | 57–62 | Fare, klavye ve dokunmayla başlıktan oyuna, kayda ve geri dönülür |
+| E3 Hareket | 63–68 | Geçişler altın karelerle; dururken 0 çizim korunur |
+| E4 Dil ve erişilebilirlik | 69–71 | Dil oyun sırasında değişir; eksik çeviri asıl metne düşer |
+| E5 Ses ve betik | 72–74 | Kaydet, yükle ve geri sar betik çağrılarıyla da aynı sonucu verir |
+| E6 Eşitlik | 75 | Envanterin her Faz 2 satırı Linux ve Android'de tek tek denenir |
+
+## 3. İşler
+
+| No | İş | Bağlı | Bitti sayılır |
+|---|---|---|---|
+| 54 | Otomatik ilerleme ve atlama | — | Menü ve hikâye sonu durdurur; yalnız okunmuş satır atlanır |
+| 55 | Oyuncu ayarları: profil `settings`, sürümlü ve bilinmeyeni koruyan | — | Bozuk değer varsayılana düşer, dosya korunur |
+| 56 | Ayarların uygulanması: metin hızı, otomatik bekleme, atlama kipi, kanal sesleri | 55 | Her ayar çalışırken etki eder |
+| 57 | `rowl-ui` çekirdeği: ekran verisi, taffy yerleşimi, odak ve olay | — | Bir ekran yalnız veriden çizilir; klavyeyle her öğeye gidilir |
+| 58 | Diyalog kutusu ve seçimin `rowl-ui`'ye taşınması | 57 | Altın kareler değişmez |
+| 59 | Başlık ve duraklatma, devam et, iki adımlı çıkış | 57 | En yeni sağlam kayıt açılır, bozuk olan atlanır |
+| 60 | Kayıt ekranı: küçük resim, tarih, sayfa, silme onayı | 57 | Bozuk yuva oyunu durdurmaz, nedeni görünür |
+| 61 | Tercihler ekranı | 56, 57 | 56'daki her ayar buradan değişir |
+| 62 | Geçmiş ekranı | 57 | Kaydırılır; geri sarınca kısalır |
+| 63 | `rowl-anim`: alanları zamana göre değiştirme, eğriler | — | Aynı adımlar aynı değerleri verir; kayıt ortasında da |
+| 64 | Kamera süresi ve sarsıntı | 63 | Beş eğri; azaltılmış harekette sarsıntı yok |
+| 65 | Sahne geçişleri | 63 | Eski motorun 13 türü altın karelerle |
+| 66 | Flaş, renk tonu, vinyet | 63 | Azaltılmış harekette flaş yok |
+| 67 | Karakter: yazarın adlandırdığı sınırsız katman ve ifade, konuşan vurgusu, ağız hareketi | 63 | Dönüşen eski proje aynı görünür |
+| 68 | Sprite sayfası animasyonu | 63 | Görünmeyen animasyon kare çizdirmez |
+| 69 | `rowl-l10n`: katalog, yedek dil zinciri, çoğul | — | Bozuk satır atlanır ve bildirilir |
+| 70 | Menü metinleri katalogdan; dil seçimi | 61, 69 | Koda gömülü oyuncu metni kalmaz |
+| 71 | Yazı ölçeği, yüksek karşıtlık, azaltılmış hareket, arayüzde ad ve rol | 61, 64 | Büyük yazı kutudan taşmaz |
+| 72 | Ortam yatağı ve uzun müzik ölçümü | 56 | Bir saatlik müziğin belleği ölçülür |
+| 73 | Betik: sahne, kamera, ses çağrıları, `rowl.on` | 63 | Yükleme ve geri sarma yan etki üretmez |
+| 74 | Kayıtla uyumlu rastgele sayı | 73 | Yükleyince aynı sayı gelir |
+| 75 | Eşitlik turu | hepsi | Fark listesi boş ya da her satırı gerekçeli |
+
+- **Ekranlar yazarındır (K13):** Hazır gelen başlık, duraklatma ve kayıt ekranları da veri dosyasıdır. Yazar değiştirir, siler, yenisini ekler. Kodda sabit ekran olmaz.
+- **Riskli iş önce:** 57. Ekran biçimi sonradan değişirse 58–62 yeniden yazılır; bu yüzden biçim, kod yazılmadan önce bir başlık ve bir kayıt ekranıyla denenir.
+
+## 4. İlerleme
+
+### İş 54: otomatik ilerleme ve atlama (2026-12-23)
+
+- **Tuşlar (geçici):** `A` otomatik, `Tab` okunmuşları atla, `Ctrl` basılıyken atla; bırakınca otomatik mod açıksa geri gelir. Atlarken başka tuş ya da dokunma yalnız durdurur. Düğmeleri iş 59, okunmamışları da atlama seçeneğini iş 61 getirir.
+- **Otomatik bekleme:** harfler bitince 1,5 sn ve harf başına 0,04 sn, en çok 30 sn. Yazarın satıra koyduğu süre önceliklidir.
+- **Atlama:** satır başına 50 ms. Menü, okunmamış satır ve hikâye sonu bitirir. Pencere odağı gidince de durur.
+- **Okundu bilgisi:** satır gösterilmeden önceki duruma bakılır; bir satır kendini okunmuş göstermez.
+- **Eksik:** seslendirilen satırda sesin bitmesi beklenmiyor (iş 56).

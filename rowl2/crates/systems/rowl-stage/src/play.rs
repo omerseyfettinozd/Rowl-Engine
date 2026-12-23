@@ -10,7 +10,7 @@ use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
 use rowl_runtime::{Runtime, RuntimeBuilder};
-use rowl_save::SaveSetup;
+use rowl_save::{ReadLines, SaveSetup};
 use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
 use rowl_story::{Shown, Story};
@@ -49,6 +49,7 @@ pub struct Play {
     size: [u32; 2],
     project: Arc<ProjectSet>,
     lines: Arc<AtomicU64>,
+    known: bool,
 }
 
 impl fmt::Debug for Play {
@@ -156,6 +157,7 @@ impl Play {
             size,
             project: Arc::clone(game.project()),
             lines,
+            known: false,
         };
         let scene = setup.scene.map(|scene| ("scene", scene.to_string()));
         play.send("rowl.story.start", scene);
@@ -192,8 +194,17 @@ impl Play {
 
     /// Lets time go on.
     pub fn step(&mut self, seconds: f64) {
+        let before = self.lines();
         if let Err(error) = self.runtime.frame(seconds) {
             tracing::error!("the game had to stop: {}", error.message);
+        }
+        if self.lines() != before {
+            // The line itself is noted only in the next frame.
+            let read = self.runtime.assembly().resources.get::<ReadLines>();
+            let line = self.story().and_then(Story::line).and_then(|line| line.id);
+            self.known = read
+                .zip(line)
+                .is_some_and(|(read, id)| read.0.contains(&id));
         }
     }
 
@@ -225,6 +236,11 @@ impl Play {
     /// How many lines were shown so far. A line that comes again counts again.
     pub fn lines(&self) -> u64 {
         self.lines.load(Ordering::Relaxed)
+    }
+
+    /// Whether the player had read the line before it was shown this time, in any save.
+    pub fn known(&self) -> bool {
+        self.known
     }
 
     /// The value of a variable of the story, as text.
