@@ -1,25 +1,75 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crate::choice::{Card, GpuWish, choose};
 use crate::error::RenderError;
+use crate::screen::{Screen, ScreenWindow};
 
 /// A graphics card that is ready to draw.
 pub struct Gpu {
     /// The card and how it is reached, for logs and reports.
     pub name: String,
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
+    lost: Arc<AtomicBool>,
 }
 
 impl Gpu {
     /// Opens a card for pictures that no window shows.
     pub async fn without_window() -> Result<Self, RenderError> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions::default())
-            .await
-            .map_err(|error| RenderError::NoGpu(error.to_string()))?;
-        Self::open(&adapter).await
+        let adapter = ask_system(&instance, None, wgpu::PowerPreference::None).await?;
+        Self::open(instance, adapter).await
     }
 
-    pub(crate) async fn open(adapter: &wgpu::Adapter) -> Result<Self, RenderError> {
+    /// Opens the card that fits a window of `size` pixels best.
+    pub async fn for_window(
+        window: impl ScreenWindow,
+        size: [u32; 2],
+        wish: &GpuWish,
+    ) -> Result<(Self, Screen), RenderError> {
+        let display = Box::new(window.clone());
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(display));
+        let surface = instance
+            .create_surface(window)
+            .map_err(|error| RenderError::NoGpu(error.to_string()))?;
+        let mut fitting = instance.enumerate_adapters(wgpu::Backends::all()).await;
+        fitting.retain(|adapter| adapter.is_surface_supported(&surface));
+        let cards: Vec<Card> = fitting.iter().map(card).collect();
+        let adapter = match choose(&cards, &monitors(), wish) {
+            Some(at) => fitting.swap_remove(at),
+            None => {
+                let power = match wish {
+                    GpuWish::LowPower => wgpu::PowerPreference::LowPower,
+                    _ => wgpu::PowerPreference::HighPerformance,
+                };
+                ask_system(&instance, Some(&surface), power).await?
+            }
+        };
+        let gpu = Self::open(instance, adapter).await?;
+        let screen = Screen::new(&gpu, &gpu.adapter, surface, size)?;
+        Ok((gpu, screen))
+    }
+
+    /// Another window, or a new one after the system took the first away. Images stay.
+    pub fn screen(&self, window: impl ScreenWindow, size: [u32; 2]) -> Result<Screen, RenderError> {
+        let surface = self
+            .instance
+            .create_surface(window)
+            .map_err(|error| RenderError::NoGpu(error.to_string()))?;
+        Screen::new(self, &self.adapter, surface, size)
+    }
+
+    /// Whether the driver gave up, as after an update or a crash of it. Then everything has to
+    /// be made anew, the images as well.
+    pub fn lost(&self) -> bool {
+        self.lost.load(Ordering::Relaxed)
+    }
+
+    async fn open(instance: wgpu::Instance, adapter: wgpu::Adapter) -> Result<Self, RenderError> {
         // What WebGL2 can do is enough. Only the size of images follows the card, since pictures
         // of 4K are common.
         let limits = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits());
@@ -30,15 +80,67 @@ impl Gpu {
             })
             .await
             .map_err(|error| RenderError::NoGpu(error.to_string()))?;
+        let lost = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&lost);
+        device.set_device_lost_callback(move |reason, message| {
+            // The ordinary end of the device comes here, too.
+            if reason != wgpu::DeviceLostReason::Destroyed {
+                tracing::error!("the graphics card was lost: {message}");
+                flag.store(true, Ordering::Relaxed);
+            }
+        });
+        // Without this an error would end the program. A picture may be wrong instead.
+        device.on_uncaptured_error(Arc::new(|error: wgpu::Error| {
+            tracing::error!("the graphics card refused something: {error}");
+        }));
         let info = adapter.get_info();
         Ok(Self {
             name: format!("{} ({})", info.name, info.backend),
+            instance,
+            adapter,
             device,
             queue,
+            lost,
         })
     }
 
     pub(crate) fn longest_side(&self) -> u32 {
         self.device.limits().max_texture_dimension_2d
     }
+}
+
+async fn ask_system(
+    instance: &wgpu::Instance,
+    surface: Option<&wgpu::Surface<'_>>,
+    power_preference: wgpu::PowerPreference,
+) -> Result<wgpu::Adapter, RenderError> {
+    instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference,
+            compatible_surface: surface,
+            ..Default::default()
+        })
+        .await
+        .map_err(|error| RenderError::NoGpu(error.to_string()))
+}
+
+fn card(adapter: &wgpu::Adapter) -> Card {
+    let info = adapter.get_info();
+    Card {
+        name: info.name,
+        vendor: info.vendor,
+        device: info.device,
+        bus: info.device_pci_bus_id,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn monitors() -> Vec<Card> {
+    crate::choice::with_monitor("/sys/class/drm".as_ref())
+}
+
+/// The other systems find the card of the window themselves.
+#[cfg(not(target_os = "linux"))]
+fn monitors() -> Vec<Card> {
+    Vec::new()
 }

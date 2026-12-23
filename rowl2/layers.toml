@@ -75,8 +75,6 @@ internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-sc
 
 [crates.rowl-render]
 layer = 2
-# unsafe: surface creation from a raw window handle
-unsafe_modules = ["src/surface.rs"]
 
 [crates.rowl-text]
 layer = 2

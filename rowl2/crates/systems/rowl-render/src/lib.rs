@@ -4,14 +4,18 @@
 //! do, so a half transparent layer looks as it did where it was painted.
 #![deny(unsafe_code)]
 
+mod choice;
 mod error;
 mod gpu;
 mod mesh;
 mod painter;
 mod picture;
+mod screen;
 mod texture;
 
+pub use choice::GpuWish;
 pub use error::RenderError;
 pub use gpu::Gpu;
-pub use painter::{Painted, Painter};
+pub use painter::{Painted, Painter, Shown};
 pub use picture::Picture;
+pub use screen::{Screen, ScreenWindow};

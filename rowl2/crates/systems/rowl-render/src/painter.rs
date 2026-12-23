@@ -6,6 +6,7 @@ use crate::error::RenderError;
 use crate::gpu::Gpu;
 use crate::mesh::{Mesh, Vertex};
 use crate::picture::Picture;
+use crate::screen::{Next, Screen};
 use crate::texture;
 
 /// What came of drawing one frame.
@@ -17,13 +18,31 @@ pub struct Painted {
     pub missing: BTreeSet<TextureId>,
 }
 
+/// What came of showing one frame in a window.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Shown {
+    /// It is there.
+    Now(Painted),
+    /// The system is busy; draw it again soon.
+    Later,
+    /// Nobody can see the window, so nothing was drawn.
+    Hidden,
+}
+
+struct Pipelines {
+    format: wgpu::TextureFormat,
+    normal: wgpu::RenderPipeline,
+    add: wgpu::RenderPipeline,
+    multiply: wgpu::RenderPipeline,
+}
+
 /// Holds the images and draws the lists.
 pub struct Painter {
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
-    normal: wgpu::RenderPipeline,
-    add: wgpu::RenderPipeline,
-    multiply: wgpu::RenderPipeline,
+    shader: wgpu::ShaderModule,
+    /// One set for each format that was drawn on so far; there are two or three.
+    pipelines: Vec<Pipelines>,
     white: wgpu::BindGroup,
     images: BTreeMap<TextureId, wgpu::BindGroup>,
     vertices: wgpu::Buffer,
@@ -31,12 +50,8 @@ pub struct Painter {
 }
 
 impl Painter {
-    /// A painter for pictures.
+    /// A painter without images.
     pub fn new(gpu: &Gpu) -> Result<Self, RenderError> {
-        Self::with_format(gpu, Picture::FORMAT)
-    }
-
-    fn with_format(gpu: &Gpu, format: wgpu::TextureFormat) -> Result<Self, RenderError> {
         let device = &gpu.device;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
@@ -69,12 +84,10 @@ impl Painter {
             ..Default::default()
         });
         let shader = device.create_shader_module(wgpu::include_wgsl!("quad.wgsl"));
-        let pipeline = |blend| pipeline(device, &layout, &shader, format, blend);
         let white = texture::upload(gpu, [1, 1], &[255; 4])?;
         Ok(Self {
-            normal: pipeline(Blend::Normal),
-            add: pipeline(Blend::Add),
-            multiply: pipeline(Blend::Multiply),
+            shader,
+            pipelines: Vec::new(),
             white: bind(device, &layout, &sampler, &white),
             images: BTreeMap::new(),
             vertices: vertex_buffer(device, 1024),
@@ -106,16 +119,57 @@ impl Painter {
 
     /// Draws a list on a picture, over black.
     pub fn paint(&mut self, gpu: &Gpu, picture: &Picture, list: &DrawList) -> Painted {
-        self.paint_on(gpu, &picture.view, picture.size(), list)
+        self.paint_on(gpu, &picture.view, Picture::FORMAT, picture.size(), list)
+    }
+
+    /// Draws a list in a window, over black. `before_show` runs right before it is shown.
+    pub fn show(
+        &mut self,
+        gpu: &Gpu,
+        screen: &mut Screen,
+        list: &DrawList,
+        before_show: impl FnOnce(),
+    ) -> Result<Shown, RenderError> {
+        let texture = match screen.next(gpu)? {
+            Next::Draw(texture) => texture,
+            Next::Later => return Ok(Shown::Later),
+            Next::Hidden => return Ok(Shown::Hidden),
+        };
+        let format = screen.format();
+        let view = texture.texture.create_view(&wgpu::TextureViewDescriptor {
+            format: Some(format),
+            ..Default::default()
+        });
+        let painted = self.paint_on(gpu, &view, format, screen.size(), list);
+        before_show();
+        gpu.queue.present(texture);
+        Ok(Shown::Now(painted))
+    }
+
+    fn pipelines(&mut self, gpu: &Gpu, format: wgpu::TextureFormat) -> usize {
+        let known = self.pipelines.iter().position(|set| set.format == format);
+        known.unwrap_or_else(|| {
+            let make = |blend| pipeline(&gpu.device, &self.layout, &self.shader, format, blend);
+            self.pipelines.push(Pipelines {
+                format,
+                normal: make(Blend::Normal),
+                add: make(Blend::Add),
+                multiply: make(Blend::Multiply),
+            });
+            self.pipelines.len() - 1
+        })
     }
 
     fn paint_on(
         &mut self,
         gpu: &Gpu,
         target: &wgpu::TextureView,
+        format: wgpu::TextureFormat,
         size: [u32; 2],
         list: &DrawList,
     ) -> Painted {
+        let pipelines = self.pipelines(gpu, format);
+        let pipelines = &self.pipelines[pipelines];
         self.mesh.build(list, size);
         let bytes: &[u8] = bytemuck::cast_slice(&self.mesh.vertices);
         if bytes.len() as u64 > self.vertices.size() {
@@ -155,9 +209,9 @@ impl Painter {
                     },
                 };
                 pass.set_pipeline(match batch.blend {
-                    Blend::Normal => &self.normal,
-                    Blend::Add => &self.add,
-                    Blend::Multiply => &self.multiply,
+                    Blend::Normal => &pipelines.normal,
+                    Blend::Add => &pipelines.add,
+                    Blend::Multiply => &pipelines.multiply,
                 });
                 let [x, y, w, h] = batch.clip;
                 pass.set_scissor_rect(x, y, w, h);

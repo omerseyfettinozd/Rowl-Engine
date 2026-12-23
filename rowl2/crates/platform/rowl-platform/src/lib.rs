@@ -1,4 +1,4 @@
-//! Portable file access and input for Rowl.
+//! Portable windows, input and file access for Rowl.
 
 #![deny(unsafe_code)]
 
@@ -8,6 +8,7 @@ mod memory_storage;
 mod path;
 mod random_read;
 mod storage;
+pub mod window;
 
 pub use dir_storage::DirStorage;
 pub use memory_storage::MemoryStorage;

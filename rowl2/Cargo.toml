@@ -38,6 +38,9 @@ toml = "1.2"
 wgpu = "31.0.1"
 # Only rowl-platform may use it.
 winit = "0.30"
+raw-window-handle = "0.6.2"
+# The clock of the standard library does not work in browsers.
+web-time = "1.1"
 bytemuck = "1"
 pollster = "1.0.3"
 uuid = { version = "1.30", features = ["v5", "v7"] }
