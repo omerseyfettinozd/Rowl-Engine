@@ -183,7 +183,7 @@ fn is_color(text: &str) -> bool {
 
 impl FieldSchema {
     /// Whether `value` fits the field.
-    pub(crate) fn accepts(&self, value: &Value) -> bool {
+    pub fn accepts(&self, value: &Value) -> bool {
         let mut problems = Vec::new();
         self.check_value(&self.type_name, value, "", &mut problems);
         problems.is_empty()
