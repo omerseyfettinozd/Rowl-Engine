@@ -2,14 +2,17 @@
 #![deny(unsafe_code)]
 
 mod fonts;
+mod menus;
 mod panel;
 mod play;
 mod screen;
 mod settings;
 mod shot;
 mod talk;
+mod words;
 
 pub use fonts::Fonts;
+pub use menus::{Menus, Wish};
 pub use play::{Blip, Play, Setup, component_types};
 pub use screen::ScreenView;
 pub use settings::Settings;

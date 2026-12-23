@@ -405,6 +405,14 @@ fn content(play: &Play) -> Content {
 }
 
 impl Talk {
+    /// The time from `since` to `now` does not count for the line.
+    pub fn resume(&mut self, since: Duration, now: Duration) {
+        let time = now.saturating_sub(since);
+        self.began += time;
+        // A voice may have gone on meanwhile, but not after now.
+        self.heard_voice = self.heard_voice.map(|heard| (heard + time).min(now));
+    }
+
     /// Takes in what the story says now.
     pub fn refresh(&mut self, play: &Play, now: Duration) {
         let content = content(play);

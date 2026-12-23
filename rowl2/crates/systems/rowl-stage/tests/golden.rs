@@ -13,7 +13,7 @@ use std::sync::Arc;
 use common::{Folder, id, object, project, scene, start};
 use rowl_platform::MemoryStorage;
 use rowl_schema::{Document, Screen};
-use rowl_stage::{Fonts, ScreenView, Studio};
+use rowl_stage::{Fonts, Menus, ScreenView, Studio};
 use rowl_ui::{Data, Way};
 use serde_json::{Value as Json, json};
 
@@ -264,4 +264,22 @@ fn screens_look_as_they_did() {
         "saves",
         &studio.png(&play, Some(&mut saves), play.size()).unwrap(),
     );
+}
+
+/// The engine's own screens, in a picture that is not as high as the one they were made for.
+#[test]
+fn the_own_screens_look_as_they_did() {
+    let folder = game();
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = start(&folder, &saves, Some(id("a"))).unwrap();
+    play.save("1");
+    play.step(0.0);
+    let mut studio = Studio::open().unwrap();
+    let mut menus = Menus::default();
+    for name in ["title", "pause", "quit"] {
+        assert!(menus.show(&play, name));
+        menus.go(Way::Next);
+        let picture = studio.png(&play, menus.view(), play.size()).unwrap();
+        compare(&format!("own-{name}"), &picture);
+    }
 }

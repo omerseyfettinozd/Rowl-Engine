@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
@@ -10,14 +11,17 @@ use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
 use rowl_runtime::{Runtime, RuntimeBuilder};
-use rowl_save::{PlayerSettings, ReadLines, SaveSetup};
+use rowl_save::{PlayerSettings, ReadLines, SaveFiles, SaveSetup, Slot};
 use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
-use rowl_story::{Shown, Story};
+use rowl_story::{Shown, Story, start_scene};
 use rowl_util::Id;
 
 use crate::fonts::Fonts;
 use crate::settings::{Settings, volumes};
+
+/// The slot that is written when the player leaves.
+const AUTO: &str = "auto";
 
 /// What a player needs to know to start a game.
 pub struct Setup {
@@ -53,6 +57,8 @@ pub struct Play {
     project: Arc<ProjectSet>,
     fonts: Fonts,
     lines: Arc<AtomicU64>,
+    /// How many saves were loaded.
+    loads: Arc<AtomicU64>,
     known: bool,
 }
 
@@ -65,7 +71,10 @@ impl fmt::Debug for Play {
 }
 
 /// Counts lines and tells the author what goes wrong.
-struct Listener(Arc<AtomicU64>);
+struct Listener {
+    lines: Arc<AtomicU64>,
+    loads: Arc<AtomicU64>,
+}
 
 impl EventSink for Listener {
     fn accept(&mut self, desc: &EventTypeDesc, event: &EventRecord) {
@@ -78,7 +87,10 @@ impl EventSink for Listener {
                 tracing::warn!("{}: {}", text("code"), text("message"));
             }
             "rowl.story.line_shown" => {
-                self.0.fetch_add(1, Ordering::Relaxed);
+                self.lines.fetch_add(1, Ordering::Relaxed);
+            }
+            "rowl.save.loaded" => {
+                self.loads.fetch_add(1, Ordering::Relaxed);
             }
             "rowl.audio.speakers" if event.data.get("late") == Some(&Value::Bool(true)) => {
                 let late = match event.data.get("latency_ms") {
@@ -139,13 +151,48 @@ impl Play {
         Self::with_story(&story, setup)
     }
 
+    /// Opens a game without starting its story, for a title. [`Play::begin`] starts it.
+    pub fn open(setup: Setup) -> Result<Self, GameError> {
+        let play = Self::ready(&setup.files.story()?, setup)?;
+        let start = play
+            .story()
+            .and_then(|story| start_scene(story.book(), &BTreeMap::new()));
+        start.map(|_| play).ok_or(GameError::NoStart)
+    }
+
     /// Starts a game whose story is not the one in its files; `story` has what [`Files::story`]
     /// would give. The files only serve pictures and sounds.
     pub fn with_story(story: &BTreeMap<String, Vec<u8>>, setup: Setup) -> Result<Self, GameError> {
+        let scene = setup.scene;
+        let mut play = Self::ready(story, setup)?;
+        play.begin(scene);
+        match play.playing() {
+            true => Ok(play),
+            false => Err(GameError::NoStart),
+        }
+    }
+
+    /// Starts the story, or starts it again.
+    pub fn begin(&mut self, scene: Option<Id>) {
+        let scene = scene.map(|scene| ("scene", scene.to_string()));
+        self.send("rowl.story.start", scene);
+        self.step(0.0);
+    }
+
+    /// Whether the story has started.
+    pub fn playing(&self) -> bool {
+        self.story().is_some_and(|story| story.scene().is_some())
+    }
+
+    fn ready(story: &BTreeMap<String, Vec<u8>>, setup: Setup) -> Result<Self, GameError> {
         let files = setup.files;
         let game = Game::new(story, Limits::default())?;
         let lines = Arc::default();
-        let listener = Listener(Arc::clone(&lines));
+        let loads = Arc::default();
+        let listener = Listener {
+            lines: Arc::clone(&lines),
+            loads: Arc::clone(&loads),
+        };
         let saves = SaveSetup {
             storage: setup.saves,
             device: setup.device,
@@ -162,18 +209,13 @@ impl Play {
             size,
             project: Arc::clone(game.project()),
             lines,
+            loads,
             known: false,
         };
         // The settings of the player are read before anything is heard.
         play.step(0.0);
         play.set_volumes(&BTreeMap::new());
-        let scene = setup.scene.map(|scene| ("scene", scene.to_string()));
-        play.send("rowl.story.start", scene);
-        play.step(0.0);
-        match play.story().and_then(Story::scene) {
-            Some(_) => Ok(play),
-            None => Err(GameError::NoStart),
-        }
+        Ok(play)
     }
 
     /// Lets a letter be heard. The story does not go on.
@@ -209,6 +251,11 @@ impl Play {
     /// A setting as it was set, one of the game's own among them.
     pub fn setting(&self, name: &str) -> Option<&Value> {
         self.set_values()?.get(name)
+    }
+
+    /// Everything that the player has set, by name.
+    pub(crate) fn all_settings(&self) -> BTreeMap<String, Value> {
+        self.set_values().cloned().unwrap_or_default()
     }
 
     /// Changes a setting, see [`Settings`]; `None` makes it as usual. `volume` is for everything
@@ -336,6 +383,45 @@ impl Play {
     /// Goes on from a save.
     pub fn load(&mut self, slot: &str) {
         self.send("rowl.save.load", Some(("slot", slot.to_owned())));
+    }
+
+    /// Goes on from a save at once. Tells whether it could be read; if not, nothing changed.
+    pub fn resume(&mut self, slot: &str) -> bool {
+        let before = self.loads.load(Ordering::Relaxed);
+        self.load(slot);
+        self.step(0.0);
+        self.loads.load(Ordering::Relaxed) != before
+    }
+
+    /// The saves of this game, the newest first. Those that cannot be read come last.
+    pub fn saves(&self) -> Vec<Slot> {
+        let files = self.runtime.assembly().services.get::<SaveFiles>();
+        let Some(Ok(mut slots)) = files.map(|files| files.list()) else {
+            return Vec::new();
+        };
+        // The times have one form, so that they are in order as texts.
+        let time = |slot: &Slot| {
+            let content = slot.content.as_ref().ok()?;
+            Some((content.saved_at.clone(), content.save_id))
+        };
+        slots.sort_by_key(|slot| Reverse(time(slot)));
+        slots
+    }
+
+    /// Goes on from the newest save that can be loaded. Tells whether there was one.
+    pub fn resume_newest(&mut self) -> bool {
+        let slots = self.saves().into_iter();
+        let good = slots.filter(|slot| slot.content.is_ok());
+        let names: Vec<_> = good.map(|slot| slot.name).collect();
+        names.iter().any(|name| self.resume(name))
+    }
+
+    /// Saves for the player who leaves without having done so.
+    pub fn save_for_later(&mut self) {
+        if self.playing() && !self.story().is_none_or(Story::is_over) {
+            self.save(AUTO);
+        }
+        self.flush();
     }
 
     /// Writes down what is not yet on the disk; to be called before the program may end.

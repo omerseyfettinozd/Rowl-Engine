@@ -5,12 +5,18 @@ use rowl_platform::input::{Button, Gesture, Gestures, Settings};
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
 
-use rowl_stage::{Pace, Play, Spot, Talk, compose};
+use rowl_game::GameError;
+use rowl_stage::{Menus, Pace, Play, Spot, Talk, Wish, compose, overlay};
+use rowl_story::Story;
+use rowl_ui::Way;
 
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
 /// How long the system gets when it cannot take a picture.
 const BUSY: Duration = Duration::from_millis(16);
+
+/// From one picture to the next where letters move.
+const FRAME: Duration = Duration::from_millis(16);
 
 /// How often in a row drawing may fail before the player gives up, and the time in between.
 const TRIES: u32 = 10;
@@ -44,15 +50,25 @@ impl Eyes {
     }
 }
 
+/// Opens the game anew, for its title.
+pub type Reopen = Box<dyn Fn() -> Result<Play, GameError>>;
+
 /// A game in a window.
 pub struct Player {
     play: Play,
+    menus: Menus,
+    /// Since when a screen is open. The time in it does not count for the line below.
+    paused: Option<Duration>,
+    /// `None` when the game goes without a title.
+    reopen: Option<Reopen>,
     talk: Talk,
     wish: GpuWish,
     eyes: Option<Eyes>,
     gestures: Gestures,
     /// While the key that skips is held: how the story went before.
     held: Option<Pace>,
+    /// The key that turns the way around is held.
+    shift: bool,
     /// How far the wheel was turned since the last step back, in lines.
     wheel: f32,
     /// When the game was last told the time.
@@ -81,17 +97,36 @@ pub struct Player {
 }
 
 impl Player {
+    /// Shows the title of a game.
+    pub fn with_title(reopen: Reopen, wish: GpuWish) -> Result<Self, GameError> {
+        let mut new = Self::new(reopen()?, wish);
+        new.menus = Menus::at_title(&mut new.play);
+        new.talk.refresh(&new.play, Duration::ZERO);
+        // Without a title there is nothing to come back to.
+        new.reopen = new.menus.name().is_some().then_some(reopen);
+        Ok(new)
+    }
+
+    /// The name of the game.
+    pub fn title(&self) -> &str {
+        self.play.title()
+    }
+
     /// Shows a game that has started.
     pub fn new(play: Play, wish: GpuWish) -> Self {
         let mut talk = Talk::default();
         talk.refresh(&play, Duration::ZERO);
         Self {
             play,
+            menus: Menus::default(),
+            paused: None,
+            reopen: None,
             talk,
             wish,
             eyes: None,
             gestures: Gestures::new(Settings::default()),
             held: None,
+            shift: false,
             wheel: 0.0,
             told: Duration::ZERO,
             changed: false,
@@ -147,10 +182,136 @@ impl Player {
         self.busy = Some(AGAIN);
     }
 
+    /// Opens a screen; the story waits for it.
+    fn pause(&mut self, now: Duration) {
+        self.stop_skipping(now);
+        self.held = None;
+        if self.menus.show(&self.play, "pause") {
+            self.paused = Some(now);
+            self.changed = true;
+        }
+    }
+
+    /// The line goes on where it was when the last screen is closed.
+    fn go_on(&mut self, now: Duration) {
+        if self.menus.name().is_none()
+            && let Some(since) = self.paused.take()
+        {
+            self.talk.resume(since, now);
+            self.told = now;
+        }
+    }
+
+    /// Leaves the story for the title.
+    fn leave(&mut self, now: Duration) {
+        self.play.save_for_later();
+        let Some(reopen) = &self.reopen else {
+            self.over = true;
+            return;
+        };
+        match reopen() {
+            Ok(play) => {
+                self.play = play;
+                self.paused = None;
+                self.menus = Menus::at_title(&mut self.play);
+                self.talk = Talk::default();
+                self.talk.refresh(&self.play, now);
+                self.told = now;
+                self.wheel = 0.0;
+                self.ahead.clear();
+                self.changed = true;
+            }
+            Err(error) => {
+                tracing::error!("{error}");
+                self.over = true;
+            }
+        }
+    }
+
+    /// Does what the chosen button of a screen is for.
+    fn press(&mut self, now: Duration) {
+        let wish = self.menus.press(&mut self.play);
+        self.go_on(now);
+        match wish {
+            Some(Wish::Title) => return self.leave(now),
+            Some(Wish::Quit) => {
+                self.play.save_for_later();
+                self.over = true;
+            }
+            Some(Wish::Auto) => self.talk.set_pace(Pace::Auto, now),
+            Some(Wish::Skip) => self.talk.set_pace(self.talk.skipping(), now),
+            None => {}
+        }
+        self.talk.refresh(&self.play, now);
+        self.changed = true;
+    }
+
+    /// Closes a screen. At the title it is asked whether that is the end.
+    fn close(&mut self, now: Duration) {
+        if self.menus.name() == Some("title") {
+            self.menus.show(&self.play, "quit");
+        } else {
+            self.menus.close(&self.play);
+            self.go_on(now);
+        }
+        self.changed = true;
+    }
+
+    /// A pointer while a screen is open.
+    fn point(&mut self, window: &Window, now: Duration, gesture: Gesture) {
+        let place = |play: &Play, at| {
+            let view = Viewport::fit(
+                play.size().map(|side| side as f32),
+                window.size().map(|side| side as f32),
+            );
+            view.map(|view| view.to_picture(at))
+        };
+        let on = |this: &mut Self, at| {
+            let place = place(&this.play, at);
+            let view = this.menus.view();
+            place.zip(view).is_some_and(|(at, view)| view.point(at))
+        };
+        match gesture {
+            Gesture::Hover { at } => {
+                on(self, at);
+            }
+            Gesture::Tap {
+                button: Button::Main,
+                at,
+                ..
+            } if on(self, at) => self.press(now),
+            Gesture::Tap {
+                button: Button::Second,
+                ..
+            } => self.close(now),
+            _ => {}
+        }
+    }
+
+    /// A key while a screen is open.
+    fn menu_key(&mut self, window: &Window, now: Duration, key: &Key) {
+        self.menus.go(match key.code.as_str() {
+            "ArrowLeft" => Way::Left,
+            "ArrowRight" => Way::Right,
+            "ArrowUp" => Way::Up,
+            "ArrowDown" => Way::Down,
+            "Tab" if self.shift => Way::Back,
+            "Tab" => Way::Next,
+            "Enter" | "NumpadEnter" | "Space" if !key.repeat => return self.press(now),
+            // The key for a pause does not end the game.
+            "KeyP" if self.menus.name() == Some("title") => return,
+            "Escape" | "KeyP" | "BrowserBack" if !key.repeat => return self.close(now),
+            "F11" if !key.repeat => return window.set_fullscreen(!window.fullscreen()),
+            _ => return,
+        });
+    }
+
     /// All letters of the line, or the next line.
     fn advance(&mut self, now: Duration) {
         if self.talk.typing(now) {
             self.talk.finish(now);
+        } else if self.play.story().is_none_or(Story::is_over) && self.reopen.is_some() {
+            self.leave(now);
         } else {
             self.play.advance();
         }
@@ -164,6 +325,9 @@ impl Player {
     }
 
     fn gesture(&mut self, window: &Window, now: Duration, gesture: Gesture) {
+        if self.menus.name().is_some() {
+            return self.point(window, now, gesture);
+        }
         match gesture {
             // Who skips wants to stop with it, not to go on.
             Gesture::Tap { .. } if self.stop_skipping(now) => return,
@@ -176,6 +340,10 @@ impl Player {
                 Spot::Locked => return,
                 Spot::Empty => self.advance(now),
             },
+            Gesture::Tap {
+                button: Button::Second,
+                ..
+            } => return self.pause(now),
             Gesture::Hover { at } => {
                 return self.talk.select(match self.spot(window, at) {
                     Spot::Open(option) => Some(option),
@@ -220,6 +388,12 @@ impl Player {
         if hold && !key.down {
             self.let_go(now);
         }
+        if matches!(key.code.as_str(), "ShiftLeft" | "ShiftRight") {
+            self.shift = key.down;
+        }
+        if key.down && self.menus.name().is_some() {
+            return self.menu_key(window, now, key);
+        }
         if !key.down || key.repeat {
             return;
         }
@@ -239,8 +413,9 @@ impl Player {
                 self.talk.select_next(key.code == "ArrowUp");
                 return;
             }
-            // The key of a phone that goes back.
-            "Backspace" | "PageUp" | "BrowserBack" => self.play.back(),
+            "Backspace" | "PageUp" => self.play.back(),
+            // The last one is the key of a phone.
+            "Escape" | "KeyP" | "BrowserBack" => return self.pause(now),
             "KeyA" => {
                 let auto = self.talk.pace() == Pace::Auto;
                 let pace = if auto { Pace::Own } else { Pace::Auto };
@@ -265,13 +440,15 @@ impl Player {
 
     /// Makes sure that the images of the scene are there, and one more.
     fn load(&mut self, more: Option<&str>) {
-        let (Some(eyes), Some(view)) = (&mut self.eyes, self.play.view()) else {
+        let Some(eyes) = &mut self.eyes else {
             return;
         };
         let files = self.play.files();
         let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
-        let shown = view.images().into_iter();
+        let shown = self.play.view().into_iter().flat_map(|view| view.images());
         let shown = shown.chain(self.talk.images()).chain(more);
+        let menu = self.menus.view();
+        let shown = shown.chain(menu.iter().flat_map(|menu| menu.images()));
         let failed = eyes
             .images
             .prepare(&eyes.gpu, &mut eyes.painter, shown, read);
@@ -283,6 +460,11 @@ impl Player {
     /// Loads what the scene needs and makes the list to draw.
     fn look(&mut self) {
         self.load(None);
+        // A screen can be there without a scene.
+        self.scene = DrawList {
+            size: self.play.size().map(|side| side as f32),
+            quads: Vec::new(),
+        };
         if let (Some(eyes), Some(view)) = (&self.eyes, self.play.view()) {
             self.scene = view.draw_list(|name| eyes.images.get(name));
             let ahead = self.play.images_ahead().into_iter();
@@ -321,6 +503,7 @@ impl WindowApp for Player {
                 Ok(eyes) => {
                     self.eyes = Some(eyes);
                     self.talk.forget();
+                    self.menus.forget();
                     // Its textures are gone.
                     self.list = DrawList::default();
                 }
@@ -334,7 +517,8 @@ impl WindowApp for Player {
     }
 
     fn closed(&mut self) {
-        self.play.flush();
+        // On a phone the program may never come back.
+        self.play.save_for_later();
         if let Some(eyes) = &mut self.eyes {
             eyes.screen = None;
         }
@@ -365,6 +549,7 @@ impl WindowApp for Player {
             WindowInput::MouseLeft => self.talk.select(None),
             // The key that is held is let go elsewhere.
             WindowInput::Focused(false) => {
+                self.shift = false;
                 self.let_go(now);
                 self.stop_skipping(now);
             }
@@ -382,12 +567,14 @@ impl WindowApp for Player {
         }
         // What nobody could see yet is not over.
         let seen = self.shown.as_ref() == Some(&self.list) && !self.hidden;
+        let paused = self.menus.name().is_some();
         self.talk.listen(self.play.speaks(), now);
-        if seen && self.talk.is_due(now) {
+        if seen && !paused && self.talk.is_due(now) {
             self.play.advance();
             self.step(now);
         }
-        if let Some(blip) = self.talk.blip(now)
+        if !paused
+            && let Some(blip) = self.talk.blip(now)
             && !self.hidden
         {
             self.play.blip(blip);
@@ -409,8 +596,14 @@ impl WindowApp for Player {
         }
         if let Some(eyes) = &mut self.eyes {
             let (scene, talk) = (&self.scene, &mut self.talk);
-            self.list = compose(scene, talk, now, window.size(), &eyes.images);
-            for part in self.talk.new_parts() {
+            let clock = self.paused.unwrap_or(now);
+            self.list = compose(scene, talk, clock, window.size(), &eyes.images);
+            let mut parts = self.talk.new_parts();
+            if let Some(menu) = self.menus.view() {
+                overlay(&mut self.list, menu, now, window.size(), &eyes.images);
+                parts.extend(menu.new_parts());
+            }
+            for part in parts {
                 if let Err(error) = eyes.painter.set_part(&eyes.gpu, &part) {
                     tracing::warn!("letters cannot be shown: {error}");
                 }
@@ -423,7 +616,11 @@ impl WindowApp for Player {
             self.load(Some(&name));
             return Next::After(Duration::ZERO);
         }
-        match self.talk.wait(now) {
+        let wait = match self.menus.view() {
+            Some(menu) => menu.moves().then_some(FRAME),
+            None => self.talk.wait(now),
+        };
+        match wait {
             // The system tells when the window can be seen again.
             Some(time) if !self.hidden => Next::After(time),
             _ => Next::Wait,

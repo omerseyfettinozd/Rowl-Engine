@@ -74,27 +74,36 @@ fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {
         }
         _ => Arc::new(MemoryStorage::default()),
     };
-    let play = Play::start(Setup {
-        files,
-        saves,
-        device: device(folders::user_state().map(|folder| folder.join("rowl"))),
-        scene: options.scene,
-        speaker: match options.shot {
-            Some(_) => Box::new(|_| Box::new(Silence)),
-            None => Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),
+    let device = device(folders::user_state().map(|folder| folder.join("rowl")));
+    let quiet = options.shot.is_some();
+    let scene = options.scene;
+    let setup = move || Setup {
+        files: files.clone(),
+        saves: Arc::clone(&saves),
+        device,
+        scene,
+        speaker: match quiet {
+            true => Box::new(|_| Box::new(Silence)),
+            false => Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),
         },
-    })?;
+    };
     if let Some(file) = options.shot {
+        let play = Play::start(setup())?;
         let picture = Studio::open()?.png(&play, None, play.size())?;
         std::fs::write(file, picture)?;
         return Ok(());
     }
+    // Who asks for a scene wants to see that, and a trial presses keys for the story.
+    let player = if scene.is_some() || options.trial.is_some() {
+        Player::new(Play::start(setup())?, options.gpu)
+    } else {
+        Player::with_title(Box::new(move || Play::open(setup())), options.gpu)?
+    };
     let settings = WindowSettings {
-        title: play.title().to_owned(),
+        title: player.title().to_owned(),
         size: [1280.0, 720.0],
         fullscreen: !options.window,
     };
-    let player = Player::new(play, options.gpu);
     if options.trial.is_some() {
         return Ok(run(settings, Trial::new(player, started, options.trial))?);
     }

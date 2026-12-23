@@ -159,6 +159,10 @@ fn changed(look: &Data, state: &str) -> Option<Data> {
 /// A screen that is shown.
 pub struct ScreenView {
     sheet: Sheet,
+    /// The height that it was made for.
+    height: Option<f32>,
+    /// How large its own units are in the picture.
+    unit: f32,
     data: Data,
     page: Page,
     setter: Typesetter,
@@ -186,6 +190,8 @@ impl ScreenView {
             check_all(root, &mut complaints);
         }
         let new = Self {
+            height: screen.height.filter(|it| *it > 0).map(|it| it as f32),
+            unit: 1.0,
             page: sheet.page(Data::new()),
             sheet,
             data: Data::new(),
@@ -286,6 +292,8 @@ impl ScreenView {
             return;
         }
         self.laid_out = wanted;
+        self.unit = self.height.map_or(1.0, |height| size[1].max(1.0) / height);
+        let size = size.map(|side| side / self.unit);
         let letters = self.letters(None);
         let (page, setter) = (&mut self.page, &mut self.setter);
         page.lay_out(size, |page, at, room| {
@@ -334,7 +342,7 @@ impl ScreenView {
 
     /// The pointer is at a place of the picture. Tells whether a button that can be used is there.
     pub fn point(&mut self, place: [f32; 2]) -> bool {
-        let at = self.page.at(place);
+        let at = self.page.at(place.map(|part| part / self.unit));
         let at = at.filter(|at| self.page.pieces[*at].open());
         // Keys go on from where the pointer was.
         self.chosen = at.or(self.chosen);
@@ -367,6 +375,8 @@ impl ScreenView {
     ) {
         let letters = self.letters(self.chosen);
         self.setter.begin();
+        let first = quads.len();
+        let scale = scale * self.unit;
         for (at, piece) in self.page.pieces.iter().enumerate() {
             let Letters {
                 look: text,
@@ -436,6 +446,15 @@ impl ScreenView {
                 opacity: *opacity,
             };
             self.setter.draw(block, show, quads);
+        }
+        if self.unit != 1.0 {
+            for quad in &mut quads[first..] {
+                let Rect { x, y, w, h } = quad.rect;
+                let [x, y, w, h] = [x, y, w, h].map(|part| part * self.unit);
+                quad.rect = Rect::new(x, y, w, h);
+                quad.radius *= self.unit;
+                quad.ring *= self.unit;
+            }
         }
     }
 

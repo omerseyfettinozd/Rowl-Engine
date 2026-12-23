@@ -86,6 +86,8 @@ pub struct Slot {
 pub struct SlotContent {
     /// Titles and the line on the screen.
     pub label: SaveLabel,
+    /// Later saves have greater ones, also within a second.
+    pub save_id: Id,
     /// UTC time.
     pub saved_at: String,
     /// Seconds played.
@@ -177,6 +179,7 @@ impl SaveFiles {
             .map(|name| Slot {
                 content: self.read(&name).map(|save| SlotContent {
                     label: save.label,
+                    save_id: save.save_id,
                     saved_at: save.saved_at,
                     playtime_s: save.playtime_s,
                 }),

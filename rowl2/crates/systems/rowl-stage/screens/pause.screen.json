@@ -1,0 +1,161 @@
+{
+  "format": "rowl.screen/1",
+  "id": "7e809293-fe51-54de-a7ac-98960e0177e1",
+  "name": "pause",
+  "height": 1080,
+  "root": {
+    "id": "28f1b36b-0dd3-58d9-b655-41a237b3bc10",
+    "type": "box",
+    "layout": {
+      "padding": [
+        "7%",
+        "9%"
+      ],
+      "justify": "center",
+      "gap": 36
+    },
+    "look": {
+      "background": "#020617d9"
+    },
+    "children": [
+      {
+        "id": "49bdd2b4-f2b0-5f2f-8dab-cf66cdef2b7f",
+        "type": "text",
+        "text": "{word_paused}",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 64,
+          "line_height": 1.15
+        }
+      },
+      {
+        "id": "9545f54a-9828-5f96-9fe7-505233bffa09",
+        "type": "box",
+        "layout": {
+          "gap": 14,
+          "width": "30%",
+          "min_width": 320
+        },
+        "children": [
+          {
+            "id": "5acff932-ce3a-5a1c-a6d4-f840de2aab9c",
+            "type": "button",
+            "do": "close",
+            "text": "{word_resume}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            }
+          },
+          {
+            "id": "0b588a9e-994f-5383-b848-836679c3c820",
+            "type": "button",
+            "do": "back",
+            "text": "{word_step_back}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            }
+          },
+          {
+            "id": "c376b0c7-edd2-57fa-888d-e68bfdcffccc",
+            "type": "button",
+            "do": "open",
+            "text": "{word_to_title}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "leave"
+            },
+            "when": "has_title"
+          },
+          {
+            "id": "62046ba5-4920-552a-b08e-7cd0ae0a9140",
+            "type": "button",
+            "do": "open",
+            "text": "{word_quit}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "quit"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

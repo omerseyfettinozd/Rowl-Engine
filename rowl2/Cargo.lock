@@ -3041,6 +3041,8 @@ dependencies = [
  "rowl-platform",
  "rowl-render",
  "rowl-stage",
+ "rowl-story",
+ "rowl-ui",
  "rowl-util",
  "tracing",
  "tracing-subscriber",

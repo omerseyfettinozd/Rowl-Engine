@@ -37,6 +37,10 @@ object! {
         /// The font of all texts that do not ask for another one: the path of a
         /// file in `assets/fonts` without its ending, or the name of a family in one. Without it the engine's own is used.
         font "font": Option<String> = omit(None),
+        /// The screens the player opens by itself, by what they are for, such as `title` and
+        /// `pause`. `None` means that there is none. Without an entry it is the screen of that
+        /// name, or else the engine's own.
+        screens "screens": BTreeMap<String, Option<Id>> = omit_map,
         /// Signs saves, so that edited ones can be told apart. They still load.
         save_signing "save_signing": bool = omit(false),
         /// Raised by the editor after every completed save.
@@ -58,6 +62,7 @@ impl Project {
             if_false: IfFalse::Hidden,
             rollback_steps: 50,
             font: None,
+            screens: BTreeMap::new(),
             save_signing: false,
             revision: 0,
             extra: BTreeMap::new(),
@@ -175,6 +180,9 @@ object! {
         name "name": String = required,
         /// What is on it.
         root "root": Option<ScreenNode> = omit(None),
+        /// The height of the picture its sizes are meant for. It is scaled to that of the
+        /// project; without one they are the same.
+        height "height": Option<u32> = omit(None),
     }
 }
 

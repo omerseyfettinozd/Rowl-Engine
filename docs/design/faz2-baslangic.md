@@ -66,7 +66,7 @@
 
 ### İş 54: otomatik ilerleme ve atlama (2026-12-23)
 
-- **Tuşlar (geçici):** `A` otomatik, `Tab` okunmuşları atla, `Ctrl` basılıyken atla; bırakınca otomatik mod açıksa geri gelir. Atlarken başka tuş ya da dokunma yalnız durdurur. Düğmeleri iş 59, okunmamışları da atlama seçeneğini iş 61 getirir.
+- **Tuşlar (geçici):** `A` otomatik, `Tab` okunmuşları atla, `Ctrl` basılıyken atla; bırakınca otomatik mod açıksa geri gelir. Atlarken başka tuş ya da dokunma yalnız durdurur. Yazar `auto` ve `skip` işleriyle düğme koyabilir (iş 59); okunmamışları da atlama seçeneğini iş 61 getirir.
 - **Otomatik bekleme:** harfler bitince 1,5 sn ve harf başına 0,04 sn, en çok 30 sn. Yazarın satıra koyduğu süre önceliklidir.
 - **Atlama:** satır başına 50 ms. Menü, okunmamış satır ve hikâye sonu bitirir. Pencere odağı gidince de durur.
 - **Okundu bilgisi:** satır gösterilmeden önceki duruma bakılır; bir satır kendini okunmuş göstermez.
@@ -130,7 +130,20 @@
 - Yazı ayarları içerideki parçalara miras kalır, saydamlık çarpılır. Görünüşte de `"{ad}"` kullanılır: kayıt yuvasının resmi böyle gelir.
 - Yazar `hover` ya da `disabled` vermezse seçili düğme hafif aydınlanır, kullanılamayan yarı saydam olur. Oyuncu nerede olduğunu her zaman görür.
 - Altın kareler: `title`, `saves`. Eski `a` ve `b` değişmedi.
-- **Eksik:** diyalog kutusu ve seçim hâlâ kendi koduyla çizilir (58b); ekranlar oyuncu penceresine iş 59'da bağlanır.
+- **Eksik:** diyalog kutusu ve seçim hâlâ kendi koduyla çizilir (58b); ekranlar oyuncu penceresine iş 59'da bağlandı.
+
+### İş 59: başlık ve duraklatma (2026-12-24)
+
+- Oyun başlıkla açılır: **Devam et** (yalnız sağlam kayıt varsa), **Yeni oyun**, **Çıkış**. Oyunda `Esc`, `P`, sağ tık ve telefonun geri tuşu duraklatır; aynı tuşlar menüyü kapatır. Duraklatmada: oyuna dön, bir adım geri, ana menü, çıkış.
+- Çıkış ve ana menü önce sorar. Çıkarken, ana menüye dönerken ve pencere kapanırken yer `auto` yuvasına kaydedilir.
+- **Devam et** en yeni sağlam kaydı açar; bozuk ya da başka oyunun kaydı atlanır. Aynı saniyede yazılanlarda sonraki kayıt kazanır.
+- Menü açıkken yazı, otomatik ilerleme ve atlama durur. Kapanınca satır kaldığı harften sürer.
+- **Dört hazır ekran yalnız veridir** (`rowl-stage/screens/`: `title`, `pause`, `quit`, `leave`). Yazar aynı adla ekran koyarsa o kullanılır; `project.rowl.json` içinde `screens` başka bir ekranı seçer, `null` ekranı kaldırır (başlıksız oyun doğrudan başlar).
+- Ekranın `height` alanı, ölçülerin hangi yükseklik için verildiğini söyler; motor ekranı projenin çözünürlüğüne ölçekler.
+- Düğme işleri: `start`, `continue`, `load {slot}`, `back`, `open {screen}`, `close`, `set {name, value}`, `title`, `quit`, `auto`, `skip`. Bilinmeyen iş günlüğe yazılır, oyunu bozmaz.
+- Ekranların gördüğü değerler: `title`, `version`, `has_title`, `playing`, `can_continue`, `has_problem`, `problem`, oyuncu ayarları, hazır sözcükler (`word_…`; ilk dil Türkçe ise Türkçe).
+- `--scene` ve `--trial` başlığı atlar.
+- **Eksik:** hazır sözcüklerin çeviri dosyasına taşınması (iş 70), hikâye değişkenlerinin ekranlarda görünmesi.
 
 ### Yazarın yazı tipleri (2026-12-24)
 

@@ -7,4 +7,4 @@ mod window;
 
 pub use home::{device, saves};
 pub use trial::Trial;
-pub use window::Player;
+pub use window::{Player, Reopen};

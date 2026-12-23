@@ -6,11 +6,14 @@ use std::sync::Arc;
 use rowl_game::Files;
 use rowl_text::{DEFAULT_FONT, Typesetter};
 
+/// Its name and the content of its file.
+type Font = (String, Arc<[u8]>);
+
 /// The fonts of a game. Copies share them.
 #[derive(Clone, Default)]
 pub struct Fonts {
     /// By their paths in `assets/fonts` without their endings.
-    files: Vec<(String, Arc<[u8]>)>,
+    files: Vec<Font>,
     /// The one for texts that do not ask for another.
     default: Option<String>,
 }
@@ -24,9 +27,9 @@ impl fmt::Debug for Fonts {
 
 impl PartialEq for Fonts {
     fn eq(&self, other: &Self) -> bool {
-        let same = |((one, a), (two, b)): (&(String, Arc<[u8]>), &(String, Arc<[u8]>))| {
-            // This is asked all the time, and mostly about the same files.
-            one == two && (Arc::ptr_eq(a, b) || a == b)
+        // This is asked all the time, and mostly about the same files.
+        let same = |(one, two): (&Font, &Font)| {
+            one.0 == two.0 && (Arc::ptr_eq(&one.1, &two.1) || one.1 == two.1)
         };
         self.default == other.default
             && self.files.len() == other.files.len()
@@ -38,7 +41,7 @@ impl Eq for Fonts {}
 
 impl Fonts {
     pub(crate) fn read(files: &Files, default: Option<String>) -> Self {
-        let mut fonts: Vec<(String, Arc<[u8]>)> = Vec::new();
+        let mut fonts: Vec<Font> = Vec::new();
         for path in files.fonts() {
             let path = path.as_str();
             let file = path.strip_prefix("assets/").unwrap_or(path);

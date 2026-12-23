@@ -689,3 +689,23 @@ fn nobody_is_cut_off() {
     talk.set_pace(Pace::SkipAll, at(9.0));
     assert!(talk.is_due(at(9.06)));
 }
+
+#[test]
+fn a_pause_does_not_count() {
+    let folder = long_game("pause");
+    let notes = Notes::default();
+    let mut play = start_with(&folder, &Arc::default(), None, Box::new(notes.clone())).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    talk.set_pace(Pace::Auto, at(0.0));
+    // The line would have been due after 1.78 seconds.
+    talk.resume(at(1.0), at(61.0));
+    assert!(!talk.is_due(at(61.7)) && talk.is_due(at(61.8)));
+    // A voice that ends in the pause keeps nobody waiting for as long again.
+    next(&mut play, &mut talk, 100.0);
+    notes.speak(true);
+    talk.listen(play.speaks(), at(150.0));
+    notes.speak(false);
+    talk.resume(at(101.0), at(160.0));
+    assert!(!talk.is_due(at(161.0)) && talk.is_due(at(161.1)));
+}
