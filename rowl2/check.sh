@@ -16,10 +16,11 @@ step() {
   fi
   rm -f "$log"
 }
-portable=(-p rowl-platform -p rowl-util -p rowl-telemetry -p rowl-schema -p rowl-scene -p rowl-module -p rowl-story -p rowl-vfs -p rowl-runtime)
+portable=(-p rowl-platform -p rowl-util -p rowl-telemetry -p rowl-schema -p rowl-scene -p rowl-module -p rowl-story -p rowl-save -p rowl-vfs -p rowl-runtime)
 step lock   cargo metadata --locked --format-version 1
 step fmt    cargo fmt --all --check
 step layers cargo xtask check-layers
+step api    cargo xtask check-api
 step clippy cargo clippy --locked --workspace --all-targets -- -D warnings
 step test   cargo test --locked --workspace
 for t in wasm32-unknown-unknown x86_64-pc-windows-msvc aarch64-linux-android aarch64-apple-darwin; do

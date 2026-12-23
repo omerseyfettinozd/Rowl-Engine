@@ -27,6 +27,8 @@ struct CrateRule {
     internal: Option<BTreeSet<String>>,
     same_layer: BTreeSet<String>,
     unsafe_modules: BTreeSet<String>,
+    /// Files that may name engine components; `None` for crates that may do so anywhere.
+    engine_names: Option<BTreeSet<String>>,
 }
 
 struct Member {
@@ -111,7 +113,7 @@ fn parse_args(args: &[OsString]) -> Result<PathBuf, String> {
     }
 }
 
-fn default_root() -> Result<PathBuf, String> {
+pub fn default_root() -> Result<PathBuf, String> {
     // The run-time value wins: with a shared target directory the compiled-in path
     // can belong to another checkout.
     let manifest_dir =
@@ -131,6 +133,7 @@ fn check(root: &Path) -> Result<Outcome, String> {
     check_dependencies(&config, &members, &mut violations);
     check_transitive_network(&config, &members, &mut violations);
     check_unsafe_rules(&config, &members, &mut violations)?;
+    check_engine_names(&config, &members, &mut violations)?;
     check_workspace_inheritance(&members, &mut violations)?;
 
     let mut lines: Vec<String> = violations.iter().map(ToString::to_string).collect();
@@ -145,6 +148,18 @@ fn check(root: &Path) -> Result<Outcome, String> {
     } else {
         Ok(Outcome::Violations(lines))
     }
+}
+
+/// The crates that own a library, each with that library. Those that do not use theirs yet
+/// are left out.
+pub fn owners(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let config = load_config(root)?;
+    let members = load_members(root)?;
+    let uses = |(library, owner): &(String, String)| {
+        let owner = members.iter().find(|member| member.name == *owner);
+        owner.is_some_and(|owner| owner.dependencies.iter().any(|used| used.name == *library))
+    };
+    Ok(config.owned.into_iter().filter(uses).collect())
 }
 
 fn load_config(root: &Path) -> Result<Config, String> {
@@ -180,7 +195,13 @@ fn load_config(root: &Path) -> Result<Config, String> {
         let rule_table = table_value(value, &format!("crates.{name}"))?;
         ensure_only_keys(
             rule_table,
-            &["layer", "internal", "same_layer", "unsafe_modules"],
+            &[
+                "layer",
+                "internal",
+                "same_layer",
+                "unsafe_modules",
+                "engine_names",
+            ],
             &format!("crates.{name}"),
         )?;
         let layer_value = required(rule_table, "layer", &format!("crates.{name}"))?;
@@ -204,6 +225,10 @@ fn load_config(root: &Path) -> Result<Config, String> {
             "unsafe_modules",
             &format!("crates.{name}.unsafe_modules"),
         )?;
+        let engine_names = match rule_table.get("engine_names") {
+            Some(value) => Some(string_set(value, &format!("crates.{name}.engine_names"))?),
+            None => None,
+        };
         crates.insert(
             name.clone(),
             CrateRule {
@@ -211,6 +236,7 @@ fn load_config(root: &Path) -> Result<Config, String> {
                 internal,
                 same_layer,
                 unsafe_modules,
+                engine_names,
             },
         );
     }
@@ -778,6 +804,43 @@ fn check_unsafe_rules(
     for member in members {
         check_deny_attributes(member, violations);
         check_allow_attributes(config, member, violations)?;
+    }
+    Ok(())
+}
+
+/// The core must not treat the engine's own components in a special way, so it must not know
+/// their names.
+fn check_engine_names(
+    config: &Config,
+    members: &[Member],
+    violations: &mut Vec<Violation>,
+) -> Result<(), String> {
+    for member in members {
+        let rule = config.crates.get(&member.name);
+        let Some(allowed) = rule.and_then(|rule| rule.engine_names.as_ref()) else {
+            continue;
+        };
+        let source = member.dir.join("src");
+        let mut files = Vec::new();
+        collect_rs_files(&source, &member.dir, &mut files)
+            .map_err(|error| format!("cannot list {}: {error}", source.display()))?;
+        for path in files {
+            let relative = relative_path(&member.dir, &path);
+            if allowed.contains(&relative) {
+                continue;
+            }
+            let bytes = fs::read(&path)
+                .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+            let names = bytes
+                .windows(6)
+                .enumerate()
+                .filter(|(_, text)| *text == b"\"rowl.");
+            for (position, _) in names {
+                let line = line_of(&bytes, position);
+                let message = format!("{relative}:{line}: names a component of the engine");
+                push_violation(violations, 8, &member.name, message);
+            }
+        }
     }
     Ok(())
 }

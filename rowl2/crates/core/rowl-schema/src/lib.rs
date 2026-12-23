@@ -29,7 +29,8 @@ pub use problem::Problem;
 pub use project_set::ProjectSet;
 pub use registry::{ComponentTypeId, Field, FieldValue, RegistryError, SchemaRegistry};
 pub use save::{
-    HistoryEntry, Playing, Position, Profile, Resume, ResumeVia, Save, SaveLabel, Unlock,
+    HistoryEntry, Playing, Position, Profile, Resume, ResumeVia, RollbackStep, Save, SaveLabel,
+    Unlock,
 };
 pub use types::{ComponentType, IfFalse, Scope, TypeError, VarType};
 pub use value::Value;

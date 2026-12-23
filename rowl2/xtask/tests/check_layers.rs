@@ -22,6 +22,7 @@ internal = []
 layer = 1
 internal = ["util"]
 unsafe_modules = ["src/dynamic.rs"]
+engine_names = ["src/names.rs"]
 [crates.story]
 layer = 1
 internal = ["scene"]
@@ -338,6 +339,19 @@ fn table_must_match_the_workspace() {
         &LAYERS.replace("src/dynamic.rs", "../util/src/lib.rs"),
     );
     w.bad(&[("rule 0: scene:", "")]);
+}
+
+#[test]
+fn the_core_does_not_name_engine_components() {
+    let w = Ws::new();
+    let text = "const A: &str = \"rowl.sprite\";\n";
+    w.write("c/scene/src/names.rs", text);
+    w.write("c/scene/tests/t.rs", text);
+    w.write("c/story/src/a.rs", text);
+    w.write("c/scene/src/b.rs", "const A: &str = \"growl.x\";\n");
+    w.ok();
+    w.write("c/scene/src/a/b.rs", &format!("\n{text}"));
+    w.bad(&[("rule 8: scene:", "src/a/b.rs:2")]);
 }
 
 #[test]

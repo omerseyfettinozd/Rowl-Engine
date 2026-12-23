@@ -32,6 +32,10 @@ object! {
         mods "mods": Vec<String> = or(Vec::new()),
         /// What happens to a choice option whose condition fails, unless it says so itself.
         if_false "if_false": IfFalse = omit(IfFalse::Hidden),
+        /// How many steps the player can go back; 0 switches it off.
+        rollback_steps "rollback_steps": u32 = omit(50),
+        /// Signs saves, so that edited ones can be told apart. They still load.
+        save_signing "save_signing": bool = omit(false),
         /// Raised by the editor after every completed save.
         revision "revision": u64 = required,
     }
@@ -49,6 +53,8 @@ impl Project {
             languages: Vec::new(),
             mods: Vec::new(),
             if_false: IfFalse::Hidden,
+            rollback_steps: 50,
+            save_signing: false,
             revision: 0,
             extra: BTreeMap::new(),
         }

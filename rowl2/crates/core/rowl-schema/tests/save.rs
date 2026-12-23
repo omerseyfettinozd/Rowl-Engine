@@ -70,7 +70,7 @@ fn story(scenes: &[i64], chapter_start: i64, game_start: i64, redirects: &str) -
 fn saves_and_profiles_survive_with_unknown_fields() {
     let line = id(7);
     let read = save(&format!(
-        r#""playtime_s":4211.5,"position":{{"scene":"{0}","line":"{line}","line_index":3,"new":1}},"variables":{{"{0}":12}},"state":{{"{0}":{{"visible":false}}}},"audio":{{"music":{{"asset":"asset:a.ogg","position_s":31.2}}}},"trail":["{0}"],"history":[{{"scene":"{0}","line":"{line}"}}],"rollback":[{{"x":1}}],"later":true"#,
+        r#""playtime_s":4211.5,"position":{{"scene":"{0}","line":"{line}","line_index":3,"new":1}},"variables":{{"{0}":12}},"state":{{"{0}":{{"visible":false}}}},"audio":{{"music":{{"asset":"asset:a.ogg","position_s":31.2}}}},"trail":["{0}"],"history":[{{"scene":"{0}","line":"{line}"}}],"rollback":[{{"position":{{"scene":"{0}"}},"audio":{{"music":null}},"x":1}}],"later":true"#,
         id(1)
     ));
     assert_eq!(Save::from_json(&read.to_json()).unwrap(), read);

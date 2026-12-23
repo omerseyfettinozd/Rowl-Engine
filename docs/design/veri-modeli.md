@@ -267,12 +267,16 @@ Yerleşik ve mod bileşenleri aynı biçimde tanımlanır:
 Bütün grafın parmak izine dayalı **kilit kaldırılır.** Kimlik kontrolü yalnız `game_id` ile yapılır.
 
 **Geri sarma (rollback):** Bugün sınırlı sayıda tam durum kopyası saklanıyor (K=4). Bunun yerine **fark kayıtları** tutulur: değişen değişkenler ve bileşen durumları. Böylece aynı boyutta çok daha uzun bir geri sarma geçmişi tutulur. Sınır ayarlanabilir; varsayılan 50 adım.
-- **Karar 18:** Geri sarma geçmişi kayda yazılır (`rollback` alanı). Kayıt yüklendikten sonra da geri sarılabilir. Adım sayısını yazar ayarlar.
+- **Karar 18:** Geri sarma geçmişi kayda yazılır (`rollback` alanı). Kayıt yüklendikten sonra da geri sarılabilir. Adım sayısını yazar ayarlar (`project.rowl.json` → `rollback_steps`, varsayılan 50, 0 kapatır).
+- **Adım biçimi (D3; `RollbackStep`):** `position` ve yalnız değişenlerin eski değeri: `variables` (`null` = yoktu), `state` (boş = değişmemişti), `audio` (`null` = sessizdi), `trail_added`, `history_added`. En eski adım başta. Müziğin çalma yeri değişiklik sayılmaz.
+- Adımın sahnesi hikâyeden silinmişse o adım atlanır, bir öncekine gidilir.
 
 **Kayıt koruması (karar 17):**
 - Varsayılan: imzasız, okunur JSON. Oyuncu dostudur, hata ayıklaması kolaydır.
 - Yazar isterse kayıtları imzalatır (`project.rowl.json` → `save_signing: true`).
-  - İmza oyuna özel bir anahtarla yapılır.
+  - İmza oyuna özel bir anahtarla yapılır (`signature`: blake3 anahtarlı özet; anahtar oyun kimliği ve dışa aktarmanın yazdığı gizli değerden türer). Anahtar oyunla birlikte gider: sıradan düzenlemeyi yakalar, kararlı saldırganı durdurmaz.
+  - Değiştirilmiş kayıttan devam eden oyunun sonraki kayıtları `modified: true` taşır; yeniden kaydetmek kaydı temize çıkarmaz.
+  - İmza açıkken imzasız kayıt da değiştirilmiş sayılır.
   - Değiştirilmiş kayıt yine yüklenir ama "değiştirilmiş" diye işaretlenir. Bu oturumda başarımlar ve platform istatistikleri kapanır (K38).
 
 ## 10. Paket ve modlar (özet; ayrıntı K8/Faz 5)

@@ -1167,6 +1167,12 @@ dependencies = [
 [[package]]
 name = "rowl-save"
 version = "0.1.0"
+dependencies = [
+ "blake3",
+ "rowl-schema",
+ "rowl-util",
+ "serde_json",
+]
 
 [[package]]
 name = "rowl-scene"

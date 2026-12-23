@@ -245,14 +245,15 @@ impl Scene {
 
     /// Removes the objects of one scene file, and whatever was put below them during play.
     pub fn unload(&mut self, scene: Id) {
-        let of_scene = |entity: &&Entity| {
-            let meta = self.world.get::<Meta>(**entity);
+        // In creation order, so that the places they leave are reused the same way every time.
+        let of_scene = |object: &EntityId| {
+            let meta = self.meta(*object);
             meta.is_some_and(|meta| meta.scene == Some(scene))
         };
-        let gone: Vec<Entity> = self.by_id.values().filter(of_scene).copied().collect();
+        let gone: Vec<EntityId> = self.iter_ids().filter(of_scene).collect();
         for entity in gone {
             // An error only means that it went with its parent.
-            let _ = self.destroy(EntityId(entity));
+            let _ = self.destroy(entity);
         }
     }
 

@@ -41,6 +41,15 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Karar:** Çözücü saf Rust (`ruzstd`): C zstd beş hedefte çapraz derleyici ister. Görsel ve ses zaten sıkışıktır, ham saklanır. Android'de yükleme yavaş çıkarsa kapı B'de yeniden bakılır.
 - **Doğrulanmadı:** Windows, macOS, Android ve web yalnız derlendi, çalıştırılmadı.
 
+**D3 bitti (2026-12-23).** İş 13, 23, 24, 25, 31.
+- **Sahne (`rowl-scene`):** Bileşenler yalnız şemadan gelir. bevy_ecs dışarı sızmaz. `unsafe` tek dosyada; Miri temiz (ADR 0002).
+- **Modül (`rowl-module`):** Yerleşik parça, oyun ve mod aynı kapıdan girer. Ad alanı, yetki, eksik parça ve döngü açılışta raporlanır. Sistem yalnız bildirdiğine erişir.
+- **Çalışma anı (`rowl-runtime`):** Penceresiz döngü. Aynı girdi aynı olay dizisini verir. Tekrar eden hata 1, 2, 4, 8... kez bildirilir; ağır hata oyunu durdurur.
+- **Kayıt (`rowl-save`):** Geri sarma fark kaydı (yükledikten sonra da sürer) ve isteğe bağlı kayıt imzası.
+- **Ölçüm (PC, `rowl-runtime/examples/bench.rs`):** 10 bin nesne taşıyan kare 1,0 ms. 2500 nesneli sahne (0,78 MB): okuma 5,7 ms, sahneyi değiştirme 3,9 ms, durum toplama 1,1 ms. 40 nesnelik sahne değişimi ve ilk kare 0,07 ms (görsel ve ses hariç).
+- **Kapı genişledi:** kural 6 (`cargo xtask check-api`, rustdoc JSON) ve kural 8 (çekirdekte bileşen adı yok). Planlanan kuralların hepsi artık denetleniyor.
+- **Doğrulanmadı:** Android'de hız ölçülmedi; Windows, macOS ve web yalnız derlendi.
+
 ### 0.2 Kim ne yapar
 
 | Rol | Model | İşler |

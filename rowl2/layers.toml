@@ -1,6 +1,7 @@
 # Layer table for `cargo xtask check-layers` (docs/design/motor-modulleri.md section 2).
 # `internal` lists the only rowl crates a crate may use. Without it, every crate of a
 # strictly lower layer is allowed. `same_layer` adds named crates of the same layer.
+# `engine_names` marks crates that may not name components of the engine, except in the listed files.
 # `unsafe_modules` lists the only files that may contain `#[allow(unsafe_code)]`.
 
 exempt = ["xtask"]
@@ -39,10 +40,12 @@ unsafe_modules = ["src/ring_map.rs"]
 
 [crates.rowl-vfs]
 layer = 1
+engine_names = []
 internal = ["rowl-platform", "rowl-util", "rowl-telemetry"]
 
 [crates.rowl-schema]
 layer = 1
+engine_names = ["src/kinds.rs"]
 internal = ["rowl-util", "rowl-telemetry"]
 
 [crates.rowl-frame]
@@ -51,12 +54,14 @@ internal = ["rowl-util"]
 
 [crates.rowl-scene]
 layer = 1
+engine_names = []
 internal = ["rowl-util", "rowl-telemetry", "rowl-schema"]
 # unsafe: dynamic components in bevy_ecs (ADR 0002)
 unsafe_modules = ["src/dynamic.rs"]
 
 [crates.rowl-module]
 layer = 1
+engine_names = []
 internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene"]
 
 [crates.rowl-story]
@@ -65,6 +70,7 @@ internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-sc
 
 [crates.rowl-save]
 layer = 1
+engine_names = []
 internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene", "rowl-module", "rowl-story"]
 
 [crates.rowl-render]
@@ -100,12 +106,14 @@ layer = 2
 
 [crates.rowl-runtime]
 layer = 3
+engine_names = ["src/module.rs"]
 
 [crates.rowl-editor-core]
 layer = 4
 
 [crates.rowl-ffi]
 layer = 4
+engine_names = []
 same_layer = ["rowl-editor-core"]
 # unsafe: extern "C" entry points (ADR 0003)
 unsafe_modules = ["src/abi.rs"]

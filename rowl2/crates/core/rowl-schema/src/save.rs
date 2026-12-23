@@ -46,7 +46,11 @@ object! {
         /// Lines shown, oldest first.
         history "history": Vec<HistoryEntry> = or(Vec::new()),
         /// Steps for going back, oldest first.
-        rollback "rollback": Vec<Value> = or(Vec::new()),
+        rollback "rollback": Vec<RollbackStep> = or(Vec::new()),
+        /// The game was loaded from a save that someone had edited; stays set in later saves.
+        modified "modified": bool = omit(false),
+        /// Keyed hash of everything else, when the game signs its saves.
+        signature "signature": Option<String> = omit(None),
     }
 }
 
@@ -122,6 +126,24 @@ object! {
     Unlock {
         /// UTC time as in [`Save::saved_at`].
         unlocked_at "unlocked_at": String = required,
+    }
+}
+
+object! {
+    /// What one step back changes.
+    RollbackStep {
+        /// Where the story stood before the step.
+        position "position": Position = required,
+        /// Older values of the variables that changed; `null` for one that did not exist.
+        variables "variables": BTreeMap<Id, Value> = omit_map,
+        /// Older [`Save::state`] of the components that changed; empty for one without any.
+        state "state": BTreeMap<Id, BTreeMap<String, Value>> = omit_map,
+        /// What played before, by channel that changed; `null` for silence.
+        audio "audio": BTreeMap<String, Option<Playing>> = omit_map,
+        /// Entries that the step added to [`Save::trail`].
+        trail_added "trail_added": u32 = omit(0),
+        /// Entries that the step added to [`Save::history`].
+        history_added "history_added": u32 = omit(0),
     }
 }
 
