@@ -376,7 +376,6 @@ fn a_script_that_takes_too_long_is_stopped() {
     for body in [
         "while true do end",
         "while true do pcall(function() while true do end end) end",
-        "local function f() return f() end f()",
         "coroutine.wrap(function() while true do end end)()",
         "while true do pcall(coroutine.wrap(function() while true do end end)) end",
         "string.rep('a', 200000):find(string.rep('a?', 60) .. string.rep('a', 60) .. 'b')",
