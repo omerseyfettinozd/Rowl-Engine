@@ -42,6 +42,31 @@ fn open(folder: &Folder, saves: &Arc<MemoryStorage>) -> Play {
     .unwrap()
 }
 
+/// Presses the button that does this with this value.
+fn press_with(menus: &mut Menus, play: &mut Play, name: &str, with: (&str, Value)) -> Option<Wish> {
+    for _ in 0..60 {
+        menus.go(Way::Next);
+        let action = menus.view().unwrap().choose().unwrap();
+        if action.name == name && action.with.get(with.0) == Some(&with.1) {
+            return menus.press(play);
+        }
+    }
+    panic!("no button does {name} {with:?}");
+}
+
+/// What the window does.
+fn write_slot(menus: &mut Menus, play: &mut Play, wish: Option<Wish>) {
+    let Some(Wish::Save(slot)) = wish else {
+        panic!("{wish:?}");
+    };
+    let done = play.save_now(&slot, Some(b"png"));
+    menus.saved(play, done);
+}
+
+fn text(text: &str) -> Value {
+    Value::Text(text.to_owned())
+}
+
 /// What the buttons do that can be used, in their order.
 fn buttons(menus: &mut Menus) -> Vec<String> {
     let mut found = Vec::new();
@@ -101,9 +126,9 @@ fn from_the_title_into_the_story_and_back() {
     assert!(menus.show(&play, "pause"));
     assert_eq!(
         buttons(&mut menus),
-        ["close", "back", "open leave", "open quit"]
+        ["close", "back", "open saves", "open leave", "open quit"]
     );
-    assert_eq!(press(&mut menus, &mut play, "open"), None);
+    press_with(&mut menus, &mut play, "open", ("screen", text("leave")));
     assert_eq!(menus.name(), Some("leave"));
     assert_eq!(press(&mut menus, &mut play, "close"), None);
     assert_eq!(menus.name(), Some("pause"));
@@ -125,19 +150,22 @@ fn who_leaves_goes_on_there() {
     let saves = Arc::new(MemoryStorage::default());
     let mut play = open(&folder, &saves);
     // There is no place to keep before the story has begun.
-    play.save_for_later();
+    play.save_for_later(None);
     assert_eq!(play.saves().len(), 0);
     play.begin(None);
     play.save("1");
     play.step(0.0);
     play.advance();
     play.step(0.0);
-    play.save_for_later();
+    play.save_for_later(None);
     drop(play);
 
     let mut play = open(&folder, &saves);
     let mut menus = Menus::at_title(&mut play);
-    assert_eq!(buttons(&mut menus), ["continue", "start", "open quit"]);
+    assert_eq!(
+        buttons(&mut menus),
+        ["continue", "start", "open saves", "open quit"]
+    );
     press(&mut menus, &mut play, "continue");
     assert_eq!(
         (menus.name(), where_it_is(&play).as_deref()),
@@ -188,7 +216,7 @@ fn a_bad_save_is_passed_over() {
     }
     let mut play = open(&folder, &saves);
     let mut menus = Menus::at_title(&mut play);
-    assert_eq!(buttons(&mut menus), ["start", "open quit"]);
+    assert_eq!(buttons(&mut menus), ["start", "open saves", "open quit"]);
     assert!(!play.resume_newest() && !play.playing());
 }
 
@@ -212,7 +240,10 @@ fn an_author_decides_about_every_screen() {
     assert_eq!((menus.name(), play.playing()), (None, true));
     assert!(!menus.show(&play, "nothing"));
     assert!(menus.show(&play, "pause"));
-    assert_eq!(buttons(&mut menus), ["close", "back", "open quit"]);
+    assert_eq!(
+        buttons(&mut menus),
+        ["close", "back", "open saves", "open quit"]
+    );
 
     // One of that name is found by itself, one of another name when the project says so.
     let folder = game(json!({"screens": {"title": id("Welcome").to_string()}}));
@@ -282,4 +313,155 @@ fn a_game_without_a_beginning_does_not_open() {
         speaker: Box::new(|_| Box::new(Silence)),
     });
     assert!(opened.is_err());
+}
+
+#[test]
+fn slots_are_written_read_and_emptied() {
+    let folder = game(json!({}));
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = open(&folder, &saves);
+    let mut menus = Menus::at_title(&mut play);
+    press(&mut menus, &mut play, "start");
+    let slot = |number| ("slot", text(number));
+    let to_save = |menus: &mut Menus, play: &mut Play| {
+        menus.show(play, "pause");
+        press_with(menus, play, "open", ("mode", text("save")));
+        assert_eq!(menus.name(), Some("saves"));
+    };
+    let pictures = |menus: &mut Menus| {
+        let images = menus.view().unwrap().images();
+        images
+            .iter()
+            .filter(|name| name.starts_with("save:"))
+            .count()
+    };
+
+    // An empty one is written at once, and the screen stays.
+    to_save(&mut menus, &mut play);
+    let wish = press_with(&mut menus, &mut play, "save", slot("2"));
+    write_slot(&mut menus, &mut play, wish);
+    assert_eq!(menus.name(), Some("saves"));
+    assert_eq!(pictures(&mut menus), 1);
+    // Slots of another page.
+    press_with(&mut menus, &mut play, "turn", ("by", Value::Int(1)));
+    let wish = press_with(&mut menus, &mut play, "save", slot("9"));
+    write_slot(&mut menus, &mut play, wish);
+    press_with(&mut menus, &mut play, "turn", ("by", Value::Int(-1)));
+    let names = |play: &Play| {
+        let mut names: Vec<_> = play.saves().into_iter().map(|slot| slot.name).collect();
+        names.sort();
+        names
+    };
+    assert_eq!(names(&play), ["2", "9"]);
+
+    // One that is taken only after a question.
+    let id_of = |play: &Play| {
+        let slots = play.saves();
+        let slot = slots.iter().find(|slot| slot.name == "2").unwrap();
+        slot.content.as_ref().unwrap().save_id
+    };
+    let first = id_of(&play);
+    assert_eq!(press_with(&mut menus, &mut play, "save", slot("2")), None);
+    assert_eq!(menus.name(), Some("overwrite"));
+    press(&mut menus, &mut play, "close");
+    assert_eq!((menus.name(), id_of(&play)), (Some("saves"), first));
+    press_with(&mut menus, &mut play, "save", slot("2"));
+    let wish = press(&mut menus, &mut play, "save");
+    write_slot(&mut menus, &mut play, wish);
+    assert_eq!(menus.name(), Some("saves"));
+    assert_ne!(id_of(&play), first);
+    assert!(play.images()(&format!("save:{first}")).is_err());
+    assert_eq!(
+        play.images()(&format!("save:{}", id_of(&play))).unwrap(),
+        b"png"
+    );
+
+    // Thrown away, also only after a question.
+    press_with(&mut menus, &mut play, "open", slot("2"));
+    assert_eq!(menus.name(), Some("delete"));
+    press(&mut menus, &mut play, "delete");
+    assert_eq!(menus.name(), Some("saves"));
+    assert_eq!(pictures(&mut menus), 0);
+    assert_eq!(names(&play), ["9"]);
+
+    // From the title into a slot of the second page.
+    let mut play = open(&folder, &saves);
+    let mut menus = Menus::at_title(&mut play);
+    press_with(&mut menus, &mut play, "open", ("mode", text("load")));
+    press(&mut menus, &mut play, "turn");
+    press_with(&mut menus, &mut play, "load", slot("9"));
+    assert_eq!((menus.name(), play.playing()), (None, true));
+}
+
+#[test]
+fn a_bad_slot_is_seen_and_harms_nobody() {
+    let folder = game(json!({}));
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = open(&folder, &saves);
+    play.begin(None);
+    play.save_now("1", None);
+    let path = |slot: &str| RelPath::new(&format!("save-{slot}.json")).unwrap();
+    saves.write(&path("2"), b"{").unwrap();
+    write(&saves, "3", |save| save["format"] = json!("rowl.save/99"));
+    let mut menus = Menus::default();
+    let loads = |menus: &mut Menus| {
+        let mut slots = Vec::new();
+        for _ in 0..30 {
+            menus.go(Way::Next);
+            let action = menus.view().unwrap().choose().unwrap();
+            if action.name == "load" && !slots.contains(&action.with["slot"]) {
+                slots.push(action.with["slot"].clone());
+            }
+        }
+        slots
+    };
+    // Again and again: looking at it does not move it.
+    for _ in 0..2 {
+        menus.show(&play, "saves");
+        assert_eq!(loads(&mut menus), [text("1")]);
+        assert_eq!(play.saves().len(), 3);
+    }
+    // A damaged one is kept aside when it is written over; one of a newer version stays.
+    menus.show(&play, "overwrite");
+    assert!(play.save_now("2", None) && !play.save_now("3", None));
+    menus.saved(&play, false);
+    assert_eq!(menus.name(), Some("overwrite"));
+    assert!(
+        saves
+            .read(&RelPath::new("save-2.json.broken-1").unwrap(), 9)
+            .is_ok()
+    );
+
+    // It went bad while the screen was open.
+    let mut menus = Menus::default();
+    menus.show(&play, "saves");
+    saves.write(&path("1"), b"{").unwrap();
+    press_with(&mut menus, &mut play, "load", ("slot", text("1")));
+    assert_eq!(menus.name(), Some("saves"));
+    assert_eq!(loads(&mut menus), [text("2")]);
+}
+
+#[test]
+fn a_screen_keeps_values_of_its_own() {
+    let folder = game(json!({}));
+    let mut screen = own(
+        "tabs",
+        &[
+            ("change", json!({"name": "tab", "value": "sound"})),
+            ("turn", json!({"by": 5})),
+        ],
+    );
+    screen["values"] = json!({"tab": "text", "pages": 3});
+    screen["root"]["children"][0]["enabled"] = json!("tab == \"text\"");
+    screen["root"]["children"][1]["enabled"] = json!("page < pages");
+    folder.write("ui/tabs.screen.json", screen);
+    let mut play = open(&folder, &Arc::default());
+    let mut menus = Menus::default();
+    menus.show(&play, "tabs");
+    assert_eq!(buttons(&mut menus), ["change", "turn"]);
+    press(&mut menus, &mut play, "change");
+    assert_eq!(buttons(&mut menus), ["turn"]);
+    // Never past the last page.
+    press(&mut menus, &mut play, "turn");
+    assert!(buttons(&mut menus).is_empty());
 }

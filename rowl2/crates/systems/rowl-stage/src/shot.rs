@@ -38,6 +38,22 @@ pub fn overlay(
     }
 }
 
+/// How wide the pictures of saves are.
+const SMALL: u32 = 480;
+
+/// A small picture of a scene for its save, as a PNG file.
+pub fn small_picture(
+    gpu: &Gpu,
+    painter: &mut Painter,
+    scene: &DrawList,
+) -> Result<Vec<u8>, RenderError> {
+    let [wide, high] = scene.size;
+    let high = (SMALL as f32 * high / wide.max(1.0)).round();
+    let picture = Picture::new(gpu, [SMALL, (high as u32).clamp(1, 4 * SMALL)])?;
+    painter.paint(gpu, &picture, scene);
+    picture.png(gpu)
+}
+
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
 
@@ -153,8 +169,7 @@ impl Studio {
             size: play.size().map(|side| side as f32),
             quads: Vec::new(),
         };
-        let files = play.files();
-        let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
+        let read = play.images();
         let view = play.view();
         {
             let shown = view.into_iter().flat_map(|view| view.images());

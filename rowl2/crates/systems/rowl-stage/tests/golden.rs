@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use common::{Folder, id, object, project, scene, start};
-use rowl_platform::MemoryStorage;
+use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_schema::{Document, Screen};
 use rowl_stage::{Fonts, Menus, ScreenView, Studio};
 use rowl_ui::{Data, Way};
@@ -272,11 +272,20 @@ fn the_own_screens_look_as_they_did() {
     let folder = game();
     let saves = Arc::new(MemoryStorage::default());
     let mut play = start(&folder, &saves, Some(id("a"))).unwrap();
-    play.save("1");
-    play.step(0.0);
     let mut studio = Studio::open().unwrap();
+    let small = studio.png(&play, None, [480, 270]).unwrap();
+    assert!(play.save_now("1", Some(&small)) && play.save_now("auto", None));
+    for slot in ["1", "auto"] {
+        // Not a time that would be another one in another country.
+        let path = RelPath::new(&format!("save-{slot}.json")).unwrap();
+        let mut save: Json = serde_json::from_slice(&saves.read(&path, 1 << 20).unwrap()).unwrap();
+        save["saved_at"] = json!("2026-12-24 18:04");
+        saves.write(&path, save.to_string().as_bytes()).unwrap();
+    }
+    let broken = RelPath::new("save-3.json").unwrap();
+    saves.write(&broken, b"{").unwrap();
     let mut menus = Menus::default();
-    for name in ["title", "pause", "quit"] {
+    for name in ["title", "pause", "quit", "saves", "delete"] {
         assert!(menus.show(&play, name));
         menus.go(Way::Next);
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();

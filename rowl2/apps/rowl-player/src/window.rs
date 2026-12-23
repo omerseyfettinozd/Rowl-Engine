@@ -6,7 +6,7 @@ use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
 
 use rowl_game::GameError;
-use rowl_stage::{Menus, Pace, Play, Spot, Talk, Wish, compose, overlay};
+use rowl_stage::{Menus, Pace, Play, Spot, Talk, Wish, compose, overlay, small_picture};
 use rowl_story::Story;
 use rowl_ui::Way;
 
@@ -202,9 +202,26 @@ impl Player {
         }
     }
 
+    /// The scene as it stands, for a save.
+    fn small_picture(&mut self) -> Option<Vec<u8>> {
+        if std::mem::take(&mut self.changed) {
+            self.look();
+        }
+        let eyes = self.eyes.as_mut().filter(|_| self.play.playing())?;
+        let picture = small_picture(&eyes.gpu, &mut eyes.painter, &self.scene);
+        picture
+            .inspect_err(|error| tracing::warn!("no picture for the save: {error}"))
+            .ok()
+    }
+
+    fn save_for_later(&mut self) {
+        let picture = self.small_picture();
+        self.play.save_for_later(picture.as_deref());
+    }
+
     /// Leaves the story for the title.
     fn leave(&mut self, now: Duration) {
-        self.play.save_for_later();
+        self.save_for_later();
         let Some(reopen) = &self.reopen else {
             self.over = true;
             return;
@@ -235,8 +252,14 @@ impl Player {
         match wish {
             Some(Wish::Title) => return self.leave(now),
             Some(Wish::Quit) => {
-                self.play.save_for_later();
+                self.save_for_later();
                 self.over = true;
+            }
+            Some(Wish::Save(slot)) => {
+                let picture = self.small_picture();
+                let done = self.play.save_now(&slot, picture.as_deref());
+                self.menus.saved(&self.play, done);
+                self.go_on(now);
             }
             Some(Wish::Auto) => self.talk.set_pace(Pace::Auto, now),
             Some(Wish::Skip) => self.talk.set_pace(self.talk.skipping(), now),
@@ -422,7 +445,10 @@ impl Player {
                 return self.talk.set_pace(pace, now);
             }
             "Tab" => return self.talk.set_pace(self.talk.skipping(), now),
-            "F5" => self.play.save(QUICK),
+            "F5" => {
+                let picture = self.small_picture();
+                self.play.save_now(QUICK, picture.as_deref());
+            }
             "F9" => self.play.load(QUICK),
             "F11" => return window.set_fullscreen(!window.fullscreen()),
             code => {
@@ -443,8 +469,7 @@ impl Player {
         let Some(eyes) = &mut self.eyes else {
             return;
         };
-        let files = self.play.files();
-        let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
+        let read = self.play.images();
         let shown = self.play.view().into_iter().flat_map(|view| view.images());
         let shown = shown.chain(self.talk.images()).chain(more);
         let menu = self.menus.view();
@@ -518,7 +543,7 @@ impl WindowApp for Player {
 
     fn closed(&mut self) {
         // On a phone the program may never come back.
-        self.play.save_for_later();
+        self.save_for_later();
         if let Some(eyes) = &mut self.eyes {
             eyes.screen = None;
         }

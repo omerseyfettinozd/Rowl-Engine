@@ -11,6 +11,7 @@ mod memory_storage;
 mod path;
 mod random_read;
 mod storage;
+mod time;
 pub mod window;
 
 pub use dir_storage::DirStorage;
@@ -18,3 +19,4 @@ pub use memory_storage::MemoryStorage;
 pub use path::{PathError, RelPath};
 pub use random_read::{FileSource, RandomRead};
 pub use storage::{Entry, FileError, FileErrorKind, Storage};
+pub use time::local_time;

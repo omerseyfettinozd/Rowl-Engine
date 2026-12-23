@@ -3,7 +3,7 @@
 use rowl_schema::Project;
 
 /// Name, English, Turkish.
-const WORDS: [[&str; 3]; 14] = [
+const WORDS: [[&str; 3]; 32] = [
     ["start", "New game", "Yeni oyun"],
     ["continue", "Continue", "Devam et"],
     ["resume", "Resume", "Oyuna dön"],
@@ -26,6 +26,52 @@ const WORDS: [[&str; 3]; 14] = [
         "Hiçbir kayıt açılamadı.",
     ],
     ["close", "Close", "Kapat"],
+    ["save", "Save", "Kaydet"],
+    ["load", "Load", "Yükle"],
+    ["empty", "Empty", "Boş"],
+    ["page", "Page", "Sayfa"],
+    ["previous", "Previous", "Önceki"],
+    ["next", "Next", "Sonraki"],
+    ["delete", "Delete", "Sil"],
+    ["auto", "Automatic", "Otomatik kayıt"],
+    ["quick", "Quick save", "Hızlı kayıt"],
+    [
+        "ask_overwrite",
+        "Write over this save?",
+        "Bu kaydın üstüne yazılsın mı?",
+    ],
+    ["ask_delete", "Delete this save?", "Bu kayıt silinsin mi?"],
+    [
+        "for_good",
+        "It cannot be brought back.",
+        "Geri getirilemez.",
+    ],
+    [
+        "not_saved",
+        "The game could not be saved.",
+        "Oyun kaydedilemedi.",
+    ],
+    [
+        "not_deleted",
+        "The save could not be deleted.",
+        "Kayıt silinemedi.",
+    ],
+    ["bad_broken", "This save is damaged.", "Bu kayıt bozuk."],
+    [
+        "bad_newer_version",
+        "A newer version of the game wrote this.",
+        "Oyunun daha yeni sürümüyle yazılmış.",
+    ],
+    [
+        "bad_other_game",
+        "This is a save of another game.",
+        "Başka bir oyunun kaydı.",
+    ],
+    [
+        "bad_file",
+        "This file cannot be read.",
+        "Bu dosya okunamıyor.",
+    ],
 ];
 
 /// The words in the language of a game, by name.

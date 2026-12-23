@@ -8,6 +8,7 @@ mod play;
 mod screen;
 mod settings;
 mod shot;
+mod slots;
 mod talk;
 mod words;
 
@@ -16,5 +17,5 @@ pub use menus::{Menus, Wish};
 pub use play::{Blip, Play, Setup, component_types};
 pub use screen::ScreenView;
 pub use settings::Settings;
-pub use shot::{Shot, Studio, compose, overlay};
+pub use shot::{Shot, Studio, compose, overlay, small_picture};
 pub use talk::{Pace, Spot, Talk};

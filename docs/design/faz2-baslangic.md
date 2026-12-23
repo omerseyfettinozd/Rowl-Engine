@@ -145,6 +145,17 @@
 - `--scene` ve `--trial` başlığı atlar.
 - **Eksik:** hazır sözcüklerin çeviri dosyasına taşınması (iş 70), hikâye değişkenlerinin ekranlarda görünmesi.
 
+### İş 60: kayıt ekranı (2026-12-24)
+
+- Tek ekran (`saves`) hem kaydeder hem yükler; hangisi olduğunu açan düğme `mode` ile söyler. Sayfalıdır, yuvalar `1`den başlar. Otomatik ve hızlı kayıt yükleme tarafında üsttedir.
+- Dolu yuva: sahnenin küçük resmi, adı ve oyuncunun yerel saatiyle tarihi. **Bozuk, başka oyunun ya da yeni sürümün kaydı nedeni yazılı görünür;** yüklenemez ama silinebilir. Listeye bakmak bozuk dosyayı yerinden oynatmaz; üstüne yazılırsa eski dosya kenara alınır.
+- Üstüne yazma ve silme önce sorar (`overwrite`, `delete` ekranları).
+- **Küçük resim** kaydın yanında `picture-<kayıt kimliği>.png` dosyasıdır; yazısız sahnedir. Kayıt değişince ya da silinince gider, başka kaydın resmi hiç görünmez. Resim yazılamazsa kayıt yine geçerlidir.
+- **Ekranın kendi değerleri:** ekran dosyasında `values`; `open` düğmesinin `with` içindekileri onların üstüne yazar. Kayıt ekranında `per_page` ve `pages` yazarındır. Sekme gibi şeyler de bununla kurulur.
+- Yeni düğme işleri: `save {slot, ask}` (`ask`: yuva doluysa önce açılacak ekran), `delete {slot}`, `turn {by}`, `change {name, value}` (ekranın kendi değeri). `close: true` iş başarılınca ekranı kapatır.
+- Yeni değerler: `slots` ve `kept` listeleri (`slot`, `number`, `empty`, `bad`, `problem`, `chapter`, `scene`, `line`, `time`, `played`, `picture`), `page`, `pages`, `has_saves`.
+- Yeni bağımlılık: `jiff` (yalnız yerel saat için).
+
 ### Yazarın yazı tipleri (2026-12-24)
 
 - Dosya `assets/fonts/` içine konur (`.ttf`, `.otf`, `.ttc`); sayısı sınırsızdır. **Dosyanın uzantısız adı yazı tipinin adıdır;** alt klasördeyse klasörüyle (`baslik/kalin`). Büyük-küçük harf önemlidir. Dosyadaki aile adı da kullanılabilir.

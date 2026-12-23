@@ -183,6 +183,9 @@ object! {
         /// The height of the picture its sizes are meant for. It is scaled to that of the
         /// project; without one they are the same.
         height "height": Option<u32> = omit(None),
+        /// Values for it by name, such as how many slots a page of it has. Whoever opens it may
+        /// give others.
+        values "values": BTreeMap<String, Value> = omit_map,
     }
 }
 

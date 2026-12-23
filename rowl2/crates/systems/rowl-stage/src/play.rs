@@ -1,8 +1,8 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rowl_audio::{AudioModule, Mouth, Read, Silence, Speaker};
@@ -21,7 +21,11 @@ use crate::fonts::Fonts;
 use crate::settings::{Settings, volumes};
 
 /// The slot that is written when the player leaves.
-const AUTO: &str = "auto";
+pub(crate) const AUTO: &str = "auto";
+/// The slot of the quick save.
+pub(crate) const QUICK: &str = "quick";
+/// Before the id of a save in the name of its picture.
+pub(crate) const PICTURE: &str = "save:";
 
 /// What a player needs to know to start a game.
 pub struct Setup {
@@ -59,6 +63,8 @@ pub struct Play {
     lines: Arc<AtomicU64>,
     /// How many saves were loaded.
     loads: Arc<AtomicU64>,
+    /// The slot that was written last.
+    written: Arc<Mutex<Option<String>>>,
     known: bool,
 }
 
@@ -74,6 +80,8 @@ impl fmt::Debug for Play {
 struct Listener {
     lines: Arc<AtomicU64>,
     loads: Arc<AtomicU64>,
+    /// The slot that was written last.
+    saves: Arc<Mutex<Option<String>>>,
 }
 
 impl EventSink for Listener {
@@ -89,6 +97,9 @@ impl EventSink for Listener {
             "rowl.story.line_shown" => {
                 self.lines.fetch_add(1, Ordering::Relaxed);
             }
+            "rowl.save.written" => {
+                *locked(&self.saves) = Some(text("slot").to_owned());
+            }
             "rowl.save.loaded" => {
                 self.loads.fetch_add(1, Ordering::Relaxed);
             }
@@ -103,6 +114,10 @@ impl EventSink for Listener {
             _ => {}
         }
     }
+}
+
+fn locked<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
+    what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn since_1970() -> Duration {
@@ -189,9 +204,11 @@ impl Play {
         let game = Game::new(story, Limits::default())?;
         let lines = Arc::default();
         let loads = Arc::default();
+        let written = Arc::default();
         let listener = Listener {
             lines: Arc::clone(&lines),
             loads: Arc::clone(&loads),
+            saves: Arc::clone(&written),
         };
         let saves = SaveSetup {
             storage: setup.saves,
@@ -210,6 +227,7 @@ impl Play {
             project: Arc::clone(game.project()),
             lines,
             loads,
+            written,
             known: false,
         };
         // The settings of the player are read before anything is heard.
@@ -393,10 +411,53 @@ impl Play {
         self.loads.load(Ordering::Relaxed) != before
     }
 
+    /// Writes a save at once, with a small picture for it. Tells whether that worked.
+    pub fn save_now(&mut self, slot: &str, picture: Option<&[u8]>) -> bool {
+        *locked(&self.written) = None;
+        self.save(slot);
+        self.step(0.0);
+        if locked(&self.written).as_deref() != Some(slot) {
+            return false;
+        }
+        let files = self.save_files();
+        if let Some((files, picture)) = files.zip(picture)
+            && let Err(error) = files.add_picture(slot, picture)
+        {
+            tracing::warn!("the save has no picture: {error}");
+        }
+        true
+    }
+
+    /// Throws a save away. Tells whether that worked.
+    pub fn delete(&mut self, slot: &str) -> bool {
+        let done = self.save_files().map(|files| files.remove(slot));
+        if let Some(Err(error)) = &done {
+            tracing::warn!("{slot}: {error}");
+        }
+        matches!(done, Some(Ok(())))
+    }
+
+    fn save_files(&self) -> Option<Arc<SaveFiles>> {
+        self.runtime.assembly().services.get::<SaveFiles>()
+    }
+
+    /// Reads the file of an image, for several threads: one of the game, or `save:` and the id
+    /// of a save for its picture.
+    pub fn images(&self) -> impl Fn(&str) -> Result<Vec<u8>, String> + Sync {
+        let (files, saves) = (self.files.clone(), self.save_files());
+        move |name| {
+            let Some(save) = name.strip_prefix(PICTURE) else {
+                return files.asset(name).map_err(|error| error.to_string());
+            };
+            let found = saves.as_ref().zip(save.parse().ok());
+            let (saves, save) = found.ok_or("there is no such save")?;
+            saves.picture(save).map_err(|error| error.to_string())
+        }
+    }
+
     /// The saves of this game, the newest first. Those that cannot be read come last.
     pub fn saves(&self) -> Vec<Slot> {
-        let files = self.runtime.assembly().services.get::<SaveFiles>();
-        let Some(Ok(mut slots)) = files.map(|files| files.list()) else {
+        let Some(Ok(mut slots)) = self.save_files().map(|files| files.list()) else {
             return Vec::new();
         };
         // The times have one form, so that they are in order as texts.
@@ -417,9 +478,9 @@ impl Play {
     }
 
     /// Saves for the player who leaves without having done so.
-    pub fn save_for_later(&mut self) {
+    pub fn save_for_later(&mut self, picture: Option<&[u8]>) {
         if self.playing() && !self.story().is_none_or(Story::is_over) {
-            self.save(AUTO);
+            self.save_now(AUTO, picture);
         }
         self.flush();
     }

@@ -94,6 +94,69 @@
             }
           },
           {
+            "id": "1ca1742d-5245-53e5-be4e-3a299c7d649a",
+            "type": "button",
+            "do": "open",
+            "text": "{word_save}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "saves",
+              "mode": "save"
+            }
+          },
+          {
+            "id": "74f05341-1dc9-5a78-ac7d-f9448ed07c2e",
+            "type": "button",
+            "do": "open",
+            "text": "{word_load}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "enabled": "has_saves",
+            "with": {
+              "screen": "saves",
+              "mode": "load"
+            }
+          },
+          {
             "id": "c376b0c7-edd2-57fa-888d-e68bfdcffccc",
             "type": "button",
             "do": "open",

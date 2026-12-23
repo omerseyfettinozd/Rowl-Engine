@@ -9,6 +9,8 @@ use crate::signature::SaveKey;
 
 /// No honest save comes near this.
 const MAX_LEN: u64 = 64 << 20;
+/// Far more than a small picture needs.
+const MAX_PICTURE: u64 = 4 << 20;
 const PROFILE: &str = "player-profile.json";
 
 /// Why a save or profile could not be read or written.
@@ -22,7 +24,7 @@ pub enum SaveError {
     Newer,
     /// The file belongs to another game. It is left alone and not overwritten.
     OtherGame,
-    /// The file is damaged; it was moved to this name.
+    /// The file is damaged. This is its name; it was moved there when it was to be loaded.
     Broken(String, DocError),
     /// The story has not started, or has no scene to continue in.
     NoScene,
@@ -92,6 +94,8 @@ pub struct SlotContent {
     pub saved_at: String,
     /// Seconds played.
     pub playtime_s: f64,
+    /// Whether [`SaveFiles::picture`] has something for it.
+    pub picture: bool,
 }
 
 /// The saves and the profile of one game in a folder.
@@ -121,6 +125,19 @@ fn file_name(slot: &str) -> Result<String, SaveError> {
     }
 }
 
+/// The name of a save's own picture. Each save has another one, so that it is never seen with
+/// that of the save before it.
+fn picture_name(save: Id) -> String {
+    format!("picture-{save}.png")
+}
+
+fn parse<T: Document>(name: &str, bytes: &[u8]) -> Result<T, SaveError> {
+    T::from_json(bytes).map_err(|error| match error {
+        DocError::NewerVersion { .. } => SaveError::Newer,
+        error => SaveError::Broken(name.to_owned(), error),
+    })
+}
+
 fn rel(name: &str) -> Result<RelPath, SaveError> {
     RelPath::new(name).map_err(|_| SaveError::BadSlot(name.to_owned()))
 }
@@ -141,6 +158,16 @@ impl SaveFiles {
         }
     }
 
+    /// The same, but a damaged file stays where it is.
+    fn look(&self, slot: &str) -> Result<Save, SaveError> {
+        let save: Save = parse(&file_name(slot)?, &self.bytes(&file_name(slot)?)?)?;
+        if save.game_id == self.game {
+            Ok(save)
+        } else {
+            Err(SaveError::OtherGame)
+        }
+    }
+
     /// Whether the save counts as edited; always `false` in a game that does not sign.
     pub fn is_modified(&self, save: &Save) -> bool {
         let intact = |key: &SaveKey| key.is_intact(save);
@@ -151,22 +178,51 @@ impl SaveFiles {
     pub fn write(&self, slot: &str, mut save: Save) -> Result<(), SaveError> {
         let name = file_name(slot)?;
         // Only what may be lost is overwritten; reading also moves a damaged file aside.
-        match self.read(slot) {
-            Ok(_) | Err(SaveError::Empty | SaveError::Broken(..)) => {}
+        let before = match self.read(slot) {
+            Ok(before) => Some(before.save_id),
+            Err(SaveError::Empty | SaveError::Broken(..)) => None,
             Err(error) => return Err(error),
-        }
+        };
+        let new = save.save_id;
         if let Some(key) = &self.key {
             key.sign(&mut save);
         }
-        Ok(self.storage.write(&rel(&name)?, &save.to_json())?)
+        self.storage.write(&rel(&name)?, &save.to_json())?;
+        self.remove_picture(before.filter(|before| *before != new));
+        Ok(())
     }
 
     /// Empties a slot, whatever is in it.
     pub fn remove(&self, slot: &str) -> Result<(), SaveError> {
-        Ok(self.storage.remove(&rel(&file_name(slot)?)?)?)
+        let name = file_name(slot)?;
+        let before = self.look(slot).ok();
+        self.storage.remove(&rel(&name)?)?;
+        self.remove_picture(before.map(|save| save.save_id));
+        Ok(())
     }
 
-    /// Every slot that has a file, by name.
+    /// Without its save nobody would ever look at it. Another slot may have a copy of the save;
+    /// that one is then without a picture.
+    fn remove_picture(&self, save: Option<Id>) {
+        if let Some(name) = save.and_then(|save| rel(&picture_name(save)).ok()) {
+            // Most often there is none. One that stays harms nobody.
+            let _ = self.storage.remove(&name);
+        }
+    }
+
+    /// Keeps a small picture, a PNG file, for the save in a slot.
+    pub fn add_picture(&self, slot: &str, png: &[u8]) -> Result<(), SaveError> {
+        let save = self.look(slot)?.save_id;
+        Ok(self.storage.write(&rel(&picture_name(save))?, png)?)
+    }
+
+    /// The picture of a save.
+    pub fn picture(&self, save: Id) -> Result<Vec<u8>, SaveError> {
+        Ok(self.storage.read(&rel(&picture_name(save))?, MAX_PICTURE)?)
+    }
+
+    /// Every slot that has a file, by name. Damaged files stay where they are, so that they are
+    /// seen again the next time.
     pub fn list(&self) -> Result<Vec<Slot>, SaveError> {
         let files = self.storage.list(None)?;
         let names = files.iter().filter(|entry| !entry.is_dir);
@@ -177,7 +233,10 @@ impl SaveFiles {
         });
         let mut slots: Vec<Slot> = names
             .map(|name| Slot {
-                content: self.read(&name).map(|save| SlotContent {
+                content: self.look(&name).map(|save| SlotContent {
+                    picture: files
+                        .iter()
+                        .any(|file| file.name == picture_name(save.save_id)),
                     label: save.label,
                     save_id: save.save_id,
                     saved_at: save.saved_at,
@@ -205,18 +264,23 @@ impl SaveFiles {
         Ok(self.storage.write(&rel(PROFILE)?, &profile.to_json())?)
     }
 
-    fn read_document<T: Document>(&self, name: &str) -> Result<T, SaveError> {
-        let path = rel(name)?;
-        let bytes = self.storage.read(&path, MAX_LEN);
-        let bytes = bytes.map_err(|error| match error.kind() {
+    fn bytes(&self, name: &str) -> Result<Vec<u8>, SaveError> {
+        let bytes = self.storage.read(&rel(name)?, MAX_LEN);
+        bytes.map_err(|error| match error.kind() {
             FileErrorKind::NotFound => SaveError::Empty,
             _ => SaveError::File(error),
-        })?;
-        match T::from_json(&bytes) {
-            Ok(document) => Ok(document),
-            Err(DocError::NewerVersion { .. }) => Err(SaveError::Newer),
-            Err(error) => Err(SaveError::Broken(self.move_aside(&path, &bytes)?, error)),
-        }
+        })
+    }
+
+    fn read_document<T: Document>(&self, name: &str) -> Result<T, SaveError> {
+        let bytes = self.bytes(name)?;
+        parse(name, &bytes).or_else(|error| match error {
+            SaveError::Broken(_, error) => {
+                let kept = self.move_aside(&rel(name)?, &bytes)?;
+                Err(SaveError::Broken(kept, error))
+            }
+            error => Err(error),
+        })
     }
 
     /// Keeps the bytes under a free name, then removes the file. Returns the name.

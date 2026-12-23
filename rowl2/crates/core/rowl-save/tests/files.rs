@@ -188,6 +188,9 @@ fn it_works_on_a_real_folder() -> io::Result<()> {
         .map(|slot| slot.content.is_ok())
         .collect();
     assert_eq!(codes, [true, false]);
+    // Only looking at it does not move it.
+    assert!(folder.join("save-2.json").exists());
+    assert!(matches!(files.read("2"), Err(SaveError::Broken(..))));
     assert_eq!(std::fs::read(folder.join("save-2.json.broken-1"))?, b"{");
     // A folder in the place of a save is an error of the storage, nothing to move aside.
     std::fs::create_dir(folder.join("save-3.json"))?;
@@ -196,4 +199,37 @@ fn it_works_on_a_real_folder() -> io::Result<()> {
         other => panic!("{other:?}"),
     }
     std::fs::remove_dir_all(&folder)
+}
+
+#[test]
+fn a_picture_lives_as_long_as_its_save() {
+    let (memory, files) = files(None);
+    let pictures = |memory: &Memory| {
+        let names = memory.names().into_iter();
+        names.filter(|name| name.starts_with("picture-")).count()
+    };
+    let new = || Save {
+        save_id: Id::new_v7(),
+        ..save(game(), 1.0)
+    };
+    assert!(matches!(
+        files.add_picture("1", b"png"),
+        Err(SaveError::Empty)
+    ));
+    let first = new();
+    files.write("1", first.clone()).unwrap();
+    let seen = |files: &SaveFiles| files.list().unwrap()[0].content.as_ref().unwrap().picture;
+    assert!(!seen(&files));
+    files.add_picture("1", b"png").unwrap();
+    assert!(seen(&files));
+    assert_eq!(files.picture(first.save_id).unwrap(), b"png");
+    // The same save once more keeps it, another one does not.
+    files.write("1", first.clone()).unwrap();
+    assert!(seen(&files));
+    files.write("1", new()).unwrap();
+    assert!(!seen(&files) && files.picture(first.save_id).is_err());
+    assert_eq!(pictures(&memory), 0);
+    files.add_picture("1", b"new").unwrap();
+    files.remove("1").unwrap();
+    assert_eq!(memory.names().len(), 0);
 }

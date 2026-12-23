@@ -1,24 +1,32 @@
 //! The screens around the story: which one is open, and what its buttons do.
 
+use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
 use rowl_ui::{Data, Way};
 
 use crate::play::Play;
 use crate::screen::ScreenView;
+use crate::slots;
 use crate::words::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 4] = [
+const OWN: [(&str, &str); 7] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("quit", include_str!("../screens/quit.screen.json")),
     ("leave", include_str!("../screens/leave.screen.json")),
+    ("saves", include_str!("../screens/saves.screen.json")),
+    (
+        "overwrite",
+        include_str!("../screens/overwrite.screen.json"),
+    ),
+    ("delete", include_str!("../screens/delete.screen.json")),
 ];
 /// More screens over each other than this are a mistake.
 const DEEPEST: usize = 16;
 
 /// What a button wants that only the window can do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Wish {
     /// Back to the title: the game is to be opened anew.
     Title,
@@ -28,11 +36,15 @@ pub enum Wish {
     Auto,
     /// Lines that were read are skipped.
     Skip,
+    /// This slot is to be written; [`Menus::saved`] is to be told.
+    Save(String),
 }
 
 struct Open {
     name: String,
     view: ScreenView,
+    /// What it was opened with.
+    values: Data,
 }
 
 /// The screens that are open. Only the last one is seen and used; the story waits.
@@ -41,6 +53,10 @@ pub struct Menus {
     open: Vec<Open>,
     /// What went wrong the last time.
     problem: &'static str,
+    /// The saves, as they were when a screen was opened or one of them changed.
+    slots: Vec<Slot>,
+    /// Whether the last screen goes away once its slot is written.
+    close_then: bool,
 }
 
 impl std::fmt::Debug for Menus {
@@ -82,6 +98,11 @@ impl Menus {
 
     /// Opens a screen over the others. Tells whether there is one of that name.
     pub fn show(&mut self, play: &Play, name: &str) -> bool {
+        self.show_with(play, name, &Data::new())
+    }
+
+    /// The same with values for it.
+    fn show_with(&mut self, play: &Play, name: &str, with: &Data) -> bool {
         if self.open.len() >= DEEPEST {
             return false;
         }
@@ -93,10 +114,15 @@ impl Menus {
         for complaint in complaints {
             tracing::warn!("screen {name}: {complaint}");
         }
+        let mut values = screen.values;
+        let with = with.iter().filter(|(name, _)| *name != "screen");
+        values.extend(with.map(|(name, value)| (name.clone(), value.clone())));
         self.open.push(Open {
             name: name.to_owned(),
             view,
+            values,
         });
+        self.slots = play.saves();
         self.fill(play);
         true
     }
@@ -137,7 +163,7 @@ impl Menus {
     /// Tells the screen how things are now.
     fn fill(&mut self, play: &Play) {
         let problem = self.problem;
-        let Some(view) = self.view() else {
+        let Some(Open { view, values, .. }) = self.open.last_mut() else {
             return;
         };
         let info = play.project().project();
@@ -147,13 +173,21 @@ impl Menus {
         for (name, word) in words(info) {
             data.insert(format!("word_{name}"), text(word));
         }
-        let healthy = play.saves().iter().any(|slot| slot.content.is_ok());
+        let word = |name: &str| {
+            let word = data.get(&format!("word_{name}")).cloned();
+            word.unwrap_or(text(""))
+        };
+        let slots = slots::values(&self.slots, values, word);
+        data.extend(values.clone());
+        data.extend(slots);
+        let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
         let known = [
             ("title", text(play.title())),
             ("version", text(info.map_or("", |info| &info.version))),
             ("has_title", Value::Bool(find(play, "title").is_some())),
             ("playing", Value::Bool(play.playing())),
             ("can_continue", Value::Bool(healthy)),
+            ("has_saves", Value::Bool(!self.slots.is_empty())),
             ("has_problem", Value::Bool(!problem.is_empty())),
         ];
         data.extend(known.map(|(name, value)| (name.to_owned(), value)));
@@ -169,6 +203,7 @@ impl Menus {
             Some(Value::Text(text)) => text.as_str(),
             _ => "",
         };
+        let close = action.with.get("close") == Some(&Value::Bool(true));
         self.problem = "";
         // Whether the story goes on now.
         let done = match action.name.as_str() {
@@ -188,7 +223,9 @@ impl Menus {
                 true
             }
             "open" => {
-                self.show(play, with("screen"));
+                if !self.show_with(play, with("screen"), &action.with) {
+                    self.fill(play);
+                }
                 return None;
             }
             "close" => {
@@ -197,7 +234,42 @@ impl Menus {
             }
             "set" => {
                 play.set(with("name"), action.with.get("value").cloned());
-                false
+                return self.did(play, close);
+            }
+            "change" => {
+                let value = action.with.get("value").cloned().unwrap_or(Value::Null);
+                self.change(with("name"), value);
+                return self.did(play, close);
+            }
+            "turn" => {
+                let by = match action.with.get("by") {
+                    Some(Value::Int(by)) => *by,
+                    _ => 1,
+                };
+                let [page, pages] = slots::page_of(&self.open.last()?.values);
+                let page = page.saturating_add(by).clamp(1, pages);
+                self.change("page", Value::Int(page));
+                return self.did(play, close);
+            }
+            "delete" => {
+                let done = play.delete(with("slot"));
+                self.slots = play.saves();
+                self.problem = if done { "" } else { "not_deleted" };
+                return self.did(play, close && done);
+            }
+            "save" => {
+                let (slot, ask) = (with("slot"), with("ask"));
+                self.slots = play.saves();
+                let taken = self.slots.iter().any(|it| it.name == slot);
+                if taken && !ask.is_empty() {
+                    if !self.show_with(play, ask, &action.with) {
+                        self.problem = "not_saved";
+                        self.fill(play);
+                    }
+                    return None;
+                }
+                self.close_then = close;
+                return Some(Wish::Save(slot.to_owned()));
             }
             "title" => return Some(Wish::Title),
             "quit" => return Some(Wish::Quit),
@@ -213,6 +285,32 @@ impl Menus {
         };
         if done {
             self.open.clear();
+        } else {
+            // One that broke meanwhile is no longer there.
+            self.slots = play.saves();
+            self.fill(play);
+        }
+        None
+    }
+
+    /// The slot that a button wanted was written, or could not be.
+    pub fn saved(&mut self, play: &Play, done: bool) {
+        self.slots = play.saves();
+        self.problem = if done { "" } else { "not_saved" };
+        let close = std::mem::take(&mut self.close_then) && done;
+        self.did(play, close);
+    }
+
+    fn change(&mut self, name: &str, value: Value) {
+        if let Some(open) = self.open.last_mut() {
+            open.values.insert(name.to_owned(), value);
+        }
+    }
+
+    /// Shows what came of a button.
+    fn did(&mut self, play: &Play, close: bool) -> Option<Wish> {
+        if close {
+            self.close(play);
         } else {
             self.fill(play);
         }
