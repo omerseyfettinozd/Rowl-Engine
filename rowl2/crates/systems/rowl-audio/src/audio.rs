@@ -1,7 +1,7 @@
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, PoisonError};
 use std::thread::{Builder, JoinHandle};
 
 use crate::desk::{Desk, Playhead, Read, Shared, playhead};
@@ -93,6 +93,10 @@ impl Audio {
 
 impl Speaker for Audio {
     fn order(&mut self, order: Order) {
+        if matches!(order, Order::Music(..)) {
+            // Until the other music begins nobody may take the place of the old one for its.
+            *self.place.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        }
         let _ = self.messages.send(Message::Order(order));
     }
 

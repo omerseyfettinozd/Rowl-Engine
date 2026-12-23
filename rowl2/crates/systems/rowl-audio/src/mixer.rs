@@ -127,16 +127,17 @@ impl Tone {
 
     /// Fades to what is wanted now.
     fn turn(&mut self) {
-        let frames = (self.rate * 0.03) as u32;
-        if self.kind == self.next {
-            self.wet.go(f32::from(self.kind != Filter::None), frames);
-        } else if self.wet.is_silent() {
+        if self.kind != self.next && self.wet.is_silent() {
             self.kind = self.next;
             (self.low, self.high) = Default::default();
             self.echo.fill(0.0);
-            self.wet.go(f32::from(self.kind != Filter::None), frames);
+        }
+        let frames = (self.rate * 0.03) as u32;
+        if self.kind == Filter::None {
+            // Nothing is there to fade, and nobody would count its frames.
+            self.wet = Ramp::new(0.0);
         } else {
-            self.wet.go(0.0, frames);
+            self.wet.go(f32::from(self.kind == self.next), frames);
         }
     }
 
@@ -316,6 +317,13 @@ impl Mixer {
                 }
                 Command::Leave { id, frames, equal } => {
                     if let Some(voice) = self.voice(id) {
+                        // In the middle of a fade the other way to count must not be louder.
+                        let now = voice.fade.now;
+                        match (voice.equal, equal) {
+                            (true, false) => voice.fade = Ramp::new(now.max(0.0).sqrt()),
+                            (false, true) => voice.fade = Ramp::new(now * now),
+                            _ => {}
+                        }
                         voice.fade.go(0.0, frames.max(soft));
                         voice.equal = equal;
                         voice.leaves = true;

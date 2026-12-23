@@ -45,6 +45,7 @@ fn read(name: &str) -> Result<Vec<u8>, String> {
         "loud" => tone(200.0, 1.0, 1.0),
         "flat" => flat(96_000),
         "short" => flat(1000),
+        "tiny" => flat(100),
         "none" => flat(0),
         "count" => wav((0..48_000).map(|at| [at as f32 / 48_000.0; 2])),
         _ => return Err("there is no such file".to_owned()),
@@ -254,6 +255,50 @@ fn music_without_a_loop_ends() {
 }
 
 #[test]
+fn a_loop_can_be_switched_and_needs_some_sound() {
+    let mut room = Room::new();
+    let sounds = |looped| Order::MusicSound {
+        gain: 1.0,
+        filter: Filter::None,
+        looped,
+    };
+    room.desk
+        .order(Order::Music(Some(music("count")), Change::Cut));
+    room.hear(0.1);
+    room.desk.order(sounds(false));
+    let heard = room.hear(1.5);
+    assert!(heard[43_100] > 0.9 && heard[43_300..].iter().all(|one| *one == 0.0));
+    // A handful of frames would be opened thousands of times.
+    room.desk
+        .order(Order::Music(Some(music("tiny")), Change::Cut));
+    let heard = room.hear(0.1);
+    assert!(near(heard[99], 0.5) && heard[100..].iter().all(|one| *one == 0.0));
+    assert!(playhead(&room.place).unwrap().over);
+}
+
+#[test]
+fn a_change_in_the_middle_of_a_change_does_not_click() {
+    for change in [Change::Cut, Change::Fade(1.0), Change::Cross(1.0)] {
+        for first in [Change::Fade(1.0), Change::Cross(1.0)] {
+            let mut room = Room::new();
+            room.desk.order(Order::Music(Some(music("flat")), first));
+            let mut heard = room.hear(0.13);
+            room.desk.order(Order::Music(None, change));
+            heard.extend(room.hear(0.05));
+            room.desk.order(Order::Stop(Channel::Music, 0.5));
+            heard.extend(room.hear(1.0));
+            // The beginning of the root of a fade is steep, but no click.
+            assert!(
+                step(&heard[480..]) < 0.01,
+                "{first:?} {change:?} {}",
+                step(&heard[480..])
+            );
+            assert_eq!(*heard.last().unwrap(), 0.0);
+        }
+    }
+}
+
+#[test]
 fn sounds_wait_and_take_the_place_of_others() {
     let mut room = Room::new();
     let late = |delay, slot| Sound {
@@ -348,6 +393,7 @@ fn channels_have_volumes_and_speech_goes_first() {
     room.desk.order(Order::MusicSound {
         gain: 0.5,
         filter: Filter::None,
+        looped: true,
     });
     room.hear(0.1);
     assert!(near(room.hear(0.05)[0], 0.0625));
@@ -383,16 +429,37 @@ fn filters_change_the_music_softly() {
         Filter::Cave,
         Filter::Underwater,
     ] {
-        room.desk.order(Order::MusicSound { gain: 0.5, filter });
+        room.desk.order(Order::MusicSound {
+            gain: 0.5,
+            filter,
+            looped: true,
+        });
         // The next one comes in the middle of the change.
         worst = worst.max(step(&room.hear(0.02)));
         room.desk.order(Order::MusicSound {
             gain: 0.5,
             filter: Filter::None,
+            looped: true,
         });
         worst = worst.max(step(&room.hear(0.2)));
     }
     assert!(worst < 0.01, "{worst}");
+    // A filter still works after there was none for a while.
+    room.hear(0.5);
+    room.desk.order(Order::MusicSound {
+        gain: 0.5,
+        filter: Filter::Telephone,
+        looped: true,
+    });
+    room.hear(0.5);
+    let last = *room.hear(0.05).last().unwrap();
+    assert!(last.abs() < 0.01, "{last}");
+    room.desk.order(Order::MusicSound {
+        gain: 0.5,
+        filter: Filter::None,
+        looped: true,
+    });
+    room.hear(0.2);
     assert!(near(*room.hear(0.05).last().unwrap(), 0.25));
 }
 
@@ -452,7 +519,11 @@ fn whatever_is_ordered_it_never_clicks_or_breaks() {
                 let music = (random(4) > 0).then_some(music);
                 Order::Music(music, change[random(3) as usize])
             }
-            1 => Order::MusicSound { gain, filter },
+            1 => Order::MusicSound {
+                gain,
+                filter,
+                looped: turn % 3 > 0,
+            },
             2 => Order::Stop(Channel::ALL[random(5) as usize], seconds),
             3 => Order::DropWaiting,
             4 => Order::Volume(None, gain),

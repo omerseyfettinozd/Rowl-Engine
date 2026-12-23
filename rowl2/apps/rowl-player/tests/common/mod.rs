@@ -86,7 +86,9 @@ pub fn project(test: &str, scenes: Vec<(String, Json)>) -> Folder {
 
 /// Writes down what should be heard, and is as far in the music as the test wants.
 #[derive(Clone, Debug, Default)]
-pub struct Notes(Arc<Mutex<(Vec<Order>, Option<Playhead>, Option<Speakers>)>>);
+pub struct Notes(Arc<Mutex<Page>>);
+
+type Page = (Vec<Order>, Option<Playhead>, Option<Speakers>);
 
 #[allow(dead_code)]
 impl Notes {

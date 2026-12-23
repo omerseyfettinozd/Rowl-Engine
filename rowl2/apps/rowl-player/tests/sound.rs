@@ -184,7 +184,11 @@ fn music_goes_through_scenes() {
     let (_folder, notes, _, mut play) = begin("music");
     heard(&notes);
     (0..3).for_each(|_| next(&mut play));
-    let sounds = |gain, filter| Order::MusicSound { gain, filter };
+    let sounds = |gain, filter| Order::MusicSound {
+        gain,
+        filter,
+        looped: true,
+    };
     assert_eq!(heard(&notes)[1..], [sounds(0.4, Filter::Underwater)]);
     next(&mut play);
     assert_eq!(heard(&notes), [sounds(0.3, Filter::None)]);
@@ -234,6 +238,11 @@ fn a_loaded_game_goes_on_with_its_music() {
     play.load("1");
     play.step(0.0);
     assert_eq!(heard(&notes), [voice("asset:one.ogg")]);
+    // It came to its end in the same moment in which a game is loaded where it plays.
+    place("asset:dawn.ogg", 60.0, true);
+    play.load("1");
+    play.step(0.0);
+    assert_eq!(heard(&notes), back);
     // Music that is over is not begun again.
     place("asset:dawn.ogg", 60.0, true);
     play.save("2");
@@ -264,6 +273,7 @@ fn a_step_back_brings_the_music_back() {
     let sounds = Order::MusicSound {
         gain: 0.4,
         filter: Filter::Underwater,
+        looped: true,
     };
     assert_eq!(heard(&notes), [sounds]);
 }

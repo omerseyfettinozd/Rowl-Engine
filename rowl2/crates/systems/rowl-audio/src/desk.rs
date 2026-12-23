@@ -21,6 +21,9 @@ const REFILL: Duration = Duration::from_millis(50);
 const WATCH: Duration = Duration::from_millis(200);
 /// Files of sounds that were just heard stay in memory up to so many bytes.
 const KEPT: usize = 4 << 20;
+/// Frames that a file must have to be played again and again. Less is a buzz at best, and opening
+/// it all the time would take longer than hearing it.
+const SHORTEST: u64 = 480;
 /// The slowest and the fastest a sound can be played.
 const PITCH: [f32; 2] = [0.1, 8.0];
 
@@ -96,6 +99,8 @@ struct Stream {
     taken: usize,
     /// Frames put into the ring so far.
     given: u64,
+    /// How many it were when the file began the last time.
+    begun: u64,
     left: Left,
 }
 
@@ -125,8 +130,9 @@ impl Stream {
                 self.left = Left::Nothing;
                 self.feed.ended.store(true, Ordering::Release);
             } else if !self.decoder.next(&mut self.sound) {
-                // A file without any sound would begin again forever.
-                if self.looped && self.given > 0 && self.decoder.again() {
+                let long = self.given - self.begun >= SHORTEST;
+                if self.looped && long && self.decoder.again() {
+                    self.begun = self.given;
                     again(self.given);
                 } else {
                     self.decoder.finish(&mut self.sound);
@@ -210,6 +216,11 @@ impl Desk {
         self.streams.clear();
     }
 
+    /// Whether the mixer still has to be told something.
+    pub(crate) fn has_news(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
     pub(crate) fn wants_music(&self) -> bool {
         self.music.is_some()
     }
@@ -223,10 +234,18 @@ impl Desk {
                     self.end_music(change);
                 }
             }
-            Order::MusicSound { gain, filter } => {
+            Order::MusicSound {
+                gain,
+                filter,
+                looped,
+            } => {
                 if let Some((id, music)) = &mut self.music {
                     let id = *id;
-                    (music.gain, music.filter) = (gain, filter);
+                    (music.gain, music.filter, music.looped) = (gain, filter, looped);
+                    let mut streams = self.streams.iter_mut();
+                    if let Some(stream) = streams.find(|stream| stream.id == id) {
+                        stream.looped = looped;
+                    }
                     self.send(Command::Gain {
                         id,
                         to: level(gain),
@@ -239,7 +258,10 @@ impl Desk {
                 if channel == Channel::Music {
                     self.end_music(Change::Cross(seconds));
                 }
-                self.leave(seconds, false, |stream| stream.channel == channel);
+                // What fades out already has its own time.
+                self.leave(seconds, false, |stream| {
+                    stream.channel == channel && channel != Channel::Music
+                });
             }
             Order::DropWaiting => self.leave(0.0, false, |stream| {
                 stream.waits && stream.feed.played.load(Ordering::Relaxed) == 0
@@ -446,6 +468,7 @@ impl Desk {
             sound: Vec::new(),
             taken: 0,
             given: 0,
+            begun: 0,
             left: Left::File,
         };
         let place = music.is_some().then_some(&self.place);

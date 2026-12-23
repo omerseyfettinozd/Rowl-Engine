@@ -48,8 +48,15 @@ impl AudioModule {
     }
 }
 
+/// Name, type and what a number is when nobody says it.
+type EventField = (&'static str, FieldType, Option<f64>);
+
 /// The speaker, for both systems.
-struct Mouth(Box<dyn Speaker>);
+struct Mouth {
+    speaker: Box<dyn Speaker>,
+    /// The music came to its end, and [`NowPlaying`] was told so.
+    over: bool,
+}
 
 impl Module for AudioModule {
     fn manifest(&self) -> &ModuleManifest {
@@ -60,14 +67,19 @@ impl Module for AudioModule {
         let speaker = self.speaker.take();
         let speaker =
             speaker.ok_or_else(|| RegisterErrorKind::UnknownKind("speaker".to_owned()))?;
-        registrar.resource(Mouth(speaker))?;
-        let mut event = |name: &str, fields: &[(&str, FieldType)], scripts, private: &[&str]| {
-            let fields = fields.iter();
+        registrar.resource(Mouth {
+            speaker,
+            over: false,
+        })?;
+        let mut event = |name: &str, fields: &[EventField], scripts, private: &[&str]| {
+            let field = |(name, kind, default): &EventField| {
+                let mut field = FieldSchema::new(*name, kind.clone());
+                field.default = default.map(Value::Float);
+                field
+            };
             registrar.event(EventTypeDesc {
                 name: name.to_owned(),
-                fields: fields
-                    .map(|(name, kind)| FieldSchema::new(*name, kind.clone()))
-                    .collect(),
+                fields: fields.iter().map(field).collect(),
                 private: private.iter().map(|&name| name.to_owned()).collect(),
                 policy: EventPolicy {
                     scripts,
@@ -76,27 +88,28 @@ impl Module for AudioModule {
                 },
             })
         };
-        let channel = ("channel", FieldType::Text);
+        let channel = ("channel", FieldType::Text, None);
+        let number = |name, default| (name, FieldType::Float, Some(default));
         let play = [
-            ("asset", FieldType::Asset("audio".to_owned())),
+            ("asset", FieldType::Asset("audio".to_owned()), None),
             channel.clone(),
-            ("gain", FieldType::Float),
-            ("pitch", FieldType::Float),
-            ("delay", FieldType::Float),
-            ("slot", FieldType::Int),
+            number("gain", 1.0),
+            number("pitch", 1.0),
+            number("delay", 0.0),
+            ("slot", FieldType::Int, None),
         ];
-        let stop = [channel.clone(), ("seconds", FieldType::Float)];
-        let volume = [channel, ("value", FieldType::Float)];
+        let stop = [channel.clone(), number("seconds", CUT_OFF.into())];
+        let volume = [channel, number("value", 1.0)];
         let play = event("rowl.audio.play", &play, true, &[])?;
         let stop = event("rowl.audio.stop", &stop, true, &[])?;
         // How loud it is belongs to the player, not to the story.
         let volume = event("rowl.audio.volume", &volume, false, &[])?;
         // For the settings, which tell the player why sounds come late.
         let about = [
-            ("name", FieldType::Text),
-            ("latency_ms", FieldType::Float),
-            ("bluetooth", FieldType::Bool),
-            ("late", FieldType::Bool),
+            ("name", FieldType::Text, None),
+            number("latency_ms", 0.0),
+            ("bluetooth", FieldType::Bool, None),
+            ("late", FieldType::Bool, None),
         ];
         let speakers = event("rowl.audio.speakers", &about, false, &["name"])?;
         let component = registrar.lookup("rowl.music")?;
@@ -132,7 +145,7 @@ impl Module for AudioModule {
         )?;
         let access = Access::new()
             .emits(speakers)
-            .reads_res::<Mouth>()
+            .writes_res::<Mouth>()
             .writes_res::<NowPlaying>();
         registrar.system(
             SystemDesc::new("rowl.audio.clock", Stage::Input, access),
@@ -154,7 +167,7 @@ struct Clock {
 
 impl Clock {
     fn tell(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
-        let speakers = cx.res.get::<Mouth>()?.0.speakers();
+        let speakers = cx.res.get::<Mouth>()?.speaker.speakers();
         let now = speakers
             .as_ref()
             .map(|now| (now.name.clone(), now.is_late()));
@@ -182,7 +195,7 @@ impl Clock {
 impl System for Clock {
     fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
         self.tell(cx)?;
-        let Some(head) = cx.res.get::<Mouth>()?.0.playhead() else {
+        let Some(head) = cx.res.get::<Mouth>()?.speaker.playhead() else {
             return Ok(());
         };
         let playing = &mut cx.res.get_mut::<NowPlaying>()?.0;
@@ -192,6 +205,7 @@ impl System for Clock {
             music.position_s = head.seconds;
             if head.over {
                 playing.remove(MUSIC);
+                cx.res.get_mut::<Mouth>()?.over = true;
             }
         }
         Ok(())
@@ -269,18 +283,22 @@ fn music(playing: &Playing) -> Music {
     }
 }
 
+fn playing(asset: &str) -> Playing {
+    Playing {
+        asset: asset.to_owned(),
+        position_s: 0.0,
+        gain: 1.0,
+        looped: true,
+        filter: String::new(),
+        extra: BTreeMap::new(),
+    }
+}
+
 /// What a component does to the music.
 fn conduct(data: &Read<'_>, now: &mut Option<Playing>, change: &mut Change) {
     let track = data.text("track");
     if !track.is_empty() && now.as_ref().is_none_or(|now| now.asset != track) {
-        *now = Some(Playing {
-            asset: track.to_owned(),
-            position_s: 0.0,
-            gain: 1.0,
-            looped: true,
-            filter: String::new(),
-            extra: BTreeMap::new(),
-        });
+        *now = Some(playing(track));
         let seconds = data.number("duration", 0.0);
         let seconds = if seconds > 0.0 {
             seconds as f32
@@ -386,13 +404,17 @@ impl Conductor {
                 tracing::warn!("there is no sound channel `{channel}`");
             }
             let asset = data.text("asset");
-            if known == Some(Channel::Music) {
-                let track = Value::Text(asset.to_owned());
-                let gain = Value::Float(data.number("gain", 1.0));
-                let music = [("track", track), ("gain", gain)];
-                let music = music.map(|(name, value)| (name.to_owned(), value));
-                conduct(&Read(&music.into()), &mut score.now, &mut score.change);
-            } else if !asset.is_empty() {
+            if asset.is_empty() {
+                tracing::warn!("a sound to be played has no asset");
+            } else if known == Some(Channel::Music) {
+                let now = score.now.take().filter(|now| now.asset == asset);
+                let mut now = now.unwrap_or_else(|| {
+                    score.change = Change::Cut;
+                    playing(asset)
+                });
+                now.gain = data.number("gain", 1.0);
+                score.now = Some(now);
+            } else {
                 score.orders.push(Order::Play(Sound {
                     channel: known.unwrap_or(Channel::Sound),
                     ..sound(&data, asset)
@@ -458,6 +480,9 @@ impl System for Conductor {
     fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
         let live = self.live(cx)?;
         let events = cx.events.read();
+        if std::mem::take(&mut cx.res.get_mut::<Mouth>()?.over) {
+            self.wanted = None;
+        }
         // A loaded game, or a step back, puts its own music here.
         let found = cx.res.get::<NowPlaying>()?.0.get(MUSIC).cloned();
         let foreign = !same_but_for_time(found.as_ref(), self.wanted.as_ref());
@@ -491,10 +516,11 @@ impl System for Conductor {
             orders.push(Order::MusicSound {
                 gain: now.gain as f32,
                 filter: filter(&now.filter),
+                looped: now.looped,
             });
         }
         if !orders.is_empty() {
-            let speaker = &mut cx.res.get_mut::<Mouth>()?.0;
+            let speaker = &mut cx.res.get_mut::<Mouth>()?.speaker;
             orders.into_iter().for_each(|order| speaker.order(order));
         }
         if now != found {

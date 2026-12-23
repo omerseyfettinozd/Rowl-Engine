@@ -74,8 +74,8 @@ impl Report {
 
 pub(crate) enum Message {
     Order(Order),
-    /// The speakers do not work any more.
-    Lost,
+    /// The speakers that were opened as the n-th do not work any more.
+    Lost(u64),
     End,
 }
 
@@ -106,12 +106,13 @@ fn build<T: SizedSample + FromSample<f32>>(
     config: StreamConfig,
     mut mixer: Mixer,
     report: &Arc<Report>,
-    lost: &Sender<Message>,
+    lost: (&Sender<Message>, u64),
 ) -> Result<cpal::Stream, cpal::Error> {
     let channels = usize::from(config.channels);
     // Made here, since the thread of the sound must not ask for memory.
     let mut scratch = vec![0.0; 1024 * channels];
-    let (told, errors, lost) = (Arc::clone(report), Arc::clone(report), lost.clone());
+    let (told, errors) = (Arc::clone(report), Arc::clone(report));
+    let (lost, number) = (lost.0.clone(), lost.1);
     let fill = move |out: &mut [T], info: &cpal::OutputCallbackInfo| {
         let time = info.timestamp();
         let latency = time.playback.saturating_duration_since(time.callback);
@@ -134,7 +135,7 @@ fn build<T: SizedSample + FromSample<f32>>(
         | ErrorKind::StreamInvalidated
         | ErrorKind::HostUnavailable => {
             tracing::info!("the speakers are gone: {error}");
-            let _ = lost.send(Message::Lost);
+            let _ = lost.send(Message::Lost(number));
         }
         _ => tracing::warn!("sound: {error}"),
     };
@@ -144,12 +145,15 @@ fn build<T: SizedSample + FromSample<f32>>(
 fn open(
     desk: &mut Desk,
     report: &Arc<Report>,
-    lost: &Sender<Message>,
+    lost: (&Sender<Message>, u64),
 ) -> Result<cpal::Stream, String> {
     let device = cpal::default_host().default_output_device();
     let device = device.ok_or("there are no speakers")?;
     let usual = device.default_output_config();
     let usual = usual.map_err(|error| error.to_string())?;
+    if usual.channels() == 0 || usual.sample_rate() == 0 {
+        return Err("the speakers do not say how they work".to_owned());
+    }
     let buffer = match usual.buffer_size() {
         // Android's own size is the fast one.
         _ if cfg!(target_os = "android") => BufferSize::Default,
@@ -168,6 +172,9 @@ fn open(
         let stream = match usual.sample_format() {
             SampleFormat::I16 => build::<i16>(&device, config, mixer, report, lost),
             SampleFormat::I32 => build::<i32>(&device, config, mixer, report, lost),
+            SampleFormat::I24 => build::<cpal::I24>(&device, config, mixer, report, lost),
+            SampleFormat::U16 => build::<u16>(&device, config, mixer, report, lost),
+            SampleFormat::F64 => build::<f64>(&device, config, mixer, report, lost),
             SampleFormat::U8 => build::<u8>(&device, config, mixer, report, lost),
             _ => build::<f32>(&device, config, mixer, report, lost),
         };
@@ -202,6 +209,7 @@ pub(crate) fn serve(
     report: &Arc<Report>,
 ) {
     let mut stream = None;
+    let mut opened = 0;
     // When to look for the speakers, and how long to wait after that.
     let mut look = Some((Instant::now(), LOOK[0]));
     let mut suspended = false;
@@ -213,7 +221,8 @@ pub(crate) fn serve(
             && at <= Instant::now()
         {
             look = None;
-            match open(&mut desk, report, lost) {
+            opened += 1;
+            match open(&mut desk, report, (lost, opened)) {
                 Ok(new) => {
                     stream = Some(new);
                     resting = false;
@@ -230,7 +239,7 @@ pub(crate) fn serve(
         let refill = desk.work();
         let mut wait = refill;
         if let Some(stream) = &stream {
-            let rest = if refill.is_some() {
+            let rest = if refill.is_some() || desk.has_news() {
                 quiet = None;
                 false
             } else {
@@ -274,7 +283,8 @@ pub(crate) fn serve(
             match message {
                 Message::Order(Order::Suspend(now)) => suspended = now,
                 Message::Order(order) => desk.order(order),
-                Message::Lost => {
+                Message::Lost(number) if number != opened => {}
+                Message::Lost(_) => {
                     stream = None;
                     report.set(None);
                     desk.disconnect();

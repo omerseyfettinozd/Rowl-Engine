@@ -125,6 +125,8 @@ pub enum Order {
         gain: f32,
         /// How it sounds.
         filter: Filter,
+        /// Whether it begins again at its end.
+        looped: bool,
     },
     /// One more sound.
     Play(Sound),
