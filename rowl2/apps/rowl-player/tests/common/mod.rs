@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use rowl_audio::{Order, Playhead, Silence, Speaker};
+use rowl_audio::{Order, Playhead, Silence, Speaker, Speakers};
 use rowl_game::GameError;
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_player::{Play, Setup};
@@ -86,7 +86,7 @@ pub fn project(test: &str, scenes: Vec<(String, Json)>) -> Folder {
 
 /// Writes down what should be heard, and is as far in the music as the test wants.
 #[derive(Clone, Debug, Default)]
-pub struct Notes(Arc<Mutex<(Vec<Order>, Option<Playhead>)>>);
+pub struct Notes(Arc<Mutex<(Vec<Order>, Option<Playhead>, Option<Speakers>)>>);
 
 #[allow(dead_code)]
 impl Notes {
@@ -98,6 +98,10 @@ impl Notes {
     pub fn put(&self, playhead: Option<Playhead>) {
         self.0.lock().unwrap().1 = playhead;
     }
+
+    pub fn plug(&self, speakers: Option<Speakers>) {
+        self.0.lock().unwrap().2 = speakers;
+    }
 }
 
 impl Speaker for Notes {
@@ -107,6 +111,10 @@ impl Speaker for Notes {
 
     fn playhead(&self) -> Option<Playhead> {
         self.0.lock().unwrap().1.clone()
+    }
+
+    fn speakers(&self) -> Option<Speakers> {
+        self.0.lock().unwrap().2.clone()
     }
 }
 

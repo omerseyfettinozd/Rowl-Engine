@@ -76,6 +76,13 @@ impl EventSink for Listener {
             "rowl.story.line_shown" => {
                 self.0.fetch_add(1, Ordering::Relaxed);
             }
+            "rowl.audio.speakers" if event.data.get("late") == Some(&Value::Bool(true)) => {
+                let late = match event.data.get("latency_ms") {
+                    Some(Value::Float(late)) => *late,
+                    _ => 0.0,
+                };
+                tracing::warn!("sounds are heard {late:.0} ms late; wired speakers are faster");
+            }
             "rowl.script.print" => tracing::info!("script: {}", text("text")),
             _ => {}
         }

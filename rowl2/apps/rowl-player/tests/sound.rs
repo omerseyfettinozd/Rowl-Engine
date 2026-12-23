@@ -3,13 +3,19 @@
 
 mod common;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{Folder, Notes, id, object, project, scene, start_with};
-use rowl_audio::{Change, Channel, Filter, Music, Order, Playhead, Sound};
+use rowl_audio::{AudioModule, Change, Channel, Filter, Music, Order, Playhead, Sound, Speakers};
+use rowl_game::{Files, Game};
+use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::MemoryStorage;
 use rowl_player::{Play, Talk};
+use rowl_save::SaveSetup;
+use rowl_schema::Value;
+use rowl_script::Limits;
+use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
 fn say(scene: &str, lines: &[(&str, &str)]) -> Json {
@@ -295,4 +301,57 @@ fn letters_are_heard_while_they_appear() {
         slot: Some(1),
     });
     assert_eq!(heard(&notes), [tick]);
+}
+
+/// What is told about the speakers.
+#[derive(Clone, Default)]
+struct Told(Arc<Mutex<Vec<[Value; 3]>>>);
+
+impl EventSink for Told {
+    fn accept(&mut self, desc: &EventTypeDesc, event: &EventRecord) {
+        if desc.name == "rowl.audio.speakers" {
+            assert_eq!(desc.private, ["name"]);
+            let told = ["name", "bluetooth", "late"].map(|name| event.data[name].clone());
+            self.0.lock().unwrap().push(told);
+        }
+    }
+}
+
+#[test]
+fn new_speakers_are_told_once() {
+    let (folder, notes, told) = (game("speakers"), Notes::default(), Told::default());
+    let files = Files::open(&folder.0).unwrap().story().unwrap();
+    let saves = SaveSetup {
+        storage: Arc::new(MemoryStorage::default()),
+        device: Id::new_v7(),
+        secret: Vec::new(),
+        clock: Box::new(|| Duration::ZERO),
+    };
+    let game = Game::new(&files, Limits::default()).unwrap();
+    let runtime = game.runtime(saves).unwrap();
+    let runtime = runtime.module(AudioModule::new(notes.clone()).unwrap());
+    let mut runtime = runtime.sink(told.clone()).build().unwrap();
+    let mut hear = |name: &str, latency, bluetooth| {
+        notes.plug(Some(Speakers {
+            name: name.into(),
+            rate: 48_000,
+            latency: Duration::from_millis(latency),
+            bluetooth,
+        }));
+        runtime.frame(0.1).unwrap();
+        std::mem::take(&mut *told.0.lock().unwrap())
+    };
+    let is = |name: &str, bluetooth, late| {
+        [
+            Value::Text(name.into()),
+            Value::Bool(bluetooth),
+            Value::Bool(late),
+        ]
+    };
+    assert_eq!(hear("a", 20, None), [is("a", false, false)]);
+    assert_eq!(hear("a", 30, None), Vec::<[Value; 3]>::new());
+    // The system knows only later how long it takes.
+    assert_eq!(hear("a", 100, None), [is("a", false, true)]);
+    assert_eq!(hear("b", 99, Some(false)), [is("b", false, false)]);
+    assert_eq!(hear("c", 20, Some(true)), [is("c", true, true)]);
 }

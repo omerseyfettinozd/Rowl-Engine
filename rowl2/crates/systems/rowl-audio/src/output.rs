@@ -19,6 +19,8 @@ use crate::order::Order;
 const BUFFER: u32 = 256;
 /// The speakers rest when nothing was heard for so long.
 const REST: Duration = Duration::from_secs(5);
+/// From here on a click and its sound do not belong together any more.
+const LATE: Duration = Duration::from_millis(100);
 /// When the speakers are gone, they are looked for again after this time, then more and more
 /// seldom.
 const LOOK: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(60)];
@@ -34,6 +36,13 @@ pub struct Speakers {
     pub latency: Duration,
     /// Whether they are connected by Bluetooth, which is always late; `None` when it is unknown.
     pub bluetooth: Option<bool>,
+}
+
+impl Speakers {
+    /// Whether a sound is heard so late that the player notices it.
+    pub fn is_late(&self) -> bool {
+        self.latency >= LATE || self.bluetooth == Some(true)
+    }
 }
 
 /// What the thread tells about itself.

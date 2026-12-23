@@ -61,14 +61,14 @@ impl Module for AudioModule {
         let speaker =
             speaker.ok_or_else(|| RegisterErrorKind::UnknownKind("speaker".to_owned()))?;
         registrar.resource(Mouth(speaker))?;
-        let mut event = |name: &str, fields: &[(&str, FieldType)], scripts| {
+        let mut event = |name: &str, fields: &[(&str, FieldType)], scripts, private: &[&str]| {
             let fields = fields.iter();
             registrar.event(EventTypeDesc {
                 name: name.to_owned(),
                 fields: fields
                     .map(|(name, kind)| FieldSchema::new(*name, kind.clone()))
                     .collect(),
-                private: Vec::new(),
+                private: private.iter().map(|&name| name.to_owned()).collect(),
                 policy: EventPolicy {
                     scripts,
                     editor: true,
@@ -87,10 +87,18 @@ impl Module for AudioModule {
         ];
         let stop = [channel.clone(), ("seconds", FieldType::Float)];
         let volume = [channel, ("value", FieldType::Float)];
-        let play = event("rowl.audio.play", &play, true)?;
-        let stop = event("rowl.audio.stop", &stop, true)?;
+        let play = event("rowl.audio.play", &play, true, &[])?;
+        let stop = event("rowl.audio.stop", &stop, true, &[])?;
         // How loud it is belongs to the player, not to the story.
-        let volume = event("rowl.audio.volume", &volume, false)?;
+        let volume = event("rowl.audio.volume", &volume, false, &[])?;
+        // For the settings, which tell the player why sounds come late.
+        let about = [
+            ("name", FieldType::Text),
+            ("latency_ms", FieldType::Float),
+            ("bluetooth", FieldType::Bool),
+            ("late", FieldType::Bool),
+        ];
+        let speakers = event("rowl.audio.speakers", &about, false, &["name"])?;
         let component = registrar.lookup("rowl.music")?;
         let conductor = Conductor {
             wanted: None,
@@ -123,21 +131,57 @@ impl Module for AudioModule {
             conductor,
         )?;
         let access = Access::new()
+            .emits(speakers)
             .reads_res::<Mouth>()
             .writes_res::<NowPlaying>();
         registrar.system(
             SystemDesc::new("rowl.audio.clock", Stage::Input, access),
-            Clock,
+            Clock {
+                event: speakers,
+                known: None,
+            },
         )
     }
 }
 
 /// Tells how far the music is before anything is saved: many seconds may have passed since the last
-/// frame, while the player was only reading.
-struct Clock;
+/// frame, while the player was only reading. It also tells about new speakers.
+struct Clock {
+    event: EventTypeId,
+    /// Name of the speakers, and whether they are late.
+    known: Option<(String, bool)>,
+}
+
+impl Clock {
+    fn tell(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
+        let speakers = cx.res.get::<Mouth>()?.0.speakers();
+        let now = speakers
+            .as_ref()
+            .map(|now| (now.name.clone(), now.is_late()));
+        if now == self.known {
+            return Ok(());
+        }
+        self.known = now;
+        let Some(speakers) = speakers else {
+            return Ok(());
+        };
+        let late = speakers.is_late();
+        let latency = Value::Float(speakers.latency.as_secs_f64() * 1000.0);
+        let mut data = BTreeMap::from([
+            ("latency_ms".to_owned(), latency),
+            ("name".to_owned(), Value::Text(speakers.name)),
+            ("late".to_owned(), Value::Bool(late)),
+        ]);
+        if let Some(bluetooth) = speakers.bluetooth {
+            data.insert("bluetooth".to_owned(), Value::Bool(bluetooth));
+        }
+        cx.events.emit(self.event, data)
+    }
+}
 
 impl System for Clock {
     fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
+        self.tell(cx)?;
         let Some(head) = cx.res.get::<Mouth>()?.0.playhead() else {
             return Ok(());
         };

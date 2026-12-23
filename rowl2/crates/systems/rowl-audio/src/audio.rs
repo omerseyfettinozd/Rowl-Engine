@@ -15,6 +15,11 @@ pub trait Speaker: Send + Sync + 'static {
 
     /// Where the music is; `None` without music, and as long as it was not even begun.
     fn playhead(&self) -> Option<Playhead>;
+
+    /// What is known about the speakers; `None` when there are none.
+    fn speakers(&self) -> Option<Speakers> {
+        None
+    }
 }
 
 impl Speaker for Box<dyn Speaker> {
@@ -24,6 +29,10 @@ impl Speaker for Box<dyn Speaker> {
 
     fn playhead(&self) -> Option<Playhead> {
         (**self).playhead()
+    }
+
+    fn speakers(&self) -> Option<Speakers> {
+        (**self).speakers()
     }
 }
 
@@ -76,11 +85,6 @@ impl Audio {
         }
     }
 
-    /// What is known about the speakers; `None` when there are none.
-    pub fn speakers(&self) -> Option<Speakers> {
-        self.report.speakers()
-    }
-
     /// How often sound came too late since the start: here, and in the system.
     pub fn gaps(&self) -> [u64; 2] {
         [&self.report.numbers.gaps, &self.report.late].map(|count| count.load(Ordering::Relaxed))
@@ -94,6 +98,10 @@ impl Speaker for Audio {
 
     fn playhead(&self) -> Option<Playhead> {
         playhead(&self.place)
+    }
+
+    fn speakers(&self) -> Option<Speakers> {
+        self.report.speakers()
     }
 }
 
