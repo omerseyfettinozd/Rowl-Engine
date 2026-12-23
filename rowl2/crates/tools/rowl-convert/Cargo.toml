@@ -9,3 +9,9 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+rowl-schema.workspace = true
+rowl-story.workspace = true
+rowl-util.workspace = true
+serde_json.workspace = true
