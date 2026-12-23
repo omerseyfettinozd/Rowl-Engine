@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Makes an APK of a packed game, without Gradle:
 #   apps/rowl-player-android/build.sh <game.rowlpkg> <game.apk> [arm64-v8a|x86_64]
-# x86_64 is for emulators. Signs with the debug key of this computer, so it is only for tests.
+# x86_64 is for emulators. With TRIAL=1 the game plays by itself and the log tells how fast it was.
+# Signs with the debug key of this computer, so it is only for tests.
 set -euo pipefail
 # In Turkish the capital of i is another letter.
 export LC_ALL=C
@@ -24,7 +25,7 @@ export "CARGO_TARGET_${name^^}_LINKER=$bin/${target}28-clang"
 # Opus is built with CMake, which looks for these.
 export ANDROID_NDK_HOME=$ndk ANDROID_NDK_ROOT=$ndk
 command -v ninja >/dev/null || PATH=$PATH:$(dirname "$(ls "$sdk"/cmake/*/bin/ninja | tail -1)")
-cargo build --locked --release -p rowl-player-android --target "$target"
+cargo build --locked --release -p rowl-player-android --target "$target" ${TRIAL:+--features trial}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

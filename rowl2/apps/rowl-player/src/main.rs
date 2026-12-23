@@ -2,17 +2,17 @@
 #![deny(unsafe_code)]
 
 use std::error::Error;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::Instant;
 
 use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{MemoryStorage, folders};
-use rowl_player::{Play, Player, Setup, Talk, compose, device, saves};
-use rowl_render::{Gpu, GpuWish, Images, Painter, Picture};
+use rowl_player::{Play, Player, Setup, Trial, device, saves, shot};
+use rowl_render::GpuWish;
 use rowl_util::Id;
 
 const HELP: &str = "rowl-player <project folder or .rowlpkg file> [options]
@@ -20,6 +20,7 @@ const HELP: &str = "rowl-player <project folder or .rowlpkg file> [options]
   --scene <id>       begin with this scene
   --gpu <which>      low, high, or a part of the name of a graphics card
   --window           do not fill the screen
+  --trial <file>     play by itself, write how fast it was to a file and end
   --shot <file.png>  write the first picture to a file and end
 ";
 
@@ -29,6 +30,7 @@ struct Options {
     gpu: GpuWish,
     window: bool,
     shot: Option<PathBuf>,
+    trial: Option<PathBuf>,
 }
 
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
@@ -39,6 +41,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         gpu: GpuWish::default(),
         window: false,
         shot: None,
+        trial: None,
     };
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
@@ -51,6 +54,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--gpu" => options.gpu = GpuWish::parse(&value()?),
             "--window" => options.window = true,
             "--shot" => options.shot = Some(value()?.into()),
+            "--trial" => options.trial = Some(value()?.into()),
             name if name.starts_with("--") => return Err(format!("{name} is not known")),
             _ if folder.is_some() => return Err("only one project can be played".to_owned()),
             _ => folder = Some(PathBuf::from(arg)),
@@ -60,45 +64,14 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     Ok(options)
 }
 
-/// The picture at the start, with all that is said in its first line.
-fn shot(play: &Play, file: &Path) -> Result<(), Box<dyn Error>> {
-    let gpu = pollster::block_on(Gpu::without_window())?;
-    let mut painter = Painter::new(&gpu)?;
-    let mut images = Images::new(0);
-    let view = play.view().ok_or("there is nothing to see")?;
-    let files = play.files();
-    let read = |name: &str| files.asset(name).map_err(|error| error.to_string());
-    let mut talk = Talk::default();
-    talk.refresh(play, Duration::ZERO);
-    talk.finish(Duration::ZERO);
-    let shown = view.images().into_iter().chain(talk.images());
-    let failed = images.prepare(&gpu, &mut painter, shown, read);
-    let picture = Picture::new(&gpu, play.size())?;
-    let scene = view.draw_list(|name| images.get(name));
-    let list = compose(&scene, &mut talk, Duration::ZERO, play.size(), &images);
-    for part in talk.new_parts() {
-        painter.set_part(&gpu, &part)?;
-    }
-    painter.paint(&gpu, &picture, &list);
-    let missing = talk.missing();
-    if !missing.is_empty() {
-        tracing::warn!("no font has {missing:?}");
-    }
-    std::fs::write(file, picture.png(&gpu)?)?;
-    match failed.first() {
-        None => Ok(()),
-        Some((name, why)) => Err(format!("{name} cannot be shown: {why}").into()),
-    }
-}
-
-fn start(options: Options) -> Result<(), Box<dyn Error>> {
+fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {
     let files = Files::open_any(&options.project)?;
-    let saves = match options.shot {
-        Some(_) => Arc::new(MemoryStorage::default()),
-        None => {
+    let saves = match (&options.shot, &options.trial) {
+        (None, None) => {
             let data = folders::user_data().ok_or("this system has no folder for saves")?;
             saves(&data.join("rowl"), &files)?
         }
+        _ => Arc::new(MemoryStorage::default()),
     };
     let play = Play::start(Setup {
         files,
@@ -111,17 +84,23 @@ fn start(options: Options) -> Result<(), Box<dyn Error>> {
         },
     })?;
     if let Some(file) = options.shot {
-        return shot(&play, &file);
+        std::fs::write(file, shot(&play)?)?;
+        return Ok(());
     }
     let settings = WindowSettings {
         title: play.title().to_owned(),
         size: [1280.0, 720.0],
         fullscreen: !options.window,
     };
-    Ok(run(settings, Player::new(play, options.gpu))?)
+    let player = Player::new(play, options.gpu);
+    if options.trial.is_some() {
+        return Ok(run(settings, Trial::new(player, started, options.trial))?);
+    }
+    Ok(run(settings, player)?)
 }
 
 fn main() -> ExitCode {
+    let started = Instant::now();
     let level = tracing_subscriber::fmt().with_writer(std::io::stderr);
     level.with_max_level(tracing::Level::INFO).init();
     let options = match options(std::env::args().skip(1)) {
@@ -131,7 +110,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    match start(options) {
+    match start(options, started) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");

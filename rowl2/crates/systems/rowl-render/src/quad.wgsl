@@ -29,7 +29,10 @@ fn covered(in: Corner) -> f32 {
     let beyond = abs(in.from_middle) - in.half_size + radius;
     // Distance from the edge, less than 0 inside.
     let edge = length(max(beyond, vec2<f32>(0.0))) + min(max(beyond.x, beyond.y), 0.0) - radius;
-    let pixel = max(fwidth(edge), 0.000001);
+    // The size of a pixel. It is that of a place, not of `edge`: that one bends at the corners, and
+    // there each graphics card measures it in its own way.
+    let place = in.from_middle.x;
+    let pixel = max(length(vec2<f32>(dpdx(place), dpdy(place))), 0.000001);
     let outer = clamp(0.5 - edge / pixel, 0.0, 1.0);
     let inner = clamp(0.5 - (edge + ring) / pixel, 0.0, 1.0);
     let part = select(outer, outer - inner, ring > 0.0);

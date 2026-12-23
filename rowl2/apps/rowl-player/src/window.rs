@@ -71,7 +71,8 @@ pub struct Player {
     /// The graphics card or the surface of the window has to be opened again.
     broken: bool,
     over: bool,
-    first: bool,
+    /// How many pictures were shown.
+    pictures: u64,
 }
 
 impl Player {
@@ -96,8 +97,23 @@ impl Player {
             failed: 0,
             broken: false,
             over: false,
-            first: true,
+            pictures: 0,
         }
+    }
+
+    /// How many pictures were shown so far.
+    pub(crate) fn pictures(&self) -> u64 {
+        self.pictures
+    }
+
+    /// The graphics card in use.
+    pub(crate) fn graphics(&self) -> &str {
+        self.eyes.as_ref().map_or("", |eyes| &eyes.gpu.name)
+    }
+
+    /// Marks an option if there are any.
+    pub(crate) fn choose_any(&mut self) {
+        self.talk.select_next(false);
     }
 
     /// Lets the game see what was done at once, so that the next key meets what came of it.
@@ -314,7 +330,7 @@ impl WindowApp for Player {
         if self.over {
             return Next::End;
         }
-        if self.first {
+        if self.pictures == 0 {
             // Nobody could see the first line so far.
             self.talk.begin(now);
         }
@@ -376,7 +392,8 @@ impl WindowApp for Player {
             Ok(Shown::Now(_)) => {
                 self.failed = 0;
                 self.shown = Some(self.list.clone());
-                if std::mem::take(&mut self.first) {
+                self.pictures += 1;
+                if self.pictures == 1 {
                     tracing::info!("the first picture is there");
                 }
             }

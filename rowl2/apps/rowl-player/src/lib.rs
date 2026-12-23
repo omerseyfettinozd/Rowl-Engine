@@ -3,10 +3,14 @@
 
 mod home;
 mod play;
+mod shot;
 mod talk;
+mod trial;
 mod window;
 
 pub use home::{device, saves};
 pub use play::{Blip, Play, Setup};
+pub use shot::shot;
 pub use talk::{Spot, Talk};
+pub use trial::Trial;
 pub use window::{Player, compose};

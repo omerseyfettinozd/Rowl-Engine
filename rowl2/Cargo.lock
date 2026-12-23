@@ -3012,6 +3012,7 @@ version = "0.1.0"
 dependencies = [
  "pollster",
  "rowl-audio",
+ "rowl-basis",
  "rowl-frame",
  "rowl-game",
  "rowl-module",

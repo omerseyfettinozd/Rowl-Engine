@@ -1,21 +1,27 @@
 use std::error::Error;
+use std::sync::Arc;
+use std::time::Instant;
 
 use rowl_audio::{Audio, Read, Speaker};
 use rowl_game::Files;
+use rowl_platform::MemoryStorage;
 use rowl_platform::android::{AndroidApp, packed_file};
 use rowl_platform::window::{WindowSettings, run_android};
-use rowl_player::{Play, Player, Setup, device, saves};
+use rowl_player::{Play, Player, Setup, Trial, device, saves};
 use rowl_render::GpuWish;
 
 /// The game inside of the program.
 const GAME: &str = "game.rowlpkg";
 
-fn play(android: AndroidApp) -> Result<(), Box<dyn Error>> {
+fn play(android: AndroidApp, started: Instant) -> Result<(), Box<dyn Error>> {
     let files = Files::package(packed_file(&android, GAME)?)?;
     let home = android.internal_data_path();
     let home = home.ok_or("the system gives no folder for saves")?;
     let play = Play::start(Setup {
-        saves: saves(&home, &files)?,
+        saves: match cfg!(feature = "trial") {
+            true => Arc::new(MemoryStorage::default()),
+            false => saves(&home, &files)?,
+        },
         files,
         device: device(Some(home)),
         scene: None,
@@ -27,6 +33,13 @@ fn play(android: AndroidApp) -> Result<(), Box<dyn Error>> {
         fullscreen: true,
     };
     let player = Player::new(play, GpuWish::default());
+    if cfg!(feature = "trial") {
+        return Ok(run_android(
+            android,
+            settings,
+            Trial::new(player, started, None),
+        )?);
+    }
     Ok(run_android(android, settings, player)?)
 }
 
@@ -35,13 +48,13 @@ fn play(android: AndroidApp) -> Result<(), Box<dyn Error>> {
 // SAFETY: no other function of the program has this name.
 #[unsafe(no_mangle)]
 fn android_main(android: AndroidApp) {
+    let started = Instant::now();
     // What is written here appears in the log of the phone, which has its own times.
     let log = tracing_subscriber::fmt().with_writer(std::io::stderr);
     let log = log.with_ansi(false).without_time();
     log.with_max_level(tracing::Level::INFO).init();
-    if let Err(error) = play(android) {
+    if let Err(error) = play(android, started) {
         tracing::error!("{error}");
     }
-    // Without this the next start would come to the same process, too.
-    std::process::exit(0);
+    // The activity ends when this returns, and the process with it.
 }

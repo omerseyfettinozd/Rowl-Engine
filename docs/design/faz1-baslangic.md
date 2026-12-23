@@ -74,6 +74,28 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
   - **Ölçüm (PC, `rowl-script/examples/bench.rs`):** `on_enter` p99 15 µs, koşul p99 9 µs, yeni koşulu derlemek p99 35 µs.
   - **Eksik:** `math.random` kapalı (kayıtla uyumlu bir zar tasarlanmadı). Modların olay dinlemesi (`rowl.on`), genel betik API kaydı (`ScriptApiDesc`) ve şema göç betikleri yapılmadı. Android, web ve iOS'ta bu crate derlenmedi; kapı onu yalnız Linux'ta koşar.
 
+### 0.1.1 D5 ve D6 sonucu: kapı B (2026-12-23)
+
+`first_light` paketi, oyunun kendi kendine oynadığı ölçüm kipi (`rowl-player --trial <dosya>`; Android'de `TRIAL=1 build.sh`). 80 tuş, 1280×720 pencere ya da 640×320 emülatör.
+
+| Ölçü | Gerçek Hyprland, RTX 5070, Vulkan | Emülatör: Android 16, 3 GB, yazılım GL | Bütçe (alt sınır) |
+|---|---|---|---|
+| Süreç başı → ilk kare | 405 ms | 0,40–0,93 sn | 1,0 sn / 3,5 sn |
+| Tuş → kare p99 | 1,5 ms | 20,6 ms | 16 ms / 50 ms |
+| Çizim p99 | 2,0 ms | 15,7 ms | 8 ms / 33,3 ms |
+| Durağan 3 sn'de çizilen kare | 0 | 0 | 0 |
+| Bellek tepe | 200 MB | 158 MB | 512 MB / 200 MB |
+
+- "Tuş → kare" görüntünün ekran kartına verildiği andır; ekranın onu göstermesi (tarama) sayılmaz.
+- Android 9 ve 16 emülatöründe açılış, dokunma, geri tuşu, üç kez arka plana gidip dönme çalıştı; dönüşte yalnız pencere yüzeyi yenilendi. Android 9'da Vulkan yok, 16'da yazılımla taklit; ikisinde de kendiliğinden GL'e geçti.
+- **Altın kareler:** `apps/rowl-player/tests/golden.rs`, iki sahne. NVIDIA ile AMD arasında en büyük fark 2, farklı piksel 0 (sınır 8 ve %0,1). İlk koşu yuvarlak köşelerde 9 verdi; sınır yükseltilmedi, kenar yumuşatması düzeltildi.
+- **Ölçülmedi:** gerçek telefon (Honor'a dokunulmuyor), gerçek alt sınır cihazı, telefonda Vulkan, tam kuruluma düşüş (uyumsuz yüzey elde edilemedi, yalnız kodda var).
+
+**Plandan sapmalar**
+- Yeni crate'ler: `rowl-game` (proje klasörü ya da paket okuma), `rowl-basis` (KTX2). `rowl-ui` sonraya kaldı; diyalog ve seçim kutusunu şimdilik oyuncu çizer.
+- BC7 disk önbelleği yapılmadı (ADR 0009 eki).
+- Android'de etkinlik bitince süreç de biter: winit aynı süreçte ikinci kez başlayamıyor.
+
 ### 0.2 Kim ne yapar
 
 | Rol | Model | İşler |

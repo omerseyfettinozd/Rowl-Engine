@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The game plays by itself and the log tells how fast it was.
+trial = []
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 
