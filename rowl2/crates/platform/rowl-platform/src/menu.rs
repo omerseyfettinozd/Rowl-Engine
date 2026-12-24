@@ -1,4 +1,4 @@
-//! The game in the menu of a computer with Linux: a file as the Desktop Entry Specification
+//! A program in the menu of a computer with Linux: a file as the Desktop Entry Specification
 //! describes it. On Windows the installer does this.
 
 use std::fs;
@@ -38,14 +38,23 @@ fn command(path: &str) -> String {
     text(&(word + "\""))
 }
 
-/// Puts a game into the menu, or tells it the new place of the game. `icon` need not be there.
-/// Tells the file.
+/// Where a menu puts a program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shelf {
+    Games,
+    /// Among the tools of those who make something.
+    Making,
+}
+
+/// Puts a program into the menu, or tells it the new place of it. `icon` need not be there. Tells
+/// the file.
 pub fn into_menu(
     data: &Path,
     id: &str,
     name: &str,
     program: &Path,
     icon: &Path,
+    shelf: Shelf,
 ) -> io::Result<PathBuf> {
     let path = |path: &Path| match path.to_str() {
         Some(path) if !path.contains(char::is_control) => Ok(path.to_owned()),
@@ -66,7 +75,10 @@ pub fn into_menu(
     if icon.is_file() {
         lines.push(format!("Icon={}", text(&path(icon)?)));
     }
-    lines.push("Categories=Game;".to_owned());
+    lines.push(match shelf {
+        Shelf::Games => "Categories=Game;".to_owned(),
+        Shelf::Making => "Categories=Development;".to_owned(),
+    });
     lines.push("Terminal=false".to_owned());
     lines.push(format!("StartupWMClass={}\n", name_for_systems(id)));
     let file = entry(data, id);
@@ -94,7 +106,15 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
         fs::create_dir_all(&data).unwrap();
         let program = Path::new("/games/50% \"A\\B\" $1/A B");
-        let file = into_menu(&data, "7", "A\n\\B ", program, Path::new("/nowhere.png")).unwrap();
+        let file = into_menu(
+            &data,
+            "7",
+            "A\n\\B ",
+            program,
+            Path::new("/nowhere.png"),
+            Shelf::Games,
+        )
+        .unwrap();
         assert_eq!(file, data.join("applications/rowl-7.desktop"));
         assert_eq!(
             fs::read_to_string(&file).unwrap(),
@@ -111,11 +131,22 @@ StartupWMClass=rowl-7
         // Again, from another place, with an icon.
         let icon = data.join("icon.png");
         fs::write(&icon, "").unwrap();
-        into_menu(&data, "7", "A", Path::new("/other/A"), &icon).unwrap();
+        into_menu(&data, "7", "A", Path::new("/other/A"), &icon, Shelf::Making).unwrap();
         let entry = fs::read_to_string(&file).unwrap();
         assert!(entry.contains("Exec=\"/other/A\"\n"));
+        assert!(entry.contains("Categories=Development;\n"));
         assert!(entry.contains(&format!("Icon={}\n", icon.display())));
-        assert!(into_menu(&data, "7", "A", Path::new("/a\nExec=b"), &icon).is_err());
+        assert!(
+            into_menu(
+                &data,
+                "7",
+                "A",
+                Path::new("/a\nExec=b"),
+                &icon,
+                Shelf::Games
+            )
+            .is_err()
+        );
 
         assert!(out_of_menu(&data, "7").unwrap());
         assert!(!out_of_menu(&data, "7").unwrap());

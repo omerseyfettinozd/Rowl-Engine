@@ -47,7 +47,8 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 106, 107 | `4117c18` | Aşağıda |
 | 108 | `b79c505` | Aşağıda |
 | 109 | `9f867d3` | Aşağıda |
-| 110 | bu commit | Aşağıda |
+| 110 | `ddd256c` | Aşağıda |
+| 111 | bu commit | Aşağıda |
 
 ### Çökme raporu (iş 106)
 
@@ -99,3 +100,21 @@ Editörde "Güncelleme" hedefi `<ad>-<sürüm>.rowlupdate` yapar. Eski sürümle
 Oyuncu dosyayı oyunun klasörüne koyar (ya da `oyun <dosya>` ile verir). Oyun açılırken yeni paketi eskisinin yanına kurar, her girdinin özetini denetler, aynı oyun olduğuna, sürümün eskimediğine ve bu programın onu oynatabildiğine bakar; ancak ondan sonra adını değiştirir. Uymayan ya da bozuk dosya `.refused` olur, oyuna dokunulmaz ve nedeni oyuncunun dilinde gösterilir. Kayıtlar başka klasördedir ve satır kimlikleriyle sürer.
 
 Yalnız `game.rowlpkg` yenilenir, oynatıcı programın kendisi yenilenmez; yeni motor isteyen sürüm eski programca reddedilir ve oyuncuya tam sürümü indirmesi söylenir. Telefonda ve sitede oyunun tamamı yenilenir (APK, Play, zip). Ölçüm: Kayıp Tablo'da tam zip 45,8 MB, güncelleme 22 KB.
+
+### Editörün paketi ve güncellenmesi (iş 111)
+
+`release.sh <klasör> <sürüm> <anahtar> <oyuncular> linux windows` insanların indireceği dosyaları yapar: Linux için zip, Windows için kurucu (yönetici izni istemez), ikisi için de tam `.rowlupdate` ve klasörde eski sürümler varsa onlardan geçenler için küçük bir tane. .NET ve bütün oyuncular içindedir; başka bir şey kurulmaz.
+
+Kurulu klasörde küçük bir başlatıcı (`rowl-start`) ve iki yuva (`a/`, `b/`) durur. Ayarlar → Güncelleme'de seçilen dosya öteki yuvaya kurulur; imzası kurulu editörünkiyle aynı olmalı, her dosyanın özeti denetlenir. Yeni sürüm editörün bir sonraki açılışında başlar. Penceresi gelmeden biterse başlatıcı eski sürümü hemen açar ve editör bunu söyler. Projelere dokunulmaz.
+
+Linux'ta `rowl --install` menüye ekler, `--uninstall` çıkarır.
+
+Ölçüm (Linux): zip 117 MB, tam güncelleme 97 MB, yalnız sürüm numarası değişen fark dosyası 30 KB, hazırlanması 1,2 sn.
+
+Denendi (Wine 24 Ara 2026): kurucu sessiz kurar, editör açılır, 18 KB'lik fark dosyası 1,9 sn'de hazırlanır ve bir sonraki açılışta kalıcı olur, bozuk dosya reddedilir, üstüne yeni kurucu kurulur, kaldırınca ayarlar kalır. Wine'ın Direct3D'siyle pencere beyaz kaldı, Direct3D kapalıyken düzgün çizildi; gerçek Windows'ta bakılacak.
+
+Bilerek olmayanlar:
+- Güncelleme internetten kendisi inmez; indirilen dosya seçilir. Sunucu gelince (K49) aynı dosyayı kullanır.
+- Başlatıcının kendisi güncellenmez; değişirse yeni zip ya da kurucu gerekir.
+- Editörün simgesi henüz yok; menüde simgesiz görünür.
+- İlk yayının anahtarını Chaple üretip yedeklemeli: kaybolursa kurulu editörler bir daha güncellenemez.

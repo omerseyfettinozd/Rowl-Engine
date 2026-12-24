@@ -160,6 +160,19 @@ fn an_editor_that_does_not_work_makes_room_for_the_one_before() {
     assert_eq!(desk.start(), "1 a project failed=2 trial=\n");
 }
 
+/// What says that a version works must come from that version.
+#[test]
+fn a_word_that_cannot_be_taken_back_counts_for_nobody() {
+    let (one, two) = (editor("1", GOOD), editor("2", "#!/bin/sh\nexit 1\n"));
+    let desk = Desk::with(&one);
+    let file = desk.update(&two, Some(&one));
+    renew(&desk.home, &file).unwrap();
+    // A folder is no file that can be removed.
+    fs::create_dir(desk.folder.join("good")).unwrap();
+    assert_eq!(desk.start(), "1 a project failed=2 trial=\n");
+    assert_eq!(desk.home.state().now, Slot::A);
+}
+
 #[test]
 fn whatever_is_missing_the_other_one_is_started() {
     let one = editor("1", GOOD);

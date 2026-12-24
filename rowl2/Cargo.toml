@@ -39,6 +39,7 @@ rowl-text = { path = "crates/systems/rowl-text" }
 rowl-telemetry = { path = "crates/core/rowl-telemetry" }
 rowl-module = { path = "crates/core/rowl-module" }
 rowl-history = { path = "crates/core/rowl-history" }
+rowl-start = { path = "apps/rowl-start" }
 rowl-pack = { path = "crates/tools/rowl-pack" }
 rowl-storybot = { path = "crates/tools/rowl-storybot" }
 rowl-save = { path = "crates/core/rowl-save" }
@@ -111,7 +112,7 @@ zip = { version = "9.10", default-features = false, features = ["deflate-flate2"
 flate2 = "1.1"
 # Pure Rust zstd decoder, for the same reason.
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
-# Tests and benches only (C library).
+# Tests, benches and `rowl-release` only (C library).
 zstd = "0.14"
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["std"] }

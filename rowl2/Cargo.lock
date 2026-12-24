@@ -3584,6 +3584,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rowl-release"
+version = "0.1.0"
+dependencies = [
+ "rowl-l10n",
+ "rowl-pack",
+ "rowl-platform",
+ "rowl-start",
+ "rowl-vfs",
+ "serde_json",
+ "zip",
+ "zstd",
+]
+
+[[package]]
 name = "rowl-render"
 version = "0.1.0"
 dependencies = [

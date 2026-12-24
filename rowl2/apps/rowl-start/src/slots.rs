@@ -129,6 +129,8 @@ impl Home {
         File::options()
             .create(true)
             .truncate(false)
+            // A lock that is shared needs a file that can be read.
+            .read(true)
             .write(true)
             .open(path)
     }

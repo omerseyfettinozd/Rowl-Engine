@@ -116,16 +116,54 @@ pub(crate) fn dressed(
     Ok(whole.data().to_vec())
 }
 
-#[derive(Serialize)]
-struct Info<'a> {
-    id: String,
-    name: &'a str,
-    version: &'a str,
-    folder: String,
-    program: String,
-    files: Vec<String>,
-    size: u64,
-    words: Vec<(String, BTreeMap<String, String>)>,
+/// What the installer knows of a program.
+#[derive(Debug, Default, Serialize)]
+pub struct Installed {
+    /// Letters, digits and `-`.
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    /// The name of its folder.
+    pub folder: String,
+    /// The one of `files` that is started.
+    pub program: String,
+    /// Where each file goes in the folder.
+    pub files: Vec<String>,
+    /// What it makes there itself.
+    pub own: Vec<String>,
+    /// Of all files.
+    pub size: u64,
+    /// `setup_…` by language, the first is for everybody else.
+    pub words: Vec<(String, BTreeMap<String, String>)>,
+}
+
+/// Makes a program that installs another one. `setup` is the bare installer, and `open` gives the
+/// content of each file.
+pub fn installer(
+    setup: &[u8],
+    info: &Installed,
+    out: impl Write + std::io::Seek,
+    mut open: impl FnMut(&str) -> std::io::Result<Box<dyn std::io::Read>>,
+) -> std::io::Result<()> {
+    let about = Project {
+        version: info.version.clone(),
+        ..Project::new(&info.name)
+    };
+    let own = dressed(setup, &about, None, Some(MANIFEST)).map_err(std::io::Error::other)?;
+    if info.size + own.len() as u64 > LARGEST {
+        return Err(std::io::ErrorKind::FileTooLarge.into());
+    }
+    let mut out = BufWriter::new(out);
+    out.write_all(&own)?;
+    let mut zip = ZipWriter::new(out);
+    let packed = plain().compression_method(CompressionMethod::Deflated);
+    zip.start_file(INFO, packed)?;
+    zip.write_all(&serde_json::to_vec(info)?)?;
+    for name in &info.files {
+        zip.start_file(format!("files/{name}"), packed)?;
+        std::io::copy(&mut open(name)?, &mut zip)?;
+    }
+    zip.finish()?.flush()
 }
 
 /// What the installer says, in every language that the game or the engine has words in.
@@ -186,10 +224,11 @@ pub(crate) fn setup(
     if size + own.len() as u64 > LARGEST {
         return Err(ExportError::TooLarge(Target::Setup));
     }
-    let info = Info {
+    let info = Installed {
         id: about.id.to_string(),
-        name: &about.name,
-        version: &about.version,
+        name: about.name.clone(),
+        version: about.version.clone(),
+        own: Vec::new(),
         folder: name,
         program: program_name.clone(),
         files: small

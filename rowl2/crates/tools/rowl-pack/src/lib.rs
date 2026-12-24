@@ -29,6 +29,7 @@ use rowl_basis::Kind;
 use rowl_platform::{FileErrorKind, RelPath, Storage};
 pub use rowl_vfs::SigningKey;
 use rowl_vfs::{Content, LayerSource, Vfs, VfsError, WriteError, write_package};
+pub use windows::{Installed, installer};
 
 /// The largest file that fits in a package.
 const MAX_FILE: u64 = 1 << 30;

@@ -12,4 +12,8 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <PackageLicenseExpression>FSL-1.1-MIT</PackageLicenseExpression>
   </PropertyGroup>
+  <!-- release.sh builds for other systems, too; what it notes about them stays out of here. -->
+  <PropertyGroup Condition="'$(ReleaseLocks)' != ''">
+    <NuGetLockFilePath>$(ReleaseLocks)/$(MSBuildProjectName).lock.json</NuGetLockFilePath>
+  </PropertyGroup>
 </Project>

@@ -29,17 +29,26 @@ pub fn start(home: &Home, own: &Path, args: &[OsString]) -> io::Result<Outcome> 
         let new = state.now.other();
         let release = home.release(new);
         // One that was tried before did not get to its window, or the computer was switched off.
-        if !state.tried && release.is_some() {
+        if !state.tried
+            && release.is_some()
+            && let Ok(in_use) = home.in_use(new)
+        {
             home.put_state(State {
                 tried: true,
                 ..state
             })?;
+            // An old one that stays would speak for the new version.
             let _ = fs::remove_file(home.good());
-            let in_use = home.in_use(new)?;
-            let begun = command(home, own, new, args).map(|mut command| {
-                command.env(GOOD, home.good());
-                command.spawn()
-            });
+            let silent = match home.good().try_exists()? {
+                true => Err(io::ErrorKind::AlreadyExists.into()),
+                false => Ok(()),
+            };
+            let begun = silent
+                .and_then(|()| command(home, own, new, args))
+                .map(|mut command| {
+                    command.env(GOOD, home.good());
+                    command.spawn()
+                });
             if let Ok(mut child) = begun.and_then(|child| child)
                 && works(home, &mut child)?
             {
@@ -58,16 +67,23 @@ pub fn start(home: &Home, own: &Path, args: &[OsString]) -> io::Result<Outcome> 
             now: state.now,
             ..State::default()
         })?;
-        failed = Some(release.map_or_else(String::new, |release| release.version));
+        failed = Some(release.map_or_else(|| "?".to_owned(), |release| release.version));
+    }
+    // Somebody without the right to write here cannot lock it, but nobody can change it either.
+    let mut slot = state.now;
+    let mut in_use = home.in_use(slot);
+    while change.is_none() && home.state().now != slot {
+        // The one who had the lock is done with the new version.
+        slot = home.state().now;
+        in_use = home.in_use(slot);
     }
     drop(change);
-    let slot = state.now;
-    let _in_use = home.in_use(slot);
     let mut command = command(home, own, slot, args)?;
     if let Some(version) = failed {
         command.env(FAILED, version);
     }
     let status = command.status()?;
+    drop(in_use);
     Ok(Outcome { slot, status })
 }
 

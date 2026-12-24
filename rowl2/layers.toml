@@ -137,6 +137,10 @@ same_layer = ["rowl-editor-core", "rowl-convert"]
 # unsafe: extern "C" entry points (ADR 0003)
 unsafe_modules = ["src/abi.rs"]
 
+[crates.rowl-release]
+layer = 5
+same_layer = ["rowl-start"]
+
 [crates.rowl-convert]
 layer = 4
 

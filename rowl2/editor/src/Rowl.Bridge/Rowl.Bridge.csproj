@@ -7,13 +7,15 @@
     <EngineFile Condition="$([MSBuild]::IsOSPlatform('Linux'))">librowl_ffi.so</EngineFile>
     <EngineFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">librowl_ffi.dylib</EngineFile>
     <EngineFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">rowl_ffi.dll</EngineFile>
+    <!-- For another system release.sh puts the engine there. -->
+    <EngineElsewhere Condition="'$(ReleaseLocks)' != ''">true</EngineElsewhere>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Rowl.Bridge.Tests" />
-    <None Include="$(EngineOutput)$(EngineFile)" Link="$(EngineFile)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Condition="'$(EngineElsewhere)' != 'true'" Include="$(EngineOutput)$(EngineFile)" Link="$(EngineFile)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <!-- Always asked, so that the editor never runs with an old engine; cargo knows what is new. -->
-  <Target Name="BuildEngine" BeforeTargets="BeforeBuild">
+  <Target Name="BuildEngine" BeforeTargets="BeforeBuild" Condition="'$(EngineElsewhere)' != 'true'">
     <Exec Command="cargo build --locked --release -q -p rowl-ffi" WorkingDirectory="$(EngineRoot)" />
   </Target>
 </Project>

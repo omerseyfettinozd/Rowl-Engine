@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -73,7 +74,7 @@ public sealed class EditorUpdates
         }
         try
         {
-            var start = new ProcessStartInfo(launcher) { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+            var start = new ProcessStartInfo(launcher) { RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, UseShellExecute = false, CreateNoWindow = true };
             start.ArgumentList.Add("--update");
             start.ArgumentList.Add(file);
             using var program = Process.Start(start) ?? throw new IOException(launcher);

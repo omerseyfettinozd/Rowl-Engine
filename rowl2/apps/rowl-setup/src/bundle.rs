@@ -34,6 +34,10 @@ pub struct Info {
     pub program: String,
     /// All files, by their names in the folder.
     pub files: Vec<String>,
+    /// Files and folders that the program makes beside itself. They go away with it, and also
+    /// when a new version is installed.
+    #[serde(default)]
+    pub own: Vec<String>,
     /// How large they are together.
     pub size: u64,
     /// By language, what to say. The first language is that of the author.
@@ -99,9 +103,16 @@ impl Bundle {
         let mut files: Vec<_> = info.files.iter().map(|name| name.to_lowercase()).collect();
         files.push(UNINSTALL.to_owned());
         files.sort();
+        // A file, or the folder of one.
+        let taken = |own: &str| files.iter().any(|file| file.split('/').next() == Some(own));
         let twice = files.windows(2).any(|two| two[0] == two[1]);
         if !names.into_iter().all(one)
             || !info.files.iter().all(|name| inside(name))
+            || !info
+                .own
+                .iter()
+                .all(|name| one(name) && !name.starts_with('.'))
+            || info.own.iter().any(|name| taken(&name.to_lowercase()))
             || !info.files.contains(&info.program)
             || twice
             || info.id.is_empty()
@@ -210,8 +221,21 @@ impl Bundle {
             put_back(folder, &folder.join(OLD));
         }
         let _ = fs::remove_dir_all(folder.join(OLD));
+        if made.is_ok() {
+            self.forget(folder);
+        }
         clear(folder, all.into_iter().chain(gone));
         made
+    }
+
+    /// Takes away what the program made beside itself.
+    fn forget(&self, folder: &Path) {
+        for path in self.info.own.iter().map(|name| folder.join(name)) {
+            let _ = match path.is_dir() {
+                true => fs::remove_dir_all(path),
+                false => fs::remove_file(path),
+            };
+        }
     }
 
     /// Takes away what was installed, and nothing else that is there.
@@ -224,6 +248,7 @@ impl Bundle {
         }
         let _ = fs::remove_dir_all(old);
         let _ = fs::remove_dir_all(folder.join(NEW));
+        self.forget(folder);
         clear(folder, self.installed());
         let _ = fs::remove_dir(folder);
         Ok(())
@@ -320,6 +345,7 @@ mod tests {
             folder: "A_ Game".to_owned(),
             program: "game.exe".to_owned(),
             files: ["more/icon.png", "game.exe"].map(str::to_owned).into(),
+            own: ["b", "slots.json"].map(str::to_owned).into(),
             size: 7,
             words: vec![
                 ("tr".to_owned(), words("Kur")),
@@ -381,10 +407,20 @@ mod tests {
 
         // A newer one takes its place, and what somebody else put there stays.
         fs::write(to.join("notes.txt"), "mine").unwrap();
+        let own = |made| {
+            if made {
+                fs::create_dir(to.join("b")).unwrap();
+                fs::write(to.join("b/file"), "").unwrap();
+                fs::write(to.join("slots.json"), "").unwrap();
+            }
+            to.join("b").exists() || to.join("slots.json").exists()
+        };
+        assert!(own(true));
         bundle(&folder, &info(), "two")
             .install(&to, |_| true)
             .unwrap();
         assert_eq!(fs::read(to.join("game.exe")).unwrap(), b"two");
+        assert!(!own(false) && own(true));
 
         // It is a program of its own, and not one with half a game behind it.
         let own = fs::read(std::env::current_exe().unwrap()).unwrap();
@@ -490,6 +526,10 @@ mod tests {
             |info: &mut Info| info.files.retain(|name| name != "game.exe"),
             |info: &mut Info| info.id = "a\\b".to_owned(),
             |info: &mut Info| info.id.clear(),
+            |info: &mut Info| info.own.push("Game.exe".to_owned()),
+            |info: &mut Info| info.own.push("more".to_owned()),
+            |info: &mut Info| info.own.push("../more".to_owned()),
+            |info: &mut Info| info.own.push(String::new()),
         ] {
             let mut info = info();
             change(&mut info);

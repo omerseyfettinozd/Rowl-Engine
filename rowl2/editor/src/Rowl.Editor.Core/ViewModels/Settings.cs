@@ -192,6 +192,9 @@ public sealed partial class UpdatePage(EditorUpdates updates) : SettingsPage("Up
         };
     }
 
+    /// <summary>No file could be chosen.</summary>
+    public void Tell(string text) => Notice = Words.Get("Settings.Update.Error.write", text);
+
     public override void Refresh() => OnPropertyChanged(string.Empty);
 }
 

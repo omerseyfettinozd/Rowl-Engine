@@ -11,11 +11,12 @@ use std::time::Instant;
 
 use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_game::Files;
+use rowl_platform::menu::{Shelf, into_menu, name_for_systems, out_of_menu};
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{MemoryStorage, folders};
 use rowl_player::{
-    NoUpdate, Player, Records, Report, Trial, Watched, about, device, into_menu, is_update,
-    name_for_systems, out_of_menu, renew, saves, updates,
+    NoUpdate, Player, Records, Report, Trial, Watched, about, device, is_update, renew, saves,
+    updates,
 };
 use rowl_render::GpuWish;
 use rowl_schema::ProjectSet;
@@ -134,7 +135,7 @@ fn menu(files: &Files, into: bool) -> Result<String, Box<dyn Error>> {
     if into {
         let program = std::env::current_exe()?;
         let icon = program.with_file_name(ICON);
-        let file = into_menu(&data, &id, &game.name, &program, &icon)?;
+        let file = into_menu(&data, &id, &game.name, &program, &icon, Shelf::Games)?;
         return Ok(format!("{} is in the menu: {}", game.name, file.display()));
     }
     Ok(match out_of_menu(&data, &id)? {

@@ -8,13 +8,19 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use rowl_platform::folders;
+use rowl_platform::menu::{Shelf, into_menu, out_of_menu};
 use rowl_start::{Home, renew, start};
 use serde_json::json;
 
 const HELP: &str = "rowl [project folder]
 rowl --update <file.rowlupdate>
+rowl --install
+rowl --uninstall
 
-  --update  gets a new version ready for the next start, and says in JSON what came of it";
+  --update  gets a new version ready for the next start, and says in JSON what came of it
+  --install    puts the editor into the menu of this computer (Linux)
+  --uninstall  takes it out again";
 
 /// Gets a new version ready, and says what came of it to whoever started this.
 fn update(home: &Home, file: &Path) -> ExitCode {
@@ -30,6 +36,23 @@ fn update(home: &Home, file: &Path) -> ExitCode {
     code
 }
 
+/// Puts the editor into the menu, or takes it out.
+fn menu(own: &Path, into: bool) -> io::Result<()> {
+    let data = folders::user_data().ok_or(io::ErrorKind::NotFound)?;
+    match into {
+        true => into_menu(
+            &data,
+            "editor",
+            "Rowl",
+            own,
+            &own.with_file_name("icon.png"),
+            Shelf::Making,
+        )
+        .map(drop),
+        false => out_of_menu(&data, "editor").map(drop),
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let own = match std::env::current_exe() {
@@ -42,6 +65,15 @@ fn main() -> ExitCode {
     let home = Home::new(own.parent().map_or_else(PathBuf::new, Path::to_owned));
     match &args[..] {
         [name, file] if name == "--update" => return update(&home, Path::new(file)),
+        [name] if cfg!(target_os = "linux") && (name == "--install" || name == "--uninstall") => {
+            return match menu(&own, name == "--install") {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    let _ = writeln!(io::stderr(), "{error}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         [name, ..] if name == "--update" || name == "--help" => {
             let _ = writeln!(io::stderr(), "{HELP}");
             return ExitCode::from(2);

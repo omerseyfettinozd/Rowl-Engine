@@ -8,6 +8,8 @@ mod dir_storage;
 pub mod folders;
 pub mod input;
 mod memory_storage;
+/// Programs in the menu of a computer.
+pub mod menu;
 #[cfg_attr(any(target_os = "android", target_arch = "wasm32"), allow(dead_code))]
 mod pad;
 mod path;

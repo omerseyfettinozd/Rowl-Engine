@@ -79,17 +79,28 @@ public sealed partial class SettingsView : UserControl
 
     private async void OnUpdate(object? sender, RoutedEventArgs what)
     {
-        if ((sender as Control)?.DataContext is UpdatePage page
-            && TopLevel.GetTopLevel(this)?.StorageProvider is { CanOpen: true } storage
-            && await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Words.Get("Settings.Update.Choose"), FileTypeFilter = [Updates] }) is [var file, ..])
+        if ((sender as Control)?.DataContext is not UpdatePage page
+            || TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage)
         {
-            using (file)
+            return;
+        }
+        try
+        {
+            var options = new FilePickerOpenOptions { Title = Words.Get("Settings.Update.Choose"), FileTypeFilter = [Updates] };
+            foreach (var file in await storage.OpenFilePickerAsync(options))
             {
-                if (file.TryGetLocalPath() is { } path)
+                using (file)
                 {
-                    await page.InstallAsync(path);
+                    if (file.TryGetLocalPath() is { } path)
+                    {
+                        await page.InstallAsync(path);
+                    }
                 }
             }
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            page.Tell(error.Message);
         }
     }
 

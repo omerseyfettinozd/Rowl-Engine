@@ -1,0 +1,21 @@
+[package]
+name = "rowl-release"
+description = "Makes of a finished editor what people download."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rowl-l10n.workspace = true
+rowl-pack.workspace = true
+rowl-platform.workspace = true
+rowl-start.workspace = true
+rowl-vfs.workspace = true
+serde_json.workspace = true
+zip.workspace = true
+zstd.workspace = true
+
+[lints]
+workspace = true
