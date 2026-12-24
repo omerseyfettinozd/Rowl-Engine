@@ -143,6 +143,28 @@ public sealed record TranslationRow(
 /// <param name="Why"><c>format</c>, <c>missing</c> or <c>unknown</c>.</param>
 public sealed record TranslationFault(string Why, string What);
 
+/// <summary>A script of the game: a file, or what is written in a component of a scene.</summary>
+/// <param name="Name">That of the file or of the object.</param>
+/// <param name="Place">The title of the scene; empty for a file.</param>
+/// <param name="IsEverywhere">It runs in every scene.</param>
+public sealed record ScriptEntry(string? Asset, string? Id, string Name, string? Scene, string Place, bool IsEverywhere, int Uses)
+{
+    public string About => Asset ?? Id ?? "";
+}
+
+/// <param name="Line">Counted from one.</param>
+/// <param name="What">What the engine does not know, or does not understand.</param>
+public sealed record ScriptMistake(int Line, string Code, string Message, string What, string Severity)
+{
+    /// <summary>The script does not run at all like this.</summary>
+    public bool IsBroken => Code == "editor.script_syntax";
+
+    /// <summary>For people who write scripts.</summary>
+    public string InWords => Words.Has($"Code.Wrong.{Code}") ? Words.Get($"Code.Wrong.{Code}", What) : Message;
+}
+
+public sealed record ScriptText(string Text);
+
 /// <summary>What can be written into a style.</summary>
 public sealed record StyleParts(IReadOnlyList<ScreenGroup> Groups);
 
@@ -201,5 +223,9 @@ public sealed record Issue(
 [JsonSerializable(typeof(ScreenParts))]
 [JsonSerializable(typeof(StyleParts))]
 [JsonSerializable(typeof(GameLanguages))]
+[JsonSerializable(typeof(IReadOnlyList<ScriptEntry>))]
+[JsonSerializable(typeof(IReadOnlyList<ScriptMistake>))]
+[JsonSerializable(typeof(ScriptText))]
+[JsonSerializable(typeof(Dictionary<string, IReadOnlyList<string>>))]
 [JsonSerializable(typeof(IReadOnlyList<TranslationRow>))]
 public sealed partial class EngineJson : JsonSerializerContext;

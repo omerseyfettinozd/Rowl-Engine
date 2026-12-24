@@ -1224,6 +1224,84 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_line_with_a_mistake_is_marked_in_a_script()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        var scene = Panel<ScenesViewModel>(BuiltInPanels.Scenes);
+        await Until(() => scene.Rows.Count > 0, "the scenes");
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Code, shell.Room));
+        window.UpdateLayout();
+        var panel = Panel<CodeViewModel>(BuiltInPanels.Code);
+        await Until(() => panel.IsSettled, "that there is none");
+        window.UpdateLayout();
+        Look("code-empty");
+        await panel.AddAsync();
+        await Until(() => panel is { IsSettled: true, Selected: not null }, "a script");
+        window.UpdateLayout();
+        var view = Named<CodeView>();
+        var text = view.GetVisualDescendants().OfType<TextEditor>().Single();
+        void Press(Key key, PhysicalKey there, RawInputModifiers with = RawInputModifiers.None) => window.KeyPress(key, with, there, null);
+
+        // In the empty line of the first function: its words are offered, and one is taken.
+        text.TextArea.Focus();
+        text.CaretOffset = text.Text.IndexOf("on_enter()", StringComparison.Ordinal) + "on_enter()".Length;
+        Press(Key.Enter, PhysicalKey.Enter);
+        Assert.Equal("    ", text.Document.GetText(text.Document.GetLineByOffset(text.CaretOffset)));
+        foreach (var letter in "rowl.var")
+        {
+            window.KeyTextInput(letter.ToString());
+        }
+        window.UpdateLayout();
+        Look("code-words");
+        Press(Key.Down, PhysicalKey.ArrowDown);
+        Press(Key.Tab, PhysicalKey.Tab);
+        Assert.Contains("    rowl.var_set\n", text.Text, StringComparison.Ordinal);
+        window.KeyTextInput("(\"yokki\", 1)");
+        await Until(() => panel.IsSettled && panel.Code.Mistakes.Count == 1, "the mistake");
+        window.UpdateLayout();
+        var line = panel.Code.Mistakes[0].Line;
+        Assert.Equal(text.Document.GetLineByOffset(text.CaretOffset).LineNumber, line);
+        Look("code");
+
+        // Its line is seen in another color than the others.
+        var picture = window.CaptureRenderedFrame()!;
+        Color Left(int number)
+        {
+            var area = text.TextArea.TextView;
+            var top = area.GetVisualTopByDocumentLine(number) - area.ScrollOffset.Y + 8;
+            return At(picture, area.TranslatePoint(new Point(1, top), window)!.Value);
+        }
+        Assert.NotEqual(Left(line), Left(line + 1));
+        Assert.Equal(Left(line + 1), Left(line - 1));
+
+        // A click on it goes there from anywhere.
+        text.CaretOffset = 0;
+        Click(view.GetVisualDescendants().OfType<Button>().Single(one => one.Classes.Contains("row") && one.IsEffectivelyVisible));
+        Assert.Equal(line, text.TextArea.Caret.Line);
+        Assert.True(text.TextArea.IsKeyboardFocusWithin);
+        panel.PickBeginning();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Look("code-insert");
+        Press(Key.Escape, PhysicalKey.Escape);
+        panel.Code.Insert("function on_exit()\n    \nend\n");
+        Assert.EndsWith("    function on_exit()\n        ", text.Text[..text.CaretOffset], StringComparison.Ordinal);
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        await Until(() => panel.IsSettled, "in a phone");
+        Look("code-phone");
+    }
+
+    private static unsafe Color At(Avalonia.Media.Imaging.WriteableBitmap picture, Point place)
+    {
+        using var pixels = picture.Lock();
+        var at = (byte*)pixels.Address + ((int)place.Y * pixels.RowBytes) + ((int)place.X * 4);
+        return Color.FromRgb(at[0], at[1], at[2]);
+    }
+
+    [AvaloniaFact]
     public async Task A_character_is_made_from_images()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));

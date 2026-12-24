@@ -661,6 +661,27 @@ fn a_scene_is_seen_in_every_language() {
     assert_eq!(german.1["word_start"], Value::Text("Los".to_owned()));
     assert_eq!(german.1["language"], Value::Text("de".to_owned()));
     assert_eq!(own.1["word_start"], Value::Text("Yeni oyun".to_owned()));
+
+    // So is the scene behind a screen, and the one that a scene comes out of.
+    let look = json!({"screen": "talk", "scene": SCENE, "language": "de"});
+    let look = serde_json::from_value(look).unwrap();
+    let values = editor.screen(&look, size).unwrap().values;
+    assert_eq!(values["language"], Value::Text("de".to_owned()));
+    let fade = json!([{"type": "rowl.transition", "data": {"effect": "dissolve", "duration": 1}}]);
+    run(
+        &mut editor,
+        json!({"do": "add_object", "scene": SCENE, "name": "Geçiş", "components": fade}),
+    );
+    let mut first = |language: Option<&str>| {
+        let view = View {
+            at: Some(0.0),
+            before: Some(id(SCENE)),
+            language: language.map(str::to_owned),
+            ..View::of(id(SCENE))
+        };
+        editor.picture(&view, size).unwrap().rgba
+    };
+    assert!(first(None) != first(Some("de")));
 }
 
 #[test]

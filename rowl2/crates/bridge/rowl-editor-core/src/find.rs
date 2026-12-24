@@ -93,7 +93,7 @@ fn each_text(value: &Json, way: &mut Vec<Step>, visit: &mut impl FnMut(&[Step], 
     }
 }
 
-fn name_of(way: &[Step]) -> &str {
+pub(crate) fn name_of(way: &[Step]) -> &str {
     match way.last() {
         Some(Step::Key(name)) => name,
         _ => "",
@@ -257,7 +257,7 @@ impl Model {
         Ok(spots)
     }
 
-    fn uses_of_asset(&self, asset: &str) -> Vec<Spot> {
+    pub(crate) fn uses_of_asset(&self, asset: &str) -> Vec<Spot> {
         let mut spots = self.texts_where(asset, |way, text| match name_of(way) {
             "code" => text.contains(asset),
             _ => text.strip_prefix("asset:") == Some(asset),

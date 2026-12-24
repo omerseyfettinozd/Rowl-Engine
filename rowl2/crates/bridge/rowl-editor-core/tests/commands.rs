@@ -1974,6 +1974,31 @@ fn everything_that_a_player_reads_can_be_translated() {
     assert_eq!(rows[3]["about"], says);
     assert_eq!(rows[3]["at"], "/data/lines/0/text");
     assert_eq!(rows[3]["scene"], one);
+    let spot = |at: usize| {
+        let of = |name: &str| rows[at][name].as_str().unwrap_or_default().to_owned();
+        (of("about"), of("at"), of("scene"), of("place"))
+    };
+    let whole = |about: &Json, at: &str| (text_of(about), at.to_owned(), String::new());
+    let game = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    for (row, (about, at, scene)) in [
+        (0, whole(&game, "/name")),
+        (1, whole(&json!(anna), "/name")),
+    ] {
+        assert_eq!((spot(row).0, spot(row).1, spot(row).2), (about, at, scene));
+    }
+    let title = (
+        one.clone(),
+        "/title".to_owned(),
+        one.clone(),
+        "Bahçe".to_owned(),
+    );
+    assert_eq!(spot(2), title);
+    let part = &rows[rows.iter().position(|row| row["kind"] == "screen").unwrap()];
+    assert_eq!(part["about"], parts[0]["id"]);
+    assert_eq!(
+        (&part["at"], &part["place"]),
+        (&json!("/text"), &json!("HUD"))
+    );
     let speakers = rows[3..7].iter();
     let speakers = speakers.map(|row| (row["own_speaker"].clone(), row["is_known"].clone()));
     assert_eq!(
@@ -2061,6 +2086,20 @@ fn a_translation_knows_what_it_was_made_of() {
     assert_eq!(book.at(file)["words"], json!({}));
     assert_eq!(told(&mut book, "de")["Merhaba."]["state"], "missing");
 
+    // The history knows which text it was, unless there were several.
+    let done = book.try_run(say(json!([{"id": line, "text": "Hallo"}])));
+    let done = done.unwrap()["about"].clone();
+    assert!(done.as_str().unwrap().ends_with("/text"), "{done}");
+    let last = book.ask(json!({"ask": "history", "count": 1}));
+    assert_eq!(last[0]["name"], "de");
+    // Nothing is there to take away of the other one.
+    book.run(say(json!([{"id": title, "text": ""}])));
+    let both = json!([{"id": line, "text": ""}, {"id": title, "text": ""}]);
+    let done = book.try_run(say(both));
+    assert_eq!(done.unwrap()["about"], file);
+    let done = book.try_run(say(json!([{"id": "word:start", "text": ""}])));
+    assert_eq!(done.unwrap()["about"], file);
+
     // The letters of a word are one step.
     let [before, _] = book.editor.steps();
     for text in ["H", "Ha", "Hallo"] {
@@ -2071,6 +2110,42 @@ fn a_translation_knows_what_it_was_made_of() {
     }
     assert_eq!(book.editor.steps()[0], before + 1);
     book.check();
+}
+
+fn text_of(value: &Json) -> String {
+    value.as_str().unwrap().to_owned()
+}
+
+#[test]
+fn a_language_can_be_only_a_file_or_only_a_name() {
+    let (mut book, _, one, _) = story();
+    for language in ["tr", "de", "fr"] {
+        book.run(json!({"do": "add_language", "language": language}));
+    }
+    let project = text_of(&book.ask(json!({"ask": "outline"}))["project"]["id"]);
+    let list = |book: &mut Book, all: Json| {
+        book.run(json!({"do": "set", "target": project, "path": "/languages", "value": all}));
+    };
+    // Players cannot choose German yet, but it can be written.
+    list(&mut book, json!(["tr", "fr"]));
+    let texts = json!([{"id": one, "text": "Garten"}]);
+    book.run(json!({"do": "translate", "language": "de", "texts": texts}));
+    let before = book.at(&project);
+    book.run(json!({"do": "remove_language", "language": "de"}));
+    assert!(!book.files().contains_key("locales/de.json"));
+    assert_eq!(book.at(&project), before);
+    // French is only a name.
+    list(&mut book, json!(["tr", "fr", "es"]));
+    let texts = json!([{"id": one, "text": "Jardín"}]);
+    book.run(json!({"do": "translate", "language": "es", "texts": texts}));
+    book.run(json!({"do": "remove_language", "language": "fr"}));
+    assert_eq!(book.at(&project)["languages"], json!(["tr", "es"]));
+    for command in [
+        json!({"do": "remove_language", "language": "it"}),
+        json!({"do": "translate", "language": "it", "texts": []}),
+    ] {
+        assert!(book.try_run(command).is_err());
+    }
 }
 
 #[test]
@@ -2144,4 +2219,101 @@ fn texts_without_an_id_get_one() {
         assert_eq!(told(&mut book, "de")[text]["text"], "x");
     }
     book.check();
+}
+
+#[test]
+fn scripts_are_looked_at_before_they_run() {
+    let (mut book, _, one, _) = story();
+    book.run(json!({"do": "add_variable", "name": "gold", "type": "int", "default": 7}));
+    let shop = "asset:scripts/shop.luau";
+    let write = |text: &str| json!({"do": "write_script", "asset": shop, "text": text});
+    book.try_run(write("rowl.var_set('gold', 1)\n")).unwrap();
+    let object = json!({"do": "add_object", "scene": one, "name": "Kod", "components": [
+        {"type": "rowl.script", "data": {"code": "\nrowl.var_get('gol')"}}]});
+    book.run(object);
+    book.run(
+        json!({"do": "add_object", "scene": one, "name": "Dosya", "components": [
+        {"type": "rowl.script", "data": {"file": shop}}]}),
+    );
+    let part = book.component(&one, 1, "rowl.script");
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    let everywhere = json!({"do": "set", "target": project, "path": "/script", "value": shop});
+    book.try_run(everywhere).unwrap();
+    assert_eq!(
+        book.ask(json!({"ask": "scripts"})),
+        json!([
+            {"asset": shop, "id": null, "name": "shop.luau", "scene": null, "place": "",
+                "is_everywhere": true, "uses": 2},
+            {"asset": null, "id": part, "name": "Kod", "scene": one, "place": "Bahçe",
+                "is_everywhere": false, "uses": 1},
+        ])
+    );
+    // One that is still empty can be written too.
+    let empty = json!([{"type": "rowl.script", "data": {}}]);
+    let empty = json!({"do": "add_object", "scene": one, "name": "Boş", "components": empty});
+    let empty = book.run(empty);
+    let scripts = book.ask(json!({"ask": "scripts"}));
+    assert_eq!(scripts[2]["name"], "Boş");
+    book.run(json!({"do": "remove", "ids": [empty]}));
+    for (about, text) in [
+        (shop, "rowl.var_set('gold', 1)\n"),
+        (&part, "\nrowl.var_get('gol')"),
+    ] {
+        let answer = book.ask(json!({"ask": "script", "about": about}));
+        assert_eq!(answer, json!({"text": text}));
+    }
+    for wrong in ["asset:scripts/gone.luau", "asset:images/a.png", "x", ""] {
+        let question = serde_json::from_value(json!({"ask": "script", "about": wrong}));
+        let answer = book.editor.ask(question.unwrap());
+        assert!(matches!(answer, Err(EditError::NotFound(_))), "{wrong}");
+    }
+
+    let told = |book: &mut Book| -> Vec<Json> {
+        let all = book.ask(json!({"ask": "problems"}));
+        let ours = all
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|one| !one["line"].is_null());
+        let ours = ours.map(|one| {
+            json!([
+                one["code"],
+                one["about"],
+                one["at"],
+                one["line"],
+                one["what"]
+            ])
+        });
+        ours.collect()
+    };
+    let gol = json!(["editor.unknown_variable", part, "/data/code", 2, "gol"]);
+    assert_eq!(told(&mut book), std::slice::from_ref(&gol));
+    book.try_run(write("rowl.play('a.ogg')\n\nif then"))
+        .unwrap();
+    let text = book.component(&one, 0, "rowl.choice");
+    let when = json!({"do": "set", "target": text, "path": "/data/options/0/when", "value": "math.max(gold, > 1"});
+    book.try_run(when).unwrap();
+    let all = told(&mut book);
+    assert_eq!(all.len(), 3, "{all:?}");
+    assert_eq!(all[0][0], "editor.script_syntax");
+    assert_eq!(all[0][1], "file:assets/scripts/shop.luau");
+    assert_eq!((&all[0][2], &all[0][3]), (&json!(""), &json!(3)));
+    let when = all
+        .iter()
+        .find(|one| one[0] == "editor.condition_syntax")
+        .unwrap();
+    assert_eq!(
+        (&when[2], &when[3]),
+        (&json!("/data/options/0/when"), &json!(1))
+    );
+    assert!(all.contains(&gol));
+
+    let checked = book.ask(json!({"ask": "check_script", "text": "x = 1\nx = rowl.gold"}));
+    assert_eq!(
+        checked,
+        json!([{"line": 2, "code": "editor.unknown_function", "message": "there is no rowl.gold",
+            "what": "rowl.gold", "severity": "recoverable"}])
+    );
+    let names = book.ask(json!({"ask": "script_names"}));
+    assert_eq!(names["moments"], json!(["enter", "line", "choice", "exit"]));
 }

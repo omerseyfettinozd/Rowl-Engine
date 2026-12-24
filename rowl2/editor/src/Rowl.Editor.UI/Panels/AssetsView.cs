@@ -398,7 +398,7 @@ public sealed class AssetsView : UserControl
         else
         {
             model.Choose([tile]);
-            if (!model.Hear(tile))
+            if (!model.Hear(tile) && !model.EditScript(tile))
             {
                 model.ShowUses();
             }

@@ -293,6 +293,18 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
         return tile.IsFolder;
     }
 
+    /// <summary>Opens a script to write in it; false if it is something else.</summary>
+    public bool EditScript(AssetTile tile)
+    {
+        if (tile.Kind != "script")
+        {
+            return false;
+        }
+        Services.Selection.SelectScript(new ScriptPlace(tile.Asset));
+        Services.Events.Publish(new PanelAsked(BuiltInPanels.Code));
+        return true;
+    }
+
     // --- What can be done ---
 
     private async Task<bool> RunAsync(JsonObject command)
@@ -500,6 +512,10 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
                         [.. new[] { ("Music", "rowl.music", "Schema.Music"), ("Sound", "rowl.sound", "Schema.Sound"), ("Sound", "rowl.ambience", "Schema.Ambience") }
                             .Select(one => new Offer(one.Item1, Words.Get(one.Item3), "", () => maker.AddSound(entry, one.Item2)))]));
                 }
+            }
+            if (tile.Kind == "script")
+            {
+                offers.Add(new Offer("Code", Words.Get("Code.Edit"), "", () => EditScript(tile)));
             }
             offers.Add(Same("Edit", "rename"));
             if (!tile.IsFolder)

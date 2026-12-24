@@ -56,6 +56,14 @@ pub enum Ask {
     Languages,
     /// Everything that a player reads, with what it is in a language.
     Translations { language: String },
+    /// All scripts of the game: `asset` for a file, or the `id` of the component that has it.
+    Scripts,
+    /// The text of a script, by its `asset:` name or the id of its component.
+    Script { about: String },
+    /// What is not right with a script that somebody writes: each with its `line`.
+    CheckScript { text: String },
+    /// Everything that has a name for scripts, by the library it is in.
+    ScriptNames,
     /// What is written in a file, or in the part of it that has an id.
     File { target: String },
     /// What `paste` needs to put copies of these elsewhere.

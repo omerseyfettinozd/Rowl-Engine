@@ -32,11 +32,11 @@ return function(place, wanted)
 end"#;
 
 /// What `rowl.on` listens to.
-const MOMENTS: [&str; 4] = ["enter", "line", "choice", "exit"];
+pub(crate) const MOMENTS: [&str; 4] = ["enter", "line", "choice", "exit"];
 /// Where a sound can be heard.
-const CHANNELS: [&str; 5] = ["sound", "music", "ambience", "voice", "ui"];
+pub(crate) const CHANNELS: [&str; 5] = ["sound", "music", "ambience", "voice", "ui"];
 /// What can be said about a sound, and the kind of value it needs.
-const SOUND: [(&str, Kind); 9] = [
+pub(crate) const SOUND: [(&str, Kind); 9] = [
     ("channel", Kind::Text),
     ("bed", Kind::Text),
     ("filter", Kind::Text),
@@ -49,7 +49,7 @@ const SOUND: [(&str, Kind); 9] = [
 ];
 
 #[derive(Clone, Copy)]
-enum Kind {
+pub(crate) enum Kind {
     Text,
     Number,
     Whole,
@@ -155,7 +155,7 @@ impl Watch {
 }
 
 /// An error in one line for the author.
-fn tell(error: &Error) -> String {
+pub(crate) fn tell(error: &Error) -> String {
     let text = match error {
         Error::CallbackError { cause, .. } | Error::WithContext { cause, .. } => {
             return tell(cause);
@@ -705,6 +705,13 @@ impl LuauScripts {
     /// What scripts printed since the last call, a line each. Too much of it is left out.
     pub fn take_prints(&self) -> Vec<String> {
         std::mem::take(&mut lock(&self.prints))
+    }
+
+    pub(crate) fn with_globals<T>(
+        &self,
+        look: impl FnOnce(&Table) -> mlua::Result<T>,
+    ) -> Result<T, String> {
+        look(&lock(&self.vm).globals).map_err(|error| tell(&error))
     }
 
     fn finish<T>(&self, vm: &mut Vm, result: mlua::Result<T>) -> Result<T, String> {

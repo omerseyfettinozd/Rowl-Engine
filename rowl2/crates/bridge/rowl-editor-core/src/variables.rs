@@ -5,6 +5,7 @@ use rowl_schema::{ProjectFile, VarType, Variable, valid_variable_name};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
+use crate::code::{Kind, each_piece};
 use crate::error::EditError;
 use crate::json_edit::Step;
 use crate::model::{Place, key};
@@ -48,128 +49,23 @@ fn in_text(text: &str, from: &str, to: &str) -> Option<String> {
     found.then_some(new)
 }
 
-/// What a `}` closes.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Brace {
-    Table,
-    /// A place in a text between backticks.
-    Text,
-}
-
-/// How long the long text or comment is that begins here, such as `[[..]]` and `[=[..]=]`.
-fn long(code: &str) -> Option<usize> {
-    let inside = code.strip_prefix('[')?;
-    let level = inside.len() - inside.trim_start_matches('=').len();
-    inside[level..].strip_prefix('[')?;
-    let end = format!("]{}]", "=".repeat(level));
-    Some(code.find(&end).map_or(code.len(), |at| at + end.len()))
-}
-
-/// How long the text is that begins with a quotation mark here.
-fn quoted(code: &str, mark: char) -> usize {
-    let mut escaped = false;
-    for (at, letter) in code.char_indices().skip(1) {
-        match letter {
-            _ if escaped => escaped = false,
-            '\\' => escaped = true,
-            '\n' => return at,
-            letter if letter == mark => return at + 1,
-            _ => {}
-        }
-    }
-    code.len()
-}
-
-/// How far a text between backticks goes from here: behind its end, or behind the brace of the
-/// next place in it.
-fn interpolated(code: &str) -> (usize, bool) {
-    let mut escaped = false;
-    for (at, letter) in code.char_indices() {
-        match letter {
-            _ if escaped => escaped = false,
-            '\\' => escaped = true,
-            '`' => return (at + 1, false),
-            '{' => return (at + 1, true),
-            _ => {}
-        }
-    }
-    (code.len(), false)
-}
-
 /// A script with another name for a variable; `None` if it does not use it. Texts, comments,
 /// fields such as `cat.name` and keys such as `{name = 1}` are something else, except for
 /// `rowl.var_get("name")` and `rowl.var_set("name", ..)`.
 fn in_code(code: &str, from: &str, to: &str) -> Option<String> {
     let (mut new, mut found) = (String::with_capacity(code.len()), false);
-    let mut braces = Vec::new();
-    // What stands before the place where this is, without spaces.
-    let (mut last, mut word) = (' ', "");
-    let mut at = 0;
-    while let Some(letter) = code[at..].chars().next() {
-        let rest = &code[at..];
-        let mut length = letter.len_utf8();
-        let mut own = None;
-        if let Some(comment) = rest.strip_prefix("--") {
-            let line = || rest.find('\n').unwrap_or(rest.len());
-            length = long(comment).map_or_else(line, |length| length + 2);
-            new.push_str(&rest[..length]);
-            at += length;
-            continue;
-        }
-        let is_word = |c: char| c.is_alphanumeric() || c == '_';
-        if letter == '"' || letter == '\'' {
-            length = quoted(rest, letter);
-            let inside = rest[1..length].strip_suffix(letter);
-            let asks = last == '(' && matches!(word, "var_get" | "var_set");
-            if asks && inside == Some(from) {
-                own = Some(format!("{letter}{to}{letter}"));
+    each_piece(code, |piece| {
+        let own = match piece.kind {
+            Kind::Word { is_own: true } if piece.text == from => Some(to.to_owned()),
+            Kind::Text if piece.asks_variable() == Some(from) => {
+                let mark = &piece.text[..1];
+                Some(format!("{mark}{to}{mark}"))
             }
-        } else if letter == '`' || (letter == '}' && braces.last() == Some(&Brace::Text)) {
-            if letter == '}' {
-                braces.pop();
-            }
-            let (more, opens) = interpolated(&rest[1..]);
-            length = more + 1;
-            if opens {
-                braces.push(Brace::Text);
-            }
-        } else if let Some(text) = long(rest) {
-            length = text;
-        } else if is_word(letter) {
-            length = rest.find(|c: char| !is_word(c)).unwrap_or(rest.len());
-            let after = rest[length..].trim_start();
-            let in_table = braces.last() == Some(&Brace::Table);
-            let is_key = in_table
-                && matches!(last, '{' | ',' | ';')
-                && after.starts_with('=')
-                && !after.starts_with("==");
-            let is_field = matches!(last, ':' | '.');
-            if &rest[..length] == from && !is_key && !is_field {
-                own = Some(to.to_owned());
-            }
-            word = &rest[..length];
-        } else if rest.starts_with("..") {
-            // This puts two texts together.
-            length = 2;
-        } else if letter == '{' {
-            braces.push(Brace::Table);
-        } else if letter == '}' {
-            braces.pop();
-        }
-        if !letter.is_whitespace() {
-            last = match rest.starts_with("..") {
-                true => ' ',
-                false => rest[..length].chars().next_back().unwrap_or(' '),
-            };
-            // Only what is asked for in its own brackets belongs to a name.
-            if !is_word(letter) && letter != '(' {
-                word = "";
-            }
-        }
+            _ => None,
+        };
         found |= own.is_some();
-        new.push_str(own.as_deref().unwrap_or(&rest[..length]));
-        at += length;
-    }
+        new.push_str(own.as_deref().unwrap_or(piece.text));
+    });
     found.then_some(new)
 }
 

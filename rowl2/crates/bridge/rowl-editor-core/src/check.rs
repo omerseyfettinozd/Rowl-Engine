@@ -10,11 +10,11 @@ use crate::find::Spot;
 use crate::json_edit::Step;
 use crate::model::Model;
 
-fn severity(severity: Severity) -> String {
+pub(crate) fn severity(severity: Severity) -> String {
     format!("{severity:?}").to_lowercase()
 }
 
-fn problem(spot: &Spot, code: &str, message: &str, how_bad: Severity) -> Json {
+pub(crate) fn problem(spot: &Spot, code: &str, message: &str, how_bad: Severity) -> Json {
     let mut problem = spot.json();
     problem["code"] = code.into();
     problem["message"] = message.into();
@@ -58,6 +58,7 @@ impl Model {
         if let Some(assets) = assets {
             self.missing_assets(assets, &mut problems);
         }
+        self.wrong_scripts(&mut problems);
         let book = StoryBook::new(&set, &self.types);
         self.story_problems(&book, &mut problems);
         self.never_seen(&book, &mut problems);

@@ -57,7 +57,7 @@ struct Told<'a> {
 
 type Fields = BTreeMap<String, Value>;
 
-fn text<'a>(map: &'a Fields, name: &str) -> &'a str {
+pub(crate) fn text<'a>(map: &'a Fields, name: &str) -> &'a str {
     match map.get(name) {
         Some(Value::Text(text)) => text,
         _ => "",
@@ -289,7 +289,7 @@ impl Model {
         own
     }
 
-    fn variables(&self) -> BTreeSet<&str> {
+    pub(crate) fn variables(&self) -> BTreeSet<&str> {
         let files = self.read.values().filter_map(|file| match file {
             ProjectFile::Variables(all) => Some(&all.variables),
             _ => None,

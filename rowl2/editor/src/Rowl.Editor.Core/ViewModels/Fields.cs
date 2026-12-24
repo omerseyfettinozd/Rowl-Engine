@@ -321,7 +321,7 @@ internal interface IFieldHost
 /// One value that can be edited. Every change goes to the disk at once. While one is on its way only the
 /// last of those behind it waits, so writing never lags.
 /// </summary>
-public sealed partial class FieldViewModel : ObservableObject
+public sealed partial class FieldViewModel : ObservableObject, ILongText
 {
     private readonly string owner;
     private readonly string target;

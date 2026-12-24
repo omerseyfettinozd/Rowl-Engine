@@ -271,32 +271,37 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
         {
             script.InsertLine(line.After, line.Key, line.Who, "", TalkLook, "");
         }
-        var before = new Dictionary<string, ScriptRow>();
-        foreach (var row in Rows)
-        {
-            before.TryAdd(row.Part.Key, row);
-        }
         var parts = script.Parts();
+        var there = parts.Select(part => (part.Key, part.Kind)).ToHashSet();
+        var before = new Dictionary<string, ScriptRow>();
+        // What is gone goes first: otherwise it would push all others along, and a row that moves loses the keyboard.
+        for (var at = Rows.Count - 1; at >= 0; at--)
+        {
+            if (!there.Contains((Rows[at].Part.Key, Rows[at].Kind)) || !before.TryAdd(Rows[at].Part.Key, Rows[at]))
+            {
+                Rows.RemoveAt(at);
+            }
+        }
         for (var at = 0; at < parts.Count; at++)
         {
             var part = parts[at];
             if (before.Remove(part.Key, out var row) && row.Kind == part.Kind)
             {
                 row.Take(part);
-                var now = at < Rows.Count && Rows[at] == row ? at : Rows.IndexOf(row);
-                if (now != at)
+                // Where somebody writes nothing moves; the others make room for it.
+                while (row == Current && Rows[at] != row)
                 {
-                    Rows.Move(now, at);
+                    Rows.Move(at, Rows.Count - 1);
+                }
+                if (Rows[at] != row)
+                {
+                    Rows.Move(Rows.IndexOf(row), at);
                 }
             }
             else
             {
                 Rows.Insert(at, new ScriptRow(this, part));
             }
-        }
-        while (Rows.Count > parts.Count)
-        {
-            Rows.RemoveAt(Rows.Count - 1);
         }
         var around = script.Around();
         if (!around.SequenceEqual(Around))

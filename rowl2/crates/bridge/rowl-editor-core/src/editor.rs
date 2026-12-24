@@ -505,6 +505,10 @@ impl Editor {
             Ask::ScreenParts => as_json(serde_json::from_str(rowl_stage::SCREEN_PARTS))?,
             Ask::Languages => self.model.languages()?,
             Ask::Translations { language } => Json::Array(self.model.translations(&language)?),
+            Ask::Scripts => self.model.scripts(),
+            Ask::Script { about } => json!({"text": self.model.script_text(&about)?}),
+            Ask::CheckScript { text } => self.model.check_script(&text),
+            Ask::ScriptNames => json!(rowl_script::names().map_err(EditError::Invalid)?),
             Ask::File { target } => self.model.written(&target)?,
             Ask::Copy { ids } => self.model.copy(&ids)?,
             Ask::Steps => {

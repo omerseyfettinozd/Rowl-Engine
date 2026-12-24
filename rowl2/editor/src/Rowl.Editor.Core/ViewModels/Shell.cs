@@ -332,6 +332,7 @@ public static class BuiltInPanels
     public const string Styles = "rowl.styles";
     public const string Variables = "rowl.variables";
     public const string Translations = "rowl.translations";
+    public const string Code = "rowl.code";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
@@ -342,7 +343,7 @@ public static class BuiltInPanels
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
-        new SplitLayout(false, 0.66, new TabsLayout(Script), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
+        new SplitLayout(false, 0.66, new TabsLayout(Script, Code), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
 
     private static PanelLayout FlowLayout { get; } = new SplitLayout(
         false, 0.18, new TabsLayout(Scenes),
@@ -387,6 +388,8 @@ public static class BuiltInPanels
             Variables, "Panel.Variables", "Var", PhonePanelBehavior.PrimaryTab, services => new VariablesViewModel(services)));
         registry.Add(new PanelDescriptor(
             Translations, "Panel.Translations", "Translate", PhonePanelBehavior.PrimaryTab, services => new TranslationsViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Code, "Panel.Code", "Code", PhonePanelBehavior.PrimaryTab, services => new CodeViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(

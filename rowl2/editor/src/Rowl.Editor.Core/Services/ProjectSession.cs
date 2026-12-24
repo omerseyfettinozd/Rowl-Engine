@@ -59,6 +59,18 @@ public interface IProject
     /// <summary>What can be written into a style.</summary>
     Task<StyleParts> StylePartsAsync();
 
+    /// <summary>The files with scripts, then what is written in single scenes.</summary>
+    Task<IReadOnlyList<ScriptEntry>> ScriptsAsync();
+
+    /// <param name="about">The file, or the id of the component.</param>
+    Task<string> ScriptTextAsync(string about);
+
+    /// <summary>What is not right with a script, before it runs.</summary>
+    Task<IReadOnlyList<ScriptMistake>> CheckScriptAsync(string text);
+
+    /// <summary>Everything that has a name for scripts, by the library it is in.</summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ScriptNamesAsync();
+
     /// <summary>The languages of the game, and how far each of them is.</summary>
     Task<GameLanguages> LanguagesAsync();
 
@@ -180,10 +192,25 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     public Task<ScreenParts> ScreenPartsAsync() => parts is { IsFaulted: false, IsCanceled: false } known ? known
         : parts = Ask(project => Read(project.Ask("""{"ask": "screen_parts"}"""), EngineJson.Default.ScreenParts));
 
+    private Task<IReadOnlyDictionary<string, IReadOnlyList<string>>>? scriptNames;
     private Task<StyleParts>? styleParts;
 
     public Task<StyleParts> StylePartsAsync() => styleParts is { IsFaulted: false, IsCanceled: false } known ? known
         : styleParts = Ask(project => Read(project.Ask("""{"ask": "style_parts"}"""), EngineJson.Default.StyleParts));
+
+    public Task<IReadOnlyList<ScriptEntry>> ScriptsAsync() =>
+        Ask(project => Read(project.Ask("""{"ask": "scripts"}"""), EngineJson.Default.IReadOnlyListScriptEntry));
+
+    public Task<string> ScriptTextAsync(string about) =>
+        Ask(project => Read(project.Ask(new JsonObject { ["ask"] = "script", ["about"] = about }.ToJsonString()), EngineJson.Default.ScriptText).Text);
+
+    public Task<IReadOnlyList<ScriptMistake>> CheckScriptAsync(string text) => Ask(
+        project => Read(project.Ask(new JsonObject { ["ask"] = "check_script", ["text"] = text }.ToJsonString()), EngineJson.Default.IReadOnlyListScriptMistake));
+
+    /// <summary>The engine says the same as long as it runs.</summary>
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ScriptNamesAsync() => scriptNames is { IsFaulted: false, IsCanceled: false } known ? known
+        : scriptNames = Ask<IReadOnlyDictionary<string, IReadOnlyList<string>>>(
+            project => Read(project.Ask("""{"ask": "script_names"}"""), EngineJson.Default.DictionaryStringIReadOnlyListString));
 
     public Task<GameLanguages> LanguagesAsync() =>
         Ask(project => Read(project.Ask("""{"ask": "languages"}"""), EngineJson.Default.GameLanguages));

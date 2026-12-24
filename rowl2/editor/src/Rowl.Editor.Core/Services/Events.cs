@@ -70,6 +70,9 @@ public sealed record EngineRestarted(string Reason);
 
 public sealed record SelectionChanged(string? Scene, string? Object);
 
+/// <summary>Somebody wants to see a script.</summary>
+public sealed record ScriptChosen(ScriptPlace Script);
+
 /// <summary>The game is seen in another language.</summary>
 public sealed record LanguageChosen(string? Language);
 

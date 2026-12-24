@@ -17,7 +17,12 @@ public interface ISelectionService
     /// <summary>The language in which pictures of the game are seen; null for that of the author.</summary>
     string? Language { get; }
 
+    /// <summary>The script that somebody was brought to the last time.</summary>
+    ScriptPlace? Script { get; }
+
     void SelectLanguage(string? language);
+
+    void SelectScript(ScriptPlace script);
 
     void SelectSubject(Subject? subject);
 
@@ -32,6 +37,10 @@ public interface ISelectionService
 /// <param name="Part">The way to a part of it, such as <c>/layers/0</c>; empty for all of it.</param>
 public sealed record Subject(string Id, string Part = "");
 
+/// <param name="About">The file, such as <c>asset:scripts/a.luau</c>, or the id of the component.</param>
+/// <param name="Line">Counted from one.</param>
+public sealed record ScriptPlace(string About, int? Line = null);
+
 public sealed class SelectionService(IEventBus events) : ISelectionService
 {
     public string? Scene { get; private set; }
@@ -43,6 +52,14 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
     public Subject? Subject { get; private set; }
 
     public string? Language { get; private set; }
+
+    public ScriptPlace? Script { get; private set; }
+
+    public void SelectScript(ScriptPlace script)
+    {
+        Script = script;
+        events.Publish(new ScriptChosen(script));
+    }
 
     public void SelectLanguage(string? language)
     {

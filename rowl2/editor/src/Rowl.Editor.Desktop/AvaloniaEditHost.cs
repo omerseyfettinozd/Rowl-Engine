@@ -42,6 +42,14 @@ internal sealed class AvaloniaEditHost : ILongTextHost
                 editor.CaretOffset = Math.Min(caret, editor.Document.TextLength);
             }
         };
+        KeepStill(editor);
+        return editor;
+    }
+
+    public Control CreateCode(CodeText code) => new CodeEditor(code).Editor;
+
+    private static void KeepStill(TextEditor editor)
+    {
         // A press may show the caret by scrolling the panel. The text would move below the pointer, which
         // selects it, and the next letter would replace it: so nothing scrolls until the button is up.
         var pressed = false;
@@ -49,6 +57,5 @@ internal sealed class AvaloniaEditHost : ILongTextHost
         editor.AddHandler(InputElement.PointerReleasedEvent, (_, _) => pressed = false, RoutingStrategies.Tunnel);
         editor.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) => pressed = false, handledEventsToo: true);
         editor.AddHandler(Control.RequestBringIntoViewEvent, (_, what) => what.Handled |= pressed);
-        return editor;
     }
 }

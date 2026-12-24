@@ -367,6 +367,15 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     internal void Enable(string component, bool on) =>
         Run(new JsonObject { ["do"] = "set", ["target"] = component, ["path"] = "/enabled", ["value"] = on });
 
+    /// <summary>Opens the file that the component names, else what is written in the component itself.</summary>
+    internal void EditScript(string component)
+    {
+        var data = contents.FirstOrDefault(one => one.Content.Id == component)?.Content.Data;
+        var file = data is { ValueKind: JsonValueKind.Object } own && own.TryGetProperty("file", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;
+        Services.Selection.SelectScript(new ScriptPlace(string.IsNullOrEmpty(file) ? component : file));
+        Services.Events.Publish(new PanelAsked(BuiltInPanels.Code));
+    }
+
     internal void Remove(string component) => Run(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(component) });
 
     /// <summary>The components that the selected object does not have yet, by what they are for.</summary>
@@ -443,6 +452,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
 public sealed partial class ComponentViewModel : ObservableObject
 {
     private readonly InspectorViewModel panel;
+    private readonly bool isScript;
     private string way;
 
     internal ComponentViewModel(InspectorViewModel.Card card, IReadOnlyList<FieldValue> rows, bool isOpen, string icon, InspectorViewModel panel)
@@ -451,6 +461,7 @@ public sealed partial class ComponentViewModel : ObservableObject
         way = card.Way;
         (Id, this.panel, Icon) = (content.Id, panel, icon);
         IsPart = InspectorViewModel.IsPart(content.Type);
+        isScript = content.Type == "rowl.script";
         Take(card, rows, isOpen);
     }
 
@@ -484,6 +495,7 @@ public sealed partial class ComponentViewModel : ObservableObject
 
     public IReadOnlyList<Offer> Offers() => !IsPart ? [] :
     [
+        .. isScript ? [new Offer("Code", Words.Get("Code.Edit"), "", () => panel.EditScript(Id))] : Array.Empty<Offer>(),
         new Offer(IsEnabled ? "Eye" : "Check", Words.Get(IsEnabled ? "Inspector.Disable" : "Inspector.Enable"), "", () => panel.Enable(Id, !IsEnabled)),
         new Offer("Trash", Words.Get("Action.remove"), "", () => panel.Remove(Id), IsDanger: true),
     ];

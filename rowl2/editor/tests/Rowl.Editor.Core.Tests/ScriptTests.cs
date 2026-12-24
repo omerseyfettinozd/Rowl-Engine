@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using System.Collections.Specialized;
 using System.Text.Json.Nodes;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Script;
@@ -173,6 +174,9 @@ public sealed class ScriptTests : IDisposable
         var option = script.Current!;
         Assert.Equal(PartKind.Option, option.Kind);
         option.Text = "Kuleye çık";
+        // Whatever comes and goes around it, the row where somebody writes stays where it is.
+        void Stays(object? sender, NotifyCollectionChangedEventArgs what) => Assert.DoesNotContain(script.Current, what.OldItems?.Cast<ScriptRow>() ?? []);
+        script.Rows.CollectionChanged += Stays;
         script.Enter(option, 10, 10);
         script.Current!.Text = "Limana in";
         script.Lead(option);
@@ -199,6 +203,7 @@ public sealed class ScriptTests : IDisposable
         Assert.Null(script.Rows.Single(row => row.Kind == PartKind.Exit).Part.When);
         script.Move(option, 1);
         Assert.Equal("> Limana in -> Liman", Read(script)[^3]);
+        script.Rows.CollectionChanged -= Stays;
         script.GoTo(option);
         Assert.NotEqual(start, script.Scene);
         await Until(() => script.Rows is [{ Text: "Kule" }, ..], "the other scene");

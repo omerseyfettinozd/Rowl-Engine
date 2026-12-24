@@ -3039,6 +3039,7 @@ dependencies = [
  "rowl-l10n",
  "rowl-platform",
  "rowl-schema",
+ "rowl-script",
  "rowl-stage",
  "rowl-story",
  "rowl-util",

@@ -5,6 +5,7 @@ mod ask;
 mod assets;
 mod cast;
 mod check;
+mod code;
 mod command;
 mod ear;
 mod editor;

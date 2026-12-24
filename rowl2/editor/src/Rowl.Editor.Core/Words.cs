@@ -65,6 +65,9 @@ public static partial class Words
         ?? Built[Fallback].All.GetValueOrDefault(key)
         ?? key[(key.LastIndexOf('.') + 1)..];
 
+    /// <summary>Whether there are words for it at all.</summary>
+    public static bool Has(string key) => now.All.ContainsKey(key) || Built[Fallback].All.ContainsKey(key);
+
     public static string Get(string key, params object[] parts) =>
         string.Format(CultureInfo.CurrentCulture, Get(key), parts);
 

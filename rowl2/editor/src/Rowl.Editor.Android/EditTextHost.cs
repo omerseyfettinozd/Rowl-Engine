@@ -9,12 +9,14 @@ using Avalonia;
 using Avalonia.Android;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
 
@@ -27,18 +29,25 @@ namespace Rowl.Editor.Android;
 internal sealed class EditTextHost : ILongTextHost
 {
     public Control Create(FieldViewModel field) => new LongTextView(field);
+
+    public Control CreateCode(CodeText code) => new ScrollViewer { Content = new LongTextView(code), Padding = new Thickness(12, 4) };
 }
 
 /// <summary>Shows a text; a touch makes it a box to write in, until the author goes somewhere else.</summary>
 internal sealed class LongTextView : Border
 {
-    private readonly FieldViewModel field;
+    private readonly ILongText field;
     private readonly TextBlock shown;
 
-    public LongTextView(FieldViewModel field)
+    public LongTextView(ILongText field)
     {
         this.field = field;
         shown = new TextBlock { Text = field.Text, TextWrapping = TextWrapping.Wrap, MinHeight = 32, FontSize = 16 };
+        if (field is CodeText)
+        {
+            (shown.FontFamily, shown.FontSize) = (CodeLook.Font, 14);
+            ActualThemeVariantChanged += (_, _) => ShowText();
+        }
         // Without one only the letters could be touched.
         Background = Brushes.Transparent;
         Child = shown;
@@ -48,22 +57,82 @@ internal sealed class LongTextView : Border
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        shown.Text = field.Text;
+        ShowText();
         field.PropertyChanged += OnFieldChanged;
+        if (field is CodeText code)
+        {
+            code.Went += OnWent;
+            code.Inserted += OnInserted;
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         field.PropertyChanged -= OnFieldChanged;
+        if (field is CodeText code)
+        {
+            code.Went -= OnWent;
+            code.Inserted -= OnInserted;
+        }
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnFieldChanged(object? sender, PropertyChangedEventArgs what)
     {
-        if (what.PropertyName == nameof(field.Text))
+        if (what.PropertyName is nameof(field.Text) or nameof(CodeText.Mistakes))
+        {
+            ShowText();
+        }
+    }
+
+    /// <summary>A script has colors, and its lines with mistakes stand out.</summary>
+    private void ShowText()
+    {
+        if (field is not CodeText code)
         {
             shown.Text = field.Text;
+            return;
         }
+        var (text, at) = (code.Text, 0);
+        var wrong = code.Mistakes.Select(one => (From: CodeLook.StartOf(text, one.Line), To: CodeLook.StartOf(text, one.Line + 1))).ToList();
+        shown.Inlines ??= [];
+        shown.Inlines.Clear();
+        void Add(int to, string color)
+        {
+            while (at < to)
+            {
+                // A piece ends where a line with a mistake begins or ends.
+                var end = wrong.SelectMany(one => new[] { one.From, one.To }).Where(edge => edge > at && edge < to).DefaultIfEmpty(to).Min();
+                var run = new Run(text[at..end]) { Foreground = CodeLook.BrushOf(this, color) };
+                if (wrong.Any(one => one.From <= at && at < one.To))
+                {
+                    run.Background = CodeLook.BrushOf(this, "Rowl.WarningSoft");
+                }
+                shown.Inlines.Add(run);
+                at = end;
+            }
+        }
+        foreach (var piece in LuauText.Read(text))
+        {
+            Add(piece.At, "Rowl.Text");
+            Add(piece.End, CodeLook.ColorOf(piece.Part));
+        }
+        Add(text.Length, "Rowl.Text");
+    }
+
+    private void OnWent(int line, bool write)
+    {
+        if (write)
+        {
+            Write();
+            (Child as EditTextControl)?.Go(line);
+        }
+    }
+
+    private void OnInserted(string text)
+    {
+        Write();
+        (Child as EditTextControl)?.Insert(text);
     }
 
     private void Write()
@@ -91,7 +160,7 @@ internal sealed class LongTextView : Border
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage(
     "Design", "CA1001", Justification = "The box goes away with the control that shows it.")]
-internal sealed class EditTextControl(FieldViewModel field) : NativeControlHost
+internal sealed class EditTextControl(ILongText field) : NativeControlHost
 {
     private const double Lowest = 48;
     private const double Highest = 320;
@@ -100,12 +169,36 @@ internal sealed class EditTextControl(FieldViewModel field) : NativeControlHost
     private TopLevel? window;
     private bool over;
     private double room;
+    private Action<EditText>? wanted;
 
     /// <summary>Avalonia may throw the box away before it says so.</summary>
     private EditText? Box => box is { Handle: not 0 } ? box : null;
 
     /// <summary>The author has gone somewhere else, and nothing is being touched any more.</summary>
     public event Action? Left;
+
+    /// <summary>Goes to a line, counted from one, as soon as there is a box.</summary>
+    public void Go(int line) => Later(box => box.SetSelection(CodeLook.StartOf(box.Text ?? "", line)));
+
+    /// <summary>Writes something where the caret is.</summary>
+    public void Insert(string text) => Later(box =>
+    {
+        var (from, to) = (Math.Min(box.SelectionStart, box.SelectionEnd), Math.Max(box.SelectionStart, box.SelectionEnd));
+        box.EditableText?.Replace(Math.Max(from, 0), Math.Max(to, 0), text);
+    });
+
+    private void Later(Action<EditText> run)
+    {
+        if (Box is { IsAttachedToWindow: true } there)
+        {
+            run(there);
+            ShowCaret();
+        }
+        else
+        {
+            wanted += run;
+        }
+    }
 
     protected override IPlatformHandle CreateNativeControlCore(IPlatformHandle parent)
     {
@@ -119,8 +212,14 @@ internal sealed class EditTextControl(FieldViewModel field) : NativeControlHost
             ContentDescription = field.Label,
             ImeOptions = ImeAction.None | (ImeAction)ImeFlags.NoExtractUi,
         };
+        if (field is CodeText)
+        {
+            // Nobody corrects the words of a script.
+            made.InputType = InputTypes.ClassText | InputTypes.TextFlagMultiLine | InputTypes.TextFlagNoSuggestions;
+            made.Typeface = global::Android.Graphics.Typeface.Monospace;
+        }
         made.SetBackgroundColor(global::Android.Graphics.Color.Transparent);
-        made.SetTextSize(global::Android.Util.ComplexUnitType.Dip, 16);
+        made.SetTextSize(global::Android.Util.ComplexUnitType.Dip, field is CodeText ? 14 : 16);
         made.SetPadding(0, 0, 0, 0);
         made.SetSelection(made.Text?.Length ?? 0);
         made.TextChanged += (_, _) => field.Text = made.Text ?? "";
@@ -208,6 +307,11 @@ internal sealed class EditTextControl(FieldViewModel field) : NativeControlHost
         {
             Keyboard?.ShowSoftInput(Box, ShowFlags.Implicit);
         }
+        if (Box is { } there)
+        {
+            wanted?.Invoke(there);
+            wanted = null;
+        }
         ShowCaret();
     }
 
@@ -261,7 +365,7 @@ internal sealed class EditTextControl(FieldViewModel field) : NativeControlHost
     {
         if (Box?.Layout is { } lines && window is { } top)
         {
-            Height = Math.Clamp(lines.Height / top.RenderScaling, Lowest, Highest);
+            Height = Math.Clamp(lines.Height / top.RenderScaling, Lowest, field is CodeText ? double.MaxValue : Highest);
         }
     }
 
