@@ -1851,7 +1851,11 @@ public sealed class EditorTests : IDisposable
         await Until(() => log.Rows.Any(row => row.Record.Kind == "editor.crash"), "the mistake");
         window.UpdateLayout();
         var list = Named<ListBox>("LogList");
-        Click(list.ContainerFromIndex(log.Rows.ToList().FindLastIndex(row => row.Record.Kind == "editor.crash"))!);
+        // More may have come meanwhile, and only what is on the screen has a row.
+        var crash = log.Rows.ToList().FindLastIndex(row => row.Record.Kind == "editor.crash");
+        list.ScrollIntoView(crash);
+        window.UpdateLayout();
+        Click(list.ContainerFromIndex(crash)!);
         window.UpdateLayout();
         Assert.Contains("message: Deneme", log.Copied(), StringComparison.Ordinal);
         Look("log");
