@@ -48,6 +48,9 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     private JsonObject written = [];
     private ProjectOutline? outline;
     private Hold? held;
+    /// <summary>What was let go last, until the picture of the project has it.</summary>
+    private Hold? left;
+    private int holds;
 
     /// <summary>Somebody holds an object.</summary>
     private sealed record Hold(Thing Thing, JsonObject Object, Placement Before, Grip Grip, Spot From)
@@ -78,6 +81,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
             {
                 (scene, stale, moment) = (selection.Scene, true, Services.Selection.Line);
                 Cancel();
+                (left, holds) = (null, holds + 1);
                 trials.Clear();
                 smalls.Clear();
                 (Things, Moments, written) = ([], [], []);
@@ -209,6 +213,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
             {
                 pixels = new byte[bytes];
             }
+            var isTried = trials.Count > 0;
             var about = await Services.Project.DrawAsync(View(asked, moment, [.. trials]), width, height, pixels.AsMemory(0, bytes));
             if (IsClosed || asked != scene)
             {
@@ -216,12 +221,18 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
             }
             Notice = about.Problems.Count == 0 ? null : string.Join('\n', about.Problems);
             Things = [.. about.Objects.Select(one => new Thing(one))];
+            if (!isTried && trials.Count == 0)
+            {
+                left = null;
+            }
             Drawn++;
             PictureReady?.Invoke(width, height, pixels.AsMemory(0, bytes));
             Changed?.Invoke();
         }
         catch (BridgeException error)
         {
+            // Whatever was not read is read the next time.
+            (stale, outlineStale) = (true, true);
             Notice = Mistakes.InWords(error);
         }
         catch (ObjectDisposedException)
@@ -416,7 +427,9 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
         {
             return false;
         }
-        held = new Hold(thing, item, PlacementOf(thing, item), grip, at);
+        holds++;
+        var before = left is { } last && last.Thing.Id == thing.Id ? last.Now : PlacementOf(thing, item);
+        held = new Hold(thing, item, before, grip, at);
         return true;
     }
 
@@ -474,32 +487,30 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     private void Try()
     {
         trials.Clear();
-        if (Written(held!) is var (id, path, value))
-        {
-            trials.Add(new PictureTrial(id, path, value));
-        }
+        trials.AddRange(Written(held!).Tried);
         Redraw();
         Changed?.Invoke();
     }
 
-    /// <summary>What has to be written for the place where it is now; nothing if it is where it was.</summary>
-    private static (string Id, string Path, JsonNode Value)? Written(Hold hold)
+    /// <summary>
+    /// What is written for the place where it is now; nothing if it is where it was. Only what is different
+    /// is written, so that nothing is lost that somebody else changes meanwhile.
+    /// </summary>
+    private static (IReadOnlyList<PictureTrial> Tried, JsonArray Commands) Written(Hold hold)
     {
         static double Rounded(double value, int digits) => Math.Round(value, digits) + 0.0;
         var (before, now) = (hold.Before, hold.Now);
         var place = PartOf(hold.Object, Place);
-        var data = place?["data"]?.DeepClone() as JsonObject ?? [];
-        var whole = !hold.Thing.IsSized || place is null;
-        if (now == before)
+        var data = new JsonObject();
+        if (now != before)
         {
-            return null;
+            data["position"] = new JsonArray(Rounded(now.X, 0), Rounded(now.Y, 0));
         }
-        data["position"] = new JsonArray(Rounded(now.X, 0), Rounded(now.Y, 0));
         if (now.Scale != before.Scale)
         {
             data["scale"] = Rounded(now.Scale, 4);
         }
-        if (whole || now.Width != before.Width || now.Height != before.Height)
+        if (now != before && (!hold.Thing.IsSized || place is null) || now.Width != before.Width || now.Height != before.Height)
         {
             data["size"] = new JsonArray(Rounded(now.Width, 0), Rounded(now.Height, 0));
         }
@@ -507,14 +518,26 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
         {
             data["rotation"] = Rounded(now.Rotation, 1);
         }
-        if (place is not null)
+        if (data.Count == 0)
         {
-            return JsonNode.DeepEquals(data, place["data"]) ? null : (Text(place, "id"), "/data", data);
+            return ([], []);
         }
-        var parts = hold.Object["components"]?.DeepClone() as JsonArray ?? [];
-        parts.Add(new JsonObject { ["id"] = SceneScript.NewId(), ["type"] = Place, ["enabled"] = true, ["data"] = data });
-        return (Text(hold.Object, "id"), "/components", parts);
+        if (place is null)
+        {
+            var parts = hold.Object["components"]?.DeepClone() as JsonArray ?? [];
+            parts.Add(new JsonObject { ["id"] = SceneScript.NewId(), ["type"] = Place, ["enabled"] = true, ["data"] = data.DeepClone() });
+            var id = Text(hold.Object, "id");
+            return ([new PictureTrial(id, "/components", parts)], [Placed(id, data)]);
+        }
+        var target = Text(place, "id");
+        return (
+            [.. data.Select(one => new PictureTrial(target, $"/data/{one.Key}", one.Value!.DeepClone()))],
+            [.. data.Select(one => new JsonObject { ["do"] = "set", ["target"] = target, ["path"] = $"/data/{one.Key}", ["value"] = one.Value!.DeepClone() })]);
     }
+
+    /// <summary>Gives an object a place that has none.</summary>
+    private static JsonObject Placed(string id, JsonObject data) =>
+        new() { ["do"] = "add_component", ["object"] = id, ["component"] = new JsonObject { ["type"] = Place, ["data"] = data } };
 
     /// <summary>Lets go; it stays where it is now.</summary>
     /// <param name="join">One step with the change before, if that was the same.</param>
@@ -525,11 +548,25 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
             return;
         }
         (held, Guides) = (null, []);
-        if (Written(done) is var (id, path, value))
+        var (own, commands) = (holds, Written(done).Commands);
+        if (commands.Count > 0)
         {
-            await RunAsync(new JsonObject { ["do"] = "set", ["target"] = id, ["path"] = path, ["value"] = value.DeepClone(), ["join"] = join });
+            left = done;
+            if (commands is [JsonObject one])
+            {
+                if (join)
+                {
+                    one["join"] = true;
+                }
+                commands.Clear();
+                await RunAsync(one);
+            }
+            else
+            {
+                await RunAsync(new JsonObject { ["do"] = "many", ["label"] = "set", ["commands"] = commands });
+            }
         }
-        if (held is null)
+        if (own == holds)
         {
             // Until now it was still only tried, so that it did not jump back in between.
             trials.Clear();
@@ -555,7 +592,9 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     {
         if (!IsHeld && Begin(Grip.Move, default))
         {
-            held!.Now = held.Before.Moved(new(x, y));
+            // The way that somebody sees, but whole pixels, however near the camera is.
+            var (seen, way) = (new Spot(x, y), held!.Thing.Camera.Back(new(x, y)));
+            held.Now = held.Before.Moved(way.Length > 0 ? way * (seen.Length / way.Length) : seen);
             Try();
             End(join: true);
         }
@@ -594,16 +633,21 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
         var (own, other) = (ObjectOf(images[from].Id)!, ObjectOf(images[from + by].Id)!);
         double Layer(JsonObject item) => Number(PartOf(item, Place)?["data"]?["layer"], 0);
         var commands = new JsonArray();
-        if (Layer(own) != Layer(other) && PartOf(own, Place) is { } place)
+        if (Layer(own) != Layer(other))
         {
-            commands.Add(new JsonObject { ["do"] = "set", ["target"] = Text(place, "id"), ["path"] = "/data/layer", ["value"] = (long)Layer(other) });
+            commands.Add(PartOf(own, Place) is { } place
+                ? new JsonObject { ["do"] = "set", ["target"] = Text(place, "id"), ["path"] = "/data/layer", ["value"] = (long)Layer(other) }
+                : Placed(Text(own, "id"), new JsonObject { ["layer"] = (long)Layer(other) }));
         }
         var (at, beside) = (all.IndexOf(own), all.IndexOf(other));
         if (by > 0 ? at < beside : at > beside)
         {
             commands.Add(new JsonObject { ["do"] = "move", ["id"] = Text(own, "id"), ["at"] = beside });
         }
-        Run(new JsonObject { ["do"] = "many", ["label"] = "order", ["commands"] = commands });
+        if (commands.Count > 0)
+        {
+            Run(new JsonObject { ["do"] = "many", ["label"] = "order", ["commands"] = commands });
+        }
     }
 
     // --- Expressions ---
@@ -661,12 +705,17 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
 
     private async void PickImage()
     {
+        var here = scene;
         IReadOnlyList<AssetEntry> assets;
         try
         {
             assets = await Services.Project.AssetsAsync();
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            return;
+        }
+        if (IsClosed || scene != here)
         {
             return;
         }
@@ -720,6 +769,11 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
             // Then it gets some size.
+        }
+        if (IsClosed || scene != here)
+        {
+            // Somebody has gone to another scene meanwhile.
+            return;
         }
         var (wide, high) = area is { Width: > 0, Height: > 0 } ? (area.Width, area.Height) : (Game.Width / 3, Game.Height / 2);
         var part = Math.Min(1, Math.Min(Game.Width / wide, Game.Height * (stands ? 0.9 : 1) / high));

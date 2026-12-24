@@ -883,8 +883,10 @@ impl Talk {
             if sized { own } else { speech.panel.area },
             speech.panel.area,
         );
+        // A box without any size cannot be made larger.
+        let part = |to: f32, from: f32| if from > 0.0 { to / from } else { 1.0 };
         let shown = Transform::translate(-from.x, -from.y)
-            .then(Transform::scale(to.w / from.w, to.h / from.h))
+            .then(Transform::scale(part(to.w, from.w), part(to.h, from.h)))
             .then(Transform::translate(to.x, to.y));
         Some(Placed {
             object: object.id,

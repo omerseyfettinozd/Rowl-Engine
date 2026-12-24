@@ -47,6 +47,8 @@ public sealed class SceneStage : Control
             if (press is { IsMoving: false } waiting)
             {
                 press = null;
+                // The menu hears when the finger goes away, and this does not.
+                touches.Clear();
                 OpenMenu(waiting.From);
             }
         };
@@ -174,12 +176,11 @@ public sealed class SceneStage : Control
 
     private Grip? GripAt(Point at, PointerType type)
     {
-        if (model.Selected is not { } thing)
+        if (model.Selected is not { } thing || Frame() is not { } frame)
         {
             return null;
         }
         var reach = type == PointerType.Touch ? 22 : 9;
-        var frame = Frame()!.Value;
         // On a small object nothing would be left to move it with.
         reach = (int)Math.Min(reach, Math.Max(7, Math.Min(frame.Width, frame.Height) / 3));
         var near = model.Grips
@@ -271,7 +272,7 @@ public sealed class SceneStage : Control
         }
         if (pinch is var (middle, apart, angle))
         {
-            if (Fingers() is var (now, nowApart, nowAngle))
+            if (Picture.Width > 0 && Fingers() is var (now, nowApart, nowAngle))
             {
                 var way = InGame(now) - InGame(middle);
                 model.Pinch(way, apart > 1 ? nowApart / apart : 1, nowAngle - angle);
@@ -283,7 +284,7 @@ public sealed class SceneStage : Control
             Hover(at, e.Pointer.Type);
             return;
         }
-        if (held.Pointer != e.Pointer || held.Grip is not { } grip)
+        if (held.Pointer != e.Pointer || held.Grip is not { } grip || Picture.Width <= 0)
         {
             return;
         }
@@ -304,8 +305,8 @@ public sealed class SceneStage : Control
     {
         base.OnPointerReleased(e);
         hold.Stop();
-        touches.Remove(e.Pointer);
-        if (pinch is not null)
+        var isFinger = touches.Remove(e.Pointer);
+        if (pinch is not null && isFinger)
         {
             pinch = null;
             model.End();
@@ -334,8 +335,8 @@ public sealed class SceneStage : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        touches.Remove(e.Pointer);
-        if (press?.Pointer == e.Pointer || pinch is not null)
+        var isFinger = touches.Remove(e.Pointer);
+        if (press?.Pointer == e.Pointer || (pinch is not null && isFinger))
         {
             Leave();
         }
@@ -373,7 +374,7 @@ public sealed class SceneStage : Control
         var grip = GripAt(at, type);
         var place = InGame(at);
         var next = grip is null ? model.At(place).FirstOrDefault()?.Id : null;
-        Cursor = grip is { } here ? CursorOf(here) : model.Selected?.Has(place) == true ? new Cursor(StandardCursorType.SizeAll) : null;
+        Cursor = grip is { } here ? CursorOf(here) : model.Selected?.Has(place) == true ? Cursors.Of(StandardCursorType.SizeAll) : null;
         if (next != hovered)
         {
             hovered = next;
@@ -385,12 +386,12 @@ public sealed class SceneStage : Control
     {
         if (grip.Kind == GripKind.Turn || model.Selected is not { } thing)
         {
-            return new Cursor(StandardCursorType.Hand);
+            return Cursors.Of(StandardCursorType.Hand);
         }
         var way = PlaceOf(thing, grip) - OnScreen(thing.Middle);
         // An arrow is the same from both sides.
         var angle = ((Math.Atan2(way.Y, way.X) * 180 / Math.PI) + 360) % 180;
-        return new Cursor(angle switch
+        return Cursors.Of(angle switch
         {
             < 22.5 or >= 157.5 => StandardCursorType.SizeWestEast,
             < 67.5 => StandardCursorType.TopLeftCorner,
@@ -419,6 +420,10 @@ public sealed class SceneStage : Control
         if (model.Selected is null)
         {
             model.Select(model.At(InGame(fingers.Middle)).FirstOrDefault()?.Id);
+            if (model.Selected is { } back && IsBackground(back))
+            {
+                return;
+            }
         }
         pinch = model.Begin(Grip.Move, InGame(fingers.Middle)) ? fingers : null;
     }

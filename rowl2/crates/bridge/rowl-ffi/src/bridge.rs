@@ -289,6 +289,8 @@ impl Project {
 
     pub(crate) fn picture(&self, view: &str, size: [u32; 2]) -> Outcome<Vec<u8>> {
         let view = read(view)?;
+        // If nothing comes of it, nobody hears of the picture before.
+        *lock(&self.about) = Default::default();
         let shot = lock(&self.editor).picture(&view, size)?;
         *lock(&self.about) = (shot.problems, shot.objects);
         Ok(shot.rgba)

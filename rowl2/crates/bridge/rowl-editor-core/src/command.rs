@@ -346,7 +346,7 @@ fn beside(objects: &[Json], taken: &[[f64; 2]]) -> f64 {
         Some([place[0].as_f64()?, place[1].as_f64()?])
     });
     let own: Vec<[f64; 2]> = own.collect();
-    let steps = (0..=taken.len()).map(|step| STEP * step as f64);
+    let steps = (0..=taken.len() * own.len()).map(|step| STEP * step as f64);
     let mut free = steps.filter(|by| !own.iter().any(|[x, y]| taken.contains(&[x + by, y + by])));
     free.next().unwrap_or(0.0)
 }

@@ -150,6 +150,13 @@ public sealed class SceneTests : IDisposable
         Assert.False(On(new Placement(0, 0, 100, 100, 1, 45)).Has(new(5, 5)));
     }
 
+    [Fact]
+    public void Something_without_a_size_is_not_everywhere()
+    {
+        var nothing = new Thing(new PlacedObject("a", [50, 50, 0, 0], [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0], true, true));
+        Assert.False(nothing.Has(new(50, 50)) || nothing.Has(new(400, 20)) || nothing.Covers(1920, 1080));
+    }
+
     // --- In a project ---
 
     [Fact]
@@ -198,6 +205,16 @@ public sealed class SceneTests : IDisposable
         await shell.UndoCommand.ExecuteAsync(null);
         await Until(() => scene.IsSettled && Math.Abs(scene.Selected!.Left - keeper.Left) < 0.01, "the first place");
         Assert.False(shell.UndoCommand.CanExecute(null));
+
+        // Nobody has to wait for the picture.
+        for (var step = 0; step < 20; step++)
+        {
+            scene.Nudge(1, 0);
+        }
+        await Settle(scene);
+        Assert.Equal("[1100,180]", Json(Data(scene, keeper.Id, "rowl.transform")!["position"]));
+        await shell.UndoCommand.ExecuteAsync(null);
+        await Until(() => scene.IsSettled && Math.Abs(scene.Selected!.Left - keeper.Left) < 0.01, "the first place again");
 
         scene.Align(-1);
         await Settle(scene);

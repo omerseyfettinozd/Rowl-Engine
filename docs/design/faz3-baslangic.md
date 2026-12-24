@@ -64,6 +64,10 @@ Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünüm
 | 81 | `702e96b` | Tema: 40 rengin her biri seçilir ve geri alınır, okunmayan renk söylenir; yüksek karşıtlık, ölçek, azaltılmış hareket. |
 | 82 | `dce808b` | Döşeme: her panel sekmesinden, Alt ile her yerinden ya da klavyeyle taşınır; yüzen paneller, ayrı pencereler, çalışma alanları. Kurallar 30 bin rastgele adımla sınandı. |
 | 83 | `22eaa40` | Ctrl+K listesi, seçilebilir kısayollar, dil dosyasıyla yeni editör dili, sağdan sola düzen. |
+| 84 | `313752a` | Proje merkezi: başlangıçlar, kapaklar, içe alma, silip geri getirme. |
+| 85 | `d0aaa12` | Yaz: bölüm yalnız klavyeyle yazılır. |
+| 86 | `c2c328d` | Akış: sahneler kart, yollar kablo; fare, dokunma ve klavyeyle çizilir. |
+| 87 | bu commit | Sahne: seç, sürükle, boyutla, döndür, hizala; satır şeridi, ifade, nesne ekleme. Yakınlaştırma ve çoklu seçim yok. |
 
 Açık kalanlar: döşeme ve ayarlar Android emülatöründe denenmedi (APK iş 81'de derlendi); ayrı pencere gerçek
 masaüstünde denenmedi, yalnız ekransız sınandı; sorun iletileri İngilizce (iş 97).

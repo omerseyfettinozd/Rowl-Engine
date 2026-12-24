@@ -91,7 +91,8 @@ public sealed class Thing
             var side = ((to.X - from.X) * (at.Y - from.Y)) - ((to.Y - from.Y) * (at.X - from.X));
             (left, right) = (left || side < 0, right || side > 0);
         }
-        return !(left && right);
+        // Something without any size is nowhere.
+        return left != right;
     }
 
     /// <summary>Whether nothing of a picture is seen beside it: a background.</summary>
