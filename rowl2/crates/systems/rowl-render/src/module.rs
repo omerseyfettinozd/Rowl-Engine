@@ -3,7 +3,7 @@ use rowl_module::{
     Access, Module, ModuleKind, ModuleManifest, RegisterErrorKind, Registrar, SetupCtx, Stage,
     System, SystemCtx, SystemDesc, SystemError,
 };
-use rowl_scene::{PreparedQuery, QuerySpec};
+use rowl_scene::{ComponentRef, PreparedQuery, QuerySpec};
 use rowl_schema::{ComponentTypeId, Field};
 
 use crate::view::{Camera, Fit, SceneView, Sprite};
@@ -52,6 +52,7 @@ impl Module for RenderModule {
             tint: registrar.field(sprite, "tint")?,
             opacity: registrar.field(sprite, "opacity")?,
             parallax: registrar.field(sprite, "parallax")?,
+            visible: registrar.field("rowl.character", "visible")?,
             looks_at: registrar.field(camera, "position")?,
             zoom: registrar.field(camera, "zoom")?,
             turned: registrar.field(camera, "rotation")?,
@@ -61,6 +62,7 @@ impl Module for RenderModule {
             registrar.lookup(sprite)?,
             registrar.lookup(camera)?,
         ];
+        let character = registrar.lookup("rowl.character")?;
         registrar.resource(SceneView {
             size: self.size,
             ..SceneView::default()
@@ -69,11 +71,13 @@ impl Module for RenderModule {
             .reads(transform)
             .reads(sprite)
             .reads(camera)
+            .reads(character)
             .writes_res::<SceneView>();
         let system = Collect {
             transform,
             sprite,
             camera,
+            character,
             fields,
             sprites: None,
             cameras: None,
@@ -96,6 +100,7 @@ struct Fields {
     tint: Field<String>,
     opacity: Field<f64>,
     parallax: Field<[f64; 2]>,
+    visible: Field<bool>,
     looks_at: Field<[f64; 2]>,
     zoom: Field<f64>,
     turned: Field<f64>,
@@ -105,6 +110,7 @@ struct Collect {
     transform: ComponentTypeId,
     sprite: ComponentTypeId,
     camera: ComponentTypeId,
+    character: ComponentTypeId,
     fields: Fields,
     sprites: Option<PreparedQuery>,
     cameras: Option<PreparedQuery>,
@@ -134,9 +140,13 @@ impl System for Collect {
             let (Some(place), Some(sprite)) = (place, sprite) else {
                 continue;
             };
-            let Some(Some(image)) = sprite.read(fields.image) else {
+            let character = cx.scene.get(object, self.character)?;
+            let hidden = |data: ComponentRef<'_>| data.read(fields.visible) == Some(false);
+            let image = sprite.read(fields.image).flatten().unwrap_or_default();
+            // The layers of a character are pictures too.
+            if character.is_some_and(hidden) || (character.is_none() && image.is_empty()) {
                 continue;
-            };
+            }
             let mut color = sprite.read(fields.tint).and_then(color).unwrap_or([1.0; 4]);
             color[3] *= sprite.read(fields.opacity).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
             if color[3] == 0.0 {

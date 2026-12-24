@@ -117,7 +117,7 @@ fn a_game_is_played_saved_and_gone_on_with() {
     let step = |play: &mut Play| play.step(0.1);
     // Behind the scene that shows nothing is `sea`.
     let ahead = ["asset:images/room.png", "asset:images/sea.png"];
-    assert_eq!(play.images_ahead(), ahead.into());
+    assert_eq!(play.images_ahead(), ahead.map(str::to_owned).into());
     play.choose(1);
     step(&mut play);
     assert_eq!(at(&play), Some(id("a")), "there is no menu yet");

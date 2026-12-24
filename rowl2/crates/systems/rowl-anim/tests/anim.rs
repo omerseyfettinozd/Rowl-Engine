@@ -1,7 +1,9 @@
 //! Curves, animations and shaking, as functions of time.
 #![deny(unsafe_code)]
 
-use rowl_anim::{Animation, Channel, Curve, Flash, Key, Pose, Repeat, Shake, Track};
+use rowl_anim::{
+    Animation, Blink, Channel, Curve, Flash, Flipbook, Key, Pose, Repeat, Shake, Track,
+};
 
 fn near(found: f32, expected: f32) {
     assert!((found - expected).abs() < 1e-3, "{found} is not {expected}");
@@ -253,4 +255,129 @@ fn a_flash_fades() {
     near(flash.at(0.0), 0.8);
     near(flash.at(1.0), 0.2);
     assert_eq!([flash.at(2.0), flash.at(-1.0)], [0.0; 2]);
+}
+
+fn book(columns: u32, rows: u32, count: u32, repeat: Repeat) -> Flipbook {
+    Flipbook {
+        columns,
+        rows,
+        count,
+        fps: 10.0,
+        repeat,
+        start: 0,
+    }
+}
+
+#[test]
+fn pages_turn() {
+    let seen = |book: Flipbook| -> Vec<u32> {
+        let times = (0..8).map(|step| step as f32 / 10.0);
+        times.map(|time| book.at(time)).collect()
+    };
+    let cells = book(2, 2, 3, Repeat::Again);
+    assert_eq!((cells.frames(), cells.is_sheet()), (3, true));
+    assert_eq!(seen(cells), [0, 1, 2, 0, 1, 2, 0, 1]);
+    let there = book(1, 1, 4, Repeat::BackAndForth);
+    assert_eq!((there.frames(), there.is_sheet()), (4, false));
+    assert_eq!(seen(there), [0, 1, 2, 3, 2, 1, 0, 1]);
+    let once = book(3, 1, 0, Repeat::Once);
+    assert_eq!(seen(once), [0, 1, 2, 2, 2, 2, 2, 2]);
+    assert_eq!((once.rest(), cells.rest()), (2, 0));
+    let late = Flipbook { start: 5, ..cells };
+    assert_eq!((seen(late)[..3].to_vec(), late.rest()), (vec![2, 0, 1], 2));
+    // More pictures than cells there are not.
+    assert_eq!(book(2, 2, 9, Repeat::Again).frames(), 4);
+
+    near(cells.next(0.02).unwrap(), 0.08);
+    near(cells.next(0.1).unwrap(), 0.1);
+    assert!(once.next(0.1).is_some());
+    assert_eq!(once.next(0.2), None);
+    assert_eq!(book(1, 1, 1, Repeat::Again).next(0.0), None);
+    let slow = Flipbook { fps: 0.0, ..cells };
+    assert_eq!((slow.next(0.0), slow.at(99.0)), (None, 0));
+    assert_eq!(cells.next(f32::MAX), None);
+    // The time that is told is always the time of the next one.
+    for step in 0..2000 {
+        let time = step as f32 * 0.013;
+        let next = time + there.next(time).unwrap() + 1e-3;
+        assert_eq!(there.at(next), there.at(next + 0.05), "{time}");
+        assert_ne!(there.at(next), there.at(time), "{time}");
+    }
+}
+
+#[test]
+fn pictures_have_a_place() {
+    let sheet = book(4, 2, 0, Repeat::Again);
+    let (area, size) = sheet.cell(6, [400, 100]);
+    assert_eq!(size, [100, 50]);
+    near(area.x, 0.5 + 0.5 / 400.0);
+    near(area.y, 0.5 + 0.5 / 100.0);
+    near(area.w, 0.25 - 1.0 / 400.0);
+    let single = book(1, 1, 5, Repeat::Again);
+    assert_eq!(
+        single.cell(3, [7, 9]),
+        (rowl_frame::Rect::new(0.0, 0.0, 1.0, 1.0), [7, 9])
+    );
+    for (first, frame, file) in [
+        ("asset:walk/0001.png", 11, "asset:walk/0012.png"),
+        ("asset:walk7/a9.b98.png", 3, "asset:walk7/a9.b101.png"),
+        ("asset:v2/face.png", 3, "asset:v2/face.png"),
+        ("5", 1, "6"),
+        ("a/3-left.png", 1, "a/4-left.png"),
+        ("yüz01", 1, "yüz02"),
+        (
+            "99999999999999999999999.png",
+            1,
+            "99999999999999999999999.png",
+        ),
+    ] {
+        assert_eq!(single.file(first, frame), file);
+    }
+}
+
+#[test]
+fn eyes_blink() {
+    let blink = Blink {
+        count: 3,
+        fps: 10.0,
+        every: 2.0,
+    };
+    let mut seen = Vec::new();
+    let mut time = 0.0;
+    while time < 40.0 {
+        let (frame, next) = blink.at(time, 7);
+        seen.push((time, frame));
+        time += next.unwrap() + 1e-3;
+    }
+    let begins: Vec<_> = seen.iter().filter(|(_, frame)| *frame == Some(0)).collect();
+    assert_eq!(begins.len(), 20);
+    // Never the same time in between.
+    let mut gaps = begins.windows(2).map(|two| two[1].0 - two[0].0);
+    let first = gaps.next().unwrap();
+    assert!(gaps.any(|gap| (gap - first).abs() > 0.2));
+    assert!(seen.len() <= 4 * 20 + 1, "{}", seen.len());
+    let other: Vec<_> = (0..400)
+        .map(|step| blink.at(step as f32 / 10.0, 8).0)
+        .collect();
+    let this: Vec<_> = (0..400)
+        .map(|step| blink.at(step as f32 / 10.0, 7).0)
+        .collect();
+    assert_ne!(this, other);
+    for never in [
+        Blink { count: 0, ..blink },
+        Blink {
+            every: 0.0,
+            ..blink
+        },
+        Blink {
+            every: f32::INFINITY,
+            ..blink
+        },
+        Blink {
+            fps: f32::INFINITY,
+            ..blink
+        },
+    ] {
+        assert_eq!(never.at(1.0, 0), (None, None));
+    }
 }

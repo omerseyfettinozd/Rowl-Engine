@@ -5,14 +5,16 @@
 #![deny(unsafe_code)]
 
 mod curve;
+mod flipbook;
 mod module;
 mod shake;
 mod track;
 
 pub use curve::Curve;
+pub use flipbook::{Blink, Flipbook};
 pub use module::AnimModule;
 pub use shake::Shake;
 pub use track::{Animation, Channel, Key, Pose, Repeat, Track};
 
 mod motions;
-pub use motions::{CameraMove, Change, Direction, Effect, Flash, Motions, Tint, Vignette};
+pub use motions::{CameraMove, Change, Direction, Effect, Flash, Motions, Role, Tint, Vignette};

@@ -4,6 +4,7 @@ use rowl_frame::Color;
 use rowl_util::Id;
 
 use crate::curve::Curve;
+use crate::flipbook::Flipbook;
 use crate::shake::Shake;
 use crate::track::Animation;
 
@@ -158,6 +159,15 @@ pub struct Vignette {
     pub radius: f32,
 }
 
+/// Who an object is.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Role {
+    /// The document of the character.
+    pub definition: Option<Id>,
+    /// Its expressions, the later ones over the earlier ones, with commas in between.
+    pub expression: String,
+}
+
 /// What moves in the scene that is shown. A resource that [`AnimModule`](crate::AnimModule)
 /// keeps.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -178,4 +188,8 @@ pub struct Motions {
     pub exit: BTreeMap<Id, Change>,
     /// How objects move while they are there.
     pub animations: BTreeMap<Id, Animation>,
+    /// Objects whose image is one of several.
+    pub flipbooks: BTreeMap<Id, Flipbook>,
+    /// Objects that are characters.
+    pub characters: BTreeMap<Id, Role>,
 }

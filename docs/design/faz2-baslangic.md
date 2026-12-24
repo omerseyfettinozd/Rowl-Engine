@@ -197,6 +197,30 @@
 - **Denetim:** `changes.png` her geçişi dört anda gösterir. `Studio::moment` herhangi bir anı çeker; editör önizlemesi bunu kullanacak.
 - **Ek iş (sonra):** yazarın kendi geçiş deseni, siyah-beyaz bir resimle maskeli geçiş.
 
+### İş 67–68: karakterler ve kare dizileri (2026-12-24)
+
+**Karakter dosyası** (`characters/<ad>.character.json`). Katman ve ifade adları yazarındır, sayıları sınırsızdır:
+
+```json
+{"layers": [
+   {"name": "gövde", "image": "asset:images/margot/govde.png"},
+   {"name": "yüz", "image": "asset:images/margot/sakin.png", "shift": [0, -12],
+    "talk": ["asset:…/agiz1.png", "asset:…/agiz2.png"], "talk_fps": 10,
+    "blink": ["asset:…/kapali.png"], "blink_every": 4}],
+ "expressions": {"mutlu": {"yüz": "asset:…/mutlu.png"}, "kışlık": {"palto": {"image": "…", "opacity": 0.9}}},
+ "speaking": {"scale": 1.03, "bob": 4}, "quiet": {"opacity": 0.6, "tint": "#a0a0a0"},
+ "turn": 0.2, "blend": 0.15}
+```
+
+- **Katman değeri** bir resim ya da `image`, `opacity`, `shift`, `talk`, `blink`, `flipbook` alanlı bir nesnedir; boşsa katman yoktur. İfade yalnız andığı katmanları değiştirir, o katmanın bütün değerini alır.
+- **Birden çok ifade** virgülle: `kışlık, mutlu` (kıyafet ile yüz ayrı seçilir). Sahnede bileşenin `expression` alanı, konuşmada her satırın `expression` alanı; satırınki o karakterin başka ifadeli satırına kadar sürer.
+- **Konuşan:** `speaking` konuşana, `quiet` başkası konuşurken ötekilere uygulanır. Anlatıcıda herkes olağandır. Verilmezse hiçbir şey değişmez; eski oyunlar aynı görünür.
+- Ağız harfler gelirken oynar. Göz kırpma düzensizdir, iki karakter birlikte kırpmaz.
+- **`rowl.sprite` içindeki `flipbook`:** `columns`×`rows` tek resmin hücreleridir. İkisi de 1 ise `count` kadar numaralı dosya: `yuru/0001.png`'den sonra `yuru/0002.png` (**Blender'ın saydam PNG çıktısı doğrudan konur**). `fps`, `repeat`, `start`. Karakter katmanlarında da vardır.
+- Numaralı karelerin sekizi önden yüklenir. Ekran yalnız kare değişince çizilir; görünmeyen dizi çizdirmez.
+- **Eski projeler:** `sheet_*` alanları `flipbook` olur. Eski ifade ön ayarları yalnız uyarıyla bildirilir, çünkü bağlanacak karakter dosyası yoktur.
+- **Eksik:** yarı saydam bir karakterde alt katmanlar üsttekinin altından görünür. Uzun ve büyük kare dizileri ekranı oynatan iş parçacığında yüklenir; video işiyle (Faz 6) arka plana alınmalı. Ağız sese göre değil yazıya göre oynar.
+
 ### Yazarın yazı tipleri (2026-12-24)
 
 - Dosya `assets/fonts/` içine konur (`.ttf`, `.otf`, `.ttc`); sayısı sınırsızdır. **Dosyanın uzantısız adı yazı tipinin adıdır;** alt klasördeyse klasörüyle (`baslik/kalin`). Büyük-küçük harf önemlidir. Dosyadaki aile adı da kullanılabilir.

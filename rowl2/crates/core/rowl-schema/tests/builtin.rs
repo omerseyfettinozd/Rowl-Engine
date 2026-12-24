@@ -42,7 +42,7 @@ fn built_in_schemas_are_valid() {
             schemas.insert(name, schema);
         }
     }
-    assert_eq!(schemas.len(), 11);
+    assert_eq!(schemas.len(), 12);
     assert_eq!(registry.missing_requirements(), []);
     for (name, schema) in &schemas {
         let mut fields = Vec::new();

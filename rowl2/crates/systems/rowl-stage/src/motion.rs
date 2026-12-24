@@ -2,13 +2,15 @@
 //! animations of the author. The game itself only knows where everything comes to rest.
 
 use std::collections::BTreeMap;
+use std::f32::consts::PI;
 use std::time::Duration;
 
-use rowl_anim::{Change, Direction, Effect, Motions, Pose, Repeat, Vignette};
+use rowl_anim::{Change, Direction, Effect, Flipbook, Motions, Pose, Repeat, Vignette};
 use rowl_frame::{Blend, Color, DrawList, ImagePart, Quad, Rect, TextureId, Transform};
 use rowl_render::{Camera, SceneView, Sprite};
 use rowl_util::Id;
 
+use crate::cast::{AHEAD, Cast, Look, Manner, Voice, files, held, now as spoken};
 use crate::play::Play;
 
 /// How many blocks a picture falls into, sideways and down.
@@ -17,6 +19,8 @@ const BLOCKS: [u32; 2] = [32, 18];
 const BRIGHT: f32 = 0.2;
 /// The picture of a vignette is so many pixels wide and high.
 const ROUND: u32 = 256;
+/// The time from one picture to the next while something moves.
+const FRAME: Duration = Duration::from_millis(16);
 
 type Found = Option<(TextureId, [u32; 2])>;
 
@@ -29,10 +33,34 @@ struct Birth {
     old: bool,
 }
 
+/// A character that is there.
+#[derive(Clone, Debug)]
+struct Actor {
+    cast: Cast,
+    /// How it looked before somebody else spoke, and since when it does no longer.
+    from: Manner,
+    to: Manner,
+    turned: Option<Duration>,
+    /// The layers of its expression before, while they are still seen.
+    before: Vec<(String, Look)>,
+    changed: Option<Duration>,
+}
+
+/// An image, or a part of one, as it is seen at a moment.
+#[derive(Clone, Debug)]
+struct Piece {
+    sprite: Sprite,
+    /// The cell of a sheet.
+    cell: Option<(Flipbook, u32)>,
+    /// In how many seconds there will be another one.
+    next: Option<f32>,
+}
+
 /// An object that is not there any more, but still seen.
 #[derive(Clone, Debug)]
 struct Leaving {
-    sprite: Sprite,
+    layer: i64,
+    pieces: Vec<Piece>,
     /// Where the player looked when it was still there.
     camera: Camera,
     change: Change,
@@ -60,6 +88,12 @@ pub struct Motion {
     looks: Option<Duration>,
     born: BTreeMap<Id, Birth>,
     leaving: Vec<Leaving>,
+    actors: BTreeMap<Id, Actor>,
+    /// Letters of what is said still come.
+    talking: bool,
+    voice: Voice,
+    /// In how many seconds an image is followed by the next one.
+    next: Option<f32>,
     /// When it was drawn last.
     last: Duration,
     /// The vignette whose picture was made last.
@@ -81,6 +115,9 @@ fn calm(motions: &mut Motions) {
         change.effect = Effect::Fade;
     }
     motions.flash = None;
+    for book in motions.flipbooks.values_mut() {
+        *book = held(*book);
+    }
     motions.camera = rowl_anim::CameraMove::default();
     motions.animations.retain(|_, animation| {
         // Where an animation ends is part of the story, so only the way there is left out.
@@ -102,9 +139,12 @@ impl Motion {
     /// call [`finish`](Self::finish).
     pub fn refresh(&mut self, play: &Play, image: impl Fn(&str) -> Found) -> Option<DrawList> {
         let mut motions = play.motions().cloned().unwrap_or_default();
-        if play.settings().reduced_motion {
+        let quiet = play.settings().reduced_motion;
+        if quiet {
             calm(&mut motions);
         }
+        // What goes away does so with its mouth shut.
+        self.talking = false;
         let scenes = play.scenes();
         let was = self.scenes.replace(scenes);
         let new = was != Some(scenes);
@@ -128,7 +168,6 @@ impl Motion {
             objects.any(|object| object == Some(id))
         };
         if new {
-            self.born.clear();
             (self.since, self.done) = (None, again);
             self.changes = before.is_some();
         }
@@ -140,8 +179,10 @@ impl Motion {
                     continue;
                 };
                 if let Some(change) = self.motions.exit.get(&id) {
+                    let pieces = self.pieces(sprite, self.last);
                     self.leaving.push(Leaving {
-                        sprite: sprite.clone(),
+                        layer: sprite.layer,
+                        pieces,
                         camera,
                         change: *change,
                         since: None,
@@ -149,7 +190,10 @@ impl Motion {
                 }
             }
         }
-        self.leaving.sort_by_key(|gone| gone.sprite.layer);
+        self.leaving.sort_by_key(|gone| gone.layer);
+        if new {
+            self.born.clear();
+        }
         self.born.retain(|id, _| there(&view, *id));
         for id in view.sprites.iter().filter_map(|sprite| sprite.object) {
             let birth = Birth {
@@ -164,8 +208,58 @@ impl Motion {
             (self.from, self.looks) = (camera, None);
             self.from.shift = [0.0; 2];
         }
+        self.act(play, &motions, quiet, new);
         (self.view, self.motions) = (view, motions);
         before
+    }
+
+    /// Who is there and how they look, now that somebody speaks.
+    fn act(&mut self, play: &Play, motions: &Motions, calm: bool, new: bool) {
+        let roles = motions.characters.values();
+        let known: Vec<_> = roles.filter_map(|role| role.definition).collect();
+        let (voice, asked) = spoken(play, &known);
+        self.voice = voice;
+        let mut actors = BTreeMap::new();
+        // Nobody sees those who are hidden.
+        let born = &self.born;
+        let seen = motions.characters.iter();
+        for (id, role) in seen.filter(|(id, _)| born.contains_key(id)) {
+            let asked = asked.iter().find(|(who, _)| Some(*who) == role.definition);
+            let asked = asked.map_or("", |(_, expression)| expression);
+            let Some(cast) = Cast::new(play.project(), role, asked, calm) else {
+                continue;
+            };
+            let to = cast.manner(voice);
+            let was = self.actors.remove(id).filter(|_| !new);
+            let actor = match was {
+                None => Actor {
+                    cast,
+                    from: to,
+                    to,
+                    turned: None,
+                    before: Vec::new(),
+                    changed: None,
+                },
+                Some(mut was) => {
+                    if was.to != to {
+                        was.from = was.manner(self.last);
+                        (was.to, was.turned) = (to, None);
+                    }
+                    if was.cast.layers != cast.layers {
+                        was.before = std::mem::take(&mut was.cast.layers);
+                        was.changed = None;
+                    }
+                    Actor { cast, ..was }
+                }
+            };
+            actors.insert(*id, actor);
+        }
+        self.actors = actors;
+    }
+
+    /// Whether the letters of what is said still come, so that who says it moves the mouth.
+    pub fn set_talking(&mut self, talking: bool) {
+        self.talking = talking;
     }
 
     /// Everything that happens once is over; what goes on without an end still does.
@@ -176,6 +270,10 @@ impl Motion {
         for birth in self.born.values_mut() {
             birth.old = true;
         }
+        for actor in self.actors.values_mut() {
+            actor.from = actor.to;
+            actor.before.clear();
+        }
     }
 
     /// Whether the scene before is still seen.
@@ -183,9 +281,164 @@ impl Motion {
         self.changes
     }
 
-    /// Images of what is gone but still seen.
-    pub fn images(&self) -> impl Iterator<Item = &str> {
-        self.leaving.iter().map(|gone| gone.sprite.image.as_str())
+    /// Images that are seen now or will be soon, but are not in the view of the scene.
+    pub fn images(&self, now: Duration) -> Vec<String> {
+        self.images_until(now, AHEAD)
+    }
+
+    /// Whether one of them is needed before long and still has to be loaded.
+    pub fn lacks(&self, now: Duration, known: impl Fn(&str) -> bool) -> bool {
+        let soon = self.images_until(now, AHEAD / 2);
+        soon.iter().any(|image| !known(image))
+    }
+
+    fn images_until(&self, now: Duration, ahead: u32) -> Vec<String> {
+        let gone = self.leaving.iter().flat_map(|gone| &gone.pieces);
+        let mut images: Vec<_> = gone.map(|piece| piece.sprite.image.clone()).collect();
+        for sprite in &self.view.sprites {
+            let Some(id) = sprite.object else { continue };
+            let time = self.age(id, now);
+            if let Some(book) = self.motions.flipbooks.get(&id) {
+                images.extend(files(&sprite.image, Some(book), time, ahead));
+            }
+            if let Some(actor) = self.actors.get(&id) {
+                let layers = actor.cast.layers.iter().chain(&actor.before);
+                images.extend(layers.flat_map(|(_, look)| look.images(time, ahead)));
+            }
+        }
+        images.retain(|image| !image.is_empty());
+        images
+    }
+
+    /// How long an object has been there. What happened once is long over for one from before.
+    fn age(&self, id: Id, now: Duration) -> f32 {
+        self.born
+            .get(&id)
+            .map_or(0.0, |birth| after(birth.since, now))
+    }
+
+    /// What is seen of a sprite: its own image, and the layers of a character over it.
+    fn pieces(&self, sprite: &Sprite, now: Duration) -> Vec<Piece> {
+        let plain = |sprite: Sprite| Piece {
+            sprite,
+            cell: None,
+            next: None,
+        };
+        let Some(id) = sprite.object else {
+            return vec![plain(sprite.clone())];
+        };
+        let time = self.age(id, now);
+        let old = self.born.get(&id).is_some_and(|birth| birth.old);
+        let shown = |sprite: Sprite, book: Option<&Flipbook>| {
+            let Some(book) = book else {
+                return plain(sprite);
+            };
+            let over = old && book.repeat == Repeat::Once;
+            let frame = if over { book.rest() } else { book.at(time) };
+            let image = match book.is_sheet() {
+                true => sprite.image.clone(),
+                false => book.file(&sprite.image, frame),
+            };
+            Piece {
+                sprite: Sprite { image, ..sprite },
+                cell: book.is_sheet().then_some((*book, frame)),
+                next: book.next(time).filter(|_| !over),
+            }
+        };
+        let mut pieces = Vec::new();
+        let actor = self.actors.get(&id);
+        let mut base = sprite.clone();
+        if let Some(actor) = actor {
+            let manner = actor.manner(now);
+            let up = match self.talks(actor) {
+                true => manner.bob[0] * (now.as_secs_f32() * manner.bob[1] * PI).sin().abs(),
+                false => 0.0,
+            };
+            for (part, by) in base.color.iter_mut().zip(manner.color) {
+                *part *= by;
+            }
+            base.scale *= manner.scale;
+            base.position[0] += manner.shift[0];
+            base.position[1] += manner.shift[1] - up;
+        }
+        if !base.image.is_empty() {
+            pieces.push(shown(base.clone(), self.motions.flipbooks.get(&id)));
+        }
+        let Some(actor) = actor else {
+            return pieces;
+        };
+        let layer = |look: &Look, opacity: f32| {
+            // It stays where it is on the character, however that is turned.
+            let shift = look.shift.map(|far| far * base.scale);
+            let shift = Transform::rotate(base.rotation).apply(shift);
+            let mut sprite = Sprite {
+                image: look.image.clone(),
+                position: [0, 1].map(|axis| base.position[axis] + shift[axis]),
+                ..base.clone()
+            };
+            sprite.color[3] *= look.opacity * opacity;
+            if self.talks(actor) && !look.talk.is_empty() {
+                let turned = (now.as_secs_f32() * look.talk_fps + 1e-4) as usize;
+                sprite.image = look.talk[turned % look.talk.len()].clone();
+                let next = (turned + 1) as f32 / look.talk_fps - now.as_secs_f32();
+                return Piece {
+                    next: (look.talk.len() > 1).then_some(next.max(0.0)),
+                    ..plain(sprite)
+                };
+            }
+            // Two of them do not close their eyes together.
+            let seed = u128::from_be_bytes(id.to_bytes()) as u64;
+            let (blink, next) = look.blink.at(time, seed);
+            let mut piece = match blink.and_then(|frame| look.blinks.get(frame as usize)) {
+                Some(image) => {
+                    sprite.image.clone_from(image);
+                    plain(sprite)
+                }
+                None => shown(sprite, look.book.as_ref()),
+            };
+            piece.next = [piece.next, next].into_iter().flatten().reduce(f32::min);
+            piece
+        };
+        let blend = 1.0 - actor.blended(now);
+        // Layers that the new expression does not have go away where they were.
+        let mut order: Vec<&str> = Vec::new();
+        order.extend(actor.cast.layers.iter().map(|(name, _)| name.as_str()));
+        if blend > 0.0 {
+            let mut place = 0;
+            for (name, _) in &actor.before {
+                match order.iter().position(|known| known == name) {
+                    Some(at) => place = at + 1,
+                    None => {
+                        order.insert(place, name);
+                        place += 1;
+                    }
+                }
+            }
+        }
+        let find = |layers: &'_ [(String, Look)], name: &str| {
+            let mut layers = layers.iter();
+            layers
+                .find(|(layer, _)| layer == name)
+                .map(|(_, look)| look.clone())
+        };
+        for name in order {
+            let look = find(&actor.cast.layers, name);
+            let before = find(&actor.before, name).filter(|_| blend > 0.0);
+            if let Some(look) = &look {
+                // One that takes the place of another is under it, so that nothing shines through.
+                let comes = before.is_none() && !actor.before.is_empty();
+                pieces.push(layer(look, if comes { 1.0 - blend } else { 1.0 }));
+            }
+            if let Some(before) = before.filter(|before| Some(before) != look.as_ref()) {
+                pieces.push(layer(&before, blend));
+            }
+        }
+        pieces
+    }
+
+    /// Whether this one says what is still coming.
+    fn talks(&self, actor: &Actor) -> bool {
+        self.talking && self.voice == Voice::Of(actor.cast.definition)
     }
 
     /// Whether the picture will be another one soon.
@@ -212,7 +465,27 @@ impl Motion {
                     animation.is_endless() || (!birth.old && !animation.is_over(time))
                 })
         };
-        self.changes || once || looks || !self.leaving.is_empty() || self.born.iter().any(object)
+        let acts = |actor: &Actor| {
+            let bobs = self.talks(actor) && actor.to.bob[0] != 0.0;
+            bobs || actor.part(now) < 1.0 || actor.blended(now) < 1.0
+        };
+        let acts = self.actors.values().any(acts);
+        self.changes
+            || acts
+            || once
+            || looks
+            || !self.leaving.is_empty()
+            || self.born.iter().any(object)
+    }
+
+    /// When the picture has to be drawn again.
+    pub fn wait(&self) -> Option<Duration> {
+        // A little later, so that it has surely come by then.
+        let next = self
+            .next
+            .and_then(|next| Duration::try_from_secs_f32(next).ok());
+        let next = next.map(|next| next + Duration::from_millis(1));
+        if self.moves() { Some(FRAME) } else { next }
     }
 
     fn camera(&self, now: Duration) -> Camera {
@@ -240,6 +513,7 @@ impl Motion {
     pub fn still(&self, image: impl Fn(&str) -> Found) -> DrawList {
         let mut still = self.clone();
         still.finish();
+        still.talking = false;
         still.motions.animations.retain(|_, one| !one.is_endless());
         still.draw(self.last, image)
     }
@@ -255,6 +529,13 @@ impl Motion {
         for gone in &mut self.leaving {
             gone.since.get_or_insert(now);
         }
+        for actor in self.actors.values_mut() {
+            actor.turned.get_or_insert(now);
+            actor.changed.get_or_insert(now);
+            if actor.blended(now) == 1.0 {
+                actor.before.clear();
+            }
+        }
         let time = |gone: &Leaving| after(gone.since, now);
         self.leaving
             .retain(|gone| time(gone) < gone.change.duration);
@@ -266,9 +547,21 @@ impl Motion {
         let size = self.view.size;
         let camera = self.camera(now);
         let mut quads = Vec::new();
-        let mut draw = |sprite: &Sprite, camera: &Camera, effect: Option<(Change, f32)>| {
-            if let Some((texture, pixels)) = image(&sprite.image) {
-                let quad = camera.quad(size, sprite, texture, pixels);
+        let mut next: Option<f32> = None;
+        let mut draw = |piece: &Piece, camera: &Camera, effect: Option<(Change, f32)>| {
+            if let Some((texture, pixels)) = image(&piece.sprite.image) {
+                let cell = piece.cell.map(|(book, frame)| book.cell(frame, pixels));
+                let pixels = cell.map_or(pixels, |(_, size)| size);
+                let mut quad = camera.quad(size, &piece.sprite, texture, pixels);
+                if let Some((cell, _)) = cell {
+                    let Rect { x, y, w, h } = quad.uv;
+                    let (x, y) = (cell.x + x * cell.w, cell.y + y * cell.h);
+                    quad.uv = Rect::new(x, y, w * cell.w, h * cell.h);
+                }
+                // Nobody has to wait for the next picture of what cannot be seen.
+                if piece.next.is_some() && quad.color[3] > 0.0 && seen(&quad, size) {
+                    next = [next, piece.next].into_iter().flatten().reduce(f32::min);
+                }
                 match effect {
                     Some((change, part)) => come(quad, size, &change, part, &mut quads),
                     None => quads.push(quad),
@@ -277,32 +570,34 @@ impl Motion {
         };
         let mut leaving = self.leaving.iter().peekable();
         for sprite in &self.view.sprites {
-            while let Some(gone) = leaving.next_if(|gone| gone.sprite.layer <= sprite.layer) {
+            while let Some(gone) = leaving.next_if(|gone| gone.layer <= sprite.layer) {
                 leave(gone, time(gone), &mut draw);
             }
             let known = sprite.object.and_then(|id| Some((id, self.born.get(&id)?)));
             let Some((id, birth)) = known else {
-                draw(sprite, &camera, None);
+                for piece in self.pieces(sprite, now) {
+                    draw(&piece, &camera, None);
+                }
                 continue;
             };
             let time = after(birth.since, now);
-            let pose = self.motions.animations.get(&id).map(|animation| {
-                match birth.old && !animation.is_endless() {
-                    true => animation.rest(),
-                    false => animation.at(time),
-                }
+            let pose = self.motions.animations.get(&id);
+            let pose = pose.map(|animation| match birth.old && !animation.is_endless() {
+                true => animation.rest(),
+                false => animation.at(time),
             });
             let enter = self.motions.enter.get(&id);
             let enter = enter.filter(|change| !birth.old && time < change.duration);
             let effect = enter.map(|change| (*change, change.at(time)));
-            match pose {
-                Some(pose) => draw(&posed(sprite, pose), &camera, effect),
-                None => draw(sprite, &camera, effect),
+            let posed = pose.map(|pose| posed(sprite, pose));
+            for piece in self.pieces(posed.as_ref().unwrap_or(sprite), now) {
+                draw(&piece, &camera, effect);
             }
         }
         for gone in leaving {
             leave(gone, time(gone), &mut draw);
         }
+        self.next = next;
 
         let whole = Rect::new(0.0, 0.0, size[0], size[1]);
         if let Some(tint) = self.motions.tint {
@@ -356,6 +651,38 @@ impl Motion {
     }
 }
 
+/// Whether some of it is in a picture of `size`.
+fn seen(quad: &Quad, size: [f32; 2]) -> bool {
+    let Rect { x, y, w, h } = quad.rect;
+    let corners = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]];
+    let corners = corners.map(|corner| quad.transform.apply(corner));
+    [0, 1].into_iter().all(|axis| {
+        corners.iter().any(|at| at[axis] > 0.0) && corners.iter().any(|at| at[axis] < size[axis])
+    })
+}
+
+impl Actor {
+    /// How far it has turned to its new manner.
+    fn part(&self, now: Duration) -> f32 {
+        match self.from != self.to && self.cast.turn > 0.0 {
+            true => (after(self.turned, now) / self.cast.turn).min(1.0),
+            false => 1.0,
+        }
+    }
+
+    fn manner(&self, now: Duration) -> Manner {
+        self.from.toward(&self.to, self.part(now))
+    }
+
+    /// How far its new expression has come.
+    fn blended(&self, now: Duration) -> f32 {
+        match !self.before.is_empty() && self.cast.blend > 0.0 {
+            true => (after(self.changed, now) / self.cast.blend).min(1.0),
+            false => 1.0,
+        }
+    }
+}
+
 fn faded(color: Color, part: f32) -> Color {
     [color[0], color[1], color[2], color[3] * part]
 }
@@ -370,11 +697,7 @@ fn posed(sprite: &Sprite, pose: Pose) -> Sprite {
     }
 }
 
-fn leave(
-    gone: &Leaving,
-    time: f32,
-    draw: &mut impl FnMut(&Sprite, &Camera, Option<(Change, f32)>),
-) {
+fn leave(gone: &Leaving, time: f32, draw: &mut impl FnMut(&Piece, &Camera, Option<(Change, f32)>)) {
     // It goes where it should, so it comes from there when time runs backwards.
     let back = match gone.change.direction {
         Direction::Left => Direction::Right,
@@ -387,7 +710,9 @@ fn leave(
         ..gone.change
     };
     let effect = Some((change, 1.0 - gone.change.at(time)));
-    draw(&gone.sprite, &gone.camera, effect);
+    for piece in &gone.pieces {
+        draw(piece, &gone.camera, effect);
+    }
 }
 
 /// The part of a rectangle that is seen when an edge has moved so far across it.

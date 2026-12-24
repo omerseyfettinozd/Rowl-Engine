@@ -187,7 +187,7 @@ fn objects_come_and_go() {
     next(&mut play);
     motion.refresh(&play, image);
     // It is still in front of the new sky, and its image is still needed.
-    assert_eq!(motion.images().collect::<Vec<_>>(), ["asset:face.png"]);
+    assert_eq!(motion.images(at(6.0)), ["asset:face.png"]);
     let list = draw(&mut motion, 6.0);
     assert_eq!(list.quads.last().unwrap().texture, Some(TextureId(2)));
     near(&face_in(&list), &[([100.0, 200.0], 1.0)]);
@@ -198,7 +198,7 @@ fn objects_come_and_go() {
     assert!(motion.moves());
     assert_eq!(face_in(&draw(&mut motion, 7.0)), []);
     assert!(!motion.moves());
-    assert_eq!(motion.images().count(), 0);
+    assert_eq!(motion.images(at(7.0)).len(), 0);
 
     back(&mut play);
     motion.refresh(&play, image);

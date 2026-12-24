@@ -50,6 +50,77 @@
         1,
         1
       ]
+    },
+    {
+      "name": "flipbook",
+      "type": "struct",
+      "label": "Schema.Sprite.Flipbook",
+      "default": {
+        "columns": 1,
+        "count": 0,
+        "fps": 12,
+        "repeat": "again",
+        "rows": 1,
+        "start": 0
+      },
+      "fields": [
+        {
+          "name": "columns",
+          "type": "int",
+          "label": "Schema.Sprite.Flipbook.Columns",
+          "default": 1,
+          "inspector": {
+            "min": 1
+          }
+        },
+        {
+          "name": "rows",
+          "type": "int",
+          "label": "Schema.Sprite.Flipbook.Rows",
+          "default": 1,
+          "inspector": {
+            "min": 1
+          }
+        },
+        {
+          "name": "count",
+          "type": "int",
+          "label": "Schema.Sprite.Flipbook.Count",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "fps",
+          "type": "float",
+          "label": "Schema.Sprite.Flipbook.Fps",
+          "default": 12,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "repeat",
+          "type": "enum",
+          "label": "Schema.Sprite.Flipbook.Repeat",
+          "default": "again",
+          "values": [
+            "once",
+            "again",
+            "back_and_forth"
+          ]
+        },
+        {
+          "name": "start",
+          "type": "int",
+          "label": "Schema.Sprite.Flipbook.Start",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        }
+      ]
     }
   ]
 }

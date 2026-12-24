@@ -211,12 +211,16 @@ impl Studio {
         } else if let Some(before) = before {
             keep_before(gpu, painter, &before, size)?;
         }
+        motion.set_talking(self.talk.typing(now));
+        let more = motion.images(now);
         let mut problems = Vec::new();
         let read = play.images();
         let view = play.view();
         {
             let shown = view.into_iter().flat_map(|view| view.images());
-            let shown = shown.chain(self.talk.images()).chain(motion.images());
+            let shown = shown
+                .chain(self.talk.images())
+                .chain(more.iter().map(String::as_str));
             let shown = shown.chain(screen.iter().flat_map(|screen| screen.images()));
             let failed = self.images.prepare(gpu, painter, shown, read);
             let failed = failed.into_iter();

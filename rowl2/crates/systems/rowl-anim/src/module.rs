@@ -8,8 +8,11 @@ use rowl_module::{
 use rowl_scene::{ComponentRef, PreparedQuery, QuerySpec};
 use rowl_schema::{ComponentTypeId, Field, Value};
 
+use rowl_util::Id;
+
 use crate::curve::Curve;
-use crate::motions::{CameraMove, Change, Direction, Effect, Flash, Motions, Tint, Vignette};
+use crate::flipbook::Flipbook;
+use crate::motions::{CameraMove, Change, Direction, Effect, Flash, Motions, Role, Tint, Vignette};
 use crate::shake::Shake;
 use crate::track::{Animation, Channel, Key, Repeat, Track};
 
@@ -51,8 +54,10 @@ impl Module for AnimModule {
             "rowl.animation",
             "rowl.camera",
             "rowl.transition",
+            "rowl.sprite",
+            "rowl.character",
         ];
-        let [transform, animation, camera, transition] = names;
+        let [transform, animation, camera, transition, sprite, character] = names;
         let fields = Fields {
             enter: registrar.field(transform, "enter")?,
             exit: registrar.field(transform, "exit")?,
@@ -72,8 +77,11 @@ impl Module for AnimModule {
             flash: registrar.field(transition, "flash")?,
             tint: registrar.field(transition, "tint")?,
             vignette: registrar.field(transition, "vignette")?,
+            flipbook: registrar.field(sprite, "flipbook")?,
+            definition: registrar.field(character, "definition")?,
+            expression: registrar.field(character, "expression")?,
         };
-        let mut kinds = [None; 4];
+        let mut kinds = [None; 6];
         let mut access = Access::new().writes_res::<Motions>();
         for (kind, name) in kinds.iter_mut().zip(names) {
             let found = registrar.lookup(name)?;
@@ -112,10 +120,13 @@ struct Fields {
     flash: Field<Value>,
     tint: Field<Value>,
     vignette: Field<Value>,
+    flipbook: Field<Value>,
+    definition: Field<Option<Id>>,
+    expression: Field<String>,
 }
 
 struct Collect {
-    /// Transform, animation, camera and transition, each with its query.
+    /// Transform, animation, camera, transition, sprite and character, each with its query.
     kinds: Vec<ComponentTypeId>,
     queries: Vec<PreparedQuery>,
     fields: Fields,
@@ -224,6 +235,34 @@ fn shake(value: Inner<'_>) -> Option<Shake> {
     })
 }
 
+fn repeat(name: Option<&str>) -> Repeat {
+    match name {
+        Some("again") => Repeat::Again,
+        Some("back_and_forth") => Repeat::BackAndForth,
+        _ => Repeat::Once,
+    }
+}
+
+impl Flipbook {
+    /// Reads what an author wrote. `None` when there is only one picture.
+    pub fn read(value: &Value) -> Option<Self> {
+        let value = Inner::of(Some(value));
+        let whole = |name| value.number(name, 0.0).clamp(0.0, 1e6) as u32;
+        let book = Flipbook {
+            columns: whole("columns").clamp(1, 1024),
+            rows: whole("rows").clamp(1, 1024),
+            count: whole("count"),
+            fps: value.number("fps", 12.0).clamp(0.0, 1000.0),
+            repeat: match value.text("repeat") {
+                "" => Repeat::Again,
+                name => repeat(Some(name)),
+            },
+            start: whole("start"),
+        };
+        (book.frames() > 1).then_some(book)
+    }
+}
+
 impl Fields {
     fn animation(&self, data: ComponentRef<'_>) -> Animation {
         let tracks = match data.json(self.tracks) {
@@ -234,11 +273,7 @@ impl Fields {
         Animation {
             delay: seconds(self.delay),
             speed: seconds(self.speed),
-            repeat: match data.read(self.repeat) {
-                Some("again") => Repeat::Again,
-                Some("back_and_forth") => Repeat::BackAndForth,
-                _ => Repeat::Once,
-            },
+            repeat: repeat(data.read(self.repeat)),
             tracks,
         }
     }
@@ -338,7 +373,18 @@ impl System for Collect {
                     }
                     // Of several the last one counts.
                     2 => motions.camera = fields.camera(data),
-                    _ => fields.transition(data, &mut motions),
+                    3 => fields.transition(data, &mut motions),
+                    4 => {
+                        let book = data.json(fields.flipbook).and_then(Flipbook::read);
+                        motions.flipbooks.extend(book.map(|book| (id, book)));
+                    }
+                    _ => {
+                        let role = Role {
+                            definition: data.read(fields.definition).flatten(),
+                            expression: data.read(fields.expression).unwrap_or("").to_owned(),
+                        };
+                        motions.characters.insert(id, role);
+                    }
                 }
             }
         }

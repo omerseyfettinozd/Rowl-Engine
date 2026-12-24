@@ -150,5 +150,13 @@
   "Schema.Transition.Easing": "Curve",
   "Schema.Transform.Enter.Easing": "Curve",
   "Schema.Transform.Exit.Easing": "Curve",
-  "Schema.Camera.Shake.Beats": "Heartbeat"
+  "Schema.Camera.Shake.Beats": "Heartbeat",
+  "Schema.Sprite.Flipbook": "Picture sequence",
+  "Schema.Sprite.Flipbook.Columns": "Columns",
+  "Schema.Sprite.Flipbook.Rows": "Rows",
+  "Schema.Sprite.Flipbook.Count": "Number of pictures",
+  "Schema.Sprite.Flipbook.Fps": "Pictures per second",
+  "Schema.Sprite.Flipbook.Repeat": "Repeat",
+  "Schema.Sprite.Flipbook.Start": "First picture",
+  "Schema.Dialogue.Lines.Expression": "Expression"
 }

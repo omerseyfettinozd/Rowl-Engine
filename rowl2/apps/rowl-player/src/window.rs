@@ -632,7 +632,8 @@ impl Player {
         let read = self.play.images();
         let shown = self.play.view().into_iter().flat_map(|view| view.images());
         let shown = shown.chain(self.talk.images()).chain(more);
-        let shown = shown.chain(self.motion.images());
+        let moving = self.motion.images(self.film);
+        let shown = shown.chain(moving.iter().map(String::as_str));
         let menu = self.menus.view();
         let shown = shown.chain(menu.iter().flat_map(|menu| menu.images()));
         let failed = eyes
@@ -669,9 +670,10 @@ impl Player {
         }
         self.load(None);
         if let Some(eyes) = &self.eyes {
+            // The last one is loaded first.
             let ahead = self.play.images_ahead().into_iter();
-            let new = ahead.filter(|name| eyes.images.get(name).is_none());
-            self.ahead = new.map(str::to_owned).collect();
+            let ahead = ahead.chain(self.play.images_here());
+            self.ahead = ahead.filter(|name| !eyes.images.knows(name)).collect();
         }
     }
 }
@@ -798,13 +800,21 @@ impl WindowApp for Player {
         if std::mem::take(&mut self.broken) {
             self.opened(window);
         }
-        let time = now.saturating_sub(self.filmed).min(STRIDE);
+        // A pause does not count, and neither does the time that images took to load.
+        let most = self.motion.wait().unwrap_or_default() + STRIDE;
+        let time = now.saturating_sub(self.filmed).min(most);
         self.filmed = now;
         if !paused {
             self.film += time;
         }
         if self.talk.pace().skips() {
             self.motion.finish();
+        }
+        self.motion
+            .set_talking(self.talk.typing(self.paused.unwrap_or(now)));
+        let eyes = self.eyes.as_ref();
+        if eyes.is_some_and(|eyes| self.motion.lacks(self.film, |name| eyes.images.knows(name))) {
+            self.load(None);
         }
         if let Some(eyes) = &mut self.eyes {
             self.scene = self.motion.draw(self.film, |name| eyes.images.get(name));
@@ -835,8 +845,10 @@ impl WindowApp for Player {
         }
         let wait = match self.menus.view() {
             Some(menu) => menu.moves().then_some(FRAME),
-            None if self.motion.moves() => Some(FRAME),
-            None => self.talk.wait(now),
+            None => {
+                let waits = [self.motion.wait(), self.talk.wait(now)];
+                waits.into_iter().flatten().min()
+            }
         };
         match wait {
             // The system tells when the window can be seen again.

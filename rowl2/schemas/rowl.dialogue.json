@@ -41,6 +41,12 @@
           "name": "voice",
           "type": "asset:audio",
           "label": "Schema.Dialogue.Lines.Voice"
+        },
+        {
+          "name": "expression",
+          "type": "string",
+          "label": "Schema.Dialogue.Lines.Expression",
+          "default": ""
         }
       ]
     },

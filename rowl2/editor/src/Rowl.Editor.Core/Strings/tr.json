@@ -150,5 +150,13 @@
   "Schema.Transition.Easing": "Eğri",
   "Schema.Transform.Enter.Easing": "Eğri",
   "Schema.Transform.Exit.Easing": "Eğri",
-  "Schema.Camera.Shake.Beats": "Kalp atışı gibi"
+  "Schema.Camera.Shake.Beats": "Kalp atışı gibi",
+  "Schema.Sprite.Flipbook": "Kare dizisi",
+  "Schema.Sprite.Flipbook.Columns": "Sütun",
+  "Schema.Sprite.Flipbook.Rows": "Satır",
+  "Schema.Sprite.Flipbook.Count": "Kare sayısı",
+  "Schema.Sprite.Flipbook.Fps": "Saniyedeki kare",
+  "Schema.Sprite.Flipbook.Repeat": "Tekrar",
+  "Schema.Sprite.Flipbook.Start": "İlk kare",
+  "Schema.Dialogue.Lines.Expression": "İfade"
 }

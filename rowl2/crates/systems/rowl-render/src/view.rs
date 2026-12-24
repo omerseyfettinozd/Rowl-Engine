@@ -87,7 +87,7 @@ impl SceneView {
     /// The files of every image that is shown.
     pub fn images(&self) -> BTreeSet<&str> {
         let paths = self.sprites.iter().map(|sprite| sprite.image.as_str());
-        paths.collect()
+        paths.filter(|path| !path.is_empty()).collect()
     }
 
     /// The list to draw. `image` finds an image and its size in pixels; those it does not find

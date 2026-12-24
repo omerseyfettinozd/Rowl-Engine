@@ -351,6 +351,39 @@ fn effects_look_as_in_the_old_engine() {
     }
 }
 
+#[test]
+fn sheets_become_flipbooks() {
+    let new = |more: Value| {
+        let mut old = j!({"sprite": "m.png"});
+        old.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let old = old.to_string();
+        let mut files = project(&node(1, &[("character", &old)], ""));
+        files.insert("Assets/Images/m.png".to_owned(), b"png".to_vec());
+        let out = converted(&files);
+        (
+            data(&scene(&out, 1), "sprite")[0].clone(),
+            warnings(&out).len(),
+        )
+    };
+    let (sprite, warned) = new(
+        j!({"sheet_cols": 4, "sheet_rows": 2, "sheet_fps": 8, "sheet_loop": 0, "sheet_start": -1}),
+    );
+    let book = j!({"columns": 4, "rows": 2, "fps": 8.0, "repeat": "once", "start": 7});
+    assert_eq!((&sprite["flipbook"], warned), (&book, 0));
+    let (sprite, _) = new(j!({"sheet_cols": 2, "sheet_rows": 1, "sheet_fps": 1}));
+    assert_eq!(sprite["flipbook"]["repeat"], "again");
+    for bad in [
+        j!({"sheet_cols": 1, "sheet_rows": 1, "sheet_fps": 8}),
+        j!({"sheet_cols": 4, "sheet_rows": 2}),
+    ] {
+        let (sprite, warned) = new(bad);
+        assert_eq!((sprite.get("flipbook"), warned), (None, 1));
+    }
+    assert_eq!(new(j!({})).1, 0);
+}
+
 /// The old engine made a variable when a script set it; now it has to be declared.
 #[test]
 fn variables_of_scripts_are_declared() {

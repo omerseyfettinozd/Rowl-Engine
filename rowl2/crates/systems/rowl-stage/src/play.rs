@@ -18,6 +18,7 @@ use rowl_script::Limits;
 use rowl_story::{Shown, Story, start_scene};
 use rowl_util::Id;
 
+use crate::cast::images_of;
 use crate::fonts::Fonts;
 use crate::settings::{Settings, volumes};
 
@@ -521,8 +522,14 @@ impl Play {
         [0, 1].map(|at| self.scenes[at].load(Ordering::Relaxed))
     }
 
+    /// The images of this scene, with those that its later lines show.
+    pub fn images_here(&self) -> Vec<String> {
+        let scene = self.story().and_then(Story::scene);
+        scene.map_or_else(Vec::new, |scene| images_of(&self.project, scene))
+    }
+
     /// The images of the scenes that may come next, to have them ready.
-    pub fn images_ahead(&self) -> BTreeSet<&str> {
+    pub fn images_ahead(&self) -> BTreeSet<String> {
         let mut images = BTreeSet::new();
         let Some(story) = self.story() else {
             return images;
@@ -540,14 +547,7 @@ impl Play {
                 if !scene.shows {
                     open.push(scene);
                 }
-                let objects = scene.doc().objects.iter();
-                for component in objects.flat_map(|object| &object.components) {
-                    if component.type_name.as_str() == "rowl.sprite"
-                        && let Some(Value::Text(image)) = component.data.get("image")
-                    {
-                        images.insert(image.as_str());
-                    }
-                }
+                images.extend(images_of(&self.project, scene));
             }
         }
         images

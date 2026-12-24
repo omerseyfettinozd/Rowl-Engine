@@ -108,6 +108,11 @@ impl Images {
         Some((image.texture, image.size))
     }
 
+    /// Whether a picture was asked for before, even if it cannot be read.
+    pub fn knows(&self, name: &str) -> bool {
+        self.known.contains_key(name)
+    }
+
     /// Makes sure that the pictures that are shown now are there. `read` gets the content of a
     /// file, from several threads. What cannot be read is told once, by name.
     pub fn prepare<'a>(

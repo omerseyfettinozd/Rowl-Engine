@@ -286,6 +286,40 @@ fn layers(data: &mut Fields, report: &mut Report) -> Vec<(String, f64)> {
     found
 }
 
+/// The cells of an image that are shown one after the other.
+fn sheet(data: &mut Fields, report: &mut Report) -> Option<Map> {
+    let numbers = ["sheet_cols", "sheet_rows", "sheet_fps", "sheet_start"];
+    let [columns, rows, fps, start] = numbers.map(|key| data.float(report, key));
+    let again = match data.take("sheet_loop") {
+        Some(Value::Bool(again)) => again,
+        Some(Value::Int(again)) => again != 0,
+        _ => true,
+    };
+    if columns.is_none() && rows.is_none() && fps.is_none() {
+        return None;
+    }
+    let (columns, rows) = (columns.unwrap_or(0.0), rows.unwrap_or(0.0));
+    let fps = fps.unwrap_or(0.0);
+    let good = [columns, rows]
+        .iter()
+        .all(|side| (1.0..=64.0).contains(side));
+    if !good || columns * rows <= 1.0 || !(fps > 0.0 && fps <= 120.0) {
+        let message = "the old engine showed the whole image, because the numbers make no sheet";
+        data.warn(report, "sheet_cols", message);
+        return None;
+    }
+    let whole = |number: f64| Value::Int(number as i64);
+    let cells = columns.trunc() * rows.trunc();
+    let start = start.unwrap_or(0.0).trunc().rem_euclid(cells);
+    Some(map([
+        ("columns", whole(columns)),
+        ("rows", whole(rows)),
+        ("fps", Value::Float(fps)),
+        ("repeat", text(if again { "again" } else { "once" })),
+        ("start", whole(start)),
+    ]))
+}
+
 fn character(
     story: &mut Story<'_>,
     builder: &mut Builder,
@@ -328,6 +362,7 @@ fn character(
     data.ignore(&BLIP_KEYS);
     data.ignore(&["typewriter_sound"]);
 
+    let book = sheet(data, report);
     for (index, (image, opacity)) in images.into_iter().enumerate() {
         let image = story
             .assets
@@ -335,6 +370,9 @@ fn character(
         let mut sprite = map([("image", image), ("fit", text("contain"))]);
         if opacity < 1.0 {
             sprite.insert("opacity".to_owned(), Value::Float(opacity));
+        }
+        if let (0, Some(book)) = (index, &book) {
+            sprite.insert("flipbook".to_owned(), Value::Map(book.clone()));
         }
         let old_id = if index == 0 {
             old.id.to_owned()
