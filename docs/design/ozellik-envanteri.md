@@ -300,3 +300,37 @@ Bunlar, eski belgelere güvenilirse yanlış envanter çıkaracak noktalar. Heps
 - Paket güvenliği eski sürümde yalnız kaza bozulmasını kapsıyor (VP-04); K34 imza kararı bu açığı kapatmalı.
 - Kayıt: rewind zinciri RAM'de budanmıyor (KI-07); yeni K1'de sınır konmalı.
 - Eski `IPC (FlatBuffers)` boru protokolü arşivde (GT-10); yeni köprü (K3) için yalnız tarihsel başvuru.
+
+## 11. Faz 3 eşitlik turu (2026-12-24, iş 103)
+
+Faz 3 satırlarının yeni editördeki karşılığı. Buradaki "var", sınamayla korunan demektir.
+
+| Eski satır | Yeni karşılığı |
+|---|---|
+| ED-01, 02 Proje merkezi, oluşturma | Var: ana ekran, kapaklar, üç başlangıç şablonu |
+| ED-03, 04, 05 Tuval, sanallaştırma, mini harita | Var: Akış paneli |
+| ED-06, 07, 08 Nesne ağacı, denetçi, bileşenler | Var: yukarı/aşağı alma ve "Ekranı kapla" bu işte eklendi |
+| ED-09, VP-11 Varlıklar | Var. MP3, FLAC ve WebP artık dönüştürülmeden çalınır/çizilir; türü tanınmayan dosya içe alınırken geri çevrilir |
+| ED-11, 12, 13 Çeviri masası, deneme dili, CSV | Var |
+| ED-14, 15 Arama, renk | Var: Akış'taki arama bölüm ve renk adıyla da bulur |
+| ED-16 Sorunlar | Var: hatalı metin etiketi, olmayan değişken ve yazı tipinde bulunmayan harf bu işte eklendi; her dilde bakılır ve satırına götürür |
+| ED-17, 35 Otomatik kayıt, kurtarma, kaydet | Gerek kalmadı: her değişiklik anında diskte; Geçmiş paneli eski hâle döndürür |
+| ED-18 Geri al | Var: her komut tek adım |
+| ED-19 Gruplar | Var |
+| ED-20 Alt graflar | **Yerine başka şey:** bölüme odaklanma (bir bölüm öne çıkar, kalanı solar) ve sahne şablonları. İç içe graf, yazarın hikâyenin bütününü görmesini engelliyordu |
+| ED-21 Bölümler | Var: her bölüm zaten ayrı klasör, bölüp birleştirmeye gerek yok |
+| ED-22, 23, 24, 25, 40 Önizleme, sahne düzenleme, oynatma | Var; aynı motor çizer. Ayrı pencere tutamacı gerekmediği için Wayland kısıtı da yok |
+| ED-26, 43 Günlük, Sorunlar, bildirimler | Var |
+| ED-27 Betik düzenleyici | Var (Luau) |
+| ED-28, 29, 30, 31, 32, 33 Çalışma alanı, kısayol, tema, ölçek, dil, ayarlar | Var; açık tema ve her rengin seçilmesi yeni |
+| ED-36, 37 Ses, karakter | Var |
+| ED-38 Bölüm önyüklemesi | Motorun kendi işi |
+| ED-39 Metin şekillendirme | Aynı motor çizdiği için ayrı servis yok |
+| GT-06, 07 RowlEye | Ekransız arayüz sınamaları ve görüntüleri; ajanlar `rowl_ask` / `rowl_run` yolunu kullanır |
+| ED-41, 42 Mobil editör, şablon ve öğreticiler | Erken geldi (iş 101, 102) |
+
+**Bilerek sonraya kalanlar**
+
+- Ses cihazı düşünce editörde bildirim (ED-44): motor cihazı kendisi yeniden arar, yazara henüz söylenmez → Faz 6 cila.
+- Örnek oyunlar (VP-20): eski örnekler dönüştürülerek açılır; yeni motorun kendi örnek oyunu → Faz 6.
+- Sahne görünümünde yakınlaştırma ve birden çok nesne seçme: eski motorda da yoktu → Faz 6 cila.

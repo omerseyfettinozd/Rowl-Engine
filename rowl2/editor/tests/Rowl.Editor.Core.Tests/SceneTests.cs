@@ -222,6 +222,10 @@ public sealed class SceneTests : IDisposable
         scene.Align(0);
         await Settle(scene);
         Assert.Equal((0, "[600,180]"), (scene.Side, Json(Data(scene, keeper.Id, "rowl.transform")!["position"])));
+        scene.Fill();
+        await Settle(scene);
+        var all = Data(scene, keeper.Id, "rowl.transform")!;
+        Assert.Equal(("[0,0]", $"[{scene.Game.Width},{scene.Game.Height}]"), (Json(all["position"]), Json(all["size"])));
     });
 
     [Fact]

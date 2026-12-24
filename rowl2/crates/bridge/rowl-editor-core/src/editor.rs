@@ -9,7 +9,7 @@ use rowl_game::{Files, is_story};
 use rowl_history::{Act, Found, History, HistoryError, Turned, Writes};
 use rowl_platform::{DirStorage, FileErrorKind, MemoryStorage, RelPath, Storage};
 use rowl_schema::{Document, Kind, ProjectFile, Screen, Value, kind_of_path};
-use rowl_stage::{Area, Play, Setup, Shot, Studio, component_types, preview};
+use rowl_stage::{Area, Play, Setup, Shot, Studio, component_types, preview, proofread_play};
 use rowl_story::Story;
 use rowl_util::Id;
 use serde::Deserialize;
@@ -500,6 +500,7 @@ impl Editor {
                 let assets = assets.map(|assets| assets.into_keys().collect());
                 self.model.problems(assets.as_ref())
             }
+            Ask::TextProblems => Json::Array(self.text_problems()),
             Ask::Search { text, field, count } => self.model.search(&text, field.as_deref(), count),
             Ask::Uses { what, expression } => {
                 let spots = match expression {
@@ -779,6 +780,23 @@ impl Editor {
         let speaker = Box::new(notes.clone());
         Self::play(&self.model, &self.files, &View::of(scene), speaker)?;
         Ok(notes.take())
+    }
+
+    /// Texts that a player would not see as they were meant, in any language. While the story
+    /// cannot be opened at all the other problems tell why.
+    fn text_problems(&self) -> Vec<Json> {
+        let texts = self.model.texts.iter();
+        let texts = texts.filter(|(path, _)| kind_of_path(path) != Some(Kind::EditorLayout));
+        let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
+        let play = Play::with_story(
+            &texts.collect(),
+            Self::setup(&self.files, None, Box::new(Silence)),
+        );
+        let Ok(play) = play else {
+            return Vec::new();
+        };
+        let wrong = proofread_play(&play);
+        self.model.text_problems(&wrong)
     }
 
     /// A game that is where somebody wants to see it.

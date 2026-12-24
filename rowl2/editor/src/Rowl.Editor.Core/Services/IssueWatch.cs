@@ -10,6 +10,7 @@ public sealed class IssueWatch : IDisposable
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(300);
     private readonly IProject project;
     private readonly IDisposable listening;
+    private IReadOnlyList<Issue> texts = [];
     private int turn;
     private bool isClosed;
 
@@ -37,6 +38,12 @@ public sealed class IssueWatch : IDisposable
         listening.Dispose();
     }
 
+    private void Tell(IReadOnlyList<Issue> all, ProjectOutline outline)
+    {
+        (All, Outline) = ([.. all.Concat(texts).OrderBy(one => !one.IsMistake)], outline);
+        Changed?.Invoke();
+    }
+
     private async void Look(TimeSpan pause)
     {
         var own = ++turn;
@@ -49,10 +56,17 @@ public sealed class IssueWatch : IDisposable
         {
             var all = await project.IssuesAsync();
             var outline = await project.OutlineAsync();
-            if (own == turn && !isClosed)
+            if (own != turn || isClosed)
             {
-                (All, Outline) = ([.. all.OrderBy(one => !one.IsMistake)], outline);
-                Changed?.Invoke();
+                return;
+            }
+            Tell(all, outline);
+            // To read every text takes longer; until then what was found in them before stays.
+            var found = await project.TextIssuesAsync();
+            if (own == turn && !isClosed && !found.SequenceEqual(texts))
+            {
+                texts = found;
+                Tell(all, outline);
             }
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)

@@ -28,6 +28,9 @@ public interface IProject
 
     Task<IReadOnlyList<Issue>> IssuesAsync();
 
+    /// <summary>Texts that players would not see as they are meant, in any language.</summary>
+    Task<IReadOnlyList<Issue>> TextIssuesAsync();
+
     /// <summary>What is written in a file or in the part of it that has an id; null if there is nothing.</summary>
     Task<JsonNode?> WrittenAsync(string target);
 
@@ -180,6 +183,9 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<IReadOnlyList<Issue>> IssuesAsync() =>
         Ask(project => Read(project.Problems(), EngineJson.Default.IReadOnlyListIssue));
+
+    public Task<IReadOnlyList<Issue>> TextIssuesAsync() =>
+        Ask(project => Read(project.Ask("""{"ask": "text_problems"}"""), EngineJson.Default.IReadOnlyListIssue));
 
     public Task<JsonNode?> WrittenAsync(string target) => Ask(project => Written(project, target));
 

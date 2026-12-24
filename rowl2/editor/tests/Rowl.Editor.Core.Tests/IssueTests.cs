@@ -127,6 +127,18 @@ public sealed class IssueTests : IDisposable
     });
 
     [Fact]
+    public void A_tag_that_players_would_see_is_told() => With(async (shell, issues) =>
+    {
+        const string Second = "00000000-0000-7000-8000-0000000000c2";
+        await Do(shell, $$"""{"do": "set", "target": "{{GameFolder.Dialogue}}", "path": "/data/lines/1/text", "value": "<wave>Deniz</wave>"}""");
+        var row = await Found(issues, "editor.tag_value");
+        Assert.Equal(("“<wave>” etiketinin değeri eksik ya da yanlış; oyunda yazı olarak görünür", "Bahçe", false), (row.Text, row.Where, row.IsMistake));
+        await issues.GoAsync(row);
+        var script = Panel<ScriptViewModel>(shell, BuiltInPanels.Script);
+        await Until(() => script.Current?.Part.Key == Second, "the line");
+    });
+
+    [Fact]
     public void A_way_that_leads_nowhere_is_found_in_the_flow() => With(async (shell, issues) =>
     {
         game.SceneText = game.SceneText.Replace("\"objects\"", $$"""

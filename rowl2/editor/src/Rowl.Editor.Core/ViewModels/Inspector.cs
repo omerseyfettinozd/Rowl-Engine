@@ -412,6 +412,19 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         Services.Events.Publish(new PanelAsked(BuiltInPanels.Code));
     }
 
+    /// <summary>The components of the object in their order, without the object itself.</summary>
+    private List<string> Order() => [.. Components.Where(one => one.IsPart).Select(one => one.Id)];
+
+    internal bool CanMove(string component, int by) => Order() is var all && all.IndexOf(component) is >= 0 and var at && at + by >= 0 && at + by < all.Count;
+
+    internal void Move(string component, int by)
+    {
+        if (CanMove(component, by))
+        {
+            Run(new JsonObject { ["do"] = "move", ["id"] = component, ["at"] = Order().IndexOf(component) + by });
+        }
+    }
+
     internal void Remove(string component) => Run(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(component) });
 
     /// <summary>The components that the selected object does not have yet, by what they are for.</summary>
@@ -533,6 +546,8 @@ public sealed partial class ComponentViewModel : ObservableObject
     [
         .. isScript ? [new Offer("Code", Words.Get("Code.Edit"), "", () => panel.EditScript(Id))] : Array.Empty<Offer>(),
         new Offer(IsEnabled ? "Eye" : "Check", Words.Get(IsEnabled ? "Inspector.Disable" : "Inspector.Enable"), "", () => panel.Enable(Id, !IsEnabled)),
+        .. panel.CanMove(Id, -1) ? [new Offer("Up", Words.Get("Inspector.ItemUp"), "", () => panel.Move(Id, -1))] : Array.Empty<Offer>(),
+        .. panel.CanMove(Id, 1) ? [new Offer("Down", Words.Get("Inspector.ItemDown"), "", () => panel.Move(Id, 1))] : Array.Empty<Offer>(),
         new Offer("Trash", Words.Get("Action.remove"), "", () => panel.Remove(Id), IsDanger: true),
     ];
 

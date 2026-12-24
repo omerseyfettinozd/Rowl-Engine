@@ -75,6 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ("outline", Ask::Outline),
         ("flow", Ask::Flow),
         ("problems", Ask::Problems),
+        ("problems of texts", Ask::TextProblems),
         (
             "search",
             Ask::Search {

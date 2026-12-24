@@ -85,6 +85,10 @@ public abstract record FlowHit
     public sealed record OnGroup(FlowGroup Group, bool IsCorner) : FlowHit;
 }
 
+/// <param name="At">Its place in the list; the first engine gave some no id.</param>
+/// <param name="What">The scenes as they were copied.</param>
+public sealed record FlowTemplate(string? Id, int At, string Name, JsonObject What);
+
 /// <summary>The whole story on a canvas: where everything is, and what leads where.</summary>
 public sealed class FlowMap
 {
@@ -94,6 +98,10 @@ public sealed class FlowMap
     public const double GroupTitle = 28;
     private const double Across = 90;
     private const double Down = 28;
+
+    /// <summary>What is on the canvas is in this file of the project, and not in the game.</summary>
+    public const string File = ".rowl-editor/layout.json";
+
     private readonly Dictionary<string, FlowCard> byId;
 
     public FlowMap(StoryFlow flow)
@@ -130,6 +138,7 @@ public sealed class FlowMap
         PlaceRest();
         Groups = Listed(canvas, "groups", (at, json) => new FlowGroup(IdOf(json), at, Text(json, "title") ?? "", Text(json, "color"), Around(json)));
         Notes = Listed(canvas, "notes", (at, json) => new FlowNote(IdOf(json), at, Text(json, "text") ?? "", Text(json, "color"), AreaOf(json, 200, 100)));
+        Templates = Listed(canvas, "templates", (at, json) => new FlowTemplate(IdOf(json), at, Text(json, "name") ?? "", json["what"] as JsonObject ?? []));
     }
 
     /// <summary>In the order in which players come to them.</summary>
@@ -140,6 +149,9 @@ public sealed class FlowMap
     public IReadOnlyList<FlowGroup> Groups { get; }
 
     public IReadOnlyList<FlowNote> Notes { get; }
+
+    /// <summary>Scenes that the author keeps to begin others with.</summary>
+    public IReadOnlyList<FlowTemplate> Templates { get; }
 
     public FlowCard? Find(string? id) => id is null ? null : byId.GetValueOrDefault(id);
 

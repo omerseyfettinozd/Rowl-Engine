@@ -169,6 +169,133 @@ fn a_story_begins_with_nothing() {
 }
 
 #[test]
+fn texts_that_players_would_not_see_as_they_are_meant_are_told() {
+    let (mut book, _, one, _) = story();
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let asks = book.component(&one, 0, "rowl.choice");
+    let wrong = |book: &mut Book| book.ask(json!({"ask": "text_problems"}));
+    assert_eq!(wrong(&mut book), json!([]));
+    let line = "<wave>Deniz</wave> {altin} 漢";
+    for (target, path, text) in [
+        (&says, "/data/lines/0/text", line),
+        (&asks, "/data/options/0/text", "<b>Eve"),
+        (&one, "/title", "<b>"),
+    ] {
+        book.run(json!({"do": "set", "target": target, "path": path, "value": text}));
+    }
+    let all = wrong(&mut book);
+    let all = all.as_array().unwrap();
+    let told: Vec<_> = (all.iter())
+        .map(|one| (one["code"].as_str().unwrap(), one["what"].as_str().unwrap()))
+        .collect();
+    let expected = [
+        ("editor.tag_value", "<wave>"),
+        ("editor.tag_stray", "</wave>"),
+        ("editor.text_variable", "{altin}"),
+        ("editor.tag_unclosed", "<b>"),
+        ("editor.letters", "漢"),
+    ];
+    assert_eq!(told, expected);
+    for one_of_them in all {
+        assert_eq!(one_of_them["scene"], one, "{one_of_them}");
+        assert_eq!(one_of_them["severity"], "warn");
+        assert_eq!(one_of_them["language"], Json::Null);
+    }
+    // Every one is brought to its line or its option.
+    let place = |at: usize| (&all[at]["about"], &all[at]["at"]);
+    assert_eq!(place(0), (&json!(says), &json!("/data/lines/0")));
+    assert_eq!(place(3), (&json!(asks), &json!("/data/options/0")));
+    // The same mistake in another text is another one.
+    book.run(
+        json!({"do": "set", "target": asks, "path": "/data/options/0/text",
+        "value": "Eve {altin}"}),
+    );
+    let again = wrong(&mut book);
+    let again = again.as_array().unwrap().iter();
+    let count = again.filter(|one| one["code"] == "editor.text_variable");
+    assert_eq!(count.count(), 2);
+    book.run(json!({"do": "undo"}));
+    // Titles are for authors, and what is right again is not told any more.
+    book.run(
+        json!({"do": "set", "target": says, "path": "/data/lines/0/text",
+        "value": "<wave speed=2 amplitude=6>Deniz</wave>"}),
+    );
+    assert_eq!(wrong(&mut book).as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_mistake_in_a_translation_is_told_with_its_language() {
+    let (mut book, _, one, _) = story();
+    book.run(
+        json!({"do": "set", "target": "file:project.rowl.json", "path": "/languages",
+        "value": ["tr"]}),
+    );
+    book.run(json!({"do": "add_language", "language": "de"}));
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = book.at(&says)["data"]["lines"][0]["content_id"].clone();
+    book.run(json!({"do": "translate", "language": "de",
+        "texts": [{"id": line, "text": "<b>Hallo."}]}));
+    let set = json!({"do": "set", "target": says, "path": "/data/lines/0/text",
+        "value": "{altin}"});
+    book.run(set);
+    let all = book.ask(json!({"ask": "text_problems"}));
+    let told: Vec<_> = (all.as_array().unwrap().iter())
+        .map(|one| (one["code"].as_str().unwrap(), one["language"].as_str()))
+        .collect();
+    let expected = [
+        ("editor.text_variable", None),
+        ("editor.tag_unclosed", Some("de")),
+    ];
+    assert_eq!(told, expected, "{all:#}");
+}
+
+#[test]
+fn templates_stay_and_are_not_the_story() {
+    const LAYOUT: &str = ".rowl-editor/layout.json";
+    let (mut book, _, one, two) = story();
+    book.run(json!({"do": "add_variable", "type": "int", "name": "altin"}));
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = json!({"do": "set", "target": says, "path": "/data/lines/0/text",
+        "value": "Kedi {altin}"});
+    book.run(line);
+    let what = book.ask(json!({"ask": "copy", "ids": [one]}));
+    let kept = json!([{"id": Id::new_v7().to_string(), "name": "Kedi", "what": what}]);
+    book.run(
+        json!({"do": "set", "target": format!("file:{LAYOUT}"), "path": "/templates",
+        "value": kept}),
+    );
+    let layout = format!("file:{LAYOUT}");
+    let found = book.ask(json!({"ask": "search", "text": "kedi", "count": 9}));
+    assert_eq!(found["total"], 1);
+    // What is written on the canvas itself is found.
+    book.run(
+        json!({"do": "set", "target": format!("file:{LAYOUT}"), "path": "/groups",
+        "value": [{"title": "Liman"}]}),
+    );
+    let found = book.ask(json!({"ask": "search", "text": "liman", "count": 9}));
+    assert_eq!(found["total"], 1);
+    // What it was made of goes, and it stays whole.
+    let before = book.at(&layout)["templates"].clone();
+    book.run(json!({"do": "remove", "ids": [one]}));
+    assert_eq!(book.at(&layout)["templates"], before);
+    book.run(json!({"do": "undo"}));
+    // A variable is called in it as it is everywhere.
+    let variable = book.at("file:variables.json")["variables"][0]["id"].clone();
+    book.run(json!({"do": "rename_variable", "id": variable, "to": "para"}));
+    let now = book.at(&layout)["templates"].to_string();
+    assert!(
+        now.contains("Kedi {para}") && !now.contains("altin"),
+        "{now}"
+    );
+    let what = book.at(&layout)["templates"][0]["what"].clone();
+    let new = book.run(json!({"do": "paste", "what": what, "into": two}));
+    let says = book.component(&new, 0, "rowl.dialogue");
+    let line = &book.at(&says)["data"]["lines"][0];
+    assert_eq!(line["text"], "Kedi {para}");
+    book.check();
+}
+
+#[test]
 fn a_story_without_a_chapter_has_no_scene() {
     let mut book = Book::new();
     let none = book.try_run(json!({"do": "add_scene", "title": "x"}));

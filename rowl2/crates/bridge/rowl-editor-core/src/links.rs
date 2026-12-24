@@ -83,6 +83,10 @@ fn scattered(value: &Value, way: &[Step], listed: bool, links: &mut Vec<Link>) {
     match value {
         Value::Map(map) => {
             for (name, value) in map {
+                // Templates stay as they are, whatever becomes of what they were made of.
+                if way.is_empty() && name.as_str() == "templates" {
+                    continue;
+                }
                 let mut way = way.to_vec();
                 way.push(key(name));
                 if let Ok(id) = name.parse() {

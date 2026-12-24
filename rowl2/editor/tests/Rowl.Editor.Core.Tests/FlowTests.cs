@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
@@ -234,6 +235,71 @@ public sealed class FlowTests : IDisposable
         flow.Tidy();
         await Until(() => flow.IsSettled && flow.Map!.Cards.All(card => card.IsPlaced), "order");
         NothingCovered(flow.Map!);
+    });
+
+    [Fact]
+    public void Scenes_are_kept_as_templates() => Draw(async (shell, flow) =>
+    {
+        static IReadOnlyList<Offer> Inside(IReadOnlyList<Offer> all, string name) => all.First(one => one.Name == Words.Get(name)).Inside!;
+        var first = flow.Map!.Cards.Single();
+        Assert.DoesNotContain(flow.Offers(null, 0, 0), one => one.Name == Words.Get("Flow.FromTemplate"));
+        flow.Select(first.Id);
+        flow.Offers(new FlowHit.OnCard(first), 0, 0).First(one => one.Name == Words.Get("Flow.Keep")).Run!();
+        await Until(() => flow.IsSettled && flow.Map!.Templates.Count == 1, "the template");
+        Assert.Equal(Words.Get("Flow.Kept", "Bahçe"), shell.Notice);
+        Assert.Single(flow.Map!.Cards);
+
+        // It stays as it was, whatever becomes of the scene.
+        flow.Rename(first, "Avlu");
+        await Until(() => flow.IsSettled && flow.Map!.Cards[0].Title == "Avlu", "another name");
+        Inside(flow.Offers(null, 700, 300), "Flow.FromTemplate").Single(one => one.Name == "Bahçe").Run!();
+        await Until(() => flow.IsSettled && flow.Map!.Cards.Count == 2, "a scene of it");
+        var made = flow.Map!.Cards.Single(card => card.Id != first.Id);
+        Assert.Equal(("Bahçe", 2, 700.0, 300.0), (made.Title, made.Lines, made.X, made.Y));
+        // Nothing of it is a mistake, and its texts are not found as if they were in the story.
+        Assert.DoesNotContain(await shell.Services!.Project.IssuesAsync(), one => one.IsMistake);
+        Assert.Equal(2, (await shell.Services.Project.SearchAsync("Nasılsın", 20)).Total);
+
+        Inside(flow.Offers(null, 0, 0), "Flow.DropTemplate").Single().Run!();
+        await Until(() => flow.IsSettled && flow.Map!.Templates.Count == 0, "no template");
+        await shell.UndoCommand.ExecuteAsync(null);
+        await Until(() => flow.IsSettled && flow.Map!.Templates.Count == 1, "the template again");
+    });
+
+    [Fact]
+    public void One_chapter_is_brought_forward() => Draw(async (shell, flow) =>
+    {
+        var first = flow.Map!.Cards.Single();
+        // With one chapter there is nothing to choose.
+        Assert.DoesNotContain(flow.Offers(null, 0, 0), one => one.Name == Words.Get("Flow.Chapter"));
+        var chapter = new EngineCommand(new JsonObject { ["do"] = "add_chapter", ["title"] = "Deniz" });
+        await shell.Services!.Commands.DispatchAsync(chapter);
+        await shell.Services.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "add_scene", ["title"] = "Liman", ["chapter"] = chapter.Made[0] }));
+        await Until(() => flow.IsSettled && flow.Map!.Cards.Count == 2, "a scene in another chapter");
+        var harbour = flow.Map!.Cards.Single(card => card.Title == "Liman");
+        flow.Offers(null, 0, 0).First(one => one.Name == Words.Get("Flow.Chapter")).Inside!.Single(one => one.Name == "Deniz").Run!();
+        Assert.Equal((harbour.ChapterId, true, true, false), (flow.Chapter, flow.IsSifted, flow.Fits(harbour), flow.Fits(first)));
+        flow.FindNext();
+        Assert.Equal(harbour.Id, flow.Current!.Id);
+        // What is looked for is looked for in it.
+        flow.Query = "bahçe";
+        Assert.False(flow.Fits(first) || flow.Fits(harbour));
+        flow.Show(null);
+        Assert.True(flow.Fits(first));
+        flow.Query = "deniz";
+        Assert.True(flow.Fits(harbour) && !flow.Fits(first));
+        flow.Select(first.Id);
+        flow.Paint("green");
+        await Until(() => flow.IsSettled && flow.Map!.Find(first.Id)!.Color == "green", "the color");
+        flow.Query = "yeşil";
+        Assert.True(flow.Fits(flow.Map!.Find(first.Id)!) && !flow.Fits(flow.Map.Find(harbour.Id)!));
+
+        // A chapter that is gone hides nothing.
+        flow.Query = "";
+        flow.Show(harbour.ChapterId);
+        await shell.Services.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(harbour.ChapterId) }));
+        await Until(() => flow.IsSettled && flow.Map!.Cards.Count == 1, "no chapter");
+        Assert.False(flow.IsSifted);
     });
 
     [Fact]

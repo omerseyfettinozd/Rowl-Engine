@@ -25,6 +25,9 @@ pub enum Ask {
     Component { id: Id },
     /// Everything that is not right.
     Problems,
+    /// Texts that players would not see as they are meant: wrong tags, unknown variables, and
+    /// letters that no font has, in every language. As `problems` tells them.
+    TextProblems,
     /// Where a text is written; the answer has the number of all places in `total` and the first
     /// `count` of them in `found`. With `field` only what stands under this name counts.
     Search {

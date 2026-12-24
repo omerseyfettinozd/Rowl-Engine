@@ -143,7 +143,7 @@ public sealed class FlowCanvas : Control
             Forget();
         }
         drawn = model.Map;
-        fitting = string.IsNullOrWhiteSpace(model.Query) || model.Map is not { } map ? null : [.. map.Cards.Where(model.Fits).Select(card => card.Id)];
+        fitting = !model.IsSifted || model.Map is not { } map ? null : [.. map.Cards.Where(model.Fits).Select(card => card.Id)];
         AutomationProperties.SetName(this, model.Current is { } card ? model.InWords(card) : Words.Get("Panel.Flow"));
         InvalidateVisual();
     }
@@ -185,7 +185,8 @@ public sealed class FlowCanvas : Control
     /// <summary>Shows everything that is there.</summary>
     public void Fit()
     {
-        if (model.Map?.Bounds is { } all && Bounds.Width > 0)
+        var chosen = model.IsSifted ? FlowMap.Around([.. model.Map?.Cards.Where(model.Fits).Select(card => card.Area) ?? []]) : null;
+        if ((chosen ?? model.Map?.Bounds) is { } all && Bounds.Width > 0)
         {
             const double Room = 40;
             var zoom = Math.Clamp(Math.Min((Bounds.Width - (2 * Room)) / all.Width, (Bounds.Height - (2 * Room)) / all.Height), Least, 1);

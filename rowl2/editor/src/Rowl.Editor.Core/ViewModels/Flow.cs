@@ -33,7 +33,7 @@ public enum LineUp
 /// </summary>
 public sealed partial class FlowViewModel : PanelViewModel, IDoes
 {
-    private const string Canvas = "file:.rowl-editor/layout.json";
+    private const string Canvas = $"file:{FlowMap.File}";
     private readonly HashSet<string> selected = [];
     private int working;
     private int changes;
@@ -106,18 +106,36 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
 
     public IEnumerable<FlowCard> Chosen => Map?.Cards.Where(card => selected.Contains(card.Id)) ?? [];
 
-    public bool Fits(FlowCard card) => string.IsNullOrWhiteSpace(Query) || Fits(card, Words.Fold(Query.Trim()));
+    /// <summary>The id of the only chapter that is seen fully; null for the whole story.</summary>
+    [ObservableProperty]
+    public partial string? Chapter { get; private set; }
+
+    /// <summary>Some scenes are seen less than others.</summary>
+    public bool IsSifted => Chapter is not null || !string.IsNullOrWhiteSpace(Query);
+
+    public bool Fits(FlowCard card) =>
+        (Chapter is null || card.ChapterId == Chapter) && (string.IsNullOrWhiteSpace(Query) || Fits(card, Words.Fold(Query.Trim())));
 
     private static bool Fits(FlowCard card, string words) =>
         Words.Fold(card.Title).Contains(words, StringComparison.Ordinal) || Words.Fold(card.Begins).Contains(words, StringComparison.Ordinal)
-        || card.Ways.Any(way => Words.Fold(way.Text).Contains(words, StringComparison.Ordinal));
+        || card.Ways.Any(way => Words.Fold(way.Text).Contains(words, StringComparison.Ordinal))
+        || Words.Fold(card.Chapter).Contains(words, StringComparison.Ordinal)
+        || (card.Color is { } color && Words.Has($"Flow.Color.{color}") && Words.Fold(Words.Get($"Flow.Color.{color}")) == words);
+
+    /// <summary>Brings a chapter forward, or shows the whole story again.</summary>
+    public void Show(string? chapter)
+    {
+        Chapter = chapter;
+        Changed?.Invoke();
+        Asked?.Invoke("fit");
+    }
 
     partial void OnQueryChanged(string value) => Changed?.Invoke();
 
     /// <summary>Goes to the next scene that fits what is looked for.</summary>
     public void FindNext()
     {
-        if (Map is { } map && !string.IsNullOrWhiteSpace(Query))
+        if (Map is { } map && IsSifted)
         {
             var fitting = map.Cards.Where(Fits).ToList();
             var at = fitting.FindIndex(card => card.Id == Current?.Id);
@@ -176,6 +194,10 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
             return;
         }
         Map = map;
+        if (Chapter is not null && !map.Cards.Any(card => card.ChapterId == Chapter))
+        {
+            Chapter = null;
+        }
         selected.RemoveWhere(id => map.Find(id) is null);
         if (Wire is var (scene, key) && map.Find(scene)?.Ways.Any(way => way.Key == key && way.To is not null) != true)
         {
@@ -563,6 +585,23 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
         return Copies(new JsonObject { ["do"] = "paste", ["what"] = clip, ["into"] = Current?.Id, ["at"] = new JsonArray(Math.Round(x), Math.Round(y)) });
     }
 
+    // --- Templates ---
+
+    /// <summary>Keeps the selected scenes to begin others with. They are in the project, and a step back takes them away.</summary>
+    public async Task KeepAsync()
+    {
+        var name = Chosen.FirstOrDefault()?.Title ?? "";
+        if (await CopyAsync() is { } text && JsonNode.Parse(text) is JsonObject what && !IsClosed)
+        {
+            Change("templates", list => list.Add(new JsonObject { ["id"] = SceneScript.NewId(), ["name"] = name, ["what"] = what.DeepClone() }));
+            Services.Events.Publish(new Noticed(Words.Get("Flow.Kept", name)));
+        }
+    }
+
+    public Task AddAsync(FlowTemplate template, double x, double y) => PasteAsync(template.What.ToJsonString(), x, y);
+
+    public void Remove(FlowTemplate template) => Change("templates", list => list.Remove(In(list, template.Id, template.At)));
+
     /// <summary>What is new is selected.</summary>
     private async Task Copies(JsonObject command)
     {
@@ -826,6 +865,8 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
                 {
                     all.Add(new Offer("Flag", Words.Get("Flow.SetStart"), "", () => SetStart(card)));
                 }
+                all.Add(new Offer("Save", Words.Get("Flow.Keep"), "", () => _ = KeepAsync()));
+                all.AddRange(Chapters());
                 all.AddRange([Same("Layers", "group"), Same("Plus", "duplicate"), Same("Save", "copy"), Same("Close", "cut"), Same("Trash", "remove", isDanger: true)]);
                 break;
             case FlowHit.OnOut { Card: var card, Way: var way } when way < card.Ways.Count && card.Ways[way].To is not null:
@@ -844,12 +885,32 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
                 break;
             default:
                 all.Add(new Offer("Plus", Words.Get("Action.scene-new"), "scene-new", () => AddScene(x, y)));
+                if (Map?.Templates is { Count: > 0 } templates)
+                {
+                    all.Add(new Offer("Book", Words.Get("Flow.FromTemplate"), "", null, [.. templates.Select(one => new Offer("Image", one.Name, "", () => _ = AddAsync(one, x, y)))]));
+                    all.Add(new Offer("Trash", Words.Get("Flow.DropTemplate"), "", null, [.. templates.Select(one => new Offer("Trash", one.Name, "", () => Remove(one), IsDanger: true))]));
+                }
+                all.AddRange(Chapters());
                 all.Add(new Offer("Talk", Words.Get("Action.note"), "note", () => AddNote(x, y)));
                 all.Add(new Offer("Layers", Words.Get("Action.group"), "group", () => AddGroup(x, y)));
                 all.AddRange([Same("Save", "paste"), Same("Check", "select-all"), Same("Nodes", "tidy"), Same("Fit", "fit")]);
                 break;
         }
         return all;
+    }
+
+    /// <summary>In a story with one chapter there is nothing to choose.</summary>
+    private IEnumerable<Offer> Chapters()
+    {
+        var chapters = (Map?.Cards ?? []).Select(card => (card.ChapterId, card.Chapter)).Distinct().ToList();
+        return chapters.Count < 2 ? [] :
+        [
+            new Offer("Folder", Words.Get("Flow.Chapter"), "", null,
+            [
+                new Offer(Chapter is null ? "Check" : "", Words.Get("Flow.AllChapters"), "", () => Show(null)),
+                .. chapters.Select(one => new Offer(Chapter == one.ChapterId ? "Check" : "", one.Chapter, "", () => Show(one.ChapterId))),
+            ]),
+        ];
     }
 
     /// <summary>What somebody hears who does not see the canvas.</summary>

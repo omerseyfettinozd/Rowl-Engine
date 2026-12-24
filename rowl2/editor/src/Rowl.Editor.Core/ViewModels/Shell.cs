@@ -225,6 +225,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 what.List.Leave();
             }
         });
+        events.Subscribe<Noticed>(what => Tell(what.Text));
         events.Subscribe<EngineRestarted>(_ =>
             Notice = session == next ? Words.Get("App.EngineRestarted") : Notice);
         Notice = null;

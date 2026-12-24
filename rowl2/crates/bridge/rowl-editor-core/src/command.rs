@@ -7,6 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::editor::ready_screen;
 use crate::error::EditError;
+use crate::find::LAYOUT;
 use crate::json_edit::Step;
 use crate::links::{Link, Loss};
 use crate::model::{Place, key, steps};
@@ -898,7 +899,7 @@ impl Work<'_> {
         &mut self,
         places: impl IntoIterator<Item = (Id, Json)>,
     ) -> Result<(), EditError> {
-        let canvas = self.find(&Target::File(".rowl-editor/layout.json".to_owned()))?;
+        let canvas = self.find(&Target::File(LAYOUT.to_owned()))?;
         let all = below(&canvas, &[key("scenes")]);
         let mut scenes = match self.json(&all)? {
             Some(Json::Object(scenes)) => scenes,
@@ -918,7 +919,7 @@ impl Work<'_> {
     /// Where these scenes are on the canvas, with their colors.
     fn on_canvas(&self, ids: &[Id]) -> Map<String, Json> {
         let canvas = Place {
-            file: ".rowl-editor/layout.json".to_owned(),
+            file: LAYOUT.to_owned(),
             way: vec![key("scenes")],
         };
         let Ok(Some(Json::Object(mut scenes))) = self.json(&canvas) else {

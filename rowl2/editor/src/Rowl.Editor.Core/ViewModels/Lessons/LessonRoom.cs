@@ -55,6 +55,9 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         Follow();
     }
 
+    /// <summary>It is known how everything was when the step began; what is done from now on is seen.</summary>
+    public bool IsWatching => then is not null;
+
     /// <summary>How long it is seen that something is done, before the next step comes.</summary>
     public TimeSpan Pause { get; init; } = TimeSpan.FromSeconds(1.2);
 

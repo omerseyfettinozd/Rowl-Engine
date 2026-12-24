@@ -231,6 +231,14 @@ public sealed class InspectorTests : IDisposable
         Field(inspector, "Kilitli").IsOn = true;
         await Until(() => game.SceneText.Contains("\"locked\": true", StringComparison.Ordinal), "the lock");
 
+        // Its components change places.
+        Assert.DoesNotContain(inspector.Components[2].Offers(), one => one.Name == Words.Get("Inspector.ItemUp"));
+        inspector.Components[2].Offers().Single(one => one.Name == Words.Get("Inspector.ItemDown")).Run!();
+        await Until(() => inspector.IsSettled && inspector.Components[3].Title == "Yerleşim", "the other order");
+        Assert.DoesNotContain(inspector.Components[3].Offers(), one => one.Name == Words.Get("Inspector.ItemDown"));
+        inspector.Components[3].Offers().Single(one => one.Name == Words.Get("Inspector.ItemUp")).Run!();
+        await Until(() => inspector.IsSettled && inspector.Components[3].Title == "Diyalog", "the first order");
+
         // A component is switched off and taken away.
         inspector.Components[3].Enable(false);
         await Until(() => !inspector.Components[3].IsEnabled, "it is off");

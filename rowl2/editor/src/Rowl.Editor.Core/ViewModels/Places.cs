@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Globalization;
 using System.Text.Json;
+using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
@@ -68,6 +69,10 @@ internal static class Places
 
     private static async Task<bool> GoToFileAsync(IEditorServices services, Spot spot)
     {
+        if (spot.File == FlowMap.File)
+        {
+            return Ask(services, BuiltInPanels.Flow);
+        }
         var about = new Subject(spot.About);
         var outline = await services.Project.OutlineAsync();
         if (outline.Characters.Any(one => one.Id == spot.About))

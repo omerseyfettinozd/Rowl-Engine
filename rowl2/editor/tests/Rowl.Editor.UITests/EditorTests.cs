@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -14,6 +15,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Flow;
+using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Motion;
 using Rowl.Editor.Core.Exporting;
@@ -383,10 +385,14 @@ public sealed class EditorTests : IDisposable
             Look($"choose-{panel}");
         }
         shell.Arrange(desk => desk.Open(BuiltInPanels.Export, shell.Room));
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
-        var targets = All<ToggleButton>().Where(one => one.Classes.Contains("option") && one.IsEffectivelyVisible).ToList();
-        Assert.NotEmpty(targets);
+        List<ToggleButton> targets = [];
+        await Until(() =>
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            targets = [.. All<ToggleButton>().Where(one => one.Classes.Contains("option") && one.IsEffectivelyVisible)];
+            return targets.Count > 0;
+        }, "what it can be made for");
         // All that is said about them can be read.
         Assert.All(targets, one => Assert.All(one.GetVisualDescendants().OfType<TextBlock>(), text =>
             Assert.InRange(text.TranslatePoint(new Point(0, text.Bounds.Height), one)!.Value.Y, 0, one.Bounds.Height)));
@@ -811,6 +817,33 @@ public sealed class EditorTests : IDisposable
         Assert.InRange(Card("Liman").Y - was.Y, 94, 106);
         window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
         await Until(() => flow.IsSettled && Card("Liman").Y == was.Y, "the old place");
+
+        // One chapter is brought forward; the scenes of the other stay to be seen.
+        await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "add_chapter", ["title"] = "Deniz" }));
+        var harbour = new EngineCommand(new JsonObject { ["do"] = "add_scene", ["title"] = "Ada", ["chapter"] = (await shell.Services.Project.OutlineAsync()).Chapters[^1].Id });
+        await shell.Services.Commands.DispatchAsync(harbour);
+        await Until(() => flow.IsSettled && flow.Map!.Cards.Any(card => card.Title == "Ada"), "another chapter");
+        flow.Select(Card("Lamba Odası").Id);
+        await flow.KeepAsync();
+        await Until(() => flow.IsSettled && flow.Map!.Templates.Count == 1, "a template");
+        flow.Show(Card("Ada").ChapterId);
+        canvas.Fit();
+        window.UpdateLayout();
+        var free = On(Card("Ada").X - 30, Card("Ada").Y - 30);
+        window.MouseDown(free, MouseButton.Right);
+        window.MouseUp(free, MouseButton.Right);
+        var offers = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(canvas));
+        Assert.Contains(offers.Items.OfType<MenuItem>(), item => (string?)item.Header == Core.Words.Get("Flow.FromTemplate") && item.ItemCount == 1);
+        Look("flow-chapter");
+        offers.Hide();
+        flow.Show(null);
+        for (var back = 0; back < 3; back++)
+        {
+            await shell.UndoCommand.ExecuteAsync(null);
+        }
+        await Until(() => flow.IsSettled && flow.Map!.Cards.All(card => card.Title != "Ada"), "one chapter again");
+        canvas.Fit();
+        window.UpdateLayout();
 
         // From one scene to the other, over the wire that is there then, and away with it.
         var tower = Card("Lamba Odası");

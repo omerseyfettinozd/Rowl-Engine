@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using Rowl.Bridge;
+using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
@@ -29,7 +30,8 @@ internal static class UsesList
             var scene = place.Scene is { } id ? scenes[id] : null;
             var item = scene?.Objects.FirstOrDefault(one => one.Id == place.About || one.Components.Any(part => part.Id == place.About));
             var who = outline.Characters.FirstOrDefault(one => one.Path == place.File)?.Name;
-            return new PaletteItem(scene is null ? "Person" : "Image", scene?.Title ?? who ?? place.File, item?.Name ?? "", "", () => _ = GoAsync(services, place));
+            var template = place.File == FlowMap.File ? Words.Get("Flow.Template") : null;
+            return new PaletteItem(template is not null ? "Book" : scene is null ? "Person" : "Image", scene?.Title ?? who ?? template ?? place.File, item?.Name ?? "", "", () => _ = GoAsync(services, place));
         }).ToList();
         services.Events.Publish(new PickAsked(new ChoiceList(
             items.Count > 0 ? Words.Get("Assets.UsedAt", name) : Words.Get("Assets.UsedNowhere", name),

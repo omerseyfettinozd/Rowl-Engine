@@ -7,6 +7,7 @@ use serde_json::{Value as Json, json};
 
 use crate::code::{Kind, each_piece};
 use crate::error::EditError;
+use crate::find::is_template;
 use crate::json_edit::Step;
 use crate::model::{Place, key};
 use crate::work::{Target, Work};
@@ -164,9 +165,7 @@ impl Work<'_> {
         }
         let mut changes = Vec::new();
         for (file, read) in &self.model.read {
-            if matches!(read, ProjectFile::EditorLayout(_)) {
-                continue;
-            }
+            let canvas = matches!(read, ProjectFile::EditorLayout(_));
             let (from, to) = match read {
                 ProjectFile::Screen(_) => {
                     (format!("{IN_SCREENS}{from}"), format!("{IN_SCREENS}{to}"))
@@ -174,6 +173,9 @@ impl Work<'_> {
                 _ => (from.clone(), to.to_owned()),
             };
             self.model.texts_in(file, |way, text| {
+                if canvas && !is_template(file, way) {
+                    return;
+                }
                 let code = matches!(way.last(), Some(Step::Key(name)) if is_code(name));
                 let new = match code {
                     true => in_code(text, &from, &to),

@@ -26,6 +26,8 @@ const WIDTH: f32 = 1e6;
 pub struct TextProblem {
     /// The scene it is in, or the first of them; `None` for a name that is said everywhere.
     pub scene: Option<Id>,
+    /// Which text of it, when the author gave it an id.
+    pub text: Option<Id>,
     /// Such as `tr`; empty when the project does not say.
     pub language: String,
     /// What is wrong.
@@ -123,6 +125,11 @@ pub fn proofread(files: &Files) -> Result<Vec<TextProblem>, GameError> {
         languages: Vec::new(),
         speaker: Box::new(|_| Box::new(Silence)),
     })?;
+    Ok(proofread_play(&play))
+}
+
+/// The same for a story that is open already.
+pub fn proofread_play(play: &Play) -> Vec<TextProblem> {
     let mut setter = play.fonts().setter(LETTERS);
     let look = Look::default();
     let value = |name: &str| play.variable(name);
@@ -134,23 +141,29 @@ pub fn proofread(files: &Files) -> Result<Vec<TextProblem>, GameError> {
     for language in languages {
         let catalog = play.languages().catalog(language);
         let (mut lost, mut first) = (BTreeSet::new(), None);
-        let mut read = |scene: Option<Id>, text: &str| {
+        let mut read = |scene: Option<Id>, id: Option<Id>, text: &str, is_name: bool| {
             let markup = Markup::with_variables(text, value);
             for wrong in &markup.warnings {
                 let piece = short(text.get(wrong.at.clone()).unwrap_or(text));
                 let problem = TextProblem {
                     scene,
+                    text: id,
                     language: language.to_owned(),
                     what: Mistake::Tag(wrong.problem, piece),
                 };
                 // The name of who speaks stands at every line.
-                if !problems.contains(&problem) {
+                let known = |one: &TextProblem| {
+                    (is_name || one.text == id)
+                        && (one.scene, &one.language, &one.what)
+                            == (scene, &problem.language, &problem.what)
+                };
+                if !problems.iter().any(known) {
                     problems.push(problem);
                 }
             }
             let missing = setter.lay_out(&markup, &look, WIDTH).missing;
             if !missing.is_empty() {
-                first.get_or_insert(scene);
+                first.get_or_insert((scene, id));
             }
             lost.extend(missing);
         };
@@ -161,25 +174,31 @@ pub fn proofread(files: &Files) -> Result<Vec<TextProblem>, GameError> {
         for scene in scenes {
             let place = Some(scene.id);
             for (id, own) in texts(scene) {
-                read(place, &catalog.text(id, own, &value));
+                read(place, id, &catalog.text(id, own, &value), false);
             }
             for (id, own) in speakers(scene) {
                 let translated = catalog.speaker(id, &value);
-                read(place, &translated.unwrap_or(own.into()));
+                read(place, id, &translated.unwrap_or(own.into()), true);
             }
         }
         for (_, file) in play.project().files() {
             if let ProjectFile::Character(known) = file {
-                read(None, &catalog.text(Some(known.id), &known.name, &value));
+                read(
+                    None,
+                    Some(known.id),
+                    &catalog.text(Some(known.id), &known.name, &value),
+                    true,
+                );
             }
         }
-        if let Some(scene) = first {
+        if let Some((scene, text)) = first {
             problems.push(TextProblem {
                 scene,
+                text,
                 language: language.to_owned(),
                 what: Mistake::Letters(lost),
             });
         }
     }
-    Ok(problems)
+    problems
 }

@@ -20,6 +20,7 @@ rowl-script.workspace = true
 rowl-stage.workspace = true
 rowl-storybot.workspace = true
 rowl-story.workspace = true
+rowl-text.workspace = true
 rowl-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -69,6 +69,9 @@ public sealed class LessonTests : IDisposable
 
     private void Click(Visual what)
     {
+        // What has not been drawn yet is not there for the mouse.
+        window.UpdateLayout();
+        window.CaptureRenderedFrame()?.Dispose();
         var middle = what.TranslatePoint(new Point(what.Bounds.Width / 2, what.Bounds.Height / 2), window)!.Value;
         window.MouseDown(middle, MouseButton.Left);
         window.MouseUp(middle, MouseButton.Left);
@@ -386,6 +389,7 @@ public sealed class LessonTests : IDisposable
                     Click(Named<Button>("LessonForward")!);
                     continue;
                 }
+                await Until(() => room.IsWatching, () => $"{name} is watched");
                 Assert.False(room.IsDone, $"{name} is done before anything was done");
                 Assert.True(deeds.ContainsKey(name), $"nobody knows how {name} is done");
                 try

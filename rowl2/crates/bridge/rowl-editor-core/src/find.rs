@@ -12,6 +12,9 @@ use crate::variables::{IN_SCREENS, is_code};
 /// Scripts as long as this are read by nobody.
 const LONGEST_LINE: usize = 200;
 
+/// Where the scenes are on the canvas, with its frames, notes and templates.
+pub(crate) const LAYOUT: &str = ".rowl-editor/layout.json";
+
 /// A place in a project as an author can be brought to it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Spot {
@@ -105,6 +108,11 @@ fn is_old_text(file: &str, way: &[Step]) -> bool {
     file.starts_with("locales/") && name_of(way) == "source"
 }
 
+/// Scenes that are kept to begin others with are in the file of the canvas, and not in the story.
+pub(crate) fn is_template(file: &str, way: &[Step]) -> bool {
+    file == LAYOUT && way.first() == Some(&key("templates"))
+}
+
 impl Model {
     pub(crate) fn spot(&self, file: &str, way: &[Step]) -> Spot {
         let read = self.read.get(file);
@@ -173,7 +181,7 @@ impl Model {
             each_text(&json, &mut Vec::new(), &mut |way, text| {
                 let name = name_of(way);
                 let named = field.is_none_or(|field| field == name);
-                let old = is_old_text(file, way);
+                let old = is_old_text(file, way) || is_template(file, way);
                 if matches!(name, "id" | "format") || old || !named {
                     return;
                 }

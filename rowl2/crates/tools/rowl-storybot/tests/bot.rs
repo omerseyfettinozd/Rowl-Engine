@@ -433,6 +433,7 @@ fn mistakes_in_texts_are_told_with_their_scene() {
     let engine = play(&game, &walk, u64::MAX).unwrap();
     let wrong = |scene| TextProblem {
         scene,
+        text: None,
         language: "ja".to_owned(),
         what: Mistake::Letters(['漢'].into()),
     };

@@ -44,9 +44,10 @@ fn read(folder: &Folder) -> Vec<TextProblem> {
     proofread(&Files::open(&folder.0).unwrap()).unwrap()
 }
 
-fn tag(language: &str, problem: Problem, piece: &str) -> TextProblem {
+fn tag(language: &str, text: &str, problem: Problem, piece: &str) -> TextProblem {
     TextProblem {
         scene: Some(id("a")),
+        text: (!text.is_empty()).then(|| id(text)),
         language: language.to_owned(),
         what: Mistake::Tag(problem, piece.to_owned()),
     }
@@ -56,9 +57,9 @@ fn tag(language: &str, problem: Problem, piece: &str) -> TextProblem {
 fn wrong_tags_are_found_wherever_they_are() {
     let folder = game("You have {gold} <sice=3>coins", "{silver}", "<b>Buy?</b>");
     let expected = [
-        tag("", Problem::Unknown, "<sice=3>"),
-        tag("", Problem::Variable, "{silver}"),
-        tag("", Problem::Unclosed, "<b>"),
+        tag("", "line", Problem::Unknown, "<sice=3>"),
+        tag("", "answer", Problem::Variable, "{silver}"),
+        tag("", "", Problem::Unclosed, "<b>"),
     ];
     assert_eq!(read(&folder), expected);
     let told = expected[0].to_string();
@@ -73,16 +74,17 @@ fn every_language_is_read() {
         content("answer"): {"text": "<size=x>Evet 字</size>"}});
     translate(&folder, "tr", turkish);
     let found = read(&folder);
-    let hint = |language| tag(language, Problem::Unclosed, "<b>");
+    let hint = |language| tag(language, "", Problem::Unclosed, "<b>");
     let letters = TextProblem {
         scene: Some(id("a")),
+        text: Some(id("answer")),
         language: "tr".to_owned(),
         what: Mistake::Letters(['字', '漢'].into()),
     };
     let told = letters.to_string();
     assert_eq!(told, "no font has 字 漢; put one in assets/fonts (tr)");
     assert_eq!(found[0], hint("en"));
-    assert_eq!(found[1], tag("tr", Problem::Value, "<size=x>"));
+    assert_eq!(found[1], tag("tr", "answer", Problem::Value, "<size=x>"));
     assert!(found.contains(&hint("tr")));
     assert_eq!(found.last(), Some(&letters));
 }

@@ -62,6 +62,9 @@ public sealed record HistoryTurned;
 /// <summary>The author has come back from other programs, which may have changed images and sounds.</summary>
 public sealed record Returned;
 
+/// <summary>Something was done that cannot be seen by itself.</summary>
+public sealed record Noticed(string Text);
+
 /// <summary>How many steps can be taken back or done again.</summary>
 public sealed record HistoryChanged(int Undo, int Redo);
 

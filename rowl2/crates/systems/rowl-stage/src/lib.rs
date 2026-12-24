@@ -24,7 +24,7 @@ pub use menus::{Menus, SCREEN_PARTS, STYLE_PARTS, Wish, preview, ready_screens};
 pub use motion::{Motion, Placed};
 pub use play::{Blip, Play, Setup, Start, component_types};
 pub use player::{Player, Reopen};
-pub use proof::{Mistake, TextProblem, proofread};
+pub use proof::{Mistake, TextProblem, proofread, proofread_play};
 pub use screen::{Area, ScreenPart, ScreenView};
 pub use settings::Settings;
 pub use shot::{Shot, Studio, compose, keep_before, overlay, small_picture};

@@ -168,6 +168,7 @@ public sealed class FlowView : UserControl
         static string Number(int number) => number.ToString("N0", CultureInfo.CurrentCulture);
         var map = model.Map;
         counts.Text = map is null ? "" : Words.Get("Flow.Counts", Number(map.Cards.Count), Number(map.Wires.Count))
+            + (model.Chapter is { } chapter && map.Cards.FirstOrDefault(card => card.ChapterId == chapter) is { } one ? $" · {one.Chapter}" : "")
             + (model.Selected.Count > 1 ? $" · {Words.Get("Flow.Selected", Number(model.Selected.Count))}" : "");
         empty.IsVisible = map is { Cards.Count: 0 };
         (notice.Text, notice.IsVisible) = (model.Notice, model.Notice is not null);

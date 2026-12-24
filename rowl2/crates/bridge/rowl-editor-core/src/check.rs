@@ -2,7 +2,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_schema::{ProjectFile, ProjectSet, kind_of_path};
+use rowl_stage::{Mistake, TextProblem};
 use rowl_story::{EvalError, StoryBook, StoryError, StoryScene};
+use rowl_text::Problem;
 use rowl_util::{Coded, Id, Severity};
 use serde_json::Value as Json;
 
@@ -258,6 +260,58 @@ impl Model {
             let (what, bad) = (what_of(error), error.severity());
             problems.push(problem(&spot, &code, what, &error.to_string(), bad));
         }
+    }
+
+    /// What is wrong with texts as players would see them. The language is only told where it is
+    /// not the one that the story is written in.
+    pub(crate) fn text_problems(&self, wrong: &[TextProblem]) -> Vec<Json> {
+        let first = self.languages().ok().and_then(|all| {
+            let all = all["languages"].as_array()?;
+            let first = all.iter().find(|one| one["is_first"] == true)?;
+            first["language"].as_str().map(str::to_owned)
+        });
+        let tell = |wrong: &TextProblem| {
+            let place = |id: Option<Id>| self.place(id?).ok();
+            // An option has another id than what is written on it.
+            let inside = || {
+                let scene = place(wrong.scene)?;
+                let own = self.owned(self.read.get(&scene.file)?);
+                let (_, way) = own.into_iter().find(|(id, _)| Some(*id) == wrong.text)?;
+                Some(self.spot(&scene.file, way.split_last()?.1))
+            };
+            let spot = place(wrong.text).map(|place| self.spot(&place.file, &place.way));
+            let spot = spot.or_else(inside);
+            let whole = || place(wrong.scene).map(|place| self.spot(&place.file, &[]));
+            let spot = spot
+                .or_else(whole)
+                .unwrap_or_else(|| self.spot("project.rowl.json", &[]));
+            let (code, what) = match &wrong.what {
+                Mistake::Tag(why, piece) => {
+                    let code = match why {
+                        Problem::Unknown => "editor.tag_unknown",
+                        Problem::Unterminated => "editor.tag_unterminated",
+                        Problem::Malformed => "editor.tag_malformed",
+                        Problem::Value => "editor.tag_value",
+                        Problem::Stray => "editor.tag_stray",
+                        Problem::Unclosed => "editor.tag_unclosed",
+                        Problem::Variable => "editor.text_variable",
+                        Problem::TooLong => "editor.text_too_long",
+                    };
+                    (code, piece.clone())
+                }
+                Mistake::Letters(letters) => {
+                    let letters: Vec<_> = letters.iter().take(20).map(char::to_string).collect();
+                    ("editor.letters", letters.join(" "))
+                }
+            };
+            let message = wrong.to_string();
+            let mut told = problem(&spot, code, Some(&what), &message, Severity::Warn);
+            if !wrong.language.is_empty() && Some(&wrong.language) != first.as_ref() {
+                told["language"] = wrong.language.as_str().into();
+            }
+            told
+        };
+        wrong.iter().map(tell).collect()
     }
 
     /// Scenes that no way leads to.

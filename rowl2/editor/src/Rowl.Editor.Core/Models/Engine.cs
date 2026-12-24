@@ -213,7 +213,9 @@ public sealed record Issue(
     public bool IsMistake => Severity != "warn";
 
     /// <summary>For authors.</summary>
-    public string InWords
+    public string InWords => Language is not null && Count is null ? $"{Said} ({Language})" : Said;
+
+    private string Said
     {
         get
         {

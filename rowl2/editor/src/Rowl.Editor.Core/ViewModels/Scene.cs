@@ -634,6 +634,17 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
         }
     }
 
+    /// <summary>Makes it as large as the picture of the game, as a background is.</summary>
+    public void Fill()
+    {
+        if (Selected is not null && !IsHeld && Begin(Grip.Move, default))
+        {
+            held!.Now = held.Before with { X = 0, Y = 0, Width = Game.Width, Height = Game.Height, Scale = 1, Rotation = 0 };
+            Try();
+            End();
+        }
+    }
+
     /// <summary>Where it stands: at the left edge (-1), in the middle (0), at the right edge (1) or somewhere else.</summary>
     public int? Side => Selected is not { } thing ? null
         : Math.Abs(thing.Left + thing.Right - Game.Width) < 3 ? 0
@@ -886,6 +897,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
             [
                 .. new[] { (-1, "Left"), (0, "Middle"), (1, "Right") }.Select(one =>
                     new Offer(Side == one.Item1 ? "Check" : "", Words.Get($"Scene.{one.Item2}"), "", () => Align(one.Item1))),
+                .. IsTalk(item) || PartOf(item, Character) is not null ? Array.Empty<Offer>() : [new Offer("Fit", Words.Get("Scene.Fill"), "", Fill)],
             ]));
             if (Expressions is { Count: > 0 } faces)
             {
