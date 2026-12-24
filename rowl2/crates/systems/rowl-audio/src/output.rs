@@ -265,9 +265,9 @@ pub(crate) fn serve(
             }
         } else if let Some((at, _)) = look
             && !suspended
-            && desk.wants_music()
+            && desk.wants_speakers()
         {
-            // Without music the next sound is soon enough.
+            // Without them the next sound is soon enough.
             wait = Some(at.saturating_duration_since(Instant::now()));
         }
         let first = match wait {

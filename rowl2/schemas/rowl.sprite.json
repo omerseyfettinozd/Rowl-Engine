@@ -12,7 +12,8 @@
     {
       "name": "image",
       "type": "asset:image",
-      "label": "Schema.Sprite.Image"
+      "label": "Schema.Sprite.Image",
+      "saved": true
     },
     {
       "name": "fit",
@@ -23,13 +24,15 @@
         "cover",
         "contain",
         "stretch"
-      ]
+      ],
+      "saved": true
     },
     {
       "name": "tint",
       "type": "color",
       "label": "Schema.Sprite.Tint",
-      "default": "#ffffff"
+      "default": "#ffffff",
+      "saved": true
     },
     {
       "name": "opacity",
@@ -49,7 +52,8 @@
       "default": [
         1,
         1
-      ]
+      ],
+      "saved": true
     },
     {
       "name": "flipbook",
@@ -120,7 +124,8 @@
             "min": 0
           }
         }
-      ]
+      ],
+      "saved": true
     }
   ]
 }

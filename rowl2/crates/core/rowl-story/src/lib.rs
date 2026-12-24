@@ -15,4 +15,4 @@ pub use choice::{Menu, OptionState, Shown, choice_menu};
 pub use condition::{Condition, ConditionError, ConditionErrorKind, EvalError};
 pub use module::{FLOW, StoryModule, start_scene};
 pub use problem::{StoryError, StoryProblem};
-pub use story::{Past, ScriptMoment, ScriptVariables, Story, StoryEvent, StoryScripts};
+pub use story::{Pace, Past, ScriptHost, ScriptMoment, Story, StoryEvent, StoryScripts};

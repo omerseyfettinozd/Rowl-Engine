@@ -1,4 +1,5 @@
 use crate::path::RelPath;
+use crate::random_read::RandomRead;
 use std::error::Error;
 use std::fmt;
 use std::io;
@@ -47,6 +48,11 @@ pub struct FileError {
 pub trait Storage: Send + Sync {
     /// Reads a file, rejecting content longer than `max_len`.
     fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, FileError>;
+    /// A file to be read bit by bit. Where that cannot be done it is read at once, and must not
+    /// be longer than `max_len`.
+    fn open(&self, path: &RelPath, max_len: u64) -> Result<Box<dyn RandomRead>, FileError> {
+        Ok(Box::new(self.read(path, max_len)?))
+    }
     /// Atomically writes a file, creating parent directories as needed.
     fn write(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError>;
     /// Removes a regular file or a symbolic link.
@@ -59,6 +65,10 @@ pub trait Storage: Send + Sync {
 impl<S: Storage + ?Sized> Storage for std::sync::Arc<S> {
     fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, FileError> {
         (**self).read(path, max_len)
+    }
+
+    fn open(&self, path: &RelPath, max_len: u64) -> Result<Box<dyn RandomRead>, FileError> {
+        (**self).open(path, max_len)
     }
 
     fn write(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError> {

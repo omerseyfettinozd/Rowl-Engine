@@ -1,4 +1,4 @@
-//! Measures scenes and frames: `cargo run --release -p rowl-runtime --example bench`.
+//! Measures scenes and frames: `cargo run --release -p rowl-runtime --example bench_runtime`.
 //! The tasks are those of `spikes/ecs`; run it again after every upgrade of bevy_ecs (ADR 0002).
 #![deny(unsafe_code)]
 

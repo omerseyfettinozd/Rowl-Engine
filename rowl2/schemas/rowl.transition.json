@@ -92,7 +92,8 @@
             "min": 0
           }
         }
-      ]
+      ],
+      "saved": true
     },
     {
       "name": "tint",
@@ -119,7 +120,8 @@
             "min": 0
           }
         }
-      ]
+      ],
+      "saved": true
     },
     {
       "name": "vignette",
@@ -157,7 +159,8 @@
             "min": 0
           }
         }
-      ]
+      ],
+      "saved": true
     }
   ]
 }

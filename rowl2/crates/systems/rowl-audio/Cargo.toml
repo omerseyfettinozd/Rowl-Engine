@@ -11,6 +11,7 @@ publish.workspace = true
 cpal.workspace = true
 opusic-sys.workspace = true
 rowl-module.workspace = true
+rowl-platform.workspace = true
 rowl-save.workspace = true
 rowl-scene.workspace = true
 rowl-schema.workspace = true

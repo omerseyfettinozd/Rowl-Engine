@@ -1,6 +1,7 @@
-use std::io::Cursor;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::sync::Arc;
 
+use rowl_platform::RandomRead;
 use symphonia::core::codecs::audio::{
     AudioDecoder, AudioDecoderOptions, well_known::CODEC_ID_OPUS,
 };
@@ -8,7 +9,7 @@ use symphonia::core::errors::Error;
 use symphonia::core::formats::{
     FormatOptions, FormatReader, SeekMode, SeekTo, TrackType, probe::Hint,
 };
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{Time, TimeBase};
 
@@ -25,13 +26,45 @@ enum Codec {
     Other(Box<dyn AudioDecoder>),
 }
 
-/// The file of a sound, which stays packed in memory.
+/// The file of a sound. It stays packed, in memory or where it is.
 #[derive(Clone)]
-pub(crate) struct File(pub(crate) Arc<[u8]>);
+pub(crate) struct File(pub(crate) Arc<dyn RandomRead>);
 
-impl AsRef<[u8]> for File {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
+/// Reads a file from a place on.
+struct Reader {
+    file: File,
+    at: u64,
+}
+
+impl Read for Reader {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let left = self.file.0.len().saturating_sub(self.at);
+        let count = usize::try_from(left).map_or(buf.len(), |left| left.min(buf.len()));
+        self.file.0.read_at(self.at, &mut buf[..count])?;
+        self.at += count as u64;
+        Ok(count)
+    }
+}
+
+impl Seek for Reader {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        let at = match to {
+            SeekFrom::Start(at) => Some(at),
+            SeekFrom::End(by) => self.file.0.len().checked_add_signed(by),
+            SeekFrom::Current(by) => self.at.checked_add_signed(by),
+        };
+        self.at = at.ok_or(io::ErrorKind::InvalidInput)?;
+        Ok(self.at)
+    }
+}
+
+impl MediaSource for Reader {
+    fn is_seekable(&self) -> bool {
+        true
+    }
+
+    fn byte_len(&self) -> Option<u64> {
+        Some(self.file.0.len())
     }
 }
 
@@ -63,8 +96,8 @@ pub(crate) struct Decoder {
 
 impl Opened {
     fn new(file: &File) -> Result<Self, String> {
-        let source =
-            MediaSourceStream::new(Box::new(Cursor::new(file.clone())), Default::default());
+        let file = file.clone();
+        let source = MediaSourceStream::new(Box::new(Reader { file, at: 0 }), Default::default());
         let (format, metadata) = (FormatOptions::default(), MetadataOptions::default());
         let format = symphonia::default::get_probe().probe(&Hint::new(), source, format, metadata);
         let format = format.map_err(|error| error.to_string())?;
@@ -274,7 +307,7 @@ mod tests {
     const RATE: u32 = 48_000;
 
     fn decoder(bytes: &[u8]) -> Decoder {
-        Decoder::open(File(bytes.into()), 1.0, RATE).unwrap()
+        Decoder::open(File(Arc::new(bytes.to_vec())), 1.0, RATE).unwrap()
     }
 
     fn rest(decoder: &mut Decoder) -> Vec<f32> {
@@ -367,11 +400,13 @@ mod tests {
 
     #[test]
     fn broken_files_end_or_are_refused() {
-        assert!(Decoder::open(File([][..].into()), 1.0, RATE).is_err());
-        assert!(Decoder::open(File(vec![7; 5000].into()), 1.0, RATE).is_err());
+        assert!(Decoder::open(File(Arc::new(Vec::new())), 1.0, RATE).is_err());
+        assert!(Decoder::open(File(Arc::new(vec![7; 5000])), 1.0, RATE).is_err());
         for (name, file) in TONES {
             for cut in [file.len() / 3, file.len() / 2] {
-                if let Ok(mut decoder) = Decoder::open(File(file[..cut].into()), 1.0, RATE) {
+                if let Ok(mut decoder) =
+                    Decoder::open(File(Arc::new(file[..cut].to_vec())), 1.0, RATE)
+                {
                     let sound = rest(&mut decoder);
                     assert!(sound.len() < 2 * 48_000, "{name}");
                 }
@@ -380,7 +415,7 @@ mod tests {
             for at in (400..torn.len()).step_by(97) {
                 torn[at] ^= 0x5a;
             }
-            if let Ok(mut decoder) = Decoder::open(File(torn.into()), 1.0, RATE) {
+            if let Ok(mut decoder) = Decoder::open(File(Arc::new(torn)), 1.0, RATE) {
                 let sound = rest(&mut decoder);
                 assert!(sound.iter().all(|one| one.abs() <= 4.0), "{name}");
                 decoder.jump(0.5);
@@ -398,6 +433,57 @@ mod tests {
             }
             decoder.jump(f64::NAN);
             assert!(rest(&mut decoder).len() > 80_000, "{name}");
+        }
+    }
+
+    /// `ROWL_LONG=/path/to/an/hour.ogg cargo test -p rowl-audio hour_long -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a long file, and is there to be looked at"]
+    fn hour_long_files_take_little_memory() {
+        struct Disk(std::fs::File, u64);
+        impl RandomRead for Disk {
+            fn len(&self) -> u64 {
+                self.1
+            }
+            fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
+                let mut file = &self.0;
+                file.seek(SeekFrom::Start(offset))?;
+                file.read_exact(buf)
+            }
+        }
+        let most = || {
+            let status = std::fs::read_to_string("/proc/self/status").unwrap();
+            let line = status
+                .lines()
+                .find(|line| line.starts_with("VmHWM"))
+                .unwrap();
+            line.trim_start_matches("VmHWM:").trim().to_owned()
+        };
+        for path in std::env::var("ROWL_LONG").unwrap().split(',') {
+            let file = std::fs::File::open(path).unwrap();
+            let size = file.metadata().unwrap().len();
+            let (before, start) = (most(), std::time::Instant::now());
+            let mut decoder = Decoder::open(File(Arc::new(Disk(file, size))), 1.0, RATE).unwrap();
+            let opened = start.elapsed();
+            assert!(decoder.jump(3000.0));
+            let mut sound = Vec::new();
+            decoder.next(&mut sound);
+            let jumped = start.elapsed() - opened;
+            let mut frames = sound.len() / 2;
+            while {
+                sound.clear();
+                decoder.next(&mut sound)
+            } {
+                frames += sound.len() / 2;
+            }
+            let seconds = frames / RATE as usize;
+            let whole = start.elapsed();
+            println!(
+                "{path}: {} MB, opened {opened:?}, jump {jumped:?}, {seconds} s in {whole:?}, \
+                 memory {before} -> {}",
+                size >> 20,
+                most()
+            );
         }
     }
 }

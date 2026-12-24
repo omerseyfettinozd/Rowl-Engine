@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_module::{
     Access, EventPolicy, EventRecord, EventTypeDesc, EventTypeId, Module, ModuleKind,
@@ -12,14 +12,17 @@ use rowl_story::{Story, start_scene};
 use rowl_util::Id;
 
 use crate::audio::Speaker;
-use crate::order::{Change, Channel, Filter, Music, Order, Sound};
+use crate::order::{Bed, Change, Channel, Filter, Music, Order, Sound};
 
 /// The channel of the music in saves.
 const MUSIC: &str = "music";
+/// Before the name of a bed of ambience in saves.
+const BED: &str = "ambience/";
 /// Seconds in which a voice goes when the line is over.
 const CUT_OFF: f32 = 0.05;
 /// How the music changes when an old game goes on.
-const RESUME: Change = Change::Cross(0.3);
+const RESUME: Change = Change::Cross(RESUMED);
+const RESUMED: f32 = 0.3;
 /// Seconds of a change of music that names none.
 const CHANGE: f32 = 1.0;
 
@@ -110,8 +113,17 @@ impl Module for AudioModule {
             number("pitch", 1.0),
             number("delay", 0.0),
             ("slot", FieldType::Int, None),
+            // For music and ambience. What is not said is `null`.
+            ("seconds", FieldType::Any, None),
+            ("bed", FieldType::Any, None),
+            ("loop", FieldType::Any, None),
+            ("filter", FieldType::Text, None),
         ];
-        let stop = [channel.clone(), number("seconds", CUT_OFF.into())];
+        let stop = [
+            channel.clone(),
+            number("seconds", CUT_OFF.into()),
+            ("bed", FieldType::Any, None),
+        ];
         let volume = [channel, number("value", 1.0)];
         let play = event("rowl.audio.play", &play, true, &[])?;
         let stop = event("rowl.audio.stop", &stop, true, &[])?;
@@ -126,9 +138,17 @@ impl Module for AudioModule {
         ];
         let speakers = event("rowl.audio.speakers", &about, false, &["name"])?;
         let component = registrar.lookup("rowl.music")?;
+        let beds = registrar.lookup("rowl.ambience")?;
         let conductor = Conductor {
             wanted: None,
+            beds: BTreeMap::new(),
             live: None,
+            live_beds: BTreeMap::new(),
+            bed_component: beds,
+            bed_name: registrar.field("rowl.ambience", "bed")?,
+            bed_gain: registrar.field("rowl.ambience", "gain")?,
+            bed_query: None,
+            asked: registrar.lookup_event("rowl.story.sound")?,
             component,
             gain: registrar.field("rowl.music", "gain")?,
             query: None,
@@ -144,11 +164,12 @@ impl Module for AudioModule {
         let c = &conductor;
         let mut access = Access::new()
             .reads(component)
+            .reads(beds)
             .reads_res::<Story>()
             .writes_res::<Mouth>()
             .writes_res::<NowPlaying>();
         for kind in [
-            c.play, c.stop, c.volume, c.start, c.enter, c.exit, c.resume, c.line,
+            c.play, c.stop, c.volume, c.asked, c.start, c.enter, c.exit, c.resume, c.line,
         ] {
             access = access.listens(kind);
         }
@@ -254,8 +275,18 @@ impl<'a> Read<'a> {
 struct Conductor {
     /// The music as it was left in the last frame.
     wanted: Option<Playing>,
+    /// The same for the beds of ambience, by name.
+    beds: BTreeMap<String, Playing>,
     /// How loud the music of the live scene was then.
-    live: Option<f64>,
+    live: Option<Live>,
+    /// How loud its beds were.
+    live_beds: BTreeMap<String, Live>,
+    bed_component: ComponentTypeId,
+    bed_name: Field<String>,
+    bed_gain: Field<f64>,
+    bed_query: Option<PreparedQuery>,
+    /// A script asks.
+    asked: EventTypeId,
     component: ComponentTypeId,
     gain: Field<f64>,
     query: Option<PreparedQuery>,
@@ -332,6 +363,21 @@ fn conduct(data: &Read<'_>, now: &mut Option<Playing>, change: &mut Change) {
     }
 }
 
+fn bed(playing: &Playing) -> Bed {
+    Bed {
+        asset: playing.asset.clone(),
+        gain: playing.gain as f32,
+        filter: filter(&playing.filter),
+    }
+}
+
+/// The beds among what plays, by name.
+fn beds_of(playing: &BTreeMap<String, Playing>) -> BTreeMap<String, Playing> {
+    let beds = playing.iter();
+    let beds = beds.filter_map(|(key, bed)| Some((key.strip_prefix(BED)?.to_owned(), bed.clone())));
+    beds.collect()
+}
+
 fn sound(data: &Read<'_>, asset: &str) -> Sound {
     let slot = match data.number("slot", 0.0) as i64 {
         0 => None,
@@ -368,16 +414,131 @@ struct Score<'a> {
     story: &'a Story,
     now: Option<Playing>,
     change: Change,
+    beds: BTreeMap<String, Playing>,
+    /// Seconds in which the beds change, by name.
+    fades: BTreeMap<String, f32>,
+    /// The music was ended, so it begins anew even if it is the same.
+    ended: bool,
     orders: Vec<Order>,
 }
 
+/// How loud something of the live scene is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Live {
+    object: Option<Id>,
+    gain: f64,
+    /// The same in the file of the scene.
+    written: f64,
+}
+
+impl Live {
+    fn new(story: &Story, object: Option<Id>, kind: &str, gain: f64) -> Self {
+        let objects = story.scene().map_or(&[][..], |scene| &scene.doc().objects);
+        let found = objects.iter().find(|other| Some(other.id) == object);
+        let mut components = found.into_iter().flat_map(|object| &object.components);
+        let component = components.find(|component| component.type_name.as_str() == kind);
+        Self {
+            object,
+            gain,
+            written: component.map_or(1.0, |found| Read(&found.data).number("gain", 1.0)),
+        }
+    }
+
+    /// Whether somebody changed it. When a scene begins, its file was heard already.
+    fn changed(&self, before: Option<Self>) -> bool {
+        match before.filter(|before| before.object == self.object) {
+            Some(before) => before.gain != self.gain,
+            None => self.gain != self.written,
+        }
+    }
+}
+
 impl Score<'_> {
+    /// Something else for a bed. Without a file it falls silent.
+    fn lay(&mut self, data: &Read<'_>, asset: &str, seconds: f64, filter: &str) {
+        let name = data.text("bed").to_owned();
+        self.fades.insert(name.clone(), seconds.max(0.0) as f32);
+        if asset.is_empty() {
+            self.beds.remove(&name);
+        } else {
+            let bed = Playing {
+                gain: data.number("gain", 1.0),
+                filter: filter.to_owned(),
+                ..playing(asset)
+            };
+            self.beds.insert(name, bed);
+        }
+    }
+
+    /// Every bed falls silent.
+    fn clear(&mut self, seconds: f64) {
+        for name in std::mem::take(&mut self.beds).into_keys() {
+            self.fades.insert(name, seconds.max(0.0) as f32);
+        }
+    }
+
     /// The line is over, and with it all that was said.
     fn hush(&mut self) {
         // Of the lines that went by in one frame only the last one is heard.
         self.orders
             .retain(|order| !matches!(order, Order::Play(sound) if sound.speaks));
         self.orders.push(Order::Stop(Channel::Voice, CUT_OFF));
+    }
+}
+
+/// Someone wants something to be heard.
+fn play(data: &Read<'_>, score: &mut Score<'_>) {
+    let channel = data.text("channel");
+    let known = Channel::parse(channel);
+    if known.is_none() && !channel.is_empty() {
+        tracing::warn!("there is no sound channel `{channel}`");
+    }
+    let asset = data.text("asset");
+    if asset.is_empty() {
+        tracing::warn!("a sound to be played has no asset");
+        return;
+    }
+    match known.unwrap_or(Channel::Sound) {
+        Channel::Music => {
+            let now = score.now.take().filter(|now| now.asset == asset);
+            let mut now = now.unwrap_or_else(|| {
+                let seconds = data.number("seconds", 0.0) as f32;
+                score.change = match seconds > 0.0 {
+                    true => Change::Cross(seconds),
+                    false => Change::Cut,
+                };
+                playing(asset)
+            });
+            now.gain = data.number("gain", 1.0);
+            now.looped = data.0.get("loop") != Some(&Value::Bool(false));
+            data.text("filter").clone_into(&mut now.filter);
+            score.now = Some(now);
+        }
+        Channel::Ambience => {
+            let seconds = data.number("seconds", CHANGE.into());
+            score.lay(data, asset, seconds, data.text("filter"));
+        }
+        channel => score.orders.push(Order::Play(Sound {
+            channel,
+            ..sound(data, asset)
+        })),
+    }
+}
+
+fn stop(data: &Read<'_>, score: &mut Score<'_>) {
+    let seconds = data.number("seconds", CUT_OFF.into());
+    match Channel::parse(data.text("channel")) {
+        Some(Channel::Music) => {
+            (score.now, score.ended) = (None, true);
+            score.change = Change::Cross(seconds as f32);
+        }
+        // Only one bed; without a name all of them end.
+        Some(Channel::Ambience) if matches!(data.0.get("bed"), Some(Value::Text(_))) => {
+            score.lay(data, "", seconds, "");
+        }
+        Some(Channel::Ambience) => score.clear(seconds),
+        Some(channel) => score.orders.push(Order::Stop(channel, seconds as f32)),
+        None => tracing::warn!("there is no sound channel `{}`", data.text("channel")),
     }
 }
 
@@ -388,8 +549,9 @@ impl Conductor {
         if kind == self.start {
             // A new game begins in silence, unless its first scene has music.
             if start_scene(score.story.book(), &event.data).is_some() {
-                score.now = None;
-                let channels = [Channel::Sound, Channel::Voice, Channel::Ambience];
+                (score.now, score.ended) = (None, true);
+                score.clear(CUT_OFF.into());
+                let channels = [Channel::Sound, Channel::Voice];
                 let stop = channels.map(|channel| Order::Stop(channel, CUT_OFF));
                 score.orders.extend(stop);
             }
@@ -411,37 +573,13 @@ impl Conductor {
                 }));
             }
         } else if kind == self.play {
-            let channel = data.text("channel");
-            let known = Channel::parse(channel);
-            if known.is_none() && !channel.is_empty() {
-                tracing::warn!("there is no sound channel `{channel}`");
-            }
-            let asset = data.text("asset");
-            if asset.is_empty() {
-                tracing::warn!("a sound to be played has no asset");
-            } else if known == Some(Channel::Music) {
-                let now = score.now.take().filter(|now| now.asset == asset);
-                let mut now = now.unwrap_or_else(|| {
-                    score.change = Change::Cut;
-                    playing(asset)
-                });
-                now.gain = data.number("gain", 1.0);
-                score.now = Some(now);
-            } else {
-                score.orders.push(Order::Play(Sound {
-                    channel: known.unwrap_or(Channel::Sound),
-                    ..sound(&data, asset)
-                }));
-            }
+            play(&data, score);
         } else if kind == self.stop {
-            let seconds = data.number("seconds", f64::from(CUT_OFF)) as f32;
-            match Channel::parse(data.text("channel")) {
-                Some(Channel::Music) => {
-                    score.now = None;
-                    score.change = Change::Cross(seconds);
-                }
-                Some(channel) => score.orders.push(Order::Stop(channel, seconds)),
-                None => tracing::warn!("there is no sound channel `{}`", data.text("channel")),
+            stop(&data, score);
+        } else if kind == self.asked {
+            match data.0.get("stop") {
+                Some(Value::Bool(true)) => stop(&data, score),
+                _ => play(&data, score),
             }
         } else if kind == self.volume {
             let channel = data.text("channel");
@@ -457,6 +595,10 @@ impl Conductor {
         let data = Read(&component.data);
         match component.type_name.as_str() {
             "rowl.music" => conduct(&data, &mut score.now, &mut score.change),
+            "rowl.ambience" => {
+                let seconds = data.number("duration", CHANGE.into());
+                score.lay(&data, data.text("track"), seconds, data.text("dsp_filter"));
+            }
             "rowl.sound" => {
                 let asset = data.text("track");
                 if !asset.is_empty() {
@@ -472,7 +614,7 @@ impl Conductor {
     }
 
     /// How loud the music of the live scene is; a script or an animation may change it.
-    fn live(&mut self, cx: &SystemCtx<'_>) -> Result<Option<f64>, SystemError> {
+    fn live(&mut self, cx: &SystemCtx<'_>) -> Result<Option<Live>, SystemError> {
         let Some(query) = &mut self.query else {
             return Ok(None);
         };
@@ -480,22 +622,72 @@ impl Conductor {
             return Ok(None);
         };
         let music = cx.scene.get(object, self.component)?;
-        Ok(music.and_then(|music| music.read(self.gain)))
+        let gain = music.and_then(|music| music.read(self.gain));
+        let story = cx.res.get::<Story>()?;
+        let object = cx.scene.objects().id_of(object);
+        Ok(gain.map(|gain| Live::new(story, object, "rowl.music", gain)))
+    }
+}
+
+impl Conductor {
+    /// How loud the beds of the live scene are, by name.
+    fn live_beds(&mut self, cx: &SystemCtx<'_>) -> Result<BTreeMap<String, Live>, SystemError> {
+        let mut gains = BTreeMap::new();
+        let Some(query) = &mut self.bed_query else {
+            return Ok(gains);
+        };
+        let story = cx.res.get::<Story>()?;
+        for object in cx.scene.query(query) {
+            if let Some(bed) = cx.scene.get(object, self.bed_component)?
+                && let Some(gain) = bed.read(self.bed_gain)
+            {
+                let name = bed.read(self.bed_name).unwrap_or_default();
+                let object = cx.scene.objects().id_of(object);
+                let live = Live::new(story, object, "rowl.ambience", gain);
+                gains.insert(name.to_owned(), live);
+            }
+        }
+        Ok(gains)
+    }
+
+    /// Orders whatever is not the same as in the last frame.
+    fn lay_beds(
+        &self,
+        beds: &BTreeMap<String, Playing>,
+        fades: &BTreeMap<String, f32>,
+        orders: &mut Vec<Order>,
+    ) {
+        let names: BTreeSet<_> = beds.keys().chain(self.beds.keys()).collect();
+        for name in names {
+            let (new, old) = (beds.get(name), self.beds.get(name));
+            if new.map(|bed| &bed.asset) != old.map(|bed| &bed.asset) {
+                // Nobody asked for it: a loaded game, or a step back.
+                let seconds = fades.get(name).copied().unwrap_or(RESUMED);
+                orders.push(Order::Bed(name.clone(), new.map(bed), seconds));
+            } else if let Some(new) = new
+                && !same_but_for_time(Some(new), old)
+            {
+                orders.push(Order::BedSound(name.clone(), bed(new)));
+            }
+        }
     }
 }
 
 impl System for Conductor {
     fn setup(&mut self, cx: &mut SetupCtx<'_>) -> Result<(), SystemError> {
         self.query = Some(cx.prepare(QuerySpec::new().with(self.component)));
+        self.bed_query = Some(cx.prepare(QuerySpec::new().with(self.bed_component)));
         Ok(())
     }
 
     fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
         let live = self.live(cx)?;
+        let live_beds = self.live_beds(cx)?;
         let events = cx.events.read();
         if std::mem::take(&mut cx.res.get_mut::<Mouth>()?.over) {
             self.wanted = None;
         }
+        let found_beds = beds_of(&cx.res.get::<NowPlaying>()?.0);
         // A loaded game, or a step back, puts its own music here.
         let found = cx.res.get::<NowPlaying>()?.0.get(MUSIC).cloned();
         let foreign = !same_but_for_time(found.as_ref(), self.wanted.as_ref());
@@ -503,6 +695,9 @@ impl System for Conductor {
             story: cx.res.get::<Story>()?,
             now: found.clone(),
             change: if foreign { RESUME } else { Change::Cut },
+            beds: found_beds.clone(),
+            fades: BTreeMap::new(),
+            ended: false,
             orders: Vec::new(),
         };
         for event in &events {
@@ -511,17 +706,23 @@ impl System for Conductor {
         let Score {
             mut now,
             change,
+            mut beds,
+            fades,
+            ended,
             mut orders,
             ..
         } = score;
         if live != self.live {
+            let gain = live
+                .filter(|live| live.changed(self.live))
+                .map(|live| live.gain);
             self.live = live;
-            if let (Some(now), Some(live)) = (&mut now, live) {
-                now.gain = live;
+            if let (Some(now), Some(gain)) = (&mut now, gain) {
+                now.gain = gain;
             }
         }
         let asset = |playing: &Option<Playing>| playing.as_ref().map(|now| now.asset.clone());
-        if asset(&now) != asset(&self.wanted) {
+        if asset(&now) != asset(&self.wanted) || ended && now.is_some() {
             orders.push(Order::Music(now.as_ref().map(music), change));
         } else if let Some(now) = &now
             && !same_but_for_time(Some(now), self.wanted.as_ref())
@@ -532,6 +733,16 @@ impl System for Conductor {
                 looped: now.looped,
             });
         }
+        // As above: only what changed while the scene goes on.
+        for (name, live) in &live_beds {
+            if live.changed(self.live_beds.get(name).copied())
+                && let Some(bed) = beds.get_mut(name)
+            {
+                bed.gain = live.gain;
+            }
+        }
+        self.live_beds = live_beds;
+        self.lay_beds(&beds, &fades, &mut orders);
         if !orders.is_empty() {
             let speaker = &mut cx.res.get_mut::<Mouth>()?.speaker;
             orders.into_iter().for_each(|order| speaker.order(order));
@@ -544,6 +755,13 @@ impl System for Conductor {
             };
         }
         self.wanted = now;
+        if beds != found_beds {
+            let playing = &mut cx.res.get_mut::<NowPlaying>()?.0;
+            playing.retain(|key, _| !key.starts_with(BED));
+            let named = beds.iter();
+            playing.extend(named.map(|(name, bed)| (format!("{BED}{name}"), bed.clone())));
+        }
+        self.beds = beds;
         Ok(())
     }
 }

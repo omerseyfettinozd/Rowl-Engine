@@ -61,8 +61,20 @@ fn package(files: &[(&str, &str)]) -> LayerSource {
 }
 
 fn read(vfs: &Vfs, path: &str) -> Option<String> {
+    let opened = vfs.open(&p(path), 1000);
     match vfs.read(&p(path), 1000) {
-        Ok(data) => Some(String::from_utf8(data).unwrap()),
+        Ok(data) => {
+            let opened = opened.unwrap();
+            assert_eq!(opened.len(), data.len() as u64);
+            for (at, byte) in (0..).zip(&data) {
+                let mut one = [0];
+                opened.read_at(at, &mut one).unwrap();
+                assert_eq!(one, [*byte]);
+            }
+            assert!(opened.read_at(opened.len(), &mut [0]).is_err());
+            Some(String::from_utf8(data).unwrap())
+        }
+        Err(VfsError::NotFound(_)) if opened.is_ok() => panic!("{path} can be opened"),
         Err(VfsError::NotFound(found)) => {
             assert_eq!(found, p(path));
             None

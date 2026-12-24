@@ -241,7 +241,11 @@ fn data<const N: usize>(fields: [(&str, Value); N]) -> Data {
 fn moment(story: &Story, playing: &NowPlaying, state: State) -> Option<Moment> {
     Some(Moment {
         position: story.position()?,
-        variables: story.values(Scope::Game),
+        variables: {
+            let mut variables = story.values(Scope::Game);
+            variables.extend(story.dice());
+            variables
+        },
         state,
         audio: playing.0.clone(),
         trail: story.trail().to_vec(),

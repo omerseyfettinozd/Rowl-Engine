@@ -6,13 +6,13 @@ use std::time::{Duration, Instant};
 
 use rowl_schema::Value;
 use rowl_script::{Limits, LuauScripts};
-use rowl_story::{SceneScript, ScriptMoment, ScriptVariables, StoryScripts};
+use rowl_story::{Pace, SceneScript, ScriptHost, ScriptMoment, StoryScripts};
 use rowl_util::Id;
 
 /// Takes everything, except for unknown names and `null`.
-struct Vars(BTreeMap<String, Value>);
+struct Vars(BTreeMap<String, Value>, Vec<String>, u64);
 
-impl ScriptVariables for Vars {
+impl ScriptHost for Vars {
     fn get(&self, name: &str) -> Option<Value> {
         self.0.get(name).cloned()
     }
@@ -25,6 +25,41 @@ impl ScriptVariables for Vars {
         }
         *old = value.clone();
         Ok(())
+    }
+
+    fn scene(&self) -> &str {
+        "The meadow"
+    }
+
+    fn look(&self, object: &str, field: &str) -> Result<Value, String> {
+        match object {
+            "lamp" => Ok(Value::Text(field.to_owned())),
+            _ => Err(format!("no `{object}`")),
+        }
+    }
+
+    fn change(
+        &mut self,
+        object: &str,
+        field: &str,
+        value: &Value,
+        by: Pace<'_>,
+    ) -> Result<(), String> {
+        self.look(object, field)?;
+        let value = serde_json::to_string(value).unwrap();
+        let Pace { seconds, easing } = by;
+        self.1
+            .push(format!("{object} {field} {value} {seconds} {easing}"));
+        Ok(())
+    }
+
+    fn sound(&mut self, sound: BTreeMap<String, Value>) {
+        self.1.push(serde_json::to_string(&sound).unwrap());
+    }
+
+    fn dice(&mut self) -> u64 {
+        self.2 = self.2.wrapping_add(1 << 61);
+        self.2
     }
 }
 
@@ -39,7 +74,8 @@ fn vars() -> Vars {
         ("bag", list),
         ("love", map),
     ];
-    Vars(all.map(|(name, value)| (name.to_owned(), value)).into())
+    let all = all.map(|(name, value)| (name.to_owned(), value));
+    Vars(all.into(), Vec::new(), 0)
 }
 
 fn engine() -> LuauScripts {
@@ -340,7 +376,7 @@ fn values_have_limits() {
 /// A variable that takes its time, like a computer that is busy with something else.
 struct Slow(Duration);
 
-impl ScriptVariables for Slow {
+impl ScriptHost for Slow {
     fn get(&self, _: &str) -> Option<Value> {
         std::thread::sleep(self.0);
         Some(Value::Int(1))
@@ -348,6 +384,24 @@ impl ScriptVariables for Slow {
 
     fn set(&mut self, _: &str, _: &Value) -> Result<(), String> {
         Ok(())
+    }
+
+    fn scene(&self) -> &str {
+        ""
+    }
+
+    fn look(&self, _: &str, _: &str) -> Result<Value, String> {
+        Ok(Value::Null)
+    }
+
+    fn change(&mut self, _: &str, _: &str, _: &Value, _: Pace<'_>) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn sound(&mut self, _: BTreeMap<String, Value>) {}
+
+    fn dice(&mut self) -> u64 {
+        0
     }
 }
 
@@ -487,7 +541,7 @@ fn the_world_outside_is_not_there() {
         assert_eq!(n_after(&engine, &body), Ok(Value::Bool(true)), "{name}");
     }
     // The bot, a loaded game and a step back could not see the same.
-    let random = error("math.random()");
+    let random = holds("math.random() > 0.5").unwrap_err();
     assert!(random.contains("math.random"), "{random}");
     assert!(error("math.randomseed(1)").contains("math.randomseed"));
     // Compiled code could break the engine.
@@ -573,4 +627,153 @@ fn a_callback_is_fast_enough() {
     assert_eq!(vars.0["n"], Value::Int(1_001));
     let each = start.elapsed() / 1_000;
     assert!(each < Duration::from_millis(1), "{each:?}");
+}
+
+/// What the body asks for.
+fn asked(body: &str) -> Result<Vec<String>, String> {
+    let mut vars = vars();
+    let code = format!("function on_enter()\n{body}\nend");
+    engine().run(&script(&code), ScriptMoment::Enter, &mut vars)?;
+    Ok(vars.1)
+}
+
+#[test]
+fn a_script_changes_the_scene() {
+    let body = "rowl.set('lamp', 'sprite.opacity', 0.5, 2, 'ease_in')
+        rowl.set('lamp', 'transform.position', {10, 20})
+        rowl.set('lamp', 'transition.tint', {color = '#ff0000'}, 0.5)
+        rowl.set('lamp', 'sprite.image', rowl.get('lamp', 'a.b') .. rowl.scene)";
+    let expected = [
+        "lamp sprite.opacity 0.5 2 ease_in",
+        "lamp transform.position [10,20] 0 ",
+        r##"lamp transition.tint {"color":"#ff0000"} 0.5 "##,
+        r#"lamp sprite.image "a.bThe meadow" 0 "#,
+    ];
+    assert_eq!(asked(body).unwrap(), expected);
+    for (body, why) in [
+        ("rowl.set('door', 'a.b', 1)", "script:2: no `door`"),
+        ("rowl.get('door', 'a.b')", "script:2: no `door`"),
+        ("rowl.set('lamp', 'a.b', 1, -1)", "from 0 to 3600"),
+        ("rowl.set('lamp', 'a.b', 1, 0/0)", "from 0 to 3600"),
+        ("rowl.set('lamp', 'a.b', print)", "`a.b`: only numbers"),
+        ("rowl.scene = 'x'", "readonly"),
+    ] {
+        let error = asked(body).expect_err(body);
+        assert!(error.contains(why), "{body}: {error}");
+    }
+}
+
+#[test]
+fn a_script_asks_for_sounds() {
+    let body = "rowl.play('door.ogg')
+        rowl.play('asset:rain.ogg', {channel = 'ambience', bed = 'rain', seconds = 2, gain = 0.5})
+        rowl.play('a.ogg', {channel = 'music', loop = false, filter = 'cave', slot = 3})
+        rowl.stop('music', {seconds = 1.5})
+        rowl.stop('voice')";
+    let expected = [
+        r#"{"asset":"asset:door.ogg"}"#,
+        r#"{"asset":"asset:rain.ogg","bed":"rain","channel":"ambience","gain":0.5,"seconds":2.0}"#,
+        r#"{"asset":"asset:a.ogg","channel":"music","filter":"cave","loop":false,"slot":3}"#,
+        r#"{"channel":"music","seconds":1.5,"stop":true}"#,
+        r#"{"channel":"voice","stop":true}"#,
+    ];
+    assert_eq!(asked(body).unwrap(), expected);
+    for (body, why) in [
+        ("rowl.play('')", "script:2: the sound has no name"),
+        (
+            "rowl.play('a', {volume = 1})",
+            "script:2: a sound has no `volume`, only",
+        ),
+        ("rowl.play('a', {'x'})", "a sound has no"),
+        (
+            "rowl.play('a', {channel = 'loud'})",
+            "no channel `loud`, only `sound`",
+        ),
+        ("rowl.stop('loud')", "no channel `loud`"),
+        (
+            "rowl.stop('music', {channel = 'voice'})",
+            "only `seconds` and `bed`",
+        ),
+        ("rowl.play('a', {gain = -1})", "`gain` has to be a number"),
+        (
+            "rowl.play('a', {gain = 1/0})",
+            "`gain`: the number is not finite",
+        ),
+        (
+            "rowl.play('a', {slot = 1.5})",
+            "`slot` has to be a whole number",
+        ),
+        ("rowl.play('a', {bed = 1})", "`bed` has to be a text"),
+        (
+            "rowl.play('a', {loop = 1})",
+            "`loop` has to be `true` or `false`",
+        ),
+    ] {
+        let error = asked(body).expect_err(body);
+        assert!(error.contains(why), "{body}: {error}");
+    }
+}
+
+#[test]
+fn a_script_listens_to_what_happens() {
+    let engine = engine();
+    let code = "local seen = 0
+        rowl.on('line', function(e) rowl.var_set('name', e.name .. e.line) seen += 1 end)
+        rowl.on('line', function(e) rowl.var_set('n', seen) end)
+        rowl.on('choice', function(e) rowl.var_set('name', e.name .. e.option .. e.id) end)
+        rowl.on('enter', function() rowl.on('enter', function() error('late') end) end)
+        function on_line(line) rowl.var_set('name', 'function ' .. line) end";
+    let run = |code: &str, moment| {
+        let mut vars = vars();
+        engine.run(&script(code), moment, &mut vars).unwrap();
+        ["name", "n"].map(|name| vars.0[name].clone())
+    };
+    let is = |name: &str, n| [Value::Text(name.to_owned()), Value::Int(n)];
+    let option = Id::new_v7();
+    assert_eq!(run(code, ScriptMoment::Line(3)), is("line3", 1));
+    let chosen = format!("choice2{option}");
+    assert_eq!(run(code, ScriptMoment::Choice(2, option)), is(&chosen, 1));
+    assert_eq!(run(code, ScriptMoment::Enter), is("Çağrı", 1));
+    assert_eq!(run(code, ScriptMoment::Exit), is("Çağrı", 1));
+    // A script that does not listen to choices does not run then.
+    let loose = "rowl.var_set('n', 9)";
+    assert_eq!(run(loose, ScriptMoment::Exit), is("Çağrı", 9));
+    assert_eq!(run(loose, ScriptMoment::Choice(1, option)), is("Çağrı", 1));
+    let named = "function on_choice(n, id) rowl.var_set('n', n) rowl.var_set('name', id) end";
+    let id = option.to_string();
+    assert_eq!(run(named, ScriptMoment::Choice(2, option)), is(&id, 2));
+    let wrong = error("rowl.on('jump', print)");
+    assert!(
+        wrong.contains("only `enter`, `line`, `choice`, `exit`"),
+        "{wrong}"
+    );
+}
+
+#[test]
+fn dice_are_thrown_fairly() {
+    let engine = engine();
+    let throw = |what: &str| n_after(&engine, &format!("rowl.var_set('n', {what})"));
+    // The test host gives 1/8, 2/8, 3/8 and so on.
+    assert_eq!(throw("math.random()").unwrap(), Value::Float(0.125));
+    let all = "{math.random(8), math.random(8), math.random(0, 7), math.random(-4, 3)}";
+    let all = throw(all).unwrap();
+    assert_eq!(all, Value::List([2, 3, 3, 0].map(Value::Int).to_vec()));
+    assert_eq!(throw("math.random(5, 5)").unwrap(), Value::Int(5));
+    let far = throw("math.random(-2^53, 2^53)").unwrap();
+    assert_eq!(far, Value::Int(-(3 << 51)));
+    // The rest of the library is still there.
+    assert_eq!(throw("math.floor(math.pi)").unwrap(), Value::Int(3));
+    for (what, why) in [
+        ("math.random(0)", "smaller number first"),
+        ("math.random(2, 1)", "smaller number first"),
+        ("math.random(1.5)", "whole numbers"),
+        ("math.random(nil, 5)", "whole numbers"),
+        ("math.random(2^60)", "whole numbers"),
+    ] {
+        let error = throw(what).unwrap_err();
+        assert!(
+            error.contains(why) && error.starts_with("script:2:"),
+            "{error}"
+        );
+    }
 }

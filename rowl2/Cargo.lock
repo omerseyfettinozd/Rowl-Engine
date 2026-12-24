@@ -2998,6 +2998,7 @@ dependencies = [
  "cpal",
  "opusic-sys",
  "rowl-module",
+ "rowl-platform",
  "rowl-save",
  "rowl-scene",
  "rowl-schema",
@@ -3238,6 +3239,7 @@ dependencies = [
  "rowl-schema",
  "rowl-story",
  "rowl-util",
+ "serde_json",
 ]
 
 [[package]]

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use mlua::chunk::ChunkMode;
 use mlua::{Error, Function, Lua, LuaOptions, MultiValue, StdLib, Table, VmState};
 use rowl_schema::Value;
-use rowl_story::{SceneScript, ScriptMoment, ScriptVariables, StoryScripts};
+use rowl_story::{Pace, SceneScript, ScriptHost, ScriptMoment, StoryScripts};
 
 /// Longer scripts are refused: the compiler does not count against [`Limits`].
 const MAX_SOURCE: usize = 1 << 20;
@@ -30,6 +30,31 @@ return function(place, wanted)
     for _, item in ipairs(place) do if item == wanted then return true end end
     return type(wanted) == "string" and place[wanted] ~= nil
 end"#;
+
+/// What `rowl.on` listens to.
+const MOMENTS: [&str; 4] = ["enter", "line", "choice", "exit"];
+/// Where a sound can be heard.
+const CHANNELS: [&str; 5] = ["sound", "music", "ambience", "voice", "ui"];
+/// What can be said about a sound, and the kind of value it needs.
+const SOUND: [(&str, Kind); 9] = [
+    ("channel", Kind::Text),
+    ("bed", Kind::Text),
+    ("filter", Kind::Text),
+    ("gain", Kind::Number),
+    ("pitch", Kind::Number),
+    ("delay", Kind::Number),
+    ("seconds", Kind::Number),
+    ("slot", Kind::Whole),
+    ("loop", Kind::Truth),
+];
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Text,
+    Number,
+    Whole,
+    Truth,
+}
 
 /// How much a call may take.
 #[derive(Clone, Copy, Debug)]
@@ -119,7 +144,7 @@ impl Watch {
         let count = self.interrupts.fetch_add(1, Ordering::Relaxed);
         let start = Duration::from_nanos(self.start.load(Ordering::Relaxed));
         let time = self.epoch.elapsed().saturating_sub(start);
-        if time <= self.limit || (count < MIN_INTERRUPTS && time <= self.limit * 10) {
+        if time <= self.limit || (count < MIN_INTERRUPTS && time <= self.limit.saturating_mul(10)) {
             return Ok(());
         }
         let mut stopped = lock(&self.stopped);
@@ -275,14 +300,21 @@ impl Vm {
             globals.raw_set(name, mlua::Value::Nil)?;
         }
         let math: Table = globals.raw_get("math")?;
-        for name in ["random", "randomseed"] {
+        let whys = [
+            // Scripts of scenes have their own.
+            (
+                "random",
+                "a condition would be another one each time it is looked at",
+            ),
+            (
+                "randomseed",
+                "a loaded game and a step back would see other numbers",
+            ),
+        ];
+        for (name, why) in whys {
             let refuse = lua.create_function(move |lua, _: MultiValue| -> mlua::Result<()> {
-                let why = "a loaded game and a step back would see other numbers";
-                Err(at_line(
-                    lua,
-                    1,
-                    &format!("`math.{name}` cannot be used: {why}"),
-                ))
+                let text = format!("`math.{name}` cannot be used: {why}");
+                Err(at_line(lua, 1, &text))
             })?;
             math.raw_set(name, refuse)?;
         }
@@ -396,51 +428,253 @@ impl Vm {
         &mut self,
         watch: &Watch,
         (name, source): (&str, &str),
-        (own, usual, line): (&str, &str, Option<usize>),
-        variables: &mut dyn ScriptVariables,
+        moment: Moment<'_>,
+        host: &mut dyn ScriptHost,
     ) -> mlua::Result<()> {
         let body = self.compile(name, source, None)?;
-        let variables = RefCell::new(variables);
-        let variables = &variables;
+        let title = host.scene().to_owned();
+        let host = &RefCell::new(host);
+        let handlers = &RefCell::new(Vec::new());
         self.lua.scope(|scope| {
             let get = scope.create_function(move |lua, name: String| {
                 watch.check(lua, 1)?;
-                let value = variables.borrow().get(&name);
+                let value = host.borrow().get(&name);
                 give(lua, &value.ok_or_else(|| unknown(lua, &name))?, false)
             })?;
             let set = scope.create_function(move |lua, (name, value): (String, mlua::Value)| {
                 watch.check(lua, 1)?;
                 let value = Read::default().value(&value, 0);
                 let value = value.map_err(|why| at_line(lua, 1, &format!("`{name}`: {why}")))?;
-                let done = variables.borrow_mut().set(&name, &value);
+                let done = host.borrow_mut().set(&name, &value);
                 done.map_err(|why| at_line(lua, 1, &why))
             })?;
+            let look = scope.create_function(move |lua, (object, field): (String, String)| {
+                watch.check(lua, 1)?;
+                let value = host.borrow().look(&object, &field);
+                give(lua, &value.map_err(|why| at_line(lua, 1, &why))?, false)
+            })?;
+            let change = scope.create_function(move |lua, all: Changed| {
+                watch.check(lua, 1)?;
+                let (object, field, value, seconds, easing) = all;
+                let wrong = |why: &str| at_line(lua, 1, &format!("`{field}`: {why}"));
+                let value = Read::default().value(&value, 0).map_err(wrong)?;
+                let seconds = seconds.unwrap_or_default();
+                if !(0.0..=MAX_SECONDS).contains(&seconds) {
+                    return Err(wrong("the seconds have to be from 0 to 3600"));
+                }
+                let easing = easing.as_deref().unwrap_or_default();
+                let by = Pace { seconds, easing };
+                let done = host.borrow_mut().change(&object, &field, &value, by);
+                done.map_err(|why| at_line(lua, 1, &why))
+            })?;
+            let play =
+                scope.create_function(move |lua, (asset, more): (String, Option<Table>)| {
+                    watch.check(lua, 1)?;
+                    let mut sound = sound(more).map_err(|why| at_line(lua, 1, &why))?;
+                    let asset = asset.strip_prefix("asset:").unwrap_or(&asset);
+                    if asset.is_empty() {
+                        return Err(at_line(lua, 1, "the sound has no name"));
+                    }
+                    sound.insert("asset".to_owned(), Value::Text(format!("asset:{asset}")));
+                    host.borrow_mut().sound(sound);
+                    Ok(())
+                })?;
+            let stop =
+                scope.create_function(move |lua, (channel, more): (String, Option<Table>)| {
+                    watch.check(lua, 1)?;
+                    let sound = sound(more).and_then(|mut sound| {
+                        if let Some(name) = sound
+                            .keys()
+                            .find(|name| !["seconds", "bed"].contains(&&***name))
+                        {
+                            return Err(format!(
+                                "`rowl.stop` has no `{name}`, only `seconds` and `bed`"
+                            ));
+                        }
+                        sound.insert("channel".to_owned(), Value::Text(known_channel(channel)?));
+                        sound.insert("stop".to_owned(), Value::Bool(true));
+                        Ok(sound)
+                    });
+                    host.borrow_mut()
+                        .sound(sound.map_err(|why| at_line(lua, 1, &why))?);
+                    Ok(())
+                })?;
+            let on = scope.create_function(move |lua, (name, handler): (String, Function)| {
+                let Some(known) = MOMENTS.iter().find(|known| **known == name) else {
+                    let all = MOMENTS.join("`, `");
+                    let text = format!("there is no `{name}` to listen to, only `{all}`");
+                    return Err(at_line(lua, 1, &text));
+                };
+                handlers.borrow_mut().push((*known, handler));
+                Ok(())
+            })?;
+            let random =
+                scope.create_function(move |lua, (a, b): (Option<f64>, Option<f64>)| {
+                    watch.check(lua, 1)?;
+                    let dice = host.borrow_mut().dice();
+                    throw(dice, a, b).map_err(|why| at_line(lua, 1, why))
+                })?;
+            // The rest of `math` stays as it is.
+            let math = self.world(self.globals.raw_get::<Table>("math")?)?;
+            math.raw_set("random", random)?;
+            math.set_readonly(true);
             let rowl = self.lua.create_table()?;
             rowl.raw_set("var_get", get)?;
             rowl.raw_set("var_set", set)?;
+            rowl.raw_set("get", look)?;
+            rowl.raw_set("set", change)?;
+            rowl.raw_set("play", play)?;
+            rowl.raw_set("stop", stop)?;
+            rowl.raw_set("on", on)?;
+            rowl.raw_set("scene", title.as_str())?;
             rowl.set_readonly(true);
             let world = self.world(&self.globals)?;
             world.raw_set("rowl", rowl)?;
+            world.raw_set("math", math)?;
             body.set_environment(world.clone())?;
             watch.begin();
             let call = || {
                 body.call::<()>(())?;
+                let Moment { own, usual, .. } = moment;
                 let wanted = if own.is_empty() { usual } else { own };
                 match world.raw_get(wanted)? {
-                    mlua::Value::Function(function) => function.call::<()>(line),
-                    _ if own.is_empty() => Ok(()),
+                    mlua::Value::Function(function) => match &moment.option {
+                        Some((number, id)) => function.call::<()>((*number, id.as_str()))?,
+                        None => function.call::<()>(moment.line)?,
+                    },
+                    _ if own.is_empty() => {}
                     _ => {
                         let text = format!("{name}: the script has no function `{own}`");
-                        Err(Error::RuntimeError(text))
+                        return Err(Error::RuntimeError(text));
                     }
                 }
+                // Handlers that are added now come too late.
+                for (listens, handler) in handlers.take() {
+                    if listens == moment.name {
+                        let event = self.lua.create_table()?;
+                        event.raw_set("name", moment.name)?;
+                        event.raw_set("line", moment.line)?;
+                        if let Some((number, id)) = &moment.option {
+                            event.raw_set("option", *number)?;
+                            event.raw_set("id", id.as_str())?;
+                        }
+                        handler.call::<()>(event)?;
+                    }
+                }
+                Ok(())
             };
             let result = call();
+            handlers.take();
             // Otherwise all that the script made would stay until it runs again.
             body.set_environment(self.globals.clone())?;
             result
         })
     }
+}
+
+/// Why a script is called.
+struct Moment<'a> {
+    /// As `rowl.on` knows it.
+    name: &'static str,
+    /// The function that the author named for it; may be blank.
+    own: &'a str,
+    /// The one that is called otherwise, if there is one.
+    usual: &'static str,
+    line: Option<usize>,
+    /// Number and id.
+    option: Option<(usize, String)>,
+}
+
+/// Object, field, value, seconds and easing.
+type Changed = (String, String, mlua::Value, Option<f64>, Option<String>);
+
+/// The longest that a change may take.
+const MAX_SECONDS: f64 = 3600.0;
+
+/// Whether a script has anything to do at this moment, as far as its text tells.
+fn option_matters(moment: &str, code: &str) -> bool {
+    moment != "choice" || code.contains("choice")
+}
+
+fn known_channel(name: String) -> Result<String, String> {
+    if CHANNELS.contains(&name.as_str()) {
+        return Ok(name);
+    }
+    let all = CHANNELS.join("`, `");
+    Err(format!("there is no channel `{name}`, only `{all}`"))
+}
+
+/// What a script says about a sound.
+fn sound(more: Option<Table>) -> Result<BTreeMap<String, Value>, String> {
+    let mut sound = BTreeMap::new();
+    let Some(more) = more else {
+        return Ok(sound);
+    };
+    for pair in more.pairs::<mlua::Value, mlua::Value>() {
+        let (key, value) = pair.map_err(|error| tell(&error))?;
+        let key = match &key {
+            mlua::Value::String(key) => key.to_string_lossy(),
+            _ => "?".to_owned(),
+        };
+        let kind = SOUND.iter().find(|(name, _)| *name == key);
+        let (_, kind) = kind.ok_or_else(|| {
+            let all: Vec<_> = SOUND.iter().map(|(name, _)| *name).collect();
+            format!("a sound has no `{key}`, only `{}`", all.join("`, `"))
+        })?;
+        let read = Read::default().value(&value, 0);
+        let read = read.map_err(|why| format!("`{key}`: {why}"))?;
+        let value = match (kind, read) {
+            (Kind::Text, Value::Text(name)) if key == "channel" => {
+                Value::Text(known_channel(name)?)
+            }
+            (Kind::Text, value @ Value::Text(_))
+            | (Kind::Truth, value @ Value::Bool(_))
+            | (Kind::Whole, value @ Value::Int(0..)) => value,
+            #[allow(clippy::cast_precision_loss, reason = "Luau has only 64-bit floats")]
+            (Kind::Number, Value::Int(number @ 0..)) => Value::Float(number as f64),
+            (Kind::Number, Value::Float(number)) if number >= 0.0 => Value::Float(number),
+            (kind, _) => {
+                let wanted = match kind {
+                    Kind::Text => "a text",
+                    Kind::Number => "a number that is not below 0",
+                    Kind::Whole => "a whole number that is not below 0",
+                    Kind::Truth => "`true` or `false`",
+                };
+                return Err(format!("`{key}` has to be {wanted}"));
+            }
+        };
+        sound.insert(key, value);
+    }
+    Ok(sound)
+}
+
+/// What `math.random` gives: a part of 1, or a whole number from 1 to `a`, or from `a` to `b`.
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    reason = "whole numbers are checked to be exact"
+)]
+fn throw(dice: u64, a: Option<f64>, b: Option<f64>) -> Result<f64, &'static str> {
+    const EXACT: f64 = 9_007_199_254_740_992.0;
+    let (from, to) = match (a, b) {
+        (None, None) => return Ok((dice >> 11) as f64 / EXACT),
+        (None, Some(_)) => return Err("`math.random` needs whole numbers"),
+        (Some(to), None) => (1.0, to),
+        (Some(from), Some(to)) => (from, to),
+    };
+    if [from, to]
+        .iter()
+        .any(|one| one.fract() != 0.0 || one.abs() > EXACT)
+    {
+        return Err("`math.random` needs whole numbers");
+    }
+    if from > to {
+        return Err("`math.random` needs the smaller number first");
+    }
+    let (from, to) = (from as i64, to as i64);
+    let count = u128::from(from.abs_diff(to)) + 1;
+    let step = (u128::from(dice) * count) >> 64;
+    Ok(from.saturating_add_unsigned(step as u64) as f64)
 }
 
 impl LuauScripts {
@@ -508,16 +742,35 @@ impl StoryScripts for LuauScripts {
         &self,
         script: &SceneScript,
         moment: ScriptMoment,
-        variables: &mut dyn ScriptVariables,
+        host: &mut dyn ScriptHost,
     ) -> Result<(), String> {
-        let function = match moment {
-            ScriptMoment::Enter => (&*script.on_enter, "on_enter", None),
-            ScriptMoment::Line(line) => (&*script.on_line, "on_line", Some(line)),
-            ScriptMoment::Exit => (&*script.on_exit, "on_exit", None),
+        let (name, own, usual) = match moment {
+            ScriptMoment::Enter => ("enter", &*script.on_enter, "on_enter"),
+            ScriptMoment::Line(_) => ("line", &*script.on_line, "on_line"),
+            ScriptMoment::Choice(..) => ("choice", "", "on_choice"),
+            ScriptMoment::Exit => ("exit", &*script.on_exit, "on_exit"),
         };
+        let moment = Moment {
+            name,
+            own,
+            usual,
+            line: match moment {
+                ScriptMoment::Line(line) => Some(line),
+                _ => None,
+            },
+            option: match moment {
+                ScriptMoment::Choice(number, id) => Some((number, id.to_string())),
+                _ => None,
+            },
+        };
+        // Most scripts do not care, and what stands outside of their functions would run again.
+        let cares = |code: &str| option_matters(moment.name, code);
         let mut vm = lock(&self.vm);
         let result = if !script.code.trim().is_empty() {
-            vm.run(&self.watch, ("script", &script.code), function, variables)
+            if !cares(&script.code) {
+                return Ok(());
+            }
+            vm.run(&self.watch, ("script", &script.code), moment, host)
         } else if let Some(path) = &script.file {
             let text = match vm.files.get(path) {
                 Some(text) => Arc::clone(text),
@@ -528,7 +781,10 @@ impl StoryScripts for LuauScripts {
                     text
                 }
             };
-            vm.run(&self.watch, (path, &text), function, variables)
+            if !cares(&text) {
+                return Ok(());
+            }
+            vm.run(&self.watch, (path, &text), moment, host)
         } else {
             Ok(())
         };

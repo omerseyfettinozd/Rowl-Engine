@@ -8,7 +8,7 @@ use rowl_schema::{
     ComponentSchema, Document, HistoryEntry, IfFalse, ProjectSet, SchemaRegistry, Scope, Value,
 };
 use rowl_story::{
-    Past, SceneScript, ScriptMoment, ScriptVariables, Shown, Story, StoryBook, StoryError,
+    Pace, Past, SceneScript, ScriptHost, ScriptMoment, Shown, Story, StoryBook, StoryError,
     StoryEvent, StoryProblem, StoryScripts,
 };
 use rowl_util::{Coded, Id, Severity};
@@ -118,6 +118,7 @@ fn schemas() -> SchemaRegistry {
         include_str!("../../../../schemas/rowl.set_variables.json"),
         include_str!("../../../../schemas/rowl.script.json"),
         include_str!("../../../../schemas/rowl.sprite.json"),
+        include_str!("../../../../schemas/rowl.transform.json"),
         include_str!("../../../../schemas/rowl.music.json"),
     ] {
         let schema = ComponentSchema::from_json(text.as_bytes()).unwrap();
@@ -162,6 +163,10 @@ fn log(story: &mut Story) -> String {
         }
         StoryEvent::Menu(_) => "?".into(),
         StoryEvent::Chosen { option, .. } => format!("!{}", name(option)),
+        StoryEvent::Change { field, value, .. } => {
+            format!("{field}={}", serde_json::to_string(&value).unwrap())
+        }
+        StoryEvent::Sound { sound, .. } => format!("sound{}", sound.len()),
         StoryEvent::End(_) => ".".into(),
         StoryEvent::Problem(problem) => problem.error.code().to_string(),
     });
@@ -458,33 +463,46 @@ impl StoryScripts for Fake {
     }
 
     /// The code is words: `enter`, `line` and `exit` choose the moment of the words after them,
-    /// `+x` adds to the text, `fail` fails and `name=json` sets a variable.
+    /// `+x` adds to the text, `fail` fails, `name=json` sets a variable, `object:field=json` a
+    /// field, `sound` asks for one, and `dice` throws them into `gold`.
     fn run(
         &self,
         script: &SceneScript,
         moment: ScriptMoment,
-        variables: &mut dyn ScriptVariables,
+        host: &mut dyn ScriptHost,
     ) -> Result<(), String> {
         let (name, line) = match moment {
             ScriptMoment::Enter => ("enter", String::new()),
             ScriptMoment::Line(line) => ("line", line.to_string()),
+            ScriptMoment::Choice(number, _) => ("choice", number.to_string()),
             ScriptMoment::Exit => ("exit", String::new()),
         };
         let mut now = false;
         for word in script.code.split(' ') {
-            if ["enter", "line", "exit"].contains(&word) {
+            if ["enter", "line", "choice", "exit"].contains(&word) {
                 now = word == name;
             } else if now && word == "fail" {
                 return Err("as asked".into());
+            } else if now && word == "sound" {
+                host.sound(BTreeMap::new());
+            } else if now && word == "dice" {
+                let dice = i64::try_from(host.dice() >> 1).unwrap();
+                host.set("gold", &Value::Int(dice))?;
             } else if let Some(more) = word.strip_prefix('+').filter(|_| now) {
-                let Some(Value::Text(old)) = variables.get("text") else {
+                let Some(Value::Text(old)) = host.get("text") else {
                     return Err("no text".into());
                 };
                 let new = Value::Text(format!("{old}{more}{line}"));
-                variables.set("text", &new)?;
+                host.set("text", &new)?;
             } else if let Some((name, value)) = word.split_once('=').filter(|_| now) {
                 let value = serde_json::from_str(value).map_err(|e| e.to_string())?;
-                variables.set(name, &value)?;
+                match name.split_once(':') {
+                    Some((object, field)) => {
+                        host.change(object, field, &value, Pace::default())?;
+                        assert_eq!(host.look(object, field), Ok(value));
+                    }
+                    None => host.set(name, &value)?,
+                }
             }
         }
         Ok(())
@@ -778,4 +796,71 @@ fn objects_that_are_off_have_no_story() {
     let mut story = story(vec![a]);
     story.start();
     assert_eq!(log(&mut story), "+a x");
+}
+
+/// An object with a name.
+fn place(name: &str) -> Json {
+    component("rowl.transform", name, json!({"position": [1, 2]}))
+}
+
+#[test]
+fn what_scripts_order_comes_after_the_scene_and_is_lost_with_a_failed_one() {
+    let code = "enter o:transform.scale=2.5 sound line o:transform.scale=3.0 fail exit sound";
+    let a = [place("O"), script("s", code), lines("d", &["one"])];
+    let mut story = scripted(vec![
+        scene("a", &a, &[edge("b", None)]),
+        scene("b", &[place("P"), lines("e", &["two"])], &[]),
+    ]);
+    story.start();
+    let first = "+a rowl.transform.scale=2.5 sound0 one story.script_failed";
+    assert_eq!(log(&mut story), first);
+    story.advance();
+    assert_eq!(log(&mut story), "sound0 -a +b two");
+    // Loading knows what was changed, without doing it again.
+    let scale = BTreeMap::from([("scale".to_owned(), Value::Float(2.5))]);
+    let past = Past {
+        state: BTreeMap::from([(id("O"), scale)]),
+        ..Past::default()
+    };
+    assert!(story.resume(id("a"), 0, past));
+    assert_eq!(log(&mut story), "=a (one)");
+}
+
+/// What a save keeps of a story.
+fn past(story: &Story) -> Past {
+    let mut variables = story.values(Scope::Game);
+    variables.extend(story.dice());
+    Past {
+        variables,
+        ..Past::default()
+    }
+}
+
+#[test]
+fn dice_go_on_from_where_the_past_left_them() {
+    let a = [
+        script("s", "line dice"),
+        lines("d", &["one", "two", "three"]),
+    ];
+    let mut story = scripted(vec![scene("a", &a, &[])]);
+    let play = |story: &mut Story| {
+        story.advance();
+        gold(story)
+    };
+    story.shake(7);
+    story.start();
+    let past = past(&story);
+    let first = (gold(&story), play(&mut story), play(&mut story));
+    assert!(first.0 != first.1 && first.1 != first.2);
+    assert!(story.resume(id("a"), 0, past));
+    assert_eq!(
+        (play(&mut story), play(&mut story)),
+        (first.1, first.2.clone())
+    );
+    story.shake(7);
+    story.start();
+    assert_eq!(gold(&story), first.0);
+    story.shake(8);
+    story.start();
+    assert_ne!(gold(&story), first.0);
 }

@@ -1,5 +1,6 @@
 use std::fmt;
 use std::io::{self, BufReader, Read};
+use std::sync::Arc;
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use rowl_platform::{RandomRead, RelPath};
@@ -137,7 +138,7 @@ impl EntryInfo {
 
 /// An opened package. Header and index are verified; each entry is verified when read.
 pub struct Package {
-    source: Box<dyn RandomRead>,
+    source: Arc<dyn RandomRead>,
     // Boxed: the expanded key is large, and packages are moved around.
     signer: Box<VerifyingKey>,
     entries: Vec<EntryInfo>,
@@ -154,10 +155,10 @@ impl fmt::Debug for Package {
 impl Package {
     /// Verifies the header and the index, without reading any entry.
     pub fn open(source: impl RandomRead + 'static, trust: &Trust) -> Result<Self, PackageError> {
-        Self::open_boxed(Box::new(source), trust)
+        Self::open_shared(Arc::new(source), trust)
     }
 
-    fn open_boxed(source: Box<dyn RandomRead>, trust: &Trust) -> Result<Self, PackageError> {
+    fn open_shared(source: Arc<dyn RandomRead>, trust: &Trust) -> Result<Self, PackageError> {
         let total = source.len();
         let mut header = [0u8; HEADER_LEN];
         let have = usize::try_from(total).map_or(HEADER_LEN, |total| total.min(HEADER_LEN));
@@ -245,6 +246,24 @@ impl Package {
             .is_some_and(|entry| entry.path.as_str().starts_with(&prefix))
     }
 
+    /// An entry to be read bit by bit. Nobody checks its content against its hash, so this is for
+    /// sounds and films and not for scripts. A compressed one is read and checked at once, and
+    /// must not be longer than `max_len`.
+    pub fn stream(
+        &self,
+        path: &RelPath,
+        max_len: u64,
+    ) -> Result<Box<dyn RandomRead>, PackageError> {
+        match self.entry(path) {
+            Some(entry) if entry.method == RAW => Ok(Box::new(Part {
+                source: Arc::clone(&self.source),
+                start: entry.offset,
+                len: entry.len,
+            })),
+            _ => Ok(Box::new(self.read(path, max_len)?)),
+        }
+    }
+
     /// Reads and verifies one entry of at most `max_len` bytes.
     pub fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, PackageError> {
         let entry = self
@@ -272,6 +291,27 @@ impl Package {
             return Err(PackageError::Corrupt("content hash"));
         }
         Ok(content)
+    }
+}
+
+/// An entry that is stored as it is.
+struct Part {
+    source: Arc<dyn RandomRead>,
+    start: u64,
+    len: u64,
+}
+
+impl RandomRead for Part {
+    fn len(&self) -> u64 {
+        self.len
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
+        let end = offset.checked_add(buf.len() as u64);
+        if end.is_none_or(|end| end > self.len) {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        self.source.read_at(self.start + offset, buf)
     }
 }
 

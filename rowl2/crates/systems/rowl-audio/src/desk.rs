@@ -1,15 +1,16 @@
 //! Between the game and the mixer: reads files, unpacks them bit by bit, and does what is ordered.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use rowl_platform::RandomRead;
 use rtrb::{Consumer, Producer, RingBuffer};
 
 use crate::decode::{Decoder, File};
 use crate::mixer::{Command, Feed, Mixer, Numbers, Ramp, SOFT, Tone, VOICES, Voice};
-use crate::order::{Change, Channel, Filter, Music, Order, Sound};
+use crate::order::{Bed, Change, Channel, Filter, Music, Order, Sound};
 
 /// Seconds that are unpacked ahead: for music, and for sounds.
 const AHEAD: [f32; 2] = [0.5, 0.25];
@@ -20,15 +21,15 @@ const REFILL: Duration = Duration::from_millis(50);
 /// How often it is seen whether the last sounds are over.
 const WATCH: Duration = Duration::from_millis(200);
 /// Files of sounds that were just heard stay in memory up to so many bytes.
-const KEPT: usize = 4 << 20;
+const KEPT: u64 = 4 << 20;
 /// Frames that a file must have to be played again and again. Less is a buzz at best, and opening
 /// it all the time would take longer than hearing it.
 const SHORTEST: u64 = 480;
 /// The slowest and the fastest a sound can be played.
 const PITCH: [f32; 2] = [0.1, 8.0];
 
-/// Reads a file of the game by the name that the scenes use.
-pub type Read = Box<dyn Fn(&str) -> Result<Vec<u8>, String> + Send>;
+/// Opens a file of the game by the name that the scenes use.
+pub type Read = Box<dyn Fn(&str) -> Result<Box<dyn RandomRead>, String> + Send>;
 
 /// Where the music is.
 #[derive(Clone, Debug, PartialEq)]
@@ -180,6 +181,8 @@ pub(crate) struct Desk {
     last_id: u32,
     /// The music that should play, and its voice.
     music: Option<(u32, Music)>,
+    /// The same for every bed of ambience.
+    beds: BTreeMap<String, (u32, Bed)>,
     place: Shared,
     speeches: Speeches,
     volumes: Vec<(Option<Channel>, f32)>,
@@ -195,6 +198,7 @@ impl Desk {
             streams: Vec::new(),
             last_id: 0,
             music: None,
+            beds: BTreeMap::new(),
             place,
             speeches,
             volumes: Vec::new(),
@@ -218,6 +222,9 @@ impl Desk {
         if let Some((_, music)) = self.music.take() {
             self.begin(music, Change::Cut);
         }
+        for (name, (_, bed)) in std::mem::take(&mut self.beds) {
+            self.lay(name, bed, 0.0);
+        }
         Mixer::new(orders, gone, numbers, rate)
     }
 
@@ -236,8 +243,9 @@ impl Desk {
         !self.pending.is_empty()
     }
 
-    pub(crate) fn wants_music(&self) -> bool {
-        self.music.is_some()
+    /// Whether something plays that would go on with other speakers.
+    pub(crate) fn wants_speakers(&self) -> bool {
+        self.music.is_some() || !self.beds.is_empty()
     }
 
     pub(crate) fn order(&mut self, order: Order) {
@@ -268,10 +276,31 @@ impl Desk {
                     self.send(Command::Tone { id, filter });
                 }
             }
+            Order::Bed(name, bed, seconds) => {
+                self.clear_bed(&name, seconds);
+                if let Some(bed) = bed {
+                    self.lay(name, bed, seconds);
+                }
+            }
+            Order::BedSound(name, sound) => {
+                if let Some((id, bed)) = self.beds.get_mut(&name) {
+                    let id = *id;
+                    (bed.gain, bed.filter) = (sound.gain, sound.filter);
+                    self.send(Command::Gain {
+                        id,
+                        to: level(sound.gain),
+                    });
+                    let filter = sound.filter;
+                    self.send(Command::Tone { id, filter });
+                }
+            }
             Order::Play(sound) => self.play(&sound),
             Order::Stop(channel, seconds) => {
                 if channel == Channel::Music {
                     self.end_music(Change::Cross(seconds));
+                }
+                if channel == Channel::Ambience {
+                    self.beds.clear();
                 }
                 // What fades out already has its own time.
                 self.leave(seconds, false, |stream| {
@@ -297,6 +326,7 @@ impl Desk {
         self.flush();
         while let Some(voice) = self.line.as_mut().and_then(|line| line.over.pop().ok()) {
             self.streams.retain(|stream| stream.id != voice.id);
+            self.beds.retain(|_, (id, _)| *id != voice.id);
             if self.music.as_ref().is_some_and(|(id, _)| *id == voice.id) {
                 self.music = None;
                 let mut place = self.place.lock().unwrap_or_else(PoisonError::into_inner);
@@ -341,6 +371,34 @@ impl Desk {
         let leaving = self.streams.iter().filter(|stream| which(stream));
         for id in leaving.map(|stream| stream.id).collect::<Vec<_>>() {
             self.send(Command::Leave { id, frames, equal });
+        }
+    }
+
+    fn clear_bed(&mut self, name: &str, seconds: f32) {
+        if let Some((id, _)) = self.beds.remove(name) {
+            self.leave(seconds, true, |stream| stream.id == id);
+        }
+    }
+
+    /// Lets a bed be heard, within so many seconds.
+    fn lay(&mut self, name: String, bed: Bed, seconds: f32) {
+        let sound = Sound {
+            asset: bed.asset.clone(),
+            channel: Channel::Ambience,
+            gain: bed.gain,
+            pitch: 1.0,
+            delay: 0.0,
+            speaks: false,
+            slot: None,
+        };
+        let entry = Entry {
+            wait: 0.0,
+            fade: seconds,
+            equal: true,
+        };
+        let id = self.start(&sound, Some(bed.filter), &entry);
+        if id.is_some() || self.line.is_none() {
+            self.beds.insert(name, (id.unwrap_or_default(), bed));
         }
     }
 
@@ -389,7 +447,7 @@ impl Desk {
             speaks: false,
             slot: None,
         };
-        let id = self.start(&sound, Some(&music), &entry);
+        let id = self.start_at(&sound, Some(music.filter), &entry, music.from, music.looped);
         // Without speakers it waits for them; a file that cannot be read never plays.
         if id.is_some() || self.line.is_none() {
             self.music = Some((id.unwrap_or_default(), music));
@@ -423,11 +481,15 @@ impl Desk {
             self.files.push_back(known);
             return Ok(file);
         }
-        let file = File((self.read)(asset)?.into());
-        // Music is long and seldom comes twice.
+        let mut file = File((self.read)(asset)?.into());
+        // Music is long and seldom comes twice; it is read while it plays.
         if file.0.len() <= KEPT / 4 {
+            let mut bytes = vec![0; file.0.len() as usize];
+            let read = file.0.read_at(0, &mut bytes);
+            read.map_err(|error| error.to_string())?;
+            file = File(Arc::new(bytes));
             self.files.push_back((asset.to_owned(), file.clone()));
-            let size = |files: &VecDeque<(String, File)>| -> usize {
+            let size = |files: &VecDeque<(String, File)>| -> u64 {
                 files.iter().map(|(_, file)| file.0.len()).sum()
             };
             while size(&self.files) > KEPT {
@@ -437,8 +499,19 @@ impl Desk {
         Ok(file)
     }
 
-    /// Makes a voice; tells its id.
-    fn start(&mut self, sound: &Sound, music: Option<&Music>, entry: &Entry) -> Option<u32> {
+    fn start(&mut self, sound: &Sound, long: Option<Filter>, entry: &Entry) -> Option<u32> {
+        self.start_at(sound, long, entry, 0.0, true)
+    }
+
+    /// Makes a voice; tells its id. A long one has a filter, begins at any time, and may go around.
+    fn start_at(
+        &mut self,
+        sound: &Sound,
+        long: Option<Filter>,
+        entry: &Entry,
+        at: f64,
+        looped: bool,
+    ) -> Option<u32> {
         let speech = sound.speaks.then(|| Speech(Arc::clone(&self.speeches)));
         let rate = self.line.as_ref()?.rate;
         let pitch = if sound.pitch.is_finite() {
@@ -456,16 +529,17 @@ impl Desk {
         };
         self.last_id += 1;
         let id = self.last_id;
-        let ahead = AHEAD[usize::from(music.is_none())];
+        let is_music = sound.channel == Channel::Music;
+        let ahead = AHEAD[usize::from(long.is_none())];
         let (ring, heard) = RingBuffer::new(frames(ahead, rate) as usize * 2);
         let feed = Arc::<Feed>::default();
         let mut from = 0.0;
-        if let Some(music) = music {
-            if music.from > 0.0 && decoder.jump(music.from) {
-                from = music.from;
+        if is_music {
+            if at > 0.0 && decoder.jump(at) {
+                from = at;
             }
             let place = Place {
-                asset: music.asset.clone(),
+                asset: sound.asset.clone(),
                 feed: Arc::clone(&feed),
                 rate: f64::from(rate),
                 over: false,
@@ -477,8 +551,8 @@ impl Desk {
             id,
             channel: sound.channel,
             slot: sound.slot,
-            waits: entry.wait > 0.0 && music.is_none(),
-            looped: music.is_some_and(|music| music.looped),
+            waits: entry.wait > 0.0 && long.is_none(),
+            looped: long.is_some() && looped,
             decoder,
             ring,
             feed: Arc::clone(&feed),
@@ -489,7 +563,7 @@ impl Desk {
             left: Left::File,
             _speech: speech,
         };
-        let place = music.is_some().then_some(&self.place);
+        let place = is_music.then_some(&self.place);
         let first = frames(FIRST, rate) as usize * 2;
         stream.fill(first, |frame| mark(place, frame));
         let mut fade = Ramp::new(1.0);
@@ -497,7 +571,6 @@ impl Desk {
             fade = Ramp::new(0.0);
             fade.go(1.0, frames(entry.fade, rate) as u32);
         }
-        let filter = music.map_or(Filter::None, |music| music.filter);
         let voice = Voice {
             id,
             channel: sound.channel,
@@ -509,7 +582,7 @@ impl Desk {
             fade,
             equal: entry.equal,
             leaves: false,
-            tone: Tone::new(filter, music.is_some(), rate),
+            tone: Tone::new(long.unwrap_or_default(), long.is_some(), rate),
         };
         self.streams.push(stream);
         self.send(Command::Play(Box::new(voice)));

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use rowl_schema::{HistoryEntry, Position, Scope, Value, VarType, Variable, Variables};
+use rowl_schema::{FieldType, HistoryEntry, Position, Scope, Value, VarType, Variable, Variables};
 use rowl_util::Id;
 
 use crate::book::{ChoiceOption, Line, SceneScript, StoryBook, StoryScene, When};
@@ -30,37 +30,76 @@ pub trait StoryScripts: Send + Sync {
         &self,
         script: &SceneScript,
         moment: ScriptMoment,
-        variables: &mut dyn ScriptVariables,
+        host: &mut dyn ScriptHost,
     ) -> Result<(), String>;
 }
 
-/// When a script of a scene runs.
+/// When a script of a scene runs. Loading and going back are none of these.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScriptMoment {
     /// The story came into the scene; before its first line and its conditions.
     Enter,
     /// The line with this number, counted from 1 over the whole scene, is on the screen.
     Line(usize),
+    /// The player chose the option with this number, counted from 1 over all of them.
+    Choice(usize, Id),
     /// The story goes on to another scene. Not when the game ends, starts anew or is loaded.
     Exit,
 }
 
-/// The variables as a script sees them.
-pub trait ScriptVariables {
-    /// The value; `None` when no variable has the name.
+/// The game as a script sees it. The texts of errors are for the author.
+pub trait ScriptHost {
+    /// The value of a variable; `None` when no variable has the name.
     fn get(&self, name: &str) -> Option<Value>;
 
     /// Changes a variable. Numbers and texts are turned into its type if nothing gets lost.
     fn set(&mut self, name: &str, value: &Value) -> Result<(), String>;
+
+    /// The title of the scene.
+    fn scene(&self) -> &str;
+
+    /// What a field of an object of the scene holds, as in `look("lamp", "sprite.opacity")`.
+    fn look(&self, object: &str, field: &str) -> Result<Value, String>;
+
+    /// Changes such a field, within some seconds where that can be seen.
+    fn change(
+        &mut self,
+        object: &str,
+        field: &str,
+        value: &Value,
+        by: Pace<'_>,
+    ) -> Result<(), String>;
+
+    /// Asks for a sound, or for silence, with the fields of the event `rowl.story.sound`.
+    fn sound(&mut self, sound: BTreeMap<String, Value>);
+
+    /// The next random number. It is the same again after loading and going back.
+    fn dice(&mut self) -> u64;
 }
 
-/// The values while a script runs; the story takes them over when it succeeds.
+/// How fast something changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pace<'a> {
+    /// 0 is at once.
+    pub seconds: f64,
+    /// The name of a curve; none is linear.
+    pub easing: &'a str,
+}
+
+/// By component, the fields that are not as in the scene file.
+type State = BTreeMap<Id, BTreeMap<String, Value>>;
+
+/// What a script did so far; the story takes it over when it succeeds.
 struct Draft<'a> {
     book: &'a StoryBook,
+    scene: &'a StoryScene,
     values: Vec<Value>,
+    state: State,
+    dice: u64,
+    orders: Vec<StoryEvent>,
 }
 
-impl ScriptVariables for Draft<'_> {
+impl ScriptHost for Draft<'_> {
     fn get(&self, name: &str) -> Option<Value> {
         self.values.get(self.book.variable(name)?).cloned()
     }
@@ -88,6 +127,78 @@ impl ScriptVariables for Draft<'_> {
         };
         *old = new.ok_or_else(|| format!("the value does not fit `{name}`, which is `{kind}`"))?;
         Ok(())
+    }
+
+    fn scene(&self) -> &str {
+        &self.scene.doc().title
+    }
+
+    fn look(&self, object: &str, field: &str) -> Result<Value, String> {
+        let place = self.book.field(self.scene, object, field)?;
+        let name = &place.field.name;
+        let changed = self.state.get(&place.component.id);
+        if let Some(value) = changed.and_then(|fields| fields.get(name)) {
+            return Ok(value.clone());
+        }
+        let mut data = place.component.data.clone();
+        place.schema.fill(&mut data);
+        Ok(data.remove(name).unwrap_or(Value::Null))
+    }
+
+    fn change(
+        &mut self,
+        object: &str,
+        field: &str,
+        value: &Value,
+        by: Pace<'_>,
+    ) -> Result<(), String> {
+        let from = self.look(object, field)?;
+        let place = self.book.field(self.scene, object, field)?;
+        let (object, component, schema) = (place.object, place.component, place.field);
+        if !schema.saved {
+            return Err(format!("`{field}` cannot be changed while the game runs"));
+        }
+        let value = match (&schema.type_name, value) {
+            // An empty table of a script may be either.
+            (FieldType::Struct, Value::List(items)) if items.is_empty() => {
+                Value::Map(BTreeMap::new())
+            }
+            _ => value.clone(),
+        };
+        if !schema.accepts(&value) {
+            let kind = &schema.type_name;
+            return Err(format!(
+                "the value does not fit `{field}`, which is `{kind}`"
+            ));
+        }
+        let fields = self.state.entry(component.id).or_default();
+        fields.insert(schema.name.clone(), value.clone());
+        self.orders.push(StoryEvent::Change {
+            scene: self.scene.id,
+            object,
+            component: component.id,
+            field: format!("{}.{}", component.type_name, schema.name),
+            from,
+            value,
+            seconds: by.seconds,
+            easing: by.easing.to_owned(),
+        });
+        Ok(())
+    }
+
+    fn sound(&mut self, sound: BTreeMap<String, Value>) {
+        self.orders.push(StoryEvent::Sound {
+            scene: self.scene.id,
+            sound,
+        });
+    }
+
+    fn dice(&mut self) -> u64 {
+        // SplitMix64, whose whole memory is one number.
+        self.dice = self.dice.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mixed = (self.dice ^ (self.dice >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        let mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        mixed ^ (mixed >> 31)
     }
 }
 
@@ -128,6 +239,32 @@ pub enum StoryEvent {
         scene: Id,
         /// The option.
         option: Id,
+    },
+    /// A script changed a field of the scene.
+    Change {
+        /// The scene.
+        scene: Id,
+        /// The object.
+        object: Id,
+        /// The component.
+        component: Id,
+        /// Its type and the field, as `rowl.transform.position`.
+        field: String,
+        /// What it was before.
+        from: Value,
+        /// What it is now.
+        value: Value,
+        /// How long it takes to be seen.
+        seconds: f64,
+        /// The curve in which it changes.
+        easing: String,
+    },
+    /// A script asked for a sound or for silence; see [`ScriptHost::sound`].
+    Sound {
+        /// The scene.
+        scene: Id,
+        /// The fields of the event.
+        sound: BTreeMap<String, Value>,
     },
     /// The story ended in this scene.
     End(Id),
@@ -177,6 +314,9 @@ pub struct Story {
     values: Vec<Value>,
     trail: Vec<Id>,
     history: Vec<HistoryEntry>,
+    /// What scripts changed in the scene.
+    state: State,
+    dice: u64,
     events: Vec<StoryEvent>,
 }
 
@@ -211,6 +351,8 @@ impl Story {
             now: None,
             trail: Vec::new(),
             history: Vec::new(),
+            state: State::new(),
+            dice: 0,
             events: Vec::new(),
         }
     }
@@ -266,7 +408,12 @@ impl Story {
         self.fill(Scope::Game, &past.variables);
         self.trail = past.trail;
         self.history = past.history;
+        let dice = Id::from_bytes(DICE).ok();
+        if let Some(Value::Int(dice)) = dice.and_then(|id| past.variables.get(&id)) {
+            self.dice = dice.cast_unsigned();
+        }
         let state = past.state;
+        self.state.clone_from(&state);
         self.events.push(StoryEvent::Resume { scene, state });
         self.now = Some((scene, At::Still));
         let line = line.min(there.lines.len().saturating_sub(1));
@@ -313,6 +460,10 @@ impl Story {
             option,
         };
         self.events.push(event);
+        let options = scene.choice.iter().flat_map(|choice| &choice.options);
+        let number = options.take_while(|other| other.id != option).count() + 1;
+        let orders = self.run_scripts(scene, ScriptMoment::Choice(number, option));
+        self.events.extend(orders);
         match to {
             Some(to) => self.enter(to, Some(option)),
             None => self.leave(scene),
@@ -390,6 +541,17 @@ impl Story {
             .collect()
     }
 
+    /// Where the random numbers of scripts are, to be kept among the variables of a save.
+    pub fn dice(&self) -> Option<(Id, Value)> {
+        let id = Id::from_bytes(DICE).ok()?;
+        Some((id, Value::Int(self.dice.cast_signed())))
+    }
+
+    /// Lets scripts see other random numbers from now on; for a new game.
+    pub fn shake(&mut self, seed: u64) {
+        self.dice = seed;
+    }
+
     /// The value of a variable.
     pub fn variable(&self, name: &str) -> Option<&Value> {
         self.values.get(self.book.variable(name)?)
@@ -465,7 +627,8 @@ impl Story {
         };
         self.events.push(event);
         if !again {
-            self.run_scripts(scene, ScriptMoment::Line(at + 1));
+            let orders = self.run_scripts(scene, ScriptMoment::Line(at + 1));
+            self.events.extend(orders);
         }
     }
 
@@ -538,7 +701,8 @@ impl Story {
             if let Some((old, _)) = self.now.take() {
                 // A new game has its fresh variables already.
                 if let Some(old) = by.and_then(|_| book.scene(old)) {
-                    self.run_scripts(old, ScriptMoment::Exit);
+                    let orders = self.run_scripts(old, ScriptMoment::Exit);
+                    self.events.extend(orders);
                 }
                 self.events.push(StoryEvent::Exit { scene: old, by });
             }
@@ -546,8 +710,10 @@ impl Story {
             keep_last(&mut self.trail);
             self.trail.push(next);
             self.change_variables(scene);
-            self.run_scripts(scene, ScriptMoment::Enter);
+            self.state.clear();
+            let orders = self.run_scripts(scene, ScriptMoment::Enter);
             self.events.push(StoryEvent::Enter(next));
+            self.events.extend(orders);
             if !scene.lines.is_empty() {
                 return self.show(scene, 0, false);
             }
@@ -566,8 +732,12 @@ impl Story {
         }
     }
 
-    fn run_scripts(&mut self, scene: &StoryScene, moment: ScriptMoment) {
-        let mut scripts: Vec<&SceneScript> = scene.scripts.iter().collect();
+    /// Runs the scripts of a scene, and tells what they asked for.
+    fn run_scripts(&mut self, scene: &StoryScene, moment: ScriptMoment) -> Vec<StoryEvent> {
+        let book = Arc::clone(&self.book);
+        let mut orders = Vec::new();
+        let mut scripts: Vec<&SceneScript> = book.script().into_iter().collect();
+        scripts.extend(&scene.scripts);
         if moment == ScriptMoment::Exit {
             // What came first goes last, like brackets.
             scripts.reverse();
@@ -578,16 +748,24 @@ impl Story {
                 continue;
             };
             let mut draft = Draft {
-                book: &self.book,
+                book: &book,
+                scene,
                 values: self.values.clone(),
+                state: self.state.clone(),
+                dice: self.dice,
+                orders: Vec::new(),
             };
             match engine.run(script, moment, &mut draft) {
-                Ok(()) => self.values = draft.values,
+                Ok(()) => {
+                    (self.values, self.state, self.dice) = (draft.values, draft.state, draft.dice);
+                    orders.append(&mut draft.orders);
+                }
                 Err(error) => {
                     self.report(scene, script.component, StoryError::ScriptFailed(error));
                 }
             }
         }
+        orders
     }
 
     fn change_variables(&mut self, scene: &StoryScene) {
@@ -605,6 +783,9 @@ impl Story {
         }
     }
 }
+
+/// Under which the random numbers stand among the variables of a save.
+const DICE: [u8; 16] = *b"rowl.dice.number";
 
 /// By variable, the value to start with; `None` for variables of another scope.
 fn defaults(

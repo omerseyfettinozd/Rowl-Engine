@@ -17,4 +17,6 @@ pub use shake::Shake;
 pub use track::{Animation, Channel, Key, Pose, Repeat, Track};
 
 mod motions;
-pub use motions::{CameraMove, Change, Direction, Effect, Flash, Motions, Role, Tint, Vignette};
+pub use motions::{
+    CameraMove, Change, Direction, Effect, Flash, Glide, Motions, Part, Role, Tint, Vignette,
+};

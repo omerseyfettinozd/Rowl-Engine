@@ -1,11 +1,13 @@
 //! What moves in the picture of a scene: how scenes and objects come and go, the camera, and the
 //! animations of the author. The game itself only knows where everything comes to rest.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f32::consts::PI;
 use std::time::Duration;
 
-use rowl_anim::{Change, Direction, Effect, Flipbook, Motions, Pose, Repeat, Vignette};
+use rowl_anim::{
+    Change, Direction, Effect, Flipbook, Glide, Motions, Part, Pose, Repeat, Vignette,
+};
 use rowl_frame::{Blend, Color, DrawList, ImagePart, Quad, Rect, TextureId, Transform};
 use rowl_render::{Camera, SceneView, Sprite};
 use rowl_util::Id;
@@ -31,6 +33,36 @@ struct Birth {
     since: Option<Duration>,
     /// It was there all along, for all the player knows.
     old: bool,
+}
+
+/// Something that happens once. It begins when it is seen for the first time.
+#[derive(Clone, Copy, Debug, Default)]
+struct Once {
+    since: Option<Duration>,
+    over: bool,
+}
+
+/// What a script changes little by little.
+#[derive(Clone, Copy, Debug)]
+struct Slide {
+    from: [f32; 3],
+    since: Option<Duration>,
+    glide: Glide,
+}
+
+impl Slide {
+    /// Where it is, on the way to `to`.
+    fn at(&self, now: Duration, to: [f32; 3]) -> [f32; 3] {
+        let part = self
+            .glide
+            .curve
+            .at(after(self.since, now) / self.glide.seconds);
+        [0, 1, 2].map(|at| self.from[at] + (to[at] - self.from[at]) * part)
+    }
+
+    fn goes(&self, now: Duration) -> bool {
+        after(self.since, now) < self.glide.seconds
+    }
 }
 
 /// A character that is there.
@@ -79,8 +111,12 @@ pub struct Motion {
     motions: Motions,
     /// When the scene was seen for the first time.
     since: Option<Duration>,
-    /// Everything that happens once is over.
-    done: bool,
+    /// The shake and the flash of the scene.
+    shake: Once,
+    flash: Once,
+    slides: BTreeMap<(Part, Id), Slide>,
+    /// What a script did with the camera of this scene, which no longer follows its own pace.
+    steered: BTreeSet<Part>,
     /// The scene takes the place of another.
     changes: bool,
     /// Where the player looked before, and since when that changes.
@@ -115,6 +151,9 @@ fn calm(motions: &mut Motions) {
         change.effect = Effect::Fade;
     }
     motions.flash = None;
+    for glide in motions.glides.values_mut() {
+        glide.seconds = 0.0;
+    }
     for book in motions.flipbooks.values_mut() {
         *book = held(*book);
     }
@@ -163,23 +202,45 @@ impl Motion {
         });
 
         let camera = self.camera(self.last);
+        if new {
+            self.since = None;
+            let once = Once {
+                since: None,
+                over: again,
+            };
+            (self.shake, self.flash) = (once, once);
+            self.changes = before.is_some();
+        } else {
+            let bursts = [&mut self.shake, &mut self.flash].into_iter();
+            for (at, once) in bursts.enumerate() {
+                if motions.bursts[at] != self.motions.bursts[at] {
+                    *once = Once::default();
+                }
+            }
+        }
+        let was: BTreeSet<Id> = self.seen().collect();
+        self.slide(&motions, new, again);
+        // One that a script makes clear is there until nothing can be seen of it.
+        let slides = &self.slides;
+        let there = |sprite: &Sprite| {
+            let clears = |id| slides.contains_key(&(Part::Opacity, id));
+            sprite.color[3] > 0.0 || sprite.object.is_some_and(clears)
+        };
+        view.sprites.retain(there);
         let there = |view: &SceneView, id: Id| {
             let mut objects = view.sprites.iter().map(|sprite| sprite.object);
             objects.any(|object| object == Some(id))
         };
-        if new {
-            (self.since, self.done) = (None, again);
-            self.changes = before.is_some();
-        }
         if again || self.changes && new {
             self.leaving.clear();
         } else {
             for sprite in &self.view.sprites {
-                let Some(id) = sprite.object.filter(|id| new || !there(&view, *id)) else {
+                let gone = |id: &Id| was.contains(id) && (new || !there(&view, *id));
+                let Some(id) = sprite.object.filter(gone) else {
                     continue;
                 };
                 if let Some(change) = self.motions.exit.get(&id) {
-                    let pieces = self.pieces(sprite, self.last);
+                    let pieces = self.pieces(&self.slid(sprite, self.last), self.last);
                     self.leaving.push(Leaving {
                         layer: sprite.layer,
                         pieces,
@@ -211,6 +272,83 @@ impl Motion {
         self.act(play, &motions, quiet, new);
         (self.view, self.motions) = (view, motions);
         before
+    }
+
+    /// The objects that were not clear when the scene was drawn last.
+    fn seen(&self) -> impl Iterator<Item = Id> {
+        let seen = |sprite: &&Sprite| self.slid(sprite, self.last).color[3] > 0.0;
+        self.view
+            .sprites
+            .iter()
+            .filter(seen)
+            .filter_map(|sprite| sprite.object)
+    }
+
+    /// Begins with what scripts changed since the last call.
+    fn slide(&mut self, motions: &Motions, new: bool, again: bool) {
+        if new {
+            self.slides.clear();
+            self.steered.clear();
+        }
+        let old = &self.motions.glides;
+        for (key, glide) in &motions.glides {
+            let known = !new && old.get(key).is_some_and(|old| old.number == glide.number);
+            if known || again {
+                continue;
+            }
+            let shown = if new { None } else { self.shown(*key) };
+            let slide = Slide {
+                from: shown.unwrap_or(glide.from),
+                since: None,
+                glide: *glide,
+            };
+            let part = key.0;
+            if [Part::CameraPosition, Part::CameraZoom, Part::CameraRotation].contains(&part) {
+                self.steered.insert(part);
+                // There is only one that the player looks through.
+                self.slides.retain(|(other, _), _| *other != part);
+            }
+            if glide.seconds > 0.0 {
+                self.slides.insert(*key, slide);
+            } else {
+                self.slides.remove(key);
+            }
+        }
+    }
+
+    /// What was seen last of something that a script can change.
+    fn shown(&self, (part, id): (Part, Id)) -> Option<[f32; 3]> {
+        let camera = self.camera(self.last);
+        match part {
+            Part::CameraPosition => return Some([camera.position[0], camera.position[1], 0.0]),
+            Part::CameraZoom => return Some([camera.zoom, 0.0, 0.0]),
+            Part::CameraRotation => return Some([camera.rotation, 0.0, 0.0]),
+            _ => {}
+        }
+        let mut sprites = self.view.sprites.iter();
+        let sprite = sprites.find(|sprite| sprite.object == Some(id))?;
+        Some(value(&self.slid(sprite, self.last), part))
+    }
+
+    /// A sprite where the changes of scripts have brought it so far.
+    fn slid(&self, sprite: &Sprite, now: Duration) -> Sprite {
+        let mut slid = sprite.clone();
+        let Some(id) = sprite.object else {
+            return slid;
+        };
+        for part in SLIDES {
+            if let Some(slide) = self.slides.get(&(part, id)) {
+                let [x, y, z] = slide.at(now, value(sprite, part));
+                match part {
+                    Part::Position => slid.position = [x, y],
+                    Part::Scale => slid.scale = x,
+                    Part::Rotation => slid.rotation = x,
+                    Part::Opacity => slid.color[3] = x,
+                    _ => slid.color[..3].copy_from_slice(&[x, y, z]),
+                }
+            }
+        }
+        slid
     }
 
     /// Who is there and how they look, now that somebody speaks.
@@ -264,8 +402,10 @@ impl Motion {
 
     /// Everything that happens once is over; what goes on without an end still does.
     pub fn finish(&mut self) {
-        (self.done, self.changes) = (true, false);
+        (self.shake.over, self.flash.over) = (true, true);
+        self.changes = false;
         self.leaving.clear();
+        self.slides.clear();
         self.from = self.view.camera;
         for birth in self.born.values_mut() {
             birth.old = true;
@@ -297,6 +437,10 @@ impl Motion {
         let mut images: Vec<_> = gone.map(|piece| piece.sprite.image.clone()).collect();
         for sprite in &self.view.sprites {
             let Some(id) = sprite.object else { continue };
+            // Nobody else needs the image of one that will be clear.
+            if sprite.color[3] == 0.0 {
+                images.push(sprite.image.clone());
+            }
             let time = self.age(id, now);
             if let Some(book) = self.motions.flipbooks.get(&id) {
                 images.extend(files(&sprite.image, Some(book), time, ahead));
@@ -444,15 +588,13 @@ impl Motion {
     /// Whether the picture will be another one soon.
     pub fn moves(&self) -> bool {
         let now = self.last;
-        let time = after(self.since, now);
-        let once = !self.done && {
-            let shake = self.motions.camera.shake;
-            shake.is_some_and(|shake| time < shake.duration)
-                || self
-                    .motions
-                    .flash
-                    .is_some_and(|flash| time < flash.duration)
+        let goes = |once: Once, seconds: Option<f32>| {
+            !once.over && seconds.is_some_and(|seconds| after(once.since, now) < seconds)
         };
+        let shake = self.motions.camera.shake.map(|shake| shake.duration);
+        let flash = self.motions.flash.map(|flash| flash.duration);
+        let once = goes(self.shake, shake) || goes(self.flash, flash);
+        let slides = self.slides.values().any(|slide| slide.goes(now));
         let camera = self.motions.camera;
         let looks =
             self.from != self.view.camera && after(self.looks, now) < camera.pan.max(camera.zoom);
@@ -473,6 +615,7 @@ impl Motion {
         self.changes
             || acts
             || once
+            || slides
             || looks
             || !self.leaving.is_empty()
             || self.born.iter().any(object)
@@ -491,22 +634,40 @@ impl Motion {
     fn camera(&self, now: Duration) -> Camera {
         let (from, to) = (self.from, self.view.camera);
         let (moves, time) = (self.motions.camera, after(self.looks, now));
-        let part = |duration: f32| match duration > 0.0 {
+        let part = |part: Part, duration: f32| match duration > 0.0 && !self.steered.contains(&part)
+        {
             true => moves.curve.at(time / duration),
             false => 1.0,
         };
-        let (pan, zoom) = (part(moves.pan), part(moves.zoom));
+        let pan = part(Part::CameraPosition, moves.pan);
+        let turn = part(Part::CameraRotation, moves.pan);
+        let zoom = part(Part::CameraZoom, moves.zoom);
         let mix = |from: f32, to: f32, part: f32| match part == 1.0 {
             true => to,
             false => from + (to - from) * part,
         };
-        let shake = moves.shake.filter(|_| !self.done);
-        Camera {
+        let shake = moves.shake.filter(|_| !self.shake.over);
+        let slid = |part: Part, to: [f32; 3]| {
+            let mut slides = self.slides.iter();
+            let slide = slides.find(|((other, _), _)| *other == part);
+            slide.map(|(_, slide)| slide.at(now, to))
+        };
+        let mut camera = Camera {
             position: [0, 1].map(|axis| mix(from.position[axis], to.position[axis], pan)),
-            rotation: mix(from.rotation, to.rotation, pan),
+            rotation: mix(from.rotation, to.rotation, turn),
             zoom: mix(from.zoom, to.zoom, zoom),
-            shift: shake.map_or([0.0; 2], |shake| shake.at(after(self.since, now))),
+            shift: shake.map_or([0.0; 2], |shake| shake.at(after(self.shake.since, now))),
+        };
+        if let Some([x, y, _]) = slid(Part::CameraPosition, [to.position[0], to.position[1], 0.0]) {
+            camera.position = [x, y];
         }
+        if let Some([zoom, ..]) = slid(Part::CameraZoom, [to.zoom, 0.0, 0.0]) {
+            camera.zoom = zoom;
+        }
+        if let Some([rotation, ..]) = slid(Part::CameraRotation, [to.rotation, 0.0, 0.0]) {
+            camera.rotation = rotation;
+        }
+        camera
     }
 
     /// The picture of the scene where everything is at rest.
@@ -523,6 +684,12 @@ impl Motion {
         self.last = now;
         self.since.get_or_insert(now);
         self.looks.get_or_insert(now);
+        self.shake.since.get_or_insert(now);
+        self.flash.since.get_or_insert(now);
+        for slide in self.slides.values_mut() {
+            slide.since.get_or_insert(now);
+        }
+        self.slides.retain(|_, slide| slide.goes(now));
         for birth in self.born.values_mut() {
             birth.since.get_or_insert(now);
         }
@@ -570,8 +737,12 @@ impl Motion {
         };
         let mut leaving = self.leaving.iter().peekable();
         for sprite in &self.view.sprites {
+            let sprite = &self.slid(sprite, now);
             while let Some(gone) = leaving.next_if(|gone| gone.layer <= sprite.layer) {
                 leave(gone, time(gone), &mut draw);
+            }
+            if sprite.color[3] <= 0.0 {
+                continue;
             }
             let known = sprite.object.and_then(|id| Some((id, self.born.get(&id)?)));
             let Some((id, birth)) = known else {
@@ -612,7 +783,8 @@ impl Motion {
         if let Some(change) = change {
             quads = replace(quads, whole, &change, change.at(since));
         }
-        let flash = self.motions.flash.filter(|_| !self.done);
+        let flash = self.motions.flash.filter(|_| !self.flash.over);
+        let since = after(self.flash.since, now);
         if let Some(flash) = flash
             && flash.at(since) > 0.0
         {
@@ -680,6 +852,26 @@ impl Actor {
             true => (after(self.changed, now) / self.cast.blend).min(1.0),
             false => 1.0,
         }
+    }
+}
+
+/// What scripts can change in a sprite.
+const SLIDES: [Part; 5] = [
+    Part::Position,
+    Part::Scale,
+    Part::Rotation,
+    Part::Opacity,
+    Part::Tint,
+];
+
+fn value(sprite: &Sprite, part: Part) -> [f32; 3] {
+    let [red, green, blue, solid] = sprite.color;
+    match part {
+        Part::Position => [sprite.position[0], sprite.position[1], 0.0],
+        Part::Scale => [sprite.scale, 0.0, 0.0],
+        Part::Rotation => [sprite.rotation, 0.0, 0.0],
+        Part::Opacity => [solid, 0.0, 0.0],
+        _ => [red, green, blue],
     }
 }
 

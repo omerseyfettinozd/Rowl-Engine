@@ -175,21 +175,28 @@ impl Files {
     /// The content of an asset as the project names it: `asset:images/meadow.jpg`. See
     /// [`Files::speak`] for those that are not the same in every language.
     pub fn asset(&self, name: &str) -> Result<Vec<u8>, AssetError> {
+        let path = self.place(name)?;
+        self.vfs.read(&path, MAX_ASSET).map_err(AssetError::File)
+    }
+
+    /// The same to be read bit by bit, for long ones; see [`Vfs::open`].
+    pub fn open_asset(&self, name: &str) -> Result<Box<dyn RandomRead>, AssetError> {
+        let path = self.place(name)?;
+        self.vfs.open(&path, MAX_ASSET).map_err(AssetError::File)
+    }
+
+    fn place(&self, name: &str) -> Result<RelPath, AssetError> {
         let path = name.strip_prefix("asset:").unwrap_or(name);
         // A picture with words in it, or a voice, can be another one in another language.
         let spoken = self.spoken.read().unwrap_or_else(PoisonError::into_inner);
         for language in spoken.iter() {
             let own = RelPath::new(&format!("assets/locales/{language}/{path}"));
-            if let Some(own) = own
-                .ok()
-                .filter(|own| matches!(self.vfs.layer_of(own), Ok(Some(_))))
-            {
-                return self.vfs.read(&own, MAX_ASSET).map_err(AssetError::File);
+            let there = |own: &RelPath| matches!(self.vfs.layer_of(own), Ok(Some(_)));
+            if let Some(own) = own.ok().filter(there) {
+                return Ok(own);
             }
         }
-        drop(spoken);
-        let path = RelPath::new(&format!("assets/{path}")).map_err(AssetError::Path)?;
-        self.vfs.read(&path, MAX_ASSET).map_err(AssetError::File)
+        RelPath::new(&format!("assets/{path}")).map_err(AssetError::Path)
     }
 }
 

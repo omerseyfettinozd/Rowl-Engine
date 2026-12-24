@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -76,6 +76,7 @@ pub struct Play {
     scenes: Arc<[AtomicU64; 2]>,
     /// The slot that was written last.
     written: Arc<Mutex<Option<String>>>,
+    problems: Problems,
     known: bool,
 }
 
@@ -94,7 +95,13 @@ struct Listener {
     scenes: Arc<[AtomicU64; 2]>,
     /// The slot that was written last.
     saves: Arc<Mutex<Option<String>>>,
+    problems: Problems,
 }
+
+type Problems = Arc<Mutex<VecDeque<String>>>;
+
+/// How many problems are kept.
+const MOST_PROBLEMS: usize = 100;
 
 impl EventSink for Listener {
     fn accept(&mut self, desc: &EventTypeDesc, event: &EventRecord) {
@@ -104,7 +111,13 @@ impl EventSink for Listener {
         };
         match desc.name.as_str() {
             "rowl.engine.error" | "rowl.story.problem" | "rowl.save.failed" => {
-                tracing::warn!("{}: {}", text("code"), text("message"));
+                let problem = format!("{}: {}", text("code"), text("message"));
+                tracing::warn!("{problem}");
+                let mut problems = locked(&self.problems);
+                if problems.len() == MOST_PROBLEMS {
+                    problems.pop_front();
+                }
+                problems.push_back(problem);
             }
             "rowl.story.line_shown" => {
                 self.lines.fetch_add(1, Ordering::Relaxed);
@@ -155,7 +168,7 @@ fn engine(
     let size = info.map_or([1920, 1080], |info| info.resolution);
     let render = RenderModule::new(size).map_err(GameError::Module)?;
     let sounds = files.clone();
-    let read = move |name: &str| sounds.asset(name).map_err(|error| error.to_string());
+    let read = move |name: &str| sounds.open_asset(name).map_err(|error| error.to_string());
     let audio = AudioModule::new(speaker(Box::new(read))).map_err(GameError::Module)?;
     let anim = AnimModule::new().map_err(GameError::Module)?;
     let builder = game.runtime(saves)?.module(render).module(anim);
@@ -226,11 +239,13 @@ impl Play {
         let loads = Arc::default();
         let scenes = Arc::default();
         let written = Arc::default();
+        let problems = Problems::default();
         let listener = Listener {
             lines: Arc::clone(&lines),
             loads: Arc::clone(&loads),
             scenes: Arc::clone(&scenes),
             saves: Arc::clone(&written),
+            problems: Arc::clone(&problems),
         };
         let saves = SaveSetup {
             storage: setup.saves,
@@ -254,6 +269,7 @@ impl Play {
             loads,
             scenes,
             written,
+            problems,
             known: false,
         };
         // The settings of the player are read before anything is heard.
@@ -432,6 +448,11 @@ impl Play {
     /// Whether the player had read the line before it was shown this time, in any save.
     pub fn known(&self) -> bool {
         self.known
+    }
+
+    /// What went wrong last in the story, its scripts and its saves, for the author.
+    pub fn problems(&self) -> Vec<String> {
+        locked(&self.problems).iter().cloned().collect()
     }
 
     /// The value of a variable of the story, as text.

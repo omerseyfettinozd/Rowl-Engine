@@ -747,6 +747,41 @@ impl RandomRead for Shared {
     }
 }
 
+#[test]
+fn a_long_entry_is_read_bit_by_bit() {
+    let mut rng = Rng(7);
+    let noise: Vec<u8> = (0..200_000).map(|_| rng.below(256) as u8).collect();
+    let words = b"the fox ".repeat(1000);
+    let next = raw(b"next");
+    let bytes = pack(&[
+        ("a.ogg", raw(&noise)),
+        ("b.txt", packed(&words)),
+        ("c.ogg", next),
+    ]);
+    let reads = Arc::new(AtomicUsize::new(0));
+    let source = Flaky {
+        bytes,
+        reads: Arc::clone(&reads),
+        good: usize::MAX,
+    };
+    let package = Package::open(source, &Trust::AnySigner).unwrap();
+    let before = reads.load(Ordering::Relaxed);
+    let part = package.stream(&p("a.ogg"), 10).unwrap();
+    assert_eq!(reads.load(Ordering::Relaxed), before);
+    let mut some = [0; 100];
+    part.read_at(150_000, &mut some).unwrap();
+    assert_eq!(some, noise[150_000..150_100]);
+    assert_eq!(part.len(), 200_000);
+    // It never reaches into the next one.
+    assert!(part.read_at(199_950, &mut some).is_err());
+    assert!(part.read_at(u64::MAX, &mut some).is_err());
+    // A compressed one has to be read at once, and then its length counts.
+    let whole = package.stream(&p("b.txt"), 8000).unwrap();
+    assert_eq!(whole.len(), 8000);
+    assert!(package.stream(&p("b.txt"), 7999).is_err());
+    assert!(package.stream(&p("d"), 10).is_err());
+}
+
 /// Stored bytes are not signed, so a hostile file can put anything in front of the decoder.
 #[test]
 fn damaged_frames_never_panic() {

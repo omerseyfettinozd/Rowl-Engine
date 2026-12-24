@@ -23,7 +23,8 @@ pub const FLOW: &str = "rowl.story.flow";
 /// Brings the story into a game: the components for lines, choices and variables, the [`Story`]
 /// resource and its events.
 ///
-/// It obeys `rowl.story.start` (optionally in the scene `scene`), `rowl.story.advance` and
+/// All that it obeys may bring a `seed`, with which the random numbers of scripts are always the
+/// same. It obeys `rowl.story.start` (optionally in the scene `scene`), `rowl.story.advance` and
 /// `rowl.story.choose` with the option's id as `option`.
 #[derive(Debug)]
 pub struct StoryModule {
@@ -88,19 +89,47 @@ impl Module for StoryModule {
             ("again", FieldType::Bool),
         ];
         let choice = [scene.clone(), ("option", FieldType::Id)];
+        let seed = ("seed", FieldType::Any);
+        let choose = [choice[1].clone(), seed.clone()];
         let problem = [
             scene.clone(),
             ("place", FieldType::Id),
             ("code", FieldType::Text),
             ("message", FieldType::Text),
         ];
+        let change = [
+            scene.clone(),
+            ("object", FieldType::Id),
+            ("component", FieldType::Id),
+            ("field", FieldType::Text),
+            ("from", FieldType::Any),
+            ("value", FieldType::Any),
+            ("seconds", FieldType::Float),
+            ("easing", FieldType::Text),
+        ];
+        // What the script does not say is `null`; `any` is the only type that can tell.
+        let sound = [
+            scene.clone(),
+            ("stop", FieldType::Bool),
+            ("asset", FieldType::Asset("audio".to_owned())),
+            ("channel", FieldType::Text),
+            ("bed", FieldType::Any),
+            ("gain", FieldType::Any),
+            ("pitch", FieldType::Any),
+            ("delay", FieldType::Any),
+            ("seconds", FieldType::Any),
+            ("slot", FieldType::Any),
+            ("loop", FieldType::Any),
+            ("filter", FieldType::Text),
+        ];
+        let start = [scene.clone(), seed.clone()];
         let scene = [scene];
         let flow = Flow {
             project: Arc::clone(&self.project),
             loaded: None,
-            start: event(registrar, "rowl.story.start", &scene, false)?,
-            advance: event(registrar, "rowl.story.advance", &[], false)?,
-            choose: event(registrar, "rowl.story.choose", &choice[1..], false)?,
+            start: event(registrar, "rowl.story.start", &start, false)?,
+            advance: event(registrar, "rowl.story.advance", &[seed], false)?,
+            choose: event(registrar, "rowl.story.choose", &choose, false)?,
             enter: event(registrar, "rowl.scene.enter", &scene, true)?,
             exit: event(registrar, "rowl.scene.exit", &scene, true)?,
             resume: event(registrar, "rowl.scene.resume", &scene, true)?,
@@ -108,6 +137,8 @@ impl Module for StoryModule {
             menu: event(registrar, "rowl.story.menu_shown", &scene, true)?,
             chosen: event(registrar, "rowl.story.choice_made", &choice, true)?,
             end: event(registrar, "rowl.story.end", &scene, true)?,
+            change: event(registrar, "rowl.scene.change", &change, false)?,
+            sound: event(registrar, "rowl.story.sound", &sound, false)?,
             problem: event(registrar, "rowl.story.problem", &problem, false)?,
         };
         let mut access = Access::new().writes_res::<Story>();
@@ -122,6 +153,8 @@ impl Module for StoryModule {
             flow.menu,
             flow.chosen,
             flow.end,
+            flow.change,
+            flow.sound,
             flow.problem,
         ] {
             access = access.emits(kind);
@@ -144,6 +177,8 @@ struct Flow {
     menu: EventTypeId,
     chosen: EventTypeId,
     end: EventTypeId,
+    change: EventTypeId,
+    sound: EventTypeId,
     problem: EventTypeId,
 }
 
@@ -179,6 +214,13 @@ impl System for Flow {
         let story = cx.res.get_mut::<Story>()?;
         let mut refused = None;
         for event in cx.events.read() {
+            let seed = match event.data.get("seed") {
+                Some(Value::Int(seed)) => Some(seed.cast_unsigned()),
+                _ => None,
+            };
+            if let Some(seed) = seed {
+                story.shake(seed);
+            }
             if event.kind == self.advance {
                 story.advance();
             } else if event.kind == self.choose {
@@ -186,6 +228,10 @@ impl System for Flow {
                     story.choose(option);
                 }
             } else if let Some(scene) = start_scene(story.book(), &event.data) {
+                if seed.is_none() {
+                    // The last bytes of such an id are random.
+                    story.shake(u128::from_be_bytes(Id::new_v7().to_bytes()) as u64);
+                }
                 story.start_at(scene);
             } else {
                 refused = Some(SystemError {
@@ -197,7 +243,7 @@ impl System for Flow {
         }
         let events = story.take_events();
         let mut moved = false;
-        let mut saved = BTreeMap::new();
+        let mut saved = BTreeMap::<Id, BTreeMap<String, Value>>::new();
         for event in events {
             let (kind, scene, more) = match event {
                 StoryEvent::Exit { scene, .. } => (self.exit, scene, vec![]),
@@ -225,6 +271,36 @@ impl System for Flow {
                 StoryEvent::Chosen { scene, option } => {
                     (self.chosen, scene, vec![("option", id(option))])
                 }
+                StoryEvent::Change {
+                    scene,
+                    object,
+                    component,
+                    field,
+                    from,
+                    value,
+                    seconds,
+                    easing,
+                } => {
+                    let name = field.rsplit('.').next().unwrap_or_default().to_owned();
+                    let fields = saved.entry(component).or_default();
+                    fields.insert(name, value.clone());
+                    let more = vec![
+                        ("object", id(object)),
+                        ("component", id(component)),
+                        ("field", Value::Text(field)),
+                        ("from", from),
+                        ("value", value),
+                        ("seconds", Value::Float(seconds)),
+                        ("easing", Value::Text(easing)),
+                    ];
+                    (self.change, scene, more)
+                }
+                StoryEvent::Sound { scene, sound } => {
+                    let mut data = sound;
+                    data.insert("scene".to_owned(), id(scene));
+                    cx.events.emit(self.sound, data)?;
+                    continue;
+                }
                 StoryEvent::End(scene) => (self.end, scene, vec![]),
                 StoryEvent::Problem(problem) => {
                     let more = vec![
@@ -247,9 +323,10 @@ impl System for Flow {
             if let Some(scene) = story.scene() {
                 self.loaded = Some(scene.id);
                 cx.commands.load(Arc::clone(scene.doc()));
-                cx.commands.restore(saved);
             }
         }
+        // Those of a scene that is gone already belong to nothing.
+        cx.commands.restore(saved);
         refused.map_or(Ok(()), Err)
     }
 }

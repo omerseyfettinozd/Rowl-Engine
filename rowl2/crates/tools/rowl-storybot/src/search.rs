@@ -44,6 +44,8 @@ pub enum Move {
 pub(crate) struct Node {
     pub(crate) parent: Option<usize>,
     pub(crate) step: Move,
+    /// For each start, click and choice of the step the seed that it needs, if it is a new one.
+    pub(crate) seeds: Vec<Option<u64>>,
     /// The scene the step led to.
     pub(crate) scene: Id,
     /// Whether the story ended there.
@@ -108,6 +110,11 @@ fn encode(value: &Value, out: &mut Vec<u8>) {
     }
 }
 
+/// How often a step with dice is taken.
+const THROWS: u64 = 64;
+/// How many more ways the dice of one scene may open.
+const MOST_THROWS: usize = 1_000;
+
 struct Search<'a> {
     game: &'a Game,
     per_scene_limit: usize,
@@ -139,10 +146,9 @@ pub fn explore(game: &Game, limits: Limits) -> Walk {
         told: BTreeSet::new(),
         queue: VecDeque::new(),
     };
-    let mut story = Story::new(Arc::clone(&game.book), Some(game.scripts()));
-    if story.start() {
-        let events = story.take_events();
-        search.arrive(story, &events, None, Move::Start);
+    let story = Story::new(Arc::clone(&game.book), Some(game.scripts()));
+    if story.clone().start() {
+        search.start(&story, None);
     }
     while let Some((story, node)) = search.queue.pop_front() {
         search.walk.states += 1;
@@ -153,7 +159,13 @@ pub fn explore(game: &Game, limits: Limits) -> Walk {
 
 impl Search<'_> {
     /// Notes what the way to a new place showed, and goes on from there if it is new.
-    fn arrive(&mut self, mut story: Story, events: &[StoryEvent], from: Option<usize>, step: Move) {
+    fn arrive(
+        &mut self,
+        mut story: Story,
+        events: &[StoryEvent],
+        from: Option<usize>,
+        (step, seeds): (Move, Vec<Option<u64>>),
+    ) {
         let Some(scene) = story.scene().map(|scene| scene.id) else {
             return;
         };
@@ -179,6 +191,7 @@ impl Search<'_> {
         self.walk.nodes.push(Node {
             parent: from,
             step,
+            seeds,
             scene,
             over: story.is_over(),
         });
@@ -224,41 +237,93 @@ impl Search<'_> {
         }
     }
 
+    fn start(&mut self, story: &Story, from: Option<usize>) {
+        for (seed, mut story) in self.outcomes(story, |story| {
+            story.start();
+        }) {
+            let events = story.take_events();
+            self.arrive(story, &events, from, (Move::Start, vec![seed]));
+        }
+    }
+
     /// Follows every way out of a place.
-    fn leave(&mut self, mut story: Story, node: usize) {
+    fn leave(&mut self, story: Story, node: usize) {
         let from = Some(node);
         if story.is_over() {
-            story.start();
-            let events = story.take_events();
-            self.arrive(story, &events, from, Move::Start);
+            self.start(&story, from);
             return;
         }
-        let mut clicks = 0;
-        loop {
+        // Scripts that throw dice may lead to several places from one.
+        let mut ways = vec![(story, 0, Vec::new())];
+        let mut left = MOST_THROWS;
+        while let Some((story, clicks, seeds)) = ways.pop() {
             let options = story.menu().map(|menu| {
                 let open = menu.filter(|(_, shown)| *shown == Shown::Open);
                 open.map(|(option, _)| option.id).collect::<Vec<_>>()
             });
             if let Some(options) = options {
                 for option in options {
-                    let mut next = story.clone();
-                    next.choose(option);
-                    let events = next.take_events();
                     let choose = Some(option);
-                    self.arrive(next, &events, from, Move::Go { clicks, choose });
+                    for (seed, mut next) in self.outcomes(&story, |story| {
+                        story.choose(option);
+                    }) {
+                        let events = next.take_events();
+                        let seeds = seeds.iter().copied().chain([seed]).collect();
+                        self.arrive(next, &events, from, (Move::Go { clicks, choose }, seeds));
+                    }
                 }
-                return;
+                continue;
             }
-            story.advance();
-            clicks += 1;
-            let events = story.take_events();
-            let moved = |event: &StoryEvent| matches!(event, StoryEvent::Exit { .. });
-            if story.is_over() || events.iter().any(moved) {
-                let choose = None;
-                self.arrive(story, &events, from, Move::Go { clicks, choose });
-                return;
+            let clicks = clicks + 1;
+            let mut all = self.outcomes(&story, Story::advance);
+            if all.len() > left {
+                self.walk.complete = false;
+                all.truncate(1);
             }
-            self.note(&events, node);
+            left -= all.len() - 1;
+            for (seed, mut story) in all {
+                let seeds = seeds.iter().copied().chain([seed]).collect();
+                let events = story.take_events();
+                let moved = |event: &StoryEvent| matches!(event, StoryEvent::Exit { .. });
+                if story.is_over() || events.iter().any(moved) {
+                    let choose = None;
+                    self.arrive(story, &events, from, (Move::Go { clicks, choose }, seeds));
+                } else {
+                    self.note(&events, node);
+                    ways.push((story, clicks, seeds));
+                }
+            }
         }
+    }
+
+    /// Where a step leads. It is taken many times when a script throws dice in it; what comes up
+    /// very seldom may still be missed. All but the first need the seed that comes with them.
+    fn outcomes(&mut self, story: &Story, step: impl Fn(&mut Story)) -> Vec<(Option<u64>, Story)> {
+        let mut first = story.clone();
+        step(&mut first);
+        let still = first.dice() == story.dice();
+        let mut all = vec![(None, first)];
+        if still {
+            return all;
+        }
+        self.walk.complete = false;
+        let place = |story: &Story| {
+            let menu = story
+                .menu()
+                .map(|menu| menu.map(|(_, shown)| shown).collect());
+            let menu: Option<Vec<Shown>> = menu;
+            let scene = story.scene().map(|scene| scene.id);
+            let values = [Scope::Game, Scope::Persistent].map(|scope| story.values(scope));
+            (scene, story.is_over(), menu, values)
+        };
+        for seed in 1..THROWS {
+            let mut other = story.clone();
+            other.shake(seed);
+            step(&mut other);
+            if all.iter().all(|(_, known)| place(known) != place(&other)) {
+                all.push((Some(seed), other));
+            }
+        }
+        all
     }
 }

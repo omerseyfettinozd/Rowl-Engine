@@ -95,6 +95,17 @@ pub struct Music {
     pub filter: Filter,
 }
 
+/// What plays in a bed of ambience.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bed {
+    /// Its file, as the scenes name it.
+    pub asset: String,
+    /// How loud, from 0 to 1.
+    pub gain: f32,
+    /// How it sounds.
+    pub filter: Filter,
+}
+
 /// A sound that is played once.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sound {
@@ -128,6 +139,11 @@ pub enum Order {
         /// Whether it begins again at its end.
         looped: bool,
     },
+    /// Another sound for a bed of ambience, or none, in so many seconds. There can be any number
+    /// of beds, such as the rain and the crowd. They go around until something else is ordered.
+    Bed(String, Option<Bed>, f32),
+    /// What plays in a bed sounds different from now on.
+    BedSound(String, Bed),
     /// One more sound.
     Play(Sound),
     /// Silence in a channel, within so many seconds.

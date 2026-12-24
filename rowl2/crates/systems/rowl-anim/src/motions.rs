@@ -8,6 +8,51 @@ use crate::flipbook::Flipbook;
 use crate::shake::Shake;
 use crate::track::Animation;
 
+/// What a script can change little by little.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[allow(missing_docs, reason = "the fields of the components have these names")]
+pub enum Part {
+    Position,
+    Scale,
+    Rotation,
+    Opacity,
+    /// The colour, but not how solid it is.
+    Tint,
+    CameraPosition,
+    CameraZoom,
+    CameraRotation,
+}
+
+impl Part {
+    /// The part that a field stands for, as `rowl.transform.position`.
+    pub fn read(field: &str) -> Option<Self> {
+        Some(match field {
+            "rowl.transform.position" => Part::Position,
+            "rowl.transform.scale" => Part::Scale,
+            "rowl.transform.rotation" => Part::Rotation,
+            "rowl.sprite.opacity" => Part::Opacity,
+            "rowl.sprite.tint" => Part::Tint,
+            "rowl.camera.position" => Part::CameraPosition,
+            "rowl.camera.zoom" => Part::CameraZoom,
+            "rowl.camera.rotation" => Part::CameraRotation,
+            _ => return None,
+        })
+    }
+}
+
+/// A change that takes its time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glide {
+    /// Grows with every change.
+    pub number: u64,
+    /// The value before; what the part does not need is 0.
+    pub from: [f32; 3],
+    /// 0 is at once.
+    pub seconds: f32,
+    /// How it moves.
+    pub curve: Curve,
+}
+
 /// How a scene takes the place of another, or how an object comes and goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -192,4 +237,9 @@ pub struct Motions {
     pub flipbooks: BTreeMap<Id, Flipbook>,
     /// Objects that are characters.
     pub characters: BTreeMap<Id, Role>,
+    /// What scripts changed in this scene and since the last frames. Only a new one, by its
+    /// number, begins to move.
+    pub glides: BTreeMap<(Part, Id), Glide>,
+    /// How often scripts asked for a shake, and for a flash, in this scene.
+    pub bursts: [u64; 2],
 }

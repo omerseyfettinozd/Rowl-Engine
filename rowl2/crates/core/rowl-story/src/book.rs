@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rowl_schema::{
-    Component, IfFalse, Object, ProjectFile, ProjectSet, Scene as SceneDoc, SchemaRegistry, Value,
-    VarOp, Variable, Variables,
+    Component, ComponentSchema, FieldSchema, IfFalse, Object, ProjectFile, ProjectSet,
+    Scene as SceneDoc, SchemaRegistry, Value, VarOp, Variable, Variables,
 };
 use rowl_util::Id;
 
@@ -140,12 +140,23 @@ impl StoryScene {
     }
 }
 
+/// A field in a scene.
+pub(crate) struct Place<'a> {
+    pub object: Id,
+    pub component: &'a Component,
+    pub schema: &'a ComponentSchema,
+    pub field: &'a FieldSchema,
+}
+
 /// The story of a project, checked and ready to play. Cheap to share, never changes.
 #[derive(Debug)]
 pub struct StoryBook {
     scenes: BTreeMap<Id, StoryScene>,
     variables: Vec<Variable>,
     names: BTreeMap<String, usize>,
+    /// Runs in every scene.
+    script: Option<SceneScript>,
+    schemas: SchemaRegistry,
     start: Option<Id>,
     if_false: IfFalse,
     problems: Vec<StoryProblem>,
@@ -168,6 +179,19 @@ impl StoryBook {
             scenes: BTreeMap::new(),
             names: names.collect(),
             variables,
+            script: info.and_then(|info| {
+                let file = info.script.as_deref()?;
+                let file = file.strip_prefix("asset:").unwrap_or(file);
+                (!file.is_empty()).then(|| SceneScript {
+                    component: info.id,
+                    code: String::new(),
+                    file: Some(file.to_owned()),
+                    on_enter: String::new(),
+                    on_line: String::new(),
+                    on_exit: String::new(),
+                })
+            }),
+            schemas: schemas.clone(),
             start: start.and_then(|scene| project.resolve_scene(scene)),
             if_false: info.map_or(IfFalse::Hidden, |info| info.if_false),
             problems: Vec::new(),
@@ -210,6 +234,46 @@ impl StoryBook {
     /// Where a variable is in [`Self::variables`]; with a doubled name, the one that is used.
     pub fn variable(&self, name: &str) -> Option<usize> {
         self.names.get(name).copied()
+    }
+
+    /// The script of the project, which runs in every scene. Its `component` is the project.
+    pub fn script(&self) -> Option<&SceneScript> {
+        self.script.as_ref()
+    }
+
+    /// The component of a scene that has a field, by names as in `camera.zoom`; those of the
+    /// engine need no `rowl.` in front. The text says what is wrong.
+    pub(crate) fn field<'a>(
+        &'a self,
+        scene: &'a StoryScene,
+        object: &str,
+        field: &'a str,
+    ) -> Result<Place<'a>, String> {
+        let mut objects = scene.doc.objects.iter();
+        let found = objects.find(|other| other.name == object);
+        let found = found.ok_or_else(|| format!("no object of this scene is named `{object}`"))?;
+        let (kind, name) = field
+            .rsplit_once('.')
+            .ok_or_else(|| format!("`{field}` is no field; one looks like `transform.position`"))?;
+        let own = format!("rowl.{kind}");
+        let mut components = found.components.iter();
+        let component = components.find(|component| {
+            let known = component.type_name.as_str();
+            known == own || known == kind
+        });
+        let component = component.ok_or_else(|| format!("`{object}` has no `{kind}`"))?;
+        let schema = self.schemas.lookup(component.type_name.as_str()).ok();
+        let schema = schema.and_then(|kind| self.schemas.get(kind));
+        let place = schema.and_then(|schema| {
+            let mut fields = schema.fields.iter();
+            Some(Place {
+                object: found.id,
+                component,
+                schema,
+                field: fields.find(|known| known.name == name)?,
+            })
+        });
+        place.ok_or_else(|| format!("`{kind}` has no field `{name}`"))
     }
 
     /// The project's setting for options whose condition fails.

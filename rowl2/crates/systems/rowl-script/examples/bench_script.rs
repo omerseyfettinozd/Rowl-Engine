@@ -1,4 +1,4 @@
-//! `cargo run --release -p rowl-script --example bench`: time of a call and of a condition.
+//! `cargo run --release -p rowl-script --example bench_script`: time of a call and of a condition.
 #![deny(unsafe_code)]
 
 use std::collections::BTreeMap;
@@ -7,12 +7,12 @@ use std::time::{Duration, Instant};
 
 use rowl_schema::Value;
 use rowl_script::{Limits, LuauScripts};
-use rowl_story::{SceneScript, ScriptMoment, ScriptVariables, StoryScripts};
+use rowl_story::{Pace, SceneScript, ScriptHost, ScriptMoment, StoryScripts};
 use rowl_util::Id;
 
 struct Vars(BTreeMap<String, Value>);
 
-impl ScriptVariables for Vars {
+impl ScriptHost for Vars {
     fn get(&self, name: &str) -> Option<Value> {
         self.0.get(name).cloned()
     }
@@ -20,6 +20,24 @@ impl ScriptVariables for Vars {
     fn set(&mut self, name: &str, value: &Value) -> Result<(), String> {
         self.0.insert(name.to_owned(), value.clone());
         Ok(())
+    }
+
+    fn scene(&self) -> &str {
+        ""
+    }
+
+    fn look(&self, _: &str, _: &str) -> Result<Value, String> {
+        Ok(Value::Null)
+    }
+
+    fn change(&mut self, _: &str, _: &str, _: &Value, _: Pace<'_>) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn sound(&mut self, _: BTreeMap<String, Value>) {}
+
+    fn dice(&mut self) -> u64 {
+        0
     }
 }
 

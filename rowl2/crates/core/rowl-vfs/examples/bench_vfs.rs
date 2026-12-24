@@ -1,4 +1,4 @@
-//! Read speed and open time. `cargo run --release -p rowl-vfs --example bench`
+//! Read speed and open time. `cargo run --release -p rowl-vfs --example bench_vfs`
 #![deny(unsafe_code)]
 
 use std::hint::black_box;

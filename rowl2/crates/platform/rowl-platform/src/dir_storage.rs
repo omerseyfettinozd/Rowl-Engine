@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::path::RelPath;
-use crate::random_read::FileSource;
+use crate::random_read::{FileSource, RandomRead};
 use crate::storage::{Entry, FileError, FileErrorKind, Storage};
 
 const TEMP_PREFIX: &str = ".rowl-tmp-";
@@ -95,6 +95,10 @@ impl DirStorage {
 }
 
 impl Storage for DirStorage {
+    fn open(&self, path: &RelPath, _: u64) -> Result<Box<dyn RandomRead>, FileError> {
+        Ok(Box::new(self.open_random(path)?))
+    }
+
     fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, FileError> {
         let fail = Fail(path.as_str());
         let (file, len) = self.open_file(path)?;

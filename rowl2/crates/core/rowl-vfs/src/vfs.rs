@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use rowl_platform::{FileError, FileErrorKind, RelPath, Storage};
+use rowl_platform::{FileError, FileErrorKind, RandomRead, RelPath, Storage};
 use rowl_util::{Coded, ErrorCode, Severity};
 
 use crate::package::{Package, PackageError};
@@ -247,22 +247,41 @@ impl Vfs {
 
     /// Reads at most `max_len` bytes from the topmost layer that has the path.
     pub fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, VfsError> {
+        self.with(
+            path,
+            |storage| storage.read(path, max_len),
+            |package| package.read(path, max_len),
+        )
+    }
+
+    /// The same file to be read bit by bit; see [`Package::stream`]. Where that cannot be done it
+    /// is read at once and `max_len` counts.
+    pub fn open(&self, path: &RelPath, max_len: u64) -> Result<Box<dyn RandomRead>, VfsError> {
+        self.with(
+            path,
+            |storage| storage.open(path, max_len),
+            |package| package.stream(path, max_len),
+        )
+    }
+
+    fn with<T>(
+        &self,
+        path: &RelPath,
+        dir: impl FnOnce(&dyn Storage) -> Result<T, FileError>,
+        package: impl FnOnce(&Package) -> Result<T, PackageError>,
+    ) -> Result<T, VfsError> {
         let Some(layer) = self.find(path)? else {
             return Err(VfsError::NotFound(path.clone()));
         };
         match &layer.source {
-            LayerSource::Dir(storage) => storage
-                .read(path, max_len)
-                .map_err(|error| layer.dir_error(error)),
-            LayerSource::Package(package) => {
-                package
-                    .read(path, max_len)
-                    .map_err(|source| VfsError::Package {
-                        layer: layer.name.clone(),
-                        path: path.clone(),
-                        source,
-                    })
+            LayerSource::Dir(storage) => {
+                dir(storage.as_ref()).map_err(|error| layer.dir_error(error))
             }
+            LayerSource::Package(content) => package(content).map_err(|source| VfsError::Package {
+                layer: layer.name.clone(),
+                path: path.clone(),
+                source,
+            }),
         }
     }
 

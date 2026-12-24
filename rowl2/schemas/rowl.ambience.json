@@ -1,0 +1,47 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.ambience",
+  "version": 1,
+  "label": "Schema.Ambience",
+  "icon": "ambience",
+  "category": "audio",
+  "fields": [
+    {
+      "name": "track",
+      "type": "asset:audio",
+      "label": "Schema.Ambience.Track"
+    },
+    {
+      "name": "bed",
+      "type": "string",
+      "label": "Schema.Ambience.Bed",
+      "default": ""
+    },
+    {
+      "name": "duration",
+      "type": "float",
+      "label": "Schema.Ambience.Duration",
+      "default": 1,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "gain",
+      "type": "float",
+      "label": "Schema.Ambience.Gain",
+      "default": 1,
+      "saved": true,
+      "inspector": {
+        "max": 1,
+        "min": 0
+      }
+    },
+    {
+      "name": "dsp_filter",
+      "type": "string",
+      "label": "Schema.Ambience.DspFilter",
+      "default": ""
+    }
+  ]
+}

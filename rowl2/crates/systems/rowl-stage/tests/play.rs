@@ -73,9 +73,10 @@ fn game(test: &str) -> Folder {
 }
 
 fn shown(play: &Play) -> Vec<String> {
-    let sprites = &play.view().unwrap().sprites;
+    let sprites = play.view().unwrap().sprites.iter();
+    let sprites = sprites.filter(|sprite| sprite.color[3] > 0.0);
     let name = |image: &str| image.trim_start_matches("asset:images/").to_owned();
-    sprites.iter().map(|sprite| name(&sprite.image)).collect()
+    sprites.map(|sprite| name(&sprite.image)).collect()
 }
 
 fn at(play: &Play) -> Option<Id> {

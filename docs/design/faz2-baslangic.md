@@ -248,6 +248,40 @@
 
 **Derleme:** `profile.dev` yalnız satır bilgisi tutar. Sınama programı 448 MB'tan küçüldü, `target` 36 GB'tan birkaç GB'a indi.
 
+### İş 72: uzun müzik ve ortam sesi (2026-12-24)
+
+- **Uzun müzik:** 1 MB'tan büyük ses dosyası belleğe alınmaz, diskten ya da paketten parça parça okunur. Bir saatlik dosyada bellek artışı: ogg 2,2 MB, opus 1,1 MB, mp3 1,0 MB, flac 0,5 MB. Açılış 6 ms'nin altında; mp3'te ileri atlama 146 ms. Ölçüm: `hour_long_files_take_little_memory` (`ROWL_LONG` klasörü ister).
+- **Ortam yatağı** (`rowl.ambience`): yağmur, kalabalık, rüzgâr. Aynı anda istenen sayıda yatak çalar; her birinin adı (`bed`), sesi, süzgeci ve geçiş süresi vardır. Yatak sahneler arasında sürer. Aynı adla yeni ses eskisinin yerine geçer, sessiz (`track` boş) olan yatağı bitirir. Kayıt ve geri sarma yatakları geri getirir.
+
+### İş 73–74: betik sahneyi, sesi ve zarı kullanır (2026-12-24)
+
+```lua
+rowl.on("line", function(e)
+  if e.line == 2 then
+    rowl.set("Lamba", "sprite.opacity", 0, 1.5, "ease_out") -- 1,5 saniyede söner
+    rowl.play("kapi.ogg", {gain = 0.8})
+  end
+end)
+```
+
+| Çağrı | Ne yapar |
+|---|---|
+| `rowl.set(nesne, alan, değer, saniye, eğri)` | Sahnedeki nesnenin alanını değiştirir. Süre ve eğri isteğe bağlı |
+| `rowl.get(nesne, alan)`, `rowl.scene` | Alanın şimdiki değeri; sahnenin adı |
+| `rowl.play(ses, {channel, bed, gain, pitch, delay, slot, seconds, loop, filter})` | Ses, müzik ya da ortam yatağı başlatır |
+| `rowl.stop(kanal, {seconds, bed})` | Kanalı ya da tek yatağı susturur |
+| `rowl.on("enter" / "line" / "choice" / "exit", işlev)` | Dinler; olayda `line`, `option` ve `id` bulunur |
+| `math.random()`, `(m)`, `(m, n)` | Zar |
+
+- **Değişebilen alanlar** şemada `saved` olanlardır: yer, boy, ölçek, dönüş, katman, resim, saydamlık, renk, kamera, sarsıntı, parlama, kenar kararması, animasyon. Yavaş yavaş değişenler: yer, ölçek, dönüş, saydamlık, renk ve kameranın yeri, yakınlığı, dönüşü. Kalanlar anında değişir.
+- **Oyunun genel betiği:** `project.rowl.json` içindeki `script` her sahnede, sahnenin kendi betiklerinden önce koşar; çıkışta sonra.
+- **Yükleme ve geri sarma** betiği yeniden çalıştırmaz. Değişen alanlar kayıttan gelir ve son hâlinde görünür, hareket baştan oynamaz. Tek seferlik ses yeniden çalmaz; müzik ve ortam sürer. Hata veren çağrı hiçbir iz bırakmaz.
+- **Zar:** her yeni oyunun tohumu başkadır. Zarın durumu kayıttadır; yükleyince ve geri sarınca aynı sayılar gelir. `rowl.story.start`, `advance` ve `choose` olaylarına `seed` verilirse sonuç hep aynıdır (sınama için). Koşullarda zar ve `math.randomseed` kapalıdır.
+- **Bot** zar atılan her adımı 64 tohumla dener, bulduğu yolu aynı tohumla gerçek motorda oynar. Az görülen sonucu kaçırabileceği için raporda "her şey görülmedi" der.
+- **Bilerek yok:** betikten başka sahneye atlama. Yol, değişken ve koşulla seçilir; yoksa editördeki akış çizimi ve bot yolu göremez.
+- `rowl.on` içindeki işlevler çağrılar arasında bir şey saklamaz; kalıcı olan yalnız değişkenlerdir.
+- **Eksik:** genel betik API kaydı (`ScriptApiDesc`), şema göç betikleri, bu crate'in Android/web/iOS sınaması.
+
 ### Yazarın yazı tipleri (2026-12-24)
 
 - Dosya `assets/fonts/` içine konur (`.ttf`, `.otf`, `.ttc`); sayısı sınırsızdır. **Dosyanın uzantısız adı yazı tipinin adıdır;** alt klasördeyse klasörüyle (`baslik/kalin`). Büyük-küçük harf önemlidir. Dosyadaki aile adı da kullanılabilir.

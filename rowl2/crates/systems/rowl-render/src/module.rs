@@ -149,9 +149,6 @@ impl System for Collect {
             }
             let mut color = sprite.read(fields.tint).and_then(color).unwrap_or([1.0; 4]);
             color[3] *= sprite.read(fields.opacity).unwrap_or(1.0).clamp(0.0, 1.0) as f32;
-            if color[3] == 0.0 {
-                continue;
-            }
             let fit = match sprite.read(fields.fit) {
                 Some("contain") => Fit::Contain,
                 Some("stretch") => Fit::Stretch,

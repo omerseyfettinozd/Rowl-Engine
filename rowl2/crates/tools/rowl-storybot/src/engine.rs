@@ -9,7 +9,7 @@ use rowl_story::Story;
 use rowl_util::Id;
 
 use crate::project::{Game, GameError};
-use crate::search::{Move, Walk};
+use crate::search::{Move, Node, Walk};
 
 /// Deleted scenes that are tried; each one means reading the project again.
 const MAX_DELETED: usize = 20;
@@ -92,11 +92,23 @@ impl Player {
     }
 
     /// Sends an event and runs the frame that handles it. The error is a sentence.
-    fn send(&mut self, name: &str, data: Option<(&str, String)>) -> Result<(), String> {
+    fn send(&mut self, name: &str, data: Option<(&str, Value)>) -> Result<(), String> {
+        self.send_with(name, data, None)
+    }
+
+    /// The same for something that needs its own random numbers.
+    fn send_with(
+        &mut self,
+        name: &str,
+        data: Option<(&str, Value)>,
+        seed: Option<u64>,
+    ) -> Result<(), String> {
         let kind: Option<EventTypeId> = self.runtime.assembly().event(name);
         let kind = kind.ok_or_else(|| format!("the engine does not know `{name}`"))?;
-        let data = data.map(|(field, text)| (field.to_owned(), Value::Text(text)));
-        let sent = self.runtime.emit(kind, data.into_iter().collect());
+        let seed = seed.map(|seed| ("seed", Value::Int(seed.cast_signed())));
+        let data = data.into_iter().chain(seed);
+        let data = data.map(|(field, value)| (field.to_owned(), value));
+        let sent = self.runtime.emit(kind, data.collect());
         sent.map_err(|problems| problems.join("; "))?;
         // A step is recorded in the frame after it, and saving comes before the story moves.
         for _ in 0..2 {
@@ -116,7 +128,7 @@ impl Player {
     }
 
     fn slot(&mut self, name: &str) -> Result<(), String> {
-        self.send(name, Some(("slot", SLOT.to_owned())))
+        self.send(name, Some(("slot", Value::Text(SLOT.to_owned()))))
     }
 
     /// Saves, loads and compares. Returns the save.
@@ -158,7 +170,7 @@ pub fn play(game: &Game, walk: &Walk, max_frames: u64) -> Result<EngineResult, G
         let mut story = Story::new(Arc::clone(&game.book), Some(game.scripts()));
         result.ways += 1;
         for node in way {
-            let done = step(&mut player, &mut story, walk.nodes[node].step);
+            let done = step(&mut player, &mut story, &walk.nodes[node]);
             // Ways share their beginning; loading is tried once per place.
             let done = done.and_then(|()| {
                 if checked.insert(node) {
@@ -214,20 +226,36 @@ fn longest_ways(walk: &Walk) -> Vec<Vec<usize>> {
 }
 
 /// Makes a move on both sides and compares.
-fn step(player: &mut Player, story: &mut Story, step: Move) -> Result<(), String> {
-    match step {
+fn step(player: &mut Player, story: &mut Story, node: &Node) -> Result<(), String> {
+    let mut seeds = node.seeds.iter().copied();
+    let mut seed = |story: &mut Story| {
+        let seed = seeds.next().flatten();
+        if let Some(seed) = seed {
+            story.shake(seed);
+        }
+        seed
+    };
+    match node.step {
         Move::Start => {
-            player.send("rowl.story.start", None)?;
+            seed(story);
+            // The engine would take other ones each time.
+            let dice = match story.dice() {
+                Some((_, Value::Int(dice))) => Some(dice.cast_unsigned()),
+                _ => None,
+            };
+            player.send_with("rowl.story.start", None, dice)?;
             story.start();
         }
         Move::Go { clicks, choose } => {
             for _ in 0..clicks {
-                player.send("rowl.story.advance", None)?;
+                let seed = seed(story);
+                player.send_with("rowl.story.advance", None, seed)?;
                 story.advance();
             }
             if let Some(option) = choose {
-                let data = Some(("option", option.to_string()));
-                player.send("rowl.story.choose", data)?;
+                let data = Some(("option", Value::Text(option.to_string())));
+                let seed = seed(story);
+                player.send_with("rowl.story.choose", data, seed)?;
                 story.choose(option);
             }
         }

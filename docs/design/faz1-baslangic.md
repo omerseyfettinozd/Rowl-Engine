@@ -46,7 +46,7 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Modül (`rowl-module`):** Yerleşik parça, oyun ve mod aynı kapıdan girer. Ad alanı, yetki, eksik parça ve döngü açılışta raporlanır. Sistem yalnız bildirdiğine erişir.
 - **Çalışma anı (`rowl-runtime`):** Penceresiz döngü. Aynı girdi aynı olay dizisini verir. Tekrar eden hata 1, 2, 4, 8... kez bildirilir; ağır hata oyunu durdurur.
 - **Kayıt (`rowl-save`):** Geri sarma fark kaydı (yükledikten sonra da sürer) ve isteğe bağlı kayıt imzası.
-- **Ölçüm (PC, `rowl-runtime/examples/bench.rs`):** 10 bin nesne taşıyan kare 1,0 ms. 2500 nesneli sahne (0,78 MB): okuma 5,7 ms, sahneyi değiştirme 3,9 ms, durum toplama 1,1 ms. 40 nesnelik sahne değişimi ve ilk kare 0,07 ms (görsel ve ses hariç).
+- **Ölçüm (PC, `rowl-runtime/examples/bench_runtime.rs`):** 10 bin nesne taşıyan kare 1,0 ms. 2500 nesneli sahne (0,78 MB): okuma 5,7 ms, sahneyi değiştirme 3,9 ms, durum toplama 1,1 ms. 40 nesnelik sahne değişimi ve ilk kare 0,07 ms (görsel ve ses hariç).
 - **Kapı genişledi:** kural 6 (`cargo xtask check-api`, rustdoc JSON) ve kural 8 (çekirdekte bileşen adı yok). Planlanan kuralların hepsi artık denetleniyor.
 - **Doğrulanmadı:** Android'de hız ölçülmedi; Windows, macOS ve web yalnız derlendi.
 
@@ -57,8 +57,8 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
 - **Bot (`rowl-storybot`):** Bütün dalları gezer, bulduğu yolları gerçek motorda oynar, her yerde kaydedip yükler, sahne silip eski kaydı yükler.
 - **Kapı A:** `check.sh` içindeki `samples` adımı. `first_light` 3/3 sahne ve 2/2 seçenek, sorun 0.
 - **`kayip_tablo`:** 172/184 sahne. Kalan 12 sahne `hoca.lua` betiğinin verdiği ipucuna bağlıydı; iş 42 ile açıldı (184/184). Bağımsız bir arama iki sayıyı da doğruladı (betiksiz 172, betikle 184).
-- **Ölçüm (PC, `rowl-storybot/examples/bench.rs`):** 1000 sahnelik tipik hikâye: yükleme 28 ms, gezme 15 ms. 5000 sahne: 131 ms ve 77 ms. 2^30 durumlu kötü örnek 6 sn'de örneklenir ve rapor bunu söyler.
-- **Kayıt hızı (PC, `rowl-save/examples/bench.rs`, 233 KiB'lik uzun oyun):** diske yazma 3,7 ms (p99 7,7; bütçe 30), okuma 1,0 ms (bütçe 150).
+- **Ölçüm (PC, `rowl-storybot/examples/bench_storybot.rs`):** 1000 sahnelik tipik hikâye: yükleme 28 ms, gezme 15 ms. 5000 sahne: 131 ms ve 77 ms. 2^30 durumlu kötü örnek 6 sn'de örneklenir ve rapor bunu söyler.
+- **Kayıt hızı (PC, `rowl-save/examples/bench_save.rs`, 233 KiB'lik uzun oyun):** diske yazma 3,7 ms (p99 7,7; bütçe 30), okuma 1,0 ms (bütçe 150).
 - **Bilinen fark:** Eski motor `condition` bileşenini hiç çalıştırmıyordu; dönüşen oyunda çalışır ve yol değişebilir. Dönüştürücü bunu uyarır.
 - **Doğrulanmadı:** Dönüşen oyunun görüntüsü (çizim D5'te); eski motorun yazdığı gerçek bir kayıt dosyası; Android hızı.
 
@@ -71,8 +71,8 @@ Aşağıdaki 53 iş, bağımlılıklarına göre sekiz dalgaya ayrıldı. Bir da
   - **API:** `rowl.var_get`, `rowl.var_set`, `print` (`rowl.script.print` olayı, editör konsolu için) ve koşullarda `has`. Bilinmeyen ad ve kayıplı dönüşüm (2.5 → tam sayı) hatadır.
   - **Sınırlar:** 5 ms ve 64 MiB. 1000'den az kesme gören çağrı 50 ms'ye kadar bekler; yoksa bilgisayar meşgulken masum betik kesilirdi (ADR 0007'den sapma). Botta süre sınırı 100 ms.
   - **`kayip_tablo` 184/184 sahne**, `second_signal` 4/4, `first_light` 3/3, sorun 0. Dönüştürücü yalnız betiklerin kullandığı değişkenleri de bildirir.
-  - **Ölçüm (PC, `rowl-script/examples/bench.rs`):** `on_enter` p99 15 µs, koşul p99 9 µs, yeni koşulu derlemek p99 35 µs.
-  - **Eksik:** `math.random` kapalı (kayıtla uyumlu bir zar tasarlanmadı). Modların olay dinlemesi (`rowl.on`), genel betik API kaydı (`ScriptApiDesc`) ve şema göç betikleri yapılmadı. Android, web ve iOS'ta bu crate derlenmedi; kapı onu yalnız Linux'ta koşar.
+  - **Ölçüm (PC, `rowl-script/examples/bench_script.rs`):** `on_enter` p99 15 µs, koşul p99 9 µs, yeni koşulu derlemek p99 35 µs.
+  - **Eksik:** `math.random`, `rowl.on` ve sahne ile ses çağrıları Faz 2'de geldi (faz2-baslangic.md, iş 73–74). Genel betik API kaydı (`ScriptApiDesc`) ve şema göç betikleri yapılmadı. Android, web ve iOS'ta bu crate derlenmedi; kapı onu yalnız Linux'ta koşar.
 
 ### 0.1.1 D5 ve D6 sonucu: kapı B (2026-12-23)
 

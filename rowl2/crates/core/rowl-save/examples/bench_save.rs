@@ -1,5 +1,5 @@
 //! Times saving and loading late in a long game:
-//! `cargo run --release -p rowl-save --example bench [folder]`.
+//! `cargo run --release -p rowl-save --example bench_save [folder]`.
 #![deny(unsafe_code)]
 
 use std::sync::Arc;

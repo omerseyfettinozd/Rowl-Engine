@@ -14,5 +14,8 @@ rowl-schema.workspace = true
 rowl-story.workspace = true
 rowl-util.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

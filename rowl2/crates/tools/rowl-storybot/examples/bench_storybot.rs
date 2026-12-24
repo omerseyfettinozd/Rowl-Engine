@@ -1,4 +1,4 @@
-//! Times the bot on made-up stories: `cargo run --release -p rowl-storybot --example bench`.
+//! Times the bot on made-up stories: `cargo run --release -p rowl-storybot --example bench_storybot`.
 #![deny(unsafe_code)]
 
 use std::collections::BTreeMap;

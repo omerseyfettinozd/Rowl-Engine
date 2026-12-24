@@ -1,11 +1,13 @@
 //! Desk and mixer together, without speakers: what comes out is looked at sample by sample.
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use rowl_platform::RandomRead;
 
 use crate::desk::{Desk, Shared, Speeches, playhead};
 use crate::mixer::{Mixer, Numbers, VOICES};
-use crate::order::{Change, Channel, Filter, Music, Order, Sound};
+use crate::order::{Bed, Change, Channel, Filter, Music, Order, Sound};
 
 const RATE: u32 = 48_000;
 /// Frames that the speakers ask for at a time.
@@ -52,6 +54,10 @@ fn read(name: &str) -> Result<Vec<u8>, String> {
     })
 }
 
+fn open(name: &str) -> Result<Box<dyn RandomRead>, String> {
+    Ok(Box::new(read(name)?))
+}
+
 struct Room {
     desk: Desk,
     mixer: Mixer,
@@ -64,7 +70,7 @@ impl Room {
     fn new() -> Self {
         let place = Shared::default();
         let speeches = Speeches::default();
-        let mut desk = Desk::new(Box::new(read), Arc::clone(&place), Arc::clone(&speeches));
+        let mut desk = Desk::new(Box::new(open), Arc::clone(&place), Arc::clone(&speeches));
         let numbers = Arc::<Numbers>::default();
         let mixer = desk.connect(RATE, Arc::clone(&numbers));
         Self {
@@ -254,7 +260,7 @@ fn music_without_a_loop_ends() {
         .order(Order::Music(Some(music("what?")), Change::Cut));
     room.hear(0.1);
     assert_eq!(loud(&room.hear(0.1)), 0.0);
-    assert!(!room.desk.wants_music());
+    assert!(!room.desk.wants_speakers());
 }
 
 #[test]
@@ -590,4 +596,114 @@ fn a_speech_counts_until_it_is_over() {
     assert_eq!(left(&room), 0);
     say(&mut room, "count");
     assert_eq!(left(&room), 0);
+}
+
+fn bed(asset: &str, gain: f32) -> Bed {
+    Bed {
+        asset: asset.to_owned(),
+        gain,
+        filter: Filter::None,
+    }
+}
+
+fn lay(name: &str, bed: Option<Bed>, seconds: f32) -> Order {
+    Order::Bed(name.to_owned(), bed, seconds)
+}
+
+#[test]
+fn beds_go_around_beside_the_music_and_each_other() {
+    let mut room = Room::new();
+    room.desk.order(lay("rain", Some(bed("short", 0.2)), 0.0));
+    room.desk.order(lay("wind", Some(bed("flat", 0.4)), 0.0));
+    let heard = room.hear(5.0);
+    // Files of 0.02 and 2 seconds, without any gap: 0.5 * (0.2 + 0.4).
+    assert!(heard[480..].iter().all(|one| near(*one, 0.3)), "{heard:?}");
+    // Another one of the same name takes its place, and the sum of both is never quieter.
+    room.desk.order(lay("rain", Some(bed("flat", 0.6)), 1.0));
+    let change = room.hear(1.5);
+    assert!(change.iter().all(|one| *one > 0.29 && *one < 0.62));
+    assert!(near(change[change.len() - 1], 0.5));
+    // Louder, without beginning again.
+    room.desk
+        .order(Order::BedSound("rain".to_owned(), bed("flat", 0.2)));
+    assert!(near(*room.hear(0.5).last().unwrap(), 0.3));
+    // One of them ends.
+    room.desk.order(lay("wind", None, 0.2));
+    assert!(near(*room.hear(0.5).last().unwrap(), 0.1));
+    assert_eq!(room.gaps(), 0);
+    // The end of the music is not theirs.
+    room.desk.order(Order::Music(None, Change::Cut));
+    assert!(near(*room.hear(0.5).last().unwrap(), 0.1));
+    room.desk.order(Order::Stop(Channel::Ambience, 0.1));
+    assert!(near(*room.hear(0.5).last().unwrap(), 0.0));
+    assert!(!room.desk.wants_speakers());
+}
+
+#[test]
+fn beds_go_on_with_other_speakers() {
+    let mut room = Room::new();
+    room.desk.disconnect();
+    // Ordered while there are none.
+    room.desk.order(lay("", Some(bed("flat", 1.0)), 1.0));
+    room.desk.order(lay("bad", Some(bed("missing", 1.0)), 1.0));
+    assert!(room.desk.wants_speakers());
+    room.mixer = room.desk.connect(RATE, Arc::clone(&room.numbers));
+    assert!(near(*room.hear(0.5).last().unwrap(), 0.5));
+    // It plays below the music and does not move its place.
+    room.desk
+        .order(Order::Music(Some(music("none")), Change::Cut));
+    assert!(near(*room.hear(0.5).last().unwrap(), 0.5));
+    room.mixer = room.desk.connect(RATE, Arc::clone(&room.numbers));
+    assert!(near(*room.hear(0.5).last().unwrap(), 0.5));
+    let head = playhead(&room.place).unwrap();
+    assert_eq!((head.asset.as_str(), head.over), ("none", true));
+}
+
+/// An hour of sound that nobody ever wrote down: 660 MB as a file.
+struct Hour(Arc<AtomicU64>);
+
+const HOUR: u64 = 3600 * RATE as u64 * 4;
+
+impl RandomRead for Hour {
+    fn len(&self) -> u64 {
+        44 + HOUR
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> std::io::Result<()> {
+        self.0.fetch_add(buf.len() as u64, Ordering::Relaxed);
+        let mut head = wav(std::iter::empty());
+        head[40..44].copy_from_slice(&(HOUR as u32).to_le_bytes());
+        head[4..8].copy_from_slice(&(36 + HOUR as u32).to_le_bytes());
+        for (at, out) in (offset..).zip(buf) {
+            // Every sample tells its minute.
+            let sample = (at.saturating_sub(44) / 4 / u64::from(RATE) / 60) as i16 * 256;
+            *out = match head.get(at as usize) {
+                Some(byte) => *byte,
+                None => sample.to_le_bytes()[(at % 2) as usize],
+            };
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn an_hour_of_music_is_not_kept_in_memory() {
+    let read = Arc::<AtomicU64>::default();
+    let count = Arc::clone(&read);
+    let mut room = Room::new();
+    room.desk = Desk::new(
+        Box::new(move |_| Ok(Box::new(Hour(Arc::clone(&count))))),
+        Arc::clone(&room.place),
+        Arc::clone(&room.speeches),
+    );
+    room.mixer = room.desk.connect(RATE, Arc::clone(&room.numbers));
+    let long = Music {
+        from: 50.5 * 60.0,
+        ..music("hour")
+    };
+    room.desk.order(Order::Music(Some(long), Change::Cut));
+    let heard = *room.hear(3.0).last().unwrap();
+    assert!(near(heard, 50.0 * 256.0 / 32_768.0), "{heard}");
+    let read = read.load(Ordering::Relaxed);
+    assert!(read < 4 << 20, "{read} bytes were read");
 }

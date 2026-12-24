@@ -395,3 +395,32 @@ fn the_program_tells_by_its_exit_code() {
     assert_eq!(run(vec![scene("b", &[], &[])]).0, Some(2));
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn every_side_of_the_dice_is_tried() {
+    // Dice on entering, on a line and on choosing; the engine has to see the same ones.
+    let code = "
+        function on_enter() rowl.var_set('gold', math.random(3)) end
+        function on_line(line)
+            if line == 2 and math.random(4) == 4 then rowl.var_set('gold', 9) end
+        end
+        rowl.on('choice', function()
+            if math.random(5) == 1 then rowl.var_set('gold', 10) end
+        end)";
+    let more = [
+        script("a", &json!({"code": code})),
+        choice("a", &[("go", "m", "")]),
+    ];
+    let next = [1, 2, 3, 9, 10].map(|gold| (format!("s{gold}"), format!("gold == {gold}")));
+    let next: Vec<_> = next
+        .iter()
+        .map(|(to, when)| (&**to, Some(&**when)))
+        .collect();
+    let mut scenes = vec![scene("a", &more, &[]), scene("m", &[], &next)];
+    scenes.extend(next.iter().map(|(name, _)| scene(name, &[], &[])));
+    let report = run(scenes, Limits::default());
+    assert_eq!(found(&report), [], "{}", report.text);
+    assert_eq!(report.json["seen"]["scenes"], json!({"seen": 7, "all": 7}));
+    // What seldom happens may have been missed.
+    assert_eq!(report.json["complete"], false);
+}

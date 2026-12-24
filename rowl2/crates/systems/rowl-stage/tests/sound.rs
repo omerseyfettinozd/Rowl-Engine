@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{Folder, Notes, id, object, project, scene, start_with};
-use rowl_audio::{AudioModule, Change, Channel, Filter, Music, Order, Playhead, Sound, Speakers};
+use rowl_audio::{
+    AudioModule, Bed, Change, Channel, Filter, Music, Order, Playhead, Sound, Speakers,
+};
 use rowl_game::{Files, Game};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::MemoryStorage;
@@ -163,7 +165,7 @@ fn a_scene_is_heard_when_it_begins() {
     // Whatever was heard before the game ends first.
     let ends = |order: &Order| matches!(order, Order::Stop(..));
     let first = orders.iter().position(|order| !ends(order)).unwrap();
-    assert_eq!(first, 3);
+    assert_eq!(first, 2);
     orders.retain(|order| !ends(order));
     let dawn = Order::Music(Some(playing("asset:dawn.ogg", 0.8)), Change::Cut);
     assert_eq!(orders, [door, voice("asset:one.ogg"), dawn]);
@@ -253,6 +255,82 @@ fn a_loaded_game_goes_on_with_its_music() {
     play.load("2");
     play.step(0.0);
     assert_eq!(heard(&notes), [voice("asset:one.ogg")]);
+}
+
+/// `a` has rain, `b` nothing about it, `c` more rain and a crowd, `d` ends the rain.
+fn weather(test: &str) -> (Folder, Notes, Play) {
+    let bed = |scene: &str, name: &str, data| object(scene, name, &[("ambience", data)]);
+    let line = |scene: &str| say(scene, &[(scene, "")]);
+    let rain = json!({"track": "asset:rain.ogg", "gain": 0.5});
+    let louder = json!({"track": "asset:rain.ogg", "dsp_filter": "underwater"});
+    let crowd = json!({"track": "asset:crowd.ogg", "bed": "crowd", "duration": 3});
+    let folder = project(
+        test,
+        vec![
+            scene("a", &[bed("a", "rain", rain), line("a")], &["b"]),
+            scene("b", &[line("b")], &["c"]),
+            scene(
+                "c",
+                &[
+                    bed("c", "rain", louder),
+                    bed("c", "crowd", crowd),
+                    line("c"),
+                ],
+                &["d"],
+            ),
+            scene(
+                "d",
+                &[bed("d", "end", json!({"duration": 2})), line("d")],
+                &[],
+            ),
+        ],
+    );
+    let notes = Notes::default();
+    let play = start_with(&folder, &Arc::default(), None, Box::new(notes.clone())).unwrap();
+    (folder, notes, play)
+}
+
+#[test]
+fn ambience_goes_through_scenes_and_comes_back() {
+    let (_folder, notes, mut play) = weather("weather");
+    let bed = |asset: &str, gain, filter| Bed {
+        asset: asset.into(),
+        gain,
+        filter,
+    };
+    let lay = |name: &str, bed: Option<Bed>, seconds| Order::Bed(name.into(), bed, seconds);
+    let rain = bed("asset:rain.ogg", 0.5, Filter::None);
+    let louder = bed("asset:rain.ogg", 1.0, Filter::Underwater);
+    let crowd = bed("asset:crowd.ogg", 1.0, Filter::None);
+    let mut orders = heard(&notes);
+    orders.retain(|order| !matches!(order, Order::Stop(..)));
+    assert_eq!(orders, [lay("", Some(rain.clone()), 1.0)]);
+    play.save("1");
+    play.step(0.0);
+    next(&mut play);
+    assert_eq!(heard(&notes), []);
+    next(&mut play);
+    assert_eq!(
+        heard(&notes),
+        [
+            Order::BedSound(String::new(), louder.clone()),
+            lay("crowd", Some(crowd.clone()), 3.0)
+        ]
+    );
+    next(&mut play);
+    assert_eq!(heard(&notes), [lay("", None, 2.0)]);
+    play.back();
+    play.step(0.0);
+    assert_eq!(heard(&notes), [lay("", Some(louder), 0.3)]);
+    play.load("1");
+    play.step(0.0);
+    assert_eq!(
+        heard(&notes),
+        [
+            Order::BedSound(String::new(), rain),
+            lay("crowd", None, 0.3)
+        ]
+    );
 }
 
 #[test]

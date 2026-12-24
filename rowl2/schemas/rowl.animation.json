@@ -57,7 +57,8 @@
             }
           ]
         }
-      ]
+      ],
+      "saved": true
     },
     {
       "name": "repeat",
@@ -68,13 +69,15 @@
         "once",
         "again",
         "back_and_forth"
-      ]
+      ],
+      "saved": true
     },
     {
       "name": "delay",
       "type": "float",
       "label": "Schema.Animation.Delay",
       "default": 0,
+      "saved": true,
       "inspector": {
         "min": 0
       }
@@ -84,6 +87,7 @@
       "type": "float",
       "label": "Schema.Animation.Speed",
       "default": 1,
+      "saved": true,
       "inspector": {
         "min": 0
       }

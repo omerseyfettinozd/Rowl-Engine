@@ -8,7 +8,7 @@ use rowl_audio::{Audio, Change, Filter, Music, Order, Speaker};
 fn main() -> Result<(), String> {
     let file = std::env::args().nth(1).ok_or("name a sound file")?;
     let bytes = std::fs::read(file).map_err(|error| error.to_string())?;
-    let mut audio = Audio::open(Box::new(move |_| Ok(bytes.clone())));
+    let mut audio = Audio::open(Box::new(move |_| Ok(Box::new(bytes.clone()) as _)));
     audio.order(Order::Volume(None, 0.0));
     let mut waits = Vec::new();
     for turn in 0..20 {

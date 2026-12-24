@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use rowl_frame::{Color, color};
 use rowl_module::{
-    Access, Module, ModuleKind, ModuleManifest, RegisterErrorKind, Registrar, SetupCtx, Stage,
-    System, SystemCtx, SystemDesc, SystemError,
+    Access, EventTypeId, Module, ModuleKind, ModuleManifest, RegisterErrorKind, Registrar,
+    SetupCtx, Stage, System, SystemCtx, SystemDesc, SystemError,
 };
 use rowl_scene::{ComponentRef, PreparedQuery, QuerySpec};
 use rowl_schema::{ComponentTypeId, Field, Value};
@@ -12,7 +12,9 @@ use rowl_util::Id;
 
 use crate::curve::Curve;
 use crate::flipbook::Flipbook;
-use crate::motions::{CameraMove, Change, Direction, Effect, Flash, Motions, Role, Tint, Vignette};
+use crate::motions::{
+    CameraMove, Change, Direction, Effect, Flash, Glide, Motions, Part, Role, Tint, Vignette,
+};
 use crate::shake::Shake;
 use crate::track::{Animation, Channel, Key, Repeat, Track};
 
@@ -36,7 +38,10 @@ impl AnimModule {
             id: "rowl.anim".parse().map_err(bad)?,
             version: env!("CARGO_PKG_VERSION").to_owned(),
             // It has the component types.
-            depends: vec!["rowl.engine".parse().map_err(bad)?],
+            depends: vec![
+                "rowl.engine".parse().map_err(bad)?,
+                "rowl.story".parse().map_err(bad)?,
+            ],
             kind: ModuleKind::Builtin,
         };
         Ok(Self { manifest })
@@ -89,10 +94,20 @@ impl Module for AnimModule {
             *kind = Some(found);
         }
         registrar.resource(Motions::default())?;
+        let change = registrar.lookup_event("rowl.scene.change")?;
+        let enter = registrar.lookup_event("rowl.scene.enter")?;
+        let resume = registrar.lookup_event("rowl.scene.resume")?;
+        for event in [change, enter, resume] {
+            access = access.listens(event);
+        }
         let system = Collect {
             kinds: kinds.into_iter().flatten().collect(),
             queries: Vec::new(),
             fields,
+            change,
+            glides: BTreeMap::new(),
+            bursts: [0; 2],
+            number: 0,
         };
         registrar.system(
             SystemDesc::new("rowl.anim.collect", Stage::RenderPrep, access),
@@ -130,6 +145,52 @@ struct Collect {
     kinds: Vec<ComponentTypeId>,
     queries: Vec<PreparedQuery>,
     fields: Fields,
+    /// A script changed something. The other events are the beginning of a scene.
+    change: EventTypeId,
+    glides: BTreeMap<(Part, Id), Glide>,
+    bursts: [u64; 2],
+    number: u64,
+}
+
+impl Collect {
+    /// A script changed a field.
+    fn note(&mut self, data: &BTreeMap<String, Value>) {
+        let data = Inner::of_map(data);
+        let field = data.text("field");
+        match field {
+            "rowl.camera.shake" => self.bursts[0] += 1,
+            "rowl.transition.flash" => self.bursts[1] += 1,
+            _ => {}
+        }
+        if let Some(part) = Part::read(field)
+            && let Ok(object) = data.text("object").parse()
+        {
+            self.number += 1;
+            let glide = Glide {
+                number: self.number,
+                from: from(data.get("from")),
+                seconds: data.number("seconds", 0.0).max(0.0),
+                curve: Curve::read(data.text("easing")).unwrap_or_default(),
+            };
+            self.glides.insert((part, object), glide);
+        }
+    }
+}
+
+/// A number, a pair or a colour.
+fn from(value: Option<&Value>) -> [f32; 3] {
+    match value {
+        Some(Value::Text(text)) => {
+            let [red, green, blue, _] = color(text).unwrap_or(WHITE);
+            [red, green, blue]
+        }
+        Some(Value::List(pair)) => [
+            number(pair.first()).unwrap_or(0.0),
+            number(pair.get(1)).unwrap_or(0.0),
+            0.0,
+        ],
+        value => [number(value).unwrap_or(0.0), 0.0, 0.0],
+    }
 }
 
 /// The fields of a struct.
@@ -137,6 +198,10 @@ struct Collect {
 struct Inner<'a>(Option<&'a BTreeMap<String, Value>>);
 
 impl<'a> Inner<'a> {
+    fn of_map(map: &'a BTreeMap<String, Value>) -> Self {
+        Self(Some(map))
+    }
+
     fn of(value: Option<&'a Value>) -> Self {
         match value {
             Some(Value::Map(map)) => Self(Some(map)),
@@ -348,7 +413,18 @@ impl System for Collect {
     }
 
     fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
-        let mut motions = Motions::default();
+        for event in cx.events.read() {
+            if event.kind == self.change {
+                self.note(&event.data);
+            } else {
+                self.glides.clear();
+            }
+        }
+        let mut motions = Motions {
+            glides: self.glides.clone(),
+            bursts: self.bursts,
+            ..Motions::default()
+        };
         let fields = &self.fields;
         for (part, (kind, query)) in self.kinds.iter().zip(&mut self.queries).enumerate() {
             for object in cx.scene.query(query) {

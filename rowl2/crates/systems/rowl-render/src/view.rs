@@ -86,14 +86,16 @@ pub struct SceneView {
 impl SceneView {
     /// The files of every image that is shown.
     pub fn images(&self) -> BTreeSet<&str> {
-        let paths = self.sprites.iter().map(|sprite| sprite.image.as_str());
+        let seen = self.sprites.iter().filter(|sprite| sprite.color[3] > 0.0);
+        let paths = seen.map(|sprite| sprite.image.as_str());
         paths.filter(|path| !path.is_empty()).collect()
     }
 
     /// The list to draw. `image` finds an image and its size in pixels; those it does not find
     /// are left out.
     pub fn draw_list(&self, image: impl Fn(&str) -> Option<(TextureId, [u32; 2])>) -> DrawList {
-        let quads = self.sprites.iter().filter_map(|sprite| {
+        let seen = self.sprites.iter().filter(|sprite| sprite.color[3] > 0.0);
+        let quads = seen.filter_map(|sprite| {
             let (texture, size) = image(&sprite.image)?;
             Some(self.camera.quad(self.size, sprite, texture, size))
         });

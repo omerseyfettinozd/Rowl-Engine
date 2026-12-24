@@ -37,6 +37,8 @@ object! {
         /// The font of all texts that do not ask for another one: the path of a
         /// file in `assets/fonts` without its ending, or the name of a family in one. Without it the engine's own is used.
         font "font": Option<String> = omit(None),
+        /// A script file that runs in every scene, before the scripts of the scene.
+        script "script": Option<String> = omit(None),
         /// The screens the player opens by itself, by what they are for, such as `title` and
         /// `pause`. `None` means that there is none. Without an entry it is the screen of that
         /// name, or else the engine's own.
@@ -62,6 +64,7 @@ impl Project {
             if_false: IfFalse::Hidden,
             rollback_steps: 50,
             font: None,
+            script: None,
             screens: BTreeMap::new(),
             save_signing: false,
             revision: 0,

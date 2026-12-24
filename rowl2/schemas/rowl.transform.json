@@ -23,7 +23,8 @@
       "default": [
         0,
         0
-      ]
+      ],
+      "saved": true
     },
     {
       "name": "scale",
@@ -43,7 +44,8 @@
       "name": "layer",
       "type": "int",
       "label": "Schema.Transform.Layer",
-      "default": 0
+      "default": 0,
+      "saved": true
     },
     {
       "name": "enter",
