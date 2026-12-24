@@ -8,6 +8,7 @@
 //! windows-x86_64/rowl-player.exe and rowl-setup.exe
 //! android/player.apk and play.zip
 //! web/index.html and what belongs to it
+//! macos/rowl-player and ios/rowl-player, if somebody made them on a Mac
 //! NOTICES.txt
 //! ```
 
@@ -25,6 +26,7 @@ use rowl_schema::{Project, ProjectSet};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use crate::apple::apple;
 use crate::bundle::bundle;
 use crate::manifest::{Manifest, manifest};
 use crate::names::{app_id, file_name, is_app_id, version_number};
@@ -56,23 +58,29 @@ pub enum Target {
     Play,
     /// A browser; a zip file with a page.
     Web,
+    /// A Mac; a zip file with a program. Nobody has tried it on one yet.
+    Mac,
+    /// An iPhone or iPad; an IPA that still has to be signed. Nobody has tried it on one yet.
+    Ios,
     /// For those who have an older version on a computer; what is new in this one.
     Update,
 }
 
 impl Target {
     /// All of them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Linux,
         Self::Windows,
         Self::Setup,
         Self::Android,
         Self::Play,
         Self::Web,
+        Self::Mac,
+        Self::Ios,
         Self::Update,
     ];
 
-    /// `linux`, `windows`, `setup`, `android`, `play`, `web` or `update`.
+    /// `linux`, `windows`, `setup`, `android`, `play`, `web`, `macos`, `ios` or `update`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Linux => "linux",
@@ -81,6 +89,8 @@ impl Target {
             Self::Android => "android",
             Self::Play => "play",
             Self::Web => "web",
+            Self::Mac => "macos",
+            Self::Ios => "ios",
             Self::Update => "update",
         }
     }
@@ -100,6 +110,8 @@ impl Target {
             Self::Android => "android/player.apk",
             Self::Play => PLAY,
             Self::Web => PAGE_OF_WEB,
+            Self::Mac => "macos/rowl-player",
+            Self::Ios => "ios/rowl-player",
         })
     }
 
@@ -268,6 +280,8 @@ pub fn export(
         Target::Android => ".apk",
         Target::Play => ".aab",
         Target::Web => "-web.zip",
+        Target::Mac => "-macos.zip",
+        Target::Ios => "-ios-unsigned.ipa",
         Target::Update => ".rowlupdate",
     };
     fs::create_dir_all(out)?;
@@ -341,7 +355,7 @@ pub fn export(
             let icon = picture.as_ref().zip(small.as_deref());
             let mut program = Vec::new();
             copy(&mut &player, &mut program, goes_on)?;
-            if to != Target::Linux {
+            if matches!(to, Target::Windows | Target::Setup) {
                 let dressed = windows::dressed(&program, &about, picture.as_ref(), None);
                 program = dressed.map_err(|_| ExportError::BadPlayer(to))?;
             }
@@ -351,10 +365,10 @@ pub fn export(
                 icon,
                 notices: &notices,
             };
-            if to == Target::Setup {
-                windows::setup(players, parts, &about, project, file, goes_on)?
-            } else {
-                computer(to, parts, &name, file, goes_on)?
+            match to {
+                Target::Setup => windows::setup(players, parts, &about, project, file, goes_on)?,
+                Target::Mac | Target::Ios => apple(to, parts, &about, &name, file, goes_on)?,
+                _ => computer(to, parts, &name, file, goes_on)?,
             }
         }
     };

@@ -167,6 +167,7 @@ unsafe_modules = ["src/start.rs"]
 
 [crates.rowl-player-ios]
 layer = 5
+same_layer = ["rowl-player"]
 
 [crates.rowl-start]
 layer = 5

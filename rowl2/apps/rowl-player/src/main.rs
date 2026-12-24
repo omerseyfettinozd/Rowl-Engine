@@ -116,13 +116,22 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
 
 /// The game that came together with this program.
 fn beside() -> Option<PathBuf> {
-    let game = std::env::current_exe().ok()?.with_file_name(GAME);
-    game.is_file().then_some(game)
+    beside_program(&std::env::current_exe().ok()?, GAME)
+}
+
+/// A file that came with the program. A game for a Mac has its files in a folder of their own.
+fn beside_program(program: &Path, name: &str) -> Option<PathBuf> {
+    let folder = program.parent()?;
+    let mut places = vec![folder.join(name)];
+    if folder.ends_with("Contents/MacOS") {
+        places.push(folder.with_file_name("Resources").join(name));
+    }
+    places.into_iter().find(|file| file.is_file())
 }
 
 /// The picture beside the game.
 fn icon() -> Option<([u32; 2], Vec<u8>)> {
-    let file = std::env::current_exe().ok()?.with_file_name(ICON);
+    let file = beside_program(&std::env::current_exe().ok()?, ICON)?;
     let picture = image::open(file).ok()?.into_rgba8();
     Some((picture.dimensions().into(), picture.into_raw()))
 }
@@ -441,6 +450,19 @@ mod tests {
         assert_eq!(some.scene, id.parse().ok());
         assert_eq!(some.shot.as_deref(), Some(Path::new("a.png")));
         assert_eq!(some.trial.as_deref(), Some(Path::new("b.json")));
+    }
+
+    #[test]
+    fn a_game_for_a_mac_lies_in_a_folder_of_its_own() {
+        let top = std::env::temp_dir().join(format!("rowl-beside-{}", std::process::id()));
+        let app = top.join("Game.app/Contents");
+        std::fs::create_dir_all(app.join("Resources")).unwrap();
+        let game = app.join("Resources").join(GAME);
+        std::fs::write(&game, "").unwrap();
+        let found = |program: &str| beside_program(&app.join(program), GAME);
+        assert_eq!(found("MacOS/player"), Some(game));
+        assert_eq!(found("Other/player"), None);
+        std::fs::remove_dir_all(top).unwrap();
     }
 
     #[test]

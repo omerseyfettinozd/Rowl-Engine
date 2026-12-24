@@ -138,7 +138,7 @@ fn a_game_for_a_computer_is_one_folder() {
     assert_eq!(
         names,
         [
-            "linux", "windows", "setup", "android", "play", "web", "update"
+            "linux", "windows", "setup", "android", "play", "web", "macos", "ios", "update"
         ]
     );
     assert_eq!(names.map(Target::named), Target::ALL.map(Some));
@@ -736,6 +736,122 @@ const WEB_PAGE: &str =
 fn names(zip: &ZipArchive<File>) -> Vec<String> {
     let names = zip.file_names().map(|name| name.unwrap().into_owned());
     names.collect()
+}
+
+/// Numbers as they stand in a file for a Mac.
+fn long(file: &[u8], at: usize) -> usize {
+    u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize
+}
+
+#[test]
+fn a_game_for_a_mac_is_one_program() {
+    let desk = Desk::new("mac");
+    let project = project(|project| {
+        project.name = "Deniz & Feneri".to_owned();
+        project.app_id = Some("com.example.deniz_feneri".to_owned());
+        project.languages = vec!["tr".to_owned(), "en".to_owned()];
+        project.icon = Some("asset:images/icon.png".to_owned());
+    });
+    let missing = desk.export(&project, Target::Mac);
+    assert!(matches!(missing, Err(ExportError::NoPlayer(Target::Mac))));
+    desk.player("macos/rowl-player", b"no program");
+    let bad = desk.export(&project, Target::Mac);
+    assert!(matches!(bad, Err(ExportError::BadPlayer(Target::Mac))));
+    let program = b"\xca\xfe\xba\xbe and two programs";
+    desk.player("macos/rowl-player", program);
+    desk.player("NOTICES.txt", b"thanks");
+    let made = desk.export(&project, Target::Mac).unwrap();
+    assert_eq!(made.file_name().unwrap(), "Deniz & Feneri-1.2.3-macos.zip");
+    let mut zip = open(&made);
+    let app = "Deniz & Feneri.app/Contents";
+    let mut all = names(&zip);
+    all.sort();
+    let inside = [
+        "Info.plist",
+        "MacOS/player",
+        "Resources/NOTICES.txt",
+        "Resources/game.rowlpkg",
+        "Resources/icon.icns",
+    ];
+    assert_eq!(all, inside.map(|file| format!("{app}/{file}")));
+    assert_eq!(read(&mut zip, &format!("{app}/MacOS/player")), program);
+    let mode = zip.by_name(&format!("{app}/MacOS/player")).unwrap();
+    assert_eq!(mode.unix_mode().unwrap() & 0o777, 0o755);
+    drop(mode);
+
+    let info = String::from_utf8(read(&mut zip, &format!("{app}/Info.plist"))).unwrap();
+    for (name, value) in [
+        ("CFBundleName", "<string>Deniz &amp; Feneri</string>"),
+        (
+            "CFBundleIdentifier",
+            "<string>com.example.deniz-feneri</string>",
+        ),
+        ("CFBundleShortVersionString", "<string>1.2.3</string>"),
+        ("CFBundleVersion", "<string>1002003</string>"),
+        ("CFBundleExecutable", "<string>player</string>"),
+        ("CFBundleIconFile", "<string>icon</string>"),
+        (
+            "CFBundleLocalizations",
+            "<array><string>tr</string><string>en</string></array>",
+        ),
+    ] {
+        let line = format!("<key>{name}</key>{value}\n");
+        assert!(info.contains(&line), "{line}{info}");
+    }
+
+    let icon = read(&mut zip, &format!("{app}/Resources/icon.icns"));
+    assert_eq!((&icon[..4], long(&icon, 4)), (&b"icns"[..], icon.len()));
+    let mut at = 8;
+    let mut sizes = Vec::new();
+    while at < icon.len() {
+        let end = at + long(&icon, at + 4);
+        sizes.push(image::load_from_memory(&icon[at + 8..end]).unwrap().width());
+        at = end;
+    }
+    assert_eq!(sizes, [32, 64, 128, 256, 256, 512, 512]);
+}
+
+#[test]
+fn a_game_for_an_iphone_waits_for_its_signature() {
+    let desk = Desk::new("ios");
+    desk.player("ios/rowl-player", b"\xcf\xfa\xed\xfe a program");
+    let own = project(|project| project.icon = Some("asset:images/icon.png".to_owned()));
+    let made = desk.export(&own, Target::Ios).unwrap();
+    let ending = "Feneri-1.2.3-ios-unsigned.ipa";
+    assert!(made.to_str().unwrap().ends_with(ending), "{made:?}");
+    let mut zip = open(&made);
+    let app = "Payload/Deniz_ Feneri.app";
+    let info = String::from_utf8(read(&mut zip, &format!("{app}/Info.plist"))).unwrap();
+    assert!(info.contains("LandscapeLeft") && !info.contains("Portrait"));
+    assert!(info.contains("<key>UILaunchScreen</key><dict/>"));
+    assert!(info.contains("<key>CFBundleIcons~ipad</key>"));
+    let privacy = read(&mut zip, &format!("{app}/PrivacyInfo.xcprivacy"));
+    assert!(String::from_utf8(privacy).unwrap().contains("35F9.1"));
+    for (icon, side) in [
+        ("60x60@2x", 120),
+        ("60x60@3x", 180),
+        ("76x76@2x~ipad", 152),
+        ("83.5x83.5@2x~ipad", 167),
+        ("1024", 1024),
+    ] {
+        let icon = read(&mut zip, &format!("{app}/AppIcon{icon}.png"));
+        let icon = image::load_from_memory(&icon).unwrap();
+        assert_eq!(icon.width(), side);
+        assert!(!icon.color().has_alpha(), "the store refuses it");
+    }
+    let game = zip.by_name(&format!("{app}/game.rowlpkg")).unwrap();
+    assert_eq!(
+        game.compression(),
+        CompressionMethod::Stored,
+        "it is read where it lies"
+    );
+    drop(game);
+
+    let upright = project(|project| project.resolution = [720, 1280]);
+    let mut zip = open(&desk.export(&upright, Target::Ios).unwrap());
+    let info = String::from_utf8(read(&mut zip, &format!("{app}/Info.plist"))).unwrap();
+    assert!(info.contains("Portrait") && !info.contains("Landscape"));
+    assert!(!info.contains("CFBundleIcons"));
 }
 
 #[test]

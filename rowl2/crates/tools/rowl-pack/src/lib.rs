@@ -5,6 +5,7 @@
 //! `.rowl/cache` of the project.
 #![deny(unsafe_code)]
 
+mod apple;
 mod bundle;
 mod export;
 mod icon;

@@ -316,7 +316,9 @@ public sealed partial class ExportViewModel : PanelViewModel
             }
             var there = (about?["targets"] as JsonArray ?? []).Select(one => (string?)one).ToHashSet();
             var isFirst = Targets.Count == 0;
-            var targets = new[] { ("setup", "Desktop"), ("windows", "Folder"), ("linux", "Terminal"), ("android", "Phone"), ("play", "Bag"), ("web", "Globe"), ("update", "Refresh") }
+            var targets = new[] { ("setup", "Desktop"), ("windows", "Folder"), ("linux", "Terminal"), ("android", "Phone"), ("play", "Bag"), ("web", "Globe"), ("macos", "Desktop"), ("ios", "Phone"), ("update", "Refresh") }
+                // Their players can only be made on a Mac, so few authors have them.
+                .Where(one => one.Item1 is not ("macos" or "ios") || there.Contains(one.Item1))
                 .Select(one => new ExportTarget(one.Item1, one.Item2, there.Contains(one.Item1))).ToList();
             if (!Targets.SequenceEqual(targets))
             {

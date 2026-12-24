@@ -32,9 +32,9 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 108 | Kurulum: Linux ve Windows | **Bitti.** Linux'ta menü kaydı; Windows'ta kurucu Wine'da kurar ve kaldırır |
 | 109 | Google Play paketi (AAB) | **Bitti.** `bundletool` doğrular, emülatörde kurulur |
 | 110 | Oyun güncellemesi (K39) | **Bitti.** Fark paketi uygulanır; bozuk paket reddedilir; eski kayıt açılır |
-| 111 | Editörün kendi paketi ve güncellenmesi | İki yuvalı kurulum; bozuk güncellemede eski sürüm açılır |
-| 112 | Platform hizmetleri arayüzü (K38) | Yerel başarım ortak arayüzden geçer; mağaza bağlantısı sonradan takılır |
-| 113 | macOS ve iOS hazırlığı | Paket yapısı ve betikler hazır; "denenmedi" diye işaretli |
+| 111 | Editörün kendi paketi ve güncellenmesi | **Bitti.** İki yuvalı kurulum; bozuk güncellemede eski sürüm açılır |
+| 112 | Platform hizmetleri arayüzü (K38) | **Bitti.** Yerel başarım ortak arayüzden geçer; mağaza bağlantısı sonradan takılır |
+| 113 | macOS ve iOS hazırlığı | **Bitti, denenmedi.** Paket yapısı ve betikler hazır; "denenmedi" diye işaretli |
 | 114 | Eşitlik turu | Envanterin Faz 4 satırları |
 
 **Faz 4 dışında:** reklam ve satın alma (K53, ilk yayında yok), hesap ve sunucu (K58), mod dağıtımı (Faz 5).
@@ -48,7 +48,8 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 108 | `b79c505` | Aşağıda |
 | 109 | `9f867d3` | Aşağıda |
 | 110 | `ddd256c` | Aşağıda |
-| 111 | bu commit | Aşağıda |
+| 111 | `adf1da8` | Aşağıda |
+| 112 | `885ee74` | Aşağıda |
 
 ### Çökme raporu (iş 106)
 
@@ -132,3 +133,19 @@ Editörde "Başarımlar" paneli ekler, çoğaltır, sıralar, siler; ayrıntıla
 **Mağaza (K38):** `AchievementSink` tek işlevli arayüzdür: başarımın o mağazadaki adını (`platform_ids`: `steam`, `google_play`, `game_center`) alır, mağazanın öğrenip öğrenmediğini söyler. Mağazaya ulaşılamazsa başarım profilde bekler ve sonra yeniden denenir (30 sn'de bir, oyun kapanırken ve açılırken). Şimdi yalnız bellekte tutan sınama sürümü var. Gerçek Steam, Google Play Games ve Game Center bağlantısı yapılmadı: her biri kendi SDK'sını ve geliştirici hesabını ister.
 
 Sonraya kalan (şemada yeri var, ekranı yok): galeri, müzik odası, sonlar listesi, bölüm seçme (`ek-icerik.md`).
+
+### macOS ve iOS hazırlığı (iş 113)
+
+**Hiçbir Apple cihazında denenmedi.** Bu bilgisayarda kanıtlanan: `check-apple.sh` masaüstü oyuncusunun, köprünün ve iOS oyuncusunun bütün Rust kodunu Apple hedefleri için denetler (C kitaplıkları boş bir derleyiciyle geçilir, bağlama ve çalıştırma yoktur); paketlerin içeriği sınamalıdır.
+
+| Adım | Nerede | Komut |
+|---|---|---|
+| Oyuncuyu derle | Mac + Xcode | `./players.sh <oyuncular> macos ios` |
+| Oyunu paketle | Her bilgisayar | `rowl-pack … --for macos` ya da `ios`; editörde bu hedefler yalnız oyuncu varsa görünür |
+| İmzala | Mac + Apple hesabı | `apps/rowl-player-ios/sign.sh` (ayrıntı oradaki `README.md`) |
+
+macOS çıktısı `<ad>.app` içeren zip, iOS çıktısı imzasız IPA'dır. Betikler paketin içindedir (K25).
+
+**Bilinen engel:** iOS 27 SDK'siyle derlenen uygulama `UIScene` düzenini kullanmıyorsa açılmaz ([TN3187](https://developer.apple.com/documentation/technotes/tn3187-migrating-to-the-uikit-scene-based-life-cycle)); winit 0.30.13'te bu düzen yok. `build.sh` bu yüzden Xcode 26 ister. Apple mağazada yeni SDK'yi zorunlu tutmadan önce winit yükseltilmeli ya da yama yazılmalı.
+
+Yok: editörün Mac ve iPhone sürümü, dmg.

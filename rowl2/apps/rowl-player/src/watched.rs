@@ -43,7 +43,7 @@ impl WindowApp for Watched {
         WindowApp::closed(&mut self.player);
         // Only after everything that could still go wrong. On a computer nobody ends a program
         // just because it has no window.
-        if cfg!(target_os = "android") {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
             self.rest(true);
         }
     }

@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Makes the players that exported games are made of (rowl-pack), for every system that this
 # computer can build for:
-#   ./players.sh <folder> [linux] [windows] [android] [web]
+#   ./players.sh <folder> [linux] [windows] [android] [web] [macos] [ios]
 # Windows needs MinGW-w64 and `rustup target add x86_64-pc-windows-gnu`, Android the SDK and NDK,
-# and the web what `apps/rowl-player-web/env.sh` says.
+# and the web what `apps/rowl-player-web/env.sh` says. The last two need a Mac with Xcode; nobody
+# has tried them yet.
 set -euo pipefail
 export LC_ALL=C
-folder=$(realpath -m "$1")
+mkdir -p "$1"
+folder=$(cd "$1" && pwd)
 shift
 cd "$(dirname "$0")"
-mkdir -p "$folder"
 for system in "${@:-linux}"; do
   case $system in
     linux)
@@ -35,6 +36,21 @@ for system in "${@:-linux}"; do
       ;;
     android) apps/rowl-player-android/build.sh "$folder/android/player.apk" arm64-v8a x86_64 ;;
     web) apps/rowl-player-web/build.sh "$folder/web" ;;
+    macos)
+      [ "$(uname -s)" = Darwin ] || { echo "a player for macOS needs a Mac" >&2; exit 2; }
+      programs=()
+      for target in aarch64-apple-darwin x86_64-apple-darwin; do
+        rustup target add "$target"
+        MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --locked --release -p rowl-player --target "$target"
+        programs+=("target/$target/release/rowl-player")
+      done
+      mkdir -p "$folder/macos"
+      lipo -create -output "$folder/macos/rowl-player" "${programs[@]}"
+      # Macs run no program without a signature; this one names nobody.
+      strip -x "$folder/macos/rowl-player"
+      codesign --force --sign - "$folder/macos/rowl-player"
+      ;;
+    ios) apps/rowl-player-ios/build.sh "$folder/ios" ;;
     *) echo "unknown: $system" >&2; exit 2 ;;
   esac
 done

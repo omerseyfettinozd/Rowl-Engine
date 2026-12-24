@@ -400,4 +400,19 @@ public sealed class ExportTests : IDisposable
             Assert.Null(panel.Notice);
         });
     }
+
+    [Fact]
+    public void Only_who_has_the_parts_of_a_mac_is_asked_about_one()
+    {
+        With(async (_, panel) =>
+        {
+            Assert.DoesNotContain(panel.Targets, one => one.Id is "macos" or "ios");
+            var mac = Directory.CreateDirectory(Path.Combine(place, "players", "macos")).FullName;
+            await File.WriteAllBytesAsync(Path.Combine(mac, "rowl-player"), [0xcf, 0xfa, 0xed, 0xfe]);
+            await panel.RenameAsync("Fener 2");
+            await Until(() => panel.Targets.Any(one => one.Id == "macos"), "the Mac");
+            Assert.Equal("macOS (denenmedi)", Words.Get("Export.For.macos"));
+            Assert.DoesNotContain(panel.Targets, one => one.Id == "ios");
+        });
+    }
 }
