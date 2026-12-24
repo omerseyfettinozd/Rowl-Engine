@@ -257,6 +257,7 @@ fn start(
         languages: sys_locale::get_locales().collect(),
         files: files.clone(),
         saves: Arc::clone(&saves),
+        store: None,
         device,
         scene,
         speaker: match quiet {

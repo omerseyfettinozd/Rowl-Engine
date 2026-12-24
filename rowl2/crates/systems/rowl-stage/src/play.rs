@@ -10,13 +10,13 @@ use rowl_audio::{AudioModule, Mouth, Read, Silence, Speaker};
 use rowl_game::{Files, Game, GameError};
 use rowl_l10n::{Catalog, Languages};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
-use rowl_platform::{MemoryStorage, Storage};
+use rowl_platform::{AchievementSink, MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
 use rowl_runtime::{Runtime, RuntimeBuilder, TelemetryEvents};
-use rowl_save::{PlayerSettings, ReadLines, SaveFiles, SaveSetup, Slot};
+use rowl_save::{PlayerSettings, ReadLines, SaveFiles, SaveSetup, Slot, Unlocked};
 use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
-use rowl_story::{Shown, Story, start_scene};
+use rowl_story::{Goals, Shown, Story, start_scene};
 use rowl_util::Id;
 
 use crate::cast::images_of;
@@ -36,6 +36,8 @@ pub struct Setup {
     pub files: Files,
     /// Where the saves of this game go.
     pub saves: Arc<dyn Storage>,
+    /// The store the game came from, if it keeps achievements.
+    pub store: Option<Arc<dyn AchievementSink>>,
     /// This computer, for saves that come from several.
     pub device: Id,
     /// The scene to begin with; `None` for the first one of the game.
@@ -87,6 +89,11 @@ pub struct Play {
     scenes: Arc<[AtomicU64; 2]>,
     /// The slot that was written last.
     written: Arc<Mutex<Option<String>>>,
+    /// The achievements that the player was not told of yet.
+    unlocked: Arc<Mutex<Vec<Id>>>,
+    goals: Goals,
+    /// Those that were reached and not noted when they were looked at last.
+    reached: Vec<Id>,
     problems: Problems,
     known: bool,
 }
@@ -106,6 +113,7 @@ struct Listener {
     scenes: Arc<[AtomicU64; 2]>,
     /// The slot that was written last.
     saves: Arc<Mutex<Option<String>>>,
+    unlocked: Arc<Mutex<Vec<Id>>>,
     problems: Problems,
 }
 
@@ -141,6 +149,9 @@ impl EventSink for Listener {
             }
             "rowl.save.written" => {
                 *locked(&self.saves) = Some(text("slot").to_owned());
+            }
+            "rowl.extra.unlocked" => {
+                locked(&self.unlocked).extend(text("id").parse::<Id>().ok());
             }
             "rowl.save.loaded" => {
                 self.loads.fetch_add(1, Ordering::Relaxed);
@@ -194,6 +205,7 @@ pub fn component_types(
     let game = Game::new(story, Limits::default())?;
     let saves = SaveSetup {
         storage: Arc::new(MemoryStorage::default()),
+        store: None,
         device: Id::new_v7(),
         secret: Vec::new(),
         clock: Box::new(since_1970),
@@ -278,16 +290,19 @@ impl Play {
         let loads = Arc::default();
         let scenes = Arc::default();
         let written = Arc::default();
+        let unlocked = Arc::default();
         let problems = Problems::default();
         let listener = Listener {
             lines: Arc::clone(&lines),
             loads: Arc::clone(&loads),
             scenes: Arc::clone(&scenes),
             saves: Arc::clone(&written),
+            unlocked: Arc::clone(&unlocked),
             problems: Arc::clone(&problems),
         };
         let saves = SaveSetup {
             storage: setup.saves,
+            store: setup.store,
             device: setup.device,
             secret: Vec::new(),
             clock: Box::new(since_1970),
@@ -312,9 +327,15 @@ impl Play {
             loads,
             scenes,
             written,
+            unlocked,
+            goals: Goals::default(),
+            reached: Vec::new(),
             problems,
             known: false,
         };
+        if let Some(story) = play.story() {
+            play.goals = Goals::new(&play.project, story.book());
+        }
         // The settings of the player are read before anything is heard.
         play.step(0.0);
         play.set_volumes(&BTreeMap::new());
@@ -367,6 +388,16 @@ impl Play {
             ("pitch", Value::Float(blip.pitch.into())),
             // One takes the place of the other.
             ("slot", Value::Int(1)),
+        ];
+        self.emit("rowl.audio.play", data);
+        self.step(0.0);
+    }
+
+    /// Lets a sound of the screens be heard once.
+    pub(crate) fn sound(&mut self, asset: String) {
+        let data = [
+            ("asset", Value::Text(asset)),
+            ("channel", Value::Text("ui".to_owned())),
         ];
         self.emit("rowl.audio.play", data);
         self.step(0.0);
@@ -480,6 +511,20 @@ impl Play {
             self.known = read
                 .zip(line)
                 .is_some_and(|(read, id)| read.0.contains(&id));
+        }
+        // Achievements are noted only in the next frame as well, which may be a long time from now.
+        let unlocked = self.unlocked();
+        let story = self.story().filter(|story| story.scene().is_some());
+        let reached = story
+            .into_iter()
+            .flat_map(|story| self.goals.reached(story));
+        let new = reached.map(|own| own.id);
+        let new: Vec<Id> = new.filter(|id| !unlocked.contains_key(id)).collect();
+        // With a save that somebody changed they are never noted; once is enough to find out.
+        let is_new = !new.is_empty() && new != self.reached;
+        self.reached = new;
+        if is_new && let Err(error) = self.runtime.frame(0.0) {
+            tracing::error!("the game had to stop: {}", error.message);
         }
     }
 
@@ -639,6 +684,23 @@ impl Play {
             self.save_now(AUTO, picture);
         }
         self.flush();
+    }
+
+    /// The achievements of the game.
+    pub fn goals(&self) -> &Goals {
+        &self.goals
+    }
+
+    /// Those that the player has, with the UTC time.
+    pub fn unlocked(&self) -> &BTreeMap<Id, String> {
+        static NONE: BTreeMap<Id, String> = BTreeMap::new();
+        let unlocked = self.runtime.assembly().resources.get::<Unlocked>();
+        unlocked.map_or(&NONE, |unlocked| &unlocked.0)
+    }
+
+    /// The ones that are new since the last call.
+    pub fn take_unlocked(&mut self) -> Vec<Id> {
+        std::mem::take(&mut locked(&self.unlocked))
     }
 
     /// Writes down what is not yet on the disk; to be called before the program may end.

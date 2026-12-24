@@ -1343,6 +1343,17 @@ public sealed class EditorTests : IDisposable
         await Until(() => inspector.IsSettled && inspector.Components.Count == 1, "its value");
         window.UpdateLayout();
         Look("variables");
+
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Achievements, shell.Room));
+        window.UpdateLayout();
+        var achievements = Panel<AchievementsViewModel>(BuiltInPanels.Achievements);
+        achievements.New().Single().Run!();
+        await Until(() => achievements.IsWriting, "a name to write");
+        window.KeyTextInput("Kumbara");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await Until(() => achievements.Selected?.Name == "Kumbara" && inspector.IsSettled && inspector.Components.Count == 2, "an achievement");
+        window.UpdateLayout();
+        Look("achievements");
     }
 
     [AvaloniaFact]

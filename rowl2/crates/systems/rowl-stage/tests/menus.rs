@@ -48,6 +48,7 @@ fn open_for(folder: &Folder, saves: &Arc<MemoryStorage>, languages: &[&str]) -> 
             .collect(),
         files: Files::open(&folder.0).unwrap(),
         saves: Arc::clone(saves) as Arc<dyn Storage>,
+        store: None,
         device: id("device"),
         scene: None,
         speaker: Box::new(|_| Box::new(Silence)),
@@ -349,6 +350,7 @@ fn a_game_without_a_beginning_does_not_open() {
         languages: Vec::new(),
         files: Files::open(&folder.0).unwrap(),
         saves: Arc::new(MemoryStorage::default()),
+        store: None,
         device: id("device"),
         scene: None,
         speaker: Box::new(|_| Box::new(Silence)),
@@ -1078,4 +1080,75 @@ fn the_fonts_have_every_letter_of_the_screens() {
             );
         }
     }
+}
+
+#[test]
+fn a_player_sees_what_there_is_to_achieve() {
+    let folder = game(json!({"languages": ["en", "tr"]}));
+    folder.write(
+        "variables.json",
+        json!({"format": "rowl.variables/1", "variables": [
+            {"id": id("coins").to_string(), "name": "coins", "type": "int", "default": 1}]}),
+    );
+    folder.write(
+        "extras/achievements.json",
+        json!({"format": "rowl.achievements/1", "achievements": [
+            {"id": id("first").to_string(), "name": "First", "text": "Begin.",
+                "done_text": "You began.", "done_text_content_id": id("began").to_string(),
+                "when": "coins == 1"},
+            {"id": id("rich").to_string(), "name": "Rich", "text": "Get 10 coins.",
+                "progress": "coins", "target": 10},
+            {"id": id("odd").to_string(), "name": "Odd", "text": "Nobody knows.", "secret": true,
+                "progress": "coins", "target": 3}]}),
+    );
+    let word = |text: &str| json!({"text": text});
+    let mut entries = serde_json::Map::new();
+    entries.insert(id("first").to_string(), word("İlk"));
+    entries.insert(id("began").to_string(), word("Başladın."));
+    folder.write(
+        "locales/tr.json",
+        json!({"format": "rowl.locale/1", "locale": "tr", "entries": entries}),
+    );
+    let mut play = open(&folder, &Arc::default());
+    let mut menus = Menus::at_title(&mut play);
+    let words = |menus: &mut Menus, play: &Play| {
+        assert!(menus.show(play, "achievements"));
+        menus.view().unwrap().lay_out([1280.0, 720.0], |_| None);
+        let texts = menus.view().unwrap().texts();
+        menus.close(play);
+        texts.join("|")
+    };
+    let before = words(&mut menus, &play);
+    let secret = "Secret achievement|You will see what it is once you have it.";
+    assert!(
+        before.contains("0 / 3") && !before.contains("Odd"),
+        "{before}"
+    );
+    assert!(
+        before.contains("First|Begin.|Rich|Get 10 coins."),
+        "{before}"
+    );
+    assert!(before.contains(secret), "{before}");
+    assert!(buttons(&mut menus).contains(&"open achievements".to_owned()));
+
+    press(&mut menus, &mut play, "start");
+    play.set("language", Some(text("tr")));
+    let now = words(&mut menus, &play);
+    assert!(
+        now.contains("1 / 3") && now.contains("İlk|Başladın."),
+        "{now}"
+    );
+    assert!(now.contains("Rich|Get 10 coins.|1 / 10"), "{now}");
+    // How far it is would tell the secret.
+    assert!(
+        now.contains("Gizli başarım") && !now.contains("1 / 3|1 / 3"),
+        "{now}"
+    );
+    assert!(play.set_variable("coins", &Value::Int(3)));
+    play.step(0.0);
+    let now = words(&mut menus, &play);
+    assert!(
+        now.contains("2 / 3") && now.contains("Odd|Nobody knows."),
+        "{now}"
+    );
 }

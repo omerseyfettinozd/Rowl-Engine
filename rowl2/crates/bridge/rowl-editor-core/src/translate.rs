@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_l10n::{Catalog, check, known_languages, tag};
 use rowl_schema::{
-    FieldSchema, FieldType, Locale, LocaleEntry, ProjectFile, ProjectSet, Scene, ScreenNode, Value,
-    kind_of_path,
+    Achievement, FieldSchema, FieldType, Locale, LocaleEntry, ProjectFile, ProjectSet, Scene,
+    ScreenNode, Value, kind_of_path,
 };
 use rowl_util::Id;
 use serde::Deserialize;
@@ -167,6 +167,13 @@ impl Model {
         told.sort_by_key(|own| own.kind != "game");
         for (file, scene) in in_story(start, &scenes) {
             self.told_in_scene(file, scene, (&cast, &names), &mut told);
+        }
+        for (file, read) in &self.read {
+            if let ProjectFile::Achievements(all) = read {
+                for (at, own) in all.achievements.iter().enumerate() {
+                    told_of_achievement(file, own, at, &mut told);
+                }
+            }
         }
         for (file, screen) in screens {
             if let Some(root) = &screen.root {
@@ -468,6 +475,37 @@ fn walk<'a>(
             let way: Vec<_> = way.iter().cloned().chain([key(&field.name)]).collect();
             inside(field, value, &way, visit);
         }
+    }
+}
+
+fn told_of_achievement<'a>(
+    file: &'a str,
+    own: &'a Achievement,
+    at: usize,
+    told: &mut Vec<Told<'a>>,
+) {
+    let texts = [
+        ("name", "id", Some(own.id), &own.name),
+        ("text", "text_content_id", own.text_id, &own.text),
+        (
+            "done_text",
+            "done_text_content_id",
+            own.done_text_id,
+            &own.done_text,
+        ),
+    ];
+    for (name, id_name, id, text) in texts {
+        let way = |name| vec![key("achievements"), Step::Item(at), key(name)];
+        told.push(Told {
+            id,
+            kind: "achievement",
+            file,
+            way: way(name),
+            id_way: way(id_name),
+            text,
+            place: &own.name,
+            ..Told::default()
+        });
     }
 }
 

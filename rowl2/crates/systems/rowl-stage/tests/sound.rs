@@ -411,6 +411,7 @@ fn new_speakers_are_told_once() {
     let files = Files::open(&folder.0).unwrap().story().unwrap();
     let saves = SaveSetup {
         storage: Arc::new(MemoryStorage::default()),
+        store: None,
         device: Id::new_v7(),
         secret: Vec::new(),
         clock: Box::new(|| Duration::ZERO),

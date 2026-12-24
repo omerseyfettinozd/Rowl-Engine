@@ -2884,3 +2884,84 @@ fn a_language_that_is_not_done_is_told() {
         .unwrap();
     assert_eq!(found(&mut book, "editor.untranslated"), []);
 }
+
+#[test]
+fn achievements_are_made_copied_translated_and_looked_over() {
+    let (mut book, ..) = story();
+    let coin = book.run(json!({"do": "add_variable", "name": "coin", "type": "int"}));
+    let first = book.run(json!({"do": "add_achievement", "name": " Kumbara "}));
+    let found = |book: &mut Book| -> Vec<[String; 3]> {
+        let all = book.ask(json!({"ask": "problems"}));
+        let all = all.as_array().unwrap().iter();
+        let ours = all.filter(|one| one["file"] == "extras/achievements.json");
+        ours.map(|one| ["code", "about", "at"].map(|name| one[name].as_str().unwrap().to_owned()))
+            .collect()
+    };
+    let wrong = |code: &str, id: &str, at: &str| [code, id, at].map(str::to_owned);
+    // Nothing leads to it yet.
+    assert_eq!(
+        found(&mut book),
+        [wrong("editor.never_achieved", &first, "/when")]
+    );
+    for (path, value) in [
+        ("/text", json!("On altın topla.")),
+        ("/progress", json!("coin")),
+        ("/target", json!(10)),
+        ("/platform_ids", json!({"steam": "PIGGY"})),
+    ] {
+        book.run(json!({"do": "set", "target": first, "path": path, "value": value}));
+    }
+    assert!(found(&mut book).is_empty());
+
+    let second = json!({"do": "add_achievement", "name": "İki", "like": first});
+    let second = book.run(second);
+    let (one, two) = (book.at(&first), book.at(&second));
+    assert_eq!(
+        (&one["name"], &two["name"]),
+        (&json!("Kumbara"), &json!("İki"))
+    );
+    assert_eq!(
+        (&two["progress"], &two["target"]),
+        (&json!("coin"), &json!(10))
+    );
+    assert_ne!(one["text_content_id"], two["text_content_id"]);
+    assert!(two.get("platform_ids").is_none(), "a store knows it once");
+    let not_one = json!({"do": "add_achievement", "name": "x", "like": coin});
+    assert!(matches!(book.try_run(not_one), Err(EditError::NotFound(_))));
+
+    // The variable is the same one under another name.
+    book.run(json!({"do": "rename_variable", "id": coin, "to": "gold"}));
+    assert_eq!(book.at(&first)["progress"], "gold");
+    book.run(json!({"do": "set", "target": second, "path": "/when", "value": "gold >"}));
+    book.run(json!({"do": "set", "target": first, "path": "/progress", "value": "silver"}));
+    assert_eq!(
+        found(&mut book),
+        [
+            wrong("story.condition_failed", &first, "/progress"),
+            wrong("story.bad_condition", &second, "/when")
+        ]
+    );
+
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(
+        outline["achievements"],
+        json!([{"id": first, "name": "Kumbara", "secret": false},
+            {"id": second, "name": "İki", "secret": false}])
+    );
+    let languages = json!({"do": "set", "target": "file:project.rowl.json", "path": "/languages",
+        "value": ["tr", "en"]});
+    book.run(languages);
+    let told = book.ask(json!({"ask": "translations", "language": "en"}));
+    let told = told.as_array().unwrap().iter();
+    let ours = told.filter(|one| one["kind"] == "achievement");
+    let ours: Vec<_> = ours.map(|one| (&one["id"], &one["own"])).collect();
+    assert_eq!(
+        ours,
+        [
+            (&json!(first), &json!("Kumbara")),
+            (&one["text_content_id"], &json!("On altın topla.")),
+            (&json!(second), &json!("İki")),
+            (&two["text_content_id"], &json!("On altın topla.")),
+        ]
+    );
+}

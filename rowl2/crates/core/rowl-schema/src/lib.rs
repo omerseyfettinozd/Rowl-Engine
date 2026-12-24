@@ -19,9 +19,9 @@ mod var_ops;
 pub use component::{ComponentSchema, FieldSchema, FieldType, check_fields, fill_fields};
 pub use doc::{Document, ProjectFile};
 pub use docs::{
-    Achievements, Chapter, Character, Component, Edge, EditorLayout, Flow, Gallery, Locale,
-    LocaleEntry, MusicRoom, Object, Project, Redirects, Scene, Screen, ScreenNode, Style, Theme,
-    Variable, Variables,
+    Achievement, Achievements, Chapter, Character, Component, Edge, EditorLayout, Flow, Gallery,
+    Locale, LocaleEntry, MusicRoom, Object, Project, Redirects, Scene, Screen, ScreenNode, Style,
+    Theme, Variable, Variables,
 };
 pub use error::DocError;
 pub use kinds::{Kind, kind_of_path};

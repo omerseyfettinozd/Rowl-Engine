@@ -17,6 +17,7 @@ public static class BuiltInViews
         views.Add(BuiltInPanels.Screens, model => new ScreensView((ScreensViewModel)model));
         views.Add(BuiltInPanels.Styles, model => new StylesView((StylesViewModel)model));
         views.Add(BuiltInPanels.Variables, model => new TreePanel((TreeViewModel)model));
+        views.Add(BuiltInPanels.Achievements, model => new TreePanel((TreeViewModel)model));
         views.Add(BuiltInPanels.Translations, model => new TranslationsView((TranslationsViewModel)model));
         views.Add(BuiltInPanels.Code, model => new CodeView((CodeViewModel)model, longText));
         views.Add(BuiltInPanels.Script, model => new ScriptView((ScriptViewModel)model));

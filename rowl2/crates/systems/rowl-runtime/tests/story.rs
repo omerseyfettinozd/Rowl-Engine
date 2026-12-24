@@ -10,9 +10,9 @@ use rowl_module::{
     Access, EventRecord, EventSink, EventTypeDesc, Module, ModuleKind, ModuleManifest,
     RegisterErrorKind, Registrar, Stage, System, SystemCtx, SystemDesc, SystemError,
 };
-use rowl_platform::DirStorage;
+use rowl_platform::{AchievementSink, DirStorage, MemorySink};
 use rowl_runtime::{Runtime, RuntimeBuilder};
-use rowl_save::{NowPlaying, SaveFiles, SaveModule, SaveSetup};
+use rowl_save::{NowPlaying, SaveFiles, SaveModule, SaveSetup, Unlocked};
 use rowl_scene::QuerySpec;
 use rowl_schema::{ComponentTypeId, Field, ProjectSet, Value};
 use rowl_story::{Story, StoryModule};
@@ -199,13 +199,16 @@ struct Game {
     runtime: Runtime,
     log: Log,
     folder: PathBuf,
+    store: Arc<MemorySink>,
 }
 
 impl Game {
     fn new(folder: &Folder, project: &Arc<ProjectSet>) -> Self {
         let folder = folder.0.clone();
+        let store = Arc::new(MemorySink::default());
         let setup = SaveSetup {
             storage: Arc::new(DirStorage::open(&folder).unwrap()),
+            store: Some(Arc::clone(&store) as Arc<dyn AchievementSink>),
             device: id("device"),
             secret: b"secret".to_vec(),
             clock: Box::new(|| Duration::from_secs(1_796_061_851)),
@@ -222,6 +225,7 @@ impl Game {
             runtime,
             log,
             folder,
+            store,
         }
     }
 
@@ -651,4 +655,126 @@ fn the_profile_outlives_games_and_saves() {
     game.play(&["story.start", "save.flush"]);
     assert_eq!(game.log()[1], "rowl.save.failed  save.newer_version");
     assert_eq!(std::fs::read_to_string(&profile).unwrap(), newer);
+}
+
+/// Two achievements: one for gold, and one for a number of lines seen in all games.
+fn with_achievements(more: &Json) -> Arc<ProjectSet> {
+    let mut scenes = story();
+    scenes.push((
+        "extras/achievements.json".into(),
+        json!({"format": "rowl.achievements/1", "achievements": [
+            {"id": text_id("rich"), "name": "Rich", "when": "gold >= 5",
+                "platform_ids": {"memory": "RICH"}},
+            {"id": text_id("reader"), "name": "Reader", "progress": "seen", "target": 3,
+                "platform_ids": {"memory": "READER"}},
+            {"id": text_id("lost"), "name": "Lost", "when": "gold < 0"},
+        ]}),
+    ));
+    project(scenes, more)
+}
+
+fn told(game: &Game) -> usize {
+    let log = game.log();
+    let told = log
+        .iter()
+        .filter(|line| line.contains("rowl.extra.unlocked"));
+    told.count()
+}
+
+#[test]
+fn an_achievement_is_kept_for_good_and_told_once() {
+    let folder = Folder::new("achievements");
+    let project = with_achievements(&json!({}));
+    let mut game = Game::new(&folder, &project);
+    game.frame();
+    // Nobody plays yet.
+    set_gold(&mut game, 9);
+    game.frame();
+    assert_eq!(told(&game), 0);
+
+    game.play(&["story.start"]);
+    set_gold(&mut game, 4);
+    game.frame();
+    assert_eq!(told(&game), 0);
+    set_gold(&mut game, 5);
+    game.play(&[]);
+    set_gold(&mut game, 0);
+    game.play(&[]);
+    set_gold(&mut game, 7);
+    game.play(&[]);
+    assert_eq!(told(&game), 1);
+    assert_eq!(game.store.unlocked(), ["RICH"]);
+    // It is on the disk at once.
+    let profile = game.files().read_profile().unwrap();
+    let time = &profile.unlocked_extras[&id("rich")].unlocked_at;
+    assert_eq!(time, "2026-11-30T18:04:11Z");
+    assert!(profile.pending_platform_sync.is_empty());
+
+    let mut game = Game::new(&folder, &project);
+    game.play(&["story.start"]);
+    set_gold(&mut game, 7);
+    game.play(&[]);
+    assert_eq!(told(&game), 0);
+    let unlocked = game.runtime.assembly().resources.get::<Unlocked>().unwrap();
+    assert_eq!(unlocked.0.len(), 1);
+    // What is counted goes on over all games.
+    game.play(&["story.advance", "story.advance", "story.advance"]);
+    assert_eq!(told(&game), 1);
+    assert_eq!(game.store.unlocked(), ["READER"]);
+}
+
+#[test]
+fn a_store_that_cannot_be_reached_is_told_later() {
+    let folder = Folder::new("store");
+    let project = with_achievements(&json!({}));
+    let mut game = Game::new(&folder, &project);
+    game.store.set_offline(true);
+    game.play(&["story.start"]);
+    set_gold(&mut game, 5);
+    game.play(&[]);
+    assert_eq!(told(&game), 1);
+    let pending = |game: &Game| game.files().read_profile().unwrap().pending_platform_sync;
+    assert_eq!(pending(&game), [id("rich")]);
+    game.store.set_offline(false);
+    for _ in 0..58 {
+        game.frame();
+    }
+    assert!(game.store.unlocked().is_empty(), "too soon");
+    for _ in 0..4 {
+        game.frame();
+    }
+    assert_eq!(game.store.unlocked(), ["RICH"]);
+    game.play(&["save.flush"]);
+    assert!(pending(&game).is_empty());
+
+    // Also when the game is opened again.
+    let folder = Folder::new("store-again");
+    let mut game = Game::new(&folder, &project);
+    game.store.set_offline(true);
+    game.play(&["story.start"]);
+    set_gold(&mut game, 5);
+    game.play(&[]);
+    let mut game = Game::new(&folder, &project);
+    game.frame();
+    assert_eq!(game.store.unlocked(), ["RICH"]);
+    assert_eq!(told(&game), 0);
+}
+
+#[test]
+fn a_save_that_somebody_changed_gives_no_achievements() {
+    let folder = Folder::new("cheat");
+    let project = with_achievements(&json!({"save_signing": true}));
+    let mut game = Game::new(&folder, &project);
+    game.play(&["story.start", "save.write 1"]);
+    let path = game.folder.join("save-1.json");
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace("Scene a", "Scene z")).unwrap();
+    game.play(&["save.load 1"]);
+    set_gold(&mut game, 5);
+    game.play(&[]);
+    assert_eq!(told(&game), 0);
+    game.play(&["story.start"]);
+    set_gold(&mut game, 5);
+    game.play(&[]);
+    assert_eq!(told(&game), 1);
 }

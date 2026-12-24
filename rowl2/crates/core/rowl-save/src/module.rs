@@ -8,12 +8,12 @@ use rowl_module::{
     ModuleManifest, RegisterErrorKind, Registrar, Stage, System, SystemCtx, SystemDesc,
     SystemError,
 };
-use rowl_platform::Storage;
+use rowl_platform::{AchievementSink, Storage};
 use rowl_schema::{
     FieldSchema, FieldType, Playing, Position, Profile, ProjectSet, ResumeVia, Save, SaveLabel,
-    Scope, Value,
+    Scope, Unlock, Value,
 };
-use rowl_story::{FLOW, Past, Story, start_scene};
+use rowl_story::{FLOW, Goals, Past, Story, start_scene};
 use rowl_util::{Coded, Id};
 
 use crate::files::{SaveError, SaveFiles};
@@ -36,6 +36,8 @@ pub struct SaveSetup {
     pub secret: Vec<u8>,
     /// The time since 1970.
     pub clock: Box<dyn Fn() -> Duration + Send>,
+    /// The store the game came from, if it keeps achievements.
+    pub store: Option<Arc<dyn AchievementSink>>,
 }
 
 impl fmt::Debug for SaveSetup {
@@ -53,12 +55,22 @@ pub struct ReadLines(pub BTreeSet<Id>);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerSettings(pub BTreeMap<String, Value>);
 
+/// What the player has achieved in any save, by the id of the achievement, with the UTC time.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Unlocked(pub BTreeMap<Id, String>);
+
+/// Seconds until a store that could not be reached is asked again.
+const AGAIN: f64 = 30.0;
+
 /// Saves, loads and goes back, and keeps the player's profile.
 ///
 /// It obeys `rowl.save.write` and `rowl.save.load` with a `slot`, `rowl.save.back`, and
 /// `rowl.save.flush`, to be sent before the app may be stopped. `rowl.save.setting` with a `name`
 /// changes one of the [`PlayerSettings`] to its `value`, or forgets it without one. [`SaveFiles`]
 /// is a service, for showing the slots, and [`ReadLines`] a resource.
+///
+/// Achievements are noted here as well: `rowl.extra.unlocked` tells of each once, [`Unlocked`] has
+/// them all. A save that somebody changed gives none.
 #[derive(Debug)]
 pub struct SaveModule {
     manifest: ModuleManifest,
@@ -126,6 +138,7 @@ impl Module for SaveModule {
         registrar.resource(NowPlaying::default())?;
         registrar.resource(ReadLines::default())?;
         registrar.resource(PlayerSettings::default())?;
+        registrar.resource(Unlocked::default())?;
 
         let slot = [("slot", FieldType::Text)];
         let setting = [("name", FieldType::Text), ("value", FieldType::Any)];
@@ -140,7 +153,15 @@ impl Module for SaveModule {
             ("code", FieldType::Text),
             ("message", FieldType::Text),
         ];
+        let unlocked = [
+            ("kind", FieldType::Text),
+            ("id", FieldType::Id),
+            ("name", FieldType::Text),
+        ];
         let keeper = Keeper {
+            goals: None,
+            store: setup.store,
+            asked: 0.0,
             files,
             project: Arc::clone(&self.project),
             device: setup.device,
@@ -160,6 +181,7 @@ impl Module for SaveModule {
                 written: event(registrar, "rowl.save.written", &slot, true)?,
                 loaded: event(registrar, "rowl.save.loaded", &loaded, true)?,
                 failed: event(registrar, "rowl.save.failed", &failed, false)?,
+                unlocked: event(registrar, "rowl.extra.unlocked", &unlocked, true)?,
                 start: registrar.lookup_event("rowl.story.start")?,
                 enter: registrar.lookup_event("rowl.scene.enter")?,
                 line: registrar.lookup_event("rowl.story.line_shown")?,
@@ -171,13 +193,14 @@ impl Module for SaveModule {
             .writes_res::<Story>()
             .writes_res::<NowPlaying>()
             .writes_res::<ReadLines>()
-            .writes_res::<PlayerSettings>();
+            .writes_res::<PlayerSettings>()
+            .writes_res::<Unlocked>();
         for kind in [
             e.write, e.load, e.back, e.flush, e.setting, e.start, e.enter, e.line, e.end,
         ] {
             access = access.listens(kind);
         }
-        for kind in [e.written, e.loaded, e.failed] {
+        for kind in [e.written, e.loaded, e.failed, e.unlocked] {
             access = access.emits(kind);
         }
         let mut desc = SystemDesc::new("rowl.save.keeper", Stage::Story, access);
@@ -196,6 +219,7 @@ struct Events {
     written: EventTypeId,
     loaded: EventTypeId,
     failed: EventTypeId,
+    unlocked: EventTypeId,
     start: EventTypeId,
     enter: EventTypeId,
     line: EventTypeId,
@@ -225,6 +249,11 @@ struct Keeper {
     profile: Option<Player>,
     /// Asked for after a new game in the same frame, which the story starts only after us.
     later: Vec<EventRecord>,
+    /// `None` until the first frame.
+    goals: Option<Goals>,
+    store: Option<Arc<dyn AchievementSink>>,
+    /// Seconds since the store was asked the last time.
+    asked: f64,
     events: Events,
 }
 
@@ -265,7 +294,13 @@ impl System for Keeper {
             story.set_persistent(&player.profile.persistent_vars);
             cx.res.get_mut::<ReadLines>()?.0 = player.profile.read_lines.iter().copied().collect();
             cx.res.get_mut::<PlayerSettings>()?.0 = player.profile.settings.clone();
+            let unlocked = player.profile.unlocked_extras.iter();
+            cx.res.get_mut::<Unlocked>()?.0 = unlocked
+                .map(|(id, unlock)| (*id, unlock.unlocked_at.clone()))
+                .collect();
+            self.goals = Some(Goals::new(&self.project, cx.res.get::<Story>()?.book()));
             self.profile = Some(player);
+            self.tell_store();
         }
         let story = cx.res.get::<Story>()?;
         if story.scene().is_some() && !story.is_over() {
@@ -275,6 +310,11 @@ impl System for Keeper {
         events.extend(cx.events.read());
         if !events.is_empty() {
             self.handle(cx, events, &mut out)?;
+        }
+        self.unlock(cx, &mut out)?;
+        self.asked += cx.time.delta;
+        if self.asked >= AGAIN {
+            self.tell_store();
         }
         for (kind, data) in out {
             cx.events.emit(kind, data)?;
@@ -364,6 +404,7 @@ impl Keeper {
                 self.set(&event.data, cx.res.get_mut::<PlayerSettings>()?);
                 Ok(())
             } else if event.kind == self.events.flush {
+                self.tell_store();
                 self.flush(slot, out);
                 Ok(())
             } else {
@@ -374,6 +415,66 @@ impl Keeper {
             }
         }
         Ok(())
+    }
+
+    /// Notes what the player has achieved since the last frame.
+    fn unlock(&mut self, cx: &mut SystemCtx<'_>, out: &mut Out) -> Result<(), SystemError> {
+        // Before the story begins every variable has its first value, which says nothing.
+        let story = cx.res.get::<Story>()?;
+        let (Some(goals), Some(player)) = (&self.goals, &mut self.profile) else {
+            return Ok(());
+        };
+        if self.modified || story.scene().is_none() || goals.all().len() == 0 {
+            return Ok(());
+        }
+        let there = &mut player.profile.unlocked_extras;
+        let new = goals
+            .reached(story)
+            .filter(|goal| !there.contains_key(&goal.id));
+        let new: Vec<_> = new.map(|goal| (goal.id, goal.name.clone())).collect();
+        if new.is_empty() {
+            return Ok(());
+        }
+        let now = utc_text((self.clock)());
+        let unlocked = cx.res.get_mut::<Unlocked>()?;
+        for (id, name) in new {
+            let unlock = Unlock {
+                unlocked_at: now.clone(),
+                extra: BTreeMap::new(),
+            };
+            there.insert(id, unlock);
+            player.profile.pending_platform_sync.push(id);
+            unlocked.0.insert(id, now.clone());
+            let fields = [
+                ("kind", Value::Text("achievement".to_owned())),
+                ("id", Value::Text(id.to_string())),
+                ("name", Value::Text(name)),
+            ];
+            out.push((self.events.unlocked, data(fields)));
+        }
+        player.dirty = true;
+        self.tell_store();
+        self.flush("", out);
+        Ok(())
+    }
+
+    /// Tells the store what it does not have for certain. Achievements that it has no name for
+    /// stay: another version of the game may know one.
+    fn tell_store(&mut self) {
+        self.asked = 0.0;
+        let (Some(store), Some(goals), Some(player)) =
+            (&self.store, &self.goals, &mut self.profile)
+        else {
+            return;
+        };
+        let pending = &mut player.profile.pending_platform_sync;
+        let before = pending.len();
+        pending.retain(|id| {
+            let goal = goals.all().find(|goal| goal.id == *id);
+            let name = goal.and_then(|goal| goal.platform_ids.get(store.platform()));
+            !name.is_some_and(|name| !name.is_empty() && store.unlock(name))
+        });
+        player.dirty |= pending.len() != before;
     }
 
     fn limit(&self) -> u32 {

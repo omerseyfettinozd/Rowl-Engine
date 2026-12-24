@@ -60,7 +60,7 @@ K22 envanterinde (`docs/design/ozellik-envanteri.md`) ek içerik maddelerinin ç
    - Çalma sırasında `rowl-audio` akışlı çözücüyü kullanır; menü müziği duraklatılır, müzik odasından çıkınca menü müziğine dönülür.
 3. **Başarımlar (`extras/achievements.json`):**
    - Kimlik, ad, kilitli ve açık açıklamaları (`content_id`), simge (`asset:image`), `secret: bool` (gizli başarım kilitliyken ayrıntıyı gizler).
-   - Açılma: `when` koşulu veya ilerleme sayacı (`progress_var` + `target`, ör. "4 farklı son aç").
+   - Açılma: `when` koşulu veya sayılan şey (`progress` ifadesi + `target`, ör. `#sonlar` ile "4 farklı son aç"); ikisi de varsa ikisi de tutmalı.
    - Başarım açıldığında `extra.unlocked` olayı yayınlanır; isteğe bağlı oyun içi bildirim kartı gösterilir.
    - K1 karar 17 gereği, değiştirilmiş kayıt yüklendiğinde o oturumda yeni başarım tetiklenmez.
 4. **Açılan sonlar (`extras/endings.json`):**

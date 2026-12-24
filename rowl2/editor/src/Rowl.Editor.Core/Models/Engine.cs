@@ -8,7 +8,10 @@ namespace Rowl.Editor.Core.Models;
 /// <summary>The project with its chapters, scenes and characters. <see cref="Project"/> is null if its file is broken.</summary>
 public sealed record ProjectOutline(
     ProjectInfo? Project, IReadOnlyList<ChapterEntry> Chapters, IReadOnlyList<SceneEntry> Scenes, IReadOnlyList<CharacterEntry> Characters,
-    IReadOnlyList<StyleEntry> Styles, IReadOnlyList<VariableEntry> Variables);
+    IReadOnlyList<StyleEntry> Styles, IReadOnlyList<VariableEntry> Variables)
+{
+    public IReadOnlyList<AchievementEntry> Achievements { get => field ?? []; init; }
+}
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
 
@@ -22,7 +25,17 @@ public sealed record CharacterEntry(string Id, string Name, string Path, string?
 public sealed record StyleEntry(string Id, string Name, string Path);
 
 /// <param name="Type">Such as <c>int</c> or <c>list&lt;string&gt;</c>.</param>
-public sealed record VariableEntry(string Id, string Name, string Type);
+public sealed record VariableEntry(string Id, string Name, string Type) : INamedEntry;
+
+public sealed record AchievementEntry(string Id, string Name, bool Secret) : INamedEntry;
+
+/// <summary>Something that an author calls by a name.</summary>
+public interface INamedEntry
+{
+    string Id { get; }
+
+    string Name { get; }
+}
 
 /// <summary>Every scene in short, with all ways out of it.</summary>
 /// <param name="Canvas">What the editor knows about it: where the scenes are, groups and notes.</param>

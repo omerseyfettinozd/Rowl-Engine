@@ -4,6 +4,7 @@ use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
 use rowl_ui::{Action, Complaint, Data, Way};
 
+use crate::goals;
 use crate::history;
 use crate::play::Play;
 use crate::screen::ScreenView;
@@ -13,10 +14,15 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 11] = [
+const OWN: [(&str, &str); 13] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("history", include_str!("../screens/history.screen.json")),
+    (
+        "achievements",
+        include_str!("../screens/achievements.screen.json"),
+    ),
+    ("unlocked", include_str!("../screens/unlocked.screen.json")),
     ("language", include_str!("../screens/language.screen.json")),
     ("quit", include_str!("../screens/quit.screen.json")),
     ("leave", include_str!("../screens/leave.screen.json")),
@@ -143,6 +149,7 @@ pub fn preview(
     data.extend(own.clone());
     data.extend(slots);
     data.extend(history::values(play, &own));
+    data.extend(goals::values(play));
     data.extend(talk::now(play));
     let known = [
         ("has_title", find(play, "title").is_some()),
@@ -211,6 +218,10 @@ pub(crate) fn always(play: &Play) -> Data {
             Value::Bool(!cfg!(any(target_os = "android", target_os = "ios"))),
         ),
         ("playing", Value::Bool(play.playing())),
+        (
+            "has_achievements",
+            Value::Bool(play.goals().all().len() > 0),
+        ),
     ];
     data.extend(known.map(|(name, value)| (name.to_owned(), value)));
     data
@@ -310,6 +321,7 @@ impl Menus {
         data.extend(values.clone());
         data.extend(slots);
         data.extend(history::values(play, values));
+        data.extend(goals::values(play));
         let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
         let known = [
             ("has_title", Value::Bool(find(play, "title").is_some())),

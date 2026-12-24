@@ -12,6 +12,7 @@ mod editor;
 mod error;
 mod exporting;
 mod find;
+mod goals;
 mod json_edit;
 mod links;
 mod model;

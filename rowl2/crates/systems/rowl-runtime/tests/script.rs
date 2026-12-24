@@ -75,6 +75,7 @@ fn game(code: &str, log: &Log) -> Runtime {
     let project = Arc::new(project);
     let setup = SaveSetup {
         storage: Arc::new(MemoryStorage::default()),
+        store: None,
         device: id("device").parse().unwrap(),
         secret: Vec::new(),
         clock: Box::new(Duration::default),

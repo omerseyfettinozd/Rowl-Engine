@@ -131,6 +131,38 @@
             }
           },
           {
+            "id": "369e51c8-b3cb-5e0a-87e7-7d3493d9da4a",
+            "type": "button",
+            "do": "open",
+            "text": "{word_achievements}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "achievements"
+            },
+            "when": "has_achievements"
+          },
+          {
             "id": "af8ff1a1-4da6-51dd-ba9e-8d42bffefe29",
             "type": "button",
             "do": "open",

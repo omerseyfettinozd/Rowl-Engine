@@ -344,6 +344,7 @@ impl Source {
         let setup = Setup {
             files: self.files.clone(),
             saves: Arc::clone(&self.saves) as Arc<_>,
+            store: None,
             device: self.device,
             scene: None,
             languages: self.language.iter().cloned().collect(),

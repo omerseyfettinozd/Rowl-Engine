@@ -241,6 +241,17 @@ public sealed partial class ScreensViewModel
             ["played"] = $"{number}:24",
         };
         JsonObject Said(int number) => new() { ["text"] = Words.Get("Usual.Line"), ["speaker"] = Words.Get("Usual.Speaker"), ["has_speaker"] = number % 2 == 1, ["scene"] = Words.Get("Usual.Scene", 1) };
+        JsonObject Achieved(int number) => new()
+        {
+            ["name"] = Words.Get("Usual.Achievement", number),
+            ["text"] = Words.Get("Usual.AchievementText"),
+            ["done"] = number < 3,
+            ["time"] = number < 3 ? $"2026-01-0{number} 20:15" : "",
+            ["counts"] = number == 3,
+            ["count"] = 4,
+            ["target"] = 10,
+            ["has_icon"] = false,
+        };
         return new JsonObject
         {
             ["can_continue"] = true,
@@ -248,6 +259,11 @@ public sealed partial class ScreensViewModel
             ["slots"] = new JsonArray(Slot(1), Slot(2)),
             ["has_history"] = true,
             ["history"] = new JsonArray([.. Enumerable.Range(1, 6).Select(Said)]),
+            ["has_achievements"] = true,
+            ["achievements"] = new JsonArray([.. Enumerable.Range(1, 4).Select(Achieved)]),
+            ["achievements_done"] = 2,
+            ["achievements_all"] = 4,
+            ["name"] = Words.Get("Usual.Achievement", 1),
             ["has_line"] = true,
             ["text"] = Words.Get("Usual.Line"),
             ["has_speaker"] = true,

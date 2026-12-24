@@ -133,6 +133,12 @@ pub enum Command {
         kind: String,
         default: Option<Json>,
     },
+    /// Something that a player can achieve. `like` is another one that it begins as.
+    AddAchievement {
+        id: Option<Id>,
+        name: String,
+        like: Option<Id>,
+    },
     /// Gives a variable another name; conditions, scripts, texts and translations follow.
     RenameVariable {
         id: Id,
@@ -301,6 +307,7 @@ impl Command {
             Self::AddFile { .. } => "add_file",
             Self::AddScreen { .. } => "add_screen",
             Self::AddVariable { .. } => "add_variable",
+            Self::AddAchievement { .. } => "add_achievement",
             Self::RenameVariable { .. } => "rename_variable",
             Self::AddLanguage { .. } => "add_language",
             Self::RemoveLanguage { .. } => "remove_language",
@@ -587,6 +594,11 @@ impl Work<'_> {
                 self.add_variable(id, name.trim(), &kind, default)?;
                 done(vec![id], name)
             }
+            Command::AddAchievement { id, name, like } => {
+                let id = self.new_id(id)?;
+                self.add_achievement(id, name.trim(), like)?;
+                done(vec![id], name)
+            }
             Command::RenameVariable { id, to } => {
                 self.rename_variable(id, &to)?;
                 Done {
@@ -769,6 +781,10 @@ impl Work<'_> {
             Some(ProjectFile::Variables(all)) => {
                 let variable = all.variables.iter().find(|variable| variable.id == id);
                 return variable.map_or_else(String::new, |variable| variable.name.clone());
+            }
+            Some(ProjectFile::Achievements(all)) => {
+                let own = all.achievements.iter().find(|own| own.id == id);
+                return own.map_or_else(String::new, |own| own.name.clone());
             }
             Some(ProjectFile::Scene(scene)) => {
                 let has = |part: Id| part == id;

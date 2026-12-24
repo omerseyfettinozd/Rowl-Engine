@@ -124,6 +124,50 @@ public sealed class StylesAndVariablesTests : IDisposable
     });
 
     [Fact]
+    public void An_achievement_is_made_and_has_all_it_needs_beside_it() => With<AchievementsViewModel>(BuiltInPanels.Achievements, async (shell, all, inspector) =>
+    {
+        Assert.Empty(all.Rows);
+        Do(all.New(), "Achievements.New");
+        await Until(() => all.Selected is not null && inspector.IsSettled && inspector.Components.Count == 2, "it is there");
+        var first = all.Selected!;
+        Assert.Equal(Words.Get("Achievements.Called"), first.Name);
+        Assert.Equal(Words.Get("Achievement.Named", first.Name), inspector.Components[0].Title);
+
+        // Nobody can achieve it yet, and somebody is brought to it.
+        var issues = (IssuesViewModel)shell.Panels!.Get(BuiltInPanels.Issues);
+        string Told() => Words.Get("Issues.Code.editor.never_achieved", first.Name);
+        await Until(() => issues.Rows.Any(one => one.Text == Told()), "a warning");
+
+        all.Rename(first, " Kumbara ");
+        await Until(() => all.Selected?.Name == "Kumbara", "the new name");
+        Field(inspector, "Achievement.Text").Text = "On altın topla.";
+        Field(inspector, "Achievement.When").Text = "1 == 1";
+        Field(inspector, "Achievement.Target").Text = "10";
+        Field(inspector, "Achievement.Secret").IsOn = true;
+        await UntilAsync(
+            async () => await Text(shell, first.Id) is var text && text.Contains("\"when\":\"1 == 1\"", StringComparison.Ordinal)
+                && text.Contains("\"target\":10", StringComparison.Ordinal) && text.Contains("\"secret\":true", StringComparison.Ordinal),
+            "all of it is written");
+        await Until(() => all.Selected?.Detail == Words.Get("Achievement.Secret"), "it is secret");
+        await Until(() => issues.Rows.All(one => one.Issue.Code != "editor.never_achieved"), "it can be achieved");
+
+        // What stores call it is written where the engine looks for it.
+        inspector.Components[1].Toggle();
+        await Until(() => inspector.Components[1].Fields.Any(field => field.Label == Words.Get("Achievement.Steam")), "the names in stores");
+        Field(inspector, "Achievement.Steam").Text = "PIGGY";
+        await UntilAsync(async () => (await Text(shell, first.Id)).Contains("\"platform_ids\":{\"steam\":\"PIGGY\"}", StringComparison.Ordinal), "its name in a store");
+
+        all.Do("duplicate");
+        await Until(() => all.Rows.Count == 2 && all.Selected?.Name == "Kumbara 2", "another one");
+        Assert.DoesNotContain("PIGGY", await Text(shell, all.Selected!.Id), StringComparison.Ordinal);
+        all.Do("move-up");
+        await Until(() => all.Rows[1].Id == first.Id, "it is before the other");
+        all.Do("remove");
+        await Until(() => all.Rows.Count == 1 && all.Rows[0].Id == first.Id, "it is gone");
+        Assert.Null(shell.Services!.Selection.Subject);
+    });
+
+    [Fact]
     public void A_style_is_made_seen_and_used() => With<StylesViewModel>(BuiltInPanels.Styles, async (shell, styles, inspector) =>
     {
         byte[] last = [];

@@ -106,6 +106,7 @@ fn start(
 ) -> Result<Runtime, GameError> {
     let setup = SaveSetup {
         storage: saves,
+        store: None,
         device: Id::new_v7(),
         secret: Vec::new(),
         clock: Box::new(Default::default),

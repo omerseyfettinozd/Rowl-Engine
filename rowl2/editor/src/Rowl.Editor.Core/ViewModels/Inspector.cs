@@ -185,6 +185,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             : Cast.Json.Text(written["format"]) == Screens.ScreenSheet.Format ? await ScreenCards.ReadAsync(Services.Project, subject.Id, written, subject.Part)
             : StyleCards.Is(written) ? StyleCards.Of(subject.Id, written, await Services.Project.StylePartsAsync())
             : VariableCards.Is(written) ? VariableCards.Of(subject.Id, written)
+            : AchievementCards.Is(written) ? AchievementCards.Of(subject.Id, written)
             : CharacterCards.Of(subject.Id, written, subject.Part, kinds);
 
     private async Task<IReadOnlyList<Card>> ReadAsync(string scene, string? item, string? line)
@@ -390,6 +391,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         "rowl.transition" => "Sparkle",
         "rowl.animation" => "Speed",
         "rowl.set_variables" or VariableCards.Whole => "Var",
+        AchievementCards.Whole => "Cup",
         "file.style.box" or "file.style.option_ground" => "UiPanel",
         "file.style.letters" or "file.style.option_letters" => "Edit",
         "file.style.speaker" => "Person",

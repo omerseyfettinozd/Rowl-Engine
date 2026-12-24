@@ -3,14 +3,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_schema::{ProjectFile, ProjectSet, kind_of_path};
 use rowl_stage::{Mistake, TextProblem};
-use rowl_story::{EvalError, StoryBook, StoryError, StoryScene};
+use rowl_story::{EvalError, Goals, StoryBook, StoryError, StoryScene};
 use rowl_text::Problem;
 use rowl_util::{Coded, Id, Severity};
 use serde_json::Value as Json;
 
 use crate::find::Spot;
 use crate::json_edit::Step;
-use crate::model::Model;
+use crate::model::{Model, key};
 
 pub(crate) fn severity(severity: Severity) -> String {
     format!("{severity:?}").to_lowercase()
@@ -89,6 +89,7 @@ impl Model {
         self.wrong_scripts(&mut problems);
         let book = StoryBook::new(&set, &self.types);
         self.story_problems(&book, &mut problems);
+        self.never_achieved(&Goals::new(&set, &book), &mut problems);
         self.never_seen(&book, &mut problems);
         self.untranslated(&mut problems);
         Json::Array(problems)
@@ -259,6 +260,36 @@ impl Model {
             let code = error.code().to_string();
             let (what, bad) = (what_of(error), error.severity());
             problems.push(problem(&spot, &code, what, &error.to_string(), bad));
+        }
+    }
+
+    /// Achievements that nobody gets.
+    fn never_achieved(&self, goals: &Goals, problems: &mut Vec<Json>) {
+        for wrong in goals.problems() {
+            let Ok(place) = self.place(wrong.id) else {
+                continue;
+            };
+            let way: Vec<Step> = place
+                .way
+                .iter()
+                .cloned()
+                .chain([key(wrong.field)])
+                .collect();
+            let spot = self.spot(&place.file, &way);
+            problems.push(match &wrong.error {
+                Some(error) => {
+                    let code = error.code().to_string();
+                    let (what, bad) = (what_of(error), error.severity());
+                    problem(&spot, &code, what, &error.to_string(), bad)
+                }
+                None => {
+                    let own = goals.all().find(|own| own.id == wrong.id);
+                    let name = own.map_or("", |own| own.name.as_str());
+                    let message = format!("nothing leads to the achievement {name}");
+                    let code = "editor.never_achieved";
+                    problem(&spot, code, Some(name), &message, Severity::Warn)
+                }
+            });
         }
     }
 

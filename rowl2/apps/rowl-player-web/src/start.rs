@@ -85,6 +85,7 @@ impl Game {
             languages: languages.clone(),
             files: files.clone(),
             saves: Arc::clone(&saves),
+            store: None,
             device,
             scene: None,
             speaker: Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),

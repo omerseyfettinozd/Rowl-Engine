@@ -13,7 +13,7 @@ use std::sync::Arc;
 use common::{Folder, id, object, project, scene, start};
 use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_schema::{Document, Screen, Value};
-use rowl_stage::{Fonts, Menus, ScreenView, Studio};
+use rowl_stage::{Fonts, Menus, ScreenView, Studio, preview, ready_screens};
 use rowl_ui::{Data, Way};
 use serde_json::{Value as Json, json};
 
@@ -500,6 +500,55 @@ fn the_own_screens_look_as_they_did() {
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();
         compare(&format!("clear-{name}"), &picture);
     }
+}
+
+#[test]
+fn achievements_look_as_they_did() {
+    let folder = game();
+    let own = |name: &str, title: &str, text: &str, more: Json| {
+        let mut own = json!({"id": id(name).to_string(), "name": title, "text": text});
+        let more = more.as_object().unwrap().clone();
+        own.as_object_mut().unwrap().extend(more);
+        own
+    };
+    let icon = "asset:images/face.png";
+    folder.write(
+        "variables.json",
+        json!({"format": "rowl.variables/1", "variables": [
+            {"id": id("coins").to_string(), "name": "coins", "type": "int", "default": 4}]}),
+    );
+    folder.write(
+        "extras/achievements.json",
+        json!({"format": "rowl.achievements/1", "achievements": [
+            own("one", "İlk adım", "Yola çık.", json!({"when": "coins > 0", "icon": icon})),
+            own("two", "Kumbara", "On altın topla; hepsini tek bir oyunda bulman gerekmez.",
+                json!({"progress": "coins", "target": 10, "icon": icon})),
+            own("three", "Başka", "Bir şey.", json!({"when": "coins > 5", "secret": true})),
+            own("four", "Resimsiz", "", json!({"when": "coins > 5"}))]}),
+    );
+    let mut play = start(&folder, &Arc::default(), Some(id("a"))).unwrap();
+    assert_eq!(play.take_unlocked(), [id("one")]);
+    let mut studio = Studio::open().unwrap();
+    // Nobody can write down the time of today.
+    let screen = ready_screens().find(|(name, _)| *name == "achievements");
+    let file = screen.unwrap().1.replace("\"{time}\"", "\"24.12.2026\"");
+    let screen = Screen::from_json(file.as_bytes()).unwrap();
+    let nothing = Data::new();
+    let (mut view, complaints, _) = preview(&play, &screen, &nothing, &nothing);
+    assert!(complaints.is_empty(), "{complaints:?}");
+    let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
+    compare("own-achievements", &picture);
+
+    let card = ready_screens().find(|(name, _)| *name == "unlocked");
+    let card = Screen::from_json(card.unwrap().1.as_bytes()).unwrap();
+    let new = values(
+        json!({"name": "İlk adım", "text": "Yola çık.", "has_icon": true,
+        "icon": icon}),
+    );
+    let (mut view, complaints, _) = preview(&play, &card, &nothing, &new);
+    assert!(complaints.is_empty(), "{complaints:?}");
+    let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
+    compare("own-unlocked", &picture);
 }
 
 /// Somebody looks at any moment of two games in turn, and neither leaves anything in the other.

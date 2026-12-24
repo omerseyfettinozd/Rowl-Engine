@@ -1,0 +1,97 @@
+{
+  "format": "rowl.screen/1",
+  "id": "5b9e92a2-5e1a-5ea2-99c2-721fc5768f31",
+  "name": "unlocked",
+  "height": 1080,
+  "values": {
+    "seconds": 5,
+    "sound": ""
+  },
+  "root": {
+    "id": "25b6c5c3-177b-5fcb-af86-8c9fa34d96ea",
+    "type": "box",
+    "layout": {
+      "padding": 36,
+      "align": "end"
+    },
+    "children": [
+      {
+        "id": "e7fe1457-b770-56d0-8933-4ab12438b23d",
+        "type": "box",
+        "layout": {
+          "direction": "row",
+          "gap": 20,
+          "align": "center",
+          "padding": [
+            24,
+            18
+          ],
+          "max_width": 620,
+          "min_width": 380
+        },
+        "look": {
+          "background": "#0b1120f2",
+          "border": "#38bdf8",
+          "border_width": 2,
+          "radius": 16
+        },
+        "children": [
+          {
+            "id": "6debc232-eb9f-5a9f-a382-a028ce51a58a",
+            "type": "image",
+            "when": "has_icon",
+            "layout": {
+              "width": 84,
+              "height": 84,
+              "shrink": 0
+            },
+            "look": {
+              "image": "{icon}",
+              "fit": "contain",
+              "radius": 10
+            }
+          },
+          {
+            "id": "7f1ffc75-d2d3-550c-962e-483a8e1bc0f0",
+            "type": "box",
+            "layout": {
+              "gap": 4,
+              "shrink": 1
+            },
+            "children": [
+              {
+                "id": "d642ba40-96b1-5611-b472-312bf5daf14c",
+                "type": "text",
+                "text": "{word_unlocked}",
+                "look": {
+                  "size": 19,
+                  "color": "#7dd3fc",
+                  "line_height": 1.2
+                }
+              },
+              {
+                "id": "e2c20d48-f243-5a55-8383-00d739691eab",
+                "type": "text",
+                "text": "{name}",
+                "look": {
+                  "size": 28,
+                  "line_height": 1.2
+                }
+              },
+              {
+                "id": "6e874a07-33a9-53d5-be62-1cedbbbd8647",
+                "type": "text",
+                "text": "{text}",
+                "look": {
+                  "size": 20,
+                  "opacity": 0.75,
+                  "line_height": 1.3
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

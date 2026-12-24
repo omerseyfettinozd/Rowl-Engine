@@ -7,13 +7,14 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{Folder, id, line, project, scene};
+use common::{Folder, id, line, object, project, scene};
 use rowl_audio::Silence;
 use rowl_game::Files;
 use rowl_platform::window::{Key, WindowInput};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{Gpu, GpuWish, RenderError};
 use rowl_stage::{Canvas, Play, Player, Setup, Sheet, Surface};
+use serde_json::{Value as Json, json};
 
 #[derive(Default)]
 struct Wall {
@@ -58,6 +59,7 @@ impl Seat {
                 languages: vec!["en".to_owned()],
                 files: files.clone(),
                 saves: Arc::clone(&saves) as Arc<dyn Storage>,
+                store: None,
                 device: id("device"),
                 scene: None,
                 speaker: Box::new(|_| Box::new(Silence)),
@@ -196,4 +198,69 @@ fn a_shoulder_skips_as_long_as_it_is_held() {
     }
     seat.go(40);
     assert_eq!(seat.scene(), first);
+}
+
+/// Achieved in scene `b`; its card is seen for a second.
+fn game_with_achievement(info: Json) -> Folder {
+    let op = json!({"var": id("found").to_string(), "op": "set", "value": true});
+    let set = object("b", "set", &[("set_variables", json!({"ops": [op]}))]);
+    let folder = project(
+        "card",
+        vec![
+            scene("a", &[line("a")], &["b"]),
+            scene("b", &[set, line("b")], &["c"]),
+            scene("c", &[line("c")], &[]),
+        ],
+    );
+    folder.write(
+        "variables.json",
+        json!({"format": "rowl.variables/1", "variables": [
+            {"id": id("found").to_string(), "name": "found", "type": "bool", "default": false}]}),
+    );
+    folder.write(
+        "extras/achievements.json",
+        json!({"format": "rowl.achievements/1", "achievements": [
+            {"id": id("cup").to_string(), "name": "Finder", "text": "Find it.", "when": "found"}]}),
+    );
+    let mut all = json!({"format": "rowl.project/1", "id": id("game").to_string(), "name": "g",
+        "version": "1", "start_scene": id("a").to_string(), "resolution": [1280, 720],
+        "revision": 0});
+    let info = info.as_object().unwrap().clone();
+    all.as_object_mut().unwrap().extend(info);
+    folder.write("project.rowl.json", all);
+    folder
+}
+
+#[test]
+fn a_new_achievement_is_shown_for_a_while() {
+    let folder = game_with_achievement(json!({}));
+    // The same game whose author wants no card.
+    let plain = game_with_achievement(json!({"screens": {"unlocked": null}}));
+    let mut seats = [&folder, &plain].map(|folder| Seat::new(folder, &Arc::default()));
+    let picture = |seat: &Seat| seat.wall.sheet.look(|frame| frame.rgba.clone());
+    let same = |[a, b]: &[Seat; 2]| picture(a) == picture(b);
+    for seat in &mut seats {
+        seat.press("Enter");
+        seat.press("Enter");
+        seat.go(20);
+    }
+    assert!(same(&seats));
+    for seat in &mut seats {
+        assert!(seat.player.play().unlocked().is_empty());
+        seat.press("Enter");
+        // It is noted at once, not with the next line.
+        assert_eq!(seat.player.play().unlocked().len(), 1);
+        seat.go(20);
+    }
+    assert!(!same(&seats), "there is no card");
+    // It takes nothing from the player.
+    for seat in &mut seats {
+        assert_eq!(seat.player.screen(), None);
+        let before = seat.scene();
+        seat.press("Enter");
+        seat.press("Enter");
+        assert_ne!(seat.scene(), before);
+        seat.go(120);
+    }
+    assert!(same(&seats), "the card is still there");
 }

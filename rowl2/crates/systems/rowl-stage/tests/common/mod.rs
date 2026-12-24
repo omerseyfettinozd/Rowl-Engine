@@ -148,6 +148,7 @@ pub fn start_with(
         languages: Vec::new(),
         files: Files::open(&folder.0)?,
         saves,
+        store: None,
         device: Id::new_v7(),
         scene,
         speaker: Box::new(|_| speaker),

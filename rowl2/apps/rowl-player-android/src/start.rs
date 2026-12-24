@@ -35,6 +35,7 @@ fn play(
         languages: sys_locale::get_locales().collect(),
         saves: Arc::clone(&saves),
         files: files.clone(),
+        store: None,
         device,
         scene: None,
         speaker: Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),

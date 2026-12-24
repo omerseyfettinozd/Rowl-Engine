@@ -805,6 +805,7 @@ impl Editor {
             languages: Vec::new(),
             files: files.clone(),
             saves: Arc::new(MemoryStorage::default()),
+            store: None,
             device: Id::new_v7(),
             scene,
             speaker: Box::new(|_| speaker),

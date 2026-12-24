@@ -241,9 +241,44 @@ object! {
 }
 
 object! {
-    /// `extras/achievements.json`; its fields are not fixed yet and live in `extra`.
+    /// `extras/achievements.json`: what a player can achieve, in the order the player sees.
     #[derive(Default)]
-    Achievements = Achievements {}
+    Achievements = Achievements {
+        /// All of them.
+        achievements "achievements": Vec<Achievement> = omit(Vec::new()),
+    }
+}
+
+object! {
+    /// Something a player achieves once and keeps, in all saves. It is achieved when both `when`
+    /// and `progress` are, as far as they are there.
+    Achievement {
+        /// Identity of the achievement; the profile of a player uses it, and translations of the
+        /// name.
+        id "id": Id = required,
+        /// What it is called.
+        name "name": String = required,
+        /// What the player is told about it before.
+        text "text": String = omit(String::new()),
+        /// For translations of `text`.
+        text_id "text_content_id": Option<Id> = omit(None),
+        /// What the player is told once it is achieved; empty for the same as before.
+        done_text "done_text": String = omit(String::new()),
+        /// For translations of `done_text`.
+        done_text_id "done_text_content_id": Option<Id> = omit(None),
+        /// Its picture, such as `asset:images/cup.png`.
+        icon "icon": Option<String> = omit(None),
+        /// The player sees nothing but that there is something, until it is achieved.
+        secret "secret": bool = omit(false),
+        /// The condition.
+        when "when": Option<String> = omit(None),
+        /// How far the player is, as in a condition: `coins`, or `#endings` for the length of a list.
+        progress "progress": Option<String> = omit(None),
+        /// Where `progress` has to get to.
+        target "target": f64 = omit(1.0),
+        /// What stores call it, such as `steam`, `google_play` and `game_center`.
+        platform_ids "platform_ids": BTreeMap<String, String> = omit_map,
+    }
 }
 
 object! {

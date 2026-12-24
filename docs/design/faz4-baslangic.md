@@ -118,3 +118,17 @@ Bilerek olmayanlar:
 - Başlatıcının kendisi güncellenmez; değişirse yeni zip ya da kurucu gerekir.
 - Editörün simgesi henüz yok; menüde simgesiz görünür.
 - İlk yayının anahtarını Chaple üretip yedeklemeli: kaybolursa kurulu editörler bir daha güncellenemez.
+
+### Başarımlar ve mağaza arayüzü (iş 112)
+
+Başarımlar `extras/achievements.json` dosyasındadır: ad, açıklama, kazanınca açıklama, resim, gizli olup olmadığı, koşul (`when`) ve sayılan şey (`progress` + `target`; örneğin `altin` 10 olunca ya da `#sonlar` 4 olunca). İkisi de yazılırsa ikisi de tutmalıdır. Koşullar oyundaki öbür koşullarla aynı dildedir; "bütün oyunlarda toplam" için kalıcı değişken kullanılır.
+
+Kazanılan başarım aynı karede oyuncunun profiline, diske yazılır; hiçbir kayıt yüklemesi geri almaz. Değiştirilmiş kayıt yüklüyken yeni başarım verilmez. `rowl.extra.unlocked` olayı betiklere de gelir.
+
+Oyuncu "Başarımlar" düğmesini oyunda en az bir başarım varsa başlıkta ve duraklatma menüsünde görür. Yenisi kazanılınca oyunu durdurmayan bir kart birkaç saniye görünür. İkisi de sıradan ekrandır (`achievements`, `unlocked`): yazar değiştirir ya da projede `null` yazarak kapatır; kartın süresi (`seconds`) ve sesi (`sound`) ekranın değerleridir.
+
+Editörde "Başarımlar" paneli ekler, çoğaltır, sıralar, siler; ayrıntılar denetçidedir. Yazıları çeviri panelinde görünür. Hiçbir zaman kazanılamayacak olan Sorunlar'da çıkar.
+
+**Mağaza (K38):** `AchievementSink` tek işlevli arayüzdür: başarımın o mağazadaki adını (`platform_ids`: `steam`, `google_play`, `game_center`) alır, mağazanın öğrenip öğrenmediğini söyler. Mağazaya ulaşılamazsa başarım profilde bekler ve sonra yeniden denenir (30 sn'de bir, oyun kapanırken ve açılırken). Şimdi yalnız bellekte tutan sınama sürümü var. Gerçek Steam, Google Play Games ve Game Center bağlantısı yapılmadı: her biri kendi SDK'sını ve geliştirici hesabını ister.
+
+Sonraya kalan (şemada yeri var, ekranı yok): galeri, müzik odası, sonlar listesi, bölüm seçme (`ek-icerik.md`).

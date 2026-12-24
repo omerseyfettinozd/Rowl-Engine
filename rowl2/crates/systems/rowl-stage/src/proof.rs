@@ -120,6 +120,7 @@ pub fn proofread(files: &Files) -> Result<Vec<TextProblem>, GameError> {
     let play = Play::open(Setup {
         files: files.clone(),
         saves: Arc::new(MemoryStorage::default()),
+        store: None,
         device: Id::new_v7(),
         scene: None,
         languages: Vec::new(),

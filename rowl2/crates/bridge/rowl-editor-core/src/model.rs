@@ -83,6 +83,11 @@ pub(crate) fn ids(file: &ProjectFile) -> Vec<(Id, Vec<Step>)> {
                 ids.push((variable.id, vec![key("variables"), Step::Item(at)]));
             }
         }
+        ProjectFile::Achievements(all) => {
+            for (at, own) in all.achievements.iter().enumerate() {
+                ids.push((own.id, vec![key("achievements"), Step::Item(at)]));
+            }
+        }
         ProjectFile::Scene(scene) => {
             ids.push((scene.id, Vec::new()));
             for (at, object) in scene.objects.iter().enumerate() {

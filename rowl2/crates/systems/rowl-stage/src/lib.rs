@@ -3,6 +3,7 @@
 
 mod cast;
 mod fonts;
+mod goals;
 mod history;
 mod menus;
 mod motion;

@@ -18,7 +18,7 @@ pub(crate) const IN_SCREENS: &str = "var_";
 
 /// Whether a text under this name is a condition or a script.
 pub(crate) fn is_code(name: &str) -> bool {
-    matches!(name, "when" | "code" | "enabled" | "each")
+    matches!(name, "when" | "code" | "enabled" | "each" | "progress")
 }
 
 /// What a variable of this type begins with if nobody says something else.

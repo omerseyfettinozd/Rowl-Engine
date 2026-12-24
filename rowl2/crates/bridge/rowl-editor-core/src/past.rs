@@ -42,6 +42,7 @@ fn kind_of(file: &ProjectFile) -> &'static str {
         ProjectFile::Style(_) => "style",
         ProjectFile::Screen(_) => "screen",
         ProjectFile::Variables(_) => "variables",
+        ProjectFile::Achievements(_) => "achievements",
         ProjectFile::Locale(_) => "locale",
         _ => "other",
     }

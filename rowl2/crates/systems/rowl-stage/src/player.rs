@@ -12,6 +12,7 @@ use rowl_schema::Value;
 use rowl_story::Story;
 use rowl_ui::{Action, Way};
 
+use crate::goals::Card;
 use crate::menus::{Menus, Wish};
 use crate::motion::Motion;
 use crate::play::Play;
@@ -83,6 +84,8 @@ pub struct Player {
     /// `None` when the game goes without a title.
     reopen: Option<Reopen>,
     talk: Talk,
+    /// What the player achieved just now.
+    card: Card,
     motion: Motion,
     /// The clock of what moves in the scene. It stands still while a screen is open.
     film: Duration,
@@ -154,6 +157,9 @@ impl Player {
         if let Some(menu) = self.menus.view() {
             missing.extend(menu.missing());
         }
+        if let Some(card) = self.card.view() {
+            missing.extend(card.missing());
+        }
         missing.retain(|letter| self.boxes.insert(*letter));
         if !missing.is_empty() {
             tracing::warn!("no font has {missing:?}; put one in assets/fonts");
@@ -185,6 +191,7 @@ impl Player {
             paused: None,
             reopen: None,
             talk,
+            card: Card::default(),
             motion: Motion::default(),
             film: Duration::ZERO,
             filmed: Duration::ZERO,
@@ -302,6 +309,7 @@ impl Player {
         self.play = new;
         self.play.rest(self.still);
         self.talk = Talk::default();
+        self.card = Card::default();
         self.motion = Motion::default();
         self.menus = Menus::default();
         self.ahead.clear();
@@ -858,6 +866,8 @@ impl Player {
         let shown = shown.chain(moving.iter().map(String::as_str));
         let menu = self.menus.view();
         let shown = shown.chain(menu.iter().flat_map(|menu| menu.images()));
+        let card = self.card.view();
+        let shown = shown.chain(card.iter().flat_map(|card| card.images()));
         let failed = eyes
             .images
             .prepare(&eyes.gpu, &mut eyes.painter, shown, read);
@@ -938,6 +948,9 @@ impl Player {
                     self.talk.forget();
                     self.motion.forget();
                     self.menus.forget();
+                    if let Some(card) = self.card.view() {
+                        card.forget();
+                    }
                     // Its textures are gone.
                     self.list = DrawList::default();
                 }
@@ -1020,6 +1033,9 @@ impl Player {
         {
             self.play.blip(blip);
         }
+        if !self.hidden && self.eyes.is_some() && self.card.refresh(&mut self.play, now) {
+            self.load(None);
+        }
         if std::mem::take(&mut self.changed) {
             self.look();
         }
@@ -1065,6 +1081,11 @@ impl Player {
                 overlay(&mut self.list, menu, now, window.size(), &eyes.images);
                 parts.extend(menu.new_parts());
             }
+            self.card
+                .draw(&mut self.list, now, window.size(), &eyes.images);
+            if let Some(card) = self.card.view() {
+                parts.extend(card.new_parts());
+            }
             for part in parts {
                 if let Err(error) = eyes.painter.set_part(&eyes.gpu, &part) {
                     tracing::warn!("letters cannot be shown: {error}");
@@ -1094,6 +1115,8 @@ impl Player {
                 waits.into_iter().flatten().min()
             }
         };
+        let card = self.eyes.as_ref().and_then(|_| self.card.wait(now));
+        let wait = wait.into_iter().chain(card).min();
         let wait = match coming {
             true => Some(wait.map_or(SOON, |wait| wait.min(SOON))),
             false => wait,

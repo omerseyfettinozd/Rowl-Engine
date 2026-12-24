@@ -90,6 +90,7 @@ impl Desk {
             languages: Vec::new(),
             files: Files::open_any(game).unwrap(),
             saves: Arc::new(DirStorage::open(&saves).unwrap()),
+            store: None,
             device: id("device").parse().unwrap(),
             scene: None,
             speaker: Box::new(|_| Box::new(Silence)),
