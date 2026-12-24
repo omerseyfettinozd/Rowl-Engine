@@ -629,6 +629,8 @@ impl Player {
         let Some(eyes) = &mut self.eyes else {
             return;
         };
+        let language = self.play.catalog().language();
+        eyes.images.speak(&mut eyes.painter, language);
         let read = self.play.images();
         let shown = self.play.view().into_iter().flat_map(|view| view.images());
         let shown = shown.chain(self.talk.images()).chain(more);

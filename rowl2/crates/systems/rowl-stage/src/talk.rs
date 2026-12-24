@@ -200,13 +200,27 @@ fn style(project: &ProjectSet, id: Option<Id>) -> Option<&Fields> {
 }
 
 /// Who says what stands in a component.
-pub(crate) fn speaker<'a>(project: &'a ProjectSet, data: &Read<'a>) -> &'a str {
+pub(crate) fn speaker(play: &Play, data: &Read<'_>, line: Option<Id>) -> String {
+    let translated = play.catalog().speaker(line, &|name| play.variable(name));
+    if let Some(translated) = translated {
+        return translated.into_owned();
+    }
+    let project = play.project();
     let own = data.text("speaker");
     let known = data.id("speaker_character");
     let path = known.and_then(|id| project.path_of(id));
     match path.and_then(|path| project.file(path)) {
-        Some(ProjectFile::Character(known)) if own.is_empty() => &known.name,
-        _ => own,
+        Some(ProjectFile::Character(known)) if own.is_empty() => {
+            play.told(Some(known.id), &known.name)
+        }
+        // The name of a character is translated once, not for every line.
+        _ => {
+            let id = project.files().find_map(|(_, file)| match file {
+                ProjectFile::Character(known) if known.name == own => Some(known.id),
+                _ => None,
+            });
+            play.told(id, own)
+        }
     }
 }
 
@@ -347,6 +361,30 @@ fn button(style: &Read<'_>, row: usize, open: bool, text: &str, size: [f32; 2]) 
 }
 
 fn content(play: &Play) -> Content {
+    let mut content = said_now(play);
+    let settings = play.settings();
+    let speaker = content.speech.as_mut();
+    if let Some(badge) = speaker.and_then(|speech| speech.speaker.as_mut()) {
+        // The badge has room for every size, there is only more of it above.
+        let more = badge.area.h * (settings.text_scale.max(1.0) - 1.0);
+        badge.area.y -= more;
+        badge.area.h += more;
+    }
+    if settings.high_contrast {
+        if let Some(speech) = &mut content.speech {
+            speech.panel.clear();
+            if let Some(badge) = &mut speech.speaker {
+                badge.clear();
+            }
+        }
+        for button in &mut content.buttons {
+            button.panel.clear();
+        }
+    }
+    content
+}
+
+fn said_now(play: &Play) -> Content {
     let mut content = Content::default();
     let Some((story, scene)) = play.story().and_then(|story| Some((story, story.scene()?))) else {
         return content;
@@ -359,11 +397,10 @@ fn content(play: &Play) -> Content {
         let data = Read(Some(data));
         let look = Read(style(project, data.id("box_style")));
         let mut panel = speech_panel(&look, area, size);
-        panel.text = fields(data.list("lines").get(line.index))
-            .text("text")
-            .to_owned();
-        let speaker = speaker(project, &data);
-        let speaker = (!speaker.trim().is_empty()).then(|| badge(&look, &panel, speaker, unit));
+        let text = fields(data.list("lines").get(line.index)).text("text");
+        panel.text = play.told(line.id, text);
+        let speaker = speaker(play, &data, line.id);
+        let speaker = (!speaker.trim().is_empty()).then(|| badge(&look, &panel, &speaker, unit));
         let speed = match data.yes("typewriter_enabled", true) {
             true => data.number("text_speed", 30.0),
             false => 0.0,
@@ -392,7 +429,7 @@ fn content(play: &Play) -> Content {
     if !data.text("prompt").trim().is_empty() {
         let panel = content.speech.take().map(|speech| speech.panel);
         let mut panel = panel.unwrap_or_else(|| speech_panel(&Read(None), Rect::default(), size));
-        data.text("prompt").clone_into(&mut panel.text);
+        panel.text = play.told(data.id("prompt_content_id"), data.text("prompt"));
         content.speech = Some(Speech {
             panel,
             speaker: None,
@@ -409,10 +446,10 @@ fn content(play: &Play) -> Content {
         let option = fields(data.list("options").get(at));
         let own = fields(look.list("buttons").get(at));
         let is_open = shown == Shown::Open;
-        let mut text = option.text("text").to_owned();
+        let mut text = play.told(option.id("content_id"), option.text("text"));
         let hint = option.text("locked_hint");
         if !is_open && !hint.trim().is_empty() {
-            text = format!("{text} ({hint})");
+            text = format!("{text} ({})", play.told(None, hint));
         }
         content.buttons.push(Button {
             panel: button(&own, row, is_open, &text, size),

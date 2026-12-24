@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 
+use rowl_l10n::say;
 use rowl_schema::Value;
 use rowl_text::Markup;
 use rowl_ui::{Data, Page, Piece};
@@ -57,7 +58,12 @@ pub(crate) fn markup(page: &Page, piece: &Piece) -> Markup {
     if let Some(markup) = alone.and_then(read) {
         return markup;
     }
-    Markup::with_variables(&piece.text, |name| {
+    let known = |name: &str| words(page.value(piece, name)?);
+    let language = piece.look.get("language").and_then(words);
+    // That format does not know of `{volume%}`.
+    let text = piece.text.replace("%}", "--percent}");
+    let text = say(&language.unwrap_or_default(), &text, &known);
+    Markup::with_variables(&text.replace("--percent}", "%}"), |name| {
         if let Some(name) = name.strip_suffix('%') {
             return percent(page.value(piece, name)?);
         }

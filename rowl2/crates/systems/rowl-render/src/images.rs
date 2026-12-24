@@ -16,6 +16,8 @@ pub struct Images {
     budget: u64,
     next: u64,
     time: u64,
+    /// The language whose pictures they are.
+    language: String,
 }
 
 #[derive(Debug)]
@@ -99,6 +101,7 @@ impl Images {
             budget,
             next: 0,
             time: 0,
+            language: String::new(),
         }
     }
 
@@ -163,6 +166,14 @@ impl Images {
         }
         self.make_room(painter);
         failed
+    }
+
+    /// Pictures can be others in another language.
+    pub fn speak(&mut self, painter: &mut Painter, language: &str) {
+        if self.language != language {
+            language.clone_into(&mut self.language);
+            self.clear(painter);
+        }
     }
 
     /// Forgets everything, as when files changed or the graphics card was lost.

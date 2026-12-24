@@ -78,6 +78,7 @@ fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {
     let quiet = options.shot.is_some();
     let scene = options.scene;
     let setup = move || Setup {
+        languages: sys_locale::get_locales().collect(),
         files: files.clone(),
         saves: Arc::clone(&saves),
         device,

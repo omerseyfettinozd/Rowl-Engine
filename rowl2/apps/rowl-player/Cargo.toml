@@ -18,6 +18,7 @@ rowl-stage.workspace = true
 rowl-story.workspace = true
 rowl-ui.workspace = true
 rowl-util.workspace = true
+sys-locale.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["fmt"] }
 

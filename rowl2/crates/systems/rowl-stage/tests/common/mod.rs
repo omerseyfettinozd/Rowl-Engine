@@ -145,6 +145,7 @@ pub fn start_with(
 ) -> Result<Play, GameError> {
     let saves: Arc<dyn Storage> = Arc::clone(saves) as _;
     Play::start(Setup {
+        languages: Vec::new(),
         files: Files::open(&folder.0)?,
         saves,
         device: Id::new_v7(),

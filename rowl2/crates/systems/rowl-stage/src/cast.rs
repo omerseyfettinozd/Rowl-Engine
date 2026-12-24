@@ -9,7 +9,7 @@ use rowl_util::Id;
 
 use crate::panel::{Read, fields};
 use crate::play::Play;
-use crate::talk::{component, speaker};
+use crate::talk::component;
 
 /// Pictures of a sequence that are made ready before they are seen.
 pub(crate) const AHEAD: u32 = 8;
@@ -248,7 +248,7 @@ fn voice(project: &ProjectSet, data: &Read<'_>, known: &[Id]) -> Voice {
     if let Some(id) = data.id("speaker_character") {
         return Voice::Of(id);
     }
-    let name = speaker(project, data);
+    let name = data.text("speaker");
     if name.is_empty() {
         return Voice::Nobody;
     }

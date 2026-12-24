@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use rowl_module::{ModuleKind, ModuleManifest, RegisterErrorKind};
 use rowl_platform::{DirStorage, FileError, PathError, RandomRead, RelPath};
@@ -87,15 +87,32 @@ impl std::error::Error for AssetError {}
 /// Every file of a project, from its folder and later from packages and mods.
 /// Cheap to share.
 #[derive(Clone, Debug)]
-pub struct Files(Arc<Vfs>);
+pub struct Files {
+    vfs: Arc<Vfs>,
+    /// The languages of the player, the best first.
+    spoken: Arc<RwLock<Vec<String>>>,
+}
 
 impl Files {
+    fn of(vfs: Vfs) -> Self {
+        Self {
+            vfs: Arc::new(vfs),
+            spoken: Arc::default(),
+        }
+    }
+
+    /// Assets that are in `assets/locales/<language>/` take the place of those of the same name,
+    /// for everybody who has these files. The first language that has one counts.
+    pub fn speak(&self, languages: Vec<String>) {
+        *self.spoken.write().unwrap_or_else(PoisonError::into_inner) = languages;
+    }
+
     /// The files of a project folder.
     pub fn open(folder: &Path) -> Result<Self, GameError> {
         let mut vfs = Vfs::new();
         let storage = DirStorage::open(folder).map_err(GameError::Folder)?;
         vfs.push("project", LayerSource::Dir(Box::new(storage)));
-        Ok(Self(Arc::new(vfs)))
+        Ok(Self::of(vfs))
     }
 
     /// The files of a package, whoever signed it: who can change the package of a game can change
@@ -104,7 +121,7 @@ impl Files {
         let package = Package::open(source, &Trust::AnySigner).map_err(GameError::Package)?;
         let mut vfs = Vfs::new();
         vfs.push("project", LayerSource::Package(package));
-        Ok(Self(Arc::new(vfs)))
+        Ok(Self::of(vfs))
     }
 
     /// The files of a project folder or of a `.rowlpkg` file.
@@ -127,10 +144,10 @@ impl Files {
     /// not among them.
     pub fn story(&self) -> Result<BTreeMap<String, Vec<u8>>, GameError> {
         let mut files = BTreeMap::new();
-        for file in self.0.files().map_err(GameError::Files)? {
+        for file in self.vfs.files().map_err(GameError::Files)? {
             let path = file.path.as_str();
             if kind_of_path(path).is_some() || is_script(path) {
-                let bytes = self.0.read(&file.path, MAX_FILE);
+                let bytes = self.vfs.read(&file.path, MAX_FILE);
                 files.insert(path.to_owned(), bytes.map_err(GameError::Files)?);
             }
         }
@@ -139,7 +156,7 @@ impl Files {
 
     /// The fonts that the project brings, by path. Their order does not change.
     pub fn fonts(&self) -> Vec<RelPath> {
-        let files = self.0.files().unwrap_or_default().into_iter();
+        let files = self.vfs.files().unwrap_or_default().into_iter();
         let fonts = files.filter(|file| is_font(file.path.as_str()));
         let mut fonts: Vec<_> = fonts.map(|file| file.path).collect();
         fonts.sort_by(|a, b| a.as_str().cmp(b.as_str()));
@@ -150,16 +167,29 @@ impl Files {
     pub fn project(&self) -> Result<Project, GameError> {
         const NAME: &str = "project.rowl.json";
         let path = RelPath::new(NAME).map_err(GameError::Name)?;
-        let info = self.0.read(&path, MAX_FILE).map_err(GameError::Files)?;
+        let info = self.vfs.read(&path, MAX_FILE).map_err(GameError::Files)?;
         let project = ProjectSet::load([(NAME, &*info)].into_iter());
         project.project().cloned().ok_or(GameError::NoProject)
     }
 
-    /// The content of an asset as the project names it: `asset:images/meadow.jpg`.
+    /// The content of an asset as the project names it: `asset:images/meadow.jpg`. See
+    /// [`Files::speak`] for those that are not the same in every language.
     pub fn asset(&self, name: &str) -> Result<Vec<u8>, AssetError> {
         let path = name.strip_prefix("asset:").unwrap_or(name);
+        // A picture with words in it, or a voice, can be another one in another language.
+        let spoken = self.spoken.read().unwrap_or_else(PoisonError::into_inner);
+        for language in spoken.iter() {
+            let own = RelPath::new(&format!("assets/locales/{language}/{path}"));
+            if let Some(own) = own
+                .ok()
+                .filter(|own| matches!(self.vfs.layer_of(own), Ok(Some(_))))
+            {
+                return self.vfs.read(&own, MAX_ASSET).map_err(AssetError::File);
+            }
+        }
+        drop(spoken);
         let path = RelPath::new(&format!("assets/{path}")).map_err(AssetError::Path)?;
-        self.0.read(&path, MAX_ASSET).map_err(AssetError::File)
+        self.vfs.read(&path, MAX_ASSET).map_err(AssetError::File)
     }
 }
 

@@ -8,6 +8,7 @@ use rowl_text::{Align, Look, Markup, TextBlock, Typesetter};
 use rowl_util::Id;
 
 use crate::play::Play;
+use crate::settings::Settings;
 
 /// How far letters shrink so that a long text stays in its box.
 const SHRINK: [f32; 6] = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5];
@@ -80,6 +81,27 @@ pub(crate) fn fields(value: Option<&Value>) -> Read<'_> {
     }
 }
 
+pub(crate) const BLACK: Color = [0.0, 0.0, 0.0, 1.0];
+pub(crate) const WHITE: Color = [1.0; 4];
+/// White letters can be read on it as well as on black.
+pub(crate) const CHOSEN_CLEAR: Color = [0.0, 0.25, 0.6, 1.0];
+
+/// How large letters are tried, the wanted size first.
+pub(crate) fn sizes(wanted: f32) -> impl Iterator<Item = f32> {
+    let larger = (0..10).map(move |step| wanted - step as f32 * 0.1);
+    let larger = larger.take_while(|size| *size > 1.0);
+    // Who wants small letters does not get them smaller than needed.
+    let usual = SHRINK.into_iter().map(move |size| size * wanted.min(1.0));
+    larger.chain(usual)
+}
+
+/// Colors that the author chose for some words may be hard to read.
+pub(crate) fn uncolored(text: &mut Markup) {
+    for (_, style) in &mut text.styles {
+        style.color = None;
+    }
+}
+
 /// A box and what is in it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Panel {
@@ -144,22 +166,49 @@ impl Panel {
         }
     }
 
+    /// Black and white, and nothing shines through.
+    pub fn clear(&mut self) {
+        self.fill = BLACK;
+        self.hover = CHOSEN_CLEAR;
+        self.edge = WHITE;
+        self.ring = self.ring.max(3.0);
+        self.image = None;
+        self.look.color = WHITE;
+    }
+
     /// The text, in letters that are small enough for the box.
     pub fn lay_out(&self, setter: &mut Typesetter, play: &Play, room: [f32; 2]) -> TextBlock {
-        let text = Markup::with_variables(&self.text, |name| play.variable(name));
+        let mut text = Markup::with_variables(&self.text, |name| play.variable(name));
+        let Settings {
+            text_scale,
+            high_contrast,
+            ..
+        } = play.settings();
+        if high_contrast {
+            uncolored(&mut text);
+        }
         let mut fitting = |size| {
             let look = Look {
                 size: self.look.size * size,
                 ..self.look.clone()
             };
+            if text_scale == 1.0 {
+                return setter.lay_out(&text, &look, room[0]);
+            }
+            // What the author made larger or smaller stays so.
+            let mut text = text.clone();
+            for (_, style) in &mut text.styles {
+                style.size = style.size.map(|own| own * size);
+            }
             setter.lay_out(&text, &look, room[0])
         };
-        let mut block = fitting(SHRINK[0]);
-        for size in &SHRINK[1..] {
+        let mut sizes = sizes(text_scale);
+        let mut block = fitting(sizes.next().unwrap_or(1.0));
+        for size in sizes {
             if block.size[1] <= room[1] {
                 break;
             }
-            block = fitting(*size);
+            block = fitting(size);
         }
         block
     }

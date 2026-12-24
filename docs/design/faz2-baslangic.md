@@ -221,6 +221,33 @@
 - **Eski projeler:** `sheet_*` alanları `flipbook` olur. Eski ifade ön ayarları yalnız uyarıyla bildirilir, çünkü bağlanacak karakter dosyası yoktur.
 - **Eksik:** yarı saydam bir karakterde alt katmanlar üsttekinin altından görünür. Uzun ve büyük kare dizileri ekranı oynatan iş parçacığında yüklenir; video işiyle (Faz 6) arka plana alınmalı. Ağız sese göre değil yazıya göre oynar.
 
+### İş 69–71: dil ve erişilebilirlik (2026-12-24)
+
+**Dil dosyası** (`locales/<dil>.json`); dil sayısı sınırsızdır, hepsi aynı pakette durur:
+
+```json
+{"format": "rowl.locale/1", "locale": "de", "name": "Deutsch",
+ "entries": {"<kimlik>": {"text": "…", "speaker": "…", "alt_text": "…"}},
+ "words": {"start": "Neues Spiel"}}
+```
+
+- **`entries`** kimlikle çalışır: satır, seçenek, soru, karakter, sahne, oyunun adı ve yazarın ekranındaki her parça. `alt_text` ekran okuyucu içindir.
+- **`words`** hazır ekranların sözcükleridir (`{word_start}`). Yazar yenisini de ekler. Motorun Türkçesi ve İngilizcesi `rowl-stage/words/` içinde; başka dilde eksik kalan sözcük ana dilden gelir.
+- **Sıra:** seçilen dil (`de-AT` → `de`) → projenin ilk dili → yazarın yazdığı metin. Bozuk satır atlanır ve `schema.bad_translation` ile bildirilir, dilin kalanı çalışır.
+- **Sayıya göre değişen metin** Fluent biçimindedir (K18): `{ $para -> [0] Param yok [one] Bir liram var *[other] {$para} liram var }`. Tek satırda da yazılır. Her metin kendi dilinin çoğul kuralına uyar. Kesin sayı, çoğul türünden önce gelir. Biçim yalnız okunur, seçimi `rowl-l10n` yapar.
+- **Dile özel resim, ses, yazı tipi:** `assets/locales/de/images/tabela.png`, Almancada `images/tabela.png` yerine geçer. Ayar gerekmez.
+- **Seçim:** ilk açılışta cihazın dili, sonra oyuncunun seçtiği (`language` ayarı, `language` ekranı). Açık ekranlar o anda değişir. Tek dilli oyunda düğme görünmez.
+
+**Erişilebilirlik** (ayarlar ekranında):
+
+- `text_scale` 0,75–2. Yazı sığmıyorsa sığdığı en büyük boya iner; hazır ekranlar gerekirse kayar veya alt satıra geçer.
+- `high_contrast`: harfler siyah ya da beyaz, zeminler dolu; resim üstündeki yazının arkasına siyah zemin gelir. Sınama hazır ekranlarda en az 4,5:1 ister.
+- `reduced_motion` düğmesi (iş 64–66'daki ayar).
+- `ScreenView::parts()` her parçanın adını, rolünü, değerini ve yerini verir; adı olmayan düğme için `label` alanı. Ekran okuyucuya bağlamak Faz 6 (OY-36). `crowded()` sığmayan metinleri yazara söyler.
+- **Eksik:** kayıt yuvasındaki sahne adı kaydedildiği dilde kalır. Yazarın kendi ekranı büyük yazıda taşarsa yalnız küçültülür, kaymaz. Editörün kendi düzeninin sağdan sola çalışması Faz 3 planına girmeli.
+
+**Derleme:** `profile.dev` yalnız satır bilgisi tutar. Sınama programı 448 MB'tan küçüldü, `target` 36 GB'tan birkaç GB'a indi.
+
 ### Yazarın yazı tipleri (2026-12-24)
 
 - Dosya `assets/fonts/` içine konur (`.ttf`, `.otf`, `.ttc`); sayısı sınırsızdır. **Dosyanın uzantısız adı yazı tipinin adıdır;** alt klasördeyse klasörüyle (`baslik/kalin`). Büyük-küçük harf önemlidir. Dosyadaki aile adı da kullanılabilir.

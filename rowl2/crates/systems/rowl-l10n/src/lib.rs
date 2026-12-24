@@ -1,2 +1,13 @@
-//! Translation catalogue.
+//! What the game says, in the language of the player.
+//!
+//! The author's own text stays where it is written, in the first language of the project. Other
+//! languages are files next to it, `locales/<language>.json`, that go by the ids of the texts;
+//! what they do not have is shown in the first language. Texts can use the message format of
+//! Fluent where a word depends on a value: `{ $coins -> [one] a coin *[other] {$coins} coins }`.
 #![deny(unsafe_code)]
+
+mod catalog;
+mod message;
+
+pub use catalog::{Catalog, Languages, parts, tag};
+pub use message::{check, say};

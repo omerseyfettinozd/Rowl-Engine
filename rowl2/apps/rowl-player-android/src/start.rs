@@ -24,6 +24,7 @@ fn play(android: AndroidApp, started: Instant) -> Result<(), Box<dyn Error>> {
     };
     let device = device(Some(home));
     let setup = move || Setup {
+        languages: sys_locale::get_locales().collect(),
         saves: Arc::clone(&saves),
         files: files.clone(),
         device,

@@ -9,7 +9,7 @@
     "layout": {
       "padding": [
         "7%",
-        "9%"
+        100
       ],
       "justify": "center",
       "gap": 40
@@ -36,7 +36,8 @@
         "layout": {
           "gap": 14,
           "width": "30%",
-          "min_width": 320
+          "min_width": 320,
+          "scroll": true
         },
         "children": [
           {
@@ -48,7 +49,8 @@
               "padding": [
                 28,
                 14
-              ]
+              ],
+              "shrink": 0
             },
             "look": {
               "background": "#1e293bcc",
@@ -76,7 +78,8 @@
               "padding": [
                 28,
                 14
-              ]
+              ],
+              "shrink": 0
             },
             "look": {
               "background": "#1e293bcc",
@@ -103,7 +106,8 @@
               "padding": [
                 28,
                 14
-              ]
+              ],
+              "shrink": 0
             },
             "look": {
               "background": "#1e293bcc",
@@ -135,7 +139,8 @@
               "padding": [
                 28,
                 14
-              ]
+              ],
+              "shrink": 0
             },
             "look": {
               "background": "#1e293bcc",
@@ -165,7 +170,8 @@
               "padding": [
                 28,
                 14
-              ]
+              ],
+              "shrink": 0
             },
             "look": {
               "background": "#1e293bcc",

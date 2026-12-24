@@ -214,6 +214,7 @@ impl Studio {
         motion.set_talking(self.talk.typing(now));
         let more = motion.images(now);
         let mut problems = Vec::new();
+        self.images.speak(painter, play.catalog().language());
         let read = play.images();
         let view = play.view();
         {

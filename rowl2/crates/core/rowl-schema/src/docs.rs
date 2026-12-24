@@ -199,6 +199,8 @@ object! {
         type_name "type": String = required,
         /// Its text. `{name}` stands for a value.
         text "text": String = omit(String::new()),
+        /// What it is called for a player who cannot see it, where its text does not tell.
+        label "label": String = omit(String::new()),
         /// What a button does.
         action "do": String = omit(String::new()),
         /// More about what it does. A text that is only `{name}` stands for the value itself.
@@ -263,13 +265,18 @@ object! {
     Locale = Locale {
         /// Language code, the same as the file name.
         locale "locale": String = required,
+        /// What the language calls itself, for the player who looks for it.
+        name "name": String = omit(String::new()),
+        /// Words of the screens by name: `{word_start}` in a screen shows `start`.
+        words "words": BTreeMap<String, String> = omit_map,
         /// Translations by content id.
         entries "entries": BTreeMap<Id, LocaleEntry> = map,
     }
 }
 
 object! {
-    /// The translation of one line.
+    /// The translation of one line, or of anything else that has an id: an option, the name of a
+    /// character, the title of a scene, a part of a screen.
     LocaleEntry {
         /// The translated line.
         text "text": String = required,

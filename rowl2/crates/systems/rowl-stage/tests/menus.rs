@@ -12,7 +12,7 @@ use rowl_game::Files;
 use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_schema::Value;
 use rowl_stage::{Menus, Play, Setup, Wish};
-use rowl_ui::Way;
+use rowl_ui::{Kind, Way};
 use serde_json::{Value as Json, json};
 
 fn game(more: Json) -> Folder {
@@ -33,7 +33,16 @@ fn game(more: Json) -> Folder {
 }
 
 fn open(folder: &Folder, saves: &Arc<MemoryStorage>) -> Play {
+    open_for(folder, saves, &[])
+}
+
+/// On a device that is set to these languages.
+fn open_for(folder: &Folder, saves: &Arc<MemoryStorage>, languages: &[&str]) -> Play {
     Play::open(Setup {
+        languages: languages
+            .iter()
+            .map(|&language| language.to_owned())
+            .collect(),
         files: Files::open(&folder.0).unwrap(),
         saves: Arc::clone(saves) as Arc<dyn Storage>,
         device: id("device"),
@@ -334,6 +343,7 @@ fn a_game_without_a_beginning_does_not_open() {
         "id": id("chapter").to_string(), "title": "c", "start_scene": null, "order": 0}),
     );
     let opened = Play::open(Setup {
+        languages: Vec::new(),
         files: Files::open(&folder.0).unwrap(),
         saves: Arc::new(MemoryStorage::default()),
         device: id("device"),
@@ -720,4 +730,311 @@ fn how_long_a_history_takes() {
         "filled {shown:?}, laid out {laid_out:?}, drawn {:?}",
         began.elapsed()
     );
+}
+
+/// A game in Turkish with some of it in German, and a screen of its own.
+fn translated() -> Folder {
+    let folder = game(json!({"languages": ["tr", "de"]}));
+    folder.write(
+        "variables.json",
+        json!({"format": "rowl.variables/1", "variables": [
+            {"id": id("coins").to_string(), "name": "coins", "type": "int", "default": 1}]}),
+    );
+    let margot = id("Margot").to_string();
+    folder.write(
+        "characters/m.character.json",
+        json!({"format": "rowl.character/1", "id": margot, "name": "Kaptan"}),
+    );
+    let says = json!({"speaker_character": margot, "lines": [
+        {"content_id": id("one").to_string(), "text": "{ $coins -> [0] Param yok *[other] {$coins} liram var }"},
+        {"content_id": id("two").to_string(), "text": "İki"},
+    ]});
+    let options = json!({"prompt": "Nereye?", "prompt_content_id": id("where").to_string(), "options": [
+        {"content_id": id("left").to_string(), "text": "Sola", "target": id("b").to_string()},
+        {"content_id": id("right").to_string(), "text": "Sağa", "target": id("b").to_string()},
+    ]});
+    let talk = common::object("a", "talk", &[("dialogue", says)]);
+    let asks = common::object("a", "asks", &[("choice", options)]);
+    let (path, scene) = scene("a", &[talk, asks], &["b"]);
+    folder.write(&path, scene);
+    let screen = json!({"format": "rowl.screen/1", "id": id("mine").to_string(), "name": "mine",
+        "root": {"id": id("mine/root").to_string(), "type": "box", "children": [
+            {"id": id("mine/text").to_string(), "type": "text", "text": "Merhaba"},
+            {"id": id("mine/word").to_string(), "type": "text", "text": "{word_mine} {word_close}"}]}});
+    folder.write("ui/mine.screen.json", screen);
+    let entry = |name: &str, text: &str| (id(name).to_string(), json!({"text": text}));
+    let entries: serde_json::Map<String, Json> = [
+        entry(
+            "one",
+            "{ $coins -> [one] Eine Münze *[other] Münzen: {$coins} }",
+        ),
+        entry("Margot", "Kapitän"),
+        entry("where", "Wohin?"),
+        entry("right", "Rechts"),
+        entry("mine/text", "Hallo"),
+        entry("game", "Zwei Wörter"),
+        entry("a", "Anfang"),
+    ]
+    .into_iter()
+    .collect();
+    folder.write(
+        "locales/de.json",
+        json!({"format": "rowl.locale/1", "locale": "de", "entries": entries,
+            "words": {"close": "Zu", "mine": "Meins", "language": "Sprache"}}),
+    );
+    for (path, bytes) in [
+        ("assets/images/sign.png", "dur"),
+        ("assets/images/tree.png", "agac"),
+        ("assets/locales/de/images/sign.png", "halt"),
+    ] {
+        let path = folder.0.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    folder.write(
+        "locales/tr.json",
+        json!({"format": "rowl.locale/1", "locale": "tr", "entries": {}, "words": {"mine": "Benim"}}),
+    );
+    folder
+}
+
+fn shown(menus: &mut Menus, play: &Play, name: &str) -> Vec<String> {
+    assert!(menus.show(play, name));
+    menus.view().unwrap().texts()
+}
+
+#[test]
+fn a_player_chooses_the_language() {
+    let folder = translated();
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = open(&folder, &saves);
+    let mut menus = Menus::default();
+    assert_eq!(
+        (play.catalog().language(), play.title()),
+        ("tr", "Two words")
+    );
+    assert_eq!(shown(&mut menus, &play, "mine"), ["Merhaba", "Benim Kapat"]);
+    assert!(shown(&mut menus, &play, "preferences").contains(&"Dil: Türkçe".to_owned()));
+    let open_language = ("screen", text("language"));
+    press_with(&mut menus, &mut play, "open", open_language.clone());
+    let texts = menus.view().unwrap().texts();
+    assert_eq!(texts, ["Dil", "Türkçe", "✓", "Deutsch", "Kapat"]);
+
+    // Everything that is open changes at once, and the button stays chosen.
+    press_with(&mut menus, &mut play, "set", ("value", text("de")));
+    let texts = menus.view().unwrap().texts();
+    assert_eq!(texts, ["Sprache", "Türkçe", "Deutsch", "✓", "Zu"]);
+    let chosen = menus.view().unwrap().choose().unwrap();
+    assert_eq!(chosen.with.get("value"), Some(&text("de")));
+    assert_eq!(
+        (play.catalog().language(), play.title()),
+        ("de", "Zwei Wörter")
+    );
+    menus.close(&play);
+    menus.close(&play);
+    assert_eq!(menus.view().unwrap().texts(), ["Hallo", "Meins Zu"]);
+    let signs = ["asset:images/sign.png", "asset:images/tree.png"].map(play.images());
+    assert_eq!(signs, [Ok(b"halt".to_vec()), Ok(b"agac".to_vec())]);
+    let before = open(&folder, &Arc::default());
+    let sign = before.images()("asset:images/sign.png");
+    assert_eq!(sign, Ok(b"dur".to_vec()));
+    // `Defaults` is not about the language.
+    menus.show(&play, "preferences");
+    press(&mut menus, &mut play, "reset");
+    assert_eq!(play.catalog().language(), "de");
+
+    // It is kept, whatever the device says.
+    play.flush();
+    let play = open_for(&folder, &saves, &["tr"]);
+    assert_eq!(play.catalog().language(), "de");
+    let device = open_for(&folder, &Arc::default(), &["fr_FR", "de_AT.UTF-8", "tr"]);
+    assert_eq!(device.catalog().language(), "de");
+}
+
+#[test]
+fn the_story_is_told_in_the_language() {
+    let folder = translated();
+    // A screen of the author tells what there is to see.
+    let part = |name: &str, more: Json| {
+        let mut part = json!({"id": id(name).to_string(), "type": "text"});
+        part.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        part
+    };
+    let children = [
+        part("t1", json!({"text": "{speaker}"})),
+        part("t2", json!({"text": "{text}"})),
+        part("t3", json!({"text": "{text}", "each": "options"})),
+        part(
+            "t4",
+            json!({"text": "{ $has_line -> [true] line *[other] none }"}),
+        ),
+        part(
+            "t5",
+            json!({"text": "{speaker}/{text}/{scene}", "each": "history"}),
+        ),
+    ];
+    folder.write(
+        "ui/history.screen.json",
+        json!({"format": "rowl.screen/1", "id": id("h").to_string(), "name": "history",
+            "values": {"history_length": 9},
+            "root": {"id": id("h/root").to_string(), "type": "box", "children": children}}),
+    );
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = open_for(&folder, &saves, &["de"]);
+    play.begin(None);
+    let mut menus = Menus::default();
+    let history = |menus: &mut Menus, play: &Play| shown(menus, play, "history").pop().unwrap();
+    assert_eq!(history(&mut menus, &play), "Kapitän/Eine Münze/Anfang");
+    play.set("language", Some(text("tr")));
+    assert_eq!(history(&mut menus, &play), "Kaptan/1 liram var/a");
+    play.set("language", Some(text("de")));
+    play.advance();
+    play.step(0.0);
+    // Not translated.
+    assert_eq!(history(&mut menus, &play), "Kapitän/İki/Anfang");
+    play.set("language", None);
+    assert_eq!(play.catalog().language(), "de");
+}
+
+const SCREENS: [&str; 10] = [
+    "title",
+    "pause",
+    "history",
+    "language",
+    "quit",
+    "leave",
+    "saves",
+    "preferences",
+    "overwrite",
+    "delete",
+];
+
+/// Every screen of the engine, for a player who reads large letters or none.
+#[test]
+fn every_screen_can_be_read_by_everybody() {
+    let folder = translated();
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = open(&folder, &saves);
+    play.begin(None);
+    for slot in ["1", "2", "auto"] {
+        assert!(play.save_now(slot, None));
+    }
+    let picture = |_: &str| None;
+    let mut crowded = Vec::new();
+    for scale in [1.0, 1.5, 2.0, 0.75] {
+        play.set("text_scale", Some(Value::Float(scale)));
+        for language in ["tr", "de"] {
+            play.set("language", Some(text(language)));
+            for size in [[1920.0, 1080.0], [1280.0, 720.0], [1080.0, 1920.0]] {
+                for name in SCREENS {
+                    let mut menus = Menus::default();
+                    assert!(menus.show(&play, name), "{name}");
+                    let view = menus.view().unwrap();
+                    view.lay_out(size, picture);
+                    let at = format!("{name} {scale} {language} {size:?}");
+                    let texts = view.crowded().into_iter();
+                    crowded.extend(texts.map(|text| format!("{at}: {text}")));
+                    let parts = view.parts();
+                    assert!(!parts.is_empty());
+                    for part in parts {
+                        assert!(!part.name.is_empty(), "{at}: {part:?}");
+                        assert!(!part.name.contains(['{', '}']), "{at}: {part:?}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(crowded.is_empty(), "{crowded:#?}");
+}
+
+#[test]
+fn parts_tell_what_they_are() {
+    let folder = translated();
+    let mut play = open(&folder, &Arc::default());
+    let mut menus = Menus::default();
+    play.set("text_scale", Some(Value::Float(2.0)));
+    menus.show(&play, "preferences");
+    let parts = |menus: &mut Menus| menus.view().unwrap().parts();
+    let named = |parts: &[rowl_stage::ScreenPart], name: &str, kind: Kind| {
+        let mut parts = parts.iter();
+        let found = parts.find(|part| part.name == name && part.kind == kind);
+        found.unwrap_or_else(|| panic!("{name}")).clone()
+    };
+    let all = parts(&mut menus);
+    assert_eq!(
+        named(&all, "Yazı boyu", Kind::Slider).value,
+        Some(Value::Float(1.0))
+    );
+    let check = named(&all, "Yüksek karşıtlık", Kind::Check);
+    assert_eq!(
+        (check.value, check.enabled),
+        (Some(Value::Bool(false)), true)
+    );
+    assert_eq!(named(&all, "Kapat", Kind::Button).value, None);
+    named(&all, "Metin", Kind::Text);
+    press_with(
+        &mut menus,
+        &mut play,
+        "set",
+        ("name", text("high_contrast")),
+    );
+    let check = named(&parts(&mut menus), "Yüksek karşıtlık", Kind::Check);
+    assert_eq!((check.value, check.chosen), (Some(Value::Bool(true)), true));
+    assert!(play.settings().high_contrast);
+}
+
+/// How much brighter one color is than another, as the web guidelines count it.
+fn contrast(one: [f32; 4], other: [f32; 4]) -> f32 {
+    let light = |[r, g, b, _]: [f32; 4]| {
+        let [r, g, b] = [r, g, b].map(|part| match part <= 0.040_45 {
+            true => part / 12.92,
+            false => ((part + 0.055) / 1.055).powf(2.4),
+        });
+        0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+    };
+    let (one, other) = (light(one), light(other));
+    one.max(other) / one.min(other)
+}
+
+#[test]
+fn high_contrast_can_be_read() {
+    let folder = translated();
+    let mut play = open(&folder, &Arc::default());
+    play.set("high_contrast", Some(Value::Bool(true)));
+    let mut menus = Menus::default();
+    for name in SCREENS {
+        assert!(menus.show(&play, name));
+        menus.go(Way::Next);
+        let view = menus.view().unwrap();
+        view.lay_out([1920.0, 1080.0], |_| None);
+        let mut quads = Vec::new();
+        view.draw(Duration::ZERO, 1.0, |_| None, &mut quads);
+        // Letters have a texture, and what is behind them was drawn before.
+        for (at, letter) in quads
+            .iter()
+            .enumerate()
+            .filter(|(_, quad)| quad.texture.is_some())
+        {
+            let middle = [
+                letter.rect.x + letter.rect.w / 2.0,
+                letter.rect.y + letter.rect.h / 2.0,
+            ];
+            let behind = quads[..at].iter().rev().find(|quad| {
+                let rect = quad.rect;
+                quad.texture.is_none()
+                    && quad.ring == 0.0
+                    && (rect.x..=rect.x + rect.w).contains(&middle[0])
+                    && (rect.y..=rect.y + rect.h).contains(&middle[1])
+            });
+            let behind = behind.unwrap_or_else(|| panic!("{name}: nothing behind {letter:?}"));
+            assert_eq!(behind.color[3], 1.0, "{name}: {behind:?}");
+            let contrast = contrast(letter.color, behind.color);
+            assert!(
+                contrast >= 4.5,
+                "{name}: {contrast} for {letter:?} on {behind:?}"
+            );
+        }
+    }
 }

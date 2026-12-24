@@ -30,7 +30,9 @@
           "direction": "row",
           "gap": 16,
           "align": "center",
-          "height": 64
+          "min_height": 64,
+          "wrap": true,
+          "shrink": 0
         },
         "children": [
           {
@@ -75,7 +77,8 @@
             "when": "mode ~= \"save\"",
             "layout": {
               "direction": "row",
-              "gap": 16
+              "gap": 16,
+              "wrap": true
             },
             "children": [
               {
@@ -120,7 +123,8 @@
         "layout": {
           "direction": "row",
           "wrap": true,
-          "gap": 24
+          "gap": 24,
+          "scroll": true
         },
         "children": [
           {
@@ -143,7 +147,7 @@
                 "layout": {
                   "padding": 14,
                   "gap": 8,
-                  "height": 350
+                  "min_height": 350
                 },
                 "look": {
                   "background": "#1e293bcc",
@@ -182,7 +186,7 @@
                     "text": "{number}. {scene}",
                     "when": "not empty and not bad",
                     "layout": {
-                      "max_height": 32
+                      "shrink": 0
                     },
                     "look": {
                       "align": "left",
@@ -229,7 +233,8 @@
                       "color": "#fca5a5"
                     }
                   }
-                ]
+                ],
+                "label": "{ $empty -> [true] {number}. {word_empty} *[other] {number}. {scene} {time} {problem} }"
               },
               {
                 "id": "36eb4ee9-3f82-52c8-aefa-847dd9013d22",
@@ -241,7 +246,7 @@
                 "layout": {
                   "padding": 14,
                   "gap": 8,
-                  "height": 350
+                  "min_height": 350
                 },
                 "look": {
                   "background": "#1e293bcc",
@@ -281,7 +286,7 @@
                     "text": "{number}. {scene}",
                     "when": "not empty and not bad",
                     "layout": {
-                      "max_height": 32
+                      "shrink": 0
                     },
                     "look": {
                       "align": "left",
@@ -328,7 +333,8 @@
                       "color": "#fca5a5"
                     }
                   }
-                ]
+                ],
+                "label": "{ $empty -> [true] {number}. {word_empty} *[other] {number}. {scene} {time} {problem} }"
               },
               {
                 "id": "5cf98347-f38b-5752-8d6a-bfe7ae035a45",
@@ -374,7 +380,9 @@
         "layout": {
           "direction": "row",
           "gap": 16,
-          "align": "center"
+          "align": "center",
+          "wrap": true,
+          "shrink": 0
         },
         "children": [
           {

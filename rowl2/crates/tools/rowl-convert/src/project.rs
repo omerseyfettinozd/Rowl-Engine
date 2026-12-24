@@ -236,6 +236,32 @@ fn resolution(manifest: &mut Fields, report: &mut Report) -> [u32; 2] {
     size
 }
 
+/// A text, or a table of texts for numbers, `{"one": …, "other": …}`, in the message format.
+fn counted(entry: &mut Fields, key: &str, report: &mut Report) -> Option<String> {
+    let table = match entry.take(key)? {
+        Value::Map(table) => table,
+        Value::Text(text) => return Some(text),
+        _ => {
+            entry.warn(report, key, "not a text, dropped");
+            return None;
+        }
+    };
+    let mut lines = String::new();
+    for (category, text) in &table {
+        let Value::Text(text) = text else {
+            continue;
+        };
+        let usual = if category == "other" { "*" } else { "" };
+        lines += &format!("\n{usual}[{category}] {}", text.replace('\n', "\n    "));
+    }
+    if !table.contains_key("other") {
+        entry.warn(report, key, "no text for `other`, dropped");
+        return None;
+    }
+    entry.warn(report, key, "depends on the variable `count` now");
+    Some(format!("{{ $count ->{lines}\n}}"))
+}
+
 fn locale(
     path: &str,
     name: &str,
@@ -263,9 +289,11 @@ fn locale(
         let Some(mut entry) = Fields::of(value, path, at.clone(), report) else {
             continue;
         };
-        let text = entry.text(report, "text").unwrap_or_default();
-        let speaker = entry.text(report, "speaker").filter(|s| !s.is_empty());
-        let alt_text = entry.text(report, "alt_text").filter(|s| !s.is_empty());
+        let mut text = |key: &str| counted(&mut entry, key, report);
+        let [text, speaker, alt_text] = ["text", "speaker", "alt_text"].map(&mut text);
+        let text = text.unwrap_or_default();
+        let speaker = speaker.filter(|text| !text.is_empty());
+        let alt_text = alt_text.filter(|text| !text.is_empty());
         entry.finish(report);
         match key.parse::<Id>() {
             Ok(id) => {

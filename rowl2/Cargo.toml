@@ -14,6 +14,12 @@ publish = false
 [workspace.dependencies]
 # Writes the C# side of the bridge; exact, so that everybody gets the same text.
 csbindgen = "=1.9.8"
+# Reads the message format of Fluent (K18); choosing a text is our own.
+fluent-syntax = "0.12.0"
+intl_pluralrules = "7.0.2"
+unic-langid = "0.9.6"
+# Tells which languages the device is set to.
+sys-locale = "0.3.2"
 # Pinned exactly: only rowl-scene may use it, and an upgrade is a job of its own (ADR 0002).
 bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
 rowl-anim = { path = "crates/systems/rowl-anim" }
@@ -21,6 +27,7 @@ rowl-audio = { path = "crates/systems/rowl-audio" }
 rowl-basis = { path = "crates/core/rowl-basis" }
 rowl-editor-core = { path = "crates/bridge/rowl-editor-core" }
 rowl-frame = { path = "crates/core/rowl-frame" }
+rowl-l10n = { path = "crates/systems/rowl-l10n" }
 rowl-game = { path = "crates/systems/rowl-game" }
 rowl-platform = { path = "crates/platform/rowl-platform" }
 rowl-player = { path = "apps/rowl-player" }
@@ -97,6 +104,11 @@ undocumented_unsafe_blocks = "deny"
 [profile.release]
 # ADR 0003: the bridge catches panics, so "abort" is forbidden here.
 panic = "unwind"
+
+# With all of it every test program is half a gigabyte, and there are dozens of them. Lines are
+# enough for a backtrace; `CARGO_PROFILE_DEV_DEBUG=full` brings the rest back for a debugger.
+[profile.dev]
+debug = "line-tables-only"
 
 # The package tests sign, hash and unpack a lot; unoptimised that takes minutes, not seconds.
 # Scripts have a time limit, which unoptimised Luau would miss.

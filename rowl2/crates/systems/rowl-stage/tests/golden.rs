@@ -486,4 +486,18 @@ fn the_own_screens_look_as_they_did() {
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();
         compare(&format!("own-{name}"), &picture);
     }
+
+    // Large letters, black and white.
+    let line = studio.png(&play, None, play.size()).unwrap();
+    play.set("text_scale", Some(Value::Float(1.5)));
+    play.set("high_contrast", Some(Value::Bool(true)));
+    let clear = studio.png(&play, None, play.size()).unwrap();
+    assert_ne!(line, clear);
+    compare("clear-line", &clear);
+    for name in ["title", "saves", "preferences"] {
+        assert!(menus.show(&play, name));
+        menus.go(Way::Next);
+        let picture = studio.png(&play, menus.view(), play.size()).unwrap();
+        compare(&format!("clear-{name}"), &picture);
+    }
 }

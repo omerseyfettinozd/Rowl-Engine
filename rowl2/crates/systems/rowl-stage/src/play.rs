@@ -8,6 +8,7 @@ use std::time::Duration;
 use rowl_anim::{AnimModule, Motions};
 use rowl_audio::{AudioModule, Mouth, Read, Silence, Speaker};
 use rowl_game::{Files, Game, GameError};
+use rowl_l10n::{Catalog, Languages};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
@@ -39,6 +40,8 @@ pub struct Setup {
     pub device: Id,
     /// The scene to begin with; `None` for the first one of the game.
     pub scene: Option<Id>,
+    /// The languages the device is set to, the best first. A player who chose one has that.
+    pub languages: Vec<String>,
     /// Makes who plays the sounds, out of what reads their files.
     pub speaker: Box<dyn FnOnce(Read) -> Box<dyn Speaker>>,
 }
@@ -56,6 +59,10 @@ pub struct Blip {
 
 /// A running game, without anything to see it with.
 pub struct Play {
+    languages: Languages,
+    /// What the device would like.
+    wanted: Vec<String>,
+    catalog: Catalog,
     files: Files,
     runtime: Runtime,
     title: String,
@@ -232,12 +239,15 @@ impl Play {
             clock: Box::new(since_1970),
         };
         let (builder, size) = engine(&game, &files, saves, setup.speaker)?;
-        let info = game.project().project();
+        let languages = crate::words::languages(game.project());
         let mut play = Self {
-            fonts: Fonts::read(&files, info.and_then(|info| info.font.clone())),
+            catalog: Catalog::default(),
+            languages,
+            wanted: setup.languages,
+            fonts: Fonts::default(),
             files,
             runtime: builder.sink(listener).build().map_err(GameError::Build)?,
-            title: info.map_or_else(String::new, |info| info.name.clone()),
+            title: String::new(),
             size,
             project: Arc::clone(game.project()),
             lines,
@@ -249,7 +259,44 @@ impl Play {
         // The settings of the player are read before anything is heard.
         play.step(0.0);
         play.set_volumes(&BTreeMap::new());
+        play.speak();
         Ok(play)
+    }
+
+    /// Takes the language that the player wants.
+    fn speak(&mut self) {
+        let chosen = match self.setting("language") {
+            Some(Value::Text(chosen)) => Some(chosen.as_str()),
+            _ => None,
+        };
+        let wanted = chosen
+            .into_iter()
+            .chain(self.wanted.iter().map(String::as_str));
+        self.catalog = self.languages.catalog(self.languages.best(wanted));
+        let spoken = rowl_l10n::parts(self.catalog.language());
+        self.files.speak(spoken.map(str::to_owned).collect());
+        let info = self.project.project();
+        self.fonts = Fonts::read(&self.files, info.and_then(|info| info.font.clone()));
+        self.title = info.map_or_else(String::new, |info| {
+            let title = self.catalog.text(Some(info.id), &info.name, &|_| None);
+            title.into_owned()
+        });
+    }
+
+    /// The languages of the game.
+    pub fn languages(&self) -> &Languages {
+        &self.languages
+    }
+
+    /// The texts in the language of the player.
+    pub fn catalog(&self) -> &Catalog {
+        &self.catalog
+    }
+
+    /// The text of something with an id, in the language of the player.
+    pub(crate) fn told(&self, id: Option<Id>, own: &str) -> String {
+        let text = self.catalog.text(id, own, &|name| self.variable(name));
+        text.into_owned()
     }
 
     /// Lets a letter be heard. The story does not go on.
@@ -294,7 +341,8 @@ impl Play {
 
     /// Changes a setting, see [`Settings`]; `None` makes it as usual. `volume` is for everything
     /// that is heard, `volume_music`, `volume_sound`, `volume_voice`, `volume_ambience` and
-    /// `volume_ui` for some of it, each from 0 to 1. A game may use other names for its own.
+    /// `volume_ui` for some of it, each from 0 to 1. `language` is one of [`Play::languages`]. A
+    /// game may use other names for its own.
     pub fn set(&mut self, name: &str, value: Option<Value>) {
         let before = self.set_values().cloned().unwrap_or_default();
         let data = [
@@ -305,6 +353,9 @@ impl Play {
         self.step(0.0);
         self.set_volumes(&before);
         self.step(0.0);
+        if name == "language" {
+            self.speak();
+        }
     }
 
     /// Orders the volumes that are not as they were.

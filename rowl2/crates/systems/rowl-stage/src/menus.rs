@@ -9,13 +9,14 @@ use crate::play::Play;
 use crate::screen::ScreenView;
 use crate::settings;
 use crate::slots;
-use crate::words::words;
+use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 9] = [
+const OWN: [(&str, &str); 10] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("history", include_str!("../screens/history.screen.json")),
+    ("language", include_str!("../screens/language.screen.json")),
     ("quit", include_str!("../screens/quit.screen.json")),
     ("leave", include_str!("../screens/leave.screen.json")),
     ("saves", include_str!("../screens/saves.screen.json")),
@@ -64,6 +65,8 @@ pub struct Menus {
     problem: &'static str,
     /// The saves, as they were when a screen was opened or one of them changed.
     slots: Vec<Slot>,
+    /// The language they are in.
+    language: String,
     /// Whether the last screen goes away once its slot is written.
     close_then: bool,
 }
@@ -75,8 +78,15 @@ impl std::fmt::Debug for Menus {
     }
 }
 
-/// The screen for something: what the project says, one of that name, or the engine's own.
+/// The screen for something: what the project says, one of that name, or the engine's own. In the
+/// language of the player.
 pub(crate) fn find(play: &Play, name: &str) -> Option<Screen> {
+    let mut screen = written(play, name)?;
+    words::translate(&mut screen, play.catalog());
+    Some(screen)
+}
+
+fn written(play: &Play, name: &str) -> Option<Screen> {
     let project = play.project();
     let screens = project.project().map(|info| &info.screens);
     if let Some(chosen) = screens.and_then(|screens| screens.get(name)) {
@@ -102,9 +112,7 @@ pub(crate) fn always(play: &Play) -> Data {
     // What the game calls its own settings must not hide the rest.
     let mut data: Data = play.all_settings();
     data.extend(settings::known(&data));
-    for (name, word) in words(info) {
-        data.insert(format!("word_{name}"), text(word));
-    }
+    data.extend(words::values(play));
     let known = [
         ("title", text(play.title())),
         ("version", text(info.map_or("", |info| &info.version))),
@@ -194,6 +202,10 @@ impl Menus {
 
     /// Tells the screen how things are now.
     fn fill(&mut self, play: &Play) {
+        if self.language != play.catalog().language() {
+            play.catalog().language().clone_into(&mut self.language);
+            self.translate(play);
+        }
         let problem = self.problem;
         let Some(Open { view, values, .. }) = self.open.last_mut() else {
             return;
@@ -375,6 +387,15 @@ impl Menus {
         self.problem = if done { "" } else { "not_saved" };
         let close = std::mem::take(&mut self.close_then) && done;
         self.did(play, close);
+    }
+
+    /// All screens that are open change with the language.
+    fn translate(&mut self, play: &Play) {
+        for open in &mut self.open {
+            if let Some(screen) = find(play, &open.name) {
+                open.view.change(&screen, play.fonts());
+            }
+        }
     }
 
     fn change(&mut self, name: &str, value: Value) {

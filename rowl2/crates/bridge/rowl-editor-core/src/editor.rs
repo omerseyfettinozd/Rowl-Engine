@@ -531,6 +531,7 @@ impl Editor {
         let play = Play::with_story(
             &texts.collect(),
             Setup {
+                languages: Vec::new(),
                 files: self.files.clone(),
                 saves: Arc::new(MemoryStorage::default()),
                 device: Id::new_v7(),

@@ -31,12 +31,16 @@ pub(crate) fn values(play: &Play, values: &Data) -> Data {
         let (data, _) = component(scene, line.component)?;
         let data = Read(Some(data));
         let text = fields(data.list("lines").get(line.index)).text("text");
-        let speaker = speaker(play.project(), &data);
+        let text = play.told(line.id, text);
+        let speaker = speaker(play, &data, line.id);
         let entry = [
-            ("text", rich(text, play)),
-            ("speaker", rich(speaker, play)),
+            ("text", rich(&text, play)),
+            ("speaker", rich(&speaker, play)),
             ("has_speaker", Value::Bool(!speaker.trim().is_empty())),
-            ("scene", Value::Text(scene.doc().title.clone())),
+            (
+                "scene",
+                Value::Text(play.told(Some(entry.scene), &scene.doc().title)),
+            ),
         ];
         Some(Value::Map(
             entry.map(|(name, value)| (name.to_owned(), value)).into(),

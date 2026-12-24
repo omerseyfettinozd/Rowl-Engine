@@ -133,6 +133,23 @@ fn project_settings_use_defaults_and_locale_names_from_file_names() {
 }
 
 #[test]
+fn plural_tables_become_messages() {
+    let mut files = project(r#"{"id":1}"#);
+    let entries = r#"{"locale":"en","entries":{
+        "e3421d4a-c61f-5f2b-8dd0-1984d5c4e911":{"text":{"one":"a coin","other":"{count} coins"}},
+        "e3421d4a-c61f-5f2b-8dd0-1984d5c4e912":{"text":{"one":"a coin"}, "speaker":5}}}"#;
+    files.insert("Assets/locales/en.json".to_owned(), entries.into());
+    let out = converted(&files);
+    assert_eq!(
+        json(&out, "locales/en.json")["entries"]["e3421d4a-c61f-5f2b-8dd0-1984d5c4e911"]["text"],
+        "{ $count ->\n[one] a coin\n*[other] {count} coins\n}"
+    );
+    assert_warns(&out, &["text", "depends on the variable `count` now"]);
+    assert_warns(&out, &["text", "no text for `other`, dropped"]);
+    assert_warns(&out, &["speaker", "not a text, dropped"]);
+}
+
+#[test]
 fn start_node_fallbacks_are_reported_where_they_happen() {
     let out = converted(&with_graph(
         r#"{"start_node_id":999,"nodes":[{"id":1},{"id":101},{"id":2}]}"#,

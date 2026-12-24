@@ -96,6 +96,10 @@ impl ProjectFile {
             }
             (ProjectFile::Locale(above), ProjectFile::Locale(below)) => {
                 below.entries.extend(above.entries);
+                below.words.extend(above.words);
+                if !above.name.is_empty() {
+                    below.name = above.name;
+                }
             }
             (ProjectFile::Redirects(above), ProjectFile::Redirects(below)) => {
                 below.redirects.extend(above.redirects);

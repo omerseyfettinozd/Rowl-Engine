@@ -43,6 +43,8 @@ pub struct Piece {
     pub parent: Option<usize>,
     /// Its text as the author wrote it; see [`Page::value`] for the names in it.
     pub text: String,
+    /// What it is called where its text does not tell, as the author wrote it.
+    pub label: String,
     /// What happens when it is chosen.
     pub action: Option<Action>,
     /// Whether it can be used. What is in something that cannot be used cannot be either.
@@ -209,6 +211,7 @@ impl Page {
             kind: part.kind,
             parent: place.parent,
             text: part.text.clone(),
+            label: part.label.clone(),
             action,
             enabled,
             look: self.resolve_all(&part.look, place.scope),

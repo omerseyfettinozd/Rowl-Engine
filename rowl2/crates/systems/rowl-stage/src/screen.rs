@@ -7,12 +7,13 @@ use std::time::Duration;
 use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId, color};
 use rowl_render::{Fit, fit};
 use rowl_schema::{Screen, ScreenNode, Value};
-use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
+use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
 use rowl_ui::{Action, Complaint, Data, Key, Kind, Page, Piece, Sheet, Way};
 
 use crate::fonts::Fonts;
-use crate::panel::{Read, fields};
+use crate::panel::{self, BLACK, Read, WHITE, fields, uncolored};
 use crate::rich::markup;
+use crate::settings::Settings;
 
 /// After the images of the scenes and the letters of what is said.
 const LETTERS: u64 = 2 << 32;
@@ -39,6 +40,24 @@ const ENDLESS: f32 = 1e5;
 /// The size of a whole picture, and of each image in it that is there.
 type Sizes = ([f32; 2], Vec<Option<[u32; 2]>>);
 
+/// A text that has its place.
+#[derive(Clone, Debug)]
+struct Words {
+    color: Color,
+    size: f32,
+    block: TextBlock,
+}
+
+/// Sizes and colors within a text follow the player as well.
+fn grown(text: &mut Markup, scale: f32, clear: bool) {
+    for (_, style) in &mut text.styles {
+        style.size = style.size.map(|size| size * scale);
+    }
+    if clear {
+        uncolored(text);
+    }
+}
+
 /// What the parts in a part take over from it.
 #[derive(Clone, Debug, PartialEq)]
 struct Letters {
@@ -47,6 +66,44 @@ struct Letters {
     opacity: f32,
     /// It is, or is in, the chosen button.
     chosen: bool,
+    /// Letters need something behind them to be read.
+    on_picture: bool,
+    /// With high contrast: what is behind the part, and its own full color.
+    ground: [Color; 2],
+}
+
+/// Something in a screen, for a player who cannot see it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenPart {
+    /// Which one it is.
+    pub key: Key,
+    /// What it is.
+    pub kind: Kind,
+    /// What it says, or what it is called.
+    pub name: String,
+    /// Where a slider is, from 0 to 1, or whether something is on.
+    pub value: Option<Value>,
+    /// Whether it can be used.
+    pub enabled: bool,
+    /// Whether it is the one that the keys are at.
+    pub chosen: bool,
+    /// Where it is on the picture.
+    pub area: Rect,
+}
+
+/// What is seen of a color that lies on another one.
+fn over(color: Color, behind: Color) -> Color {
+    let part = color[3].clamp(0.0, 1.0);
+    let mut seen = BLACK;
+    for at in 0..3 {
+        seen[at] = color[at] * part + behind[at] * (1.0 - part);
+    }
+    seen
+}
+
+fn is_light([r, g, b]: [f32; 3]) -> bool {
+    // Where black and white letters are equally easy to read.
+    0.2126 * r.powf(2.2) + 0.7152 * g.powf(2.2) + 0.0722 * b.powf(2.2) > 0.179
 }
 
 /// What stands in the look of a part. In `hover` and `disabled` there is what changes then.
@@ -242,8 +299,11 @@ pub struct ScreenView {
     data: Data,
     page: Page,
     setter: Typesetter,
+    fonts: Fonts,
+    /// The number of its first picture of letters.
+    letters: u64,
     /// The text of each piece, and the color it has.
-    blocks: Vec<Option<(Color, TextBlock)>>,
+    blocks: Vec<Option<Words>>,
     chosen: Option<usize>,
     glide: Option<Glide>,
     drag: Option<Drag>,
@@ -286,6 +346,8 @@ impl ScreenView {
             sheet,
             data: Data::new(),
             setter: fonts.setter(letters),
+            fonts: fonts.clone(),
+            letters,
             blocks: Vec::new(),
             chosen: None,
             glide: None,
@@ -298,9 +360,22 @@ impl ScreenView {
 
     /// Fills it with values. The chosen button stays chosen while it is there.
     pub fn fill(&mut self, data: Data) {
-        if data == self.data {
-            return;
+        if data != self.data {
+            self.refill(data);
         }
+    }
+
+    /// Takes the screen as it is now, with the values that it has.
+    pub(crate) fn change(&mut self, screen: &Screen, fonts: &Fonts) {
+        if self.fonts != *fonts {
+            self.fonts = fonts.clone();
+            self.setter = fonts.setter(self.letters);
+        }
+        self.sheet = Sheet::new(screen).0;
+        self.refill(self.data.clone());
+    }
+
+    fn refill(&mut self, data: Data) {
         let key: Option<Key> = self.chosen.map(|at| self.page.pieces[at].key.clone());
         let held = [
             self.glide.map(|glide| glide.piece),
@@ -348,6 +423,8 @@ impl ScreenView {
                     look: Look::default(),
                     opacity: 1.0,
                     chosen: false,
+                    on_picture: false,
+                    ground: [BLACK; 2],
                 },
                 |parent| all[parent].clone(),
             );
@@ -382,7 +459,80 @@ impl ScreenView {
             }
             all.push(letters);
         }
+        let scale = self.setting().text_scale;
+        for letters in &mut all {
+            letters.look.size *= scale;
+        }
+        if self.setting().high_contrast {
+            self.clear(&mut all);
+        }
         all
+    }
+
+    fn setting(&self) -> Settings {
+        Settings::of(&self.data)
+    }
+
+    /// Makes letters black or white, whatever can be read on what is behind them.
+    fn clear(&self, all: &mut [Letters]) {
+        let mut grounds: Vec<Option<Color>> = Vec::with_capacity(all.len());
+        for (piece, letters) in self.page.pieces.iter().zip(all) {
+            let state = self.state(piece, letters.chosen);
+            let look = Read(Some(state.as_ref().unwrap_or(&piece.look)));
+            let around = piece.parent.and_then(|parent| grounds[parent]);
+            // A picture can have any color.
+            let picture = image(&look).is_some();
+            let own = color(look.text("background")).filter(|color| color[3] > 0.0);
+            let behind = around.unwrap_or(BLACK);
+            let own = own.map(|own| over(own, behind));
+            letters.ground = [behind, own.unwrap_or(behind)];
+            let ground = if picture { None } else { own.or(around) };
+            letters.look.color = match ground {
+                Some([r, g, b, _]) if is_light([r, g, b]) => BLACK,
+                _ => WHITE,
+            };
+            letters.on_picture = ground.is_none();
+            if letters.opacity > 0.0 {
+                letters.opacity = 1.0;
+            }
+            grounds.push(ground);
+        }
+    }
+
+    /// Everything a player can use or read, for one who cannot see it.
+    pub fn parts(&self) -> Vec<ScreenPart> {
+        let pieces = self.page.pieces.iter().enumerate();
+        let told = |piece: &Piece, text: &str| {
+            let mut piece = piece.clone();
+            text.clone_into(&mut piece.text);
+            markup(&self.page, &piece).text.trim().to_owned()
+        };
+        let parts = pieces.filter_map(|(at, piece)| {
+            let label = told(piece, &piece.label);
+            let name = match label.is_empty() {
+                true => told(piece, &piece.text),
+                false => label,
+            };
+            // What only holds others, or is there for the eyes, says nothing.
+            if name.is_empty() && !piece.kind.takes() {
+                return None;
+            }
+            let value = match piece.kind {
+                Kind::Slider => Some(Value::Float(piece.part().into())),
+                Kind::Check => Some(Value::Bool(piece.is_on())),
+                _ => None,
+            };
+            Some(ScreenPart {
+                key: piece.key.clone(),
+                kind: piece.kind,
+                name,
+                value,
+                enabled: piece.enabled,
+                chosen: self.chosen == Some(at),
+                area: sized(piece.area, self.unit),
+            })
+        });
+        parts.collect()
     }
 
     fn state(&self, piece: &Piece, chosen: bool) -> Option<Data> {
@@ -407,6 +557,16 @@ impl ScreenView {
         self.unit = self.height.map_or(1.0, |height| size[1].max(1.0) / height);
         let size = size.map(|side| side / self.unit);
         let letters = self.letters(None);
+        let Settings {
+            text_scale,
+            high_contrast,
+            ..
+        } = self.setting();
+        let markup = |page: &Page, piece: &Piece, scale: f32| {
+            let mut text = markup(page, piece);
+            grown(&mut text, scale, high_contrast);
+            text
+        };
         let (page, setter) = (&mut self.page, &mut self.setter);
         // Finding a place for a text takes several tries, most of them the same.
         let mut tried: Vec<Vec<(f32, TextBlock)>> = Vec::new();
@@ -423,7 +583,7 @@ impl ScreenView {
                 if let Some((_, block)) = tried[at].iter().find(|tried| fits(tried, room)) {
                     return size(block);
                 }
-                let block = setter.lay_out(&markup(page, piece), &look, room);
+                let block = setter.lay_out(&markup(page, piece, text_scale), &look, room);
                 // Rounded up, so that rounding elsewhere never breaks a line.
                 let size = size(&block);
                 tried[at].push((room, block));
@@ -452,10 +612,28 @@ impl ScreenView {
                 let mut tried = tried.into_iter();
                 let same = tried.find(|it| letters.look.align == Align::Left && fits(it, room));
                 let block = same.map_or_else(
-                    || setter.lay_out(&markup(&self.page, piece), &letters.look, room),
+                    || setter.lay_out(&markup(&self.page, piece, text_scale), &letters.look, room),
                     |(_, block)| block,
                 );
-                Some((letters.look.color, block))
+                // Letters that a player wants larger may have no room in a box of a fixed size.
+                let mut words = Words {
+                    color: letters.look.color,
+                    size: letters.look.size,
+                    block,
+                };
+                for size in panel::sizes(text_scale).skip(1) {
+                    if text_scale <= 1.0 || size < 1.0 || words.block.size[1] <= piece.inner.h + 1.0
+                    {
+                        break;
+                    }
+                    words.size = letters.look.size * size / text_scale;
+                    let look = Look {
+                        size: words.size,
+                        ..letters.look.clone()
+                    };
+                    words.block = setter.lay_out(&markup(&self.page, piece, size), &look, room);
+                }
+                Some(words)
             })
             .collect();
     }
@@ -473,11 +651,29 @@ impl ScreenView {
         scrolls.map(|scroll| scroll.at).next()
     }
 
+    /// Texts that have no room where they are, for the author. It has to be laid out before.
+    pub fn crowded(&self) -> Vec<String> {
+        let size = self.laid_out.as_ref().map_or([0.0; 2], |(size, _)| *size);
+        let size = size.map(|side| side / self.unit);
+        let pieces = self.page.pieces.iter().zip(&self.blocks);
+        let crowded = pieces.filter_map(|(piece, words)| {
+            let ([wide, high], room) = (words.as_ref()?.block.size, piece.inner);
+            let inside = wide <= room.w + 1.0 && high <= room.h + 1.0;
+            // What scrolls can be brought to where it is seen.
+            let area = piece.area;
+            let seen = area.x >= -1.0 && area.x + area.w <= size[0] + 1.0;
+            let seen = seen && area.y >= -1.0 && area.y + area.h <= size[1] + 1.0;
+            let seen = seen || piece.clip.is_some();
+            (!inside || !seen).then(|| markup(&self.page, piece).text)
+        });
+        crowded.collect()
+    }
+
     /// Letters that no font has.
     pub fn missing(&self) -> BTreeSet<char> {
         let blocks = self.blocks.iter().flatten();
         blocks
-            .flat_map(|(_, block)| &block.missing)
+            .flat_map(|words| &words.block.missing)
             .copied()
             .collect()
     }
@@ -687,7 +883,12 @@ impl ScreenView {
 
     /// Whether something moves now.
     pub fn moves(&self) -> bool {
-        self.glide.is_some() || self.blocks.iter().flatten().any(|(_, block)| block.moves())
+        self.glide.is_some()
+            || self
+                .blocks
+                .iter()
+                .flatten()
+                .any(|words| words.block.moves())
     }
 
     /// Adds it to a picture. `scale` is how many pixels of the window one of the picture has;
@@ -701,6 +902,7 @@ impl ScreenView {
     ) {
         self.glide(now);
         let letters = self.letters(self.chosen);
+        let setting = self.setting();
         self.setter.begin();
         let first = quads.len();
         let scale = scale * self.unit;
@@ -719,19 +921,27 @@ impl ScreenView {
                 look: text,
                 opacity,
                 chosen,
+                ..
             } = &letters[at];
+            let solid = match setting.high_contrast && *opacity > 0.0 {
+                true => 1.0,
+                false => *opacity,
+            };
             let state = self.state(piece, *chosen);
             let look = Read(Some(state.as_ref().unwrap_or(&piece.look)));
             let shape = |color: Color| Quad {
                 radius: look.number("radius", 0.0).max(0.0),
-                ..Quad::plain(piece.area, faded(color, *opacity))
+                ..Quad::plain(piece.area, faded(color, solid))
             };
             let mut fill = |quad: Quad| {
                 if quad.color[3] > 0.0 && quad.rect.w > 0.0 && quad.rect.h > 0.0 {
                     quads.push(quad);
                 }
             };
-            if let Some(color) = color(look.text("background")) {
+            if let Some(mut color) = color(look.text("background")) {
+                if setting.high_contrast && color[3] > 0.0 {
+                    color = letters[at].ground[1];
+                }
                 fill(shape(color));
             }
             if let Some((texture, size)) = image(&look).and_then(&picture) {
@@ -751,20 +961,28 @@ impl ScreenView {
             if self.chosen == Some(at) && !has(&piece.look, "hover") {
                 fill(shape(CHOSEN));
             }
-            if let Some(color) = color(look.text("border")) {
-                let ring = look.number("border_width", 2.0);
-                if ring > 0.0 {
-                    fill(Quad {
-                        ring,
-                        ..shape(color)
-                    });
-                }
+            let mut border = color(look.text("border"));
+            let mut ring = look.number("border_width", 2.0);
+            if setting.high_contrast && !piece.enabled {
+                // What has no edge cannot be used.
+                border = None;
+            } else if setting.high_contrast && piece.kind.takes() {
+                // The edge tells which one is chosen, whatever its color.
+                let [[r, g, b, _], _] = letters[at].ground;
+                border = Some(if is_light([r, g, b]) { BLACK } else { WHITE });
+                ring = if self.chosen == Some(at) { 6.0 } else { 2.0 };
+            }
+            if let Some(color) = border.filter(|_| ring > 0.0) {
+                fill(Quad {
+                    ring,
+                    ..shape(color)
+                });
             }
             let own = |name: &str, usual: Color| color(look.text(name)).unwrap_or(usual);
             let mut bar = |area: Rect, color: Color| {
                 fill(Quad {
                     radius: area.h.min(area.w) / 2.0,
-                    ..Quad::plain(area, faded(color, *opacity))
+                    ..Quad::plain(area, faded(color, solid))
                 });
             };
             if piece.kind == Kind::Slider {
@@ -801,7 +1019,7 @@ impl ScreenView {
                 let end = self.page.end_of(at);
                 // The last one is taken first.
                 for (area, (name, usual)) in [track, knob].into_iter().zip(colors).rev() {
-                    let color = faded(color(look.text(name)).unwrap_or(usual), *opacity);
+                    let color = faded(color(look.text(name)).unwrap_or(usual), solid);
                     if color[3] > 0.0 && area.w > 0.0 {
                         let bar = Quad {
                             radius: thick / 2.0,
@@ -815,12 +1033,18 @@ impl ScreenView {
             for quad in &mut quads[start..] {
                 quad.clip = piece.clip;
             }
-            let Some(Some((color, block))) = self.blocks.get_mut(at) else {
+            let Some(Some(Words { color, size, block })) = self.blocks.get_mut(at) else {
                 continue;
             };
             if *color != text.color {
-                let words = markup(&self.page, piece);
-                *block = self.setter.lay_out(&words, text, piece.inner.w + SLACK);
+                let mut words = markup(&self.page, piece);
+                let scale = setting.text_scale * *size / text.size;
+                grown(&mut words, scale, setting.high_contrast);
+                let text = Look {
+                    size: *size,
+                    ..text.clone()
+                };
+                *block = self.setter.lay_out(&words, &text, piece.inner.w + SLACK);
                 *color = text.color;
             }
             let Rect { x, y, h, .. } = piece.inner;
@@ -841,6 +1065,15 @@ impl ScreenView {
                 opacity: *opacity,
             };
             let start = quads.len();
+            if letters[at].on_picture && show.letters > 0 && *opacity > 0.0 {
+                let Rect { x, y: _, w, .. } = piece.inner;
+                let (y, h) = (show.at[1], block.size[1]);
+                let behind = Rect::new(x - 8.0, y - 4.0, w + 16.0, h + 8.0);
+                quads.push(Quad {
+                    radius: 6.0,
+                    ..Quad::plain(behind, BLACK)
+                });
+            }
             self.setter.draw(block, show, quads);
             for quad in &mut quads[start..] {
                 quad.clip = piece.clip;

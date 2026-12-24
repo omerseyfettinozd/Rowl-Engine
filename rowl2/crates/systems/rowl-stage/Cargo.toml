@@ -13,6 +13,7 @@ rowl-anim.workspace = true
 rowl-audio.workspace = true
 rowl-frame.workspace = true
 rowl-game.workspace = true
+rowl-l10n.workspace = true
 rowl-module.workspace = true
 rowl-platform.workspace = true
 rowl-render.workspace = true

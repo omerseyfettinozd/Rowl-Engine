@@ -19,6 +19,11 @@ pub struct Settings {
     pub skip_unread: bool,
     /// `reduced_motion`: nothing shakes or flashes, and scenes only fade into each other.
     pub reduced_motion: bool,
+    /// `text_scale`: letters are so many times as large as the author wants, from 0.75 to 2. Where
+    /// they have no room they are as large as they can be.
+    pub text_scale: f32,
+    /// `high_contrast`: black and white letters on full colors, and nothing shines through.
+    pub high_contrast: bool,
 }
 
 impl Default for Settings {
@@ -29,6 +34,8 @@ impl Default for Settings {
             auto_wait: 1.0,
             skip_unread: false,
             reduced_motion: false,
+            text_scale: 1.0,
+            high_contrast: false,
         }
     }
 }
@@ -53,6 +60,8 @@ impl Settings {
             auto_wait: number("auto_wait", [0.25, 4.0]),
             skip_unread: yes("skip_unread"),
             reduced_motion: yes("reduced_motion"),
+            text_scale: number("text_scale", [0.75, 2.0]),
+            high_contrast: yes("high_contrast"),
         }
     }
 }
@@ -65,6 +74,8 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         auto_wait,
         skip_unread,
         reduced_motion,
+        text_scale,
+        high_contrast,
     } = Settings::of(values);
     let mut known = BTreeMap::from([
         ("text_speed".to_owned(), Value::Float(text_speed.into())),
@@ -72,6 +83,8 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         ("auto_wait".to_owned(), Value::Float(auto_wait.into())),
         ("skip_unread".to_owned(), Value::Bool(skip_unread)),
         ("reduced_motion".to_owned(), Value::Bool(reduced_motion)),
+        ("text_scale".to_owned(), Value::Float(text_scale.into())),
+        ("high_contrast".to_owned(), Value::Bool(high_contrast)),
     ]);
     known.extend(volumes(values).map(|(channel, value)| {
         let end = if channel.is_empty() { "" } else { "_" };

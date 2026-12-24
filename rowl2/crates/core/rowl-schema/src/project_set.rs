@@ -1,10 +1,12 @@
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::Deserialize;
+
 use rowl_util::{Coded, ErrorCode, Id, Severity};
 
-use crate::doc::ProjectFile;
-use crate::docs::{Chapter, Project, Scene};
+use crate::doc::{Document, ProjectFile};
+use crate::docs::{Chapter, Locale, LocaleEntry, Project, Scene};
 use crate::kinds::{Kind, kind_of_path};
 use crate::problem::Problem;
 
@@ -144,6 +146,41 @@ fn valid_variable_name(name: &str) -> bool {
     bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
+/// What can be read of a translation in which some entries cannot, and what is wrong with those.
+/// One slip of a translator must not take the whole language away.
+fn good_entries(bytes: &[u8]) -> Option<(Locale, Vec<String>)> {
+    let mut file: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_slice(bytes).ok()?;
+    let mut wrong = Vec::new();
+    if let Some(entries) = file.get_mut("entries").and_then(|it| it.as_object_mut()) {
+        entries.retain(|key, entry| {
+            let error = match key.parse::<Id>() {
+                Ok(_) => LocaleEntry::deserialize(&*entry)
+                    .err()
+                    .map(|it| it.to_string()),
+                Err(_) => Some("the key is no id".to_owned()),
+            };
+            wrong.extend(
+                error
+                    .iter()
+                    .map(|error| format!("entry {key} is left out: {error}")),
+            );
+            error.is_none()
+        });
+    }
+    if let Some(words) = file.get_mut("words").and_then(|it| it.as_object_mut()) {
+        words.retain(|key, word| {
+            if !word.is_string() {
+                wrong.push(format!("word {key} is left out: it is no text"));
+            }
+            word.is_string()
+        });
+    }
+    let bytes = serde_json::to_vec(&file).ok()?;
+    let locale = Locale::from_json(&bytes).ok()?;
+    Some((locale, wrong))
+}
+
 /// Returns the file stem of a locale document path.
 fn locale_stem(path: &str) -> &str {
     let segment = path.rsplit('/').next().unwrap_or(path);
@@ -189,7 +226,18 @@ impl ProjectSet {
                 }
                 has_project = true;
             }
-            match ProjectFile::from_json(kind, bytes) {
+            let mut file = ProjectFile::from_json(kind, bytes);
+            if kind == Kind::Locale
+                && file.is_err()
+                && let Some((locale, wrong)) = good_entries(bytes)
+            {
+                problems.extend(wrong.into_iter().map(|wrong| {
+                    let code = ErrorCode::new("schema.bad_translation");
+                    Problem::new(path.to_owned(), code, wrong, Severity::Warn)
+                }));
+                file = Ok(ProjectFile::Locale(locale));
+            }
+            match file {
                 Ok(file) => {
                     if let Some(id) = file.own_id() {
                         let owners = by_own_id.entry((kind, id)).or_default();

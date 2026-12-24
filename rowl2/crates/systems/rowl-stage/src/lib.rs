@@ -20,7 +20,7 @@ pub use fonts::Fonts;
 pub use menus::{Menus, Wish};
 pub use motion::Motion;
 pub use play::{Blip, Play, Setup, component_types};
-pub use screen::ScreenView;
+pub use screen::{ScreenPart, ScreenView};
 pub use settings::Settings;
 pub use shot::{Shot, Studio, compose, keep_before, overlay, small_picture};
 pub use talk::{Pace, Spot, Talk};
