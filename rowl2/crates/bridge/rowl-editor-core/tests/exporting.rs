@@ -91,7 +91,7 @@ fn a_game_is_made_while_the_author_goes_on() {
     let players = desk.folder.join("players");
     let about = desk.told(json!({"export": "about", "players": players}));
     let about = about.unwrap();
-    assert_eq!(about["targets"], json!(["linux", "windows"]));
+    assert_eq!(about["targets"], json!(["linux", "windows", "update"]));
     assert_eq!(about["number"], 2_001_000);
     assert!(about["app_id"].as_str().unwrap().starts_with("rowl.game.g"));
     let now = json!({"running": false});

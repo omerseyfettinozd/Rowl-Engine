@@ -31,6 +31,7 @@ public sealed partial class MainView : UserControl
     private readonly SettingsService settings;
     private readonly Look look;
     private readonly LanguageFolder languages;
+    private readonly EditorUpdates updates;
     private Control? returnTo;
     private readonly DispatcherTimer saving = new() { Interval = TimeSpan.FromSeconds(1) };
     private DeskView? desk;
@@ -52,7 +53,7 @@ public sealed partial class MainView : UserControl
 
     public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look, LanguageFolder languages)
     {
-        this.languages = languages;
+        (this.languages, updates) = (languages, platform.Updates);
         (this.platform, this.settings, this.look) = (platform, settings, look);
         this.shell = shell;
         this.views = views;
@@ -269,11 +270,14 @@ public sealed partial class MainView : UserControl
     {
         if (Front.Child is null && open is { } page)
         {
-            var model = new SettingsViewModel(settings, () => look.Device, shell.Actions, languages);
-            model.Page = model.Pages[page];
+            var model = new SettingsViewModel(settings, () => look.Device, shell.Actions, languages, updates);
+            model.Page = model.Pages[Math.Min(page, model.Pages.Count - 1)];
             Front.Child = new SettingsView(model, CloseFront);
         }
     }
+
+    /// <summary>What became of a new version is said once.</summary>
+    internal void ShowUpdate() => ShowSettings(5);
 
     /// <summary>Something of the editor was asked for with keys or from the list.</summary>
     private void OnAsked(string what)

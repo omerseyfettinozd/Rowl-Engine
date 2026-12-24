@@ -75,6 +75,24 @@ public sealed partial class SettingsView : UserControl
         });
     }
 
+    private static readonly FilePickerFileType Updates = new("Rowl") { Patterns = ["*.rowlupdate"] };
+
+    private async void OnUpdate(object? sender, RoutedEventArgs what)
+    {
+        if ((sender as Control)?.DataContext is UpdatePage page
+            && TopLevel.GetTopLevel(this)?.StorageProvider is { CanOpen: true } storage
+            && await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Words.Get("Settings.Update.Choose"), FileTypeFilter = [Updates] }) is [var file, ..])
+        {
+            using (file)
+            {
+                if (file.TryGetLocalPath() is { } path)
+                {
+                    await page.InstallAsync(path);
+                }
+            }
+        }
+    }
+
     /// <summary>Whoever keeps the file may say no, on a phone in its own way.</summary>
     private static async Task Try(object? sender, Func<LanguagePage, Task> work)
     {

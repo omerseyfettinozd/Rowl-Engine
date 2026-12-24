@@ -43,6 +43,9 @@ public interface IPlatform
     /// <exception cref="IOException">There is no room for them.</exception>
     Task PreparePlayersAsync() => Task.CompletedTask;
 
+    /// <summary>The versions of the editor itself.</summary>
+    EditorUpdates Updates => new();
+
     /// <summary>How the controls look that only this platform has.</summary>
     IEnumerable<IStyle> Styles { get; }
 }
@@ -112,6 +115,12 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         {
             case IClassicDesktopStyleApplicationLifetime desktop:
                 desktop.MainWindow = new MainWindow(Shell, Main());
+                // Once it was drawn and everything that was waiting for that is done.
+                desktop.MainWindow.Opened += (_, _) => Dispatcher.UIThread.Post(platform.Updates.Works, DispatcherPriority.ApplicationIdle);
+                if (platform.Updates.Failed is not null && desktop.MainWindow.Content is Root { Content: MainView main })
+                {
+                    main.ShowUpdate();
+                }
                 desktop.Exit += (_, _) =>
                 {
                     Shell.Dispose();

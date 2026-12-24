@@ -49,6 +49,18 @@
         </Grid>
       </StackPanel>
     </DataTemplate>
+    <DataTemplate x:DataType="vm:UpdatePage">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Version}" FontWeight="Medium" />
+        <TextBlock Text="{ui:Word Settings.Update.About}" Classes="quiet" TextWrapping="Wrap" IsVisible="{Binding !IsElsewhere}" />
+        <TextBlock Text="{ui:Word Settings.Update.Elsewhere}" Classes="quiet" TextWrapping="Wrap" IsVisible="{Binding IsElsewhere}" />
+        <Button x:Name="Update" Content="{ui:Word Settings.Update.Choose}" Click="OnUpdate" Margin="0,4,0,0"
+                IsVisible="{Binding !IsElsewhere}" IsEnabled="{Binding CanUpdate}" />
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" AutomationProperties.Name="{ui:Word Settings.Update}" />
+        <TextBlock Text="{Binding Notice}" Classes="second" TextWrapping="Wrap" Margin="0,4,0,0"
+                   IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate x:DataType="vm:ColorsPage">
       <StackPanel Spacing="20">
         <StackPanel Spacing="6">

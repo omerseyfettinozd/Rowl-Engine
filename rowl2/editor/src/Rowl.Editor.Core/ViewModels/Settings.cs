@@ -25,11 +25,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <param name="device">Whether the device itself has a light theme and strong contrast now.</param>
     /// <param name="actions">What can have keys.</param>
     /// <param name="languages">Keeps the languages that somebody adds.</param>
+    /// <param name="updates">Gets new versions of the editor.</param>
     public SettingsViewModel(
-        SettingsService service, Func<(bool Light, bool HighContrast)> device, ActionRegistry actions, LanguageFolder languages)
+        SettingsService service, Func<(bool Light, bool HighContrast)> device, ActionRegistry actions, LanguageFolder languages,
+        EditorUpdates? updates = null)
     {
         this.service = service;
-        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions), new ActivityPage(service)];
+        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions), new ActivityPage(service), new UpdatePage(updates ?? new EditorUpdates())];
         Page = Pages[0];
         service.Changed += Refresh;
     }
@@ -149,6 +151,45 @@ public sealed class ActivityPage(SettingsService service) : SettingsPage("Activi
                 service.Change(now => now with { KeepsActivity = value });
             }
         }
+    }
+
+    public override void Refresh() => OnPropertyChanged(string.Empty);
+}
+
+/// <summary>Which version of the editor this is, and how it gets a new one.</summary>
+public sealed partial class UpdatePage(EditorUpdates updates) : SettingsPage("Update", "Refresh")
+{
+    public string Version { get; } = updates.Version is { } version ? Words.Get("Settings.Update.Version", version) : Words.Get("Settings.Update.Unpacked");
+
+    public bool CanUpdate => updates.CanUpdate && !IsBusy;
+
+    /// <summary>Why nothing can be chosen here.</summary>
+    public bool IsElsewhere => !updates.CanUpdate;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUpdate))]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    public partial string? Notice { get; private set; } = updates.Failed is { } failed ? Words.Get("Settings.Update.Failed", failed) : null;
+
+    public async Task InstallAsync(string file)
+    {
+        if (!CanUpdate)
+        {
+            return;
+        }
+        (IsBusy, Notice) = (true, null);
+        var answer = await updates.InstallAsync(file);
+        IsBusy = false;
+        Notice = answer switch
+        {
+            { Error: "write" } => Words.Get("Settings.Update.Error.write", answer.Detail ?? ""),
+            { Error: { } error } when Words.Has($"Settings.Update.Error.{error}") => Words.Get($"Settings.Update.Error.{error}"),
+            { Error: not null } => Words.Get("Settings.Update.Error.damaged"),
+            { Version: { } version } => Words.Get("Settings.Update.Ready", version),
+            _ => Words.Get("Settings.Update.Same"),
+        };
     }
 
     public override void Refresh() => OnPropertyChanged(string.Empty);

@@ -2456,6 +2456,13 @@ public sealed class EditorTests : IDisposable
         settings.Page = settings.Pages.OfType<ColorsPage>().Single();
         window.UpdateLayout();
         Look("settings-colors");
+        settings.Page = settings.Pages.OfType<UpdatePage>().Single();
+        window.UpdateLayout();
+        Look("settings-update");
+        // Nobody packed this one.
+        Assert.False(All<SettingsView>().Single().GetVisualDescendants().OfType<Button>().Single(one => one.Name == "Update").IsVisible);
+        settings.Page = settings.Pages.OfType<ColorsPage>().Single();
+        window.UpdateLayout();
         try
         {
             var box = All<ColorBox>().Single(one => one.Label == Words.Get("Color.Window"));
