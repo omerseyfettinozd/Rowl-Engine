@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Rowl.Editor.Core.ViewModels"
              xmlns:ui="using:Rowl.Editor.UI"
+             xmlns:t="using:Rowl.Editor.UI.Theme"
              x:Class="Rowl.Editor.UI.MainView"
              x:DataType="vm:ShellViewModel">
   <UserControl.KeyBindings>
@@ -9,14 +10,29 @@
     <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
   </UserControl.KeyBindings>
-  <DockPanel x:Name="Everything">
-    <WrapPanel DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="8,6">
-      <Button x:Name="Open" Content="{ui:Word App.Open}" Click="OnOpen" />
-      <Button x:Name="Undo" Content="{ui:Word App.Undo}" Command="{Binding UndoCommand}" />
-      <Button x:Name="Redo" Content="{ui:Word App.Redo}" Command="{Binding RedoCommand}" />
-      <TextBlock x:Name="Notice" Text="{Binding Notice}" VerticalAlignment="Center" Margin="8,0"
-                 TextWrapping="Wrap" />
-    </WrapPanel>
-    <Decorator x:Name="Place" />
-  </DockPanel>
+  <LayoutTransformControl x:Name="Scaled">
+    <Panel>
+      <DockPanel x:Name="Everything">
+        <WrapPanel DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="12,8">
+          <Button x:Name="Open" Content="{ui:Word App.Open}" Click="OnOpen" />
+          <Button x:Name="Undo" Classes="icon" Command="{Binding UndoCommand}"
+                  ToolTip.Tip="{ui:Word App.Undo}" AutomationProperties.Name="{ui:Word App.Undo}">
+            <t:Icon Kind="Undo" />
+          </Button>
+          <Button x:Name="Redo" Classes="icon" Command="{Binding RedoCommand}"
+                  ToolTip.Tip="{ui:Word App.Redo}" AutomationProperties.Name="{ui:Word App.Redo}">
+            <t:Icon Kind="Redo" />
+          </Button>
+          <Button x:Name="Settings" Classes="icon" Click="OnSettings"
+                  ToolTip.Tip="{ui:Word App.Settings}" AutomationProperties.Name="{ui:Word App.Settings}">
+            <t:Icon Kind="Settings" />
+          </Button>
+          <TextBlock x:Name="Notice" Text="{Binding Notice}" Classes="second" VerticalAlignment="Center" Margin="8,0"
+                     TextWrapping="Wrap" />
+        </WrapPanel>
+        <Decorator x:Name="Place" Margin="8,0,8,8" />
+      </DockPanel>
+      <Decorator x:Name="Front" />
+    </Panel>
+  </LayoutTransformControl>
 </UserControl>

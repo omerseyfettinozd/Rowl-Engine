@@ -2,7 +2,7 @@
 namespace Rowl.Editor.Core.Services;
 
 /// <summary>Keeps where the panels are.</summary>
-public interface ILayoutStore
+public interface ITextStore
 {
     string? Read();
 
@@ -10,7 +10,7 @@ public interface ILayoutStore
 }
 
 /// <summary>The layout of this person on this computer. Without it the editor starts as it came.</summary>
-public sealed class LayoutFile(string path) : ILayoutStore
+public sealed class TextFile(string path) : ITextStore
 {
     public string? Read()
     {

@@ -5,6 +5,7 @@
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <AvaloniaResource Include="Fonts/*.ttf" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <ProjectReference Include="../Rowl.Editor.Core/Rowl.Editor.Core.csproj" />

@@ -17,7 +17,7 @@ public sealed class EditorTests : IDisposable
     private readonly GameFolder game = new();
     private readonly Store store = new();
 
-    private sealed class Store : ILayoutStore
+    private sealed class Store : ITextStore
     {
         public string? Text { get; set; }
 

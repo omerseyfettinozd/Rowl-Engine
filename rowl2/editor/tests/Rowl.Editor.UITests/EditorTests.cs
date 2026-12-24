@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -17,6 +18,8 @@ using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Desktop;
 using Rowl.Editor.UI;
 using Rowl.Editor.UI.Panels;
+using Rowl.Editor.UI.Settings;
+using Rowl.Editor.UI.Theme;
 using Rowl.Tests;
 
 [assembly: AvaloniaTestApplication(typeof(Rowl.Editor.UITests.TestApp))]
@@ -33,18 +36,22 @@ public static class TestApp
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 
-    private sealed class TestPlatform : IPlatform
+    internal sealed class TestPlatform : IPlatform
     {
         public ILongTextHost LongText { get; } = new AvaloniaEditHost();
 
-        public ILayoutStore Layouts { get; } = new Nowhere();
+        public ITextStore Layouts { get; } = new Nowhere();
+
+        public ITextStore Settings { get; } = new Nowhere();
+
+        public bool IsTouch => false;
 
         public IProjectPicker Projects { get; } = new FolderPicker();
 
         public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
     }
 
-    internal sealed class Nowhere : ILayoutStore
+    internal sealed class Nowhere : ITextStore
     {
         public string? Read() => null;
 
@@ -56,6 +63,8 @@ public static class TestApp
 
 public sealed class EditorTests : IDisposable
 {
+    private static EditorApp App => (EditorApp)Application.Current!;
+
     private readonly GameFolder game = new();
     private readonly ShellViewModel shell;
     private readonly MainWindow window;
@@ -67,7 +76,7 @@ public sealed class EditorTests : IDisposable
         shell = new ShellViewModel(registry, new TestApp.Nowhere());
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, new AvaloniaEditHost());
-        window = new MainWindow(shell, new MainView(shell, views));
+        window = new MainWindow(shell, new MainView(shell, views, new TestApp.TestPlatform(), App.Settings, App.Look));
         window.Show();
     }
 
@@ -292,4 +301,161 @@ public sealed class EditorTests : IDisposable
         box.Text = "1,5";
         await Until(() => game.SceneText.Contains("\"scale\": 1.5", StringComparison.Ordinal), "the file");
     }
+
+    private T Named<T>(string name)
+        where T : Control => All<T>().Single(control => control.Name == name);
+
+    /// <summary>Keeps a picture of the window for people to look at, if they asked for it.</summary>
+    private void Look(string name)
+    {
+        if (Environment.GetEnvironmentVariable("ROWL_PICTURES") is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+            window.CaptureRenderedFrame()!.Save(Path.Combine(folder, $"{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_color_is_seen_everywhere_at_once()
+    {
+        await Open();
+        Look("editor-dark");
+        var panel = () => ((ISolidColorBrush)window.Background!).Color.ToString();
+        var before = panel();
+        Click(Named<Button>("Settings"));
+        window.UpdateLayout();
+        await Until(() => All<SettingsView>().Any(), "the settings");
+        Look("settings");
+        var settings = (SettingsViewModel)All<SettingsView>().Single().DataContext!;
+        settings.Page = settings.Pages.OfType<ColorsPage>().Single();
+        window.UpdateLayout();
+        Look("settings-colors");
+        try
+        {
+            var box = All<ColorBox>().Single(one => one.Label == Words.Get("Color.Window"));
+            box.GetVisualDescendants().OfType<TextBox>().Single().Text = "#223344";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["Window"], App.Settings.Now.DarkColors.Keys);
+            Assert.Equal("#ff223344", panel());
+            Click(box.GetVisualDescendants().OfType<Button>().Single());
+            window.UpdateLayout();
+            Look("settings-picker");
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            App.Settings.Change(now => now with { Theme = ThemeChoice.Light });
+            window.UpdateLayout();
+            Look("settings-light");
+            Assert.NotEqual("#ff223344", panel());
+        }
+        finally
+        {
+            App.Settings.Change(_ => new EditorSettings());
+        }
+        Assert.Equal(before, panel());
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Empty(All<SettingsView>());
+    }
+
+    private async Task<SettingsViewModel> OpenSettings()
+    {
+        Click(Named<Button>("Settings"));
+        await Until(() => All<SettingsView>().Any(), "the settings");
+        window.UpdateLayout();
+        return (SettingsViewModel)All<SettingsView>().Single().DataContext!;
+    }
+
+    [AvaloniaFact]
+    public async Task Everything_grows_with_the_scale_also_what_opens_above()
+    {
+        var settings = await OpenSettings();
+        try
+        {
+            var small = Seen(Named<Button>("Close"));
+            settings.Pages.OfType<AppearancePage>().Single().Scale = new("", 1.5);
+            settings.Page = settings.Pages.OfType<ColorsPage>().Single();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(small * 1.5, Seen(Named<Button>("Close")), 0.5);
+            Click(All<ColorBox>().First().GetVisualDescendants().OfType<Button>().Single());
+            Dispatcher.UIThread.RunJobs();
+            Look("settings-large");
+            var plane = PopupParts<ColorPlane>().Single();
+            Assert.Equal(plane.Bounds.Width * 1.5, Seen(plane), 0.5);
+            App.Settings.Change(now => now with { HighContrast = true, Theme = ThemeChoice.Light, Scale = 1 });
+            Dispatcher.UIThread.RunJobs();
+            Look("settings-strong");
+        }
+        finally
+        {
+            App.Settings.Change(_ => new EditorSettings());
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task A_color_is_chosen_with_the_pointer_and_the_keys()
+    {
+        var settings = await OpenSettings();
+        settings.Page = settings.Pages.OfType<ColorsPage>().Single();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var box = All<ColorBox>().Single(one => one.Label == Words.Get("Color.Panel"));
+            Click(box.GetVisualDescendants().OfType<Button>().Single());
+            Dispatcher.UIThread.RunJobs();
+            var plane = PopupParts<ColorPlane>().Single();
+            var top = TopLevel.GetTopLevel(plane)!;
+            void Go(Control field, double x, double y)
+            {
+                var place = field.TranslatePoint(new Point(field.Bounds.Width * x, field.Bounds.Height * y), top)!.Value;
+                top.MouseDown(place, MouseButton.Left);
+                top.MouseUp(place, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+            }
+            var lines = PopupParts<ColorLine>().ToList();
+            Go(lines[0], 1 / 3.0, 0.5);
+            Go(plane, 0.999, 0);
+            Assert.Equal((0, 255, 0), (box.Color.Red, box.Color.Green, box.Color.Blue));
+            Go(plane, 0.5, 0.999);
+            Assert.Equal("#000000", box.Color.Hex);
+            // Black forgets nothing.
+            Go(plane, 0.999, 0);
+            Assert.Equal("#00FF00", box.Color.Hex);
+            Go(lines[1], 0.5, 0.5);
+            Assert.Equal(0.5, box.Color.Solid, 2);
+            plane.Focus();
+            top.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            Assert.InRange(box.Color.Green, 220, 235);
+            Assert.Equal(box.Color.ToString(), App.Settings.Now.DarkColors["Panel"]);
+        }
+        finally
+        {
+            App.Settings.Change(_ => new EditorSettings());
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Settings_fill_a_phone()
+    {
+        (window.MinWidth, window.Width) = (0, 360);
+        window.Classes.Add("touch");
+        Dispatcher.UIThread.RunJobs();
+        var settings = await OpenSettings();
+        settings.Page = settings.Pages.OfType<ColorsPage>().Single();
+        Dispatcher.UIThread.RunJobs();
+        Look("settings-phone");
+        Assert.Equal(360, Named<Border>("Box").Bounds.Width);
+        Assert.All(All<ColorBox>(), box => Assert.True(box.TranslatePoint(new Point(box.Bounds.Width, 0), window)!.Value.X <= 360));
+        Assert.True(Named<Button>("Close").Bounds.Height >= 44);
+    }
+
+    /// <summary>How wide something is on the screen.</summary>
+    private static double Seen(Visual what)
+    {
+        var top = TopLevel.GetTopLevel(what)!;
+        return what.TranslatePoint(new Point(what.Bounds.Width, 0), top)!.Value.X - what.TranslatePoint(default, top)!.Value.X;
+    }
+
+    /// <summary>What is in menus and other things that open above the window.</summary>
+    private IEnumerable<T> PopupParts<T>()
+        where T : Visual => All<Button>().Select(button => button.Flyout).OfType<Flyout>().Where(flyout => flyout.IsOpen)
+            .SelectMany(flyout => ((Visual)flyout.Content!).GetVisualDescendants().OfType<T>());
 }

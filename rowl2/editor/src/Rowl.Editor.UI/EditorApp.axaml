@@ -1,14 +1,8 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Rowl.Editor.UI.EditorApp"
-             RequestedThemeVariant="Default">
+             x:Class="Rowl.Editor.UI.EditorApp">
   <Application.Styles>
     <FluentTheme DensityStyle="Compact" />
-    <Style Selector="TextBlock.quiet">
-      <Setter Property="Opacity" Value="0.65" />
-    </Style>
-    <Style Selector="TextBlock.mistake">
-      <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-    </Style>
+    <StyleInclude Source="avares://Rowl.Editor.UI/Theme/Styles.axaml" />
   </Application.Styles>
 </Application>

@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Rowl.Editor.Core.ViewModels"
+             xmlns:t="using:Rowl.Editor.UI.Theme"
+             xmlns:ui="using:Rowl.Editor.UI"
+             x:Class="Rowl.Editor.UI.Settings.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:AppearancePage">
+      <StackPanel Spacing="20">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{ui:Word Settings.Theme}" />
+          <ListBox x:Name="Themes" Classes="choices" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}"
+                   AutomationProperties.Name="{ui:Word Settings.Theme}" />
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="{ui:Word Settings.Scale}" />
+          <ListBox x:Name="Scales" Classes="choices" ItemsSource="{Binding Scales}" SelectedItem="{Binding Scale}"
+                   AutomationProperties.Name="{ui:Word Settings.Scale}" />
+          <TextBlock Text="{ui:Word Settings.Scale.About}" Classes="quiet" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <TextBlock Text="{ui:Word Settings.HighContrast}" />
+          <TextBlock Grid.Row="1" Text="{ui:Word Settings.HighContrast.About}" Classes="quiet" TextWrapping="Wrap" Margin="0,4,12,0" />
+          <ToggleButton x:Name="Contrast" Grid.Column="1" Grid.RowSpan="2" Theme="{StaticResource Rowl.Switch}"
+                        IsChecked="{Binding HighContrast}" AutomationProperties.Name="{ui:Word Settings.HighContrast}" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <TextBlock Text="{ui:Word Settings.LessMotion}" />
+          <TextBlock Grid.Row="1" Text="{ui:Word Settings.LessMotion.About}" Classes="quiet" TextWrapping="Wrap" Margin="0,4,12,0" />
+          <ToggleButton Grid.Column="1" Grid.RowSpan="2" Theme="{StaticResource Rowl.Switch}"
+                        IsChecked="{Binding LessMotion}" AutomationProperties.Name="{ui:Word Settings.LessMotion}" />
+        </Grid>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:ColorsPage">
+      <StackPanel Spacing="20">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Theme}" FontWeight="Medium" />
+          <TextBlock Text="{ui:Word Settings.Colors.About}" Classes="quiet" TextWrapping="Wrap" />
+          <TextBlock Text="{ui:Word Settings.Colors.Strong}" Classes="warning" TextWrapping="Wrap" IsVisible="{Binding IsStrong}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,4,0,0">
+            <Button Content="{ui:Word Settings.Colors.Reset}" Command="{Binding ResetCommand}" />
+            <Button Content="{ui:Word Settings.Colors.Restore}" Command="{Binding RestoreCommand}" Classes="ghost"
+                    IsVisible="{Binding CanRestore}" />
+          </WrapPanel>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Groups}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="20" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ColorGroupViewModel">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Name}" Classes="second" FontWeight="Medium" />
+                <ItemsControl ItemsSource="{Binding Colors}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ColorViewModel">
+                      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,2">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                        <t:ColorBox Grid.Column="1" Color="{Binding Color}" Label="{Binding Name}" />
+                        <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ResetCommand}"
+                                ToolTip.Tip="{Binding ResetName}" AutomationProperties.Name="{Binding ResetName}">
+                          <t:Icon Kind="Undo" />
+                        </Button>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Warning}" Classes="warning"
+                                   IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   TextWrapping="Wrap" Margin="0,4" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Panel>
+    <Border x:Name="Behind" Background="#80000000" />
+    <Border x:Name="Box" Classes="dialog" MaxWidth="760" MaxHeight="600" ClipToBounds="True">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="20,12,12,12">
+          <TextBlock Text="{ui:Word App.Settings}" Classes="title" VerticalAlignment="Center" />
+          <Button x:Name="Close" Grid.Column="1" Classes="close" AutomationProperties.Name="{ui:Word App.Close}"
+                  ToolTip.Tip="{ui:Word App.Close}">
+            <t:Icon Kind="Close" />
+          </Button>
+        </Grid>
+        <ListBox x:Name="Pages" ItemsSource="{Binding Pages}" SelectedItem="{Binding Page}" Width="180" Padding="12,0">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SettingsPage">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <t:Icon Kind="{Binding Icon}" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <ScrollViewer x:Name="Scroll">
+          <StackPanel Margin="16,4,24,24" Spacing="16">
+            <TextBlock Text="{Binding Page.Title}" Classes="heading" />
+            <ContentControl Content="{Binding Page}" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Panel>
+</UserControl>

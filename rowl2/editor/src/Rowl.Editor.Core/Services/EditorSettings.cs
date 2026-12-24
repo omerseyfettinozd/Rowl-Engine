@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Rowl.Editor.Core.Theme;
+
+namespace Rowl.Editor.Core.Services;
+
+[JsonConverter(typeof(JsonStringEnumConverter<ThemeChoice>))]
+public enum ThemeChoice
+{
+    Dark,
+    Light,
+
+    /// <summary>As the rest of the device.</summary>
+    System,
+}
+
+/// <summary>
+/// What somebody chose for their editor. It belongs to the person and not to a project. A value that
+/// is not there has never been chosen.
+/// </summary>
+public sealed record EditorSettings
+{
+    public const double SmallestScale = 0.8;
+    public const double LargestScale = 2;
+
+    // These can be set because what is not in the file would otherwise not be what is written here.
+    public ThemeChoice Theme { get; set; }
+
+    /// <summary>Follows the device until somebody chooses.</summary>
+    public bool? HighContrast { get; set; }
+
+    public bool LessMotion { get; set; }
+
+    public double Scale { get; set; } = 1;
+
+    public IReadOnlyDictionary<string, string> DarkColors { get; set; } = new Dictionary<string, string>();
+
+    public IReadOnlyDictionary<string, string> LightColors { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>What a newer editor wrote stays for it.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Others { get; set; }
+
+    public IReadOnlyDictionary<string, string> Colors(bool light) => light ? LightColors : DarkColors;
+
+    public bool IsLight(bool device) => Theme == ThemeChoice.Light || (Theme == ThemeChoice.System && device);
+
+    /// <summary>Chooses a color, or goes back to the one that the theme has.</summary>
+    public EditorSettings WithColor(bool light, string name, Rgba? color)
+    {
+        var colors = new Dictionary<string, string>(Colors(light));
+        colors.Remove(name);
+        if (color is { } chosen)
+        {
+            colors[name] = chosen.ToString();
+        }
+        return WithColors(light, colors);
+    }
+
+    public EditorSettings WithColors(bool light, IReadOnlyDictionary<string, string> colors) =>
+        light ? this with { LightColors = colors } : this with { DarkColors = colors };
+
+    /// <summary>Settings that nobody can read are as good as none.</summary>
+    public static EditorSettings Load(string? text)
+    {
+        try
+        {
+            var read = JsonSerializer.Deserialize(text ?? "{}", SettingsJson.Default.EditorSettings) ?? new();
+            return read with
+            {
+                Scale = double.IsFinite(read.Scale) ? Math.Clamp(read.Scale, SmallestScale, LargestScale) : 1,
+                DarkColors = read.DarkColors ?? new Dictionary<string, string>(),
+                LightColors = read.LightColors ?? new Dictionary<string, string>(),
+            };
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
+    }
+
+    public string Save() => JsonSerializer.Serialize(this, SettingsJson.Default.EditorSettings);
+}
+
+/// <summary>The settings as they are now, for everybody who wants to know when they change.</summary>
+public sealed class SettingsService
+{
+    private readonly ITextStore store;
+
+    public SettingsService(ITextStore store)
+    {
+        this.store = store;
+        Now = EditorSettings.Load(store.Read());
+    }
+
+    public EditorSettings Now { get; private set; }
+
+    public event Action? Changed;
+
+    public void Change(Func<EditorSettings, EditorSettings> change)
+    {
+        Now = change(Now);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Not with every change: a color changes a hundred times while somebody looks for it.</summary>
+    public void Save() => store.Write(Now.Save());
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(EditorSettings))]
+internal sealed partial class SettingsJson : JsonSerializerContext;

@@ -78,7 +78,11 @@ internal sealed class AndroidPlatform : IPlatform
 {
     public ILongTextHost LongText { get; } = new EditTextHost();
 
-    public ILayoutStore Layouts { get; } = new LayoutFile(Path.Combine(DeviceProjects.Private, "layout.json"));
+    public ITextStore Layouts { get; } = new TextFile(Path.Combine(DeviceProjects.Private, "layout.json"));
+
+    public ITextStore Settings { get; } = new TextFile(Path.Combine(DeviceProjects.Private, "settings.json"));
+
+    public bool IsTouch => true;
 
     public IProjectPicker Projects { get; } = new DeviceProjects();
 

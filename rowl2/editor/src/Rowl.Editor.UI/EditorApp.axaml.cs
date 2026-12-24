@@ -8,6 +8,7 @@ using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
+using Rowl.Editor.UI.Theme;
 
 namespace Rowl.Editor.UI;
 
@@ -16,7 +17,13 @@ public interface IPlatform
 {
     ILongTextHost LongText { get; }
 
-    ILayoutStore Layouts { get; }
+    ITextStore Layouts { get; }
+
+    /// <summary>What a person chose for their editor.</summary>
+    ITextStore Settings { get; }
+
+    /// <summary>Whether people mostly use fingers here.</summary>
+    bool IsTouch { get; }
 
     IProjectPicker Projects { get; }
 
@@ -35,6 +42,10 @@ public sealed partial class EditorApp(IPlatform platform) : Application
 
     public ShellViewModel Shell { get; private set; } = null!;
 
+    public SettingsService Settings { get; private set; } = null!;
+
+    public Look Look { get; private set; } = null!;
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -48,7 +59,9 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, platform.LongText);
         Shell = new ShellViewModel(registry, platform.Layouts);
-        MainView Main() => new(Shell, views, platform.Projects);
+        Settings = new SettingsService(platform.Settings);
+        Look = new Look(this, Settings);
+        MainView Main() => new(Shell, views, platform, Settings, Look);
         switch (ApplicationLifetime)
         {
             case IClassicDesktopStyleApplicationLifetime desktop:

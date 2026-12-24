@@ -45,10 +45,16 @@ internal sealed class DesktopPlatform : IPlatform
 {
     public ILongTextHost LongText { get; } = new AvaloniaEditHost();
 
-    public ILayoutStore Layouts { get; } = new LayoutFile(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rowl-editor", "layout.json"));
+    public ITextStore Layouts { get; } = Own("layout.json");
+
+    public ITextStore Settings { get; } = Own("settings.json");
+
+    public bool IsTouch => false;
 
     public IProjectPicker Projects { get; } = new FolderPicker();
 
     public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
+
+    private static TextFile Own(string name) => new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rowl-editor", name));
 }

@@ -4,11 +4,15 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
+using Rowl.Editor.UI.Settings;
+using Rowl.Editor.UI.Theme;
 
 namespace Rowl.Editor.UI;
 
@@ -17,7 +21,9 @@ public sealed partial class MainView : UserControl
 {
     private readonly ShellViewModel shell;
     private readonly PanelViewRegistry views;
-    private readonly IProjectPicker projects;
+    private readonly IPlatform platform;
+    private readonly SettingsService settings;
+    private readonly Look look;
     private LayoutView? layout;
     private TopLevel? window;
     private bool narrow;
@@ -27,13 +33,42 @@ public sealed partial class MainView : UserControl
     /// <summary>Below this there is only room for one panel at a time.</summary>
     private const double Narrow = 600;
 
-    public MainView(ShellViewModel shell, PanelViewRegistry views, IProjectPicker? projects = null)
+    public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look)
     {
-        this.projects = projects ?? new FolderPicker();
+        (this.platform, this.settings, this.look) = (platform, settings, look);
         this.shell = shell;
         this.views = views;
         DataContext = shell;
         InitializeComponent();
+    }
+
+    /// <summary>As large and as lively as the author wants it.</summary>
+    private void Fit()
+    {
+        window?.Classes.Set("still", look.LessMotion);
+        if (Scaled.LayoutTransform is not ScaleTransform now || now.ScaleX != look.Scale)
+        {
+            Scaled.LayoutTransform = new ScaleTransform(look.Scale, look.Scale);
+        }
+    }
+
+    private void OnSettings(object? sender, RoutedEventArgs what)
+    {
+        if (Front.Child is null)
+        {
+            Front.Child = new SettingsView(new SettingsViewModel(settings, () => look.Device), CloseSettings);
+        }
+    }
+
+    private void CloseSettings()
+    {
+        if (Front.Child is not { } view)
+        {
+            return;
+        }
+        Front.Child = null;
+        (view.DataContext as IDisposable)?.Dispose();
+        Settings.Focus();
     }
 
     private void OnShell(object? sender, PropertyChangedEventArgs what)
@@ -96,6 +131,9 @@ public sealed partial class MainView : UserControl
         shell.PropertyChanged += OnShell;
         ShowPanels();
         window = TopLevel.GetTopLevel(this);
+        window?.Classes.Set("touch", platform.IsTouch);
+        look.Changed += Fit;
+        Fit();
         if (window?.InputPane is { } keyboard)
         {
             keyboard.StateChanged += OnKeyboard;
@@ -119,6 +157,8 @@ public sealed partial class MainView : UserControl
             edges.SafeAreaChanged -= OnEdges;
         }
         shell.PropertyChanged -= OnShell;
+        look.Changed -= Fit;
+        CloseSettings();
         window = null;
         base.OnDetachedFromVisualTree(e);
     }
@@ -163,7 +203,7 @@ public sealed partial class MainView : UserControl
         picking = true;
         try
         {
-            if (await projects.PickAsync(top, shell.Folder) is { } folder)
+            if (await platform.Projects.PickAsync(top, shell.Folder) is { } folder)
             {
                 await shell.OpenAsync(folder);
             }

@@ -10,7 +10,7 @@ namespace Rowl.Editor.Core.ViewModels;
 /// <summary>The window around the panels. It knows which panels there are, but not what they show.</summary>
 public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
-    private readonly ILayoutStore store;
+    private readonly ITextStore store;
     private ProjectSession? session;
     private int opening;
 
@@ -34,7 +34,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(RedoCommand))]
     private partial bool CanRedo { get; set; }
 
-    public ShellViewModel(IPanelRegistry registry, ILayoutStore store)
+    public ShellViewModel(IPanelRegistry registry, ITextStore store)
     {
         Registry = registry;
         this.store = store;
