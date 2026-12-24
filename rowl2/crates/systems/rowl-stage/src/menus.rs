@@ -13,7 +13,7 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 10] = [
+const OWN: [(&str, &str); 11] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("history", include_str!("../screens/history.screen.json")),
@@ -30,6 +30,7 @@ const OWN: [(&str, &str); 10] = [
         include_str!("../screens/overwrite.screen.json"),
     ),
     ("delete", include_str!("../screens/delete.screen.json")),
+    ("stopped", include_str!("../screens/stopped.screen.json")),
 ];
 /// What is said, as a screen that looks like the usual boxes. It is not used by itself: with a
 /// screen `talk` the author gives up the styles of the lines.
@@ -55,6 +56,8 @@ pub enum Wish {
     Auto,
     /// Lines that were read are skipped.
     Skip,
+    /// What was written down when the game stopped the last time is to be shown.
+    Report,
     /// This slot is to be written; [`Menus::saved`] is to be told.
     Save(String),
 }
@@ -448,6 +451,7 @@ impl Menus {
             "fullscreen" => return Some(Wish::Fullscreen),
             "title" => return Some(Wish::Title),
             "quit" => return Some(Wish::Quit),
+            "report" => return Some(Wish::Report),
             "auto" | "skip" => {
                 self.open.clear();
                 let auto = action.name == "auto";

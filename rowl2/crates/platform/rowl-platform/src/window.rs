@@ -179,7 +179,7 @@ impl HasDisplayHandle for WindowHandle {
 /// Opens a window and runs the application until it ends. Only for the main thread, and only
 /// once in a program; in a browser it comes back at once, and the application runs on.
 pub fn run(settings: WindowSettings, app: impl WindowApp + 'static) -> Result<(), WindowError> {
-    run_with(EventLoop::builder(), settings, app)
+    run_with(EventLoop::with_user_event(), settings, app)
 }
 
 /// Like [`run`], for the program that the system gave to `android_main`.
@@ -190,18 +190,23 @@ pub fn run_android(
     app: impl WindowApp + 'static,
 ) -> Result<(), WindowError> {
     use winit::platform::android::EventLoopBuilderExtAndroid;
-    let mut events = EventLoop::builder();
+    let mut events = EventLoop::with_user_event();
     events.with_android_app(android);
     run_with(events, settings, app)
 }
 
 fn run_with(
-    mut events: EventLoopBuilder<()>,
+    mut events: EventLoopBuilder<Key>,
     settings: WindowSettings,
     app: impl WindowApp + 'static,
 ) -> Result<(), WindowError> {
     let error = |error: winit::error::EventLoopError| WindowError(error.to_string());
     let events = events.build().map_err(error)?;
+    #[cfg(not(target_os = "android"))]
+    {
+        let door = events.create_proxy();
+        crate::pad::listen(move |key| door.send_event(key).is_ok());
+    }
     #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut runner = Runner {
         settings,
@@ -243,7 +248,7 @@ impl<A: WindowApp> Runner<A> {
     }
 }
 
-impl<A: WindowApp> ApplicationHandler for Runner<A> {
+impl<A: WindowApp> ApplicationHandler<Key> for Runner<A> {
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -274,6 +279,16 @@ impl<A: WindowApp> ApplicationHandler for Runner<A> {
                 self.failed = Some(WindowError(error.to_string()));
                 events.exit();
             }
+        }
+    }
+
+    /// A button of a game controller. Those come to every program, whatever the player looks at.
+    fn user_event(&mut self, _: &ActiveEventLoop, key: Key) {
+        if let Some(window) = &self.window
+            && (window.0.has_focus() || !key.down)
+        {
+            let now = self.started.elapsed();
+            self.app.input(window, now, WindowInput::Key(key));
         }
     }
 
@@ -414,8 +429,21 @@ impl Inputs {
     }
 }
 
-/// The number Android has for the key that goes back (`AKEYCODE_BACK`).
-const ANDROID_BACK: u32 = 4;
+/// The numbers Android has for the key that goes back (`AKEYCODE_BACK`), and for the buttons of a
+/// game controller (`AKEYCODE_BUTTON_A` and so on). Its cross has those of the arrow keys.
+const ANDROID: [(u32, &str); 11] = [
+    (4, "BrowserBack"),
+    (96, "GamepadSouth"),
+    (97, "GamepadEast"),
+    (99, "GamepadWest"),
+    (100, "GamepadNorth"),
+    (102, "GamepadLeftShoulder"),
+    (103, "GamepadRightShoulder"),
+    (104, "GamepadLeftTrigger"),
+    (105, "GamepadRightTrigger"),
+    (108, "GamepadStart"),
+    (109, "GamepadSelect"),
+];
 
 /// The name of a key in the web standard. The library has the same names but for two, and none for
 /// the key of a phone that goes back.
@@ -424,8 +452,9 @@ fn key_name(key: PhysicalKey) -> Option<String> {
         PhysicalKey::Code(KeyCode::SuperLeft) => Some("MetaLeft".to_owned()),
         PhysicalKey::Code(KeyCode::SuperRight) => Some("MetaRight".to_owned()),
         PhysicalKey::Code(code) => Some(format!("{code:?}")),
-        PhysicalKey::Unidentified(NativeKeyCode::Android(ANDROID_BACK)) => {
-            Some("BrowserBack".to_owned())
+        PhysicalKey::Unidentified(NativeKeyCode::Android(code)) => {
+            let known = ANDROID.iter().find(|(known, _)| *known == code);
+            known.map(|(_, name)| (*name).to_owned())
         }
         PhysicalKey::Unidentified(_) => None,
     }
@@ -586,8 +615,10 @@ mod tests {
         assert_eq!(name(KeyCode::SuperRight), "MetaRight");
         let native = |code| key_name(PhysicalKey::Unidentified(code));
         assert_eq!(native(NativeKeyCode::Unidentified), None);
-        let back = native(NativeKeyCode::Android(ANDROID_BACK));
+        let back = native(NativeKeyCode::Android(4));
         assert_eq!(back.as_deref(), Some("BrowserBack"));
+        let south = native(NativeKeyCode::Android(96));
+        assert_eq!(south.as_deref(), Some("GamepadSouth"));
         assert_eq!(native(NativeKeyCode::Android(82)), None);
     }
 }

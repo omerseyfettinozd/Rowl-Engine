@@ -8,6 +8,8 @@ mod dir_storage;
 pub mod folders;
 pub mod input;
 mod memory_storage;
+#[cfg_attr(any(target_os = "android", target_arch = "wasm32"), allow(dead_code))]
+mod pad;
 mod path;
 mod random_read;
 mod storage;
@@ -19,4 +21,4 @@ pub use memory_storage::MemoryStorage;
 pub use path::{PathError, RelPath};
 pub use random_read::{FileSource, RandomRead};
 pub use storage::{Claim, Entry, FileError, FileErrorKind, Storage};
-pub use time::local_time;
+pub use time::{file_time, local_time};

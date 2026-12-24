@@ -59,7 +59,7 @@ public sealed class ScreensTests : IDisposable
     [Fact]
     public void Every_ready_screen_is_seen_taken_and_given_back() => With(async (shell, screens) =>
     {
-        Assert.Equal(11, screens.Entries.Count);
+        Assert.Equal(12, screens.Entries.Count);
         foreach (var name in screens.Entries.Select(one => one.Name).ToList())
         {
             await Choose(screens, name);

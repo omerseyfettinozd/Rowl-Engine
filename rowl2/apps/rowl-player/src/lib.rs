@@ -3,9 +3,13 @@
 
 mod home;
 mod record;
+mod report;
 mod trial;
+mod watched;
 
 pub use home::{device, saves};
 pub use record::Records;
+pub use report::{Report, about};
 pub use rowl_stage::{Player, Reopen};
 pub use trial::Trial;
+pub use watched::Watched;

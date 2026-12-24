@@ -4,8 +4,8 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::error::Error;
-use std::path::PathBuf;
-use std::process::ExitCode;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -13,7 +13,7 @@ use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{MemoryStorage, folders};
-use rowl_player::{Player, Records, Trial, device, saves};
+use rowl_player::{Player, Records, Report, Trial, Watched, about, device, saves};
 use rowl_render::GpuWish;
 use rowl_stage::{Play, Setup, Studio};
 use rowl_util::Id;
@@ -46,6 +46,8 @@ struct Options {
     trial: Option<PathBuf>,
     slot: Option<String>,
     telemetry: Option<PathBuf>,
+    /// A player started it, not an author.
+    alone: bool,
 }
 
 fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
@@ -59,6 +61,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         trial: None,
         slot: None,
         telemetry: None,
+        alone: false,
     };
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
@@ -83,6 +86,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     if options.slot.is_some() && elsewhere {
         return Err("--slot does not go together with --scene, --shot or --trial".to_owned());
     }
+    options.alone = folder.is_none();
     options.project = folder.or_else(beside).ok_or("which project?")?;
     Ok(options)
 }
@@ -93,8 +97,26 @@ fn beside() -> Option<PathBuf> {
     game.is_file().then_some(game)
 }
 
-fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {
-    let files = Files::open_any(&options.project)?;
+/// Opens a file with the program that the player likes for it.
+fn show(file: &Path) {
+    let opener = match std::env::consts::OS {
+        "windows" => "explorer",
+        "macos" => "open",
+        _ => "xdg-open",
+    };
+    // It is not waited for: the text may stay open longer than the game.
+    if let Err(error) = Command::new(opener).arg(file).spawn() {
+        tracing::warn!("{} cannot be shown: {error}", file.display());
+    }
+}
+
+fn start(
+    options: Options,
+    files: Files,
+    started: Instant,
+    report: Option<Report>,
+    last: Option<PathBuf>,
+) -> Result<(), Box<dyn Error>> {
     let saves = match (&options.shot, &options.trial) {
         (None, None) => {
             let data = folders::user_data().ok_or("this system has no folder for saves")?;
@@ -133,19 +155,22 @@ fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {
     {
         return Err(format!("the save {slot} cannot be loaded").into());
     }
+    if let Some(last) = last {
+        player.stopped(Box::new(move || show(&last)));
+    }
     let settings = WindowSettings {
         title: player.title().to_owned(),
         size: [1280.0, 720.0],
-        fullscreen: !options.window,
+        fullscreen: !options.window && player.fullscreen(),
     };
     if options.trial.is_some() {
         return Ok(run(settings, Trial::new(player, started, options.trial))?);
     }
-    Ok(run(settings, player)?)
+    Ok(run(settings, Watched::new(player, report))?)
 }
 
 /// Tells the author what goes wrong, and writes down everything while a game is being made.
-fn log(options: &Options) -> Option<Records> {
+fn log(options: &Options, report: Option<Report>) -> Option<Records> {
     let own = || {
         Some(
             folders::user_state()?
@@ -167,13 +192,29 @@ fn log(options: &Options) -> Option<Records> {
         .with_default(tracing::Level::INFO)
         .with_target("rowl_runtime::telemetry", LevelFilter::OFF);
     let text = tracing_subscriber::fmt::layer().with_writer(std::io::stderr);
-    let all = tracing_subscriber::registry().with(text.with_filter(told));
+    let kept = report.map(|report| {
+        let kept = tracing_subscriber::fmt::layer().with_ansi(false);
+        kept.with_writer(report).with_filter(told.clone())
+    });
+    let all = tracing_subscriber::registry().with(kept);
+    let all = all.with(text.with_filter(told));
     all.with(layer.map(|layer| layer.with_filter(LevelFilter::INFO)))
         .init();
     if let Some(error) = failed {
         tracing::warn!("no telemetry: {error}");
     }
     records
+}
+
+/// Begins a report of this run, and finds that of one that stopped. The game goes on without.
+fn keep_report(files: &Files) -> Option<(Report, Option<PathBuf>)> {
+    let id = files.project().ok()?.id.to_string();
+    let folder = folders::user_state()?.join("rowl").join("reports").join(id);
+    let opened = Report::open(&folder, &about(Some(files)));
+    let opened = opened.inspect_err(|error| eprintln!("no report: {error}"));
+    let (report, last) = opened.ok()?;
+    report.listen();
+    Some((report, last))
 }
 
 fn main() -> ExitCode {
@@ -185,12 +226,106 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let _records = log(&options);
-    match start(options, started) {
-        Ok(()) => ExitCode::SUCCESS,
+    let files = match Files::open_any(&options.project) {
+        Ok(files) => files,
         Err(error) => {
+            let why = format!("{}: {error}\n", options.project.display());
+            eprint!("{why}");
+            // A player sees no console, and nothing is known that a report could have for its name.
+            let file = std::env::temp_dir().join(format!("{GAME}.txt"));
+            if options.alone && std::fs::write(&file, why).is_ok() {
+                show(&file);
+            }
+            return ExitCode::FAILURE;
+        }
+    };
+    let watched = options.shot.is_none() && options.trial.is_none();
+    let (report, last) = watched
+        .then(|| keep_report(&files))
+        .flatten()
+        .map_or((None, None), |(report, last)| (Some(report), last));
+    let _records = log(&options, report.clone());
+    let alone = options.alone;
+    let result = start(options, files, started, report.clone(), last);
+    match (result, report) {
+        (Ok(()), report) => {
+            if let Some(report) = report {
+                report.done();
+            }
+            ExitCode::SUCCESS
+        }
+        (Err(error), report) => {
             eprintln!("{error}");
+            let file = report.and_then(|report| report.failed(&error));
+            // Players see no console.
+            if let Some(file) = file.filter(|_| alone) {
+                show(&file);
+            }
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(line: &str) -> Result<Options, String> {
+        options(line.split_whitespace().map(str::to_owned))
+    }
+
+    fn wrong(line: &str) -> String {
+        read(line).err().unwrap()
+    }
+
+    #[test]
+    fn a_line_says_how_to_play() {
+        let plain = read("game").unwrap();
+        assert_eq!(plain.project, Path::new("game"));
+        assert!(!plain.window && !plain.alone && plain.scene.is_none() && plain.slot.is_none());
+        assert_eq!(plain.gpu, GpuWish::default());
+
+        let all = read("--window --gpu low game --slot auto --telemetry told").unwrap();
+        assert_eq!(all.project, Path::new("game"));
+        assert!(all.window);
+        assert_eq!(all.gpu, GpuWish::parse("low"));
+        assert_eq!(all.slot.as_deref(), Some("auto"));
+        assert_eq!(all.telemetry.as_deref(), Some(Path::new("told")));
+
+        let id = "3f9c2e8a-5d41-4b7e-9a60-1c2d3e4f5a6b";
+        let some = read(&format!("game --scene {id} --shot a.png --trial b.json")).unwrap();
+        assert_eq!(some.scene, id.parse().ok());
+        assert_eq!(some.shot.as_deref(), Some(Path::new("a.png")));
+        assert_eq!(some.trial.as_deref(), Some(Path::new("b.json")));
+    }
+
+    #[test]
+    fn a_line_that_makes_no_sense_says_why() {
+        assert_eq!(wrong("game --width"), "--width is not known");
+        assert_eq!(wrong("game --slot"), "--slot needs a value");
+        assert_eq!(wrong("game --scene here"), "here is not an id");
+        assert_eq!(wrong("one two"), "only one project can be played");
+        assert_eq!(wrong("--window"), "which project?");
+        for other in [
+            "--shot a",
+            "--trial a",
+            "--scene 3f9c2e8a-5d41-4b7e-9a60-1c2d3e4f5a6b",
+        ] {
+            assert!(wrong(&format!("game --slot 1 {other}")).starts_with("--slot does not go"));
+        }
+    }
+
+    /// Everything that can be said is in the help, and nothing else.
+    #[test]
+    fn the_help_is_complete() {
+        for word in HELP
+            .split_whitespace()
+            .filter(|word| word.starts_with("--"))
+        {
+            assert!(
+                !wrong(&format!("{word} --nothing")).contains(&format!("{word} is")),
+                "{word}"
+            );
         }
     }
 }

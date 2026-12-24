@@ -11,6 +11,7 @@
       over: "The game is over.",
       again: "Play again",
       retry: "Try again",
+      tell: "Save a report",
     },
     tr: {
       file: "Tarayıcı bu oyunu yalnız bir web sunucusundan oynatır. Bu klasörü bir siteye yükle.",
@@ -20,6 +21,7 @@
       over: "Oyun kapandı.",
       again: "Yeniden oyna",
       retry: "Yeniden dene",
+      tell: "Raporu kaydet",
     },
   };
   var language = (navigator.language || "en").slice(0, 2);
@@ -28,6 +30,34 @@
     return document.getElementById(id);
   };
 
+  // The last things that the game wrote, for whoever has to find out what went wrong.
+  var log = [];
+  ["log", "info", "warn", "error"].forEach(function (kind) {
+    var write = console[kind];
+    console[kind] = function () {
+      var line = Array.prototype.map.call(arguments, function (part) {
+        try {
+          return String(part) + ((part && part.stack && "\n" + part.stack) || "");
+        } catch (error) {
+          return "?";
+        }
+      });
+      log.push(new Date().toISOString() + " " + kind + " " + line.join(" "));
+      if (log.length > 400) log.splice(20, 1);
+      write.apply(console, arguments);
+    };
+  });
+  function report() {
+    var text = [document.title, navigator.userAgent].concat(log).join("\n");
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    link.download = "report.txt";
+    link.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(link.href);
+    }, 10000);
+  }
+
   // Shows why there is no game, and what can be done.
   window.rowlSay = function (what, button) {
     by("cover").hidden = false;
@@ -35,11 +65,17 @@
     by("text").hidden = false;
     by("text").textContent = said[what];
     by("again").hidden = !button;
+    if (by("tell")) {
+      by("tell").hidden = what !== "broke" && what !== "load";
+      by("tell").textContent = said.tell;
+    }
     if (button) {
       by("again").textContent = said[button];
       by("again").focus();
     }
   };
+  // A page of an author may have no place for it.
+  if (by("tell")) by("tell").onclick = report;
   by("again").onclick = function () {
     location.reload();
   };

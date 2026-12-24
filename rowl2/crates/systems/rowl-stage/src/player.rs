@@ -8,6 +8,7 @@ use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Shown};
 
 use rowl_game::GameError;
+use rowl_schema::Value;
 use rowl_story::Story;
 use rowl_ui::{Action, Way};
 
@@ -43,6 +44,8 @@ const SOON: Duration = Duration::from_millis(30);
 
 /// The slot of the quick save.
 const QUICK: &str = "quick";
+/// The setting of a window that fills the screen.
+const FULLSCREEN: &str = "fullscreen";
 
 /// Everything that draws. It is made anew when the graphics card was lost.
 struct Eyes {
@@ -121,6 +124,8 @@ pub struct Player {
     /// The graphics card or the surface of the window has to be opened again.
     broken: bool,
     over: bool,
+    /// Shows what is known about how the game stopped the last time.
+    report: Option<Box<dyn Fn()>>,
     /// How many pictures were shown.
     pictures: u64,
 }
@@ -134,6 +139,13 @@ impl Player {
         // Without a title there is nothing to come back to.
         new.reopen = new.menus.name().is_some().then_some(reopen);
         Ok(new)
+    }
+
+    /// Tells the player that the game stopped by itself the last time. `report` shows what is known
+    /// about that, for a button that wants it.
+    pub fn stopped(&mut self, report: Box<dyn Fn()>) {
+        self.report = Some(report);
+        self.show(Duration::ZERO, "stopped");
     }
 
     /// Writes down letters that are seen as boxes, each once.
@@ -197,6 +209,7 @@ impl Player {
             boxes: BTreeSet::new(),
             broken: false,
             over: false,
+            report: None,
             pictures: 0,
         }
     }
@@ -455,7 +468,11 @@ impl Player {
                 self.menus.saved(&self.play, done);
                 self.go_on(now);
             }
-            Some(Wish::Fullscreen) => window.set_fullscreen(!window.fullscreen()),
+            Some(Wish::Fullscreen) => self.fill_screen(window),
+            Some(Wish::Report) => match &self.report {
+                Some(report) => report(),
+                None => tracing::warn!("`report` has nothing to show"),
+            },
             Some(Wish::Auto) if self.talk.pace() == Pace::Auto => {
                 self.talk.set_pace(Pace::Own, now);
             }
@@ -465,6 +482,19 @@ impl Player {
         }
         self.talk.refresh(&self.play, now);
         self.changed = true;
+    }
+
+    /// Fills the screen, or no longer. It is so again the next time.
+    fn fill_screen(&mut self, window: &dyn Surface) {
+        let on = !window.fullscreen();
+        window.set_fullscreen(on);
+        self.play.set(FULLSCREEN, Some(Value::Bool(on)));
+    }
+
+    /// Whether the window fills the screen: what the player chose the last time, or what the
+    /// project says.
+    pub fn fullscreen(&self) -> bool {
+        self.play.setting(FULLSCREEN) != Some(&Value::Bool(false))
     }
 
     /// Closes a screen. At the title it is asked whether that is the end.
@@ -584,7 +614,10 @@ impl Player {
     /// A key while a screen is open.
     fn menu_key(&mut self, window: &dyn Surface, now: Duration, key: &Key) {
         self.settle();
+        let none = |menus: &mut Menus| menus.view().is_some_and(|view| view.choose().is_none());
         let way = match key.code.as_str() {
+            // Whoever holds a controller presses first and looks for the cross afterwards.
+            "Enter" | "NumpadEnter" | "Space" if none(&mut self.menus) => Way::Next,
             "ArrowLeft" => Way::Left,
             "ArrowRight" => Way::Right,
             "ArrowUp" => Way::Up,
@@ -610,7 +643,7 @@ impl Player {
                 return;
             }
             "Escape" | "KeyP" | "BrowserBack" if !key.repeat => return self.close(now),
-            "F11" if !key.repeat => return window.set_fullscreen(!window.fullscreen()),
+            "F11" if !key.repeat => return self.fill_screen(window),
             _ => return,
         };
         // The knob in the hand of the pointer may be another one than that of the keys.
@@ -717,7 +750,42 @@ impl Player {
         }
     }
 
+    /// What a button of a game controller is for: the key that does the same.
+    fn pad(&self, code: &str) -> Option<&'static str> {
+        let menu = self.menus.name().is_some();
+        Some(match code {
+            "GamepadSouth" => "Enter",
+            // The one to go back with.
+            "GamepadEast" => "Escape",
+            "GamepadStart" => "KeyP",
+            "GamepadSelect" => "KeyH",
+            "GamepadLeftShoulder" | "GamepadLeftTrigger" => "PageUp",
+            "GamepadRightShoulder" | "GamepadRightTrigger" if menu => "PageDown",
+            "GamepadRightShoulder" | "GamepadRightTrigger" => "ControlRight",
+            "GamepadWest" if !menu => "KeyA",
+            "GamepadNorth" if !menu => "Tab",
+            _ => return None,
+        })
+    }
+
     fn key(&mut self, window: &dyn Surface, now: Duration, key: &Key) {
+        let own;
+        let key = if key.code.starts_with("Gamepad") {
+            let Some(code) = self.pad(&key.code) else {
+                return;
+            };
+            own = Key {
+                code: code.to_owned(),
+                ..key.clone()
+            };
+            // Whoever lets it go in a menu that opened meanwhile lets go of the same.
+            if !own.down && own.code == "PageDown" {
+                self.let_go(now);
+            }
+            &own
+        } else {
+            key
+        };
         let hold = matches!(key.code.as_str(), "ControlLeft" | "ControlRight");
         if hold && !key.down {
             self.let_go(now);
@@ -762,7 +830,7 @@ impl Player {
                 self.play.save_now(QUICK, picture.as_deref());
             }
             "F9" => self.play.load(QUICK),
-            "F11" => return window.set_fullscreen(!window.fullscreen()),
+            "F11" => return self.fill_screen(window),
             code => {
                 let digit = code
                     .strip_prefix("Digit")

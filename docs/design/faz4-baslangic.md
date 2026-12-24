@@ -27,8 +27,8 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 |---|---|---|
 | 104 | Web oyuncusu | **Bitti.** Örnek proje Chrome ve Firefox'ta baştan sona oynanır; ses, dokunma ve kayıt çalışır |
 | 105 | Web çıktısı | **Bitti.** Editör tek zip verir; içindekiler herhangi bir sunucuda açılır |
-| 106 | Oyunun çökme kaydı ve sorun çıktısı | Çöken oyun yanında okunur bir dosya bırakır; oyuncu tek düğmeyle paylaşabilir |
-| 107 | Oyun kumandası, tam ekran ve komut satırı denetimi | Envanterdeki satırlar sınamalı |
+| 106 | Oyunun çökme kaydı ve sorun çıktısı | **Bitti.** Çöken oyun yanında okunur bir dosya bırakır; oyuncu tek düğmeyle paylaşabilir |
+| 107 | Oyun kumandası, tam ekran ve komut satırı denetimi | **Bitti.** Envanterdeki satırlar sınamalı |
 | 108 | Kurulum: Linux ve Windows | Linux'ta menü kaydı; Windows'ta kurucu Wine'da kurar ve kaldırır |
 | 109 | Google Play paketi (AAB) | `bundletool` doğrular, emülatörde kurulur |
 | 110 | Oyun güncellemesi (K39) | Fark paketi uygulanır; bozuk paket reddedilir; eski kayıt açılır |
@@ -43,3 +43,32 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 
 | İş | Commit | Ne oldu |
 |---|---|---|
+| 104, 105 | `883aa5c` | Web oyuncusu ve editörden web çıktısı; ayrıntı `derleme-dagitim.md` |
+| 106, 107 | bu commit | Aşağıda |
+
+### Çökme raporu (iş 106)
+
+Oyun çalışırken günlüğünü `<durum klasörü>/rowl/reports/<oyun kimliği>/run-<zaman>.txt` dosyasına yazar ve düzgün bitince dosyayı siler. Çöken, sistemin öldürdüğü ya da donup kapatılan oyun dosyayı bırakır; sonraki açılış onu `stopped-<zaman>.txt` yapar ve `stopped` ekranını açar (yazar bu ekranı ötekiler gibi değiştirebilir ya da kapatabilir). "Raporu göster" bilgisayarda dosyayı açar, Android'de paylaşma menüsünü. Arka planda sistemin kapattığı telefon oyunu çökme sayılmaz. En çok 5 rapor ve dosya başına 512 KB; ev klasörünün adı yazılmaz; hiçbir şey kendiliğinden gönderilmez. Web'de rapor hata ekranındaki düğmeyle iner.
+
+Denenen: Linux (gerçek pencere, `SIGKILL`), Android emülatörü (`am crash`, arka planda `am kill`, paylaşma menüsü), Chrome ve Firefox. Sinyalle çökmede yığın izi yoktur, yalnız son günlük satırları vardır.
+
+### Oyun kumandası, tam ekran, komut satırı (iş 107)
+
+Kumandanın düğmeleri konumlarıyla adlandırılır (`GamepadSouth` en alttaki), yön çaprazı ve sol çubuk ok tuşlarıdır ve basılı tutulunca yinelenir. Bilgisayarda ve tarayıcıda `gilrs` okur; Android'de düğmeler pencereye tuş olarak gelir.
+
+| Düğme | Hikâyede | Ekranda |
+|---|---|---|
+| Güney (A, ✕) | İlerle, seçeneği seç | Seçili düğmeye bas; hiçbiri seçili değilse ilkini seç |
+| Doğu (B, ○) | Duraklat | Kapat |
+| Batı (X, □) | Otomatik | – |
+| Kuzey (Y, △) | Atla | – |
+| Sol omuz ve tetik | Bir adım geri | Yukarı sayfa |
+| Sağ omuz ve tetik | Basılıyken atla | Aşağı sayfa |
+| Start | Duraklat | Kapat |
+| Select | Geçmiş | Geçmişi kapat |
+
+Android'de çubuk ve çapraz için `android-activity` kitaplığının değiştirilmiş kopyası kullanılır (`vendor/android-activity/ROWL.md`). Tuşları oyuncunun ya da yazarın değiştirmesi yoktur (Faz 6 adayı).
+
+Tam ekran F11 ve ayarlar ekranından açılıp kapanır, seçim saklanır (`fullscreen` ayarı; yazar projede ilk hâlini verebilir). `--window` her zaman pencerede açar. Komut satırında eski motordan `--width`, `--height`, `--title`, `--title-state`, `--no-vsync` ve `--print-game-identity` alınmadı: boyutu ve adı proje söyler, ötekiler eski sınama düzenine aitti.
+
+Denenen: Linux'ta ve Android emülatöründe sanal kumanda aygıtı (`uinput`), Chrome ve Firefox'ta sahte `Gamepad`. Gerçek kumanda ve Windows denenmedi.

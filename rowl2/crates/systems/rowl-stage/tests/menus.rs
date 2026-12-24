@@ -901,7 +901,21 @@ fn the_story_is_told_in_the_language() {
     assert_eq!(play.catalog().language(), "de");
 }
 
-const SCREENS: [&str; 10] = [
+#[test]
+fn a_game_that_stopped_has_a_report_to_show() {
+    let folder = translated();
+    let mut play = open(&folder, &Arc::new(MemoryStorage::default()));
+    let mut menus = Menus::at_title(&mut play);
+    assert!(menus.show(&play, "stopped"));
+    assert_eq!(buttons(&mut menus), ["report", "close"]);
+    assert_eq!(press(&mut menus, &mut play, "report"), Some(Wish::Report));
+    // It can be shown again until the player goes on.
+    assert_eq!(menus.name(), Some("stopped"));
+    press(&mut menus, &mut play, "close");
+    assert_eq!(menus.name(), Some("title"));
+}
+
+const SCREENS: [&str; 11] = [
     "title",
     "pause",
     "history",
@@ -912,6 +926,7 @@ const SCREENS: [&str; 10] = [
     "preferences",
     "overwrite",
     "delete",
+    "stopped",
 ];
 
 /// Every screen of the engine, for a player who reads large letters or none.
