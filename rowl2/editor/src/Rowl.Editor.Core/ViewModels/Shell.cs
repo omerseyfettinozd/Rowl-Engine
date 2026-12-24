@@ -16,6 +16,14 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private string? name;
     private EditorServices? services;
 
+    /// <summary>The projects of this person; without it none are remembered.</summary>
+    public ProjectShelf? Shelf { get; init; }
+
+    /// <summary>What is seen while no project is open.</summary>
+    public HomeViewModel? Home => Shelf is null ? null : home ??= new HomeViewModel(this, Shelf);
+
+    private HomeViewModel? home;
+
     [ObservableProperty]
     public partial PanelSet? Panels { get; private set; }
 
@@ -29,7 +37,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public partial string Title { get; private set; } = Words.Get("App.Title");
 
     [ObservableProperty]
-    public partial string? Notice { get; private set; } = Words.Get("App.Welcome");
+    public partial string? Notice { get; private set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
@@ -55,7 +63,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void Speak()
     {
         AddActions();
-        Notice = session is null ? Words.Get("App.Welcome") : null;
+        Notice = null;
+        home = null;
         Title = TitleOf(name);
         if (Panels is { } old)
         {
@@ -73,6 +82,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Actions.Add(id, keys, () => Asked?.Invoke(id));
         }
+        Actions.Add("home", "", Leave, () => session is not null && Shelf is not null);
         Actions.Add("undo", "Ctrl+Z", () => UndoCommand.Execute(null), () => UndoCommand.CanExecute(null));
         Actions.Add("redo", "Ctrl+Y|Ctrl+Shift+Z", () => RedoCommand.Execute(null), () => RedoCommand.CanExecute(null));
         DeskActions.AddTo(Actions, this);
@@ -139,7 +149,54 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Title = TitleOf(name);
         services = new EditorServices(next, next, events, new SelectionService(events));
         Panels = new PanelSet(Registry, services);
+        Shelf?.Opened(folder, name);
+        _ = PictureAsync(next);
         return true;
+    }
+
+    /// <summary>Goes back to where no project is open.</summary>
+    public void Leave()
+    {
+        opening++;
+        if (session is { } open)
+        {
+            // It is asked before the project is closed, so it is still answered.
+            _ = PictureAsync(open);
+        }
+        Close();
+        Notice = null;
+        Title = TitleOf(null);
+        home?.Tell(null);
+        home?.Refresh();
+    }
+
+    /// <summary>The first scene, for the list of projects.</summary>
+    private async Task PictureAsync(ProjectSession project)
+    {
+        const int Width = 480;
+        if (Shelf is not { Draw: not null } shelf)
+        {
+            return;
+        }
+        try
+        {
+            var outline = await project.OutlineAsync();
+            if (outline.Project?.StartScene is { } scene && outline.Project.Resolution is [> 0 and var wide, > 0 and var high])
+            {
+                var height = Math.Clamp((int)((long)Width * high / wide), 1, 2 * Width);
+                var pixels = new byte[Width * height * 4];
+                await project.DrawAsync(scene, Width, height, pixels);
+                await Task.Run(() => shelf.Picture(project.Folder, Width, height, pixels));
+                if (session is null)
+                {
+                    home?.Refresh();
+                }
+            }
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            // It keeps the picture that it has.
+        }
     }
 
     /// <summary>The author has come back from another program that may have changed files.</summary>

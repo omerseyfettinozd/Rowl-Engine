@@ -25,6 +25,7 @@ bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
 rowl-anim = { path = "crates/systems/rowl-anim" }
 rowl-audio = { path = "crates/systems/rowl-audio" }
 rowl-basis = { path = "crates/core/rowl-basis" }
+rowl-convert = { path = "crates/tools/rowl-convert" }
 rowl-editor-core = { path = "crates/bridge/rowl-editor-core" }
 rowl-frame = { path = "crates/core/rowl-frame" }
 rowl-l10n = { path = "crates/systems/rowl-l10n" }

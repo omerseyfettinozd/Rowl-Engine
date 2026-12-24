@@ -25,6 +25,7 @@ public sealed class PaletteView : Panel
     private readonly TextBox box;
     private readonly ListBox list;
     private readonly Border dialog;
+    private Point pressed;
 
     public PaletteView(PaletteList model, Action close)
     {
@@ -48,6 +49,10 @@ public sealed class PaletteView : Panel
         var nothing = new TextBlock { Text = Words.Get("Palette.Nothing"), Classes = { "second" }, Margin = new Thickness(16) };
         void Tell() => nothing.IsVisible = model.Items.Count == 0;
         model.PropertyChanged += (_, _) => Tell();
+        // The keyboard is in the box all the time, so the box says what is chosen.
+        void Say() => AutomationProperties.SetItemStatus(box, model.Selected is { } item ? $"{item.Name}, {item.Detail}" : Words.Get("Palette.Nothing"));
+        model.PropertyChanged += (_, _) => Say();
+        Say();
         Tell();
         var head = new Border { Padding = new Thickness(8), BorderThickness = new Thickness(0, 0, 0, 1), Child = box };
         head.Bind(Border.BorderBrushProperty, head.GetResourceObservable("Rowl.LineThin"));
@@ -63,6 +68,7 @@ public sealed class PaletteView : Panel
         behind.PointerPressed += (_, _) => close();
         Children.AddRange([behind, dialog]);
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
+        list.AddHandler(PointerPressedEvent, (_, what) => pressed = what.GetPosition(this), RoutingStrategies.Tunnel, handledEventsToo: true);
         list.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -108,7 +114,9 @@ public sealed class PaletteView : Panel
 
     private void OnReleased(object? sender, PointerReleasedEventArgs what)
     {
-        if (what.InitialPressMouseButton == MouseButton.Left && (what.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: PaletteItem item } row
+        const double Still = 10;
+        // A finger that moved the list chose nothing.
+        if (Point.Distance(pressed, what.GetPosition(this)) < Still && what.InitialPressMouseButton == MouseButton.Left && (what.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: PaletteItem item } row
             && new Rect(row.Bounds.Size).Contains(what.GetPosition(row)))
         {
             model.Selected = item;

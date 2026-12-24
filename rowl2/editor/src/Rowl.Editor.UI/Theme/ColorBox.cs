@@ -272,7 +272,15 @@ public abstract class ColorField : Control
 
         public double LargeChange => 10;
 
-        public void SetValue(double value) => owner.GoTo(value / 100);
+        public void SetValue(double value)
+        {
+            if (double.IsFinite(value))
+            {
+                var before = Value;
+                owner.GoTo(value / 100);
+                RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, before, Value);
+            }
+        }
 
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
     }

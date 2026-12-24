@@ -1,0 +1,48 @@
+{
+  "format": "rowl.scene/1",
+  "id": "1f634194-7aed-5e6f-b74e-6dc0d163e7b1",
+  "title": "@Template.FirstScene",
+  "chapter": "dc0bc011-fc68-5656-930a-8ce76a761ce7",
+  "objects": [
+    {
+      "id": "714cde6c-d653-5d01-88f2-202cdbdb0bf1",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ee59045e-0650-5dae-b844-aa4c648e4138",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              800
+            ],
+            "size": [
+              1600,
+              220
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "093e05be-8bb0-5cac-9b32-9deb3afd6eb9",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "82d273da-18d5-500b-9774-9079c4f85a4b",
+                "text": "@Template.FirstLine"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

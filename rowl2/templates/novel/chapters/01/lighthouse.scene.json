@@ -1,0 +1,83 @@
+{
+  "format": "rowl.scene/1",
+  "id": "a7055b88-49bd-5359-a9d7-2b89a4cfb55e",
+  "title": "@Template.Lighthouse",
+  "chapter": "9872a804-6592-596e-9c49-6bff12b49c11",
+  "objects": [
+    {
+      "id": "62d29ec5-700c-58d8-9926-681b239d9bcd",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "94551f5f-9617-5a64-8f90-e68aeb91e3b7",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "388c242a-735f-5804-8dc5-a92cb0f09284",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/lighthouse.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "1123e188-386b-59a3-8c60-14354592dd00",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a84051cf-c758-5ebb-8c14-2aa228139ea6",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              800
+            ],
+            "size": [
+              1600,
+              220
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "4d5d6368-9377-52e6-abdf-35a0b4d869fb",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "e573860a-cfb6-5479-b09e-6b9c7781f1f1",
+                "text": "@Template.Novel.4"
+              },
+              {
+                "content_id": "65754220-5320-5b56-9aeb-8e0f81f06170",
+                "text": "@Template.Novel.5"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

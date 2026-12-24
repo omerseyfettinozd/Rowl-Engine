@@ -7,7 +7,7 @@ namespace Rowl.Editor.Core.Services;
 /// </summary>
 public sealed class LanguageFolder(string folder)
 {
-    private const long Longest = 4 * 1024 * 1024;
+    public const long Longest = 4 * 1024 * 1024;
 
     /// <summary>Makes all of them known; those that cannot be read are left out.</summary>
     public void Load()
@@ -43,22 +43,49 @@ public sealed class LanguageFolder(string folder)
     public EditorLanguage Add(string text)
     {
         var added = Words.Add(text);
-        Directory.CreateDirectory(folder);
-        File.WriteAllText(PathOf(added.Code), text);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            foreach (var before in FilesOf(added.Code))
+            {
+                File.Delete(before);
+            }
+            File.WriteAllText(PathOf(added.Code), text);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // It would be gone at the next start.
+            Words.Remove(added.Code);
+            Load();
+            throw;
+        }
         return added;
     }
 
     public void Remove(string code)
     {
         Words.Remove(code);
-        // Somebody may have given the file another name.
-        foreach (var file in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json") : [])
+        foreach (var file in FilesOf(code))
         {
-            if (Path.GetFileNameWithoutExtension(file).Equals(code, StringComparison.OrdinalIgnoreCase))
+            File.Delete(file);
+        }
+    }
+
+    /// <summary>Somebody who put a file there by hand may have given it any name.</summary>
+    private List<string> FilesOf(string code)
+    {
+        bool Has(FileInfo file)
+        {
+            try
             {
-                File.Delete(file);
+                return file.Length <= Longest && Words.CodeOf(File.ReadAllText(file.FullName)) == code;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return false;
             }
         }
+        return [.. new DirectoryInfo(folder) is { Exists: true } all ? all.EnumerateFiles("*.json").Where(Has).Select(file => file.FullName) : []];
     }
 
     private string PathOf(string code) => Path.Combine(folder, $"{code}.json");

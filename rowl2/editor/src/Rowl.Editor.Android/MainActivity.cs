@@ -26,16 +26,12 @@ public sealed class MainActivity : AvaloniaMainActivity
 {
     private static ShellViewModel? Shell => (Avalonia.Application.Current as EditorApp)?.Shell;
 
-    /// <summary>The window that is seen, for what the system shows above it.</summary>
-    internal static MainActivity? Seen { get; private set; }
-
     /// <summary>Only the first window opens a project by itself.</summary>
     private static bool started;
 
     protected override async void OnStart()
     {
         base.OnStart();
-        Seen = this;
         if (Shell is { Folder: not null } shell)
         {
             await shell.ReturnAsync();
@@ -56,15 +52,9 @@ public sealed class MainActivity : AvaloniaMainActivity
         Shell?.SaveLayout();
         (Avalonia.Application.Current as EditorApp)?.Settings.Save();
         DeviceProjects.Last = Shell?.Folder;
-        Seen = Seen == this ? null : Seen;
         base.OnStop();
     }
 
-    protected override void OnDestroy()
-    {
-        DeviceProjects.Forget();
-        base.OnDestroy();
-    }
 }
 
 [Application]
@@ -82,6 +72,8 @@ internal sealed class AndroidPlatform : IPlatform
     public ITextStore Layouts { get; } = new TextFile(Path.Combine(DeviceProjects.Private, "layout.json"));
 
     public ITextStore Settings { get; } = new TextFile(Path.Combine(DeviceProjects.Private, "settings.json"));
+
+    public string Own => DeviceProjects.Private;
 
     public LanguageFolder Languages { get; } = new(Path.Combine(DeviceProjects.Private, "languages"));
 

@@ -10,12 +10,15 @@
     <Panel>
       <DockPanel x:Name="Everything">
         <WrapPanel DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="12,8">
-          <Button x:Name="Open" Content="{ui:Word App.Open}" Click="OnOpen" />
-          <Button x:Name="Undo" Classes="icon" Command="{Binding UndoCommand}"
+          <Button x:Name="Home" Classes="icon" Click="OnHome" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  ToolTip.Tip="{ui:Word Action.home}" AutomationProperties.Name="{ui:Word Action.home}">
+            <t:Icon Kind="Folder" />
+          </Button>
+          <Button x:Name="Undo" Classes="icon" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding UndoCommand}"
                   ToolTip.Tip="{ui:Word App.Undo}" AutomationProperties.Name="{ui:Word App.Undo}">
             <t:Icon Kind="Undo" />
           </Button>
-          <Button x:Name="Redo" Classes="icon" Command="{Binding RedoCommand}"
+          <Button x:Name="Redo" Classes="icon" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding RedoCommand}"
                   ToolTip.Tip="{ui:Word App.Redo}" AutomationProperties.Name="{ui:Word App.Redo}">
             <t:Icon Kind="Redo" />
           </Button>

@@ -99,11 +99,27 @@ public sealed class WordsTests : IDisposable
         Assert.Equal(1.0, Words.Find("az").Done);
         Words.Remove("az");
         File.WriteAllText(Path.Combine(folder, "bad.json"), "{");
+        File.Move(Path.Combine(folder, "az.json"), Path.Combine(folder, "mine.json"));
         languages.Load();
         Assert.Equal("Azərbaycanca", Words.Find("az").Name);
         languages.Remove("az");
         languages.Load();
         Assert.Equal("en", Words.Find("az").Code);
+    }
+
+    [Fact]
+    public void A_language_that_cannot_be_kept_is_not_used()
+    {
+        File.WriteAllText(folder, "a file is where the folder should be");
+        try
+        {
+            Assert.ThrowsAny<IOException>(() => new LanguageFolder(folder).Add("""{"Language.Code": "de"}"""));
+            Assert.Equal("en", Words.Find("de").Code);
+        }
+        finally
+        {
+            File.Delete(folder);
+        }
     }
 
     [Fact]
@@ -123,6 +139,7 @@ public sealed class WordsTests : IDisposable
         page.Language = null;
         Assert.Equal("de", service.Now.Language);
         page.RemoveCommand.Execute("de");
+        Assert.Null(service.Now.Language);
         Assert.DoesNotContain(page.Languages, one => one.Code == "de");
         Assert.Null(page.Language!.Code);
     }
@@ -203,6 +220,13 @@ public sealed class WordsTests : IDisposable
         Assert.Equal(list.Items[^1], list.Selected);
         list.Step(1);
         Assert.Equal(list.Items[0], list.Selected);
+        list.Step(8);
+        list.Step(-8);
+        Assert.Equal(list.Items[0], list.Selected);
+        list.Step(-8);
+        Assert.Equal(list.Items[0], list.Selected);
+        list.Step(int.MaxValue / 2);
+        Assert.Equal(list.Items[^1], list.Selected);
         list.Query = "qqq";
         list.Step(1);
         Assert.Null(list.Selected);

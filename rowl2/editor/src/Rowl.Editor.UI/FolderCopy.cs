@@ -11,17 +11,20 @@ public static class FolderCopy
     /// <summary>What the editor keeps in a project; it goes with it.</summary>
     private const string Notes = ".rowl-editor";
 
+    /// <summary>What a folder is called until all of it is there.</summary>
+    private const string Half = ".copy-";
+
     /// <summary>Copies a folder into a new one below <paramref name="home"/>, all of it or nothing.</summary>
     /// <returns>Where it is now; a number is added to a name that is taken.</returns>
     public static async Task<string> TakeAsync(IStorageFolder from, string home)
     {
         Directory.CreateDirectory(home);
         // What is left of a copy during which the program was ended. There is only one at a time.
-        foreach (var half in Directory.EnumerateDirectories(home, ".*").ToList())
+        foreach (var half in Directory.EnumerateDirectories(home, Half + "*").ToList())
         {
             Directory.Delete(half, recursive: true);
         }
-        var coming = Path.Combine(home, $".{Guid.NewGuid():N}");
+        var coming = Path.Combine(home, $"{Half}{Guid.NewGuid():N}");
         try
         {
             await TakeInto(from, coming);

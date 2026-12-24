@@ -55,6 +55,17 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_project_open(byte* folder, nuint folder_length, ulong* project);
 
         /// <summary>
+        ///  Makes a project of the old engine into one of this engine. `to` must not be there yet, or be
+        ///  empty; `from` stays as it is. What could not be taken over is in `rowl_answer`, as a list of
+        ///  texts.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_project_convert", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_project_convert(byte* from, nuint from_length, byte* to, nuint to_length);
+
+        /// <summary>
         ///  Closes a project. Its listeners are not called any more after this.
         /// </summary>
         [DllImport(__DllName, EntryPoint = "rowl_project_close", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

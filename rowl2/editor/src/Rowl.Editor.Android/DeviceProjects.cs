@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
-using Android.App;
-using Android.Widget;
-using Avalonia.Android;
 using Avalonia.Controls;
-using Rowl.Editor.Core;
 using Rowl.Editor.UI;
 
 namespace Rowl.Editor.Android;
@@ -24,8 +20,6 @@ internal sealed class DeviceProjects : IProjectPicker
     /// could not write it.
     /// </summary>
     private static string Home { get; } = Path.Combine(Private, "projects");
-
-    private static AlertDialog? shown;
 
     private static readonly string LastFile = Path.Combine(Private, "last-project");
 
@@ -60,68 +54,22 @@ internal sealed class DeviceProjects : IProjectPicker
         }
     }
 
-    public async Task<string?> PickAsync(TopLevel window, string? open)
+    string IProjectPicker.Home => Home;
+
+    /// <summary>Only the editor sees them.</summary>
+    public bool IsOpen => false;
+
+    public async Task<string?> PickAsync(TopLevel window, string title)
     {
-        Directory.CreateDirectory(Home);
-        var known = Directory.GetDirectories(Home)
-            .Where(folder => !Path.GetFileName(folder).StartsWith('.')).Order(StringComparer.CurrentCulture).ToArray();
-        string[] more = open is null
-            ? [Words.Get("App.TakeFolder")] : [Words.Get("App.TakeFolder"), Words.Get("App.GiveFolder")];
-        var chosen = await ChooseAsync([.. known.Select(folder => Path.GetFileName(folder)!), .. more]);
-        if (chosen < 0)
-        {
-            return null;
-        }
-        if (chosen < known.Length)
-        {
-            return known[chosen];
-        }
-        var take = chosen == known.Length;
         try
         {
-            using var folder = await FolderPicker.AskAsync(window, take ? "App.TakeFolder" : "App.GiveFolder");
-            if (folder is null)
-            {
-                return null;
-            }
-            if (take)
-            {
-                return await FolderCopy.TakeAsync(folder, Home);
-            }
-            await FolderCopy.GiveAsync(open!, folder);
-            Toast.MakeText(Program, Words.Get("App.Given"), ToastLength.Short)!.Show();
-            return null;
+            using var folder = await FolderPicker.AskAsync(window, title);
+            return folder is null ? null : await FolderCopy.TakeAsync(folder, Home);
         }
         catch (Java.Lang.Exception error)
         {
             // The program that keeps the folder said no in its own way, or there is none to choose with.
             throw new IOException(error.Message, error);
         }
-    }
-
-    /// <summary>The window goes away, and the list with it.</summary>
-    public static void Forget() => shown?.Dismiss();
-
-    /// <summary>A list of the system; -1 when nothing was chosen.</summary>
-    private static Task<int> ChooseAsync(string[] names)
-    {
-        var chosen = new TaskCompletionSource<int>();
-        if (MainActivity.Seen is not { } activity)
-        {
-            return Task.FromResult(-1);
-        }
-        var list = new AlertDialog.Builder(activity);
-        list.SetTitle(Words.Get("App.Open"));
-        list.SetItems(names, (_, what) => chosen.TrySetResult(what.Which));
-        var dialog = list.Create()!;
-        // This comes after a choice too, which stays then.
-        dialog.DismissEvent += (_, _) =>
-        {
-            shown = null;
-            chosen.TrySetResult(-1);
-        };
-        shown = dialog;
-        dialog.Show();
-        return chosen.Task;
     }
 }

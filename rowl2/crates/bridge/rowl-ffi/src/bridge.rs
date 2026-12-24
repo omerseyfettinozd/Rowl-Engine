@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use rowl_convert::ConvertError;
 use rowl_editor_core::{EditError, Editor};
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
@@ -210,6 +211,18 @@ pub(crate) fn open(folder: &str) -> Outcome<u64> {
     let handle = projects.last;
     projects.open.insert(handle, Arc::new(project));
     Ok(handle)
+}
+
+pub(crate) fn convert(from: &str, to: &str) -> Outcome<String> {
+    let report = rowl_convert::convert_folder(Path::new(from), Path::new(to)).map_err(|error| {
+        let status = match error {
+            ConvertError::Io { .. } | ConvertError::Target(_) => RowlStatus::File,
+            _ => RowlStatus::Project,
+        };
+        Failure::new(status, error.to_string())
+    })?;
+    let lines: Vec<String> = report.iter().map(ToString::to_string).collect();
+    Ok(Json::from(lines).to_string())
 }
 
 pub(crate) fn close(handle: u64) -> Outcome<()> {

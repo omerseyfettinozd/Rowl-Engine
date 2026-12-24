@@ -275,6 +275,9 @@ public sealed partial class LanguagePage : SettingsPage
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>A file could not be read or written.</summary>
+    public void Tell(string notice) => Notice = notice;
+
     /// <summary>What people get to translate: the language that is chosen now.</summary>
     public static (string Name, string Text) Template => ($"rowl-{Words.Language}.json", Words.Write(Words.Language));
 
@@ -285,7 +288,7 @@ public sealed partial class LanguagePage : SettingsPage
         {
             var added = folder.Add(text);
             Notice = Words.Get("Settings.Language.Added", added.Name);
-            if (service.Now.Language == added.Code)
+            if (Words.Language == added.Code)
             {
                 // It is used already, but these are other words.
                 service.Change(now => now with { });
@@ -313,7 +316,9 @@ public sealed partial class LanguagePage : SettingsPage
         {
             Notice = error.Message;
         }
-        service.Change(now => now with { });
+        // Otherwise it would be chosen again as soon as somebody adds it.
+        var gone = Words.Languages.All(one => one.Code != code);
+        service.Change(now => gone && now.Language == code ? now with { Language = null } : now with { });
         Refresh();
     }
 

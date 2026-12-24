@@ -56,6 +56,7 @@ internal sealed class ApartWindows(ShellViewModel shell, PanelViews views, Look 
             Height = area.Height,
             MinWidth = Desk.LeastWidth,
             MinHeight = Desk.LeastHeight,
+            FlowDirection = Words.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             Content = scaled,
         };
         var place = new PixelPoint((int)area.X, (int)area.Y);

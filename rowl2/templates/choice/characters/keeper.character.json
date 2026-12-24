@@ -1,0 +1,24 @@
+{
+  "format": "rowl.character/1",
+  "id": "43b8b9fe-297e-5d33-ac0d-0a9c5423ad5e",
+  "name": "@Template.Keeper",
+  "color": "#f6d98e",
+  "layers": [
+    {
+      "name": "body",
+      "image": "asset:images/keeper-calm.png"
+    }
+  ],
+  "expressions": {
+    "@Template.Calm": {},
+    "@Template.Smiling": {
+      "body": "asset:images/keeper-smiling.png"
+    },
+    "@Template.Worried": {
+      "body": "asset:images/keeper-worried.png"
+    },
+    "@Template.Angry": {
+      "body": "asset:images/keeper-angry.png"
+    }
+  }
+}

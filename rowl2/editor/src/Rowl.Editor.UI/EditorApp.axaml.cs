@@ -32,6 +32,9 @@ public interface IPlatform
 
     IProjectPicker Projects { get; }
 
+    /// <summary>The folder for what the editor keeps for itself.</summary>
+    string Own { get; }
+
     /// <summary>How the controls look that only this platform has.</summary>
     IEnumerable<IStyle> Styles { get; }
 }
@@ -70,7 +73,9 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         BuiltInPanels.AddTo(registry);
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, platform.LongText);
-        Shell = new ShellViewModel(registry, platform.Layouts);
+        var shelf = new ProjectShelf(platform.Projects.Home, platform.Own) { Draw = Pictures.Save };
+        _ = Task.Run(shelf.CleanUp);
+        Shell = new ShellViewModel(registry, platform.Layouts) { Shelf = shelf };
         Shell.Actions.Chosen = Settings.Now.Keys;
         Look = new Look(this, Settings);
         Root Main() => new(this, () => new MainView(Shell, views, platform, Settings, Look, platform.Languages));

@@ -44,6 +44,23 @@ public sealed unsafe class EngineProject : IDisposable
     }
 
     /// <summary>
+    /// Makes a project of the old engine into one of this one, in a folder that is empty. The other one
+    /// stays as it is.
+    /// </summary>
+    /// <returns>What could not be taken over.</returns>
+    public static IReadOnlyList<string> Convert(string from, string to)
+    {
+        Engine.NeedVersion();
+        var (source, target) = (Encoding.UTF8.GetBytes(from), Encoding.UTF8.GetBytes(to));
+        fixed (byte* first = source, second = target)
+        {
+            Engine.Check(NativeMethods.rowl_project_convert(first, (nuint)source.Length, second, (nuint)target.Length));
+        }
+        using var report = JsonDocument.Parse(Engine.Read(NativeMethods.rowl_answer));
+        return [.. report.RootElement.EnumerateArray().Select(line => line.GetString()!)];
+    }
+
+    /// <summary>
     /// Does what an author wants, such as <c>{"do": "add_scene", "title": "Garden"}</c>. The answer has the
     /// ids of what is new in <c>made</c>.
     /// </summary>

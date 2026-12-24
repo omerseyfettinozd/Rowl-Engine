@@ -1,0 +1,459 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Collections.Specialized;
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Rowl.Editor.Core;
+using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.UI.Theme;
+
+namespace Rowl.Editor.UI;
+
+/// <summary>The projects that there are, and how to begin a new one.</summary>
+public sealed class HomeView : UserControl
+{
+    private readonly HomeViewModel model;
+    private readonly IProjectPicker projects;
+    private readonly StackPanel all = new() { Spacing = 14, MaxWidth = 992, Margin = new Thickness(24, 20, 24, 40) };
+    private readonly Border maker = new() { Classes = { "panel" }, Padding = new Thickness(16) };
+    private readonly TextBox name = new();
+
+    public HomeView(HomeViewModel model, IProjectPicker projects, Action openFolder)
+    {
+        (this.model, this.projects) = (model, projects);
+        DataContext = model;
+        var open = new Button { Name = "OpenFolder", Content = Words.Get("App.Open"), VerticalAlignment = VerticalAlignment.Top };
+        open.Click += (_, _) => openFolder();
+        DockPanel.SetDock(open, Dock.Right);
+        var head = new DockPanel
+        {
+            Children =
+            {
+                open,
+                new StackPanel
+                {
+                    Spacing = 4,
+                    Children =
+                    {
+                        Heading("Home.Title", "title"),
+                        new TextBlock { Text = Words.Get("Home.About"), Classes = { "second" }, TextWrapping = TextWrapping.Wrap },
+                    },
+                },
+            },
+        };
+        all.Children.AddRange([head, Notice(), Maker(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates()]);
+        Content = new ScrollViewer { Content = all };
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        model.PropertyChanged += OnModel;
+        model.Refresh();
+        ShowMaker();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        model.PropertyChanged -= OnModel;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        all.Margin = e.NewSize.Width < 600 ? new Thickness(8, 8, 8, 32) : new Thickness(24, 20, 24, 40);
+    }
+
+    private void OnModel(object? sender, PropertyChangedEventArgs what)
+    {
+        if (what.PropertyName == nameof(model.Chosen))
+        {
+            ShowMaker();
+        }
+    }
+
+    private void ShowMaker()
+    {
+        maker.IsVisible = model.Chosen is not null;
+        if (maker.IsVisible)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                maker.BringIntoView();
+                name.Focus();
+                name.SelectAll();
+            });
+        }
+    }
+
+    private static TextBlock Heading(string key, string kind)
+    {
+        var heading = new TextBlock { Text = Words.Get(key), Classes = { kind }, Margin = new Thickness(0, kind == "heading" ? 12 : 0, 0, 0) };
+        AutomationProperties.SetHeadingLevel(heading, kind == "heading" ? 2 : 1);
+        return heading;
+    }
+
+    private WrapPanel Notice()
+    {
+        var text = new TextBlock { [!TextBlock.TextProperty] = new Binding(nameof(model.Notice)), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetLiveSetting(text, AutomationLiveSetting.Polite);
+        return new WrapPanel
+        {
+            ItemSpacing = 12,
+            LineSpacing = 6,
+            [!IsVisibleProperty] = new Binding(nameof(model.Notice)) { Converter = Avalonia.Data.Converters.ObjectConverters.IsNotNull },
+            Children =
+            {
+                text,
+                new Button { Name = "BringBack", Content = Words.Get("Home.BringBack"), Command = model.BringBackCommand, [!IsVisibleProperty] = new Binding(nameof(model.CanBringBack)) },
+            },
+        };
+    }
+
+    /// <summary>What a new project needs: a name, and a place where there is more than one.</summary>
+    private Border Maker()
+    {
+        name.Name = "NewName";
+        name.MaxLength = 200;
+        name.Bind(TextBox.TextProperty, new Binding(nameof(model.Name)) { Mode = BindingMode.TwoWay });
+        name.KeyDown += (_, what) =>
+        {
+            if (what.Key == Key.Enter && model.CreateCommand.CanExecute(null))
+            {
+                what.Handled = true;
+                model.CreateCommand.Execute(null);
+            }
+        };
+        AutomationProperties.SetName(name, Words.Get("Home.Name"));
+        maker.KeyDown += (_, what) =>
+        {
+            if (what.Key == Key.Escape)
+            {
+                what.Handled = true;
+                model.CancelCommand.Execute(null);
+            }
+        };
+        var place = new Button { Content = Words.Get("Home.Change") };
+        place.Click += async (_, _) =>
+        {
+            try
+            {
+                if (TopLevel.GetTopLevel(this) is { } window && await projects.PickAsync(window, "Home.Into") is { } folder)
+                {
+                    model.Into = folder;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                model.Tell(error.Message);
+            }
+        };
+        DockPanel.SetDock(place, Dock.Right);
+        maker.Child = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { [!TextBlock.TextProperty] = new Binding($"{nameof(model.Chosen)}.{nameof(Core.Services.Template.Name)}"), Classes = { "heading" } },
+                new TextBlock { Text = Words.Get("Home.Name"), Classes = { "second" } },
+                name,
+                new DockPanel
+                {
+                    IsVisible = projects.IsOpen,
+                    Children =
+                    {
+                        place,
+                        new TextBlock
+                        {
+                            [!TextBlock.TextProperty] = new Binding(nameof(model.Into)) { StringFormat = Words.Get("Home.Into") + ": {0}" },
+                            Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
+                        },
+                    },
+                },
+                new WrapPanel
+                {
+                    ItemSpacing = 8,
+                    LineSpacing = 8,
+                    Margin = new Thickness(0, 4, 0, 0),
+                    Children =
+                    {
+                        new Button { Name = "Create", Content = Words.Get("Home.Create"), Classes = { "primary" }, Command = model.CreateCommand },
+                        new Button { Content = Words.Get("Home.Cancel"), Command = model.CancelCommand },
+                    },
+                },
+            },
+        };
+        return maker;
+    }
+
+    private static ItemsControl Wrapped(IDataTemplate template) => new()
+    {
+        ItemsPanel = new FuncTemplate<Panel?>(() => new Cards()),
+        ItemTemplate = template,
+    };
+
+    private Panel Projects()
+    {
+        var cards = Wrapped(new FuncDataTemplate<ProjectCard>((card, _) => card is null ? null : new ProjectTile(card, model, projects)));
+        cards.Name = "Projects";
+        cards.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(model.Projects)));
+        var empty = new TextBlock { Text = Words.Get("Home.Empty"), Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
+        empty.Bind(IsVisibleProperty, new Binding(nameof(model.IsEmpty)));
+        return new Panel { Children = { empty, cards } };
+    }
+
+    private ItemsControl Templates()
+    {
+        var cards = Wrapped(new FuncDataTemplate<Template>((template, _) =>
+        {
+            if (template is null)
+            {
+                return null;
+            }
+            var tile = new Button
+            {
+                Classes = { "tile" },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Command = model.ChooseCommand,
+                CommandParameter = template,
+                Content = new StackPanel
+                {
+                    Spacing = 6,
+                    Margin = new Thickness(6),
+                    Children =
+                    {
+                        new Icon { Kind = template.Icon, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) },
+                        new TextBlock { Text = template.Name, FontWeight = FontWeight.SemiBold },
+                        new TextBlock { Text = template.About, Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap },
+                    },
+                },
+            };
+            AutomationProperties.SetName(tile, template.Name);
+            AutomationProperties.SetHelpText(tile, template.About);
+            return tile;
+        }));
+        cards.Name = "Templates";
+        cards.ItemsSource = Core.Services.Template.All;
+        return cards;
+    }
+
+    /// <summary>One project: a picture and its name to open it, and a menu for the rest.</summary>
+    private sealed class ProjectTile : Panel
+    {
+        private readonly ProjectCard card;
+        private readonly HomeViewModel home;
+        private readonly IProjectPicker projects;
+        private readonly Bitmap? cover;
+        private readonly TextBox box = new() { MaxLength = 200, IsVisible = false };
+        private readonly TextBlock title;
+
+        public ProjectTile(ProjectCard card, HomeViewModel home, IProjectPicker projects)
+        {
+            (this.card, this.home, this.projects) = (card, home, projects);
+            cover = Pictures.Load(card.Cover);
+            title = new TextBlock { Text = card.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var picture = new Border
+            {
+                Height = 122,
+                CornerRadius = new CornerRadius(7, 7, 0, 0),
+                ClipToBounds = true,
+                // The picture is the same from whichever side somebody reads.
+                FlowDirection = FlowDirection.LeftToRight,
+                Child = cover is null
+                    ? new Icon { Kind = "Image", Width = 24, Height = 24, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                    : new Image { Source = cover, Stretch = Stretch.UniformToFill },
+            };
+            picture.Bind(Border.BackgroundProperty, picture.GetResourceObservable("Rowl.Canvas"));
+            var open = new Button
+            {
+                Classes = { "tile" },
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Command = card.OpenCommand,
+                IsEnabled = card.IsThere,
+                Content = new StackPanel
+                {
+                    Children =
+                    {
+                        picture,
+                        new StackPanel
+                        {
+                            Spacing = 3,
+                            // The menu is to the right of it.
+                            Margin = new Thickness(12, 10, 44, 12),
+                            Children = { title, new TextBlock { Text = card.Detail, Classes = { "quiet" }, TextTrimming = TextTrimming.CharacterEllipsis } },
+                        },
+                    },
+                },
+            };
+            AutomationProperties.SetName(open, Words.Get("Home.Open", card.Name));
+            AutomationProperties.SetHelpText(open, card.Detail);
+            ToolTip.SetTip(open, card.Entry.Folder);
+            var more = new Button
+            {
+                Classes = { "icon" },
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 6, 10),
+                Content = new Icon { Kind = "More" },
+                Flyout = Menu(),
+            };
+            AutomationProperties.SetName(more, Words.Get("Home.More", card.Name));
+            box.VerticalAlignment = VerticalAlignment.Bottom;
+            box.Margin = new Thickness(6, 0, 6, 10);
+            AutomationProperties.SetName(box, Words.Get("Home.Rename"));
+            box.KeyDown += OnKey;
+            box.LostFocus += (_, _) => Finish();
+            Children.AddRange([open, more, box]);
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnDetachedFromVisualTree(e);
+            // The list is made anew each time, and with it the pictures.
+            Dispatcher.UIThread.Post(() => cover?.Dispose(), DispatcherPriority.Background);
+        }
+
+        private MenuFlyout Menu()
+        {
+            var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+            void Add(string icon, string text, Action run)
+            {
+                var item = new MenuItem { Header = text, Icon = new Icon { Kind = icon } };
+                item.Click += (_, _) => run();
+                menu.Items.Add(item);
+            }
+            if (card.IsThere)
+            {
+                Add("Edit", Words.Get("Home.Rename"), Rename);
+                if (projects.IsOpen)
+                {
+                    Add("Folder", Words.Get("Home.Show"), Show);
+                }
+                Add("Popout", Words.Get("Home.Give"), Give);
+            }
+            Add("Trash", card.RemoveName, () => card.RemoveCommand.Execute(null));
+            return menu;
+        }
+
+        private void Rename()
+        {
+            box.Text = card.Name;
+            box.IsVisible = true;
+            // The menu gives the keyboard back when it is gone.
+            Dispatcher.UIThread.Post(() =>
+            {
+                box.Focus();
+                box.SelectAll();
+            }, DispatcherPriority.Background);
+        }
+
+        private void OnKey(object? sender, KeyEventArgs what)
+        {
+            if (what.Key is Key.Enter or Key.Escape)
+            {
+                what.Handled = true;
+                box.Text = what.Key == Key.Escape ? "" : box.Text;
+                Finish();
+            }
+        }
+
+        private void Finish()
+        {
+            if (box.IsVisible)
+            {
+                box.IsVisible = false;
+                card.NewName = box.Text;
+                _ = card.FinishAsync();
+            }
+        }
+
+        private async void Show()
+        {
+            if (TopLevel.GetTopLevel(this) is { } window)
+            {
+                await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(card.Entry.Folder));
+            }
+        }
+
+        private async void Give()
+        {
+            if (TopLevel.GetTopLevel(this) is not { } window)
+            {
+                return;
+            }
+            try
+            {
+                using var folder = await FolderPicker.AskAsync(window, "Home.Give");
+                if (folder is not null)
+                {
+                    await FolderCopy.GiveAsync(card.Entry.Folder, folder);
+                    home.Tell(Words.Get("App.Given"));
+                }
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                // On a phone the program that keeps the folder says no in its own way.
+                home.Tell(Words.Get("App.CopyFailed", error.Message));
+            }
+        }
+    }
+}
+
+/// <summary>Cards in columns that share the width; those beside each other are equally high.</summary>
+internal sealed class Cards : Panel
+{
+    private const double Gap = 12;
+    private const double Wide = 232;
+
+    /// <summary>On a phone there are still two of them side by side.</summary>
+    private const double Slim = 150;
+
+    private static (int Count, double Width) Columns(double room)
+    {
+        var least = room < 2 * Wide ? Slim : Wide;
+        var count = Math.Max((int)((room + Gap) / (least + Gap)), 1);
+        return (count, Math.Max((room - ((count - 1) * Gap)) / count, 0));
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var room = double.IsFinite(availableSize.Width) ? availableSize.Width : Wide;
+        var (count, width) = Columns(room);
+        foreach (var child in Children)
+        {
+            child.Measure(new Size(width, double.PositiveInfinity));
+        }
+        var rows = Children.Chunk(count).Select(row => row.Max(child => child.DesiredSize.Height)).ToList();
+        return new Size(room, rows.Sum() + (Math.Max(rows.Count - 1, 0) * Gap));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var (count, width) = Columns(finalSize.Width);
+        var y = 0.0;
+        foreach (var row in Children.Chunk(count))
+        {
+            var height = row.Max(child => child.DesiredSize.Height);
+            for (var at = 0; at < row.Length; at++)
+            {
+                row[at].Arrange(new Rect(at * (width + Gap), y, width, height));
+            }
+            y += height + Gap;
+        }
+        return finalSize;
+    }
+}

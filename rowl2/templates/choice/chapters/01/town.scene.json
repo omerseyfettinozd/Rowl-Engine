@@ -1,0 +1,170 @@
+{
+  "format": "rowl.scene/1",
+  "id": "0255557b-6629-511d-89d2-75b7509bf469",
+  "title": "@Template.Town",
+  "chapter": "baacc857-c255-5d23-8972-f71013809940",
+  "objects": [
+    {
+      "id": "ddcda9e2-7ad3-550d-a12c-dbd41311e5a0",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8d11482b-49f7-5b82-ad4e-c859af222d9d",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "c326b798-1d0a-53b7-8148-fc7a307cd800",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/town.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ec04b143-d254-52c1-aa6e-f0bbbb60aedf",
+      "name": "@Template.Keeper",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8dd6053e-f8ae-5515-aacc-e653e061d5d3",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1160,
+              180
+            ],
+            "size": [
+              720,
+              900
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "4e1ffb7b-b47f-52fe-bea0-2cfd75785d4f",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "4f732f0c-b64c-50d2-9f7b-0f4adbc72c54",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "43b8b9fe-297e-5d33-ac0d-0a9c5423ad5e",
+            "expression": "@Template.Calm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cf74868c-7d8a-5dfc-8a2a-6fce97418274",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "39a4af8c-28be-5154-ab8d-e75024ac6a98",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              800
+            ],
+            "size": [
+              1600,
+              220
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "538c0d15-5b72-590b-9fe4-261ff8b54575",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "speaker_character": "43b8b9fe-297e-5d33-ac0d-0a9c5423ad5e",
+            "speaker": "@Template.Keeper",
+            "lines": [
+              {
+                "content_id": "70a400a3-4556-57f4-80fb-5bff04046da0",
+                "text": "@Template.Choice.1",
+                "expression": "@Template.Worried"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6bb1f1f6-f968-5747-94c9-cb82ae2594c7",
+      "name": "@Template.Choice",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "51708970-ce06-5683-81f0-64ee761c805e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              560,
+              320
+            ],
+            "size": [
+              800,
+              360
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "e0ad4ef8-58fa-5896-9384-eeb2639f01b9",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "prompt": "@Template.Choice.Prompt",
+            "prompt_content_id": "56feecea-7e12-5b42-a45e-a33c2b7eeaf9",
+            "options": [
+              {
+                "id": "1eca3229-56da-5d2f-bc11-f2629b4c24ab",
+                "content_id": "a3e212ae-d4c1-5a9b-8e99-bbf9e02e0c8c",
+                "text": "@Template.Choice.AskName",
+                "to": "3b685b5a-76f6-5153-b5db-eb0534382456"
+              },
+              {
+                "id": "ef207ac4-8c74-597f-8c43-f7d05cf0e590",
+                "content_id": "269a423d-268e-532a-8ef0-a05e7f205442",
+                "text": "@Template.Choice.Go",
+                "to": "15e3fac7-8086-5b84-91f1-d30400d0a350"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

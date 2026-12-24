@@ -20,6 +20,7 @@ public sealed partial class PaletteList : ObservableObject
     private readonly ShellViewModel shell;
     private readonly List<PaletteItem> known = [];
     private int turn;
+    private IReadOnlyList<PaletteItem> texts = [];
 
     [ObservableProperty]
     public partial string Query { get; set; } = "";
@@ -38,10 +39,15 @@ public sealed partial class PaletteList : ObservableObject
             known.Add(new PaletteItem(panel.Icon, Words.Get(panel.TitleKey), Words.Get("Palette.Panel"), "",
                 () => shell.Arrange(desk => desk.Open(panel.Id, shell.Room))));
         }
+        // The projects are only asked for as long as none is open: then this is what somebody looks for.
+        foreach (var project in shell.Services is null && shell.Home is { } home ? home.Projects.Where(one => one.IsThere) : [])
+        {
+            known.Add(new PaletteItem("Folder", project.Name, Words.Get("Palette.Project"), "", () => project.OpenCommand.Execute(null)));
+        }
         known.AddRange(shell.Actions.All.Where(action => action.Id != "palette" && action.CanRun()).Select(action =>
             new PaletteItem("Bolt", action.Name, Words.Get("Palette.Action"), shell.Actions.KeysOf(action), () => action.TryRun())));
         Loading = AddScenes();
-        Fill([]);
+        Fill();
     }
 
     /// <summary>Done when the scenes are on the list too.</summary>
@@ -53,13 +59,15 @@ public sealed partial class PaletteList : ObservableObject
         if (Items.Count > 0)
         {
             var at = Selected is null ? -1 : Items.ToList().IndexOf(Selected);
-            Selected = Items[(at + by + Items.Count) % Items.Count];
+            // Whole pages end at the first and the last.
+            Selected = Items[Math.Abs(by) > 1 ? Math.Clamp(at + by, 0, Items.Count - 1) : (at + by + Items.Count) % Items.Count];
         }
     }
 
     partial void OnQueryChanged(string value)
     {
-        Fill([]);
+        texts = [];
+        Fill();
         _ = Search(value, ++turn);
     }
 
@@ -75,7 +83,7 @@ public sealed partial class PaletteList : ObservableObject
             var chapters = outline.Chapters.ToDictionary(chapter => chapter.Id, chapter => chapter.Title);
             known.InsertRange(0, outline.Scenes.Select(scene => new PaletteItem(
                 "Image", scene.Title, chapters.GetValueOrDefault(scene.Chapter) ?? "", "", () => Go(scene.Id, null))));
-            Fill([]);
+            Fill();
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
@@ -100,8 +108,9 @@ public sealed partial class PaletteList : ObservableObject
             var answer = await services.Project.SearchAsync(text, MostTexts);
             if (own == turn)
             {
-                Fill([.. answer.Found.Where(place => !place.At.EndsWith("/title", StringComparison.Ordinal)).Select(place => new PaletteItem(
-                    place.Line is null ? "Talk" : "Code", Around(place.Text, text), place.File, "", () => _ = Show(place)))]);
+                texts = [.. answer.Found.Where(place => place.Scene is not null && !place.At.EndsWith("/title", StringComparison.Ordinal)).Select(place => new PaletteItem(
+                    place.Line is null ? "Talk" : "Code", Around(place.Text, text), place.File, "", () => _ = Show(place)))];
+                Fill();
             }
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
@@ -111,7 +120,7 @@ public sealed partial class PaletteList : ObservableObject
     }
 
     /// <summary>Whatever has all the words, those first where one begins the name.</summary>
-    private void Fill(IReadOnlyList<PaletteItem> texts)
+    private void Fill()
     {
         var words = Words.Fold(Query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var fitting = known.Select(item => (Item: item, Name: Words.Fold(item.Name)))

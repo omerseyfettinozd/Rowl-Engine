@@ -7,8 +7,8 @@
 //! what it points to. An address may be null only when its length is 0 or where it says so.
 
 use crate::bridge::{
-    Failure, Listener, Outcome, RowlListener, RowlStatus, close, guarded, keep, kept, last_error,
-    open, project, shut_down, tidied,
+    Failure, Listener, Outcome, RowlListener, RowlStatus, close, convert, guarded, keep, kept,
+    last_error, open, project, shut_down, tidied,
 };
 
 /// Longer sides cannot be drawn anywhere.
@@ -126,6 +126,27 @@ pub unsafe extern "C" fn rowl_project_open(
         }
         // SAFETY: passed on.
         unsafe { give(project, open(text(folder, folder_length)?)?) }
+    })
+}
+
+/// Makes a project of the old engine into one of this engine. `to` must not be there yet, or be
+/// empty; `from` stays as it is. What could not be taken over is in `rowl_answer`, as a list of
+/// texts.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_project_convert(
+    from: *const u8,
+    from_length: usize,
+    to: *const u8,
+    to_length: usize,
+) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let (from, to) = unsafe { (text(from, from_length)?, text(to, to_length)?) };
+        keep(convert(from, to)?);
+        Ok(())
     })
 }
 

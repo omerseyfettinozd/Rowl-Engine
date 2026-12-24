@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Rowl.Editor.Core;
+using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 
 namespace Rowl.Editor.UI.Settings;
@@ -52,18 +53,42 @@ public sealed partial class SettingsView : UserControl
         {
             return;
         }
-        using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        await Try(sender, async _ =>
         {
-            Title = Words.Get("Settings.Language.Save"),
-            SuggestedFileName = name,
-            DefaultExtension = "json",
-            FileTypeChoices = [Json],
+            using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = Words.Get("Settings.Language.Save"),
+                SuggestedFileName = name,
+                DefaultExtension = "json",
+                FileTypeChoices = [Json],
+            });
+            if (file is not null)
+            {
+                await using var stream = await file.OpenWriteAsync();
+                if (stream.CanSeek)
+                {
+                    stream.SetLength(0);
+                }
+                await using var writer = new StreamWriter(stream);
+                await writer.WriteAsync(text);
+            }
         });
-        if (file is not null)
+    }
+
+    /// <summary>Whoever keeps the file may say no, on a phone in its own way.</summary>
+    private static async Task Try(object? sender, Func<LanguagePage, Task> work)
+    {
+        if ((sender as Control)?.DataContext is not LanguagePage page)
         {
-            await using var stream = await file.OpenWriteAsync();
-            await using var writer = new StreamWriter(stream);
-            await writer.WriteAsync(text);
+            return;
+        }
+        try
+        {
+            await work(page);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            page.Tell(error.Message);
         }
     }
 
@@ -73,20 +98,26 @@ public sealed partial class SettingsView : UserControl
         {
             return;
         }
-        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        await Try(sender, async page =>
         {
-            Title = Words.Get("Settings.Language.Add"),
-            FileTypeFilter = [Json],
-        });
-        foreach (var file in picked)
-        {
-            using (file)
+            var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                await using var stream = await file.OpenReadAsync();
-                using var reader = new StreamReader(stream);
-                ((sender as Control)?.DataContext as LanguagePage)?.Add(await reader.ReadToEndAsync());
+                Title = Words.Get("Settings.Language.Add"),
+                FileTypeFilter = [Json],
+            });
+            foreach (var file in picked)
+            {
+                using (file)
+                {
+                    await using var stream = await file.OpenReadAsync();
+                    using var reader = new StreamReader(stream);
+                    // More than any language has means that it is something else.
+                    var text = new char[LanguageFolder.Longest];
+                    var length = await reader.ReadBlockAsync(text);
+                    page.Add(length < text.Length ? new string(text, 0, length) : "");
+                }
             }
-        }
+        });
     }
 
     /// <summary>On a phone they fill the screen, and the pages are above.</summary>

@@ -11,6 +11,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+rowl-convert.workspace = true
 rowl-editor-core.workspace = true
 rowl-util.workspace = true
 serde.workspace = true

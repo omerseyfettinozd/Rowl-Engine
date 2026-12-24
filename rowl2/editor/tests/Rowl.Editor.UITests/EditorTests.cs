@@ -48,7 +48,9 @@ public static class TestApp
 
         public bool IsTouch => false;
 
-        public IProjectPicker Projects { get; } = new FolderPicker();
+        public IProjectPicker Projects { get; } = new FolderPicker(Path.Combine(Path.GetTempPath(), "no-projects"));
+
+        public string Own { get; } = Path.Combine(Path.GetTempPath(), "no-editor");
 
         public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
     }
@@ -68,6 +70,8 @@ public sealed class EditorTests : IDisposable
     private static EditorApp App => (EditorApp)Application.Current!;
 
     private readonly GameFolder game = new();
+    private readonly string place = Directory.CreateTempSubdirectory("rowl-home-").FullName;
+    private readonly ProjectShelf shelf;
     private readonly ShellViewModel shell;
     private readonly MainWindow window;
     private readonly LanguageFolder languages = new(Path.Combine(Path.GetTempPath(), $"languages-{Guid.NewGuid():N}"));
@@ -76,7 +80,8 @@ public sealed class EditorTests : IDisposable
     {
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
-        shell = new ShellViewModel(registry, new TestApp.Nowhere());
+        shelf = new ProjectShelf(Path.Combine(place, "Rowl"), Path.Combine(place, "own")) { Draw = Pictures.Save };
+        shell = new ShellViewModel(registry, new TestApp.Nowhere()) { Shelf = shelf };
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, new AvaloniaEditHost());
         window = new MainWindow(shell, new MainView(shell, views, new TestApp.TestPlatform(), App.Settings, App.Look, languages));
@@ -88,6 +93,7 @@ public sealed class EditorTests : IDisposable
         window.Close();
         shell.Dispose();
         game.Dispose();
+        Directory.Delete(place, recursive: true);
     }
 
     private static async Task Until(Func<bool> reached, string what)
@@ -151,7 +157,7 @@ public sealed class EditorTests : IDisposable
     public void The_empty_editor_opens()
     {
         Assert.Equal("Rowl Editör", window.Title);
-        Assert.Contains(All<TextBlock>(), text => text.Text == "Bir proje klasörü aç");
+        Assert.Contains(All<TextBlock>(), text => text.Text == "Yeni bir şeyle başla");
         Assert.NotNull(window.CaptureRenderedFrame());
     }
 
@@ -442,6 +448,38 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Assert.Same(scene, Named<CopySceneView>());
         Assert.True(shell.Desk.Now.Has(BuiltInPanels.Scene));
+    }
+
+    /// <summary>What somebody does who has never seen the editor.</summary>
+    [AvaloniaFact]
+    public async Task An_empty_editor_becomes_a_game()
+    {
+        window.UpdateLayout();
+        Look("home-empty");
+        Click(All<ItemsControl>().Single(list => list.Name == "Templates").GetVisualDescendants().OfType<Button>().ElementAt(1));
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "NewName" }, "the box for the name");
+        window.UpdateLayout();
+        Look("home-new");
+        window.KeyTextInput("Fener");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => shell.Panels is not null, "the project");
+        Assert.Equal(Path.Combine(shelf.Home, "Fener"), shell.Folder);
+        await Until(() => shelf.List() is [{ Cover: not null }], "the cover");
+        window.UpdateLayout();
+        await Until(() => Panel<ScenesViewModel>(BuiltInPanels.Scenes).Objects.Count == 3, "objects");
+        await Task.Delay(300);
+        window.UpdateLayout();
+        Look("home-project");
+        shell.Leave();
+        ProjectShelf.Make(Template.All[2], "Son Vapur", shelf.Home);
+        shelf.Opened(Path.Combine(place, "gone"), "Kayıp Oyun");
+        shell.Home!.Refresh();
+        window.UpdateLayout();
+        Look("home");
+        Assert.Equal(3, All<ItemsControl>().Single(list => list.Name == "Projects").GetVisualDescendants().OfType<Button>().Count(button => button.Classes.Contains("tile")));
+        window.Width = 480;
+        window.UpdateLayout();
+        Look("home-phone");
     }
 
     [AvaloniaFact]

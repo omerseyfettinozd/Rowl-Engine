@@ -37,7 +37,7 @@ public static partial class Words
         {
             Built[Fallback] = Made(Fallback, JsonSerializer.Deserialize(english, WordsJson.Default.DictionaryStringString)!, false);
         }
-        foreach (var file in assembly.GetManifestResourceNames().Where(name => name.EndsWith(".json", StringComparison.Ordinal)))
+        foreach (var file in assembly.GetManifestResourceNames().Where(name => name.EndsWith(".json", StringComparison.Ordinal) && !name.StartsWith("templates", StringComparison.Ordinal)))
         {
             using var stream = assembly.GetManifestResourceStream(file)!;
             var code = Path.GetFileNameWithoutExtension(file);
@@ -113,6 +113,19 @@ public static partial class Words
         Own[code] = made;
         now = now.Code == code ? made : now;
         return made;
+    }
+
+    /// <summary>The language that a file is for; null if it is no such file.</summary>
+    internal static string? CodeOf(string text)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(text, WordsJson.Default.DictionaryStringString)?.GetValueOrDefault(About + "Code")?.Trim();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Takes away what somebody added.</summary>

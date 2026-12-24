@@ -25,6 +25,10 @@ play_samples() {
       cargo run --locked -q -p rowl-storybot -- "$dir/$name" || { rm -rf "$dir"; return 1; }
   done
   rm -rf "$dir"
+  # What new projects begin with. Their words are not filled in, which the engine does not mind.
+  for name in templates/*/; do
+    cargo run --locked -q -p rowl-storybot -- "$name" || return 1
+  done
 }
 # The editor with the engine it runs on; its packages are those of the lock files.
 test_editor() {

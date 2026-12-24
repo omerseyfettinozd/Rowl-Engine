@@ -103,7 +103,7 @@ public sealed partial class MainView : UserControl
                 ShowSettings(0);
                 break;
             case "open":
-                OnOpen(this, new RoutedEventArgs());
+                OpenFolder();
                 break;
             case "palette" when Front.Child is null:
                 returnTo = window?.FocusManager?.GetFocusedElement() as Control;
@@ -151,7 +151,7 @@ public sealed partial class MainView : UserControl
         var panels = shell.Panels is { } open ? new PanelViews(views, open) : null;
         desk = panels is null ? null : new DeskView(shell, panels, CanSetApart) { Narrow = narrow };
         apart = panels is not null && CanSetApart ? new ApartWindows(shell, panels, look) : null;
-        Place.Child = desk;
+        Place.Child = desk is not null ? desk : shell.Home is { } home ? new HomeView(home, platform.Projects, OpenFolder) : null;
         ShowDesk();
     }
 
@@ -306,27 +306,34 @@ public sealed partial class MainView : UserControl
         }
     }
 
-    private async void OnOpen(object? sender, RoutedEventArgs what)
+    private void OnHome(object? sender, RoutedEventArgs what) => shell.Leave();
+
+    /// <summary>Opens a project from a folder; an old one becomes a new one first.</summary>
+    private async void OpenFolder()
     {
-        if (picking || window is not { } top)
+        if (picking || window is not { } top || shell.Home is not { } home)
         {
             return;
         }
         picking = true;
         try
         {
-            if (await platform.Projects.PickAsync(top, shell.Folder) is { } folder)
+            if (await platform.Projects.PickAsync(top, "App.Open") is { } folder)
             {
-                await shell.OpenAsync(folder);
+                await home.TakeAsync(folder, isCopy: !platform.Projects.IsOpen);
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            shell.Tell(Words.Get("App.CopyFailed", error.Message));
+            home.Tell(Words.Get("App.CopyFailed", error.Message));
         }
         finally
         {
             picking = false;
+        }
+        if (shell.Panels is not null && home.Notice is { } notice)
+        {
+            shell.Tell(notice);
         }
     }
 }

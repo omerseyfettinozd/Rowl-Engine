@@ -4,5 +4,6 @@
     <ProjectReference Include="../Rowl.Bridge/Rowl.Bridge.csproj" />
     <InternalsVisibleTo Include="Rowl.Editor.Core.Tests" />
     <EmbeddedResource Include="Strings/*.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../templates/**/*" LogicalName="templates/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>

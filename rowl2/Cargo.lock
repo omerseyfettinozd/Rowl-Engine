@@ -3049,6 +3049,7 @@ dependencies = [
 name = "rowl-ffi"
 version = "0.1.0"
 dependencies = [
+ "rowl-convert",
  "rowl-editor-core",
  "rowl-util",
  "serde",
