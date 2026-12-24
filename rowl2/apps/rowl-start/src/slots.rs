@@ -134,26 +134,37 @@ impl Home {
     }
 
     /// Whoever has this changes the state and the slot that is not used; nobody else has it.
-    pub(crate) fn change(&self) -> io::Result<Option<File>> {
+    pub(crate) fn change(&self) -> io::Result<Option<Held>> {
         alone(self.lock_file("slots")?)
     }
 
     /// Nobody changes a slot whose editor runs.
-    pub(crate) fn in_use(&self, slot: Slot) -> io::Result<File> {
+    pub(crate) fn in_use(&self, slot: Slot) -> io::Result<Held> {
         let file = self.lock_file(slot.name())?;
         file.lock_shared()?;
-        Ok(file)
+        Ok(Held(file))
     }
 
     /// Whether no editor of this slot runs, for as long as the file is kept.
-    pub(crate) fn unused(&self, slot: Slot) -> io::Result<Option<File>> {
+    pub(crate) fn unused(&self, slot: Slot) -> io::Result<Option<Held>> {
         alone(self.lock_file(slot.name())?)
     }
 }
 
-fn alone(file: File) -> io::Result<Option<File>> {
+/// A lock that ends with this. Closing the file is not enough: a program that is started at that
+/// moment has the file, too, until it runs.
+#[derive(Debug)]
+pub(crate) struct Held(File);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
+fn alone(file: File) -> io::Result<Option<Held>> {
     match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => Ok(Some(Held(file))),
         Err(TryLockError::WouldBlock) => Ok(None),
         Err(TryLockError::Error(error)) => Err(error),
     }
