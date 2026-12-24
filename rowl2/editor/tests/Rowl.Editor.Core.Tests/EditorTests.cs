@@ -404,7 +404,7 @@ public sealed class EditorTests : IDisposable
         BuiltInPanels.AddTo(registry);
         using var shell = new ShellViewModel(registry, store) { Room = new Area(0, 0, 1200, 800) };
         bool Do(string action) => shell.Actions.Find(action).TryRun();
-        Assert.DoesNotContain(shell.Actions.All, action => action.Id is not ("palette" or "open" or "settings") && action.CanRun());
+        Assert.DoesNotContain(shell.Actions.All, action => action.Id is not ("palette" or "open" or "settings" or "lessons") && action.CanRun());
         await shell.OpenAsync(game.Folder);
         Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
         Assert.True(Do("focus-left"));

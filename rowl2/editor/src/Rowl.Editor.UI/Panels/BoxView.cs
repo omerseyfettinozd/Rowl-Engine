@@ -149,6 +149,7 @@ internal sealed class BoxView : Border
         More = more;
         Chooser = new Button
         {
+            Name = "Chooser",
             Classes = { "tab", "front" },
             IsVisible = false,
             Content = new StackPanel

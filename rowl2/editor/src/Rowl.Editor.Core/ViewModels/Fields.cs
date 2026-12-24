@@ -174,7 +174,7 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
             var value = Of(item, column.Name);
             var text = value is not { } own ? "" : own.ValueKind switch
             {
-                JsonValueKind.String => IsPick(column.Type) ? NameOf(column.Type, own.GetString()!) : column.Type == "enum" ? Words.Get($"Value.{own.GetString()}") : own.GetString()!,
+                JsonValueKind.String => IsPick(column.Type) ? NameOf(column.Type, own.GetString()!) : column.Type == "enum" ? NameOf(column, own.GetString()!) : own.GetString()!,
                 JsonValueKind.Number => own.GetRawText(),
                 _ => "",
             };
@@ -221,7 +221,7 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
                 return (FieldKind.Switch, []);
             case "enum":
                 // Some of them can also be only on or off.
-                return (FieldKind.Choice, Named(field.Values ?? [], value is { ValueKind: JsonValueKind.True or JsonValueKind.False } on ? on.GetRawText() : text));
+                return (FieldKind.Choice, Named(field.Values ?? [], value is { ValueKind: JsonValueKind.True or JsonValueKind.False } on ? on.GetRawText() : text, field));
             case "action":
                 return (FieldKind.Choice, [.. (field.Values ?? []).Append(text).Distinct().Where(one => one.Length > 0).Select(one => new FieldChoice(one, Words.Get($"Do.{one}")))]);
             case "screen":
@@ -251,8 +251,12 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
         return (field.Inspector?.Multiline == true ? FieldKind.LongText : FieldKind.Text, []);
     }
 
-    private static IReadOnlyList<FieldChoice> Named(IEnumerable<string> values, string now) =>
-        [.. values.Append(now).Distinct().Where(one => one.Length > 0 || values.Contains("")).Select(one => new FieldChoice(one, Words.Get(one.Length > 0 ? $"Value.{one}" : "Value.none")))];
+    private static IReadOnlyList<FieldChoice> Named(IEnumerable<string> values, string now, FieldSchema? of = null) =>
+        [.. values.Append(now).Distinct().Where(one => one.Length > 0 || values.Contains("")).Select(one => new FieldChoice(one, one.Length > 0 ? NameOf(of, one) : Words.Get("Value.none")))];
+
+    /// <summary>The same value can mean something else elsewhere: a transition pushes a picture, a list gets something pushed into it.</summary>
+    private static string NameOf(FieldSchema? field, string value) =>
+        Words.Get(field?.Label is { } label && Words.Has($"{label}.{value}") ? $"{label}.{value}" : $"Value.{value}");
 
     /// <summary>A value that a variable gets is of the kind of the variable.</summary>
     private FieldKind KindOfVariable(JsonElement parent, JsonElement? value)

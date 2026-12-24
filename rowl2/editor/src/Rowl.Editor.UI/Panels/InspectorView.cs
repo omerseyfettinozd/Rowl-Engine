@@ -29,6 +29,7 @@ public sealed class InspectorView : UserControl
         DataContext = model;
         var notice = new TextBlock { Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 10) };
         var add = new Button { Content = DeskView.Labelled("Plus", Words.Get("Inspector.AddComponent")), Margin = new Thickness(12, 10, 12, 14) };
+        AutomationProperties.SetName(add, Words.Get("Inspector.AddComponent"));
         add.Click += (_, _) => OfferMenu.Show(add, model.New(), model.KeysOf);
         var cards = new StackPanel();
         Rows.Follow(model.Components, cards, component => new ComponentCard(component, model, longText));

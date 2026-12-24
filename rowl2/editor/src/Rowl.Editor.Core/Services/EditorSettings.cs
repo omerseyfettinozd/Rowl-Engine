@@ -66,6 +66,21 @@ public sealed record EditorSettings
     /// <summary>The folder for finished games that somebody chose.</summary>
     public string? Games { get; set; }
 
+    /// <summary>How far somebody came in every lesson: the step, or their number if it is done.</summary>
+    public IReadOnlyDictionary<string, int> Lessons { get; set; } = new Dictionary<string, int>();
+
+    /// <summary>The folders of the projects that the lessons are about.</summary>
+    public IReadOnlyList<string> LessonStories { get; set; } = [];
+
+    /// <summary>The list of projects does not tell of the lessons.</summary>
+    public bool HidesLessons { get; set; }
+
+    /// <summary>Panels do not tell what they are for.</summary>
+    public bool HidesHints { get; set; }
+
+    /// <summary>The panels that have told it.</summary>
+    public IReadOnlyList<string> SeenHints { get; set; } = [];
+
     /// <summary>What a newer editor wrote stays for it.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Others { get; set; }
@@ -101,6 +116,9 @@ public sealed record EditorSettings
                 DarkColors = read.DarkColors ?? new Dictionary<string, string>(),
                 LightColors = read.LightColors ?? new Dictionary<string, string>(),
                 Keys = read.Keys ?? new Dictionary<string, string>(),
+                Lessons = read.Lessons ?? new Dictionary<string, int>(),
+                LessonStories = read.LessonStories ?? [],
+                SeenHints = read.SeenHints ?? [],
             };
         }
         catch (JsonException)

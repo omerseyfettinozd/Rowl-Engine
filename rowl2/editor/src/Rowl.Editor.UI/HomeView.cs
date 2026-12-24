@@ -16,6 +16,8 @@ using Avalonia.Threading;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.Core.ViewModels.Lessons;
+using Rowl.Editor.UI.Lessons;
 using Rowl.Editor.UI.Theme;
 
 namespace Rowl.Editor.UI;
@@ -29,7 +31,7 @@ public sealed class HomeView : UserControl
     private readonly Border maker = new() { Classes = { "panel" }, Padding = new Thickness(16) };
     private readonly TextBox name = new();
 
-    public HomeView(HomeViewModel model, IProjectPicker projects, Action openFolder)
+    public HomeView(HomeViewModel model, IProjectPicker projects, Action openFolder, LessonRoom lessons, Action showLessons)
     {
         (this.model, this.projects) = (model, projects);
         DataContext = model;
@@ -52,7 +54,7 @@ public sealed class HomeView : UserControl
                 },
             },
         };
-        all.Children.AddRange([head, Notice(), Maker(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates()]);
+        all.Children.AddRange([head, Notice(), new LessonOffer(lessons, showLessons), Maker(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates()]);
         Content = new ScrollViewer { Content = all };
     }
 

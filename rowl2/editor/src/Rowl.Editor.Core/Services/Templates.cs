@@ -16,6 +16,17 @@ public sealed partial record Template(string Id, string Icon)
 
     public static IReadOnlyList<Template> All { get; } = [new("empty", "Plus"), new("novel", "Image"), new("choice", "Choice")];
 
+    /// <summary>What the lessons begin with: nothing is written yet, but there are images and sounds to use.</summary>
+    public static Template Story { get; } = new("empty", "Book") { Others = [$"{Root}choice/assets/", Sounds] };
+
+    /// <summary>For whoever begins in the middle of the lessons.</summary>
+    public static Template Example { get; } = new("choice", "Book") { Others = [Sounds] };
+
+    private const string Sounds = "lesson/assets/";
+
+    /// <summary>Folders with files that it has besides its own ones.</summary>
+    private IReadOnlyList<string> Others { get; init; } = [];
+
     public string Name => Words.Get($"Template.{Id}");
 
     public string About => Words.Get($"Template.{Id}.About");
@@ -29,11 +40,14 @@ public sealed partial record Template(string Id, string Icon)
         foreach (var resource in assembly.GetManifestResourceNames())
         {
             var file = resource.Replace('\\', '/');
-            if (!file.StartsWith(own, StringComparison.Ordinal))
+            var place = file.StartsWith(own, StringComparison.Ordinal) ? file[own.Length..]
+                : Others.FirstOrDefault(one => file.StartsWith(one, StringComparison.Ordinal)) is { } other ? $"assets/{file[other.Length..]}"
+                : null;
+            if (place is null)
             {
                 continue;
             }
-            var path = Path.Combine([folder, .. file[own.Length..].Split('/')]);
+            var path = Path.Combine([folder, .. place.Split('/')]);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var from = assembly.GetManifestResourceStream(resource)!;
             if (file.EndsWith(".json", StringComparison.Ordinal))

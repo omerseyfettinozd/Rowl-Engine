@@ -63,6 +63,20 @@ public sealed record Choice<T>(string Name, T Value)
 public sealed class AppearancePage(SettingsService service, Func<(bool Light, bool HighContrast)> device)
     : SettingsPage("Appearance", "Eye")
 {
+    /// <summary>Panels tell what they are for when they are opened for the first time.</summary>
+    public bool Hints
+    {
+        get => !service.Now.HidesHints;
+        set
+        {
+            if (value != Hints)
+            {
+                // Whoever wants them again wants all of them.
+                service.Change(now => now with { HidesHints = !value, SeenHints = [] });
+            }
+        }
+    }
+
     public IReadOnlyList<Choice<ThemeChoice>> Themes { get; } =
         [.. Enum.GetValues<ThemeChoice>().Select(one => new Choice<ThemeChoice>(Words.Get($"Theme.{one}"), one))];
 

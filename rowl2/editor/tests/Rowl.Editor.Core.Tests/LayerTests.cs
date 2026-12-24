@@ -25,11 +25,13 @@ public sealed partial class LayerTests
     public void Services_do_not_know_what_shows_them()
     {
         var wrong = from type in Core.GetTypes()
-                    where type.Namespace is { } space && !space.EndsWith(".ViewModels", StringComparison.Ordinal)
+                    where type.Namespace is { } space && !IsView(space)
                     from used in Uses(type)
-                    where used.Namespace == "Rowl.Editor.Core.ViewModels"
+                    where used.Namespace is { } other && IsView(other)
                     select $"{type} -> {used}";
         Assert.Empty(wrong);
+
+        static bool IsView(string space) => $"{space}.".StartsWith("Rowl.Editor.Core.ViewModels.", StringComparison.Ordinal);
     }
 
     [Fact]

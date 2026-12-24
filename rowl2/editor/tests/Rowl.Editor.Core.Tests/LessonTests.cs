@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Rowl.Editor.Core.Commands;
+using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.Core.ViewModels.Lessons;
+using static Rowl.Editor.Core.Tests.InterfaceThread;
+
+namespace Rowl.Editor.Core.Tests;
+
+/// <summary>Lessons see what is done, and remember how far somebody came.</summary>
+public sealed partial class LessonTests : IDisposable
+{
+    private readonly string place = Directory.CreateTempSubdirectory("rowl-lesson-").FullName;
+
+    private sealed class Store : ITextStore
+    {
+        public string? Text { get; private set; }
+
+        public string? Read() => Text;
+
+        public void Write(string layout) => Text = layout;
+    }
+
+    private readonly Store kept = new();
+
+    public LessonTests()
+    {
+        Words.Language = "tr";
+        ProjectSession.IsSilent = true;
+    }
+
+    public void Dispose() => Directory.Delete(place, recursive: true);
+
+    private void With(Func<ShellViewModel, LessonRoom, SettingsService, Task> test, int pause = 30) => Run(async () =>
+    {
+        var registry = new PanelRegistry();
+        BuiltInPanels.AddTo(registry);
+        using var shell = new ShellViewModel(registry, new Store()) { Shelf = new ProjectShelf(Path.Combine(place, "Rowl"), Path.Combine(place, "own")) };
+        var settings = new SettingsService(kept);
+        var room = new LessonRoom(shell, settings) { Pause = TimeSpan.FromMilliseconds(pause) };
+        shell.Lessons = room;
+        await test(shell, room, settings);
+    });
+
+    private static Lesson Of(string id) => LessonBook.Find(id)!;
+
+    private static async Task Rename(ShellViewModel shell, string title)
+    {
+        var scene = (await shell.Services!.Project.OutlineAsync()).Scenes[0].Id;
+        await shell.Services.Commands.DispatchAsync(new SetFieldCommand(scene, "/title", JsonSerializer.Serialize(title)));
+    }
+
+    [GeneratedRegex(@"\{([^}]*)\}")]
+    private static partial Regex Held();
+
+    [Theory]
+    [InlineData("tr")]
+    [InlineData("en")]
+    public void All_lessons_have_all_their_words(string language)
+    {
+        Words.Language = language;
+        try
+        {
+            Assert.Equal(LessonBook.All.Count, LessonBook.All.Select(one => one.Id).Distinct().Count());
+            foreach (var lesson in LessonBook.All)
+            {
+                Assert.InRange(lesson.Steps.Count, 4, 8);
+                Assert.Equal(lesson.Steps.Count, lesson.Steps.Select(one => one.Id).Distinct().Count());
+                Assert.Equal(3, lesson.Learned.Count);
+                List<string> keys = [$"Lesson.{lesson.Id}", $"Lesson.{lesson.Id}.About", $"Lesson.{lesson.Id}.Learned", $"Lesson.{lesson.Id}.Try", $"Lesson.Level{lesson.Level}"];
+                foreach (var step in lesson.Steps)
+                {
+                    keys.Add($"Lesson.{lesson.Id}.{step.Id}");
+                    var task = $"Lesson.{lesson.Id}.{step.Id}.Task";
+                    Assert.Equal(step.Done is not null, Words.Has(task));
+                    if (step.Done is not null)
+                    {
+                        keys.Add(task);
+                    }
+                    Assert.DoesNotContain('{', lesson.TextOf(step));
+                    Assert.DoesNotContain('{', lesson.TaskOf(step) ?? "");
+                }
+                foreach (var key in keys)
+                {
+                    Assert.True(Words.Has(key), key);
+                    foreach (var named in Held().Matches(Words.Get(key)).Select(one => one.Groups[1].Value).Where(one => one.Contains('.', StringComparison.Ordinal)))
+                    {
+                        Assert.True(Words.Has(named), $"{key}: {named}");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Words.Language = "tr";
+        }
+    }
+
+    [Fact]
+    public void What_a_lesson_names_is_called_as_it_is_on_the_screen()
+    {
+        var lesson = Of("character");
+        Assert.Equal($"“{Words.Get("Character.New")}” düğmesine bas.", lesson.TaskOf(lesson.Steps[1]));
+    }
+
+    [Fact]
+    public void A_lesson_goes_on_by_itself_when_something_is_done() => With(async (shell, room, settings) =>
+    {
+        room.Choose(Of("first"));
+        Assert.Equal(LessonPhase.Welcome, room.Phase);
+        await room.BeginAsync();
+        Assert.Equal((LessonPhase.Steps, "scenes"), (room.Phase, room.Step!.Id));
+        var story = Assert.Single(settings.Now.LessonStories);
+        Assert.Equal(story, shell.Folder);
+        // There is something to use in the later lessons.
+        var assets = await shell.Services!.Project.AssetsAsync();
+        Assert.Contains(assets, one => one.Kind == "image");
+        Assert.Equal(3, assets.Count(one => one.Kind == "audio"));
+
+        // What was done before a step began does not count for it.
+        await Rename(shell, "Fener");
+        for (var step = 0; step < 4; step++)
+        {
+            room.Forward();
+        }
+        Assert.Equal("name", room.Step!.Id);
+        await Task.Delay(200);
+        Assert.False(room.IsDone);
+        await Rename(shell, "Eski fener");
+        await Until(() => room.IsDone, "the name");
+        await Until(() => room.Step?.Id == "line", "the next step");
+        Assert.False(room.IsDone);
+
+        // What was done stays done.
+        room.Back();
+        Assert.True(room.IsDone);
+        await Task.Delay(100);
+        Assert.Equal("name", room.Step!.Id);
+    });
+
+    [Fact]
+    public void Who_still_writes_is_not_hurried() => With(async (shell, room, _) =>
+    {
+        room.Choose(Of("first"));
+        await room.BeginAsync(4);
+        await Until(() => room.Step?.Id == "name", "the step");
+        // Its first sight of the story.
+        await Task.Delay(150);
+        for (var letter = 1; letter <= 12; letter++)
+        {
+            await Rename(shell, new string('a', letter));
+            await Task.Delay(8);
+            Assert.Equal("name", room.Step?.Id);
+        }
+        await Until(() => room.Step?.Id == "line", "the next step");
+    }, pause: 500);
+
+    [Fact]
+    public void A_lesson_goes_on_where_it_was_left() => With(async (shell, room, settings) =>
+    {
+        room.Choose(Of("first"));
+        await room.BeginAsync();
+        room.Forward();
+        room.Forward();
+        var story = shell.Folder;
+        shell.Leave();
+        // The author went on with something else.
+        Assert.Equal((LessonPhase.None, null), (room.Phase, room.Now));
+        Assert.Equal(2, new SettingsService(kept).Now.Lessons["first"]);
+
+        room.Choose(Of("first"));
+        Assert.Equal(2, room.Left);
+        await room.BeginAsync(room.Left);
+        Assert.Equal((story, "preview"), (shell.Folder, room.Step!.Id));
+        for (var step = room.At; step < room.Now!.Steps.Count; step++)
+        {
+            room.Forward();
+        }
+        Assert.Equal(LessonPhase.End, room.Phase);
+        Assert.Equal((1, "character"), (room.DoneCount, room.Next?.Id));
+
+        // Who takes it again has still learned it.
+        room.Choose(Of("first"));
+        Assert.Equal(0, room.Left);
+        await room.BeginAsync();
+        room.Leave();
+        Assert.True(room.IsLearned(Of("first")));
+        Assert.Single(settings.Now.LessonStories);
+    });
+
+    /// <summary>The story of the step before, or of another project, is no measure for a step.</summary>
+    [Fact]
+    public void No_step_is_done_before_anybody_did_something() => With(async (shell, room, _) =>
+    {
+        var done = new List<string>();
+        foreach (var lesson in LessonBook.All)
+        {
+            for (var at = 0; at < lesson.Steps.Count; at++)
+            {
+                if (lesson.Steps[at].Done is null)
+                {
+                    continue;
+                }
+                shell.Leave();
+                room.Choose(lesson);
+                await room.BeginAsync(at);
+                Assert.Equal(at, room.At);
+                await Task.Delay(60);
+                if (room.IsDone)
+                {
+                    done.Add($"{lesson.Id}.{lesson.Steps[at].Id}");
+                }
+            }
+        }
+        // These ask how something is, and not whether it became different.
+        Assert.Equal("play.stop play.redo panels.back tryout.stop settings.close template.stop", string.Join(' ', done));
+    }, pause: 5000);
+
+    [Fact]
+    public void Who_leaves_while_the_story_opens_stays_where_they_are() => With(async (shell, room, settings) =>
+    {
+        room.Choose(Of("first"));
+        var begins = room.BeginAsync();
+        room.Leave();
+        await begins;
+        Assert.Equal((LessonPhase.None, null, false), (room.Phase, shell.Folder, room.IsBusy));
+
+        // It is there for the next time.
+        room.Choose(Of("first"));
+        await room.BeginAsync();
+        Assert.Equal(shell.Folder, Assert.Single(settings.Now.LessonStories));
+    });
+
+    [Fact]
+    public void A_lesson_is_never_taken_for_the_one_before() => With(async (_, room, _) =>
+    {
+        room.Choose(Of("first"));
+        await room.BeginAsync(Of("first").Steps.Count - 1);
+        room.Forward();
+        Assert.Equal(LessonPhase.End, room.Phase);
+        var seen = new List<(string?, LessonPhase)>();
+        room.PropertyChanged += (_, _) => seen.Add((room.Now?.Id, room.Phase));
+        room.Choose(Of("character"));
+        Assert.DoesNotContain(("character", LessonPhase.End), seen);
+        Assert.Equal(("character", LessonPhase.Welcome), seen[^1]);
+    });
+
+    [Fact]
+    public void Who_begins_in_the_middle_gets_a_story_with_what_is_needed() => With(async (shell, room, settings) =>
+    {
+        room.Choose(Of("first"));
+        await room.BeginAsync();
+        var first = shell.Folder;
+        room.Choose(Of("variables"));
+        await room.BeginAsync();
+        Assert.Equal(LessonPhase.Steps, room.Phase);
+        Assert.NotEqual(first, shell.Folder);
+        Assert.Equal([first!, shell.Folder!], settings.Now.LessonStories);
+        Assert.True((await StorySight.OfAsync(shell.Services!.Project)).Has(LessonNeeds.Choice | LessonNeeds.Scenes | LessonNeeds.Character | LessonNeeds.Sounds));
+        // And the first story again for what it is enough for.
+        room.Choose(Of("character"));
+        await room.BeginAsync();
+        Assert.Equal(first, shell.Folder);
+
+        // A story that is gone is made again.
+        room.Leave();
+        shell.Leave();
+        foreach (var folder in settings.Now.LessonStories)
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        room.Choose(Of("first"));
+        await room.BeginAsync();
+        Assert.Equal(LessonPhase.Steps, room.Phase);
+        Assert.Single(settings.Now.LessonStories);
+    });
+
+    [Fact]
+    public void A_panel_tells_once_what_it_is_for() => With(async (shell, room, settings) =>
+    {
+        var hints = new PanelHints(shell, settings, room);
+        hints.Begin();
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All[0], "Deneme", place)), shell.Notice);
+        // What was there from the beginning was not opened by the author.
+        Assert.Null(hints.Panel);
+        shell.Arrange(desk => desk.GoTo("flow"));
+        Assert.Equal(BuiltInPanels.Flow, hints.Panel);
+        Assert.Equal(Words.Get("Hint.flow"), PanelHints.TextOf(hints.Panel!));
+        shell.Arrange(desk => desk.GoTo("write"));
+        Assert.Null(hints.Panel);
+        shell.Arrange(desk => desk.GoTo("flow"));
+        Assert.Null(hints.Panel);
+
+        // Lessons tell it themselves.
+        room.Choose(Of("character"));
+        shell.Arrange(desk => desk.GoTo("cast"));
+        Assert.Null(hints.Panel);
+        room.Leave();
+
+        shell.Arrange(desk => desk.GoTo("sound"));
+        Assert.Equal(BuiltInPanels.Sounds, hints.Panel);
+        hints.TurnOff();
+        Assert.Null(hints.Panel);
+        shell.Arrange(desk => desk.GoTo("motion"));
+        Assert.Null(hints.Panel);
+
+        // Whoever wants them again gets all of them.
+        new AppearancePage(settings, () => default) { Hints = true }.Refresh();
+        Assert.Empty(settings.Now.SeenHints);
+        shell.Arrange(desk => desk.GoTo("screens"));
+        Assert.Equal(BuiltInPanels.Screens, hints.Panel);
+        hints.End();
+    });
+
+    [Fact]
+    public void Every_panel_has_something_to_tell()
+    {
+        var registry = new PanelRegistry();
+        BuiltInPanels.AddTo(registry);
+        Assert.All(registry.All, panel => Assert.True(Words.Has($"Hint.{panel.Id.Split('.')[^1]}"), panel.Id));
+    }
+}

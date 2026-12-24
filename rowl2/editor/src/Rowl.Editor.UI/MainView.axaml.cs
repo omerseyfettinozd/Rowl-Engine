@@ -14,6 +14,8 @@ using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.Core.ViewModels.Lessons;
+using Rowl.Editor.UI.Lessons;
 using Rowl.Editor.UI.Panels;
 using Rowl.Editor.UI.Settings;
 using Rowl.Editor.UI.Theme;
@@ -32,6 +34,9 @@ public sealed partial class MainView : UserControl
     private Control? returnTo;
     private readonly DispatcherTimer saving = new() { Interval = TimeSpan.FromSeconds(1) };
     private DeskView? desk;
+    private readonly LessonRoom lessons;
+    private readonly LessonLayer lesson;
+    private readonly PanelHints hints;
     private GameRoom? game;
     private bool wasOn;
     private string? cameFrom;
@@ -53,6 +58,18 @@ public sealed partial class MainView : UserControl
         this.views = views;
         DataContext = shell;
         InitializeComponent();
+        shell.Lessons ??= new LessonRoom(shell, settings);
+        lessons = shell.Lessons;
+        hints = new PanelHints(shell, settings, lessons);
+        lesson = new LessonLayer(lessons, hints, Everything, Front, Above, () => desk);
+        Over.Child = lesson;
+        Front.PropertyChanged += (_, what) =>
+        {
+            if (what.Property == Decorator.ChildProperty)
+            {
+                OnFront();
+            }
+        };
         // What nobody else wants goes into the project.
         Carried.Accept(this, _ => shell.Panels is not null && Front.Child is null, _ => false, (_, _) => { }, _ => shell.ImportAsync);
         AddHandler(KeyDownEvent, OnEscape, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -128,6 +145,7 @@ public sealed partial class MainView : UserControl
         menu.Items.Add(DeskView.Item("Search", Words.Get("Action.palette"), "", () => OnAsked("palette")));
         menu.Items.Add(DeskView.Item("Popout", Words.Get("Action.export"), "", () => OnExport(null, what)));
         menu.Items.Add(DeskView.Item("Settings", Words.Get("App.Settings"), "", () => OnAsked("settings")));
+        menu.Items.Add(DeskView.Item("Book", Words.Get("Action.lessons"), "", () => OnAsked("lessons")));
         menu.ShowAt(More);
     }
 
@@ -193,6 +211,10 @@ public sealed partial class MainView : UserControl
         if (Front.Child is PaletteView list)
         {
             list.Quit();
+        }
+        else if (Front.Child is LessonDialog)
+        {
+            lessons.Leave();
         }
         else if (Front.Child is not null)
         {
@@ -264,10 +286,53 @@ public sealed partial class MainView : UserControl
             case "open":
                 OpenFolder();
                 break;
+            case "lessons" when Front.Child is null:
+                returnTo = window?.FocusManager?.GetFocusedElement() as Control;
+                Front.Child = new LessonList(lessons, CloseFront);
+                break;
             case "palette" when Front.Child is null:
                 returnTo = window?.FocusManager?.GetFocusedElement() as Control;
                 Front.Child = new PaletteView(new PaletteList(shell), CloseFront);
                 break;
+        }
+    }
+
+    /// <summary>The lesson sees by itself that somebody opened the settings, or searches for something.</summary>
+    private void OnFront()
+    {
+        lessons.Front = Front.Child switch
+        {
+            null => null,
+            PaletteView { DataContext: PaletteList } => "palette",
+            SettingsView => "settings",
+            _ => "other",
+        };
+        ShowLesson();
+    }
+
+    private void OnLesson(object? sender, PropertyChangedEventArgs what)
+    {
+        if (what.PropertyName is nameof(lessons.Phase) or nameof(lessons.Now))
+        {
+            ShowLesson();
+        }
+    }
+
+    /// <summary>What a lesson begins and ends with is in front of everything, like the settings.</summary>
+    private void ShowLesson()
+    {
+        var wanted = lessons.Phase is LessonPhase.Welcome or LessonPhase.End ? lessons.Phase : LessonPhase.None;
+        if (Front.Child is LessonDialog open)
+        {
+            if (open.Phase != wanted || open.Lesson != lessons.Now)
+            {
+                CloseFront();
+            }
+        }
+        else if (Front.Child is null && wanted != LessonPhase.None && window is not null)
+        {
+            returnTo = window.FocusManager?.GetFocusedElement() as Control;
+            Front.Child = new LessonDialog(lessons);
         }
     }
 
@@ -338,7 +403,7 @@ public sealed partial class MainView : UserControl
         var panels = shell.Panels is { } open ? new PanelViews(views, open) : null;
         desk = panels is null ? null : new DeskView(shell, panels, CanSetApart) { Narrow = narrow };
         apart = panels is not null && CanSetApart ? new ApartWindows(shell, panels, look) : null;
-        Place.Child = desk is not null ? desk : shell.Home is { } home ? new HomeView(home, platform.Projects, OpenFolder) : null;
+        Place.Child = desk is not null ? desk : shell.Home is { } home ? new HomeView(home, platform.Projects, OpenFolder, lessons, () => OnAsked("lessons")) : null;
         ShowDesk();
         // What was clicked to open the project is gone.
         Dispatcher.UIThread.Post(() =>
@@ -412,9 +477,12 @@ public sealed partial class MainView : UserControl
     {
         base.OnSizeChanged(e);
         FitScale();
+        lesson.IsDocked = IsNarrow(e.NewSize);
+        lesson.IsLow = e.NewSize.Height < 480;
         if (narrow != IsNarrow(e.NewSize))
         {
             narrow = !narrow;
+            hints.IsOff = lessons.ShowsOne = narrow;
             if (desk is not null)
             {
                 desk.Narrow = narrow;
@@ -432,6 +500,8 @@ public sealed partial class MainView : UserControl
         shell.PropertyChanged += OnShell;
         shell.Asked += OnAsked;
         shell.Picking += OnPicking;
+        lessons.PropertyChanged += OnLesson;
+        hints.Begin();
         window = TopLevel.GetTopLevel(this);
         // Here and not at this view: nobody has the keyboard after what had it went away.
         window?.AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
@@ -439,6 +509,7 @@ public sealed partial class MainView : UserControl
         ShowPanels();
         ShowMistakes();
         ShowTools();
+        ShowLesson();
         window?.Classes.Set("touch", platform.IsTouch);
         FlowDirection = Words.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         look.Changed += Fit;
@@ -472,6 +543,8 @@ public sealed partial class MainView : UserControl
         CloseFront();
         shell.Asked -= OnAsked;
         shell.Picking -= OnPicking;
+        lessons.PropertyChanged -= OnLesson;
+        hints.End();
         if (saving.IsEnabled)
         {
             Save();
@@ -505,6 +578,7 @@ public sealed partial class MainView : UserControl
         }
         var opened = covered > Everything.Margin.Bottom;
         Everything.Margin = new Thickness(0, 0, 0, covered);
+        lesson.IsShort = covered > 0;
         ShowPlaces();
         if (opened)
         {

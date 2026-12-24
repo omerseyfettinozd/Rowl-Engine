@@ -22,6 +22,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The projects of this person; without it none are remembered.</summary>
     public ProjectShelf? Shelf { get; init; }
 
+    /// <summary>What shows somebody how things are done; null where there is nothing of the kind.</summary>
+    public Lessons.LessonRoom? Lessons { get; set; }
+
     /// <summary>What is seen while no project is open.</summary>
     public HomeViewModel? Home => Shelf is null ? null : home ??= new HomeViewModel(this, Shelf);
 
@@ -91,7 +94,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void AddActions()
     {
         Actions = new ActionRegistry { Chosen = Actions?.Chosen ?? new Dictionary<string, string>() };
-        foreach (var (id, keys) in new[] { ("palette", "Ctrl+K"), ("open", "Ctrl+O"), ("settings", "Ctrl+OemComma") })
+        foreach (var (id, keys) in new[] { ("palette", "Ctrl+K"), ("open", "Ctrl+O"), ("settings", "Ctrl+OemComma"), ("lessons", "F1") })
         {
             Actions.Add(id, keys, () => Asked?.Invoke(id));
         }
@@ -320,6 +323,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         opening++;
+        Lessons?.Dispose();
         SaveLayout();
         Close();
     }

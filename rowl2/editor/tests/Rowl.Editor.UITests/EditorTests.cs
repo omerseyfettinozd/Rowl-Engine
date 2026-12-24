@@ -87,6 +87,7 @@ public sealed class EditorTests : IDisposable
     public EditorTests()
     {
         ProjectSession.IsSilent = true;
+        App.Settings.Change(now => now with { HidesHints = true });
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
         shelf = new ProjectShelf(Path.Combine(place, "Rowl"), Path.Combine(place, "own")) { Draw = Pictures.Save };
