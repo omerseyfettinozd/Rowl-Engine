@@ -367,7 +367,8 @@ fn main() -> ExitCode {
     if options.alone {
         newer(&options);
     }
-    let files = match Files::open_any(&options.project) {
+    let files = Files::open_any(&options.project).and_then(|files| files.with_own_mods());
+    let files = match files {
         Ok(files) => files,
         Err(error) => {
             let why = format!("{}: {error}\n", options.project.display());

@@ -2,10 +2,12 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use rowl_schema::{FieldType, HistoryEntry, Position, Scope, Value, VarType, Variable, Variables};
+use rowl_schema::{
+    FieldType, HistoryEntry, ModInfo, Position, Scope, Value, VarType, Variable, Variables,
+};
 use rowl_util::Id;
 
-use crate::book::{ChoiceOption, Line, SceneScript, StoryBook, StoryScene, When};
+use crate::book::{ChoiceOption, Line, SceneScript, StoryBook, StoryScene, When, may_change};
 use crate::choice::{Menu, OptionState, Shown, choice_menu};
 use crate::problem::{StoryError, StoryProblem};
 
@@ -92,6 +94,7 @@ type State = BTreeMap<Id, BTreeMap<String, Value>>;
 /// What a script did so far; the story takes it over when it succeeds.
 struct Draft<'a> {
     book: &'a StoryBook,
+    owner: Option<&'a Arc<ModInfo>>,
     scene: &'a StoryScene,
     values: Vec<Value>,
     state: State,
@@ -111,6 +114,7 @@ impl ScriptHost for Draft<'_> {
         let (Some(variable), Some(old)) = (kind, old) else {
             return Err(format!("no variable is named `{name}`"));
         };
+        may_change(self.owner, variable)?;
         let kind = &variable.type_name;
         let fraction = match value {
             Value::Float(number) => number.fract() != 0.0,
@@ -755,7 +759,7 @@ impl Story {
     fn run_scripts(&mut self, scene: &StoryScene, moment: ScriptMoment) -> Vec<StoryEvent> {
         let book = Arc::clone(&self.book);
         let mut orders = Vec::new();
-        let mut scripts: Vec<&SceneScript> = book.script().into_iter().collect();
+        let mut scripts: Vec<&SceneScript> = book.scripts().iter().collect();
         scripts.extend(&scene.scripts);
         if moment == ScriptMoment::Exit {
             // What came first goes last, like brackets.
@@ -768,6 +772,7 @@ impl Story {
             };
             let mut draft = Draft {
                 book: &book,
+                owner: script.owner.as_ref(),
                 scene,
                 values: self.values.clone(),
                 state: self.state.clone(),

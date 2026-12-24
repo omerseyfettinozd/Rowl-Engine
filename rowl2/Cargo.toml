@@ -52,8 +52,13 @@ rowl-runtime = { path = "crates/systems/rowl-runtime" }
 semver = "1.0.28"
 rowl-vfs = { path = "crates/core/rowl-vfs" }
 rowl-ui = { path = "crates/systems/rowl-ui" }
+rowl-wasm = { path = "crates/systems/rowl-wasm" }
 rowl-util = { path = "crates/core/rowl-util" }
 serde = { version = "1.0", features = ["derive"] }
+# Plugins of mods (ADR 0010).
+wasmi = { version = "=2.0.6", default-features = false, features = ["auto-dispatch", "stable", "std", "validate"] }
+# Tests only: WebAssembly as text.
+wat = "1"
 # Tests only: the published JSON Schemas are checked with an independent validator.
 jsonschema = { version = "0.67.0", default-features = false }
 # Pinned exactly: conditions in rowl-story are tested against this Luau.

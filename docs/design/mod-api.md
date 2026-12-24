@@ -97,6 +97,6 @@
 - **Dışa aktarma:** imzalı `.rowlmod`.
 
 ## 7. Açık noktalar
-- WASM eklentilerinin (K8) bildirimi aynı dosyayı kullanır; `kind: "plugin"` eklenir (Faz 5).
+- WASM eklentisi (K8) aynı bildirimdedir: `"plugin": "eklenti.wasm"` (`assets/` altında; iş 118).
 - Mod başına kota varsayılanları (16 MiB, 5 ms) gerçek modlarla ayarlanacak.
 - Uyum katmanının ne kadar geriye gideceği: 1.0 sonrası karar.

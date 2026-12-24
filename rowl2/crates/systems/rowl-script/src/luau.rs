@@ -77,6 +77,7 @@ impl Default for Limits {
 }
 
 type Load = dyn Fn(&str) -> Result<String, String> + Send + Sync;
+type Plugin = dyn Fn(&str, &[Value]) -> Result<Value, String> + Send + Sync;
 
 /// Runs scripts in Luau, one at a time and each in a world of its own.
 pub struct LuauScripts {
@@ -85,6 +86,10 @@ pub struct LuauScripts {
     prints: Arc<Mutex<Vec<String>>>,
     load: Box<Load>,
     memory: usize,
+    plugin: Option<Box<Plugin>>,
+    /// Those of mods, each by the id of its mod. What one of them does to its engine is felt by
+    /// nobody else.
+    mods: BTreeMap<String, LuauScripts>,
 }
 
 impl fmt::Debug for LuauScripts {
@@ -433,6 +438,7 @@ impl Vm {
         (name, source): (&str, &str),
         moment: Moment<'_>,
         host: &mut dyn ScriptHost,
+        plugin: Option<&Plugin>,
     ) -> mlua::Result<()> {
         let body = self.compile(name, source, None)?;
         let title = host.scene().to_owned();
@@ -502,6 +508,23 @@ impl Vm {
                         .sound(sound.map_err(|why| at_line(lua, 1, &why))?);
                     Ok(())
                 })?;
+            let ask = scope.create_function(move |lua, all: MultiValue| {
+                watch.check(lua, 1)?;
+                let mut all = all.iter();
+                let wrong = |why: &str| at_line(lua, 1, &format!("`rowl.call`: {why}"));
+                let name = match all.next() {
+                    Some(mlua::Value::String(name)) => name.to_string_lossy(),
+                    _ => return Err(wrong("the name of a function comes first")),
+                };
+                let plugin = plugin.ok_or_else(|| wrong("there is no plugin"))?;
+                // Together they are one value, so that many are not too much.
+                let mut read = Read::default();
+                let values = all.map(|value| read.value(value, 0));
+                let values = values.collect::<Result<Vec<_>, _>>().map_err(wrong)?;
+                let answer = plugin(&name, &values);
+                let answer = answer.map_err(|why| at_line(lua, 1, &format!("`{name}`: {why}")))?;
+                give(lua, &answer, false)
+            })?;
             let on = scope.create_function(move |lua, (name, handler): (String, Function)| {
                 let Some(known) = MOMENTS.iter().find(|known| **known == name) else {
                     let all = MOMENTS.join("`, `");
@@ -529,6 +552,7 @@ impl Vm {
             rowl.raw_set("play", play)?;
             rowl.raw_set("stop", stop)?;
             rowl.raw_set("on", on)?;
+            rowl.raw_set("call", ask)?;
             rowl.raw_set("scene", title.as_str())?;
             rowl.set_readonly(true);
             let world = self.world(&self.globals)?;
@@ -702,12 +726,32 @@ impl LuauScripts {
             prints,
             load: Box::new(load),
             memory: limits.memory,
+            plugin: None,
+            mods: BTreeMap::new(),
         })
+    }
+
+    /// `plugin` answers `rowl.call` from now on: it gets the name of a function and its arguments.
+    pub fn plug_in(
+        &mut self,
+        plugin: impl Fn(&str, &[Value]) -> Result<Value, String> + Send + Sync + 'static,
+    ) {
+        self.plugin = Some(Box::new(plugin));
+    }
+
+    /// Runs the scripts of the mod `id` with `scripts` from now on.
+    pub fn add_mod(&mut self, id: String, scripts: LuauScripts) {
+        self.mods.insert(id, scripts);
     }
 
     /// What scripts printed since the last call, a line each. Too much of it is left out.
     pub fn take_prints(&self) -> Vec<String> {
-        std::mem::take(&mut lock(&self.prints))
+        let mut prints = std::mem::take(&mut *lock(&self.prints));
+        for (id, scripts) in &self.mods {
+            let own = scripts.take_prints().into_iter();
+            prints.extend(own.map(|line| format!("{id}: {line}")));
+        }
+        prints
     }
 
     pub(crate) fn with_globals<T>(
@@ -754,6 +798,32 @@ impl StoryScripts for LuauScripts {
         moment: ScriptMoment,
         host: &mut dyn ScriptHost,
     ) -> Result<(), String> {
+        let Some(owner) = &script.owner else {
+            return self.run_own(script, moment, host);
+        };
+        let engine = self.mods.get(&owner.id);
+        let engine = engine.ok_or_else(|| format!("there are no scripts of `{}`", owner.id))?;
+        engine.run_own(script, moment, host).map_err(|error| {
+            // A full memory, for one, does not know where it was.
+            match error.contains(&owner.id) {
+                true => error,
+                false => format!("{}: {error}", owner.id),
+            }
+        })
+    }
+}
+
+impl LuauScripts {
+    fn run_own(
+        &self,
+        script: &SceneScript,
+        moment: ScriptMoment,
+        host: &mut dyn ScriptHost,
+    ) -> Result<(), String> {
+        let place = |name: &str| match &script.owner {
+            Some(owner) => format!("{}/{name}", owner.id),
+            None => name.to_owned(),
+        };
         let (name, own, usual) = match moment {
             ScriptMoment::Enter => ("enter", &*script.on_enter, "on_enter"),
             ScriptMoment::Line(_) => ("line", &*script.on_line, "on_line"),
@@ -775,17 +845,20 @@ impl StoryScripts for LuauScripts {
         };
         // Most scripts do not care, and what stands outside of their functions would run again.
         let cares = |code: &str| option_matters(moment.name, code);
+        let plugin = self.plugin.as_deref();
         let mut vm = lock(&self.vm);
         let result = if !script.code.trim().is_empty() {
             if !cares(&script.code) {
                 return Ok(());
             }
-            vm.run(&self.watch, ("script", &script.code), moment, host)
+            let script = (&*place("script"), &*script.code);
+            vm.run(&self.watch, script, moment, host, plugin)
         } else if let Some(path) = &script.file {
             let text = match vm.files.get(path) {
                 Some(text) => Arc::clone(text),
                 None => {
-                    let text = (self.load)(path).map_err(|error| format!("{path}: {error}"))?;
+                    let text = (self.load)(path);
+                    let text = text.map_err(|error| format!("{}: {error}", place(path)))?;
                     let text = Arc::<str>::from(text);
                     vm.files.insert(path.clone(), Arc::clone(&text));
                     text
@@ -794,7 +867,7 @@ impl StoryScripts for LuauScripts {
             if !cares(&text) {
                 return Ok(());
             }
-            vm.run(&self.watch, (path, &text), moment, host)
+            vm.run(&self.watch, (&place(path), &text), moment, host, plugin)
         } else {
             Ok(())
         };

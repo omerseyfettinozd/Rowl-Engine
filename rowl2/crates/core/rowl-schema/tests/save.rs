@@ -2,10 +2,11 @@
 #![deny(unsafe_code)]
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use rowl_schema::{
-    Chapter, ComponentSchema, Document, Kind, Position, Profile, Project, ProjectFile, ProjectSet,
-    ResumeVia, Save, Scope, Value, VarOp, VarType, Variables, kind_of_path,
+    Chapter, ComponentSchema, Document, Kind, ModInfo, Position, Profile, Project, ProjectFile,
+    ProjectSet, ResumeVia, Save, Scope, Value, VarOp, VarType, Variables, kind_of_path,
 };
 use rowl_util::Id;
 
@@ -34,7 +35,13 @@ type Files = Vec<(String, Vec<u8>)>;
 fn load(layers: &[Files]) -> ProjectSet {
     let layer = |files: &'static Files| files.iter().map(|(p, b)| (p.as_str(), b.as_slice()));
     let layers: &'static [Files] = Box::leak(layers.to_vec().into_boxed_slice());
-    ProjectSet::load_layers(layers.iter().map(layer))
+    let info = |at| ModInfo {
+        id: format!("test.mod{at}"),
+        ..ModInfo::default()
+    };
+    let mods = layers.iter().zip(0..).skip(1);
+    let mods = mods.map(|(files, at)| (Arc::new(info(at)), layer(files)));
+    ProjectSet::load_with_mods(layer(&layers[0]), mods.collect())
 }
 
 fn scene(n: i64, title: &str) -> Vec<u8> {
@@ -391,7 +398,7 @@ fn a_mod_replaces_by_path_or_id_and_adds_the_rest() {
     addon.push(("chapters/a/s3.scene.json".into(), scene(3, "new")));
     addon.push((
         "variables.json".into(),
-        variables(&[variable(21, "c"), variable(22, "d")].join(",")),
+        variables(&[variable(21, "b"), variable(22, "d")].join(",")),
     ));
     addon.push((
         "locales/tr.json".into(),
@@ -417,7 +424,7 @@ fn a_mod_replaces_by_path_or_id_and_adds_the_rest() {
             .iter()
             .map(|v| v.name.as_str())
             .collect::<Vec<_>>(),
-        ["a", "c", "d"]
+        ["a", "b", "d"]
     );
     let Some(ProjectFile::Locale(found)) = set.file("locales/tr.json") else {
         panic!()
@@ -498,4 +505,100 @@ fn every_file_with_an_identity_can_move() {
         at("chapters/x/b.scene.json", 1),
     ]);
     assert!(set.scene(id(1)).is_some() && set.scene(id(2)).is_some());
+}
+
+#[test]
+fn a_mod_stays_within_its_bounds() {
+    let text = |text: String| text.into_bytes();
+    let variables = |all: &[(i64, &str)]| {
+        let one = |(n, name): &(i64, &str)| {
+            format!(
+                r#"{{"id":"{}","name":"{name}","type":"int","default":0}}"#,
+                id(*n)
+            )
+        };
+        let all: Vec<_> = all.iter().map(one).collect();
+        let head = r#"{"format":"rowl.variables/1","variables":["#;
+        text(format!("{head}{}]}}", all.join(",")))
+    };
+    let schema = |name: &str| {
+        text(format!(
+            r#"{{"format":"rowl.component-schema/1","type":"{name}","version":1,"label":"x","fields":[]}}"#
+        ))
+    };
+    let mut base = story(&[1, 2], 1, 1, "");
+    base.push((
+        "variables.json".to_owned(),
+        variables(&[(50, "gold"), (51, "key"), (52, "map")]),
+    ));
+    let addon: Files = vec![
+        (
+            "variables.json".to_owned(),
+            text(
+                String::from_utf8(variables(&[
+                    (50, "coins"),
+                    (51, "key"),
+                    (52, "map"),
+                    (60, "key"),
+                    (61, "boat"),
+                ]))
+                .unwrap()
+                .replacen(
+                    r#""key","type":"int","default":0"#,
+                    r#""key","type":"int","default":7"#,
+                    1,
+                )
+                // For it alone it would be one that anybody may change.
+                .replace(
+                    r#""map","type":"int""#,
+                    r#""map","type":"int","scope":"persistent""#,
+                ),
+            ),
+        ),
+        ("schemas/own.json".to_owned(), schema("test.mod1.boat")),
+        ("schemas/other.json".to_owned(), schema("test.mod10.boat")),
+        ("chapters/a/s2.scene.json".to_owned(), scene(2, "new")),
+    ];
+    let set = load(&[base, addon]);
+    assert_eq!(set.mods().len(), 1);
+    let owner = |path: &str| set.owner_of(path).map(|owner| owner.id.as_str());
+    assert_eq!(owner("chapters/a/s2.scene.json"), Some("test.mod1"));
+    assert_eq!(owner("schemas/own.json"), Some("test.mod1"));
+    assert_eq!(owner("chapters/a/s1.scene.json"), None);
+    assert_eq!(owner("variables.json"), None);
+    assert!(set.file("schemas/other.json").is_none());
+    let Some(ProjectFile::Variables(all)) = set.file("variables.json") else {
+        panic!("no variables")
+    };
+    let names: Vec<_> = all.variables.iter().map(|one| &*one.name).collect();
+    assert_eq!(names, ["gold", "key", "map", "boat"]);
+    assert_eq!(all.variables[1].default, Value::Int(7));
+    assert_eq!(all.variables[2].scope, Scope::Game);
+    let told = set.problems().iter();
+    let told: Vec<_> = told
+        .map(|one| (one.path(), one.code().as_str(), one.what()))
+        .collect();
+    let wanted = [
+        (
+            "mods/test.mod1/schemas/other.json",
+            "schema.foreign_type",
+            Some("test.mod10.boat"),
+        ),
+        (
+            "mods/test.mod1/variables.json",
+            "schema.taken_name",
+            Some("coins"),
+        ),
+        (
+            "mods/test.mod1/variables.json",
+            "schema.taken_name",
+            Some("map"),
+        ),
+        (
+            "mods/test.mod1/variables.json",
+            "schema.taken_name",
+            Some("key"),
+        ),
+    ];
+    assert_eq!(told, wanted);
 }

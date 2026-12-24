@@ -157,6 +157,10 @@ impl EventSink for Listener {
             }
             "rowl.save.loaded" => {
                 self.loads.fetch_add(1, Ordering::Relaxed);
+                let (gone, changed) = (text("gone_mods"), text("changed_mods"));
+                if !(gone.is_empty() && changed.is_empty()) {
+                    tracing::warn!("the save had other mods; gone: {gone}; changed: {changed}");
+                }
             }
             "rowl.audio.speakers" if event.data.get("late") == Some(&Value::Bool(true)) => {
                 let late = match event.data.get("latency_ms") {
@@ -204,7 +208,7 @@ pub fn component_types(
     story: &BTreeMap<String, Vec<u8>>,
     files: &Files,
 ) -> Result<Arc<SchemaRegistry>, GameError> {
-    let game = Game::new(story, Limits::default())?;
+    let game = Game::new(story, files.mods(), Limits::default())?;
     let saves = SaveSetup {
         storage: Arc::new(MemoryStorage::default()),
         store: None,
@@ -287,13 +291,17 @@ impl Play {
 
     fn ready(story: &BTreeMap<String, Vec<u8>>, setup: Setup) -> Result<Self, GameError> {
         let files = setup.files;
-        let game = Game::new(story, Limits::default())?;
+        let game = Game::new(story, files.mods(), Limits::default())?;
         let lines = Arc::default();
         let loads = Arc::default();
         let scenes = Arc::default();
         let written = Arc::default();
         let unlocked = Arc::default();
-        let problems = Problems::default();
+        let problems = files.mods().problems();
+        for problem in &problems {
+            tracing::warn!("{problem}");
+        }
+        let problems: Problems = Arc::new(Mutex::new(problems.into()));
         let listener = Listener {
             lines: Arc::clone(&lines),
             loads: Arc::clone(&loads),

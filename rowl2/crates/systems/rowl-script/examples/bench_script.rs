@@ -70,6 +70,7 @@ fn main() -> Result<(), String> {
     end";
     let script = SceneScript {
         component: Id::new_v7(),
+        owner: None,
         code: code.to_owned(),
         file: None,
         on_enter: String::new(),

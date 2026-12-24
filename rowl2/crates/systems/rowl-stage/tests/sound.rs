@@ -10,7 +10,7 @@ use common::{Folder, Notes, id, object, project, scene, start_with};
 use rowl_audio::{
     AudioModule, Bed, Change, Channel, Filter, Music, Order, Playhead, Sound, Speakers,
 };
-use rowl_game::{Files, Game};
+use rowl_game::{Files, Game, Mods};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::MemoryStorage;
 use rowl_save::SaveSetup;
@@ -416,7 +416,7 @@ fn new_speakers_are_told_once() {
         secret: Vec::new(),
         clock: Box::new(|| Duration::ZERO),
     };
-    let game = Game::new(&files, Limits::default()).unwrap();
+    let game = Game::new(&files, &Mods::default(), Limits::default()).unwrap();
     let runtime = game.runtime(saves).unwrap();
     let runtime = runtime.module(AudioModule::new(notes.clone()).unwrap());
     let mut runtime = runtime.sink(told.clone()).build().unwrap();

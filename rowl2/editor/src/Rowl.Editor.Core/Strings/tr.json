@@ -1176,6 +1176,8 @@
   "Issues.Code.schema.duplicate_component": "Bir nesnede aynı bileşenden iki tane var",
   "Issues.Code.schema.duplicate_id": "Aynı kimlik iki yerde kullanılmış",
   "Issues.Code.schema.duplicate_name": "“{0}” adında birden çok değişken var",
+  "Issues.Code.schema.taken_name": "“{0}” adı oyunda zaten var; modun değişkeni kullanılmıyor",
+  "Issues.Code.schema.foreign_type": "Mod, “{0}” türünü getiremez: adı kendi kimliğiyle başlamıyor",
   "Issues.Code.schema.locale_mismatch": "Çeviri dosyasının adı ile içindeki dil aynı değil: {0}",
   "Issues.Code.schema.missing_file": "Projenin ana dosyası yok",
   "Issues.Code.schema.missing_target": "Gittiği yer artık projede yok",

@@ -274,6 +274,7 @@ pub fn convert_save(
         saved_at,
         playtime_s: playtime.max(0.0),
         label,
+        mods: Vec::new(),
         position: Position {
             chapter,
             scene: scene_id,

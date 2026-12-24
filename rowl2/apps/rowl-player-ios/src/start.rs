@@ -16,7 +16,7 @@ const GAME: &str = "game.rowlpkg";
 
 fn game() -> Result<Files, Box<dyn Error>> {
     let game = std::env::current_exe()?.with_file_name(GAME);
-    Ok(Files::open_any(&game)?)
+    Ok(Files::open_any(&game)?.with_own_mods()?)
 }
 
 /// Where the phone keeps what must not get lost. It makes no such folder by itself.

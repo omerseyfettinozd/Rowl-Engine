@@ -101,6 +101,7 @@ fn engine_with(limits: Limits) -> LuauScripts {
 fn script(code: &str) -> SceneScript {
     SceneScript {
         component: Id::new_v7(),
+        owner: None,
         code: code.to_owned(),
         file: None,
         on_enter: String::new(),

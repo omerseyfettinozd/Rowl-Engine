@@ -19,8 +19,10 @@
 1. **Mod, ek paket, güncelleme aynı biçimdir:** imzalı `.rowlmod`. Oyunun kendi anahtarıyla imzalıysa **ek paket**tir: soru sorulmadan açılır. Başka anahtarsa oyuncu ilk kurulumda onaylar; sonraki sürüm aynı anahtarla gelmek zorundadır.
 2. **Nerede durur:** oyuncunun kurduğu modlar oyunun kayıt klasöründe `mods/<kimlik>.rowlmod`; yazarın oyunla verdikleri paketin içinde. Açık olanlar ve sıraları oyuncunun ayarıdır.
 3. **Mod betiği sahne betiğiyle aynı dildedir:** `rowl.on("enter" | "line" | "choice" | "exit")`. Her çağrıda baştan başlar, belleği değişkenlerdir; böylece kayıt, geri alma ve bot olduğu gibi çalışır. Her modun kendi VM'i vardır (16 MiB, 5 ms).
-4. **Modun değişkenleri** kendi ad alanındadır (`yazar.mod.ad`). Oyunun değişkenlerini okur ve değiştirir; kalıcı olanlar için `persistent_vars` izni gerekir.
-5. **Eklenti (WASM) bir işlev kitaplığıdır:** betikten `rowl.call("işlev", …)` ile çağrılır. Dosya, ağ ve saat görmez. Aynı mod dosyasının içindedir.
+4. **Modun değişkenleri** düz adlıdır; adı ya da kimliği oyunda olan değişken mod tarafından yeniden adlandırılamaz, türü ve kapsamı değiştirilemez (yalnız başlangıç değeri değişir). Mod, oyunun değişkenlerini okur ve değiştirir; kalıcı olanlar için `persistent_vars` izni gerekir.
+   - Mod, oyunun bir betik **dosyasını** örtmez: sahneyi değiştirir ya da kendi betiğini getirir. Kendi VM'inde önce kendi dosyasına, sonra altındakilere bakar.
+   - Kayıt göç betiği (`migrations/save/`) ertelendi: gerçek bir mod isteyince.
+5. **Eklenti (WASM) bir işlev kitaplığıdır:** bildirimdeki `plugin` dosyası; betikten `rowl.call("işlev", …)` ile çağrılır. Dosya, ağ, saat ve hikâye görmez. İki çağrı arasında her şeyi unutur (kayıt ve geri alma aynı sonucu verir). Sınır: 16 MiB, 20 milyon adım, 1 MiB girdi/çıktı. Sözleşme `rowl-wasm/src/lib.rs` başında.
 6. **iOS:** sonradan kurulan mod yalnız içerik taşır; betikli olan kapalı kalır ve nedeni yazılır. **Web:** yalnız yazarın oyunla verdiği modlar.
 7. **Editörde mod projesi:** temel oyun salt okunur alt katman, mod üst katmandır. Yazar aynı panellerle çalışır.
 
@@ -44,3 +46,5 @@
 
 | İş | Commit | Ne oldu |
 |---|---|---|
+| 115 | `51b9a3a` | Bildirim, çözücü, üstüne yazma raporu, kayıt karşılaştırması |
+| 116–118 | bu commit | Oyun mod katmanlarıyla açılır (sahne, resim, çeviri, yazı tipi, kayıt); her modun kendi Luau VM'i, izni ve kotası; `rowl.call` ile WASM eklentisi (wasmi 2.0.6). Helium h106 denetimi: çözücüde kapalı modun çakışması, döngüyü bekleyen mod ve değişken kapsamı kaçağı düzeltildi. Web, Android ve Wine'da eklenti denemesi 125'te |

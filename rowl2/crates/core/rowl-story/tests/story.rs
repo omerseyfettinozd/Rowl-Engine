@@ -673,6 +673,7 @@ fn a_script_without_text_is_no_script() {
     let book = book(vec![scene("a", &a, &[])]);
     let expected = SceneScript {
         component: id("file"),
+        owner: None,
         code: String::new(),
         file: Some("scripts/a.luau".into()),
         on_enter: String::new(),

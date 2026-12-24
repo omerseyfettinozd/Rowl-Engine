@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use rowl_stage::{Mistake, TextProblem};
-use rowl_storybot::{Game, GameError, Limits, Report, explore, play, report};
+use rowl_storybot::{Game, GameError, Limits, Mods, Report, explore, play, report};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
@@ -78,7 +78,7 @@ fn files(scenes: Vec<(String, Json)>) -> BTreeMap<String, Vec<u8>> {
 }
 
 fn game(scenes: Vec<(String, Json)>) -> Result<Game, GameError> {
-    Game::new(files(scenes))
+    Game::new(files(scenes), Mods::default())
 }
 
 fn run(scenes: Vec<(String, Json)>, limits: Limits) -> Report {
@@ -271,7 +271,7 @@ fn scripts_open_ways() {
     ]);
     let code = "function on_exit() rowl.var_set('gold', '6') end";
     files.insert("assets/scripts/a.lua".into(), code.into());
-    let game = Game::new(files).unwrap();
+    let game = Game::new(files, Mods::default()).unwrap();
     let walk = explore(&game, Limits::default());
     let engine = play(&game, &walk, u64::MAX).unwrap();
     let report = report(&game, &walk, &engine, &[]);
@@ -453,4 +453,40 @@ fn mistakes_in_texts_are_told_with_their_scene() {
     let told = "- `text` a: no font has 漢; put one in assets/fonts (ja)\n";
     assert!(report.text.contains(told), "{}", report.text);
     assert_eq!(report.problems, 2);
+}
+
+#[test]
+fn mods_are_played_and_taken_away() {
+    let folder = std::env::temp_dir().join(format!("rowl-bot-{}", Id::new_v7()));
+    let mut all = files(vec![scene("a", &[], &[("b", None)]), scene("b", &[], &[])]);
+    let info = all.get_mut("project.rowl.json").unwrap();
+    let mut project: Json = serde_json::from_slice(info).unwrap();
+    project["mods"] = json!(["ada.end"]);
+    *info = project.to_string().into_bytes();
+    let own = json!({"id": "ada.end", "version": "1.0.0", "rowl_api": "1", "script": "end.luau"});
+    let mut add =
+        |path: &str, content: Vec<u8>| all.insert(format!("mods/ada.end/{path}"), content);
+    add("mod.rowl.json", own.to_string().into_bytes());
+    add(
+        "assets/end.luau",
+        "function on_enter() rowl.var_set('gold', 1) end".into(),
+    );
+    for (path, scene) in [scene("b", &[], &[("c", None)]), scene("c", &[], &[])] {
+        add(&path, scene.to_string().into_bytes());
+    }
+    for (path, content) in all {
+        let path = folder.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    let game = Game::open(&folder);
+    std::fs::remove_dir_all(&folder).unwrap();
+    let game = game.unwrap();
+    let walk = explore(&game, Limits::default());
+    let engine = play(&game, &walk, u64::MAX).unwrap();
+    let report = report(&game, &walk, &engine, &[]);
+    assert_eq!(found(&report), [], "{}", report.text);
+    assert_eq!(report.json["seen"]["scenes"]["seen"], 3, "{}", report.json);
+    // Without its first scene there is no game.
+    assert_eq!(engine.deleted, 2);
 }

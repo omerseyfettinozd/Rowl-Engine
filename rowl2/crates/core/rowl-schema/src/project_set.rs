@@ -1,5 +1,6 @@
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::Deserialize;
 
@@ -17,11 +18,26 @@ const LUA_KEYWORDS: &[&str] = &[
     "true", "type", "until", "while",
 ];
 
+/// What has to be known about a mod while the game runs.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ModInfo {
+    /// Its id, such as `author.mod`.
+    pub id: String,
+    /// A script file below `assets/` that runs in every scene of the game.
+    pub script: Option<String>,
+    /// Whether it may change variables that stay from one new game to the next.
+    pub persistent: bool,
+}
+
 /// A parsed set of project files plus every problem found while loading it.
 #[derive(Debug, Default)]
 pub struct ProjectSet {
     /// Parsed files keyed by project-relative path.
     files: BTreeMap<String, ProjectFile>,
+    /// The mods in load order.
+    mods: Vec<Arc<ModInfo>>,
+    /// The mod of each file that is not the project's own.
+    owners: BTreeMap<String, Arc<ModInfo>>,
     /// Loading and cross-file problems sorted by path and code.
     problems: Vec<Problem>,
     /// The first path declaring each shared identifier.
@@ -186,6 +202,54 @@ fn good_entries(bytes: &[u8]) -> Option<(Locale, Vec<String>)> {
     Some((locale, wrong))
 }
 
+/// Whether a file of a mod is taken. Of variables only those are left that are.
+fn stays_in_bounds(
+    owner: &ModInfo,
+    below: &BTreeMap<String, ProjectFile>,
+    file: &mut ProjectFile,
+    place: &str,
+    problems: &mut Vec<Problem>,
+) -> bool {
+    match file {
+        ProjectFile::ComponentSchema(schema) => {
+            let name = schema.type_name.as_str();
+            let own = name.strip_prefix(owner.id.as_str());
+            let fits = own.is_some_and(|rest| rest.starts_with('.'));
+            if !fits {
+                let text = format!(
+                    "the mod may only bring types that begin with `{}.`",
+                    owner.id
+                );
+                add_problem(problems, place, "schema.foreign_type", name, text);
+            }
+            fits
+        }
+        ProjectFile::Variables(file) => {
+            let known = below.values().find_map(|file| match file {
+                ProjectFile::Variables(file) => Some(&file.variables),
+                _ => None,
+            });
+            file.variables.retain(|variable| {
+                let mut known = known.into_iter().flatten();
+                // It may begin with another value, but stays what it is for everybody else.
+                let taken = known.any(|other| {
+                    let (same_name, same_id) =
+                        (other.name == variable.name, other.id == variable.id);
+                    let same = same_name && other.type_name == variable.type_name;
+                    (same_name || same_id) && !(same_id && same && other.scope == variable.scope)
+                });
+                if taken {
+                    let text = format!("there is already a variable named {}", variable.name);
+                    add_problem(problems, place, "schema.taken_name", &variable.name, text);
+                }
+                !taken
+            });
+            true
+        }
+        _ => true,
+    }
+}
+
 /// Returns the file stem of a locale document path.
 fn locale_stem(path: &str) -> &str {
     let segment = path.rsplit('/').next().unwrap_or(path);
@@ -195,21 +259,29 @@ fn locale_stem(path: &str) -> &str {
 impl ProjectSet {
     /// Loads every recognizable project file and collects all problems found.
     pub fn load<'a>(files: impl Iterator<Item = (&'a str, &'a [u8])>) -> Self {
-        Self::load_layers(std::iter::once(files))
+        Self::load_with_mods(files, Vec::<(_, std::iter::Empty<_>)>::new())
     }
 
     /// Loads a project with its mods, the project first and then the mods in load order.
     ///
     /// A file of a mod replaces the one with the same path, and a scene, chapter, character, style
     /// or screen also the one with the same id at another path. Variables, translations and
-    /// redirects are merged entry by entry. `project.rowl.json` counts only in the first layer.
-    pub fn load_layers<'a, L>(layers: impl Iterator<Item = L>) -> Self
+    /// redirects are merged entry by entry. A mod has no `project.rowl.json`, it brings types of
+    /// components only under its own name, and cannot take the name of a variable away. The paths
+    /// of problems with files of a mod begin with `mods/` and its id.
+    pub fn load_with_mods<'a, L>(
+        project: impl Iterator<Item = (&'a str, &'a [u8])>,
+        mods: Vec<(Arc<ModInfo>, L)>,
+    ) -> Self
     where
         L: Iterator<Item = (&'a str, &'a [u8])>,
     {
         let mut entries: Vec<(usize, &str, &[u8])> = Vec::new();
-        for (layer, files) in layers.enumerate() {
-            entries.extend(files.map(|(path, bytes)| (layer, path, bytes)));
+        entries.extend(project.map(|(path, bytes)| (0, path, bytes)));
+        let mut infos: Vec<Arc<ModInfo>> = Vec::new();
+        for (info, files) in mods {
+            infos.push(info);
+            entries.extend(files.map(|(path, bytes)| (infos.len(), path, bytes)));
         }
         entries.sort_by_key(|(layer, path, _)| (*layer, *path));
 
@@ -220,8 +292,14 @@ impl ProjectSet {
         let mut has_project = false;
 
         let mut by_own_id: BTreeMap<(Kind, Id), Vec<(usize, String)>> = BTreeMap::new();
+        let mut owners: BTreeMap<String, Arc<ModInfo>> = BTreeMap::new();
 
         for (layer, path, bytes) in entries {
+            let owner = layer.checked_sub(1).and_then(|at| infos.get(at));
+            let place = owner.map_or_else(
+                || path.to_owned(),
+                |owner| format!("mods/{}/{path}", owner.id),
+            );
             let Some(kind) = kind_of_path(path) else {
                 continue;
             };
@@ -238,23 +316,37 @@ impl ProjectSet {
             {
                 problems.extend(wrong.into_iter().map(|wrong| {
                     let code = ErrorCode::new("schema.bad_translation");
-                    Problem::new(path.to_owned(), code, wrong, Severity::Warn)
+                    Problem::new(place.clone(), code, wrong, Severity::Warn)
                 }));
                 file = Ok(ProjectFile::Locale(locale));
+            }
+            if let (Some(owner), Ok(file)) = (owner, &mut file)
+                && !stays_in_bounds(owner, &parsed, file, &place, &mut problems)
+            {
+                continue;
             }
             match file {
                 Ok(file) => {
                     if let Some(id) = file.own_id() {
-                        let owners = by_own_id.entry((kind, id)).or_default();
+                        let own = by_own_id.entry((kind, id)).or_default();
                         // Two files of one layer with the same id are its own mistake; keep both
                         // to report it.
-                        for (_, other) in owners.iter().filter(|(l, p)| *l < layer && p != path) {
+                        for (_, other) in own.iter().filter(|(l, p)| *l < layer && p != path) {
                             // Its path may have gone to another file since.
                             if parsed.get(other).and_then(ProjectFile::own_id) == Some(id) {
                                 parsed.remove(other);
                             }
                         }
-                        owners.push((layer, path.to_owned()));
+                        own.push((layer, path.to_owned()));
+                    }
+                    let merges = matches!(
+                        file,
+                        ProjectFile::Variables(_)
+                            | ProjectFile::Locale(_)
+                            | ProjectFile::Redirects(_)
+                    );
+                    if let Some(owner) = owner.filter(|_| !merges) {
+                        owners.insert(path.to_owned(), Arc::clone(owner));
                     }
                     match parsed.entry(path.to_owned()) {
                         Entry::Occupied(mut below) => file.put_over(below.get_mut()),
@@ -271,7 +363,7 @@ impl ProjectSet {
                         chapter_unreadable = true;
                     }
                     let (code, severity) = (error.code(), error.severity());
-                    let problem = Problem::new(path.to_owned(), code, error.to_string(), severity);
+                    let problem = Problem::new(place, code, error.to_string(), severity);
                     problems.push(problem.at_line(error.line()));
                 }
             }
@@ -305,6 +397,8 @@ impl ProjectSet {
 
         let mut set = Self {
             files: parsed,
+            mods: infos,
+            owners,
             problems,
             path_by_id: by_id,
             scene_paths,
@@ -532,6 +626,17 @@ impl ProjectSet {
     /// Returns the parsed file at one project-relative path.
     pub fn file(&self, path: &str) -> Option<&ProjectFile> {
         self.files.get(path)
+    }
+
+    /// The mods in load order.
+    pub fn mods(&self) -> &[Arc<ModInfo>] {
+        &self.mods
+    }
+
+    /// The mod that a file comes from; `None` for those of the project itself. What several can
+    /// add to, such as variables, belongs to the project.
+    pub fn owner_of(&self, path: &str) -> Option<&Arc<ModInfo>> {
+        self.owners.get(path)
     }
 
     /// Returns the parsed project document, when present.

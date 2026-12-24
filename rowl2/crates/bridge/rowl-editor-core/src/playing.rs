@@ -342,7 +342,7 @@ impl Source {
         self.last.borrow_mut().clone_from(&texts);
         let muted = self.muted;
         let setup = Setup {
-            files: self.files.clone(),
+            files: self.files.with_own_mods()?,
             saves: Arc::clone(&self.saves) as Arc<_>,
             store: None,
             device: self.device,

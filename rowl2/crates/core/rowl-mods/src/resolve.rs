@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 use rowl_util::Id;
 use semver::{Version, VersionReq};
@@ -51,6 +52,26 @@ pub enum Why {
         /// All of them, this one as well.
         ids: Vec<String>,
     },
+}
+
+impl fmt::Display for Why {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Gone => write!(f, "it is not there"),
+            Self::Twice => write!(f, "it is there twice"),
+            Self::OtherGame => write!(f, "it belongs to another game"),
+            Self::Api { wants } => write!(f, "it needs the engine {wants}, this is {API}"),
+            Self::Needs { id, wants } => write!(f, "it needs `{id}` {wants}"),
+            Self::Version { id, wants, found } => {
+                write!(f, "it needs `{id}` {wants}, there is {found}")
+            }
+            Self::Off { id } => write!(f, "`{id}`, which it needs, is off"),
+            Self::Conflict { id } => write!(f, "it does not go together with `{id}`"),
+            Self::Circle { ids } => {
+                write!(f, "they wait for each other: `{}`", ids.join("`, `"))
+            }
+        }
+    }
 }
 
 impl Why {
@@ -106,20 +127,35 @@ pub fn resolve(there: &[Manifest], wanted: &[String], game: Id) -> Resolution {
         check(one, &by_id, game, &mut result);
     }
     close_dependants(&by_id, &mut result);
-
-    // In the order of the player, so a smaller number goes first where nothing else is said.
-    let mut seen = BTreeSet::new();
-    let live = wanted.iter().map(String::as_str);
-    let live = live.filter(|id| !result.off.contains_key(*id) && seen.insert(*id));
-    let live: Vec<&str> = live.collect();
-    let left = sort(&live, &by_id, &mut result.order);
-    if !left.is_empty() {
-        let ids: Vec<String> = left.iter().map(|id| (*id).to_owned()).collect();
-        for id in &left {
-            result.refuse(id, Why::Circle { ids: ids.clone() });
-        }
+    // One that is off anyway is in nobody's way.
+    let live = by_id
+        .values()
+        .filter(|one| !result.off.contains_key(&one.id));
+    let live: Vec<&Manifest> = live.copied().collect();
+    for one in &live {
+        check_conflicts(one, &live, &mut result);
     }
-    result
+    close_dependants(&by_id, &mut result);
+
+    loop {
+        // In the order of the player, so a smaller number goes first where nothing else is said.
+        let mut seen = BTreeSet::new();
+        let live = wanted.iter().map(String::as_str);
+        let live = live.filter(|id| !result.off.contains_key(*id) && seen.insert(*id));
+        let live: Vec<&str> = live.collect();
+        let circle = match sort(&live, &by_id) {
+            Ok(order) => {
+                result.order = order;
+                return result;
+            }
+            Err(circle) => circle,
+        };
+        for id in &circle {
+            let ids = circle.clone();
+            result.refuse(id, Why::Circle { ids });
+        }
+        close_dependants(&by_id, &mut result);
+    }
 }
 
 fn check(one: &Manifest, by_id: &BTreeMap<&str, &Manifest>, game: Id, result: &mut Resolution) {
@@ -144,8 +180,11 @@ fn check(one: &Manifest, by_id: &BTreeMap<&str, &Manifest>, game: Id, result: &m
             Some(_) => {}
         }
     }
+}
+
+fn check_conflicts(one: &Manifest, live: &[&Manifest], result: &mut Resolution) {
     for need in one.conflicts.iter().filter(|need| need.id != one.id) {
-        if let Some(other) = by_id.get(&*need.id)
+        if let Some(other) = live.iter().find(|other| other.id == need.id)
             && need.version.matches(&other.version)
         {
             let (id, own) = (other.id.clone(), one.id.clone());
@@ -178,12 +217,8 @@ fn close_dependants(by_id: &BTreeMap<&str, &Manifest>, result: &mut Resolution) 
     }
 }
 
-/// Puts what can be ordered into `order` and gives the rest back.
-fn sort<'a>(
-    live: &[&'a str],
-    by_id: &BTreeMap<&str, &Manifest>,
-    order: &mut Vec<String>,
-) -> Vec<&'a str> {
+/// An order, or those that stand in the way of one.
+fn sort(live: &[&str], by_id: &BTreeMap<&str, &Manifest>) -> Result<Vec<String>, Vec<String>> {
     let rank: BTreeMap<&str, usize> = live.iter().zip(0..).map(|(id, at)| (*id, at)).collect();
     let mut later: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); live.len()];
     let mut open = vec![0_usize; live.len()];
@@ -205,10 +240,11 @@ fn sort<'a>(
         }
     }
     let mut ready: BTreeSet<usize> = (0..live.len()).filter(|at| open[*at] == 0).collect();
-    let mut done = vec![false; live.len()];
+    let mut left: BTreeSet<usize> = (0..live.len()).collect();
+    let mut order = Vec::new();
     while let Some(at) = ready.pop_first() {
         order.push(live[at].to_owned());
-        done[at] = true;
+        left.remove(&at);
         for &next in &later[at] {
             open[next] -= 1;
             if open[next] == 0 {
@@ -216,8 +252,18 @@ fn sort<'a>(
             }
         }
     }
-    let left = live.iter().zip(done).filter(|(_, done)| !done);
-    left.map(|(id, _)| *id).collect()
+    if left.is_empty() {
+        return Ok(order);
+    }
+    // Those that only wait for others in a circle are not in it themselves.
+    loop {
+        let waits = left.iter().find(|at| later[**at].is_disjoint(&left));
+        let Some(&at) = waits else {
+            break;
+        };
+        left.remove(&at);
+    }
+    Err(left.into_iter().map(|at| live[at].to_owned()).collect())
 }
 
 /// Something that several mods change.

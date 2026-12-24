@@ -162,7 +162,12 @@ fn is_picture(path: &RelPath) -> bool {
             .and_then(|start| path.get(start..))
             .is_some_and(|last| last.eq_ignore_ascii_case(end))
     };
-    path.starts_with("assets/") && ends.into_iter().any(ends_with)
+    // Those of mods lie below `mods/` and the name of the mod.
+    let own = path
+        .strip_prefix("mods/")
+        .and_then(|path| path.split_once('/'));
+    let own = own.map_or(path, |(_, path)| path);
+    own.starts_with("assets/") && ends.into_iter().any(ends_with)
 }
 
 /// Where the picture made of this file is kept.

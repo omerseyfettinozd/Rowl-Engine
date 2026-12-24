@@ -33,6 +33,8 @@ object! {
         playtime_s "playtime_s": f64 = or(0.0),
         /// What the load screen shows, so that it need not open the story.
         label "label": SaveLabel = or(SaveLabel::default()),
+        /// The mods it was played with, the first loaded one first.
+        mods "mods": Vec<SavedMod> = omit(Vec::new()),
         /// Where the story stands.
         position "position": Position = required,
         /// Values of the `game` scope by variable id.
@@ -94,6 +96,16 @@ object! {
         looped "loop": bool = omit(true),
         /// Name of the filter it goes through.
         filter "filter": String = omit(String::new()),
+    }
+}
+
+object! {
+    /// A mod that was there when a game was saved.
+    SavedMod {
+        /// Its id, such as `author.mod`.
+        id "id": String = required,
+        /// Its version at the time.
+        version "version": String = required,
     }
 }
 

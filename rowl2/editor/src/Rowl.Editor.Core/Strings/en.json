@@ -1176,6 +1176,8 @@
   "Issues.Code.schema.duplicate_component": "An object has the same component twice",
   "Issues.Code.schema.duplicate_id": "The same id is used in two places",
   "Issues.Code.schema.duplicate_name": "More than one variable is named “{0}”",
+  "Issues.Code.schema.taken_name": "The game already has a variable named “{0}”; that of the mod is not used",
+  "Issues.Code.schema.foreign_type": "The mod cannot bring the type “{0}”: it does not begin with its own id",
   "Issues.Code.schema.locale_mismatch": "The name of the translation file is not the language in it: {0}",
   "Issues.Code.schema.missing_file": "The main file of the project is missing",
   "Issues.Code.schema.missing_target": "Where this leads is not in the project any more",

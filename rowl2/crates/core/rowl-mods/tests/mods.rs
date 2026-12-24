@@ -1,11 +1,12 @@
 //! Which mods go together, and what a broken one does.
 #![deny(unsafe_code)]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_mods::{
-    API, Change, Manifest, Mistake, Overlap, Permission, Used, Why, changes, overlaps, resolve,
+    API, Change, Manifest, Mistake, Overlap, Permission, Why, changes, overlaps, resolve,
 };
+use rowl_schema::SavedMod;
 use rowl_util::Id;
 use serde_json::{Value, json};
 
@@ -152,10 +153,21 @@ fn a_circle_is_off_and_the_others_are_not() {
         one("c.free", json!({"load_after": ["c.free"]})),
         one("d.needs", json!({"depends": [need("e.back", "*")]})),
         one("e.back", json!({"depends": [need("d.needs", "*")]})),
+        one("f.waits", json!({"load_after": ["b.two"]})),
+        one("g.needs", json!({"depends": [need("a.one", "*")]})),
     ];
+    // Only those that are in it: one just wants to come later, and one needs what is off now.
+    let (order, closed) = solved(&there, &["f.waits", "a.one", "g.needs", "b.two"]);
+    assert_eq!(order, ["f.waits"]);
+    let circle = ["mod.circle"];
+    let wanted = [
+        off("a.one", &circle),
+        off("b.two", &circle),
+        off("g.needs", &["mod.off"]),
+    ];
+    assert_eq!(closed, wanted);
     let (order, closed) = solved(&there, &["a.one", "b.two", "c.free"]);
     assert_eq!(order, ["c.free"]);
-    let circle = ["mod.circle"];
     assert_eq!(closed, [off("a.one", &circle), off("b.two", &circle)]);
     assert_eq!(solved(&there, &["d.needs", "e.back"]).0.len(), 0);
     // It ends although each of them closes the other.
@@ -295,9 +307,10 @@ fn the_last_one_wins_and_should_know_it() {
 
 #[test]
 fn a_save_knows_its_mods() {
-    let used = |id: &str, version: &str| Used {
+    let used = |id: &str, version: &str| SavedMod {
         id: id.to_owned(),
         version: version.to_owned(),
+        extra: BTreeMap::new(),
     };
     let saved = [
         used("a.core", "1.3.0"),
@@ -313,7 +326,7 @@ fn a_save_knows_its_mods() {
         used("d.odd", "?"),
         used("e.odd", "!"),
     ];
-    let other = |was: &Used, now: &str| Change::Other {
+    let other = |was: &SavedMod, now: &str| Change::Other {
         was: was.clone(),
         now: now.to_owned(),
     };

@@ -11,6 +11,6 @@ mod report;
 mod search;
 
 pub use engine::{EngineProblem, EngineResult, play, play_while};
-pub use project::{Game, GameError};
+pub use project::{Game, GameError, Mods};
 pub use report::{Report, report};
 pub use search::{Limits, Move, Walk, explore, explore_while};

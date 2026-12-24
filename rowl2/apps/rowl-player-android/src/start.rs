@@ -103,7 +103,7 @@ fn android_main(android: AndroidApp) {
     };
     let (layer, _records) = records.unzip();
     let files = packed_file(&android, GAME).map_err(Box::<dyn Error>::from);
-    let files = files.and_then(|file| Ok(Files::package(file)?));
+    let files = files.and_then(|file| Ok(Files::package(file)?.with_own_mods()?));
     let home = android.internal_data_path();
     let opened = home.filter(|_| !cfg!(feature = "trial"));
     let about = about(files.as_ref().ok());

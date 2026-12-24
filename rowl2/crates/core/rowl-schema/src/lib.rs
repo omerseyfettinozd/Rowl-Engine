@@ -26,11 +26,11 @@ pub use docs::{
 pub use error::DocError;
 pub use kinds::{Kind, kind_of_path};
 pub use problem::Problem;
-pub use project_set::{ProjectSet, valid_variable_name};
+pub use project_set::{ModInfo, ProjectSet, valid_variable_name};
 pub use registry::{ComponentTypeId, Field, FieldValue, RegistryError, SchemaRegistry};
 pub use save::{
     HistoryEntry, Playing, Position, Profile, Resume, ResumeVia, RollbackStep, Save, SaveLabel,
-    Unlock,
+    SavedMod, Unlock,
 };
 pub use types::{ComponentType, IfFalse, Scope, TypeError, VarType};
 pub use value::Value;

@@ -16,6 +16,7 @@ glifo = "rowl-text"
 parley = "rowl-text"
 vello_cpu = "rowl-text"
 symphonia = "rowl-audio"
+wasmi = "rowl-wasm"
 wgpu = "rowl-render"
 winit = "rowl-platform"
 
@@ -88,7 +89,7 @@ internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-sc
 [crates.rowl-save]
 layer = 1
 engine_names = ["src/module.rs"]
-internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene", "rowl-module", "rowl-story"]
+internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene", "rowl-module", "rowl-story", "rowl-mods"]
 
 [crates.rowl-render]
 layer = 2
@@ -103,6 +104,11 @@ unsafe_modules = ["src/opus.rs"]
 
 [crates.rowl-script]
 layer = 2
+
+[crates.rowl-wasm]
+layer = 2
+engine_names = []
+internal = ["rowl-util", "rowl-schema"]
 
 [crates.rowl-ui]
 layer = 2

@@ -104,6 +104,7 @@ fn every_name_is_there() {
     let scripts = LuauScripts::new(Limits::default(), |_| Err(String::new())).unwrap();
     let script = SceneScript {
         component: Id::new_v7(),
+        owner: None,
         code,
         file: None,
         on_enter: String::new(),

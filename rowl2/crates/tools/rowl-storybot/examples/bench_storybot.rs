@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use rowl_storybot::{Game, Limits, explore, play};
+use rowl_storybot::{Game, Limits, Mods, explore, play};
 use rowl_util::Id;
 use serde_json::{Value, json};
 
@@ -82,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ] {
         let files = story(count, worst);
         let clock = Instant::now();
-        let game = Game::new(files)?;
+        let game = Game::new(files, Mods::default())?;
         let loaded = clock.elapsed();
         let walk = explore(&game, Limits::default());
         let explored = clock.elapsed() - loaded;

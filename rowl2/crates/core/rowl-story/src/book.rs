@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rowl_schema::{
-    Component, ComponentSchema, FieldSchema, IfFalse, Object, ProjectFile, ProjectSet,
-    Scene as SceneDoc, SchemaRegistry, Value, VarOp, Variable, Variables,
+    Component, ComponentSchema, FieldSchema, IfFalse, ModInfo, Object, ProjectFile, ProjectSet,
+    Scene as SceneDoc, SchemaRegistry, Scope, Value, VarOp, Variable, Variables,
 };
 use rowl_util::Id;
 
@@ -94,6 +94,8 @@ pub struct Change {
 pub struct SceneScript {
     /// The component that holds it.
     pub component: Id,
+    /// The mod it comes from; `None` for those of the game.
+    pub owner: Option<Arc<ModInfo>>,
     /// The text of the script; when it is blank, `file` is used.
     pub code: String,
     /// The script file below `assets/`, such as `scripts/shop.luau`.
@@ -154,8 +156,8 @@ pub struct StoryBook {
     scenes: BTreeMap<Id, StoryScene>,
     variables: Vec<Variable>,
     names: BTreeMap<String, usize>,
-    /// Runs in every scene.
-    script: Option<SceneScript>,
+    /// They run in every scene: that of the game, and those of its mods.
+    scripts: Vec<SceneScript>,
     schemas: SchemaRegistry,
     start: Option<Id>,
     if_false: IfFalse,
@@ -179,27 +181,17 @@ impl StoryBook {
             scenes: BTreeMap::new(),
             names: names.collect(),
             variables,
-            script: info.and_then(|info| {
-                let file = info.script.as_deref()?;
-                let file = file.strip_prefix("asset:").unwrap_or(file);
-                (!file.is_empty()).then(|| SceneScript {
-                    component: info.id,
-                    code: String::new(),
-                    file: Some(file.to_owned()),
-                    on_enter: String::new(),
-                    on_line: String::new(),
-                    on_exit: String::new(),
-                })
-            }),
+            scripts: scripts(project),
             schemas: schemas.clone(),
             start: start.and_then(|scene| project.resolve_scene(scene)),
             if_false: info.map_or(IfFalse::Hidden, |info| info.if_false),
             problems: Vec::new(),
         };
-        for (_, file) in project.files() {
+        for (path, file) in project.files() {
             if let ProjectFile::Scene(scene) = file {
                 let scene = Reader {
                     book: &mut book,
+                    owner: project.owner_of(path),
                     project,
                     schemas,
                     scene: scene.id,
@@ -236,9 +228,10 @@ impl StoryBook {
         self.names.get(name).copied()
     }
 
-    /// The script of the project, which runs in every scene. Its `component` is the project.
-    pub fn script(&self) -> Option<&SceneScript> {
-        self.script.as_ref()
+    /// The scripts that run in every scene: first that of the project, whose `component` is the
+    /// project, and then those of its mods.
+    pub fn scripts(&self) -> &[SceneScript] {
+        &self.scripts
     }
 
     /// The component of a scene that has a field, by names as in `camera.zoom`; those of the
@@ -287,8 +280,35 @@ impl StoryBook {
     }
 }
 
+fn scripts(project: &ProjectSet) -> Vec<SceneScript> {
+    let Some(info) = project.project() else {
+        return Vec::new();
+    };
+    let script = |component, file: &str, owner| {
+        let file = file.strip_prefix("asset:").unwrap_or(file);
+        (!file.is_empty()).then(|| SceneScript {
+            component,
+            owner,
+            code: String::new(),
+            file: Some(file.to_owned()),
+            on_enter: String::new(),
+            on_line: String::new(),
+            on_exit: String::new(),
+        })
+    };
+    let own = info.script.as_deref();
+    let own = own.and_then(|file| script(info.id, file, None));
+    let mods = project.mods().iter().filter_map(|one| {
+        let place = Id::v5(info.id, &format!("mod:{}", one.id));
+        script(place, one.script.as_deref()?, Some(Arc::clone(one)))
+    });
+    own.into_iter().chain(mods).collect()
+}
+
 struct Reader<'a> {
     book: &'a mut StoryBook,
+    /// The mod that the scene comes from.
+    owner: Option<&'a Arc<ModInfo>>,
     project: &'a ProjectSet,
     schemas: &'a SchemaRegistry,
     scene: Id,
@@ -396,6 +416,7 @@ impl Reader<'_> {
                 let file = file.strip_prefix("asset:").unwrap_or(file);
                 let script = SceneScript {
                     component: place,
+                    owner: self.owner.cloned(),
                     code: text(data, "code").to_owned(),
                     file: Some(file.to_owned()).filter(|file| !file.is_empty()),
                     on_enter: own("on_enter"),
@@ -448,9 +469,11 @@ impl Reader<'_> {
             "" => VarOp::Set,
             op => op.parse().map_err(|e| format!("`{op}`: {e}"))?,
         };
+        let variable = variable.ok_or_else(|| format!("no variable has the id `{wanted}`"))?;
+        may_change(self.owner, &self.book.variables[variable])?;
         Ok(Change {
             component,
-            variable: variable.ok_or_else(|| format!("no variable has the id `{wanted}`"))?,
+            variable,
             op,
             key: text(data, "key").to_owned(),
             value: data.get("value").cloned().unwrap_or(Value::Null),
@@ -488,6 +511,17 @@ impl Reader<'_> {
                 When::Never
             }
         }
+    }
+}
+
+/// Whether something of a mod, or of the game itself, may change a variable.
+pub(crate) fn may_change(owner: Option<&Arc<ModInfo>>, variable: &Variable) -> Result<(), String> {
+    match owner {
+        Some(owner) if variable.scope == Scope::Persistent && !owner.persistent => Err(format!(
+            "the mod `{}` may not change `{}`: it does not ask for `persistent_vars`",
+            owner.id, variable.name
+        )),
+        _ => Ok(()),
     }
 }
 

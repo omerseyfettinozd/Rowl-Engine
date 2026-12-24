@@ -74,6 +74,8 @@ pub struct Manifest {
     pub permissions: BTreeSet<Permission>,
     /// A script file below `assets/` that runs in every scene of the game.
     pub script: Option<String>,
+    /// A WebAssembly file below `assets/` with functions for the scripts of the mod.
+    pub plugin: Option<String>,
 }
 
 /// Why a file is no manifest.
@@ -231,6 +233,10 @@ impl Manifest {
         if !script.as_deref().is_none_or(is_path) {
             fields.wrong.push(Mistake::Field("script"));
         }
+        let plugin: Option<String> = fields.take("plugin");
+        if !plugin.as_deref().is_none_or(is_path) {
+            fields.wrong.push(Mistake::Field("plugin"));
+        }
         let mut permissions = BTreeSet::new();
         for wanted in fields.list::<String>("permissions") {
             match Permission::ALL.into_iter().find(|one| one.name() == wanted) {
@@ -253,6 +259,7 @@ impl Manifest {
                 load_before,
                 permissions,
                 script,
+                plugin,
             }),
             _ => Err(fields.wrong),
         }

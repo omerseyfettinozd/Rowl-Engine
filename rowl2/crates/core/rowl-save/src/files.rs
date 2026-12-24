@@ -2,7 +2,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use rowl_platform::{FileError, FileErrorKind, RelPath, Storage};
-use rowl_schema::{DocError, Document, Profile, Save, SaveLabel};
+use rowl_schema::{DocError, Document, Profile, Save, SaveLabel, SavedMod};
 use rowl_util::{Coded, ErrorCode, Id, Severity};
 
 use crate::signature::SaveKey;
@@ -94,6 +94,8 @@ pub struct SlotContent {
     pub saved_at: String,
     /// Seconds played.
     pub playtime_s: f64,
+    /// The mods it was played with.
+    pub mods: Vec<SavedMod>,
     /// Whether [`SaveFiles::picture`] has something for it.
     pub picture: bool,
 }
@@ -238,6 +240,7 @@ impl SaveFiles {
                         .iter()
                         .any(|file| file.name == picture_name(save.save_id)),
                     label: save.label,
+                    mods: save.mods,
                     save_id: save.save_id,
                     saved_at: save.saved_at,
                     playtime_s: save.playtime_s,

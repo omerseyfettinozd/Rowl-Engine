@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rowl_game::Files;
-pub use rowl_game::GameError;
+pub use rowl_game::{GameError, Mods};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_runtime::Runtime;
@@ -22,6 +22,7 @@ const SCRIPT_TIME: Duration = Duration::from_millis(100);
 /// The files of a project and what they say.
 pub struct Game {
     files: BTreeMap<String, Vec<u8>>,
+    mods: Mods,
     game: rowl_game::Game,
     pub(crate) project: Arc<ProjectSet>,
     pub(crate) book: Arc<StoryBook>,
@@ -36,18 +37,19 @@ impl fmt::Debug for Game {
 }
 
 impl Game {
-    /// Reads a project folder.
+    /// Reads a project folder, with the mods it names.
     pub fn open(folder: &Path) -> Result<Self, GameError> {
-        Self::new(Files::open(folder)?.story()?)
+        let files = Files::open(folder)?.with_own_mods()?;
+        Self::new(files.story()?, files.mods().clone())
     }
 
-    /// Reads a project from the content of its files by path.
-    pub fn new(files: BTreeMap<String, Vec<u8>>) -> Result<Self, GameError> {
+    /// Reads a project from the content of its files by path, and its mods.
+    pub fn new(files: BTreeMap<String, Vec<u8>>, mods: Mods) -> Result<Self, GameError> {
         let limits = Limits {
             time: SCRIPT_TIME,
             ..Limits::default()
         };
-        let game = rowl_game::Game::new(&files, limits)?;
+        let game = rowl_game::Game::new(&files, &mods, limits)?;
         // The engine is started once to learn which components exist.
         let runtime = start(&game, Arc::new(MemoryStorage::default()), Ignore)?;
         let schemas = &runtime.assembly().schemas;
@@ -57,19 +59,24 @@ impl Game {
         }
         Ok(Self {
             files,
+            mods,
             project: Arc::clone(game.project()),
             book,
             game,
         })
     }
 
-    /// The same project after the author deleted a scene.
+    /// The same project after the author deleted a scene, or, when it is one of a mod, after the
+    /// player took all mods away.
     pub(crate) fn without(&self, scene: Id) -> Result<Self, GameError> {
         let mut files = self.files.clone();
         if let Some(path) = self.project.path_of(scene) {
+            if self.project.owner_of(path).is_some() {
+                return Self::new(files, Mods::default());
+            }
             files.remove(path);
         }
-        Self::new(files)
+        Self::new(files, self.mods.clone())
     }
 
     /// The engine with this project, not started yet.

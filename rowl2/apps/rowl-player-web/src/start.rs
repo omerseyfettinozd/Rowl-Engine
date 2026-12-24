@@ -48,7 +48,8 @@ impl Game {
     /// Reads a package.
     #[wasm_bindgen(constructor)]
     pub fn new(package: Vec<u8>) -> Result<Game, JsError> {
-        let files = Files::package(package).map_err(told)?;
+        let files = Files::package(package).and_then(|files| files.with_own_mods());
+        let files = files.map_err(told)?;
         let project = files.project().map_err(told)?;
         let (id, name) = (project.id.to_string(), project.name);
         Ok(Self { files, id, name })

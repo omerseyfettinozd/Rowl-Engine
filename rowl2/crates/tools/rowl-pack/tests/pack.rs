@@ -52,15 +52,21 @@ fn a_game_is_packed_and_read() {
         ("notes/sky.png", b"no picture of the game"),
         (".git/config", b"secret"),
         ("assets/.trash/old.png", b"broken"),
+        ("mods/ada.sky/assets/images/sea.png", &png([5, 5])),
+        ("mods/ada.sky/notes/sea.png", b"no picture either"),
     ]);
     let (done, told, out) = packed(&project);
     let expected = Packed {
-        files: 4,
-        pictures: 1,
-        made: 1,
+        files: 6,
+        pictures: 2,
+        made: 2,
     };
     assert_eq!(done.unwrap(), expected);
-    assert_eq!(told, ["assets/images/sky.PNG 0/1"]);
+    let making = [
+        "assets/images/sky.PNG 0/2",
+        "mods/ada.sky/assets/images/sea.png 1/2",
+    ];
+    assert_eq!(told, making);
 
     let files = Files::package(out.clone()).unwrap();
     assert_eq!(files.asset("asset:audio/sea.ogg").unwrap(), b"waves");

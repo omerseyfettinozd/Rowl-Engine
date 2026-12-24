@@ -3,6 +3,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use rowl_mods::{Change, changes};
 use rowl_module::{
     Access, EventPolicy, EventRecord, EventTypeDesc, EventTypeId, Module, ModuleKind,
     ModuleManifest, RegisterErrorKind, Registrar, Stage, System, SystemCtx, SystemDesc,
@@ -11,7 +12,7 @@ use rowl_module::{
 use rowl_platform::{AchievementSink, Storage};
 use rowl_schema::{
     FieldSchema, FieldType, Playing, Position, Profile, ProjectSet, ResumeVia, Save, SaveLabel,
-    Scope, Unlock, Value,
+    SavedMod, Scope, Unlock, Value,
 };
 use rowl_story::{FLOW, Goals, Past, Story, start_scene};
 use rowl_util::{Coded, Id};
@@ -76,6 +77,7 @@ pub struct SaveModule {
     manifest: ModuleManifest,
     project: Arc<ProjectSet>,
     setup: Option<SaveSetup>,
+    mods: Vec<SavedMod>,
 }
 
 impl SaveModule {
@@ -95,7 +97,15 @@ impl SaveModule {
             manifest,
             project,
             setup: Some(setup),
+            mods: Vec::new(),
         })
+    }
+
+    /// Saves remember that the game is played with these mods, in load order.
+    #[must_use]
+    pub fn with_mods(mut self, mods: Vec<SavedMod>) -> Self {
+        self.mods = mods;
+        self
     }
 }
 
@@ -147,6 +157,8 @@ impl Module for SaveModule {
             ("scene", FieldType::Id),
             ("via", FieldType::Text),
             ("modified", FieldType::Bool),
+            ("gone_mods", FieldType::Text),
+            ("changed_mods", FieldType::Text),
         ];
         let failed = [
             ("slot", FieldType::Text),
@@ -164,6 +176,7 @@ impl Module for SaveModule {
             asked: 0.0,
             files,
             project: Arc::clone(&self.project),
+            mods: self.mods.clone(),
             device: setup.device,
             clock: setup.clock,
             rollback: Rollback::new(info.rollback_steps, Vec::new()),
@@ -238,6 +251,7 @@ struct Player {
 struct Keeper {
     files: Arc<SaveFiles>,
     project: Arc<ProjectSet>,
+    mods: Vec<SavedMod>,
     device: Id,
     clock: Box<dyn Fn() -> Duration + Send>,
     rollback: Rollback,
@@ -507,6 +521,7 @@ impl Keeper {
             saved_at: utc_text((self.clock)()),
             playtime_s: self.playtime_s,
             label: self.label(story),
+            mods: self.mods.clone(),
             position: now.position.clone(),
             variables: BTreeMap::new(),
             state: BTreeMap::new(),
@@ -605,6 +620,14 @@ impl Keeper {
             cx.res.get::<NowPlaying>()?,
             state.clone(),
         );
+        let (mut gone, mut other) = (Vec::new(), Vec::new());
+        for change in changes(&save.mods, &self.mods) {
+            match change {
+                Change::Gone(was) => gone.push(was.id),
+                Change::Other { was, .. } => other.push(was.id),
+                Change::New(_) => {}
+            }
+        }
         let via = match place.via {
             ResumeVia::Exact => "exact",
             ResumeVia::Redirect => "redirect",
@@ -617,6 +640,8 @@ impl Keeper {
             ("scene", Value::Text(place.scene.to_string())),
             ("via", Value::Text(via.to_owned())),
             ("modified", Value::Bool(self.modified)),
+            ("gone_mods", Value::Text(gone.join(", "))),
+            ("changed_mods", Value::Text(other.join(", "))),
         ];
         out.push((self.events.loaded, data(fields)));
         Ok(Ok(state))

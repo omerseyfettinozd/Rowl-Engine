@@ -7,8 +7,8 @@ use mlua::{Error, Table};
 use crate::luau::{CHANNELS, LuauScripts, MOMENTS, SOUND, tell};
 
 /// What is in `rowl` for scripts of scenes.
-pub const ROWL: [&str; 8] = [
-    "var_get", "var_set", "get", "set", "play", "stop", "on", "scene",
+pub const ROWL: [&str; 9] = [
+    "var_get", "var_set", "get", "set", "play", "stop", "on", "call", "scene",
 ];
 
 /// Why a text is no script.
