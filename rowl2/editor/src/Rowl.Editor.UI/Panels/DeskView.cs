@@ -386,6 +386,9 @@ public sealed class DeskView : Panel
         }
     }
 
+    /// <summary>The author goes on with the panel that they are at.</summary>
+    internal void TakeFocus() => Focus(shell.Desk.Now.Focus);
+
     /// <summary>The keyboard goes where the author went: to the same place as last time.</summary>
     private void Focus(string? panel)
     {

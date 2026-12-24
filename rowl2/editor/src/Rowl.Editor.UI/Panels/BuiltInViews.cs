@@ -71,6 +71,7 @@ public static class BuiltInViews
     public static void AddTo(PanelViewRegistry views, ILongTextHost longText)
     {
         views.Add(BuiltInPanels.Scenes, model => new ScenesView { DataContext = model });
+        views.Add(BuiltInPanels.Script, model => new ScriptView((ScriptViewModel)model));
         views.Add(BuiltInPanels.Inspector, model => new InspectorView((InspectorViewModel)model, longText));
         views.Add(BuiltInPanels.Issues, model => new IssuesView { DataContext = model });
         views.Add(BuiltInPanels.Scene, model =>

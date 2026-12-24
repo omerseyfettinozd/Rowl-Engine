@@ -46,7 +46,6 @@ public sealed partial class MainView : UserControl
         this.views = views;
         DataContext = shell;
         InitializeComponent();
-        AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnEscape, RoutingStrategies.Bubble, handledEventsToo: true);
         saving.Tick += (_, _) =>
         {
@@ -112,6 +111,17 @@ public sealed partial class MainView : UserControl
         }
     }
 
+    private void OnPicking(PickList list)
+    {
+        if (Front.Child is not null)
+        {
+            list.Leave();
+            return;
+        }
+        returnTo = window?.FocusManager?.GetFocusedElement() as Control;
+        Front.Child = new PaletteView(list, CloseFront);
+    }
+
     /// <summary>The page of the settings that is open; null if they are closed.</summary>
     internal int? SettingsPage => Front.Child is SettingsView { DataContext: SettingsViewModel model } ? model.Pages.ToList().IndexOf(model.Page) : null;
 
@@ -125,7 +135,18 @@ public sealed partial class MainView : UserControl
         (returnTo ?? Settings).Focus();
         Front.Child = null;
         (view.DataContext as IDisposable)?.Dispose();
-        (returnTo ?? Settings).Focus();
+        // Where they were may be gone.
+        if (returnTo?.Focus() != true)
+        {
+            if (desk is not null)
+            {
+                desk.TakeFocus();
+            }
+            else
+            {
+                Settings.Focus();
+            }
+        }
         returnTo = null;
     }
 
@@ -153,6 +174,14 @@ public sealed partial class MainView : UserControl
         apart = panels is not null && CanSetApart ? new ApartWindows(shell, panels, look) : null;
         Place.Child = desk is not null ? desk : shell.Home is { } home ? new HomeView(home, platform.Projects, OpenFolder) : null;
         ShowDesk();
+        // What was clicked to open the project is gone.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (window?.FocusManager?.GetFocusedElement() is null && Front.Child is null)
+            {
+                desk?.TakeFocus();
+            }
+        });
     }
 
     /// <summary>Phones and tablets have one window.</summary>
@@ -233,7 +262,10 @@ public sealed partial class MainView : UserControl
         // On a phone the editor lives longer than its window, and must not hold on to old ones.
         shell.PropertyChanged += OnShell;
         shell.Asked += OnAsked;
+        shell.Picking += OnPicking;
         window = TopLevel.GetTopLevel(this);
+        // Here and not at this view: nobody has the keyboard after what had it went away.
+        window?.AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
         ShowPanels();
         window?.Classes.Set("touch", platform.IsTouch);
         FlowDirection = Words.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
@@ -261,10 +293,12 @@ public sealed partial class MainView : UserControl
         {
             edges.SafeAreaChanged -= OnEdges;
         }
+        window?.RemoveHandler(KeyDownEvent, OnKeyFirst);
         shell.PropertyChanged -= OnShell;
         look.Changed -= Fit;
         CloseFront();
         shell.Asked -= OnAsked;
+        shell.Picking -= OnPicking;
         if (saving.IsEnabled)
         {
             Save();
@@ -306,12 +340,18 @@ public sealed partial class MainView : UserControl
         }
     }
 
-    private void OnHome(object? sender, RoutedEventArgs what) => shell.Leave();
+    private void OnHome(object? sender, RoutedEventArgs what)
+    {
+        if (shell.Home is not null)
+        {
+            shell.Leave();
+        }
+    }
 
     /// <summary>Opens a project from a folder; an old one becomes a new one first.</summary>
     private async void OpenFolder()
     {
-        if (picking || window is not { } top || shell.Home is not { } home)
+        if (picking || window is not { } top || shell.Home is not { IsBusy: false } home)
         {
             return;
         }
@@ -320,6 +360,8 @@ public sealed partial class MainView : UserControl
         {
             if (await platform.Projects.PickAsync(top, "App.Open") is { } folder)
             {
+                // Another language may have been chosen since.
+                home = shell.Home;
                 await home.TakeAsync(folder, isCopy: !platform.Projects.IsOpen);
             }
         }

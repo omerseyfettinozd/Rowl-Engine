@@ -322,6 +322,74 @@
     <Setter Property="Background" Value="{DynamicResource Rowl.AccentDrop}" />
   </Style>
 
+  <!-- What players read: Border.row is a line of the story, TextBox.story what is written in it -->
+  <Style Selector="TextBox.story">
+    <Setter Property="FontFamily" Value="{DynamicResource Rowl.StoryFont}" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="LineHeight" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Style Selector="^ /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="^.name">
+      <Setter Property="FontSize" Value="32" />
+      <Setter Property="LineHeight" Value="42" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="^.told">
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.TextSecond}" />
+    </Style>
+  </Style>
+  <Style Selector="Border.row">
+    <Setter Property="MaxWidth" Value="656" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="Margin" Value="8,2" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
+    <Style Selector="^ StackPanel.tools">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="^:pointerover StackPanel.tools, ^:focus-within StackPanel.tools">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="^:focus-within">
+      <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
+    </Style>
+    <Style Selector="^.plain:focus-within">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="^.option">
+      <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Margin" Value="24,2" />
+      <Setter Property="MaxWidth" Value="624" />
+      <Setter Property="Padding" Value="12,6" />
+    </Style>
+    <Style Selector="^.off">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+  </Style>
+  <Style Selector="Button.chip">
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Button.who">
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <Style Selector="Button.who.face">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+
   <!-- A few choices side by side: ListBox.choices -->
   <Style Selector="ListBox.choices">
     <Setter Property="Background" Value="{DynamicResource Rowl.Window}" />
@@ -382,6 +450,13 @@
   </Style>
   <Style Selector=":is(TopLevel).touch TextBox">
     <Setter Property="FontSize" Value="16" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch TextBox.story">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="MinHeight" Value="28" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch TextBox.story.name">
+    <Setter Property="FontSize" Value="26" />
   </Style>
   <Style Selector=":is(TopLevel).touch t|ColorBox TextBox">
     <Setter Property="FontSize" Value="13" />

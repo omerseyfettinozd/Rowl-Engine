@@ -393,13 +393,13 @@ public sealed class EditorTests : IDisposable
         Assert.Equal(BuiltInPanels.Scenes, shell.Desk.Now.Focus);
         Assert.False(Do("focus-left"));
         Assert.True(Do("focus-right"));
-        Assert.Equal(BuiltInPanels.Scene, shell.Desk.Now.Focus);
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
         Assert.True(Do("swap-left") && Do("turn") && Do("edge-right"));
-        Assert.Equal(BuiltInPanels.Scene, shell.Desk.Now.Panels.First());
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Panels.First());
         Assert.True(Do("full") && !Do("focus-right") && Do("full"));
         Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 1);
         Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 0);
-        Assert.True(Do("send-2") && !shell.Desk.Now.Has(BuiltInPanels.Scene) && !Do("workspace-4"));
+        Assert.True(Do("send-2") && !shell.Desk.Now.Has(BuiltInPanels.Script) && !Do("workspace-4"));
         Assert.True(Do("workspace-2"));
         Assert.Equal("flow", shell.Desk.Current);
         while (shell.Desk.Now.Focus is not null)

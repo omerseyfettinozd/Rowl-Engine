@@ -750,7 +750,7 @@ fn translated() -> Folder {
     );
     let says = json!({"speaker_character": margot, "lines": [
         {"content_id": id("one").to_string(), "text": "{ $coins -> [0] Param yok *[other] {$coins} liram var }"},
-        {"content_id": id("two").to_string(), "text": "İki"},
+        {"content_id": id("two").to_string(), "text": "İki", "speaker": "Ada"},
     ]});
     let options = json!({"prompt": "Nereye?", "prompt_content_id": id("where").to_string(), "options": [
         {"content_id": id("left").to_string(), "text": "Sola", "target": id("b").to_string()},
@@ -896,7 +896,7 @@ fn the_story_is_told_in_the_language() {
     play.advance();
     play.step(0.0);
     // Not translated.
-    assert_eq!(history(&mut menus, &play), "Kapitän/İki/Anfang");
+    assert_eq!(history(&mut menus, &play), "Ada/İki/Anfang");
     play.set("language", None);
     assert_eq!(play.catalog().language(), "de");
 }

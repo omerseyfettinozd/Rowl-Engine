@@ -1193,3 +1193,72 @@ fn a_name_that_only_works_on_windows_is_told() {
         (&json!("editor.asset_case"), &Json::Null)
     );
 }
+
+#[test]
+fn what_is_new_can_have_an_id_that_is_known_before() {
+    let mut book = Book::new();
+    book.run(json!({"do": "add_chapter", "title": "Bir"}));
+    let start = book.run(json!({"do": "add_scene", "title": "Bahçe"}));
+    let [scene, object, person] =
+        [Id::new_v7(), Id::new_v7(), Id::new_v7()].map(|id| id.to_string());
+    book.try_run(json!({"do": "many", "label": "story", "commands": [
+        {"do": "add_file", "id": person, "kind": "character", "name": "Nuri",
+            "data": {"color": "#f6d98e", "expressions": {"calm": {}, "angry": {}}}},
+        {"do": "add_scene", "id": scene, "title": "Ev"},
+        {"do": "add_object", "id": object, "scene": scene, "name": "talk", "components": [
+            {"type": "rowl.dialogue", "data": {"lines": [{"text": "Hi", "speaker_character": person}]}}]},
+        {"do": "link", "from": start, "to": scene},
+    ]}))
+    .unwrap();
+    let outline = book.ask(json!({"ask": "outline"}));
+    let known = &outline["characters"][0];
+    assert_eq!(known["id"], json!(person));
+    assert_eq!(known["name"], "Nuri");
+    assert_eq!(known["color"], "#f6d98e");
+    assert_eq!(known["expressions"], json!(["angry", "calm"]));
+    let made = book.ask(json!({"ask": "scene", "id": scene}));
+    assert_eq!(made["objects"][0]["id"], json!(object));
+    // One step, and nothing gets an id twice.
+    for taken in [&scene, &object, &person] {
+        let again = json!({"do": "add_scene", "id": taken, "title": "x"});
+        assert!(matches!(book.try_run(again), Err(EditError::Invalid(_))));
+    }
+    book.try_run(json!({"do": "undo"})).unwrap();
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["scenes"].as_array().unwrap().len(), 1);
+    assert_eq!(outline["characters"], json!([]));
+}
+
+#[test]
+fn scenes_stand_as_players_come_to_them() {
+    let (mut book, chapter, one, two) = story();
+    // Nobody comes to this one, though its file is the first.
+    let alone = book.run(json!({"do": "add_scene", "title": "Ada"}));
+    let last = book.run(json!({"do": "add_scene", "title": "Akşam", "after": two}));
+    let other = book.run(json!({"do": "add_scene", "title": "Bağ"}));
+    book.run(json!({"do": "link", "from": one, "to": other}));
+    // Neither to this one, but it leads to one whose file is before its own.
+    let far = book.run(json!({"do": "add_scene", "title": "Zirve"}));
+    let near = book.run(json!({"do": "add_scene", "title": "Koy", "after": far}));
+    // Round and round.
+    book.run(json!({"do": "link", "from": last, "to": one}));
+    let order = |book: &mut Book| -> Vec<Json> {
+        let outline = book.ask(json!({"ask": "outline"}));
+        let scenes = outline["scenes"].as_array().unwrap();
+        scenes.iter().map(|scene| scene["id"].clone()).collect()
+    };
+    assert_eq!(
+        order(&mut book),
+        [&one, &two, &last, &other, &alone, &far, &near].map(|id| json!(id))
+    );
+    let next = book.run(json!({"do": "add_chapter", "title": "Sonra"}));
+    assert_ne!(next, chapter);
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    let id = project.as_str().unwrap();
+    book.run(json!({"do": "set", "target": id, "path": "/start_scene", "value": last}));
+    assert_eq!(
+        order(&mut book),
+        [&last, &one, &two, &other, &alone, &far, &near].map(|id| json!(id))
+    );
+    book.check();
+}

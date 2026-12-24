@@ -6,14 +6,14 @@ use std::time::Duration;
 
 use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId};
 use rowl_schema::{ProjectFile, ProjectSet, Screen, Value};
-use rowl_story::{Shown, Story, StoryScene};
+use rowl_story::{Line, Shown, Story, StoryScene};
 use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
 use rowl_ui::{Action, Data};
 use rowl_util::Id;
 
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
-use crate::panel::{Fields, Panel, Read, align, fields, image};
+use crate::panel::{Fields, Panel, Read, align, fields, image, teller};
 use crate::play::{Blip, Play};
 use crate::rich::rich;
 use crate::screen::ScreenView;
@@ -199,13 +199,14 @@ fn style(project: &ProjectSet, id: Option<Id>) -> Option<&Fields> {
     }
 }
 
-/// Who says what stands in a component.
-pub(crate) fn speaker(play: &Play, data: &Read<'_>, line: Option<Id>) -> String {
-    let translated = play.catalog().speaker(line, &|name| play.variable(name));
+/// Who says a line of a component.
+pub(crate) fn speaker(play: &Play, data: &Read<'_>, line: &Line) -> String {
+    let translated = play.catalog().speaker(line.id, &|name| play.variable(name));
     if let Some(translated) = translated {
         return translated.into_owned();
     }
     let project = play.project();
+    let data = teller(data, line.index);
     let own = data.text("speaker");
     let known = data.id("speaker_character");
     let path = known.and_then(|id| project.path_of(id));
@@ -399,7 +400,7 @@ fn said_now(play: &Play) -> Content {
         let mut panel = speech_panel(&look, area, size);
         let text = fields(data.list("lines").get(line.index)).text("text");
         panel.text = play.told(line.id, text);
-        let speaker = speaker(play, &data, line.id);
+        let speaker = speaker(play, &data, line);
         let speaker = (!speaker.trim().is_empty()).then(|| badge(&look, &panel, &speaker, unit));
         let speed = match data.yes("typewriter_enabled", true) {
             true => data.number("text_speed", 30.0),

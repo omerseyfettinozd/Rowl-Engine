@@ -10,11 +10,70 @@ namespace Rowl.Editor.Core.ViewModels;
 /// <param name="Detail">What kind of thing it is, or where.</param>
 public sealed record PaletteItem(string Icon, string Name, string Detail, string Keys, Action Run);
 
+/// <summary>A list to choose from and a box that makes it shorter.</summary>
+public abstract partial class PickList : ObservableObject
+{
+    /// <summary>What is chosen here.</summary>
+    public abstract string Hint { get; }
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PaletteItem> Items { get; protected set; } = [];
+
+    [ObservableProperty]
+    public partial PaletteItem? Selected { get; set; }
+
+    /// <summary>The next or the one before; after the last comes the first.</summary>
+    public void Step(int by)
+    {
+        if (Items.Count > 0)
+        {
+            var at = Selected is null ? -1 : Items.ToList().IndexOf(Selected);
+            // Whole pages end at the first and the last.
+            Selected = Items[Math.Abs(by) > 1 ? Math.Clamp(at + by, 0, Items.Count - 1) : (at + by + Items.Count) % Items.Count];
+        }
+    }
+
+    /// <summary>Nothing was chosen after all.</summary>
+    public virtual void Leave()
+    {
+    }
+
+    partial void OnQueryChanged(string value) => Find(value);
+
+    protected abstract void Find(string query);
+}
+
+/// <summary>A few things of which one is chosen.</summary>
+public sealed class ChoiceList : PickList
+{
+    private readonly Func<string, IEnumerable<PaletteItem>> find;
+    private readonly Action none;
+
+    public ChoiceList(string hint, Func<string, IEnumerable<PaletteItem>> find, Action none)
+    {
+        (Hint, this.find, this.none) = (hint, find, none);
+        Find("");
+    }
+
+    public override string Hint { get; }
+
+    public override void Leave() => none();
+
+    protected override void Find(string query)
+    {
+        Items = [.. find(query)];
+        Selected = Items.Count > 0 ? Items[0] : null;
+    }
+}
+
 /// <summary>
 /// One box to find everything: what can be done, panels, scenes, and every text of the project. Nothing
 /// has to be remembered but its keys.
 /// </summary>
-public sealed partial class PaletteList : ObservableObject
+public sealed class PaletteList : PickList
 {
     private const int MostTexts = 40;
     private readonly ShellViewModel shell;
@@ -22,14 +81,7 @@ public sealed partial class PaletteList : ObservableObject
     private int turn;
     private IReadOnlyList<PaletteItem> texts = [];
 
-    [ObservableProperty]
-    public partial string Query { get; set; } = "";
-
-    [ObservableProperty]
-    public partial IReadOnlyList<PaletteItem> Items { get; private set; } = [];
-
-    [ObservableProperty]
-    public partial PaletteItem? Selected { get; set; }
+    public override string Hint { get; } = Words.Get("Palette.Hint");
 
     public PaletteList(ShellViewModel shell)
     {
@@ -53,22 +105,11 @@ public sealed partial class PaletteList : ObservableObject
     /// <summary>Done when the scenes are on the list too.</summary>
     internal Task Loading { get; }
 
-    /// <summary>The next or the one before; after the last comes the first.</summary>
-    public void Step(int by)
-    {
-        if (Items.Count > 0)
-        {
-            var at = Selected is null ? -1 : Items.ToList().IndexOf(Selected);
-            // Whole pages end at the first and the last.
-            Selected = Items[Math.Abs(by) > 1 ? Math.Clamp(at + by, 0, Items.Count - 1) : (at + by + Items.Count) % Items.Count];
-        }
-    }
-
-    partial void OnQueryChanged(string value)
+    protected override void Find(string query)
     {
         texts = [];
         Fill();
-        _ = Search(value, ++turn);
+        _ = Search(query, ++turn);
     }
 
     private async Task AddScenes()

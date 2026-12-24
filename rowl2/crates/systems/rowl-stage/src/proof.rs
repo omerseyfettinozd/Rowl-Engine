@@ -12,7 +12,7 @@ use rowl_story::StoryScene;
 use rowl_text::{Look, Markup, Problem};
 use rowl_util::Id;
 
-use crate::panel::{Read, fields};
+use crate::panel::{Read, fields, teller};
 use crate::play::{Play, Setup};
 use crate::talk::component;
 
@@ -105,7 +105,7 @@ fn texts(scene: &StoryScene) -> Vec<(Option<Id>, &str)> {
 fn speakers(scene: &StoryScene) -> Vec<(Option<Id>, &str)> {
     let speaker = |line: &rowl_story::Line| {
         let data = Read(component(scene, line.component).map(|(data, _)| data));
-        (line.id, data.text("speaker"))
+        (line.id, teller(&data, line.index).text("speaker"))
     };
     scene.lines.iter().map(speaker).collect()
 }

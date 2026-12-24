@@ -82,8 +82,10 @@ pub enum Command {
         title: String,
     },
     /// Into the chapter of `after` when no chapter is given; `after` then leads to it. `place` is
-    /// where it is on the canvas.
+    /// where it is on the canvas. Whoever wants to do more with what is new in the same step gives
+    /// it an `id`, which nothing may have yet.
     AddScene {
+        id: Option<Id>,
         title: String,
         chapter: Option<Id>,
         after: Option<Id>,
@@ -92,6 +94,7 @@ pub enum Command {
         objects: Vec<Json>,
     },
     AddObject {
+        id: Option<Id>,
         scene: Id,
         name: String,
         parent: Option<Id>,
@@ -105,6 +108,7 @@ pub enum Command {
     },
     /// `data` has more fields of the file.
     AddFile {
+        id: Option<Id>,
         kind: Whole,
         name: String,
         #[serde(default)]
@@ -386,33 +390,47 @@ impl Work<'_> {
             }
             Command::AddChapter { title } => done(vec![self.add_chapter(&title)?], title),
             Command::AddScene {
+                id,
                 title,
                 chapter,
                 after,
                 place,
                 objects,
             } => {
-                let made = self.add_scene(&title, chapter, after, objects)?;
+                let made = {
+                    let id = self.new_id(id)?;
+                    self.add_scene(id, &title, chapter, after, objects)?
+                };
                 if let Some([x, y]) = place {
                     self.put_on_canvas(made, x, y)?;
                 }
                 done(vec![made], title)
             }
             Command::AddObject {
+                id,
                 scene,
                 name,
                 parent,
                 components,
-            } => done(
-                vec![self.add_object(scene, &name, parent, components)?],
-                name,
-            ),
+            } => {
+                let id = self.new_id(id)?;
+                done(
+                    vec![self.add_object(id, scene, &name, parent, components)?],
+                    name,
+                )
+            }
             Command::AddComponent { object, component } => {
                 let name = component.type_name.clone();
                 done(self.add_components(object, vec![component])?, name)
             }
-            Command::AddFile { kind, name, data } => {
-                done(vec![self.add_file(kind, &name, data)?], name)
+            Command::AddFile {
+                id,
+                kind,
+                name,
+                data,
+            } => {
+                let id = self.new_id(id)?;
+                done(vec![self.add_file(id, kind, &name, data)?], name)
             }
             Command::Link { from, to, when } => {
                 self.model.scene(to)?;
@@ -565,8 +583,18 @@ impl Work<'_> {
         Ok(id)
     }
 
+    /// The one that was asked for, if it is free.
+    fn new_id(&self, wanted: Option<Id>) -> Result<Id, EditError> {
+        match wanted {
+            Some(id) if self.model.has(id) => invalid("this id is taken"),
+            Some(id) => Ok(id),
+            None => Ok(Id::new_v7()),
+        }
+    }
+
     fn add_scene(
         &mut self,
+        id: Id,
         title: &str,
         chapter: Option<Id>,
         after: Option<Id>,
@@ -578,7 +606,6 @@ impl Work<'_> {
         let Some(chapter) = chapter else {
             return invalid("a scene needs a chapter");
         };
-        let id = Id::new_v7();
         self.write_scene(id, title, chapter, &json!({}))?;
         if !objects.is_empty() {
             self.paste(json!({"objects": objects}), Some(id))?;
@@ -656,6 +683,7 @@ impl Work<'_> {
 
     fn add_object(
         &mut self,
+        id: Id,
         scene: Id,
         name: &str,
         parent: Option<Id>,
@@ -668,7 +696,6 @@ impl Work<'_> {
             return Err(EditError::NotFound(format!("the object {parent}")));
         }
         let (file, count) = (file.to_owned(), own.objects.len());
-        let id = Id::new_v7();
         let object = json!({"id": id.to_string(), "name": name, "active": true,
             "parent": parent.map(|id| id.to_string()), "components": []});
         self.insert(&below(&whole(file), &[key("objects")]), count, &object)?;
@@ -754,12 +781,12 @@ impl Work<'_> {
 
     fn add_file(
         &mut self,
+        id: Id,
         kind: Whole,
         name: &str,
         data: Map<String, Json>,
     ) -> Result<Id, EditError> {
         let (folder, ending, format) = kind.place();
-        let id = Id::new_v7();
         let file = self.free(folder, &slug(name), ending);
         let mut value = Json::Object(data);
         value["format"] = format.into();

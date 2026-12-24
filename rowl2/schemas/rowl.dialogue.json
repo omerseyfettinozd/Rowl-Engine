@@ -38,6 +38,17 @@
           "default": ""
         },
         {
+          "name": "speaker_character",
+          "type": "ref:character",
+          "label": "Schema.Dialogue.Lines.SpeakerCharacter"
+        },
+        {
+          "name": "speaker",
+          "type": "string",
+          "label": "Schema.Dialogue.Lines.Speaker",
+          "default": ""
+        },
+        {
           "name": "voice",
           "type": "asset:audio",
           "label": "Schema.Dialogue.Lines.Voice"

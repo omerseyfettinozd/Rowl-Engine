@@ -255,6 +255,59 @@ fn who_speaks_is_seen() {
 }
 
 #[test]
+fn people_talk_in_one_box() {
+    let line = |name: &str, who: Json| {
+        let mut line = json!({"content_id": id(name).to_string(), "text": name});
+        line.as_object_mut()
+            .unwrap()
+            .extend(who.as_object().unwrap().clone());
+        line
+    };
+    let margot_says = json!({"speaker_character": id("Margot").to_string()});
+    let lines = [
+        line("told", json!({})),
+        line("one", margot_says.clone()),
+        line("two", json!({"speaker": "Evelyn"})),
+        line("three", json!({"speaker": "Margot"})),
+    ];
+    let folder = project(
+        "talk-together",
+        vec![
+            character("Margot", margot()),
+            scene(
+                "a",
+                &[
+                    stands("a", "Margot", ""),
+                    object("a", "box", &[("dialogue", json!({"lines": lines}))]),
+                    // Whoever says most of the lines may stand at the box.
+                    object(
+                        "a",
+                        "other",
+                        &[(
+                            "dialogue",
+                            json!({"speaker": "Evelyn",
+                            "lines": [line("four", json!({})), line("five", margot_says)]}),
+                        )],
+                    ),
+                ],
+                &[],
+            ),
+        ],
+    );
+    let (mut play, mut motion) = open(&folder);
+    let mut heard = Vec::new();
+    for time in 0..6 {
+        motion.set_talking(true);
+        seen(&mut motion, time as f32 * 2.0);
+        let look = seen(&mut motion, time as f32 * 2.0 + 1.0)[0].clone();
+        heard.push((look.1[1], look.2));
+        next(&mut play, &mut motion);
+    }
+    let (nobody, hers, other) = ((200.0, 1.0), (180.0, 1.0), (200.0, 0.4));
+    assert_eq!(heard, [nobody, hers, other, hers, other, hers]);
+}
+
+#[test]
 fn a_character_can_be_hidden() {
     let role = json!({"definition": id("Margot").to_string(), "visible": false});
     let hidden = object(

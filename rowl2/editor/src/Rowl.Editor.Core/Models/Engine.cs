@@ -4,15 +4,18 @@ using System.Text.Json.Serialization;
 
 namespace Rowl.Editor.Core.Models;
 
-/// <summary>The project with its chapters and scenes. <see cref="Project"/> is null if its file is broken.</summary>
+/// <summary>The project with its chapters, scenes and characters. <see cref="Project"/> is null if its file is broken.</summary>
 public sealed record ProjectOutline(
-    ProjectInfo? Project, IReadOnlyList<ChapterEntry> Chapters, IReadOnlyList<SceneEntry> Scenes);
+    ProjectInfo? Project, IReadOnlyList<ChapterEntry> Chapters, IReadOnlyList<SceneEntry> Scenes, IReadOnlyList<CharacterEntry> Characters);
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
 
 public sealed record ChapterEntry(string Id, string Title, string Path);
 
 public sealed record SceneEntry(string Id, string Title, string Path, string Chapter);
+
+/// <param name="Color">As the author wrote it, such as <c>#f6d98e</c>.</param>
+public sealed record CharacterEntry(string Id, string Name, string Path, string? Color, IReadOnlyList<string> Expressions);
 
 public sealed record SceneContent(string Id, string Title, IReadOnlyList<SceneObject> Objects);
 

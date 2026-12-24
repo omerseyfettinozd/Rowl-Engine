@@ -254,6 +254,6 @@ public sealed class WordsTests : IDisposable
         shell.Room = new Area(0, 0, 1200, 800);
         Assert.False(shell.Actions.Find("focus-right").CanRun());
         Assert.True(shell.Actions.Find("focus-left").TryRun());
-        Assert.Equal(BuiltInPanels.Scene, shell.Desk.Now.Focus);
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
     });
 }

@@ -21,6 +21,9 @@ public interface IProject
 
     Task<IReadOnlyList<Issue>> IssuesAsync();
 
+    /// <summary>What is written in a file or in the part of it that has an id; null if there is nothing.</summary>
+    Task<JsonNode?> WrittenAsync(string target);
+
     /// <summary>Where a text is written, titles and names before others.</summary>
     Task<SearchAnswer> SearchAsync(string text, int count);
 
@@ -77,6 +80,11 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<IReadOnlyList<Issue>> IssuesAsync() =>
         Ask(project => Read(project.Problems(), EngineJson.Default.IReadOnlyListIssue));
+
+    public Task<JsonNode?> WrittenAsync(string target) => Ask(project => Written(project, target));
+
+    private static JsonNode? Written(EngineProject project, string target) =>
+        JsonNode.Parse(project.Ask(new JsonObject { ["ask"] = "file", ["target"] = target }.ToJsonString()));
 
     public Task<SearchAnswer> SearchAsync(string text, int count) => Ask(
         project => Read(project.Ask(new JsonObject { ["ask"] = "search", ["text"] = text, ["count"] = count }.ToJsonString()), EngineJson.Default.SearchAnswer));
@@ -180,5 +188,9 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     private sealed class Writer(EngineProject project) : IProjectWriter
     {
         public void Set(string id, string path, string? json, bool join) => project.Set(id, path, json, join);
+
+        public void Run(JsonObject command) => project.Run(command.ToJsonString());
+
+        public JsonNode? Written(string target) => ProjectSession.Written(project, target);
     }
 }

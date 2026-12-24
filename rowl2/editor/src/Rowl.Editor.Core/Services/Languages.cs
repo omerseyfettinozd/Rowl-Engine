@@ -46,11 +46,14 @@ public sealed class LanguageFolder(string folder)
         try
         {
             Directory.CreateDirectory(folder);
-            foreach (var before in FilesOf(added.Code))
+            // The one before is only gone when the new one is there.
+            var (to, others) = (PathOf(added.Code), FilesOf(added.Code));
+            File.WriteAllText(to + ".new", text);
+            File.Move(to + ".new", to, overwrite: true);
+            foreach (var before in others.Where(before => before != to))
             {
                 File.Delete(before);
             }
-            File.WriteAllText(PathOf(added.Code), text);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

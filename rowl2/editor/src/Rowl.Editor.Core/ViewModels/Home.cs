@@ -47,12 +47,14 @@ public sealed partial class HomeViewModel : ObservableObject
     public partial bool CanBringBack { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(ChooseCommand), nameof(BringBackCommand))]
     public partial bool IsBusy { get; private set; }
 
     public void Refresh() => Projects = [.. shelf.List().Select(entry => new ProjectCard(this, entry))];
 
-    [RelayCommand]
+    private bool IsFree => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(IsFree))]
     private void Choose(Template template)
     {
         Tell(null);
@@ -76,7 +78,7 @@ public sealed partial class HomeViewModel : ObservableObject
     private Task CreateAsync()
     {
         var (template, name, into) = (Chosen, Name.Trim(), Into);
-        return template is null ? Task.CompletedTask : Work(async () =>
+        return template is null ? Task.CompletedTask : WorkAsync(async () =>
         {
             var folder = await Task.Run(() => ProjectShelf.Make(template, name, into));
             Chosen = null;
@@ -86,27 +88,38 @@ public sealed partial class HomeViewModel : ObservableObject
 
     /// <summary>Opens the project in a folder that somebody chose. One of the old engine is converted first.</summary>
     /// <param name="isCopy">The folder was only made for this.</param>
-    public Task TakeAsync(string folder, bool isCopy = false) => Work(async () =>
+    public Task TakeAsync(string folder, bool isCopy = false) => WorkAsync(async () =>
+    {
+        try
+        {
+            await Take(folder, isCopy);
+        }
+        finally
+        {
+            if (isCopy && Directory.Exists(folder))
+            {
+                await Task.Run(() => Directory.Delete(folder, recursive: true));
+            }
+        }
+    });
+
+    private async Task Take(string folder, bool isCopy)
     {
         if (ProjectShelf.IsProject(folder) || !File.Exists(Path.Combine(folder, ProjectShelf.OldProjectFile)))
         {
-            await Open(folder);
+            await Open(isCopy && ProjectShelf.IsProject(folder) ? shelf.Adopt(folder) : folder);
             return;
         }
         Tell(Words.Get("Home.Converting"));
         var (made, notes) = await Task.Run(() => shelf.Convert(folder));
-        if (isCopy)
-        {
-            await Task.Run(() => Directory.Delete(folder, recursive: true));
-        }
         await Open(made);
         if (shell.Folder == made)
         {
             shell.Tell(notes.Count == 0 ? Words.Get("Home.Converted") : Words.Get("Home.ConvertedNotes", notes.Count));
         }
-    });
+    }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsFree))]
     private void BringBack()
     {
         if (away is not { } what)
@@ -120,7 +133,8 @@ public sealed partial class HomeViewModel : ObservableObject
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Tell(error.Message);
+            // It may work later.
+            Notice = error.Message;
         }
         Refresh();
     }
@@ -131,9 +145,9 @@ public sealed partial class HomeViewModel : ObservableObject
         (Notice, away, CanBringBack) = (notice, null, false);
     }
 
-    internal Task OpenAsync(ProjectCard card) => Work(() => Open(card.Entry.Folder));
+    internal Task OpenAsync(ProjectCard card) => WorkAsync(() => Open(card.Entry.Folder));
 
-    internal Task RenameAsync(ProjectCard card, string name) => Work(async () =>
+    internal Task RenameAsync(ProjectCard card, string name) => WorkAsync(async () =>
     {
         await Task.Run(() => ProjectShelf.Rename(card.Entry.Folder, name));
         Refresh();
@@ -141,6 +155,10 @@ public sealed partial class HomeViewModel : ObservableObject
 
     internal void Remove(ProjectCard card)
     {
+        if (IsBusy)
+        {
+            return;
+        }
         Tell(null);
         try
         {
@@ -170,7 +188,8 @@ public sealed partial class HomeViewModel : ObservableObject
         }
     }
 
-    private async Task Work(Func<Task> work)
+    /// <summary>One thing after the other: nothing else is done to the projects meanwhile.</summary>
+    public async Task WorkAsync(Func<Task> work)
     {
         if (IsBusy)
         {

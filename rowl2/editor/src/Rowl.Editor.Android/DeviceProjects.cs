@@ -21,6 +21,8 @@ internal sealed class DeviceProjects : IProjectPicker
     /// </summary>
     private static string Home { get; } = Path.Combine(Private, "projects");
 
+    private static readonly string Coming = Path.Combine(Private, "coming");
+
     private static readonly string LastFile = Path.Combine(Private, "last-project");
 
     /// <summary>The project that was open when the program was seen last.</summary>
@@ -64,7 +66,16 @@ internal sealed class DeviceProjects : IProjectPicker
         try
         {
             using var folder = await FolderPicker.AskAsync(window, title);
-            return folder is null ? null : await FolderCopy.TakeAsync(folder, Home);
+            if (folder is null)
+            {
+                return null;
+            }
+            // Whoever asked puts it where it belongs; what is still here was left when the program was ended.
+            if (Directory.Exists(Coming))
+            {
+                Directory.Delete(Coming, recursive: true);
+            }
+            return await FolderCopy.TakeAsync(folder, Coming);
         }
         catch (Java.Lang.Exception error)
         {

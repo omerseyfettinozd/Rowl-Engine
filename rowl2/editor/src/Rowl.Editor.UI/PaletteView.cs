@@ -20,24 +20,24 @@ namespace Rowl.Editor.UI;
 public sealed class PaletteView : Panel
 {
     private const double Narrow = 600;
-    private readonly PaletteList model;
+    private readonly PickList model;
     private readonly Action close;
     private readonly TextBox box;
     private readonly ListBox list;
     private readonly Border dialog;
     private Point pressed;
 
-    public PaletteView(PaletteList model, Action close)
+    public PaletteView(PickList model, Action close)
     {
         (this.model, this.close) = (model, close);
         DataContext = model;
         box = new TextBox
         {
-            PlaceholderText = Words.Get("Palette.Hint"),
+            PlaceholderText = model.Hint,
             [!TextBox.TextProperty] = new Binding(nameof(model.Query)) { Mode = BindingMode.TwoWay },
             Classes = { "plain" },
         };
-        AutomationProperties.SetName(box, Words.Get("Palette.Hint"));
+        AutomationProperties.SetName(box, model.Hint);
         list = new ListBox
         {
             [!ItemsControl.ItemsSourceProperty] = new Binding(nameof(model.Items)),
@@ -49,8 +49,10 @@ public sealed class PaletteView : Panel
         var nothing = new TextBlock { Text = Words.Get("Palette.Nothing"), Classes = { "second" }, Margin = new Thickness(16) };
         void Tell() => nothing.IsVisible = model.Items.Count == 0;
         model.PropertyChanged += (_, _) => Tell();
-        // The keyboard is in the box all the time, so the box says what is chosen.
-        void Say() => AutomationProperties.SetItemStatus(box, model.Selected is { } item ? $"{item.Name}, {item.Detail}" : Words.Get("Palette.Nothing"));
+        // The keyboard is in the box all the time, so this tells whoever listens what is chosen.
+        var said = new TextBlock { Height = 1, Opacity = 0, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Bottom };
+        AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Polite);
+        void Say() => said.Text = model.Selected is { } item ? $"{item.Name}, {item.Detail}" : Words.Get("Palette.Nothing");
         model.PropertyChanged += (_, _) => Say();
         Say();
         Tell();
@@ -62,10 +64,10 @@ public sealed class PaletteView : Panel
             Classes = { "dialog" },
             ClipToBounds = true,
             VerticalAlignment = VerticalAlignment.Top,
-            Child = new DockPanel { Children = { head, new Panel { Children = { nothing, list } } } },
+            Child = new DockPanel { Children = { head, new Panel { Children = { nothing, list, said } } } },
         };
         var behind = new Border { Background = new SolidColorBrush(Color.FromArgb(0x60, 0, 0, 0)) };
-        behind.PointerPressed += (_, _) => close();
+        behind.PointerPressed += (_, _) => Quit();
         Children.AddRange([behind, dialog]);
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
         list.AddHandler(PointerPressedEvent, (_, what) => pressed = what.GetPosition(this), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -101,9 +103,9 @@ public sealed class PaletteView : Panel
         {
             Run();
         }
-        else if (what.Key == Key.Escape)
+        else if (what.Key == Key.Escape || (what.Key == Key.Back && model is ChoiceList && string.IsNullOrEmpty(box.Text)))
         {
-            close();
+            Quit();
         }
         else
         {
@@ -122,6 +124,12 @@ public sealed class PaletteView : Panel
             model.Selected = item;
             Run();
         }
+    }
+
+    private void Quit()
+    {
+        close();
+        model.Leave();
     }
 
     /// <summary>The list goes first: what is done may need the keyboard, or open something else.</summary>

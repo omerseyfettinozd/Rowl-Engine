@@ -383,13 +383,23 @@ public sealed class HomeView : UserControl
 
         private async void Show()
         {
-            if (TopLevel.GetTopLevel(this) is { } window)
+            try
             {
-                await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(card.Entry.Folder));
+                if (TopLevel.GetTopLevel(this) is { } window)
+                {
+                    await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(card.Entry.Folder));
+                }
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                // Every system fails in its own way when it has no program for folders.
+                home.Tell(error.Message);
             }
         }
 
-        private async void Give()
+        private void Give() => _ = home.WorkAsync(GiveAsync);
+
+        private async Task GiveAsync()
         {
             if (TopLevel.GetTopLevel(this) is not { } window)
             {
@@ -424,7 +434,7 @@ internal sealed class Cards : Panel
 
     private static (int Count, double Width) Columns(double room)
     {
-        var least = room < 2 * Wide ? Slim : Wide;
+        var least = room < (2 * Wide) + Gap ? Slim : Wide;
         var count = Math.Max((int)((room + Gap) / (least + Gap)), 1);
         return (count, Math.Max((room - ((count - 1) * Gap)) / count, 0));
     }

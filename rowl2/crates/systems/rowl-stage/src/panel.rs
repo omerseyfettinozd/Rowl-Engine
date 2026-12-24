@@ -74,6 +74,13 @@ impl<'a> Read<'a> {
     }
 }
 
+/// Where it says who speaks: at the line itself, or for all lines at their box.
+pub(crate) fn teller<'a>(data: &Read<'a>, line: usize) -> Read<'a> {
+    let own = fields(data.list("lines").get(line));
+    let named = own.id("speaker_character").is_some() || !own.text("speaker").is_empty();
+    if named { own } else { Read(data.0) }
+}
+
 pub(crate) fn fields(value: Option<&Value>) -> Read<'_> {
     match value {
         Some(Value::Map(map)) => Read(Some(map)),

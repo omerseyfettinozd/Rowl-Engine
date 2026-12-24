@@ -33,6 +33,7 @@ public sealed class ProjectShelf(string home, string own)
     private const string Away = ".deleted";
 
     private static readonly TimeSpan Kept = TimeSpan.FromDays(30);
+    private readonly Lock drawing = new();
     private readonly TextFile file = new(Path.Combine(own, "projects.json"));
 
     /// <summary>Where new projects go unless somebody says something else.</summary>
@@ -90,6 +91,17 @@ public sealed class ProjectShelf(string home, string own)
         return (folder, notes);
     }
 
+    /// <summary>Takes a folder that was only made for this into the home folder.</summary>
+    /// <returns>Where it is now; a number is added to a name that is taken.</returns>
+    /// <exception cref="IOException">It cannot be moved.</exception>
+    public string Adopt(string from)
+    {
+        Directory.CreateDirectory(Home);
+        var to = Free(Home, Path.GetFileName(Clean(from)));
+        Directory.Move(from, to);
+        return to;
+    }
+
     /// <summary>Gives a project that is not open another name. Its folder keeps its own.</summary>
     /// <exception cref="BridgeException">It cannot be changed.</exception>
     public static void Rename(string folder, string name)
@@ -140,12 +152,17 @@ public sealed class ProjectShelf(string home, string own)
     /// <summary>Keeps a picture of a project.</summary>
     public void Picture(string folder, int width, int height, byte[] pixels) => Try(() =>
     {
-        if (Draw is not null)
+        lock (drawing)
         {
-            var to = CoverOf(Clean(folder));
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            Draw(to + ".new", width, height, pixels);
-            File.Move(to + ".new", to, overwrite: true);
+            folder = Clean(folder);
+            // It may have been taken away while its picture was made.
+            if (Draw is not null && IsProject(folder) && Read().Any(one => Same.Equals(one.Folder, folder)))
+            {
+                var to = CoverOf(folder);
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                Draw(to + ".new", width, height, pixels);
+                File.Move(to + ".new", to, overwrite: true);
+            }
         }
     });
 
@@ -169,12 +186,7 @@ public sealed class ProjectShelf(string home, string own)
     private static string Fill(string into, string name, Action<string> fill)
     {
         Directory.CreateDirectory(into);
-        var wanted = Path.Combine(into, FolderName(name));
-        var folder = wanted;
-        for (var number = 2; Path.Exists(folder); number++)
-        {
-            folder = $"{wanted} {number}";
-        }
+        var folder = Free(into, name);
         Directory.CreateDirectory(folder);
         try
         {
@@ -184,6 +196,18 @@ public sealed class ProjectShelf(string home, string own)
         {
             Try(() => Directory.Delete(folder, recursive: true));
             throw;
+        }
+        return folder;
+    }
+
+    /// <summary>Where nothing is yet.</summary>
+    private static string Free(string into, string name)
+    {
+        var wanted = Path.Combine(into, FolderName(name));
+        var folder = wanted;
+        for (var number = 2; Path.Exists(folder); number++)
+        {
+            folder = $"{wanted} {number}";
         }
         return folder;
     }

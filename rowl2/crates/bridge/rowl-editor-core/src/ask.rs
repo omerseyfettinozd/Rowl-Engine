@@ -1,5 +1,7 @@
+use std::collections::HashMap;
+
 use rowl_history::{Kind, Moment};
-use rowl_schema::{ProjectFile, kind_of_path};
+use rowl_schema::{ProjectFile, Scene, Value, kind_of_path};
 use rowl_util::Id;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -12,7 +14,7 @@ use crate::work::{Target, Work};
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Ask {
-    /// The project with its chapters and scenes.
+    /// The project with its chapters, scenes and characters.
     Outline,
     /// The objects of a scene with the names of their components.
     Scene { id: Id },
@@ -80,10 +82,12 @@ pub(crate) fn moment(moment: Moment) -> Json {
 impl Model {
     pub(crate) fn outline(&self) -> Json {
         let mut project = Json::Null;
-        let (mut chapters, mut scenes) = (Vec::new(), Vec::new());
+        let (mut chapters, mut scenes, mut characters) = (Vec::new(), Vec::new(), Vec::new());
+        let mut start = None;
         for (path, file) in &self.read {
             match file {
                 ProjectFile::Project(info) => {
+                    start = info.start_scene;
                     project = json!({"id": info.id.to_string(), "name": info.name,
                         "start_scene": info.start_scene.map(|id| id.to_string()),
                         "resolution": info.resolution});
@@ -92,16 +96,34 @@ impl Model {
                     chapter.order,
                     json!({"id": chapter.id.to_string(), "title": chapter.title, "path": path}),
                 )),
-                ProjectFile::Scene(scene) => scenes.push(
-                    json!({"id": scene.id.to_string(), "title": scene.title, "path": path,
-                        "chapter": scene.chapter.to_string()}),
-                ),
+                ProjectFile::Character(known) => {
+                    let color = match known.extra.get("color") {
+                        Some(Value::Text(color)) => Some(color),
+                        _ => None,
+                    };
+                    let expressions: Vec<&String> = match known.extra.get("expressions") {
+                        Some(Value::Map(all)) => all.keys().collect(),
+                        _ => Vec::new(),
+                    };
+                    characters.push(json!({"id": known.id.to_string(), "name": known.name,
+                        "path": path, "color": color, "expressions": expressions}));
+                }
+                ProjectFile::Scene(scene) => scenes.push((path, scene)),
                 _ => {}
             }
         }
         chapters.sort_by_key(|(order, _)| *order);
+        let order = in_story(start, &scenes);
+        let scenes: Vec<Json> = order
+            .into_iter()
+            .map(|(path, scene)| {
+                json!({"id": scene.id.to_string(), "title": scene.title, "path": path,
+                    "chapter": scene.chapter.to_string()})
+            })
+            .collect();
         let chapters: Vec<Json> = chapters.into_iter().map(|(_, chapter)| chapter).collect();
-        json!({"project": project, "chapters": chapters, "scenes": scenes})
+        json!({"project": project, "chapters": chapters, "scenes": scenes,
+            "characters": characters})
     }
 
     pub(crate) fn objects(&self, id: Id) -> Result<Json, EditError> {
@@ -172,4 +194,61 @@ impl Model {
     pub(crate) fn copy(&mut self, ids: &[Id]) -> Result<Json, EditError> {
         Work::new(self).copy(ids)
     }
+}
+
+/// The scenes as players come to them, first those that a choice leads to and then where the scene
+/// goes on by itself. Those that nobody comes to follow behind them in the same way.
+fn in_story<'a>(
+    start: Option<Id>,
+    scenes: &[(&'a String, &'a Scene)],
+) -> Vec<(&'a String, &'a Scene)> {
+    let by_id: HashMap<Id, usize> = (scenes.iter().enumerate())
+        .map(|(at, (_, scene))| (scene.id, at))
+        .collect();
+    let (mut order, mut seen) = (Vec::new(), vec![false; scenes.len()]);
+    let mut led_to = vec![false; scenes.len()];
+    for to in scenes.iter().flat_map(|(_, scene)| ways(scene)) {
+        if let Some(at) = by_id.get(&to) {
+            led_to[*at] = true;
+        }
+    }
+    let alone = (0..scenes.len()).filter(|at| !led_to[*at]);
+    let begin = start.and_then(|start| by_id.get(&start).copied());
+    for first in begin.into_iter().chain(alone).chain(0..scenes.len()) {
+        let mut open = vec![first];
+        while let Some(at) = open.pop() {
+            if std::mem::replace(&mut seen[at], true) {
+                continue;
+            }
+            let (_, scene) = scenes[at];
+            order.push(scenes[at]);
+            let mut next: Vec<usize> = ways(scene)
+                .filter_map(|to| by_id.get(&to).copied())
+                .collect();
+            next.reverse();
+            open.extend(next);
+        }
+    }
+    order
+}
+
+/// Where a scene leads to.
+fn ways(scene: &Scene) -> impl Iterator<Item = Id> {
+    let parts = scene.objects.iter().flat_map(|object| &object.components);
+    let options = parts
+        .filter(|part| part.type_name.as_str() == "rowl.choice")
+        .filter_map(|part| match part.data.get("options") {
+            Some(Value::List(options)) => Some(options),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|option| match option {
+            Value::Map(option) => option.get("to"),
+            _ => None,
+        })
+        .filter_map(|to| match to {
+            Value::Text(to) => to.parse().ok(),
+            _ => None,
+        });
+    options.chain(scene.flow.next.iter().map(|edge| edge.to))
 }

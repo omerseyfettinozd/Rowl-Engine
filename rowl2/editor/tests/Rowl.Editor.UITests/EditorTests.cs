@@ -116,10 +116,11 @@ public sealed class EditorTests : IDisposable
 
     private T Panel<T>(string id) => (T)shell.Panels!.Get(id);
 
-    /// <summary>Opens the game and clicks its only object.</summary>
+    /// <summary>Opens the game where all panels are seen, and clicks its only object.</summary>
     private async Task Open()
     {
         Assert.True(await shell.OpenAsync(game.Folder), shell.Notice);
+        Assert.True(shell.Actions.Find("workspace-2").TryRun());
         await Until(() => Panel<ScenesViewModel>(BuiltInPanels.Scenes).Objects.Count == 1, "objects");
         window.UpdateLayout();
         Click(All<ListBox>().Single(list => list.Name == "Objects").GetVisualDescendants().OfType<ListBoxItem>().First());
@@ -243,6 +244,7 @@ public sealed class EditorTests : IDisposable
     public async Task A_phone_has_all_panels_in_one_box_and_a_larger_screen_its_own_again()
     {
         await shell.OpenAsync(game.Folder);
+        Assert.True(shell.Actions.Find("workspace-2").TryRun());
         var before = shell.Desk.Now.Tiles;
         window.Width = 360;
         Dispatcher.UIThread.RunJobs();
@@ -380,7 +382,7 @@ public sealed class EditorTests : IDisposable
         Assert.Equal(before.Save(), shell.Desk.Save());
 
         // To another workspace, over its name.
-        Drag(Middle(Tab(BuiltInPanels.Scene)), Middle(All<Button>().Single(button => button.Tag as string == "flow")));
+        Drag(Middle(Tab(BuiltInPanels.Scene)), Middle(All<Button>().Single(button => button.Tag as string == "write")));
         Assert.False(Now().Has(BuiltInPanels.Scene));
 
         // Anywhere in a panel with Alt, and the edges with the other button.
@@ -413,10 +415,10 @@ public sealed class EditorTests : IDisposable
         Assert.False(editor.IsKeyboardFocusWithin);
         window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Alt);
         Assert.True(editor.IsKeyboardFocusWithin);
-        window.KeyPressQwerty(PhysicalKey.Digit2, RawInputModifiers.Alt | RawInputModifiers.Shift);
+        window.KeyPressQwerty(PhysicalKey.Digit1, RawInputModifiers.Alt | RawInputModifiers.Shift);
         window.UpdateLayout();
         Assert.False(Now().Has(BuiltInPanels.Inspector));
-        window.KeyPressQwerty(PhysicalKey.Digit2, RawInputModifiers.Alt);
+        window.KeyPressQwerty(PhysicalKey.Digit1, RawInputModifiers.Alt);
         window.UpdateLayout();
         Assert.Same(editor, All<TextEditor>().First());
         while (Now().Focus is not null)
@@ -480,6 +482,153 @@ public sealed class EditorTests : IDisposable
         window.Width = 480;
         window.UpdateLayout();
         Look("home-phone");
+    }
+
+    /// <summary>A whole chapter without the mouse: scenes, people, a choice, and the ways between them.</summary>
+    [AvaloniaFact]
+    public async Task A_chapter_is_written_with_the_keyboard_alone()
+    {
+        var folder = ProjectShelf.Make(Template.All[0], "Fener", shelf.Home);
+        Assert.True(await shell.OpenAsync(folder));
+        window.UpdateLayout();
+        var script = Panel<ScriptViewModel>(BuiltInPanels.Script);
+        await Until(() => script.Rows.Count > 0, "the scene");
+        void Press(PhysicalKey key, RawInputModifiers held = RawInputModifiers.None) => window.KeyPressQwerty(key, held);
+        void Type(string text) => window.KeyTextInput(text);
+        void Line(string text)
+        {
+            Press(PhysicalKey.Enter);
+            Type(text);
+        }
+        async Task Choose(string text)
+        {
+            await Until(() => window.FocusManager!.GetFocusedElement() is TextBox box && box.FindAncestorOfType<PaletteView>() is not null, "the list");
+            var list = Named<PaletteView>();
+            Type(text);
+            Press(PhysicalKey.Enter);
+            // The next one may be there already.
+            await Until(() => !All<PaletteView>().Contains(list), "no list");
+        }
+        TextBox Here() => (TextBox)window.FocusManager!.GetFocusedElement()!;
+
+        // From the panel of the scenes to the one for writing, and into the name of a new scene.
+        Press(PhysicalKey.ArrowRight, RawInputModifiers.Alt);
+        Press(PhysicalKey.N, RawInputModifiers.Control);
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { SelectedText: "Yeni sahne" }, "the name");
+        Type("Fırtına Gecesi");
+        Line("Rüzgâr pencereleri zorluyor. Aşağıda dalgalar kayalara vuruyor.");
+        // Somebody new speaks.
+        Press(PhysicalKey.Enter);
+        Type("/");
+        await Choose("Nuri");
+        Type("Fırtına yaklaşıyor evlat. Kırk yıldır bu feneri yakarım, ama bu gece lamba titriyor.");
+        Line("Ne yapalım?");
+        // An empty line has the next one of them.
+        Press(PhysicalKey.Enter);
+        Press(PhysicalKey.Tab);
+        Type("Dışarıda biri var.");
+        Press(PhysicalKey.Enter);
+        Type("/");
+        await Choose("seçim");
+        Type("Kuleye çık, lambaya bak");
+        Press(PhysicalKey.Period, RawInputModifiers.Control);
+        await Choose("nereye");
+        await Choose("Lamba Odası");
+        Line("Limana in, haber al");
+        window.UpdateLayout();
+        Look("write");
+        await Until(() => script.IsSettled, "rest");
+        // Up over the lines, and one of them somewhere else.
+        Press(PhysicalKey.ArrowUp);
+        Press(PhysicalKey.ArrowUp);
+        Press(PhysicalKey.ArrowUp);
+        Assert.Equal("Dışarıda biri var.", Here().Text);
+        Press(PhysicalKey.ArrowUp, RawInputModifiers.Control | RawInputModifiers.Shift);
+        await Until(() => Here().Text == "Dışarıda biri var.", "the same line");
+        Press(PhysicalKey.ArrowDown);
+        Assert.Equal("Ne yapalım?", Here().Text);
+        Press(PhysicalKey.A, RawInputModifiers.Control);
+        Press(PhysicalKey.B, RawInputModifiers.Control);
+        Assert.Equal("<b>Ne yapalım?</b>", Here().Text);
+        Press(PhysicalKey.B, RawInputModifiers.Control);
+        Assert.Equal("Ne yapalım?", Here().Text);
+        // To where the first option leads, and on from there. The first key lets go of what is selected.
+        Press(PhysicalKey.ArrowDown);
+        Press(PhysicalKey.ArrowDown);
+        Press(PhysicalKey.ArrowDown);
+        Assert.Equal("Kuleye çık, lambaya bak", Here().Text);
+        Press(PhysicalKey.Enter, RawInputModifiers.Control);
+        await Until(() => script.Rows is [{ Text: "Lamba Odası" }, ..], "the other scene");
+        Press(PhysicalKey.PageUp, RawInputModifiers.Control);
+        await Until(() => script.Rows is [{ Text: "Fırtına Gecesi" }, ..] && script.IsSettled, "the scene before");
+        Press(PhysicalKey.PageDown, RawInputModifiers.Control);
+        await Until(() => script.Rows is [{ Text: "Lamba Odası" }, ..] && script.IsSettled, "the next scene");
+        var texts = Directory.EnumerateFiles(folder, "*.scene.json", SearchOption.AllDirectories).Select(File.ReadAllText).ToList();
+        var night = texts.Single(text => text.Contains("Fırtına Gecesi", StringComparison.Ordinal));
+        foreach (var part in new[] { "Rüzgâr pencereleri", "Fırtına yaklaşıyor evlat", "Kuleye çık, lambaya bak", "Limana in, haber al" })
+        {
+            Assert.Contains(part, night, StringComparison.Ordinal);
+        }
+        Assert.Contains(texts, text => text.Contains("Lamba Odası", StringComparison.Ordinal));
+        Assert.Single(Directory.EnumerateFiles(folder, "*.character.json", SearchOption.AllDirectories));
+
+        Press(PhysicalKey.PageUp, RawInputModifiers.Control);
+        await Until(() => script.Rows is [{ Text: "Fırtına Gecesi" }, ..], "the first scene again");
+        window.UpdateLayout();
+        script.Go(script.Rows[1], -1);
+        Press(PhysicalKey.Period, RawInputModifiers.Control);
+        await Until(() => All<PaletteView>().Any(), "the menu");
+        await Task.Delay(100);
+        window.UpdateLayout();
+        Look("write-menu");
+        Press(PhysicalKey.Escape);
+        Assert.Equal("Rüzgâr pencereleri zorluyor. Aşağıda dalgalar kayalara vuruyor.", Here().Text);
+        window.Width = 390;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Click(Tab(BuiltInPanels.Script));
+        window.UpdateLayout();
+        Look("write-phone");
+    }
+
+    [AvaloniaFact]
+    public async Task A_long_scene_is_there_at_once()
+    {
+        Assert.True(await shell.OpenAsync(game.Folder), shell.Notice);
+        window.UpdateLayout();
+        var script = Panel<ScriptViewModel>(BuiltInPanels.Script);
+        await Until(() => script.Rows.Count > 0, "the scene");
+        TimeSpan Letter()
+        {
+            const int Letters = 20;
+            var watch = Stopwatch.StartNew();
+            for (var letter = 0; letter < Letters; letter++)
+            {
+                window.KeyTextInput("a");
+                window.UpdateLayout();
+            }
+            return watch.Elapsed / Letters;
+        }
+        script.Begin(null, Core.Script.Teller.Nobody);
+        var few = Letter();
+        script.Begin(null, Core.Script.Teller.Nobody);
+        script.Paste(script.Current!, 0, 0, string.Join('\n', Enumerable.Range(1, 2000).Select(number => $"Satır {number} burada duruyor.")));
+        var pasted = Stopwatch.StartNew();
+        await Until(() => script.IsSettled && script.Rows.Count > 2000, "the lines");
+        window.UpdateLayout();
+        TestContext.Current.TestOutputHelper?.WriteLine($"settled after {pasted.ElapsedMilliseconds} ms");
+        // Only what is seen is made.
+        Assert.InRange(All<ScriptRowView>().Count(), 5, 80);
+        Assert.Equal("Satır 2000 burada duruyor.", ((TextBox)window.FocusManager!.GetFocusedElement()!).Text);
+        var many = Letter();
+        await Until(() => script.IsSettled, "rest");
+        TestContext.Current.TestOutputHelper?.WriteLine($"a letter: {few.TotalMilliseconds:0.0} ms in a short scene, {many.TotalMilliseconds:0.0} ms in one of 2000 lines");
+        // Most of it is the window of the test, and how fast that is depends on the machine.
+        Assert.True(many < few * 2, $"{few.TotalMilliseconds} ms became {many.TotalMilliseconds} ms");
+        script.Enter(script.Rows[1], script.Rows[1].Text.Length, script.Rows[1].Text.Length);
+        window.KeyTextInput("yukarıda");
+        await Until(() => script.IsSettled, "rest again");
+        Assert.Equal("yukarıda", script.Rows[2].Text);
     }
 
     [AvaloniaFact]

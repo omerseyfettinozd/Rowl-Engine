@@ -32,7 +32,7 @@ pub(crate) fn values(play: &Play, values: &Data) -> Data {
         let data = Read(Some(data));
         let text = fields(data.list("lines").get(line.index)).text("text");
         let text = play.told(line.id, text);
-        let speaker = speaker(play, &data, line.id);
+        let speaker = speaker(play, &data, line);
         let entry = [
             ("text", rich(&text, play)),
             ("speaker", rich(&speaker, play)),

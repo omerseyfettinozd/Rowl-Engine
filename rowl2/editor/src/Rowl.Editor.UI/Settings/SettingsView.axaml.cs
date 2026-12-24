@@ -110,11 +110,17 @@ public sealed partial class SettingsView : UserControl
                 using (file)
                 {
                     await using var stream = await file.OpenReadAsync();
-                    using var reader = new StreamReader(stream);
+                    using var read = new MemoryStream();
+                    var piece = new byte[64 * 1024];
+                    int length;
+                    while (read.Length <= LanguageFolder.Longest && (length = await stream.ReadAsync(piece)) > 0)
+                    {
+                        read.Write(piece, 0, length);
+                    }
+                    read.Position = 0;
+                    using var reader = new StreamReader(read);
                     // More than any language has means that it is something else.
-                    var text = new char[LanguageFolder.Longest];
-                    var length = await reader.ReadBlockAsync(text);
-                    page.Add(length < text.Length ? new string(text, 0, length) : "");
+                    page.Add(read.Length <= LanguageFolder.Longest ? await reader.ReadToEndAsync() : "");
                 }
             }
         });

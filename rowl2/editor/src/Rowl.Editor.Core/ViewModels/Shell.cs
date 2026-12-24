@@ -59,6 +59,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>What only the window can do: show the settings, a list, or a folder to choose.</summary>
     public event Action<string>? Asked;
 
+    /// <summary>A panel wants somebody to choose something.</summary>
+    public event Action<PickList>? Picking;
+
     /// <summary>Everything is said in another language from now on.</summary>
     public void Speak()
     {
@@ -85,6 +88,14 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Actions.Add("home", "", Leave, () => session is not null && Shelf is not null);
         Actions.Add("undo", "Ctrl+Z", () => UndoCommand.Execute(null), () => UndoCommand.CanExecute(null));
         Actions.Add("redo", "Ctrl+Y|Ctrl+Shift+Z", () => RedoCommand.Execute(null), () => RedoCommand.CanExecute(null));
+        foreach (var (id, keys) in new[]
+        {
+            ("line-menu", "Ctrl+OemPeriod"), ("line-up", "Ctrl+Shift+Up"), ("line-down", "Ctrl+Shift+Down"), ("line-duplicate", "Ctrl+D"),
+            ("line-remove", "Ctrl+Shift+K"), ("line-follow", "Ctrl+Enter"), ("scene-new", "Ctrl+N"), ("scene-next", "Ctrl+PageDown"), ("scene-before", "Ctrl+PageUp"),
+        })
+        {
+            Actions.Add(id, keys, () => services!.Events.Publish(new ScriptAsked(id)), () => services is not null && Desk.Now.Focus == BuiltInPanels.Script);
+        }
         DeskActions.AddTo(Actions, this);
     }
 
@@ -140,6 +151,17 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (session == next)
             {
                 (CanUndo, CanRedo) = (history.Undo > 0, history.Redo > 0);
+            }
+        });
+        events.Subscribe<PickAsked>(what =>
+        {
+            if (Picking is { } show)
+            {
+                show(what.List);
+            }
+            else
+            {
+                what.List.Leave();
             }
         });
         events.Subscribe<EngineRestarted>(_ =>
@@ -262,13 +284,18 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 public static class BuiltInPanels
 {
     public const string Scenes = "rowl.scenes";
+    public const string Script = "rowl.script";
     public const string Scene = "rowl.scene";
     public const string Inspector = "rowl.inspector";
     public const string Issues = "rowl.issues";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
-        new Workspace("write", DefaultLayout), new Workspace("flow", DefaultLayout), new Workspace("scene", DefaultLayout));
+        new Workspace("write", WriteLayout), new Workspace("flow", DefaultLayout), new Workspace("scene", DefaultLayout));
+
+    private static PanelLayout WriteLayout { get; } = new SplitLayout(
+        false, 0.2, new TabsLayout(Scenes),
+        new SplitLayout(false, 0.66, new TabsLayout(Script), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
 
     private static PanelLayout DefaultLayout { get; } = new SplitLayout(
         false, 0.22, new TabsLayout(Scenes),
@@ -278,6 +305,8 @@ public static class BuiltInPanels
     {
         registry.Add(new PanelDescriptor(
             Scenes, "Panel.Scenes", "Folder", PhonePanelBehavior.PrimaryTab, services => new ScenesViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(
             Scene, "Panel.Scene", "Image", PhonePanelBehavior.PrimaryTab, services => new SceneViewModel(services)));
         registry.Add(new PanelDescriptor(

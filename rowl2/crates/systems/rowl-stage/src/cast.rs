@@ -7,7 +7,7 @@ use rowl_schema::{ProjectFile, ProjectSet, Value};
 use rowl_story::StoryScene;
 use rowl_util::Id;
 
-use crate::panel::{Read, fields};
+use crate::panel::{Read, fields, teller};
 use crate::play::Play;
 use crate::talk::component;
 
@@ -292,8 +292,9 @@ fn lines<'a>(
             return (Voice::Nobody, "");
         };
         let data = Read(Some(data));
-        let line = fields(data.list("lines").get(line.index));
-        (voice(project, &data, known), line.text("expression"))
+        let own = fields(data.list("lines").get(line.index));
+        let who = voice(project, &teller(&data, line.index), known);
+        (who, own.text("expression"))
     })
 }
 

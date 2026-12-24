@@ -192,6 +192,20 @@ public sealed class HomeTests : IDisposable
         await shell.Home.TakeAsync(copy, isCopy: true);
         Assert.False(Directory.Exists(copy));
         Assert.NotNull(shell.Panels);
+        // A copy of a new one goes to the others, and what is no project at all is gone.
+        var made = shell.Folder!;
+        shell.Leave();
+        var game = Path.Combine(place, "coming", "game");
+        Directory.CreateDirectory(Path.GetDirectoryName(game)!);
+        Directory.Move(made, game);
+        await shell.Home.TakeAsync(game, isCopy: true);
+        Assert.Equal(Path.Combine(shelf.Home, "game"), shell.Folder);
+        Assert.False(Directory.Exists(game));
+        shell.Leave();
+        Directory.CreateDirectory(game);
+        await shell.Home.TakeAsync(game, isCopy: true);
+        Assert.NotNull(shell.Home.Notice);
+        Assert.False(Directory.Exists(game));
     });
 
     [Fact]

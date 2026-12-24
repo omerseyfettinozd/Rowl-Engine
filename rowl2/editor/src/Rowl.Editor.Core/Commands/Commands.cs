@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json.Nodes;
+
 namespace Rowl.Editor.Core.Commands;
 
 /// <summary>The only way to change a project.</summary>
@@ -23,6 +25,19 @@ public interface IEditorCommand
 public interface IProjectWriter
 {
     void Set(string id, string path, string? json, bool join);
+
+    /// <summary>Everything else that the engine can do, such as <c>{"do": "link", …}</c>.</summary>
+    /// <exception cref="Bridge.BridgeException">It was refused; nothing has changed.</exception>
+    void Run(JsonObject command);
+
+    /// <summary>What is written there now; null if there is nothing.</summary>
+    JsonNode? Written(string target);
+}
+
+/// <summary>Something that the engine does as it is told, such as <c>{"do": "add_scene", "title": "Garden"}</c>.</summary>
+public sealed record EngineCommand(JsonObject Command) : IEditorCommand
+{
+    public void Run(IProjectWriter project) => project.Run(Command);
 }
 
 /// <summary>Changes one value.</summary>
