@@ -222,8 +222,10 @@ fn a_game_begins_anywhere_and_stops_where_it_shall() {
     // It stands still for the hand of the player, too.
     let click = json!([{"input": "key", "code": "Enter", "down": true}]);
     room.told(json!({"play": "stops", "ids": []}));
-    room.told(json!({"play": "input", "all": click}));
-    assert_eq!(room.told(json!({"play": "pause"}))["over"], false);
+    for _ in 0..3 {
+        room.told(json!({"play": "input", "all": click}));
+        assert_eq!(room.told(json!({"play": "pause"}))["over"], false);
+    }
     room.told(json!({"play": "go_on"}));
     room.told(json!({"play": "input", "all": click}));
     room.until("the end", |state| state["over"] == true);

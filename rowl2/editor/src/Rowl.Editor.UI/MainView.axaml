@@ -25,6 +25,10 @@
           <Button x:Name="Play" Classes="icon" Click="OnPlay" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}">
             <t:Icon x:Name="PlayIcon" Kind="Play" />
           </Button>
+          <Button x:Name="Export" Classes="icon" Click="OnExport"
+                  ToolTip.Tip="{ui:Word Action.export}" AutomationProperties.Name="{ui:Word Action.export}">
+            <t:Icon Kind="Popout" />
+          </Button>
           <p:WorkspaceBar x:Name="Workspaces" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Button x:Name="AddPanel" Classes="icon" Click="OnPanels" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
                   ToolTip.Tip="{ui:Word Panel.All}" AutomationProperties.Name="{ui:Word Panel.All}">

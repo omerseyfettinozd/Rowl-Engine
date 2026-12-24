@@ -100,6 +100,19 @@ public sealed class BridgeTests : IDisposable
     }
 
     [Fact]
+    public void A_game_that_cannot_be_made_is_told()
+    {
+        using var game = new GameFolder();
+        using var project = EngineProject.Open(game.Folder);
+        Assert.Contains("\"running\":false", System.Text.Encoding.UTF8.GetString(project.Export("""{"export": "now"}""")), StringComparison.Ordinal);
+        Assert.Contains("\"targets\":[]", System.Text.Encoding.UTF8.GetString(project.Export("""{"export": "about", "players": "nowhere"}""")), StringComparison.Ordinal);
+        Assert.Equal(BridgeError.InvalidJson, Fails(() => project.Export("{")));
+        Assert.Equal(BridgeError.InvalidArgument, Fails(() => project.Export("{}")));
+        project.Dispose();
+        Assert.Equal(BridgeError.InvalidHandle, Fails(() => project.Export("""{"export": "now"}""")));
+    }
+
+    [Fact]
     public void A_picture_is_drawn_into_the_given_memory()
     {
         using var project = EngineProject.Open(game.Folder);

@@ -37,6 +37,11 @@ object! {
         /// The font of all texts that do not ask for another one: the path of a
         /// file in `assets/fonts` without its ending, or the name of a family in one. Without it the engine's own is used.
         font "font": Option<String> = omit(None),
+        /// The picture that stands for the game among others, such as `asset:images/icon.png`.
+        icon "icon": Option<String> = omit(None),
+        /// What phones know the game by, such as `com.example.game`. It may not change any more once
+        /// somebody has the game. Without it one is made of `id`.
+        app_id "app_id": Option<String> = omit(None),
         /// A script file that runs in every scene, before the scripts of the scene.
         script "script": Option<String> = omit(None),
         /// The settings of a player who has not changed them: `volume_music`, `text_speed` and all
@@ -67,6 +72,8 @@ impl Project {
             if_false: IfFalse::Hidden,
             rollback_steps: 50,
             font: None,
+            icon: None,
+            app_id: None,
             script: None,
             settings: BTreeMap::new(),
             screens: BTreeMap::new(),

@@ -145,6 +145,17 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_play(ulong project, byte* order, nuint length);
 
         /// <summary>
+        ///  Makes a game that players get. `order` is JSON such as `{"export": "start", "for": "linux"}`; see
+        ///  `ExportOrder` in `rowl-editor-core` for all of them. It does not wait until the game is made: how
+        ///  that stands is in `rowl_answer`.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_export", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_export(ulong project, byte* order, nuint length);
+
+        /// <summary>
         ///  The newest picture of the game that is played: row by row from the top, four bytes for each pixel.
         ///  `about` has three numbers: that of the picture, its width and its height. `Nothing` means that
         ///  there is none after the one with the number `after`.
@@ -156,7 +167,8 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_play_frame(ulong project, ulong after, ulong* about, byte* buffer, nuint size, nuint* needed);
 
         /// <summary>
-        ///  What the last `rowl_run`, `rowl_ask`, `rowl_hear`, `rowl_play` or `rowl_watched` of this thread
+        ///  What the last `rowl_run`, `rowl_ask`, `rowl_hear`, `rowl_play`, `rowl_export` or
+        ///  `rowl_watched` of this thread
         ///  that worked had to say, as JSON. It can be read as often as wanted until the next one.
         ///
         ///  # Safety

@@ -3,7 +3,8 @@
 //! `check-layers` reads `layers.toml` and Cargo metadata at the workspace
 //! root and reports any crate-layering violations. `check-api` looks for types of
 //! owned libraries in the public API of their owner. `bindings` writes the C# side of the
-//! bridge, and `bindings --check` tells whether that has been done.
+//! bridge, and `bindings --check` tells whether that has been done. `notices <file>` writes down the
+//! licenses of what is inside of a game.
 
 #![deny(unsafe_code)]
 
@@ -11,6 +12,7 @@ mod api;
 mod bindings;
 mod editor;
 mod layers;
+mod notices;
 
 use std::process::ExitCode;
 
@@ -46,6 +48,20 @@ fn main() -> ExitCode {
             Ok(false) => {
                 eprintln!("bindings: old; run `cargo xtask bindings`");
                 ExitCode::from(1)
+            }
+            Err(message) => {
+                eprintln!("error: {message}");
+                ExitCode::from(2)
+            }
+        };
+    }
+    if let [name, file] = &args[..]
+        && name == "notices"
+    {
+        return match notices::run(file.as_ref()) {
+            Ok(count) => {
+                println!("notices: ok ({count} packages)");
+                ExitCode::from(0)
             }
             Err(message) => {
                 eprintln!("error: {message}");

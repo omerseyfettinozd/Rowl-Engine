@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Playing;
+using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Sound;
 
@@ -55,6 +56,12 @@ public interface IEditorServices
     /// <summary>What is not right in the project.</summary>
     IssueWatch Issues { get; }
 
+    /// <summary>Where finished games come from and go.</summary>
+    ExportPlaces Places { get; }
+
+    /// <summary>The games that are made for players.</summary>
+    ExportRoom Exports { get; }
+
     /// <summary>The keys that an action has now, by its id; people can choose others.</summary>
     Func<string, string> KeysOf { get; }
 }
@@ -73,12 +80,19 @@ public sealed record EditorServices(
     /// <summary>Nobody looks before somebody wants to know.</summary>
     public IssueWatch Issues => issues ??= new(Project, Events);
 
+    public ExportPlaces Places { get; init; } = new("", "", "");
+
+    private ExportRoom? exports;
+
+    public ExportRoom Exports => exports ??= new(Project, Events, Places);
+
     public Func<string, string> KeysOf { get; init; } = _ => "";
 
     public void Dispose()
     {
         issues?.Dispose();
         game?.Dispose();
+        exports?.Dispose();
         Sounds.Dispose();
     }
 }

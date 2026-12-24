@@ -159,6 +159,16 @@ impl Player {
 /// its own that has to stay the same. In every scene it saves and loads. Then it deletes scenes
 /// and loads the saves that were made there. Stops after about `max_frames`.
 pub fn play(game: &Game, walk: &Walk, max_frames: u64) -> Result<EngineResult, GameError> {
+    play_while(game, walk, max_frames, &|| true)
+}
+
+/// Like [`play`], but only as long as somebody wants to know.
+pub fn play_while(
+    game: &Game,
+    walk: &Walk,
+    max_frames: u64,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<EngineResult, GameError> {
     let mut result = EngineResult::default();
     let mut saves = BTreeMap::new();
     let mut checked = BTreeSet::new();
@@ -170,6 +180,9 @@ pub fn play(game: &Game, walk: &Walk, max_frames: u64) -> Result<EngineResult, G
         let mut story = Story::new(Arc::clone(&game.book), Some(game.scripts()));
         result.ways += 1;
         for node in way {
+            if !goes_on() {
+                return Ok(result);
+            }
             let done = step(&mut player, &mut story, &walk.nodes[node]);
             // Ways share their beginning; loading is tried once per place.
             let done = done.and_then(|()| {
@@ -194,6 +207,9 @@ pub fn play(game: &Game, walk: &Walk, max_frames: u64) -> Result<EngineResult, G
     // Spread over the story when there are too many.
     let every = saves.len().div_ceil(MAX_DELETED).max(1);
     for (scene, (node, save)) in saves.into_iter().step_by(every) {
+        if !goes_on() {
+            break;
+        }
         // Without a start scene there is no game.
         let Ok(changed) = game.without(scene) else {
             continue;

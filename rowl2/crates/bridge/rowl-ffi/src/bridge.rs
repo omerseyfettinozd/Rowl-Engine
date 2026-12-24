@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use rowl_convert::ConvertError;
-use rowl_editor_core::{Ear, EditError, Editor, Hear, Playing};
+use rowl_editor_core::{Ear, EditError, Editor, Exporting, Hear, Playing};
 use rowl_stage::{Area, Frame, Placed};
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
@@ -112,6 +112,7 @@ pub(crate) struct Project {
     editor: Arc<Mutex<Editor>>,
     ear: Ear,
     playing: Playing,
+    exporting: Exporting,
     pub(crate) listeners: Listeners<Listener>,
     /// What could not be shown in the last picture, and where the objects are in it.
     about: Mutex<About>,
@@ -230,6 +231,7 @@ pub(crate) fn open(folder: &str) -> Outcome<u64> {
         ear,
         editor,
         playing: Playing::new(files, move || lock(&known).texts().clone()),
+        exporting: Exporting::new(folder),
         listeners: Listeners::new(),
         about: Mutex::default(),
     };
@@ -336,6 +338,16 @@ impl Project {
         let wanted: Hear = read(wanted)?;
         let sounds = |scene| lock(&self.editor).sounds(scene);
         Ok(self.ear.hear(wanted, sounds)?.to_string())
+    }
+
+    pub(crate) fn export(&self, order: &str) -> Outcome<String> {
+        let order: Json = read(order)?;
+        let name = named(&order, "export");
+        let state = self.exporting.order(from(order)?);
+        if name != "now" {
+            tracing::info!(name: "editor.export", order = name, ok = state.is_ok());
+        }
+        Ok(state?.to_string())
     }
 
     pub(crate) fn play(&self, order: &str) -> Outcome<String> {

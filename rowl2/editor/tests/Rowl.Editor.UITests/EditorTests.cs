@@ -16,6 +16,7 @@ using Rowl.Editor.Core;
 using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Motion;
+using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Stage;
@@ -57,6 +58,8 @@ public static class TestApp
 
         public string Own { get; } = Path.Combine(Path.GetTempPath(), "no-editor");
 
+        public string Players { get; } = Path.Combine(Path.GetTempPath(), "no-players");
+
         public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
     }
 
@@ -87,7 +90,8 @@ public sealed class EditorTests : IDisposable
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
         shelf = new ProjectShelf(Path.Combine(place, "Rowl"), Path.Combine(place, "own")) { Draw = Pictures.Save };
-        shell = new ShellViewModel(registry, new TestApp.Nowhere()) { Shelf = shelf };
+        var places = new ExportPlaces(Path.Combine(place, "players"), Path.Combine(place, "own", "keys", "author.key"), Path.Combine(place, "Rowl", "Oyunlar"));
+        shell = new ShellViewModel(registry, new TestApp.Nowhere()) { Shelf = shelf, Places = places };
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, new AvaloniaEditHost());
         window = new MainWindow(shell, new MainView(shell, views, new TestApp.TestPlatform(), App.Settings, App.Look, languages));
@@ -1275,6 +1279,57 @@ public sealed class EditorTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         Look("issues-phone");
+    }
+
+    [AvaloniaFact]
+    public async Task A_game_is_made_for_players()
+    {
+        foreach (var (system, player) in new[] { ("linux", "rowl-player"), ("windows", "rowl-player.exe") })
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(place, "players", $"{system}-x86_64")).FullName;
+            File.WriteAllText(Path.Combine(folder, player), system);
+        }
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Fener", shelf.Home)));
+        window.UpdateLayout();
+        Click(All<Button>().Single(one => one.Name == "Export"));
+        var model = Panel<ExportViewModel>(BuiltInPanels.Export);
+        await Until(() => model.Targets.Count == 3 && model.IsSettled, "the systems");
+        window.UpdateLayout();
+        var view = Named<ExportView>();
+        T Of<T>(string name)
+            where T : Control => view.GetVisualDescendants().OfType<T>().Single(one => (one.Name ?? Avalonia.Automation.AutomationProperties.GetName(one)) == name);
+        await Task.Delay(100);
+        Look("export");
+
+        // The version is written when the box is left.
+        var version = view.GetVisualDescendants().OfType<TextBox>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == "Sürüm");
+        version.Focus();
+        version.SelectAll();
+        window.KeyTextInput("1.0.0");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await Until(() => model.Version == "1.0.0", "the version");
+        Click(view.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == "Linux"));
+        Assert.True(model.IsChosen(model.Targets.Single(one => one.Id == "linux")));
+        window.UpdateLayout();
+
+        var start = Of<Button>("ExportStart");
+        start.Focus();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await Until(() => model.Made.Count == 2 && !model.IsBusy, "the games");
+        Assert.Contains(model.Made, one => one.Name == "Fener-1.0.0-linux.zip");
+        window.UpdateLayout();
+        // The keyboard is where it was.
+        Assert.True(start.IsFocused);
+        await Task.Delay(100);
+        Look("export-made");
+
+        (window.Width, window.Height) = (390, 780);
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Export, shell.Room));
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Look("export-phone");
     }
 
     [AvaloniaFact]

@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
@@ -34,6 +35,9 @@ public interface IPlatform
 
     /// <summary>The folder for what the editor keeps for itself.</summary>
     string Own { get; }
+
+    /// <summary>The folder with the players for finished games (<c>players.sh</c>).</summary>
+    string Players { get; }
 
     /// <summary>How the controls look that only this platform has.</summary>
     IEnumerable<IStyle> Styles { get; }
@@ -83,7 +87,10 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         BuiltInViews.AddTo(views, platform.LongText);
         var shelf = new ProjectShelf(platform.Projects.Home, platform.Own) { Draw = Pictures.Save };
         _ = Task.Run(shelf.CleanUp);
-        Shell = new ShellViewModel(registry, platform.Layouts) { Shelf = shelf };
+        var places = new ExportPlaces(
+            platform.Players, Path.Combine(platform.Own, "keys", "author.key"), Settings.Now.Games ?? Path.Combine(platform.Projects.Home, Words.Get("Export.Games")));
+        places.Moved += folder => Settings.Change(now => now with { Games = folder });
+        Shell = new ShellViewModel(registry, platform.Layouts) { Shelf = shelf, Places = places };
         Shell.Actions.Chosen = Settings.Now.Keys;
         Look = new Look(this, Settings);
         Root Main() => new(this, () => new MainView(Shell, views, platform, Settings, Look, platform.Languages));

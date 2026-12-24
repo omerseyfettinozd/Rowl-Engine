@@ -102,6 +102,8 @@ Eski Python (`export_game.py`, `package_assets.py`) betiklerinin yerini **Katman
 5. **Platform çıktıları:** Masaüstü için taşınabilir klasör/zip (`RowlGame` + başlatıcı + `game.rowlpkg`), web için `wasm` + JS + paket, Android için imzalı APK/AAB (`K38`), iOS için `ipa` (Faz 4; tüm Luau betikleri pakette, paket dışı betik kapalı — `K25`).
 6. **Sürüm kanalları (`K39` bağı):** Yapılar `stable` (kararlı) ve `beta` (deneme) kanallarına ayrılır. İmzalı Paket v2 dizini ve `blake3` kayıt özetleri, Faz 4'te eklenecek fark yaması (delta) ve editörün kendi güncelleme akışı için temel oluşturur; kayıt uyumluluğu kanal geçişlerinde de `K1` kurallarıyla korunur.
 
+**Uygulanan (iş 100):** Oyuncular editörle birlikte hazır gelir (`players.sh <klasör> [linux] [windows] [android]`; editörün yanındaki `players/`, geliştirmede `ROWL_PLAYERS`); yazarın bilgisayarında SDK gerekmez. Her çıktının yanında `NOTICES.txt` durur (`cargo xtask notices`). APK, hazır `player.apk`'nın kimliği, adı, sürümü ve simgesi değiştirilip v2 imzasıyla imzalanarak yapılır. Paketin ve APK'nın anahtarı tek bir gizli dosyadan türer (`keys/author.key`, 0600); işletim sisteminin anahtar deposu, AAB, exe simgesi, web ve sürüm kanalları Faz 4'tedir.
+
 ## 7. Veri modeli ve dosya biçimi etkisi
 
 - `project.rowl.json` (`K1` §3) `"format": "rowl.project/1"` yapısını bozmadan isteğe bağlı dışa aktarma ayarlarını taşır: `obfuscate_assets` (varsayılan `false`, `K46`), `channel` (`"stable" | "beta"`, `K39`), `publisher_key_id` (açık anahtar kimliği). Gizli imza anahtarları proje dosyasına **yazılmaz**.

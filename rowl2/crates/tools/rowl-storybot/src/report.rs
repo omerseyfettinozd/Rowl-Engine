@@ -23,6 +23,7 @@ pub struct Report {
 /// One thing to look at.
 struct Finding {
     code: String,
+    scene: Option<Id>,
     place: String,
     message: String,
     /// How to get there from a new game.
@@ -35,6 +36,7 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult, texts: &[TextProb
     for problem in game.project.problems() {
         findings.push(Finding {
             code: problem.code().to_string(),
+            scene: None,
             place: problem.path().to_owned(),
             message: problem.message().to_owned(),
             way: Vec::new(),
@@ -43,6 +45,7 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult, texts: &[TextProb
     for text in texts {
         findings.push(Finding {
             code: "text".to_owned(),
+            scene: text.scene,
             place: text
                 .scene
                 .map_or("a name", |scene| game.title(scene))
@@ -55,6 +58,7 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult, texts: &[TextProb
     let mut find = |code: &str, scene: Id, message: String, node: Option<usize>| {
         findings.push(Finding {
             code: code.to_owned(),
+            scene: Some(scene),
             place: game.title(scene).to_owned(),
             message,
             way: node.map_or_else(Vec::new, |node| way(game, walk, node)),
@@ -130,7 +134,10 @@ pub fn report(game: &Game, walk: &Walk, engine: &EngineResult, texts: &[TextProb
         .collect();
     let listed: Vec<Json> = findings
         .iter()
-        .map(|f| json!({"code": f.code, "place": f.place, "message": f.message, "way": f.way}))
+        .map(|f| {
+            json!({"code": f.code, "scene": f.scene.map(|id| id.to_string()), "place": f.place,
+                "message": f.message, "way": f.way})
+        })
         .collect();
     let json = json!({
         "format": "rowl.storybot-report/1",

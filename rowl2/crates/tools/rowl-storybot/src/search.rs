@@ -131,6 +131,11 @@ struct Search<'a> {
 /// After an end it starts again with the persistent variables, so what only opens in a second
 /// game is found as well.
 pub fn explore(game: &Game, limits: Limits) -> Walk {
+    explore_while(game, limits, &|| true)
+}
+
+/// Like [`explore`], but only as long as somebody wants to know.
+pub fn explore_while(game: &Game, limits: Limits, goes_on: &dyn Fn() -> bool) -> Walk {
     let share = limits.states / game.book.scenes().len().max(1);
     let per_scene = limits.per_scene.min(share).max(1);
     let mut search = Search {
@@ -151,6 +156,10 @@ pub fn explore(game: &Game, limits: Limits) -> Walk {
         search.start(&story, None);
     }
     while let Some((story, node)) = search.queue.pop_front() {
+        if !goes_on() {
+            search.walk.complete = false;
+            break;
+        }
         search.walk.states += 1;
         search.leave(story, node);
     }

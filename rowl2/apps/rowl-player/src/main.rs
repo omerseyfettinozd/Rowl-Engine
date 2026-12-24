@@ -1,5 +1,7 @@
 //! Desktop player.
 #![deny(unsafe_code)]
+// A game needs no black window beside it.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -18,7 +20,12 @@ use rowl_util::Id;
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::prelude::*;
 
+/// The game beside its player.
+const GAME: &str = "game.rowlpkg";
+
 const HELP: &str = "rowl-player <project folder or .rowlpkg file> [options]
+
+Without a project it plays the file game.rowlpkg beside this program.
 
   --scene <id>       begin with this scene
   --slot <name>      begin with this save: 1, 2 and so on, auto or quick
@@ -76,8 +83,14 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     if options.slot.is_some() && elsewhere {
         return Err("--slot does not go together with --scene, --shot or --trial".to_owned());
     }
-    options.project = folder.ok_or("which project?")?;
+    options.project = folder.or_else(beside).ok_or("which project?")?;
     Ok(options)
+}
+
+/// The game that came together with this program.
+fn beside() -> Option<PathBuf> {
+    let game = std::env::current_exe().ok()?.with_file_name(GAME);
+    game.is_file().then_some(game)
 }
 
 fn start(options: Options, started: Instant) -> Result<(), Box<dyn Error>> {

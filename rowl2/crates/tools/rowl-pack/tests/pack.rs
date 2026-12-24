@@ -30,7 +30,15 @@ fn project(files: &[(&str, &[u8])]) -> Arc<dyn Storage> {
 fn packed(project: &Arc<dyn Storage>) -> (Result<Packed, PackError>, Vec<String>, Vec<u8>) {
     let (mut out, mut told) = (Vec::new(), Vec::new());
     let key = SigningKey::from_bytes(&[7; 32]);
-    let done = pack(project, &key, &mut out, |path| told.push(path.to_string()));
+    let done = pack(
+        project,
+        &key,
+        &mut out,
+        |making| {
+            told.push(format!("{} {}/{}", making.path, making.done, making.all));
+        },
+        &|| true,
+    );
     (done, told, out)
 }
 
@@ -52,7 +60,7 @@ fn a_game_is_packed_and_read() {
         made: 1,
     };
     assert_eq!(done.unwrap(), expected);
-    assert_eq!(told, ["assets/images/sky.PNG"]);
+    assert_eq!(told, ["assets/images/sky.PNG 0/1"]);
 
     let files = Files::package(out.clone()).unwrap();
     assert_eq!(files.asset("asset:audio/sea.ogg").unwrap(), b"waves");

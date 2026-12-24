@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Makes the players that exported games are made of (rowl-pack), for every system that this
+# computer can build for:
+#   ./players.sh <folder> [linux] [windows] [android]
+# Windows needs MinGW-w64 and `rustup target add x86_64-pc-windows-gnu`, Android the SDK and NDK.
+set -euo pipefail
+export LC_ALL=C
+folder=$(realpath -m "$1")
+shift
+cd "$(dirname "$0")"
+mkdir -p "$folder"
+for system in "${@:-linux}"; do
+  case $system in
+    linux)
+      cargo build --locked --release -p rowl-player
+      mkdir -p "$folder/linux-x86_64"
+      strip -o "$folder/linux-x86_64/rowl-player" target/release/rowl-player
+      ;;
+    windows)
+      # Players of a game have none of the libraries of MinGW, so they go into the program. The
+      # linker takes the first libstdc++ that it finds, and here that is one it can put inside.
+      library=$PWD/target/mingw
+      mkdir -p "$library"
+      cp "$(x86_64-w64-mingw32-gcc -print-file-name=libstdc++.a)" "$library/"
+      # Between flags there is a sign of its own, since the folder may have a space in its name.
+      flags="-Ctarget-feature=+crt-static"$'\x1f'"-Lnative=$library"$'\x1f'"-Clink-arg=-static"
+      CARGO_ENCODED_RUSTFLAGS=$flags \
+        cargo build --locked --release -p rowl-player --target x86_64-pc-windows-gnu
+      mkdir -p "$folder/windows-x86_64"
+      x86_64-w64-mingw32-strip -o "$folder/windows-x86_64/rowl-player.exe" \
+        target/x86_64-pc-windows-gnu/release/rowl-player.exe
+      ;;
+    android) apps/rowl-player-android/build.sh "$folder/android/player.apk" arm64-v8a x86_64 ;;
+    *) echo "unknown: $system" >&2; exit 2 ;;
+  esac
+done
+cargo xtask notices "$folder/NOTICES.txt"
+du -sh "$folder"/*

@@ -265,6 +265,22 @@ pub unsafe extern "C" fn rowl_play(project: u64, order: *const u8, length: usize
     })
 }
 
+/// Makes a game that players get. `order` is JSON such as `{"export": "start", "for": "linux"}`; see
+/// `ExportOrder` in `rowl-editor-core` for all of them. It does not wait until the game is made: how
+/// that stands is in `rowl_answer`.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_export(project: u64, order: *const u8, length: usize) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let order = unsafe { text(order, length)? };
+        keep(self::project(project)?.export(order)?);
+        Ok(())
+    })
+}
+
 /// The newest picture of the game that is played: row by row from the top, four bytes for each pixel.
 /// `about` has three numbers: that of the picture, its width and its height. `Nothing` means that
 /// there is none after the one with the number `after`.
@@ -296,7 +312,8 @@ pub unsafe extern "C" fn rowl_play_frame(
     })
 }
 
-/// What the last `rowl_run`, `rowl_ask`, `rowl_hear`, `rowl_play` or `rowl_watched` of this thread
+/// What the last `rowl_run`, `rowl_ask`, `rowl_hear`, `rowl_play`, `rowl_export` or
+/// `rowl_watched` of this thread
 /// that worked had to say, as JSON. It can be read as often as wanted until the next one.
 ///
 /// # Safety

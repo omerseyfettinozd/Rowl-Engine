@@ -113,6 +113,20 @@ public sealed unsafe class EngineProject : IDisposable
         return Engine.Read(NativeMethods.rowl_answer);
     }
 
+    /// <summary>
+    /// Makes a game that players get: <c>{"export": "start", "for": "linux"}</c>. The answer is how that
+    /// stands, as JSON; it does not wait for the end.
+    /// </summary>
+    public byte[] Export(string order)
+    {
+        var json = Given(order);
+        fixed (byte* start = json)
+        {
+            Engine.Check(NativeMethods.rowl_export(handle, start, (nuint)Encoding.UTF8.GetByteCount(order)));
+        }
+        return Engine.Read(NativeMethods.rowl_answer);
+    }
+
     /// <summary>Takes the newest picture of the game that is played.</summary>
     /// <param name="number">That of the last picture that was taken; it becomes that of this one.</param>
     /// <param name="pixels">Four bytes for each pixel, row by row; another array if this one is too small.</param>

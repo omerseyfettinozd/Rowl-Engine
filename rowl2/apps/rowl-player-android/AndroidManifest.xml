@@ -4,7 +4,7 @@
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- The process ends with the activity (rowl_create), so no change of the phone may restart it. -->
-    <application android:label="Rowl Player" android:hasCode="false" android:extractNativeLibs="false"
+    <application android:label="Rowl Player" android:icon="@mipmap/app" android:hasCode="false" android:extractNativeLibs="false"
         android:allowBackup="true" android:enableOnBackInvokedCallback="false" android:isGame="true" android:appCategory="game">
         <activity android:name="android.app.NativeActivity" android:exported="true"
             android:launchMode="singleTask"

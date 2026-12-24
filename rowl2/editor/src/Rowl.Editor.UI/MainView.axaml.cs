@@ -105,6 +105,11 @@ public sealed partial class MainView : UserControl
     /// <summary>Plays where the author is, or ends the game.</summary>
     private void OnPlay(object? sender, RoutedEventArgs what) => shell.Actions.Find(game?.IsOn == true ? "play-stop" : "play").TryRun();
 
+    /// <summary>A phone has no room for it in its row; there it is among the panels.</summary>
+    private void ShowExport() => Export.IsVisible = shell.Panels is not null && !narrow;
+
+    private void OnExport(object? sender, RoutedEventArgs what) => shell.Actions.Find("export").TryRun();
+
     private void OnGame(object? sender, PropertyChangedEventArgs? what)
     {
         var isOn = game?.IsOn == true;
@@ -215,6 +220,7 @@ public sealed partial class MainView : UserControl
         {
             case nameof(shell.Panels):
                 ShowPanels();
+                ShowExport();
                 break;
             case nameof(shell.MistakeCount):
                 ShowMistakes();
@@ -315,6 +321,7 @@ public sealed partial class MainView : UserControl
             {
                 desk.Narrow = narrow;
             }
+            ShowExport();
         }
         Dispatcher.UIThread.Post(FitKeyboard);
     }
@@ -331,6 +338,7 @@ public sealed partial class MainView : UserControl
         window?.AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
         ShowPanels();
         ShowMistakes();
+        ShowExport();
         window?.Classes.Set("touch", platform.IsTouch);
         FlowDirection = Words.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         look.Changed += Fit;

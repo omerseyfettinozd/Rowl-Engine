@@ -295,6 +295,11 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
     </Style>
   </Style>
+  <!-- One of a few things that are explained: its name and a line or two below it -->
+  <Style Selector="ToggleButton.option">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
   <Style Selector="Border.workspaces">
     <Setter Property="Background" Value="{DynamicResource Rowl.Panel}" />
     <Setter Property="CornerRadius" Value="8" />
@@ -394,7 +399,7 @@
     </Style>
     <Style Selector="^.name">
       <Setter Property="FontSize" Value="32" />
-      <Setter Property="LineHeight" Value="42" />
+      <Setter Property="LineHeight" Value="48" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="^.told">

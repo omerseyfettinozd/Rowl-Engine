@@ -5,6 +5,7 @@ using Rowl.Bridge;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Playing;
+using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Services;
 
 namespace Rowl.Editor.Core.ViewModels;
@@ -37,6 +38,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial string Title { get; private set; } = Words.Get("App.Title");
+
+    /// <summary>Where finished games come from and go.</summary>
+    public ExportPlaces Places { get; init; } = new("", "", "");
 
     [ObservableProperty]
     public partial string? Notice { get; private set; }
@@ -119,8 +123,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             services!.Selection.Bring(new Subject("point"), BuiltInPanels.History);
             services.Events.Publish(new PanelAsked(BuiltInPanels.History));
         }, () => session is not null);
+        Actions.Add("export", "Ctrl+E", ShowExport, () => session is not null);
         DeskActions.AddTo(Actions, this);
     }
+
+    /// <summary>In the box of whatever this workspace is for: there is room, and it is out of the way afterwards.</summary>
+    private void ShowExport() => Arrange(desk =>
+    {
+        var main = BuiltInPanels.Main.FirstOrDefault(desk.Now.Has);
+        return main is null || desk.Now.Has(BuiltInPanels.Export) ? desk.Open(BuiltInPanels.Export, Room) : desk.OpenIn(BuiltInPanels.Export, main);
+    });
 
     /// <summary>Begins where the author is; a game that runs stands still or goes on.</summary>
     private void PlayOrPause()
@@ -217,6 +229,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Title = TitleOf(name);
         services = new EditorServices(next, next, events, new SelectionService(events))
         {
+            Places = Places,
             KeysOf = id => Actions.All.FirstOrDefault(one => one.Id == id) is { } action ? Actions.KeysOf(action) : "",
         };
         var issues = services.Issues;
@@ -389,6 +402,10 @@ public static class BuiltInPanels
     public const string Log = "rowl.log";
     public const string History = "rowl.history";
     public const string Game = "rowl.game";
+    public const string Export = "rowl.export";
+
+    /// <summary>What workspaces are for, the largest first.</summary>
+    internal static IReadOnlyList<string> Main { get; } = [Script, Flow, Characters, Sounds, Motion, Screens, Translations, Scene];
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
@@ -460,6 +477,8 @@ public static class BuiltInPanels
             Issues, "Panel.Issues", "Warn", PhonePanelBehavior.ModeOnly, services => new IssuesViewModel(services)));
         registry.Add(new PanelDescriptor(
             History, "Panel.History", "History", PhonePanelBehavior.ModeOnly, services => new HistoryViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Export, "Panel.Export", "Popout", PhonePanelBehavior.ModeOnly, services => new ExportViewModel(services)));
         registry.Add(new PanelDescriptor(
             Log, "Panel.Log", "Terminal", PhonePanelBehavior.ModeOnly, services => new LogViewModel(services)));
     }

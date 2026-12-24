@@ -5,10 +5,20 @@
 //! `.rowl/cache` of the project.
 #![deny(unsafe_code)]
 
+mod export;
+mod icon;
+mod key;
+mod manifest;
+mod names;
+mod sign;
+
 use std::fmt;
 use std::io::{self, Write};
 use std::sync::Arc;
 
+pub use export::{ExportError, GAME, Target, export, ready};
+pub use key::{AuthorKey, KeyError};
+pub use names::{app_id, file_name, is_app_id, version_number};
 use rowl_basis::Kind;
 use rowl_platform::{FileErrorKind, RelPath, Storage};
 pub use rowl_vfs::SigningKey;
@@ -28,6 +38,8 @@ pub enum PackError {
     Write(WriteError),
     /// A picture is damaged; its path and why.
     Picture(RelPath, String),
+    /// Somebody did not want to wait.
+    Stopped,
 }
 
 impl fmt::Display for PackError {
@@ -36,6 +48,7 @@ impl fmt::Display for PackError {
             Self::Files(error) => write!(f, "{error}"),
             Self::Write(error) => write!(f, "{error}"),
             Self::Picture(path, why) => write!(f, "`{path}` is no picture that can be read: {why}"),
+            Self::Stopped => write!(f, "stopped"),
         }
     }
 }
@@ -53,13 +66,28 @@ pub struct Packed {
     pub made: usize,
 }
 
-/// Puts a project into one file. `project` is its folder; `told` hears the name of each picture
-/// that takes a while. Folders and files whose names begin with a dot stay out.
+/// A picture that takes a while.
+#[derive(Clone, Copy, Debug)]
+pub struct Making<'a> {
+    /// Its file.
+    pub path: &'a RelPath,
+    /// How many pictures come before it.
+    pub done: usize,
+    /// How many pictures there are.
+    pub all: usize,
+}
+
+/// Asked again and again whether somebody still wants what is made.
+pub type GoesOn<'a> = &'a dyn Fn() -> bool;
+
+/// Puts a project into one file. `project` is its folder; `told` hears of each picture that takes a
+/// while. Folders and files whose names begin with a dot stay out.
 pub fn pack(
     project: &Arc<dyn Storage>,
     key: &SigningKey,
     out: &mut impl Write,
-    mut told: impl FnMut(&RelPath),
+    mut told: impl FnMut(Making<'_>),
+    goes_on: GoesOn<'_>,
 ) -> Result<Packed, PackError> {
     let mut vfs = Vfs::new();
     vfs.push("project", LayerSource::Dir(Box::new(Arc::clone(project))));
@@ -72,8 +100,11 @@ pub fn pack(
         ..Packed::default()
     };
     // Before anything is written, so that a damaged picture is told at once and by its name.
-    for path in paths.iter().filter(|path| is_picture(path)) {
-        packed.pictures += 1;
+    packed.pictures = paths.iter().filter(|path| is_picture(path)).count();
+    for (done, path) in paths.iter().filter(|path| is_picture(path)).enumerate() {
+        if !goes_on() {
+            return Err(PackError::Stopped);
+        }
         let file = vfs.read(path, MAX_FILE).map_err(PackError::Files)?;
         let cached = cached(&file);
         match project.read(&cached, MAX_FILE) {
@@ -82,12 +113,16 @@ pub fn pack(
             Err(error) if error.kind() == FileErrorKind::NotFound => {}
             Err(error) => return Err(io_error(error)),
         }
-        told(path);
+        let all = packed.pictures;
+        told(Making { path, done, all });
         let made = picture(&file).map_err(|why| PackError::Picture(path.clone(), why))?;
         project.write(&cached, &made).map_err(io_error)?;
         packed.made += 1;
     }
-    write_package(out, key, paths, |path| {
+    let written = write_package(out, key, paths, |path| {
+        if !goes_on() {
+            return Err(io::Error::other("stopped"));
+        }
         let mut data = vfs.read(path, MAX_FILE).map_err(io::Error::other)?;
         if is_picture(path) {
             data = project
@@ -95,8 +130,11 @@ pub fn pack(
                 .map_err(io::Error::other)?;
         }
         Ok(Content { data, zstd: None })
-    })
-    .map_err(PackError::Write)?;
+    });
+    if !goes_on() {
+        return Err(PackError::Stopped);
+    }
+    written.map_err(PackError::Write)?;
     Ok(packed)
 }
 

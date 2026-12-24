@@ -83,6 +83,9 @@ public interface IProject
     /// <summary>Plays something, or tells how loud it is; see <see cref="Sound.SoundRoom"/>.</summary>
     Task<JsonNode?> HearAsync(JsonObject wanted);
 
+    /// <summary>Makes a game that players get, such as <c>{"export": "start", "for": "linux"}</c>. Tells how that stands.</summary>
+    Task<JsonNode?> ExportAsync(JsonObject order);
+
     /// <summary>Plays the game, and tells how it stands; see <see cref="Playing.GameRoom"/>.</summary>
     Task<JsonNode?> PlayAsync(JsonObject order);
 
@@ -124,6 +127,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     /// <summary>A game takes its time to begin, and nobody else waits for that.</summary>
     private readonly WorkQueue game = new("game");
+    private readonly WorkQueue export = new("export");
     private volatile EngineProject engine = null!;
     private IDisposable listening = null!;
 
@@ -150,6 +154,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
             session.queue.Dispose();
             session.ears.Dispose();
             session.game.Dispose();
+            session.export.Dispose();
             throw;
         }
         return session;
@@ -263,6 +268,13 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         return ears.Run(() => JsonNode.Parse(engine.Hear(json)));
     }
 
+    public Task<JsonNode?> ExportAsync(JsonObject order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        var json = order.ToJsonString();
+        return export.Run(() => JsonNode.Parse(engine.Export(json)));
+    }
+
     public Task<JsonNode?> PlayAsync(JsonObject order)
     {
         ArgumentNullException.ThrowIfNull(order);
@@ -300,6 +312,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         queue.Dispose();
         ears.Dispose();
         game.Dispose();
+        export.Dispose();
     }
 
     private static T Read<T>(byte[] json, JsonTypeInfo<T> type) =>

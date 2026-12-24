@@ -63,6 +63,9 @@ public sealed record EditorSettings
     /// <summary>The keys that somebody chose, by the ids of actions; nothing for no key at all.</summary>
     public IReadOnlyDictionary<string, string> Keys { get; set; } = new Dictionary<string, string>();
 
+    /// <summary>The folder for finished games that somebody chose.</summary>
+    public string? Games { get; set; }
+
     /// <summary>What a newer editor wrote stays for it.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Others { get; set; }
