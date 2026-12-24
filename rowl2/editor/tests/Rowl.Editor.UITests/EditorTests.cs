@@ -15,6 +15,7 @@ using Rowl.Editor.Core;
 using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.Stage;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Desktop;
 using Rowl.Editor.UI;
@@ -706,6 +707,131 @@ public sealed class EditorTests : IDisposable
         window.TouchEnd(one, beside + new Point(0, 50));
         Assert.True(flow.IsSettled);
         Assert.Equal(offset + 50, canvas.OffsetY, 3);
+    }
+
+    [AvaloniaFact]
+    public async Task A_scene_is_changed_with_mouse_and_fingers()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-3").TryRun());
+        window.UpdateLayout();
+        var scene = Panel<SceneViewModel>(BuiltInPanels.Scene);
+        await Until(() => scene.Things.Count == 3 && scene.IsSettled, "the picture");
+        window.UpdateLayout();
+        var stage = Named<SceneStage>();
+        // From the picture of the game to the window.
+        Point On(double x, double y) => stage.TranslatePoint(
+            new Point(stage.Picture.X + (x * stage.Picture.Width / 1920), stage.Picture.Y + (y * stage.Picture.Width / 1920)), window)!.Value;
+        async Task Rest()
+        {
+            await Until(() => scene.IsSettled, "rest");
+            Assert.Null(scene.Notice);
+            window.UpdateLayout();
+        }
+        async Task DragTo(Point from, Point to, RawInputModifiers held = RawInputModifiers.None)
+        {
+            window.MouseMove(from, held);
+            window.MouseDown(from, MouseButton.Left, held);
+            window.MouseMove((from + to) / 2, held);
+            window.MouseMove(to, held);
+            Assert.True(scene.IsHeld);
+            window.MouseUp(to, MouseButton.Left, held);
+            await Rest();
+        }
+        void Press(Point at, MouseButton button = MouseButton.Left)
+        {
+            window.MouseDown(at, button);
+            window.MouseUp(at, button);
+        }
+        var (back, keeper) = (scene.Things[0], scene.Things[1]);
+
+        // The background is only selected, however far somebody pulls.
+        var sky = On(300, 200);
+        window.MouseDown(sky, MouseButton.Left);
+        window.MouseMove(sky + new Point(60, 0));
+        window.MouseUp(sky + new Point(60, 0), MouseButton.Left);
+        Assert.Equal(back.Id, scene.Selected!.Id);
+        await Rest();
+        Assert.Equal(0, scene.Selected!.Left, 0.01);
+
+        // The keeper goes with the mouse, at once.
+        await DragTo(On(1440, 500), On(1040, 500), RawInputModifiers.Control);
+        Assert.Equal(keeper.Id, scene.Selected!.Id);
+        Assert.InRange(scene.Selected.Left - (keeper.Left - 400), -4, 4);
+        Look("scene-moved");
+        // Close to the middle of the picture it stops there exactly.
+        await DragTo(On(1040, 500), On(965, 500));
+        Assert.Equal(0, scene.Side);
+
+        // A corner, and the one across from it does not move.
+        var before = scene.Selected!;
+        await DragTo(On(before.Left, before.Top), On(before.Left + 200, before.Top + 250), RawInputModifiers.Control);
+        Assert.Equal(before.Right, scene.Selected!.Right, 1.5);
+        Assert.Equal(before.Bottom, scene.Selected.Bottom, 1.5);
+        Assert.InRange(scene.Selected.Left - before.Left, 180, 220);
+        // Turned by its handle to the right.
+        var turn = stage.TranslatePoint(stage.PlaceOf(scene.Selected, Grip.Turn), window)!.Value;
+        var middle = On(scene.Selected.Middle.X, scene.Selected.Middle.Y);
+        await DragTo(turn, middle + new Point(200, 0));
+        Assert.Equal(90, (scene.Selected!.Corners[1] - scene.Selected.Corners[0]).Angle, 0.01);
+        Look("scene-turned");
+        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        await Until(() => scene.IsSettled && Math.Abs((scene.Selected!.Corners[1] - scene.Selected.Corners[0]).Angle) < 0.01, "upright again");
+
+        // Keys: a step, another object, nothing selected.
+        var left = scene.Selected!.Left;
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        await Rest();
+        Assert.Equal(left + 10, scene.Selected!.Left, 0.01);
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        Assert.Equal(scene.Things[2].Id, scene.Selected!.Id);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Null(scene.Selected);
+        window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
+        await Rest();
+        Assert.Equal(1, scene.Moment);
+
+        // The menu has what is behind something else.
+        Press(On(scene.Things[1].Middle.X, scene.Things[1].Middle.Y), MouseButton.Right);
+        var menu = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(stage));
+        Assert.True(menu.IsOpen);
+        var under = menu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == Words.Get("Scene.Under"));
+        Assert.Contains(under.Items.OfType<MenuItem>(), item => (string?)item.Header == scene.NameOf(back.Id));
+        menu.Hide();
+
+        // One finger moves, two make it larger; what is between them goes with them.
+        await Rest();
+        scene.Select(keeper.Id);
+        window.UpdateLayout();
+        before = scene.Selected!;
+        var at = On(before.Middle.X, before.Middle.Y);
+        var one = window.TouchBegin(at);
+        window.TouchMove(one, at + new Point(60, 0));
+        window.TouchEnd(one, at + new Point(60, 0));
+        await Rest();
+        Assert.True(scene.Selected!.Left > before.Left + 60);
+        before = scene.Selected;
+        at = On(before.Middle.X, before.Middle.Y);
+        one = window.TouchBegin(at - new Point(30, 0));
+        var other = window.TouchBegin(at + new Point(30, 0));
+        window.TouchMove(one, at - new Point(45, 0));
+        window.TouchMove(other, at + new Point(45, 0));
+        window.TouchEnd(one, at - new Point(45, 0));
+        window.TouchEnd(other, at + new Point(45, 0));
+        await Rest();
+        Assert.Equal((before.Right - before.Left) * 1.5, scene.Selected!.Right - scene.Selected.Left, 2.0);
+        Assert.Equal(before.Middle.X, scene.Selected.Middle.X, 2.0);
+        await Task.Delay(600);
+        await Rest();
+        Look("scene");
+
+        window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        await Until(() => scene.IsSettled && scene.Things.Count == 2, "one less");
+        // Twice on the box leads to where its text is written.
+        var words = On(scene.Things[^1].Middle.X, scene.Things[^1].Middle.Y);
+        Press(words);
+        Press(words);
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
     }
 
     [AvaloniaFact]
