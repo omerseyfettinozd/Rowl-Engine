@@ -1,0 +1,19 @@
+[package]
+name = "rowl-history"
+description = "Every change of a project, kept in the project itself, so that it can be taken back at any time."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+blake3.workspace = true
+rowl-platform.workspace = true
+rowl-util.workspace = true
+ruzstd.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -36,6 +36,7 @@ rowl-story = { path = "crates/core/rowl-story" }
 rowl-text = { path = "crates/systems/rowl-text" }
 rowl-telemetry = { path = "crates/core/rowl-telemetry" }
 rowl-module = { path = "crates/core/rowl-module" }
+rowl-history = { path = "crates/core/rowl-history" }
 rowl-save = { path = "crates/core/rowl-save" }
 rowl-scene = { path = "crates/core/rowl-scene" }
 rowl-schema = { path = "crates/core/rowl-schema" }

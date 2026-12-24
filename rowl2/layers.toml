@@ -72,6 +72,10 @@ layer = 1
 engine_names = []
 internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene"]
 
+[crates.rowl-history]
+layer = 1
+internal = ["rowl-platform", "rowl-util"]
+
 [crates.rowl-story]
 layer = 1
 internal = ["rowl-platform", "rowl-util", "rowl-telemetry", "rowl-vfs", "rowl-schema", "rowl-frame", "rowl-scene", "rowl-module"]

@@ -1,0 +1,58 @@
+# Faz 3: editör
+
+- **Durum:** sürüyor (başlangıç 2026-12-24).
+- **Hedef:** Yazar kod yazmadan bir oyunu baştan sona yapıp dışa aktarabilsin. Editör PC, tablet ve telefonda çalışsın.
+- **Ölçüt:** onaylı web prototipleri (döşeme: karar 38, görünüm ve düzeltme listesi: karar 43) ve `ozellik-envanteri.md` içindeki Faz 3 satırları.
+- **Dayandığı belgeler:** `editor-modulleri.md` (K10), `editor-cekirdegi.md` (K36), tasarım dili kasadaki `ornek-rowl/DESIGN.md`.
+
+## 1. Bugün ne var
+
+Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünümü, Denetçi, Sorunlar), taşınabilir yerleşim modeli, şemadan kurulan alanlar, tek alan değiştirme, geri al/yinele (bellekte), dosyayı bozmadan düzenleme, Android sürümü. Rust tarafı `rowl-editor-core` (proje, düzenleme, sahne resmi) ve `rowl-ffi`.
+
+## 2. Kurallar
+
+1. Projeyi değiştiren her şey **komuttur**: Rust'ta çalışır, tek adımda geri alınır, bitince diske yazılmıştır. "Kaydedilmemiş değişiklik" yoktur.
+2. Köprüde her iş için ayrı işlev açılmaz. `rowl_run` bir komutu, `rowl_ask` bir soruyu JSON olarak alır; ileride dış ajanlar da aynı yolu kullanır.
+3. Paneller birbirini tanımaz; seçim, olay ve komutla konuşur. Her panel her yere taşınır.
+4. Hiçbir metin koda gömülmez. Yeni bir editör dili tek dosyayla eklenir; sağdan sola dillerde düzen de döner.
+5. Renkler yalnız temadan gelir; temadaki her rengi kullanıcı değiştirebilir.
+6. Yazarın yapabildikleri sabit listelerle sınırlanmaz (ifade, katman, animasyon, ekran, dil, klasör).
+7. Arayüz iş parçacığı hiçbir zaman motoru ya da diski beklemez.
+
+## 3. Dalgalar ve işler
+
+| Dalga | İş | Ne | Bitti sayılır |
+|---|---|---|---|
+| **F1 Çekirdek** | 76 | Kalıcı geçmiş deposu (`rowl-history`) | Kapat-aç sonrası geri alma sürer; ani kapanmada bozulma yok |
+| | 77 | Çok dosyalı komutlar, `rowl_run` / `rowl_ask`, kayıt noktaları, deneme dalı, geri dönme | Her komut tek adımda geri alınır |
+| | 78 | Hikâye komutları: sahne, bölüm, nesne, bileşen, satır, seçenek, bağ ekle / sil / taşı / çoğalt / yapıştır | Silinen sahnenin bağları kırık kalmaz |
+| | 79 | Canlı denetim, arama, "nerede kullanılıyor" | 1000 sahnede arama ≤100 ms, denetim ≤200 ms |
+| | 80 | Varlıklar: içe alma, yeniden adlandırma, taşıma, silme, küçük resim | Ad değişince başvurular da değişir |
+| **F2 Kabuk** | 81 | Tema ve bileşenler (koyu, açık, her renk ayarlanır, yüksek karşıtlık, ölçek) | Prototiple yan yana görüntü |
+| | 82 | Döşeme: çalışma alanları, sürükleme, yüzen panel, ayrı pencere, klavye | Döşeme sözleşmesinin her maddesi |
+| | 83 | Komut listesi, kısayollar, ayarlar, editör dilleri ve sağdan sola düzen | Dil dosyası ekleyince yeni dil gelir |
+| | 84 | Proje merkezi: yeni, aç, içe aktar, örnekler, son açılanlar | Boş projeden oynanan oyuna |
+| **F3 Paneller** | 85 | Yaz | Yalnız klavyeyle bölüm yazılır |
+| | 86 | Akış | 2000 sahnede akıcı |
+| | 87 | Sahne: seç, sürükle, boyutla, döndür | Farede ve dokunmada |
+| | 88 | Denetçi ve Nesneler: bütün alan türleri | Her şema alanı düzenlenir |
+| | 89 | Varlıklar | Sürükleyip bırakınca projeye girer |
+| | 90 | Karakterler, katmanlar, ifadeler | Sınırsız katman ve ifade |
+| | 91 | Ses, karıştırıcı, ölçerler | Tepe ve ortalama düzey görünür |
+| | 92 | Animasyon ve geçiş | Zaman çizgisi |
+| | 93 | Oyuncu arayüzü: bütün ekranlar | Hazır her ekran değişir |
+| | 94 | Değişkenler, stiller, yazı tipleri | |
+| | 95 | Çeviri masası | CSV gidiş dönüşü kayıpsız |
+| | 96 | Betik düzenleyici | Hata satırı işaretlenir |
+| | 97 | Sorunlar, Günlük, telemetri | Bulguya tıklayınca yerine gider |
+| | 98 | Geçmiş paneli | Tek sahne geri döner |
+| **F4 Oyna ve çıkar** | 99 | Oyna: baştan, buradan, satırdan; canlı yenileme, değişken izleme, kesme noktası | |
+| | 100 | Dışa aktarma: Linux, Windows, Android | Çıkan paket çalışır |
+| **F5 Her cihaz** | 101 | Telefon ve tablet düzeni | Emülatörde bir sahne yazılıp oynanır |
+| | 102 | Öğretici dersler | Prototipteki dersler |
+| | 103 | Eşitlik turu | Envanterin Faz 3 satırları |
+
+**Faz 3 dışında:** eklentiler, blok betik, yapay zekâ yardımcısı, varlık mağazası (Faz 6); web, iOS, macOS (Faz 4).
+
+## 4. İlerleme
+

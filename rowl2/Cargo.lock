@@ -3070,6 +3070,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rowl-history"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "rowl-platform",
+ "rowl-util",
+ "ruzstd",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rowl-l10n"
 version = "0.1.0"
 dependencies = [
