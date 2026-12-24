@@ -12,7 +12,7 @@
         <DataTemplate x:DataType="m:Issue">
           <StackPanel>
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Path}" Classes="quiet" TextTrimming="PrefixCharacterEllipsis" />
+            <TextBlock Text="{Binding File}" Classes="quiet" TextTrimming="PrefixCharacterEllipsis" />
           </StackPanel>
         </DataTemplate>
       </ListBox.ItemTemplate>

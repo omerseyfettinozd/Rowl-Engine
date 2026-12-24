@@ -30,7 +30,12 @@ public sealed record FieldSchema(
     string Name, string Type, string? Label, JsonElement? Default, IReadOnlyList<string>? Values,
     IReadOnlyList<FieldSchema>? Fields);
 
-public sealed record Issue(string Path, string Code, string Message, string Severity);
+/// <summary>
+/// Something that is not right, and where: <see cref="About"/> is what has an id there, or <c>file:</c> and
+/// the path of the file, and <see cref="At"/> leads from there to the value.
+/// </summary>
+public sealed record Issue(
+    string File, string About, string At, string? Scene, string Code, string Message, string Severity);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(ProjectOutline))]

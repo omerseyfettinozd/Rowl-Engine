@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_schema::{Chapter, Document, EditorLayout, Scope, Value, VarType, Variable, Variables};
-use rowl_util::Id;
+use rowl_util::{Id, slug};
 
 use crate::assets::Assets;
 use crate::error::ConvertError;
@@ -71,32 +71,6 @@ pub(crate) fn node_id(value: &Value) -> Option<u64> {
         Value::UInt(n) => Some(*n),
         _ => None,
     }
-}
-
-/// A file name part: ASCII, so that it is the same on every file system.
-fn slug(title: &str) -> String {
-    let mut out = String::new();
-    for c in title.chars() {
-        let c = match c {
-            'ç' | 'Ç' => 'c',
-            'ğ' | 'Ğ' => 'g',
-            'ı' | 'İ' => 'i',
-            'ö' | 'Ö' => 'o',
-            'ş' | 'Ş' => 's',
-            'ü' | 'Ü' => 'u',
-            other => other.to_ascii_lowercase(),
-        };
-        if out.len() == 40 {
-            break;
-        }
-        if c.is_ascii_alphanumeric() {
-            out.push(c);
-        } else if !out.is_empty() && !out.ends_with('-') {
-            out.push('-');
-        }
-    }
-    let out = out.trim_end_matches('-');
-    if out.is_empty() { "untitled" } else { out }.to_owned()
 }
 
 pub(crate) fn convert(

@@ -87,8 +87,8 @@ pub struct Act<'a> {
     pub label: &'a str,
     /// What it is about, to show that when it is taken back.
     pub about: &'a str,
-    /// Whether it is one step with the change before if that has the same label and is about the
-    /// same, as for the letters of a word.
+    /// Whether it is one step with the change before if that is about the same, as for the
+    /// letters of a word. The step keeps the label it began with.
     pub join: bool,
 }
 
@@ -107,6 +107,16 @@ pub(crate) struct Entry {
     about: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     changes: Vec<Change>,
+}
+
+/// A step that was taken back or done again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Turned {
+    /// As [`Act::label`].
+    pub label: String,
+    pub about: String,
+    /// The files that it changed.
+    pub files: Vec<String>,
 }
 
 /// A moment of the project for a list.
@@ -133,7 +143,8 @@ pub struct Found {
     pub finished: Vec<String>,
     /// The old history cannot be read. It was left where it is.
     pub damaged: bool,
-    /// Another program has this project open, so that nothing is kept after this one ends.
+    /// Another program has this project open, or it cannot be written to, so that nothing is kept
+    /// after this one ends.
     pub shared: bool,
 }
 
@@ -223,24 +234,15 @@ fn follow(state: &mut Contents, changes: &[Change]) -> Result<(), String> {
 fn steps(entries: &[Entry]) -> (Vec<Step>, Vec<Step>) {
     let (mut undo, mut redo): (Vec<Step>, Vec<Step>) = (Vec::new(), Vec::new());
     for (at, entry) in entries.iter().enumerate() {
-        let top = |steps: &[Step]| steps.last().is_some_and(|step| step.number == entry.step);
         match entry.kind {
             Kind::Point => {}
-            Kind::Undo if top(&undo) => redo.extend(undo.pop()),
-            Kind::Redo if top(&redo) => undo.extend(redo.pop()),
+            Kind::Undo => redo.extend(undo.pop()),
+            Kind::Redo => undo.extend(redo.pop()),
             Kind::Failed => {
                 if let Some(step) = undo.last_mut() {
                     step.entries.pop();
                 }
                 undo.pop_if(|step| step.entries.is_empty());
-            }
-            // What it took back was put together with something else since. So it is a change.
-            Kind::Undo | Kind::Redo => {
-                redo.clear();
-                undo.push(Step {
-                    number: entry.number,
-                    entries: vec![at],
-                });
             }
             Kind::Change | Kind::Outside | Kind::Thinned => {
                 redo.clear();
@@ -539,9 +541,7 @@ impl History {
     /// Changes files as one step; `false` when all of them are like that already. Either all of
     /// them change or none.
     pub fn run(&mut self, act: Act<'_>, writes: &Writes) -> Result<bool, HistoryError> {
-        let same = |last: &Entry| {
-            last.kind == Kind::Change && last.label == act.label && last.about == act.about
-        };
+        let same = |last: &Entry| last.kind == Kind::Change && last.about == act.about;
         let last = self.entries.last().filter(|last| act.join && same(last));
         let step = last.map(|last| last.step);
         let new = writes.iter();
@@ -657,17 +657,17 @@ impl History {
         })
     }
 
-    /// Takes the last step back; tells what it was about, or `None` when there is none.
-    pub fn undo(&mut self) -> Result<Option<String>, HistoryError> {
+    /// Takes the last step back; `None` when there is none.
+    pub fn undo(&mut self) -> Result<Option<Turned>, HistoryError> {
         self.turn(Kind::Undo)
     }
 
     /// Does again what was taken back.
-    pub fn redo(&mut self) -> Result<Option<String>, HistoryError> {
+    pub fn redo(&mut self) -> Result<Option<Turned>, HistoryError> {
         self.turn(Kind::Redo)
     }
 
-    fn turn(&mut self, kind: Kind) -> Result<Option<String>, HistoryError> {
+    fn turn(&mut self, kind: Kind) -> Result<Option<Turned>, HistoryError> {
         let steps = match kind {
             Kind::Undo => &self.undo,
             _ => &self.redo,
@@ -711,7 +711,14 @@ impl History {
             join: false,
         };
         self.change(kind, Some(step.number), act, new, &Writes::new())?;
-        Ok(Some(about))
+        let last = self.entries.last().into_iter();
+        let files = last.flat_map(|entry| &entry.changes);
+        let files = files.map(|change| change.path.clone()).collect();
+        Ok(Some(Turned {
+            label,
+            about,
+            files,
+        }))
     }
 
     /// How many steps can be taken back, and how many done again.
@@ -728,6 +735,14 @@ impl History {
         };
         self.enter(Kind::Point, None, act, Vec::new())?;
         Ok(self.entries.last().map_or(0, |entry| entry.number))
+    }
+
+    /// A text of the project as it is now.
+    pub fn text(&self, path: &str) -> Option<&str> {
+        match self.now.get(path) {
+            Some(Content::Text(text)) => Some(text),
+            _ => None,
+        }
     }
 
     /// Everything that happened, the newest first.
@@ -796,22 +811,34 @@ impl History {
         self.change(Kind::Change, None, act, files, &Writes::new())
     }
 
+    /// The first entry that has to stay as it is when all that are `young` do: a step is not cut
+    /// in two, and what takes a step back needs it.
+    fn oldest_needed(&self, young: impl Fn(&Entry) -> bool) -> usize {
+        let mut first_of = BTreeMap::new();
+        for (at, entry) in self.entries.iter().enumerate() {
+            first_of.entry(entry.step).or_insert(at);
+        }
+        let first = self.entries.iter().position(young);
+        let mut split = first.unwrap_or(self.entries.len());
+        for (at, entry) in self.entries.iter().enumerate().rev() {
+            if at < split {
+                break;
+            }
+            let needed = match entry.kind {
+                Kind::Failed => at.saturating_sub(1),
+                _ => first_of[&entry.step],
+            };
+            split = split.min(needed);
+        }
+        split
+    }
+
     /// Puts old entries together: everything of the last day stays, then what an hour did, after
     /// a week what a day did, and after a month only moments with a name. Tells whether there
     /// was something to do.
     pub fn thin(&mut self) -> Result<bool, HistoryError> {
         let now = (self.clock)();
-        // A step is not cut in two.
-        let young = |entry: &Entry| span(now, entry.at).is_none();
-        let mut split = self.entries.iter().position(young);
-        while let Some(at) = split.filter(|at| *at > 0) {
-            let (before, first) = (&self.entries[at - 1], &self.entries[at]);
-            if first.kind != Kind::Failed && before.step != first.step {
-                break;
-            }
-            split = Some(at - 1);
-        }
-        let split = split.unwrap_or(self.entries.len());
+        let split = self.oldest_needed(|entry| span(now, entry.at).is_none());
         let (old, new) = self.entries.split_at(split);
         let done = |pair: &[Entry]| {
             let point = pair.iter().any(|entry| entry.kind == Kind::Point);
@@ -904,5 +931,27 @@ impl History {
         self.entries = entries;
         (self.undo, self.redo) = steps(&self.entries);
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_older_the_longer() {
+        let now = 1_000 * DAY;
+        let at = |age: u64| span(now, now - age);
+        assert_eq!([at(0), at(DAY - 1)], [None; 2]);
+        // A new hour begins at each full one.
+        assert_eq!(at(DAY), Some((0, 999 * 24)));
+        assert_eq!(at(DAY + 1), Some((0, 999 * 24 - 1)));
+        assert_eq!(at(7 * DAY - 1), Some((0, 993 * 24)));
+        assert_eq!(at(7 * DAY), Some((1, 993)));
+        assert_eq!(at(7 * DAY + 1), Some((1, 992)));
+        assert_eq!(at(30 * DAY - 1), Some((1, 970)));
+        assert_eq!([at(30 * DAY), at(400 * DAY)], [Some((2, 0)); 2]);
+        // The clock was set back.
+        assert_eq!(span(now, now + DAY), None);
     }
 }

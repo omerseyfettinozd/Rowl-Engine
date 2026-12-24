@@ -4,7 +4,7 @@
 //! player as well.
 #![deny(unsafe_code)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -146,12 +146,21 @@ impl Files {
         let mut files = BTreeMap::new();
         for file in self.vfs.files().map_err(GameError::Files)? {
             let path = file.path.as_str();
-            if kind_of_path(path).is_some() || is_script(path) {
+            if is_story(path) {
                 let bytes = self.vfs.read(&file.path, MAX_FILE);
                 files.insert(path.to_owned(), bytes.map_err(GameError::Files)?);
             }
         }
         Ok(files)
+    }
+
+    /// The paths of all files in `assets/`, from there, as the project names them.
+    pub fn assets(&self) -> Result<BTreeSet<String>, GameError> {
+        let files = self.vfs.files().map_err(GameError::Files)?;
+        let assets = files
+            .iter()
+            .filter_map(|file| file.path.as_str().strip_prefix("assets/"));
+        Ok(assets.map(str::to_owned).collect())
     }
 
     /// The fonts that the project brings, by path. Their order does not change.
@@ -260,6 +269,11 @@ fn manifest(name: &str) -> Result<ModuleManifest, GameError> {
         depends: Vec::new(),
         kind: ModuleKind::Project,
     })
+}
+
+/// Whether [`Files::story`] has the file with this path.
+pub fn is_story(path: &str) -> bool {
+    kind_of_path(path).is_some() || is_script(path)
 }
 
 fn is_script(path: &str) -> bool {

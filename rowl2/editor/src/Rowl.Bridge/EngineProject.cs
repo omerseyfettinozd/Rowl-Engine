@@ -3,16 +3,17 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 
 namespace Rowl.Bridge;
 
 /// <summary>What happened in a project.</summary>
 public enum EngineEventKind
 {
-    /// <summary>The thing with this id was changed, or its change was taken back or done again.</summary>
+    /// <summary>A value of the thing with this id was changed, or its change was taken back or done again.</summary>
     Changed = 1,
 
-    /// <summary>Other programs changed files.</summary>
+    /// <summary>More than one value was changed, by a command or by other programs.</summary>
     Refreshed = 2,
 }
 
@@ -42,39 +43,42 @@ public sealed unsafe class EngineProject : IDisposable
         return new EngineProject(handle);
     }
 
+    /// <summary>
+    /// Does what an author wants, such as <c>{"do": "add_scene", "title": "Garden"}</c>. The answer has the
+    /// ids of what is new in <c>made</c>.
+    /// </summary>
+    public byte[] Run(string command)
+    {
+        var json = Given(command);
+        fixed (byte* start = json)
+        {
+            Engine.Check(NativeMethods.rowl_run(handle, start, (nuint)Encoding.UTF8.GetByteCount(command)));
+        }
+        return Engine.Read(NativeMethods.rowl_answer);
+    }
+
+    /// <summary>Asks something, such as <c>{"ask": "outline"}</c>.</summary>
+    public byte[] Ask(string question)
+    {
+        var json = Given(question);
+        fixed (byte* start = json)
+        {
+            Engine.Check(NativeMethods.rowl_ask(handle, start, (nuint)Encoding.UTF8.GetByteCount(question)));
+        }
+        return Engine.Read(NativeMethods.rowl_answer);
+    }
+
     /// <summary>The project with its chapters and scenes.</summary>
-    public byte[] Outline() =>
-        Engine.Read((buffer, size, needed) => NativeMethods.rowl_outline(handle, buffer, size, needed));
+    public byte[] Outline() => Ask("""{"ask": "outline"}""");
 
     /// <summary>Everything that is not right.</summary>
-    public byte[] Problems() =>
-        Engine.Read((buffer, size, needed) => NativeMethods.rowl_problems(handle, buffer, size, needed));
+    public byte[] Problems() => Ask("""{"ask": "problems"}""");
 
     /// <summary>The objects of a scene.</summary>
-    public byte[] Scene(string id)
-    {
-        var name = Encoding.UTF8.GetBytes(id);
-        return Engine.Read((buffer, size, needed) =>
-        {
-            fixed (byte* start = name)
-            {
-                return NativeMethods.rowl_scene(handle, start, (nuint)name.Length, buffer, size, needed);
-            }
-        });
-    }
+    public byte[] Scene(string id) => Ask($$"""{"ask": "scene", "id": {{Text(id)}}}""");
 
     /// <summary>A component with its data and the description of its fields.</summary>
-    public byte[] Component(string id)
-    {
-        var name = Encoding.UTF8.GetBytes(id);
-        return Engine.Read((buffer, size, needed) =>
-        {
-            fixed (byte* start = name)
-            {
-                return NativeMethods.rowl_component(handle, start, (nuint)name.Length, buffer, size, needed);
-            }
-        });
-    }
+    public byte[] Component(string id) => Ask($$"""{"ask": "component", "id": {{Text(id)}}}""");
 
     /// <summary>Changes one value and writes its file.</summary>
     /// <param name="id">What the path starts at.</param>
@@ -83,30 +87,27 @@ public sealed unsafe class EngineProject : IDisposable
     /// <param name="join">One step with the change before, if that was the same value.</param>
     public void Set(string id, string path, string? value, bool join)
     {
-        var name = Encoding.UTF8.GetBytes(id);
-        var way = Encoding.UTF8.GetBytes(path);
-        var json = value is null ? null : Encoding.UTF8.GetBytes(value);
-        // Nothing at all has no address, but it is not "no value".
-        var given = json is { Length: 0 } ? new byte[1] : json;
-        fixed (byte* nameStart = name, wayStart = way, valueStart = given)
-        {
-            Engine.Check(NativeMethods.rowl_set(
-                handle, nameStart, (nuint)name.Length, wayStart, (nuint)way.Length,
-                valueStart, (nuint)(json?.Length ?? 0), join ? (byte)1 : (byte)0));
-        }
+        var place = $"\"target\": {Text(id)}, \"path\": {Text(path)}";
+        Run(value is null
+            ? $$"""{"do": "unset", {{place}}}"""
+            : $$"""{"do": "set", {{place}}, "join": {{(join ? "true" : "false")}}, "value": {{value}}}""");
     }
 
-    public void Undo() => Engine.Check(NativeMethods.rowl_undo(handle));
+    public void Undo() => Run("""{"do": "undo"}""");
 
-    public void Redo() => Engine.Check(NativeMethods.rowl_redo(handle));
+    public void Redo() => Run("""{"do": "redo"}""");
 
-    /// <summary>How many changes can be taken back, and how many done again.</summary>
-    public (int Undo, int Redo) History()
+    /// <summary>How many steps can be taken back, and how many done again.</summary>
+    public (int Undo, int Redo) Steps()
     {
-        uint undo = 0, redo = 0;
-        Engine.Check(NativeMethods.rowl_history(handle, &undo, &redo));
-        return ((int)undo, (int)redo);
+        using var steps = JsonDocument.Parse(Ask("""{"ask": "steps"}"""));
+        return (steps.RootElement.GetProperty("undo").GetInt32(), steps.RootElement.GetProperty("redo").GetInt32());
     }
+
+    private static string Text(string text) => $"\"{JsonEncodedText.Encode(text)}\"";
+
+    /// <summary>Nothing at all has no address, and that is not allowed.</summary>
+    private static byte[] Given(string text) => text.Length == 0 ? new byte[1] : Encoding.UTF8.GetBytes(text);
 
     /// <summary>Looks for changes of other programs.</summary>
     public bool Refresh()

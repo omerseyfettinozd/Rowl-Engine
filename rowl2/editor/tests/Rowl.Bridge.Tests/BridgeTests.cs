@@ -41,14 +41,25 @@ public sealed class BridgeTests : IDisposable
         Assert.Equal("Bahçe", Title(project));
         project.Set(GameFolder.Scene, "/title", "\"Avlu\"", join: false);
         Assert.Equal("Avlu", Title(project));
-        Assert.Equal((1, 0), project.History());
+        Assert.Equal((1, 0), project.Steps());
         project.Undo();
         Assert.Equal("Bahçe", Title(project));
         project.Redo();
-        Assert.Equal((1, 0), project.History());
+        Assert.Equal((1, 0), project.Steps());
         Assert.Equal("[]", Encoding.UTF8.GetString(project.Problems()));
         Assert.Contains("Diyalog", Encoding.UTF8.GetString(project.Scene(GameFolder.Scene)), StringComparison.Ordinal);
         Assert.Contains("\"fields\"", Encoding.UTF8.GetString(project.Component(GameFolder.Dialogue)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Everything_else_is_done_with_words()
+    {
+        using var project = EngineProject.Open(game.Folder);
+        using var done = JsonDocument.Parse(project.Run("""{"do": "add_chapter", "title": "İki \"tırnak\""}"""));
+        var chapter = done.RootElement.GetProperty("made")[0].GetString();
+        var asked = project.Ask($$"""{"ask": "file", "target": "{{chapter}}"}""");
+        using var file = JsonDocument.Parse(asked);
+        Assert.Equal("İki \"tırnak\"", file.RootElement.GetProperty("title").GetString());
     }
 
     [Fact]
@@ -58,9 +69,11 @@ public sealed class BridgeTests : IDisposable
         var text = new string('ş', 50_000);
         project.Set(GameFolder.Scene, "/title", JsonSerializer.Serialize(text), join: false);
         Assert.Equal(text, Title(project));
-        // The words of a mistake may be long too.
         var error = Assert.Throws<BridgeException>(() => project.Scene(text));
         Assert.Equal(BridgeError.InvalidArgument, error.Code);
+        // The words of a mistake may be long too.
+        error = Assert.Throws<BridgeException>(() => project.Set(GameFolder.Scene, text, "1", join: false));
+        Assert.Equal(BridgeError.NotFound, error.Code);
         Assert.Contains(text, error.Message, StringComparison.Ordinal);
     }
 
@@ -71,7 +84,9 @@ public sealed class BridgeTests : IDisposable
         Assert.Equal(BridgeError.InvalidJson, Fails(() => project.Set(GameFolder.Scene, "/title", "", false)));
         Assert.Equal(BridgeError.InvalidJson, Fails(() => project.Set(GameFolder.Scene, "/title", "{", false)));
         Assert.Equal(BridgeError.Refused, Fails(() => project.Set(GameFolder.Scene, "/title", null, false)));
-        Assert.Equal(BridgeError.InvalidArgument, Fails(() => project.Set("", "/title", "1", false)));
+        Assert.Equal(BridgeError.NotFound, Fails(() => project.Set("", "/title", "1", false)));
+        Assert.Equal(BridgeError.InvalidArgument, Fails(() => project.Run("""{"do": "dance"}""")));
+        Assert.Equal(BridgeError.InvalidJson, Fails(() => project.Ask("")));
         Assert.Equal(BridgeError.NotFound, Fails(() => project.Scene(GameFolder.Object)));
         Assert.Equal(BridgeError.Nothing, Fails(project.Undo));
         Assert.Equal(BridgeError.InvalidArgument, Fails(() => project.Snapshot(GameFolder.Scene, -1, 5, [])));

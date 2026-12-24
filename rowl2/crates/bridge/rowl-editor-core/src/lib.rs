@@ -1,7 +1,18 @@
-//! Rust side of the editor: edit commands, undo, inspector data.
+//! Rust side of the editor: everything that an author can do to a project and ask about it.
 #![deny(unsafe_code)]
 
+mod ask;
+mod check;
+mod command;
 mod editor;
+mod error;
+mod find;
 mod json_edit;
+mod links;
+mod model;
+mod work;
 
-pub use editor::{EditError, Editor};
+pub use ask::Ask;
+pub use command::{Command, NewComponent, Whole};
+pub use editor::Editor;
+pub use error::EditError;

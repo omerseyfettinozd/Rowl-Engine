@@ -10,10 +10,13 @@ publish.workspace = true
 [dependencies]
 rowl-audio.workspace = true
 rowl-game.workspace = true
+rowl-history.workspace = true
 rowl-platform.workspace = true
 rowl-schema.workspace = true
 rowl-stage.workspace = true
+rowl-story.workspace = true
 rowl-util.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [lints]

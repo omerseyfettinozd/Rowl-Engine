@@ -58,7 +58,8 @@ pub(crate) struct Change {
 fn same_start(old: &str, new: &str) -> usize {
     let pairs = old.bytes().zip(new.bytes());
     let mut same = pairs.take_while(|(old, new)| old == new).count();
-    while !old.is_char_boundary(same) || !new.is_char_boundary(same) {
+    // Letters begin at the same places in both as long as they are the same.
+    while !old.is_char_boundary(same) {
         same -= 1;
     }
     same
@@ -67,7 +68,7 @@ fn same_start(old: &str, new: &str) -> usize {
 fn same_end(old: &str, new: &str) -> usize {
     let pairs = old.bytes().rev().zip(new.bytes().rev());
     let mut same = pairs.take_while(|(old, new)| old == new).count();
-    while !old.is_char_boundary(old.len() - same) || !new.is_char_boundary(new.len() - same) {
+    while !old.is_char_boundary(old.len() - same) {
         same -= 1;
     }
     same

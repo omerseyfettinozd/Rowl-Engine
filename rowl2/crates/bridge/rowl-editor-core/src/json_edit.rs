@@ -125,6 +125,24 @@ impl Scan<'_> {
     }
 }
 
+/// The names that come first in what is written anew, as in the files of the engine.
+const FIRST: [&str; 14] = [
+    "format",
+    "id",
+    "content_id",
+    "name",
+    "title",
+    "type",
+    "chapter",
+    "active",
+    "enabled",
+    "parent",
+    "to",
+    "when",
+    "components",
+    "data",
+];
+
 /// How a text is laid out.
 struct Layout<'a> {
     text: &'a str,
@@ -170,6 +188,10 @@ impl<'a> Layout<'a> {
         };
         out.push(open);
         let inner = format!("{space}{}", self.indent);
+        let members = value.as_object().into_iter().flatten();
+        let mut members: Vec<(&String, &Json)> = members.collect();
+        let rank = |key: &str| FIRST.iter().position(|first| *first == key);
+        members.sort_by_key(|(key, _)| rank(key).unwrap_or(FIRST.len()));
         for at in 0..count {
             if at > 0 {
                 out.push(',');
@@ -181,12 +203,11 @@ impl<'a> Layout<'a> {
                 out.push(' ');
             }
             match value {
-                Json::Object(members) => {
-                    if let Some((key, value)) = members.iter().nth(at) {
-                        out.push_str(&Json::from(key.as_str()).to_string());
-                        out.push_str(": ");
-                        self.write(value, tall, &inner, out);
-                    }
+                Json::Object(_) => {
+                    let (key, value) = members[at];
+                    out.push_str(&Json::from(key.as_str()).to_string());
+                    out.push_str(": ");
+                    self.write(value, tall, &inner, out);
                 }
                 Json::Array(items) => self.write(&items[at], tall, &inner, out),
                 _ => {}
@@ -262,7 +283,7 @@ pub(crate) fn set(text: &str, path: &[Step], value: &Json) -> Result<String, Ref
             (Step::Item(item), Kind::List(items))
                 if *item == items.len() && at + 1 == path.len() =>
             {
-                let change = add_item(&layout, &node.span, &items, value);
+                let change = add_item(&layout, &node.span, &items, *item, value);
                 return Ok(apply(text, vec![change]));
             }
             _ => return Err(Refused::NoPlace),
@@ -272,6 +293,77 @@ pub(crate) fn set(text: &str, path: &[Step], value: &Json) -> Result<String, Ref
     let mut changes = Vec::new();
     replace(&layout, &node, old, value, &mut changes);
     Ok(apply(text, changes))
+}
+
+/// The list that a path leads to, with its items.
+fn list(text: &str, path: &[Step]) -> Result<(Range<usize>, Vec<Node>), Refused> {
+    let (mut node, _) = read(text)?;
+    for step in path {
+        node = match (&step.inside(&node.kind), node.kind) {
+            (Step::Key(key), Kind::Object(mut members)) => {
+                let found = members.iter().rposition(|member| member.key == *key);
+                members.swap_remove(found.ok_or(Refused::NoPlace)?).value
+            }
+            (Step::Item(item), Kind::List(mut items)) if *item < items.len() => {
+                items.swap_remove(*item)
+            }
+            _ => return Err(Refused::NoPlace),
+        };
+    }
+    match node.kind {
+        Kind::List(items) => Ok((node.span, items)),
+        _ => Err(Refused::NoPlace),
+    }
+}
+
+/// Puts a value before the `place`th item of a list, or behind the last one. The list is made
+/// if it is missing.
+pub(crate) fn insert(
+    text: &str,
+    path: &[Step],
+    place: usize,
+    value: &Json,
+) -> Result<String, Refused> {
+    let (whole, items) = match list(text, path) {
+        Err(Refused::NoPlace) if place == 0 => {
+            // Only where nothing is.
+            let (_, root) = read(text)?;
+            let there = path.iter().try_fold(&root, |value, step| match step {
+                Step::Key(key) => value.get(key),
+                Step::Item(item) => value.get(item).or_else(|| value.get(item.to_string())),
+            });
+            return match there {
+                Some(value) if !value.is_null() => Err(Refused::NoPlace),
+                _ => set(text, path, &Json::from(vec![value.clone()])),
+            };
+        }
+        found => found?,
+    };
+    if place > items.len() {
+        return Err(Refused::NoPlace);
+    }
+    let change = add_item(&Layout::of(text), &whole, &items, place, value);
+    Ok(apply(text, vec![change]))
+}
+
+/// Moves an item of a list, so that it is the `to`th afterwards.
+pub(crate) fn reorder(
+    text: &str,
+    path: &[Step],
+    from: usize,
+    to: usize,
+) -> Result<String, Refused> {
+    let (_, items) = list(text, path)?;
+    if from.max(to) >= items.len() {
+        return Err(Refused::NoPlace);
+    }
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    let moved = order.remove(from);
+    order.insert(to, moved);
+    let old = |at: usize| items[at].span.clone();
+    let changes = order.iter().enumerate();
+    let changes = changes.map(|(at, from)| (old(at), text[old(*from)].to_owned()));
+    Ok(apply(text, changes.collect()))
 }
 
 /// Takes away a member or an item, together with its comma. What is not there is no error.
@@ -379,10 +471,11 @@ fn add_item(
     layout: &Layout<'_>,
     list: &Range<usize>,
     items: &[Node],
+    place: usize,
     value: &Json,
 ) -> (Range<usize>, String) {
     let parts: Vec<Range<usize>> = items.iter().map(|item| item.span.clone()).collect();
-    add(layout, list, &parts, parts.len(), "", value)
+    add(layout, list, &parts, place, "", value)
 }
 
 /// Puts a part before the `place`th of an object or a list.
@@ -548,6 +641,53 @@ mod tests {
             after("{\n  \"a\": []\n}", "a/0", json!(1)),
             "{\n  \"a\": [\n    1\n  ]\n}"
         );
+    }
+
+    #[test]
+    fn an_item_can_be_put_anywhere_in_a_list() {
+        let put = |path: &str, place, value| insert(TALL, &steps(path), place, &value);
+        assert_eq!(
+            put("b/z", 0, json!(0)).unwrap(),
+            TALL.replace("[1", "[0, 1")
+        );
+        assert_eq!(
+            put("b/z", 1, json!(0)).unwrap(),
+            TALL.replace("[1", "[1, 0")
+        );
+        assert_eq!(
+            put("b/z", 2, json!(3)).unwrap(),
+            TALL.replace("2]", "2, 3]")
+        );
+        let item = "    {\"t\": \"a";
+        let new = "    {\n      \"name\": 1,\n      \"a\": 2\n    },\n";
+        let tall = put("c", 0, json!({"a": 2, "name": 1})).unwrap();
+        assert_eq!(tall, TALL.replace(item, &format!("{new}{item}")));
+        assert_eq!(
+            insert("{}", &steps("a"), 0, &json!(1)).unwrap(),
+            "{\"a\": [1]}"
+        );
+        assert_eq!(
+            insert("{\"a\": null}", &steps("a"), 0, &json!(1)).unwrap(),
+            "{\"a\": [1]}"
+        );
+        for (path, place) in [("b/z", 3), ("b/x", 0), ("b", 0), ("q", 1), ("b/z/0", 0)] {
+            let refused = put(path, place, json!(0));
+            assert_eq!(refused, Err(Refused::NoPlace), "{path} {place}");
+        }
+    }
+
+    #[test]
+    fn items_change_places_and_keep_how_they_are_written() {
+        let text = "{\"a\": [1.50,  {\"b\":2},\n \"c\"]}";
+        let moved = |from, to| reorder(text, &steps("a"), from, to);
+        let last = "{\"a\": [{\"b\":2},  \"c\",\n 1.50]}";
+        assert_eq!(moved(0, 2).unwrap(), last);
+        let first = "{\"a\": [\"c\",  1.50,\n {\"b\":2}]}";
+        assert_eq!(moved(2, 0).unwrap(), first);
+        assert_eq!(moved(1, 1).unwrap(), text);
+        assert_eq!(moved(3, 0), Err(Refused::NoPlace));
+        assert_eq!(moved(0, 3), Err(Refused::NoPlace));
+        assert_eq!(reorder(text, &[], 0, 0), Err(Refused::NoPlace));
     }
 
     #[test]

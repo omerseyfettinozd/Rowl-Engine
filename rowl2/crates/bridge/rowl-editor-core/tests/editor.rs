@@ -4,9 +4,21 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rowl_editor_core::{EditError, Editor};
+use rowl_editor_core::{Command, EditError, Editor};
 use rowl_util::Id;
-use serde_json::json;
+use serde_json::{Value as Json, json};
+
+fn ask(editor: &mut Editor, question: Json) -> Result<Json, EditError> {
+    editor.ask(serde_json::from_value(question).unwrap())
+}
+
+fn undo(editor: &mut Editor) -> Result<Json, EditError> {
+    editor.run(Command::Undo)
+}
+
+fn redo(editor: &mut Editor) -> Result<Json, EditError> {
+    editor.run(Command::Redo)
+}
 
 /// A folder that goes away with the test.
 struct Folder(PathBuf);
@@ -95,8 +107,8 @@ impl Folder {
 #[test]
 fn a_project_is_shown_as_lists() {
     let folder = project("lists");
-    let editor = folder.open();
-    let outline = editor.outline();
+    let mut editor = folder.open();
+    let outline = ask(&mut editor, json!({"ask": "outline"})).unwrap();
     assert_eq!(outline["project"]["name"], "Oyun");
     assert_eq!(outline["project"]["start_scene"], SCENE);
     assert_eq!(
@@ -110,19 +122,22 @@ fn a_project_is_shown_as_lists() {
         "chapter": CHAPTER})
     );
     assert_eq!(outline["scenes"].as_array().unwrap().len(), 2);
-    let scene = editor.scene(id(SCENE)).unwrap();
+    let scene = ask(&mut editor, json!({"ask": "scene", "id": SCENE})).unwrap();
     assert_eq!(scene["objects"][0]["name"], "Diyalog");
     assert_eq!(
         scene["objects"][0]["components"][1],
         json!({"id": SAYS, "type": "rowl.dialogue",
         "enabled": true})
     );
-    let says = editor.component(id(SAYS)).unwrap();
+    let says = ask(&mut editor, json!({"ask": "component", "id": SAYS})).unwrap();
     assert_eq!(says["object"], OBJECT);
     assert_eq!(says["data"]["speaker"], "Ayşe");
     let fields = says["fields"].as_array().unwrap();
     assert!(fields.iter().any(|field| field["name"] == "lines"));
-    assert_eq!(editor.problems(), json!([]));
+    assert_eq!(
+        ask(&mut editor, json!({"ask": "problems"})).unwrap(),
+        json!([])
+    );
     for (wrong, is_scene) in [
         (OBJECT, true),
         (GAME, true),
@@ -130,9 +145,9 @@ fn a_project_is_shown_as_lists() {
         (OBJECT, false),
     ] {
         let found = if is_scene {
-            editor.scene(id(wrong))
+            ask(&mut editor, json!({"ask": "scene", "id": wrong}))
         } else {
-            editor.component(id(wrong))
+            ask(&mut editor, json!({"ask": "component", "id": wrong}))
         };
         assert!(matches!(found, Err(EditError::NotFound(_))), "{wrong}");
     }
@@ -150,14 +165,17 @@ fn one_line_changes_and_nothing_else() {
     assert_eq!(folder.scene(), line);
     // It is found at once, without being read again from the disk.
     assert_eq!(
-        editor.component(id(SAYS)).unwrap()["data"]["lines"][0]["text"],
+        ask(&mut editor, json!({"ask": "component", "id": SAYS})).unwrap()["data"]["lines"][0]["text"],
         new
     );
     editor
         .set(id(SCENE), "/title", Some(&json!("Avlu")), false)
         .unwrap();
     assert_eq!(folder.scene(), line.replace("Bahçe", "Avlu"));
-    assert_eq!(editor.outline()["scenes"][0]["title"], "Avlu");
+    assert_eq!(
+        ask(&mut editor, json!({"ask": "outline"})).unwrap()["scenes"][0]["title"],
+        "Avlu"
+    );
     // A field that was not there, and is not there again.
     editor
         .set(id(SAYS), "/data/auto_advance", Some(&json!(true)), false)
@@ -175,14 +193,14 @@ fn one_line_changes_and_nothing_else() {
     editor
         .set(id(SCENE), "/title", Some(&json!("Avlu")), false)
         .unwrap();
-    assert_eq!(editor.history(), [4, 0]);
+    assert_eq!(editor.steps(), [4, 0]);
 }
 
 #[test]
 fn changes_are_taken_back_and_done_again() {
     let folder = project("undo");
     let mut editor = folder.open();
-    assert!(matches!(editor.undo(), Err(EditError::Nothing)));
+    assert!(matches!(undo(&mut editor), Err(EditError::Nothing)));
     let say = |editor: &mut Editor, text: &str, join| {
         editor
             .set(id(SAYS), "/data/lines/0/text", Some(&json!(text)), join)
@@ -192,27 +210,28 @@ fn changes_are_taken_back_and_done_again() {
     let one = say(&mut editor, "a", false);
     say(&mut editor, "ab", true);
     let two = say(&mut editor, "abc", true);
-    assert_eq!(editor.history(), [1, 0]);
+    assert_eq!(editor.steps(), [1, 0]);
     let three = say(&mut editor, "d", false);
-    assert_eq!(editor.undo().unwrap(), id(SAYS));
+    let undone = undo(&mut editor).unwrap();
+    assert_eq!(undone["about"], format!("{SAYS}/data/lines/0/text"));
     assert_eq!(folder.scene(), two);
-    editor.undo().unwrap();
+    undo(&mut editor).unwrap();
     assert_eq!(folder.scene(), TEXT);
-    assert_eq!(editor.history(), [0, 2]);
-    editor.redo().unwrap();
-    editor.redo().unwrap();
+    assert_eq!(editor.steps(), [0, 2]);
+    redo(&mut editor).unwrap();
+    redo(&mut editor).unwrap();
     assert_eq!(folder.scene(), three);
-    assert!(matches!(editor.redo(), Err(EditError::Nothing)));
-    editor.undo().unwrap();
+    assert!(matches!(redo(&mut editor), Err(EditError::Nothing)));
+    undo(&mut editor).unwrap();
     // Something new: what was taken back is gone. It does not join what is older than that.
     say(&mut editor, "a", false);
     assert_eq!(folder.scene(), one);
-    assert_eq!(editor.history(), [2, 0]);
+    assert_eq!(editor.steps(), [2, 0]);
     // Another value is never joined.
     editor
         .set(id(PLACE), "/data/position/0", Some(&json!(81)), true)
         .unwrap();
-    assert_eq!(editor.history(), [3, 0]);
+    assert_eq!(editor.steps(), [3, 0]);
 }
 
 #[test]
@@ -258,7 +277,7 @@ fn what_would_be_wrong_is_refused() {
         );
     }
     assert_eq!(folder.scene(), TEXT);
-    assert_eq!(editor.history(), [0, 0]);
+    assert_eq!(editor.steps(), [0, 0]);
 }
 
 #[test]
@@ -266,16 +285,19 @@ fn a_mistake_that_is_there_does_not_stop_other_changes() {
     let folder = project("mistake");
     folder.write(FILE, &TEXT.replace("[1100, 180]", "\"big\""));
     let mut editor = folder.open();
-    let problems = editor.problems();
+    let problems = ask(&mut editor, json!({"ask": "problems"})).unwrap();
     assert_eq!(problems.as_array().unwrap().len(), 1, "{problems}");
-    assert_eq!(problems[0]["path"], FILE);
+    assert_eq!(problems[0]["file"], FILE);
     editor
         .set(id(SCENE), "/title", Some(&json!("Avlu")), false)
         .unwrap();
     editor
         .set(id(PLACE), "/data/size", Some(&json!([1, 2])), false)
         .unwrap();
-    assert_eq!(editor.problems(), json!([]));
+    assert_eq!(
+        ask(&mut editor, json!({"ask": "problems"})).unwrap(),
+        json!([])
+    );
 }
 
 #[test]
@@ -297,17 +319,22 @@ fn other_programs_may_change_files() {
         )
         .unwrap();
     assert_eq!(folder.scene(), other.replace("\\u0130yi misin?", "Ya sen?"));
-    editor.undo().unwrap();
+    undo(&mut editor).unwrap();
     assert_eq!(folder.scene(), other);
-    // Taking back the first one would undo what the other program did.
-    assert!(matches!(editor.undo(), Err(EditError::Changed(file)) if file == FILE));
-    assert_eq!(folder.scene(), other);
-    assert_eq!(editor.history(), [1, 1]);
+    // What the other program did is a step of its own.
+    assert_eq!(editor.steps(), [2, 1]);
+    undo(&mut editor).unwrap();
+    assert_eq!(folder.scene(), TEXT.replace("Bahçe", "Avlu"));
+    redo(&mut editor).unwrap();
     assert!(!editor.refresh().unwrap());
+    // What nobody knows of yet is not taken back by accident.
+    folder.write(FILE, &other.replace("Selam.", "Ho."));
+    assert!(matches!(undo(&mut editor), Err(EditError::Changed(file)) if file == FILE));
+    assert_eq!(folder.scene(), other.replace("Selam.", "Ho."));
     folder.write(FILE, &other.replace("Selam.", "Hey."));
     assert!(editor.refresh().unwrap());
     assert_eq!(
-        editor.component(id(SAYS)).unwrap()["data"]["lines"][0]["text"],
+        ask(&mut editor, json!({"ask": "component", "id": SAYS})).unwrap()["data"]["lines"][0]["text"],
         "Hey."
     );
     fs::remove_file(folder.0.join(FILE)).unwrap();
@@ -355,7 +382,7 @@ fn a_picture_shows_the_last_change() {
     };
     assert!((0..240).all(|row| !apart(row)));
     assert!((250..340).any(apart));
-    editor.undo().unwrap();
+    undo(&mut editor).unwrap();
     assert_eq!(editor.picture(id(SCENE), size).unwrap(), first);
     assert!(matches!(
         editor.picture(id(OBJECT), size),
@@ -425,21 +452,22 @@ fn a_component_may_have_a_value_that_is_called_id() {
 fn mistakes_have_words() {
     let folder = project("words");
     let mut editor = folder.open();
-    let nothing = editor.undo().unwrap_err();
+    let nothing = undo(&mut editor).unwrap_err();
     assert_eq!(nothing.to_string(), "there is nothing to undo or redo");
     assert_eq!(
         format!("{editor:?}"),
-        "Editor { files: 4, undo: 0, redo: 0, .. }"
+        "Editor { files: 4, history: History { entries: 0, undo: 0, redo: 0, .. }, .. }"
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn a_file_that_cannot_be_read_is_not_taken_for_a_missing_one() {
     let folder = project("unreadable");
     let mut editor = folder.open();
     let path = folder.0.join(FILE);
-    fs::remove_file(&path).unwrap();
-    fs::create_dir(&path).unwrap();
+    let forbidden = std::os::unix::fs::PermissionsExt::from_mode(0o0);
+    fs::set_permissions(&path, forbidden).unwrap();
     let done = editor.set(id(SCENE), "/title", Some(&json!("Yeni")), false);
     assert!(matches!(done, Err(EditError::File(_))), "{done:?}");
 }

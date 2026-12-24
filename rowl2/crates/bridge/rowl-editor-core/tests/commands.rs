@@ -1,0 +1,991 @@
+//! What an author can do to a project, each as one step.
+#![deny(unsafe_code)]
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rowl_editor_core::{EditError, Editor};
+use rowl_util::Id;
+use serde_json::{Value as Json, json};
+
+struct Book {
+    folder: PathBuf,
+    editor: Editor,
+}
+
+impl Drop for Book {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn all_files(folder: &Path, files: &mut BTreeMap<String, String>, start: &Path) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.strip_prefix(start).unwrap().to_str().unwrap();
+        if name == ".rowl" {
+            continue;
+        }
+        match path.is_dir() {
+            true => all_files(&path, files, start),
+            false => {
+                files.insert(name.to_owned(), fs::read_to_string(&path).unwrap());
+            }
+        }
+    }
+}
+
+impl Book {
+    /// A project without anything in it.
+    fn new() -> Self {
+        let folder = std::env::temp_dir().join(format!("rowl-book-{}", Id::new_v7()));
+        fs::create_dir_all(&folder).unwrap();
+        let project = json!({"format": "rowl.project/1", "id": Id::new_v7().to_string(),
+            "name": "Kitap", "version": "1", "start_scene": null,
+            "resolution": [1280, 720], "revision": 0});
+        fs::write(folder.join("project.rowl.json"), project.to_string()).unwrap();
+        let editor = Editor::open(&folder).unwrap();
+        Self { folder, editor }
+    }
+
+    fn try_run(&mut self, command: Json) -> Result<Json, EditError> {
+        self.editor.run(serde_json::from_value(command).unwrap())
+    }
+
+    /// The id of the first thing that is new.
+    #[track_caller]
+    fn run(&mut self, command: Json) -> String {
+        let done = self.try_run(command).unwrap();
+        done["made"][0].as_str().unwrap_or_default().to_owned()
+    }
+
+    #[track_caller]
+    fn ask(&mut self, question: Json) -> Json {
+        let question = serde_json::from_value(question).unwrap();
+        self.editor.ask(question).unwrap()
+    }
+
+    fn at(&mut self, target: &str) -> Json {
+        self.ask(json!({"ask": "file", "target": target}))
+    }
+
+    fn files(&self) -> BTreeMap<String, String> {
+        let mut files = BTreeMap::new();
+        all_files(&self.folder, &mut files, &self.folder);
+        files
+    }
+
+    fn write(&mut self, path: &str, value: &Json) {
+        let path = self.folder.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, value.to_string()).unwrap();
+        self.editor.refresh().unwrap();
+    }
+
+    fn component(&mut self, scene: &str, object: usize, name: &str) -> String {
+        let scene = self.ask(json!({"ask": "scene", "id": scene}));
+        let own = scene["objects"][object]["components"].as_array().unwrap();
+        let found = own.iter().find(|own| own["type"] == name).unwrap();
+        found["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Nothing is wrong, and every step leads back and forth.
+    #[track_caller]
+    fn check(&mut self) {
+        let wrong = self.ask(json!({"ask": "problems"}));
+        let wrong = wrong.as_array().unwrap().iter();
+        // Scenes that are new have no way to them yet.
+        let mut wrong = wrong.filter(|one| one["code"] != "editor.never_seen");
+        assert_eq!(wrong.next(), None);
+        self.check_steps();
+    }
+
+    #[track_caller]
+    fn check_steps(&mut self) {
+        let now = self.files();
+        let [steps, _] = self.editor.steps();
+        for _ in 0..steps {
+            self.try_run(json!({"do": "undo"})).unwrap();
+        }
+        let old = self.files();
+        assert_eq!(old.keys().next_back().unwrap(), "project.rowl.json");
+        for _ in 0..steps {
+            self.try_run(json!({"do": "redo"})).unwrap();
+        }
+        assert_eq!(self.files(), now);
+        // What is kept in memory is what is on the disk.
+        assert!(!self.editor.refresh().unwrap());
+    }
+}
+
+/// A chapter with two scenes; the first leads to the second and has a line and a choice.
+fn story() -> (Book, String, String, String) {
+    let mut book = Book::new();
+    let chapter = book.run(json!({"do": "add_chapter", "title": "Bölüm 1"}));
+    let one = book.run(json!({"do": "add_scene", "title": "Bahçe", "place": [10, 20.5]}));
+    let two = book.run(json!({"do": "add_scene", "title": "Ev", "after": one}));
+    book.run(
+        json!({"do": "add_object", "scene": one, "name": "Kutu", "components": [
+        {"type": "rowl.dialogue", "data": {"speaker": "Ayşe", "lines": [{"text": "Selam."}]}},
+        {"type": "rowl.choice", "data": {"options": [{"text": "Eve", "to": two}]}}]}),
+    );
+    (book, chapter, one, two)
+}
+
+fn title(book: &mut Book, id: &str) -> Json {
+    book.at(id)["title"].clone()
+}
+
+#[test]
+fn a_story_begins_with_nothing() {
+    let (mut book, chapter, one, two) = story();
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["project"]["start_scene"], one);
+    assert_eq!(book.at(&chapter)["start_scene"], one);
+    let names: Vec<String> = book.files().into_keys().collect();
+    let expected = [
+        ".rowl-editor/layout.json",
+        "chapters/bolum-1/bahce.scene.json",
+        "chapters/bolum-1/chapter.json",
+        "chapters/bolum-1/ev.scene.json",
+        "project.rowl.json",
+    ];
+    assert_eq!(names, expected);
+    assert_eq!(book.at(&one)["flow"]["next"][0]["to"], two);
+    let canvas = book.at("file:.rowl-editor/layout.json");
+    assert_eq!(canvas["scenes"][&one], json!({"x": 10.0, "y": 20.5}));
+    // Every line and every option can be translated from the beginning.
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = book.at(&says)["data"]["lines"][0].clone();
+    assert!(line["content_id"].as_str().unwrap().parse::<Id>().is_ok());
+    let asks = book.component(&one, 0, "rowl.choice");
+    let option = book.at(&asks)["data"]["options"][0].clone();
+    assert!(option["content_id"].as_str().unwrap().parse::<Id>().is_ok());
+    book.check();
+}
+
+#[test]
+fn a_story_without_a_chapter_has_no_scene() {
+    let mut book = Book::new();
+    let none = book.try_run(json!({"do": "add_scene", "title": "x"}));
+    assert!(matches!(none, Err(EditError::Invalid(_))), "{none:?}");
+    assert_eq!(book.files().len(), 1);
+    assert_eq!(book.editor.steps(), [0, 0]);
+}
+
+#[test]
+fn names_of_files_are_never_taken_twice() {
+    let (mut book, chapter, ..) = story();
+    book.run(json!({"do": "add_scene", "title": "Ev", "chapter": chapter}));
+    book.run(json!({"do": "add_chapter", "title": "Bölüm 1"}));
+    book.run(json!({"do": "add_scene", "title": "漢"}));
+    let files = book.files();
+    for name in [
+        "chapters/bolum-1/ev-2.scene.json",
+        "chapters/bolum-1-2/chapter.json",
+        "chapters/bolum-1/untitled.scene.json",
+    ] {
+        assert!(files.contains_key(name), "{name}: {:?}", files.keys());
+    }
+    book.check();
+}
+
+#[test]
+fn components_bring_those_that_they_need() {
+    let (mut book, _, one, _) = story();
+    let types = book.ask(json!({"ask": "types"}));
+    let types = types.as_array().unwrap();
+    let needs = |own: &&Json| !own["requires"].as_array().unwrap().is_empty();
+    let needy = types.iter().find(needs).unwrap().clone();
+    let need = needy["requires"][0].as_str().unwrap();
+    let object = book.run(json!({"do": "add_object", "scene": one, "name": "Yeni"}));
+    let kind = json!({"type": needy["type"]});
+    let own = book.run(json!({"do": "add_component", "object": object, "component": kind}));
+    assert_eq!(book.at(&own)["type"], needy["type"]);
+    let there = book.at(&object)["components"].clone();
+    let there: Vec<&str> = there
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|own| own["type"].as_str().unwrap())
+        .collect();
+    assert_eq!(*there.last().unwrap(), needy["type"]);
+    assert!(there.contains(&need), "{there:?}");
+    let twice = book.try_run(json!({"do": "add_component", "object": object, "component": kind}));
+    assert!(matches!(twice, Err(EditError::Invalid(_))));
+    let unknown = json!({"type": "rowl.nothing"});
+    let unknown =
+        book.try_run(json!({"do": "add_component", "object": object, "component": unknown}));
+    assert!(matches!(unknown, Err(EditError::NotFound(_))));
+    book.check();
+}
+
+#[test]
+fn values_and_items_of_lists() {
+    let (mut book, _, one, _) = story();
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let insert = |at: Json, text: &str| {
+        json!({"do": "insert", "target": says, "path": "/data/lines",
+            "value": {"text": text}, "at": at})
+    };
+    book.run(insert(Json::Null, "Son."));
+    book.run(insert(json!(1), "Orta."));
+    let reorder = json!({"do": "reorder", "target": says, "path": "/data/lines",
+        "from": 2, "to": 0});
+    book.run(reorder);
+    book.run(json!({"do": "unset", "target": says, "path": "/data/lines/2"}));
+    let lines = book.at(&says)["data"]["lines"].clone();
+    let lines = lines.as_array().unwrap();
+    let texts: Vec<&str> = lines
+        .iter()
+        .map(|line| line["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(texts, ["Son.", "Selam."]);
+    assert!(lines.iter().all(|line| line["content_id"].is_string()));
+    // A whole list gets ids too, but nothing that was not touched.
+    let value = json!([{"text": "a"}, {"text": "b"}]);
+    book.run(json!({"do": "set", "target": says, "path": "/data/lines", "value": value}));
+    let lines = book.at(&says)["data"]["lines"].clone();
+    assert!(lines[1]["content_id"].is_string());
+    book.check();
+}
+
+#[test]
+fn files_that_are_not_there_yet_are_made() {
+    let (mut book, _, one, _) = story();
+    assert_eq!(book.at("file:variables.json"), Json::Null);
+    let coin = json!({"id": Id::new_v7().to_string(), "name": "coin", "type": "int", "default": 3});
+    book.run(
+        json!({"do": "insert", "target": "file:variables.json", "path": "/variables",
+        "value": coin}),
+    );
+    assert_eq!(
+        book.at("file:variables.json")["variables"][0]["name"],
+        "coin"
+    );
+    let own = coin["id"].as_str().unwrap();
+    book.run(json!({"do": "set", "target": own, "path": "/default", "value": 4}));
+    assert_eq!(book.at(own)["default"], 4);
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = book.at(&says)["data"]["lines"][0]["content_id"].clone();
+    let path = format!("/entries/{}", line.as_str().unwrap());
+    book.run(
+        json!({"do": "set", "target": "file:locales/en.json", "path": path,
+        "value": {"text": "Hi."}}),
+    );
+    assert_eq!(book.at("file:locales/en.json")["locale"], "en");
+    for (target, path) in [
+        ("file:notes.txt", "/a"),
+        ("file:locales/en.json", "/format"),
+    ] {
+        let done = book.try_run(json!({"do": "set", "target": target, "path": path, "value": 1}));
+        assert!(done.is_err(), "{target}");
+    }
+    book.check();
+}
+
+#[test]
+fn what_goes_away_leaves_nothing_behind() {
+    let (mut book, chapter, one, two) = story();
+    book.run(
+        json!({"do": "set", "target": "file:.rowl-editor/layout.json", "path": "/groups",
+        "value": [{"title": "x", "scenes": [one, two], "entry_scene": two}]}),
+    );
+    let place = json!({"x": 1, "y": 2});
+    book.run(
+        json!({"do": "set", "target": "file:.rowl-editor/layout.json",
+        "path": format!("/scenes/{two}"), "value": place}),
+    );
+    let object = book.run(
+        json!({"do": "add_object", "scene": two, "name": "Kutu", "components":
+        [{"type": "rowl.dialogue", "data": {"lines": [{"text": "Son."}]}}]}),
+    );
+    let says = book.component(&two, 0, "rowl.dialogue");
+    let line = book.at(&says)["data"]["lines"][0]["content_id"].clone();
+    let entries = json!({line.as_str().unwrap(): {"text": "End."}, two.clone(): {"text": "House"}});
+    book.run(
+        json!({"do": "set", "target": "file:locales/en.json", "path": "/entries",
+        "value": entries}),
+    );
+
+    book.run(json!({"do": "remove", "ids": [two]}));
+    assert!(!book.files().contains_key("chapters/bolum-1/ev.scene.json"));
+    assert_eq!(book.at(&one)["flow"]["next"], json!([]));
+    let asks = book.component(&one, 0, "rowl.choice");
+    let option = book.at(&asks)["data"]["options"][0].clone();
+    assert_eq!(
+        (&option["text"], &option["to"]),
+        (&json!("Eve"), &Json::Null)
+    );
+    let canvas = book.at("file:.rowl-editor/layout.json");
+    assert_eq!(canvas["scenes"].as_object().unwrap().len(), 1);
+    assert_eq!(canvas["groups"][0]["scenes"], json!([one]));
+    assert_eq!(canvas["groups"][0]["entry_scene"], Json::Null);
+    assert_eq!(book.at("file:locales/en.json")["entries"], json!({}));
+    let gone = json!({"ask": "scene", "id": two});
+    let gone = book.editor.ask(serde_json::from_value(gone).unwrap());
+    assert!(matches!(gone, Err(EditError::NotFound(_))));
+    let _ = object;
+
+    // The first scene of all goes with its chapter.
+    book.run(json!({"do": "remove", "ids": [chapter]}));
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["scenes"], json!([]));
+    assert_eq!(outline["project"]["start_scene"], Json::Null);
+    book.check_steps();
+}
+
+#[test]
+fn a_way_to_what_goes_away_can_lead_elsewhere() {
+    let (mut book, _, one, two) = story();
+    let three = book.run(json!({"do": "add_scene", "title": "Son", "after": two}));
+    let first = book.run(json!({"do": "add_scene", "title": "Yol", "after": three}));
+    book.run(json!({"do": "remove", "ids": [first], "to": three}));
+    book.run(json!({"do": "remove", "ids": [two], "to": three}));
+    assert_eq!(book.at(&one)["flow"]["next"][0]["to"], three);
+    // It does not lead to itself.
+    assert_eq!(book.at(&three)["flow"]["next"], json!([]));
+    let asks = book.component(&one, 0, "rowl.choice");
+    assert_eq!(book.at(&asks)["data"]["options"][0]["to"], three);
+    // A player who had saved there goes on there.
+    assert_eq!(
+        book.at("file:redirects.json")["redirects"],
+        json!({&two: three, first: three})
+    );
+    book.check();
+    book.run(json!({"do": "remove", "ids": [three], "to": one}));
+    assert_eq!(book.at("file:redirects.json")["redirects"][&two], one);
+    book.check();
+    let itself = book.try_run(json!({"do": "remove", "ids": [one], "to": one}));
+    assert!(matches!(itself, Err(EditError::Invalid(_))));
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    let project = book.try_run(json!({"do": "remove", "ids": [project]}));
+    assert!(matches!(project, Err(EditError::Invalid(_))));
+}
+
+#[test]
+fn objects_go_and_come_with_what_hangs_on_them() {
+    let (mut book, _, one, two) = story();
+    let arm = book.run(json!({"do": "add_object", "scene": one, "name": "Kol"}));
+    let add = |parent: &str, name: &str| {
+        json!({"do": "add_object", "scene": one, "name": name, "parent": parent,
+            "components": [{"type": "rowl.transform"}]})
+    };
+    let hand = book.run(add(&arm, "El"));
+    let finger = book.run(add(&hand, "Parmak"));
+    let names = |book: &mut Book, scene: &str| {
+        let scene = book.ask(json!({"ask": "scene", "id": scene}));
+        let objects = scene["objects"].as_array().unwrap().iter();
+        let names = objects.map(|own| own["name"].as_str().unwrap().to_owned());
+        names.collect::<Vec<String>>()
+    };
+
+    let copy = book.run(json!({"do": "duplicate", "ids": [hand]}));
+    assert_eq!(
+        names(&mut book, &one),
+        ["Kutu", "Kol", "El", "Parmak", "El 2", "Parmak"]
+    );
+    assert_eq!(book.at(&copy)["parent"], arm);
+    let last = book.at(&one)["objects"][5].clone();
+    assert_eq!(last["parent"], copy);
+    assert_ne!(last["id"], finger);
+    book.check();
+
+    for (into, wrong) in [(&finger, "itself"), (&two, "")] {
+        let moved = book.try_run(json!({"do": "move", "id": arm, "into": into}));
+        assert_eq!(moved.is_err(), !wrong.is_empty(), "{into}");
+    }
+    assert_eq!(names(&mut book, &one), ["Kutu"]);
+    assert_eq!(
+        names(&mut book, &two),
+        ["Kol", "El", "Parmak", "El 2", "Parmak"]
+    );
+    book.run(json!({"do": "move", "id": finger, "into": two, "at": 0}));
+    assert_eq!(names(&mut book, &two)[0], "Parmak");
+    assert_eq!(book.at(&finger)["parent"], Json::Null);
+    book.run(json!({"do": "move", "id": finger, "into": arm}));
+    assert_eq!(book.at(&finger)["parent"], arm);
+    book.run(json!({"do": "move", "id": finger, "at": 99}));
+    assert_eq!(names(&mut book, &two)[4], "Parmak");
+    book.check();
+
+    book.run(json!({"do": "remove", "ids": [arm]}));
+    assert_eq!(names(&mut book, &two), Vec::<String>::new());
+    book.check();
+}
+
+#[test]
+fn components_move_between_objects() {
+    let (mut book, _, one, _) = story();
+    let other = book.run(json!({"do": "add_object", "scene": one, "name": "Öteki"}));
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let asks = book.component(&one, 0, "rowl.choice");
+    let box_id = book.at(&one)["objects"][0]["id"].clone();
+    book.run(json!({"do": "move", "id": asks, "at": 0}));
+    assert_eq!(book.at(&one)["objects"][0]["components"][0]["id"], asks);
+    book.run(json!({"do": "move", "id": says, "into": other}));
+    assert_eq!(book.at(&other)["components"][0]["id"], says);
+    let clip = book.ask(json!({"ask": "copy", "ids": [says]}));
+    let copy = book.run(json!({"do": "paste", "what": clip, "into": box_id}));
+    assert_ne!(copy, says);
+    assert_eq!(book.at(&copy)["data"]["speaker"], "Ayşe");
+    let twin = book.try_run(json!({"do": "paste", "what": clip, "into": other}));
+    assert!(matches!(twin, Err(EditError::Invalid(_))));
+    let twin = book.try_run(json!({"do": "move", "id": copy, "into": other}));
+    assert!(matches!(twin, Err(EditError::Invalid(_))));
+    let twin = book.try_run(json!({"do": "duplicate", "ids": [copy]}));
+    assert!(twin.is_err());
+    book.check();
+}
+
+#[test]
+fn copies_of_scenes_have_their_own_ids_and_words() {
+    let (mut book, chapter, one, two) = story();
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = book.at(&says)["data"]["lines"][0]["content_id"].clone();
+    book.run(json!({"do": "set", "target": "file:locales/en.json",
+        "path": format!("/entries/{}", line.as_str().unwrap()), "value": {"text": "Hi."}}));
+
+    let done = book
+        .try_run(json!({"do": "duplicate", "ids": [one, two]}))
+        .unwrap();
+    let made: Vec<&str> = done["made"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_str().unwrap())
+        .collect();
+    let [new_one, new_two] = made[..] else {
+        panic!("{made:?}")
+    };
+    assert_eq!(title(&mut book, new_one), "Bahçe 2");
+    assert_eq!(title(&mut book, new_two), "Ev 2");
+    // The copy leads to the copy.
+    assert_eq!(book.at(new_one)["flow"]["next"][0]["to"], new_two);
+    let new_says = book.component(new_one, 0, "rowl.dialogue");
+    let new_line = book.at(&new_says)["data"]["lines"][0]["content_id"].clone();
+    assert_ne!(new_line, line);
+    let words = book.at("file:locales/en.json")["entries"].clone();
+    assert_eq!(words[new_line.as_str().unwrap()]["text"], "Hi.");
+    assert_eq!(words.as_object().unwrap().len(), 2);
+    let alone = book.run(json!({"do": "duplicate", "ids": [one]}));
+    assert_eq!(title(&mut book, &alone), "Bahçe 3");
+    // Alone it still leads to where the first one did.
+    assert_eq!(book.at(&alone)["flow"]["next"][0]["to"], two);
+    book.check();
+
+    // Into another project only what it has everything for.
+    let clip = book.ask(json!({"ask": "copy", "ids": [one]}));
+    let mut other = Book::new();
+    let none = other.try_run(json!({"do": "paste", "what": clip}));
+    assert!(matches!(none, Err(EditError::Invalid(_))));
+    other.run(json!({"do": "add_chapter", "title": "x"}));
+    let scene = other.run(json!({"do": "paste", "what": clip}));
+    assert_eq!(other.at(&scene)["flow"]["next"], json!([]));
+    assert_eq!(
+        other.ask(json!({"ask": "outline"}))["project"]["start_scene"],
+        scene
+    );
+    let _ = chapter;
+    let empty = other.try_run(json!({"do": "paste", "what": {}}));
+    assert!(matches!(empty, Err(EditError::Invalid(_))));
+}
+
+#[test]
+fn scenes_and_chapters_change_places() {
+    let (mut book, first, one, _) = story();
+    let second = book.run(json!({"do": "add_chapter", "title": "İki"}));
+    let third = book.run(json!({"do": "add_chapter", "title": "Üç"}));
+    book.run(json!({"do": "move", "id": one, "into": second}));
+    assert!(book.files().contains_key("chapters/iki/bahce.scene.json"));
+    assert!(
+        !book
+            .files()
+            .contains_key("chapters/bolum-1/bahce.scene.json")
+    );
+    assert_eq!(book.at(&one)["chapter"], second);
+    book.run(json!({"do": "move", "id": third, "at": 0}));
+    let chapters = book.ask(json!({"ask": "outline"}))["chapters"].clone();
+    let chapters: Vec<&Json> = chapters
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|own| &own["id"])
+        .collect();
+    assert_eq!(chapters, [&json!(third), &json!(first), &json!(second)]);
+    for command in [
+        json!({"do": "move", "id": one, "into": one}),
+        json!({"do": "move", "id": first, "into": second}),
+    ] {
+        assert!(book.try_run(command).is_err());
+    }
+    book.check();
+}
+
+#[test]
+fn files_of_their_own() {
+    let mut book = Book::new();
+    let part = json!({"id": Id::new_v7().to_string(), "type": "box", "children":
+        [{"id": Id::new_v7().to_string(), "type": "text", "text": "Selam"}]});
+    let screen = book.run(json!({"do": "add_file", "kind": "screen", "name": "Harita",
+        "data": {"root": part}}));
+    let child = part["children"][0]["id"].as_str().unwrap();
+    book.run(json!({"do": "set", "target": child, "path": "/text", "value": "Merhaba"}));
+    let copy = book.run(json!({"do": "duplicate", "ids": [screen]}));
+    assert!(book.files().contains_key("ui/harita-2.screen.json"));
+    let copy = book.at(&copy);
+    assert_eq!(
+        (&copy["name"], &copy["root"]["children"][0]["text"]),
+        (&json!("Harita 2"), &json!("Merhaba"))
+    );
+    assert_ne!(copy["root"]["children"][0]["id"], child);
+    for (kind, file) in [
+        ("character", "characters/a.character.json"),
+        ("style", "styles/a.style.json"),
+    ] {
+        book.run(json!({"do": "add_file", "kind": kind, "name": "A"}));
+        assert!(book.files().contains_key(file));
+    }
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    let copied = json!({"ask": "copy", "ids": [project]});
+    assert!(
+        book.editor
+            .ask(serde_json::from_value(copied).unwrap())
+            .is_err()
+    );
+    book.run(json!({"do": "set", "target": project, "path": "/screens/title", "value": screen}));
+    book.run(json!({"do": "remove", "ids": [screen]}));
+    assert_eq!(
+        book.at(project.as_str().unwrap()).get("screens"),
+        Some(&json!({}))
+    );
+    book.check();
+}
+
+#[test]
+fn many_commands_are_one_step_or_none() {
+    let (mut book, _, one, _) = story();
+    let before = (book.files(), book.editor.steps());
+    let good = json!({"do": "set", "target": one, "path": "/title", "value": "Yeni"});
+    let bad = json!({"do": "set", "target": one, "path": "/title", "value": 5});
+    let many =
+        |second: &Json| json!({"do": "many", "label": "her şey", "commands": [good, second]});
+    assert!(book.try_run(many(&bad)).is_err());
+    assert!(book.try_run(many(&json!({"do": "undo"}))).is_err());
+    assert_eq!((book.files(), book.editor.steps()), before);
+    assert_eq!(title(&mut book, &one), "Bahçe");
+    let more = json!({"do": "add_object", "scene": one, "name": "Ev"});
+    book.run(many(&more));
+    assert_eq!(book.editor.steps()[0], before.1[0] + 1);
+    let newest = book.ask(json!({"ask": "history", "count": 1}))[0].clone();
+    assert_eq!(
+        (&newest["command"], &newest["name"]),
+        (&json!("her şey"), &json!("Bahçe"))
+    );
+    book.check();
+}
+
+#[test]
+fn the_history_can_be_read_and_gone_back_to() {
+    let (mut book, _, one, _) = story();
+    let point = book.try_run(json!({"do": "point", "name": "ilk"})).unwrap()["moment"].clone();
+    let rename = |name: &str| {
+        json!({"do": "set", "target": one, "path": "/title",
+        "value": name, "join": true})
+    };
+    book.run(rename("B"));
+    book.run(rename("Ba"));
+    book.run(json!({"do": "add_scene", "title": "Yeni"}));
+    let moments = book.ask(json!({"ask": "history", "count": 4}));
+    let kinds: Vec<&Json> = moments
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|own| &own["command"])
+        .collect();
+    assert_eq!(kinds, ["add_scene", "set", "set", "point"]);
+    assert_eq!(moments[3]["name"], "ilk");
+    assert_eq!(moments[2]["name"], "Bahçe");
+    let older = book.ask(json!({"ask": "history", "before": point, "count": 1}));
+    assert_eq!(older[0]["command"], "add_object");
+
+    let then = book.ask(json!({"ask": "moment", "moment": point}));
+    assert_eq!(then.as_object().unwrap().len(), 2);
+    assert_eq!(then["chapters/bolum-1/yeni.scene.json"], Json::Null);
+    let file = "chapters/bolum-1/bahce.scene.json";
+    assert!(then[file].as_str().unwrap().contains("\"Bahçe\""));
+    book.try_run(json!({"do": "back_to", "moment": point, "file": file}))
+        .unwrap();
+    assert_eq!(title(&mut book, &one), "Bahçe");
+    assert_eq!(
+        book.ask(json!({"ask": "outline"}))["scenes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    book.try_run(json!({"do": "back_to", "moment": point}))
+        .unwrap();
+    assert_eq!(
+        book.ask(json!({"ask": "moment", "moment": point})),
+        json!({})
+    );
+    let nowhere = book.try_run(json!({"do": "back_to", "moment": 999}));
+    assert!(matches!(nowhere, Err(EditError::History(_))));
+    book.check();
+    // It goes on when the project is opened again.
+    let steps = book.editor.steps();
+    // Only one can have it, so the first one has to be over before.
+    let other = Book::new();
+    book.editor = Editor::open(&other.folder).unwrap();
+    book.editor = Editor::open(&book.folder).unwrap();
+    assert_eq!(book.editor.steps(), steps);
+    book.check();
+}
+
+#[test]
+fn a_new_kind_of_component_can_be_used_at_once() {
+    let (mut book, _, one, _) = story();
+    let schema = json!({"format": "rowl.component-schema/1", "type": "game.bag", "version": 1,
+        "label": "bag", "fields": [{"name": "size", "type": "int", "default": 3}]});
+    book.write("schemas/bag.json", &schema);
+    let kind = json!({"type": "game.bag", "data": {"size": 5}});
+    let box_id = book.at(&one)["objects"][0]["id"].clone();
+    let own = book.run(json!({"do": "add_component", "object": box_id, "component": kind}));
+    let wrong = json!({"do": "set", "target": own, "path": "/data/size", "value": "x"});
+    assert!(book.try_run(wrong).is_err());
+    book.check();
+}
+
+#[test]
+fn something_can_be_tried_out() {
+    let (mut book, _, one, _) = story();
+    let before = book.files();
+    let rename = json!({"do": "set", "target": one, "path": "/title", "value": "Deneme"});
+    for wrong in ["keep_trial", "drop_trial"] {
+        let wrong = book.try_run(json!({"do": wrong}));
+        assert!(matches!(wrong, Err(EditError::Nothing)));
+    }
+    let since = book.try_run(json!({"do": "trial"})).unwrap()["moment"].clone();
+    assert_eq!(book.ask(json!({"ask": "steps"}))["trial"], since);
+    assert!(book.try_run(json!({"do": "trial"})).is_err());
+    book.run(rename.clone());
+    book.run(json!({"do": "add_scene", "title": "Başka"}));
+    let tried = book.files();
+    book.try_run(json!({"do": "drop_trial"})).unwrap();
+    assert_eq!(book.files(), before);
+    assert_eq!(book.ask(json!({"ask": "steps"}))["trial"], Json::Null);
+    // Nothing is lost.
+    book.try_run(json!({"do": "undo"})).unwrap();
+    assert_eq!(book.files(), tried);
+    book.try_run(json!({"do": "redo"})).unwrap();
+
+    book.try_run(json!({"do": "trial"})).unwrap();
+    book.run(rename);
+    book.try_run(json!({"do": "keep_trial"})).unwrap();
+    assert_eq!(title(&mut book, &one), "Deneme");
+    assert_eq!(book.ask(json!({"ask": "steps"}))["trial"], Json::Null);
+    book.check();
+}
+
+/// Of every answer the thing and the path from there.
+fn places(answer: &Json) -> Vec<[&str; 2]> {
+    let places = answer.as_array().unwrap().iter();
+    places
+        .map(|place| {
+            [
+                place["about"].as_str().unwrap(),
+                place["at"].as_str().unwrap(),
+            ]
+        })
+        .collect()
+}
+
+#[test]
+fn texts_are_found_wherever_they_are_written() {
+    let (mut book, chapter, one, _) = story();
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = book.at(&says)["data"]["lines"][0]["content_id"].clone();
+    let line = line.as_str().unwrap();
+    book.run(json!({"do": "set", "target": "file:locales/en.json",
+        "path": format!("/entries/{line}"), "value": {"text": "Say \"SELAM\"."}}));
+    fs::create_dir_all(book.folder.join("assets/scripts")).unwrap();
+    fs::write(
+        book.folder.join("assets/scripts/a.luau"),
+        "-- x\n  selam()\n",
+    )
+    .unwrap();
+    book.editor.refresh().unwrap();
+    let mut search = |text: &str, field: Json, count: usize| {
+        book.ask(json!({"ask": "search", "text": text, "field": field, "count": count}))
+    };
+
+    let found = search("selam", Json::Null, 9);
+    assert_eq!(found["total"], 3);
+    let first = &found["found"][0];
+    assert_eq!(places(&found["found"])[0], [&*says, "/data/lines/0/text"]);
+    assert_eq!(
+        (&first["scene"], &first["text"]),
+        (&json!(one), &json!("Selam."))
+    );
+    assert_eq!(found["found"][1]["at"], format!("/entries/{line}/text"));
+    assert_eq!(found["found"][1]["scene"], Json::Null);
+    let script = &found["found"][2];
+    assert_eq!(
+        (&script["line"], &script["text"]),
+        (&json!(2), &json!("selam()"))
+    );
+    let few = search("selam", Json::Null, 1);
+    assert_eq!(
+        (few["total"].clone(), few["found"].as_array().unwrap().len()),
+        (json!(3), 1)
+    );
+
+    // Titles come first, and an id is nothing that one looks for.
+    assert_eq!(
+        places(&search("bölüm", Json::Null, 9)["found"]),
+        [[&*chapter, "/title"]]
+    );
+    assert_eq!(search(&one, Json::Null, 9)["total"], 0);
+    assert_eq!(search("  ", Json::Null, 9)["total"], 0);
+    assert_eq!(search("ayşe", json!("speaker"), 9)["total"], 1);
+    assert_eq!(search("ayşe", json!("text"), 9)["total"], 0);
+    assert_eq!(search("selam", json!("text"), 9)["total"], 2);
+}
+
+#[test]
+fn every_use_of_something_is_known() {
+    let (mut book, chapter, one, two) = story();
+    let asks = book.component(&one, 0, "rowl.choice");
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    let uses = |book: &mut Book, what: &str| book.ask(json!({"ask": "uses", "what": what}));
+    let edge = book.at(&one)["flow"]["next"][0]["id"].clone();
+    let expected = [
+        [&*asks, "/data/options/0/to"],
+        [edge.as_str().unwrap(), "/to"],
+    ];
+    assert_eq!(places(&uses(&mut book, &two)), expected);
+    let first = uses(&mut book, &one);
+    let expected = [
+        [&*chapter, "/start_scene"],
+        [project.as_str().unwrap(), "/start_scene"],
+    ];
+    assert_eq!(places(&first), expected);
+    assert_eq!(uses(&mut book, &chapter).as_array().unwrap().len(), 2);
+
+    let coin = Id::new_v7().to_string();
+    let own = json!({"id": coin, "name": "coin", "type": "int", "default": 3});
+    book.run(
+        json!({"do": "insert", "target": "file:variables.json", "path": "/variables",
+        "value": own}),
+    );
+    let says = book.component(&one, 0, "rowl.dialogue");
+    for (target, path, value) in [
+        (&says, "/data/lines/0/text", "{coin} coins, a coin"),
+        (&asks, "/data/options/0/when", "coin >= 2 and coins"),
+        (&asks, "/data/prompt", "one coin"),
+    ] {
+        book.run(json!({"do": "set", "target": target, "path": path, "value": value}));
+    }
+    let change = json!({"type": "rowl.set_variables",
+        "data": {"ops": [{"var": coin, "op": "add", "value": 1}]}});
+    let object = book.at(&one)["objects"][0]["id"].clone();
+    let change = book.run(json!({"do": "add_component", "object": object, "component": change}));
+    let expected = [
+        [&*change, "/data/ops/0/var"],
+        [&says, "/data/lines/0/text"],
+        [&asks, "/data/options/0/when"],
+    ];
+    assert_eq!(places(&uses(&mut book, &coin)), expected);
+
+    let picture = json!({"type": "rowl.sprite", "data": {"image": "asset:images/a.png"}});
+    let picture = book.run(json!({"do": "add_component", "object": object, "component": picture}));
+    let found = uses(&mut book, "asset:images/a.png");
+    assert_eq!(places(&found), [[&*picture, "/data/image"]]);
+    assert_eq!(uses(&mut book, "asset:images/a.pn"), json!([]));
+    let nothing = json!({"ask": "uses", "what": "x"});
+    let nothing = book.editor.ask(serde_json::from_value(nothing).unwrap());
+    assert!(matches!(nothing, Err(EditError::NotFound(_))));
+}
+
+#[test]
+fn what_is_wrong_is_told_with_its_place() {
+    let (mut book, _, one, two) = story();
+    let asks = book.component(&one, 0, "rowl.choice");
+    let codes = |book: &mut Book| -> Vec<[String; 3]> {
+        let wrong = book.ask(json!({"ask": "problems"}));
+        let wrong = wrong.as_array().unwrap().iter();
+        let text = |one: &Json, name: &str| one[name].as_str().unwrap().to_owned();
+        wrong
+            .map(|one| [text(one, "code"), text(one, "about"), text(one, "at")])
+            .collect()
+    };
+    let lonely = book.run(json!({"do": "add_scene", "title": "Yalnız"}));
+    let never = |id: &str| ["editor.never_seen", id, ""].map(str::to_owned);
+    assert_eq!(codes(&mut book), [never(&lonely)]);
+    book.run(json!({"do": "link", "from": two, "to": lonely, "when": "coin >"}));
+    let edge = book.at(&two)["flow"]["next"][0]["id"].clone();
+    let edge = edge.as_str().unwrap();
+    assert_eq!(
+        codes(&mut book),
+        [["story.bad_condition", edge, ""].map(str::to_owned)]
+    );
+    book.run(json!({"do": "set", "target": edge, "path": "/when", "value": ""}));
+    book.run(
+        json!({"do": "set", "target": asks, "path": "/data/options/0/when",
+        "value": "coin > 1"}),
+    );
+    let wrong = ["story.condition_failed", &asks, "/data/options/0"].map(str::to_owned);
+    assert_eq!(codes(&mut book), [wrong]);
+    book.run(json!({"do": "unset", "target": asks, "path": "/data/options/0/when"}));
+
+    let gone = Id::new_v7().to_string();
+    book.run(json!({"do": "set", "target": asks, "path": "/data/options/0/to", "value": gone}));
+    let object = book.at(&one)["objects"][0]["id"].clone();
+    let picture = json!({"type": "rowl.sprite", "data": {"image": "asset:images/a.png"}});
+    let picture = book.run(json!({"do": "add_component", "object": object, "component": picture}));
+    let expected = [
+        ["editor.missing_target", &asks, "/data/options/0/to"].map(str::to_owned),
+        ["editor.missing_asset", &picture, "/data/image"].map(str::to_owned),
+    ];
+    assert_eq!(codes(&mut book), expected);
+    // It is enough that one language has it.
+    let folder = book.folder.join("assets/locales/tr/images");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("a.png"), "x").unwrap();
+    assert_eq!(codes(&mut book).len(), 1);
+}
+
+#[test]
+fn an_id_is_never_there_twice() {
+    let (mut book, _, one, two) = story();
+    let scene = book.at(&one);
+    let object = scene["objects"][0].clone();
+    let id = object["id"].as_str().unwrap();
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = book.at(&says)["data"]["lines"][0].clone();
+    let file = "file:chapters/bolum-1/ev.scene.json";
+    let part = json!({"id": id, "type": "box"});
+    let wrong = [
+        json!({"do": "insert", "target": two, "path": "/objects", "value": object}),
+        json!({"do": "insert", "target": file, "path": "/objects", "value": object}),
+        json!({"do": "set", "target": file, "path": "/id", "value": one}),
+        json!({"do": "set", "target": one, "path": "/objects/0/id", "value": two}),
+        json!({"do": "set", "target": "file:chapters/bolum-1/bahce.scene.json",
+            "path": "/objects/0/id", "value": two}),
+        json!({"do": "insert", "target": says, "path": "/data/lines", "value": line}),
+        json!({"do": "add_file", "kind": "screen", "name": "x", "data": {"root": part}}),
+    ];
+    let before = book.files();
+    for wrong in wrong {
+        let done = book.try_run(wrong.clone());
+        assert!(
+            matches!(done, Err(EditError::Invalid(_))),
+            "{wrong}: {done:?}"
+        );
+    }
+    assert_eq!(book.files(), before);
+
+    // What lies in something else that is copied comes along once.
+    let clip = book.ask(json!({"ask": "copy", "ids": [says, id, one, id]}));
+    assert_eq!(clip["scenes"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        (&clip["objects"], &clip["components"]),
+        (&Json::Null, &Json::Null)
+    );
+    book.run(json!({"do": "paste", "what": clip}));
+    let clip = book.ask(json!({"ask": "copy", "ids": [says, id]}));
+    book.run(json!({"do": "paste", "what": clip, "into": two}));
+    let count = |scene: &Json| scene["objects"][0]["components"].as_array().unwrap().len();
+    assert_eq!(count(&book.at(&two)), count(&scene));
+    book.check();
+}
+
+#[test]
+fn components_belong_to_objects_and_nothing_else() {
+    let (mut book, chapter, one, _) = story();
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let kind = json!({"type": "rowl.transform"});
+    let clip = book.ask(json!({"ask": "copy", "ids": [says]}));
+    for wrong in [&chapter, &one, &says] {
+        for command in [
+            json!({"do": "add_component", "object": wrong, "component": kind}),
+            json!({"do": "paste", "what": clip, "into": wrong}),
+            json!({"do": "move", "id": says, "into": wrong}),
+        ] {
+            let done = book.try_run(command.clone());
+            assert!(matches!(done, Err(EditError::NotFound(_))), "{command}");
+        }
+    }
+}
+
+#[test]
+fn a_file_that_is_not_there_is_not_made_for_taking_something_away() {
+    let mut book = Book::new();
+    for command in [
+        json!({"do": "unset", "target": "file:variables.json", "path": "/variables/0"}),
+        json!({"do": "reorder", "target": "file:variables.json", "path": "/variables",
+            "from": 0, "to": 0}),
+    ] {
+        assert!(matches!(book.try_run(command), Err(EditError::NotFound(_))));
+    }
+    assert_eq!(book.files().len(), 1);
+}
+
+#[test]
+fn an_object_that_moves_away_leaves_no_loose_ends() {
+    let (mut book, _, one, two) = story();
+    book.write(
+        "schemas/arrow.json",
+        &json!({"format": "rowl.component-schema/1",
+        "type": "game.arrow", "version": 1, "label": "arrow", "fields": [
+            {"name": "to", "type": "ref:object", "label": "to"},
+            {"name": "all", "type": "list<list<ref:object>>", "label": "all"}]}),
+    );
+    let arrow =
+        |to: &Json, all: Json| json!([{"type": "game.arrow", "data": {"to": to, "all": all}}]);
+    let stays = book.at(&one)["objects"][0]["id"].clone();
+    let goes = book.run(json!({"do": "add_object", "scene": one, "name": "Giden",
+        "components": arrow(&stays, json!([[stays]]))}));
+    let child = book.run(json!({"do": "add_object", "scene": one, "name": "Parça",
+        "parent": goes, "components": arrow(&json!(goes), json!([]))}));
+    let target = json!({"type": "game.arrow", "data": {"to": child, "all": [[child, stays], []]}});
+    book.run(json!({"do": "add_component", "object": stays, "component": target}));
+    book.run(json!({"do": "add_object", "scene": two, "name": "Son"}));
+
+    book.run(json!({"do": "move", "id": goes, "into": two, "at": 0}));
+    let there = book.at(&two)["objects"].clone();
+    let names: Vec<&Json> = there
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|own| &own["name"])
+        .collect();
+    assert_eq!(names, ["Giden", "Parça", "Son"]);
+    assert_eq!(
+        there[0]["components"][0]["data"],
+        json!({"to": null, "all": [[]]})
+    );
+    assert_eq!(there[1]["components"][0]["data"]["to"], goes);
+    let left = book.component(&one, 0, "game.arrow");
+    assert_eq!(
+        book.at(&left)["data"],
+        json!({"to": null, "all": [[stays], []]})
+    );
+    book.check();
+}
+
+#[test]
+fn a_chapter_always_begins_with_a_scene_of_its_own() {
+    let (mut book, first, one, two) = story();
+    let second = book.run(json!({"do": "add_chapter", "title": "İki"}));
+    let start = |book: &mut Book, chapter: &str| book.at(chapter)["start_scene"].clone();
+    book.run(json!({"do": "move", "id": one, "into": second}));
+    assert_eq!(start(&mut book, &first), two);
+    assert_eq!(start(&mut book, &second), one);
+    book.run(json!({"do": "move", "id": two, "into": second}));
+    assert_eq!(start(&mut book, &first), Json::Null);
+    assert_eq!(start(&mut book, &second), one);
+    book.check();
+}

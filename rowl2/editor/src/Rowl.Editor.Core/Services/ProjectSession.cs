@@ -116,6 +116,8 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
             throw;
         }
         engine = opened;
+        var (undo, redo) = opened.Steps();
+        Tell(new HistoryChanged(undo, redo));
     }
 
     private void Stop()
@@ -127,7 +129,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     private Task Change(Action<EngineProject> work) => Ask(project =>
     {
         work(project);
-        var (undo, redo) = project.History();
+        var (undo, redo) = project.Steps();
         Tell(new HistoryChanged(undo, redo));
         return true;
     });
@@ -140,7 +142,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         }
         catch (BridgeException error) when (error.Code is BridgeError.Panic or BridgeError.InvalidHandle)
         {
-            // Everything is on the disk already, so nothing but the steps to take back is lost.
+            // Everything is on the disk already, the steps to take back too.
             // It is closed when another project broke the engine down, or when it could not be opened
             // the last time.
             Stop();
@@ -150,7 +152,6 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
             }
             Start();
             Tell(new EngineRestarted(error.Message));
-            Tell(new HistoryChanged(0, 0));
             Tell(new ProjectChanged(null));
             throw;
         }

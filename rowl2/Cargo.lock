@@ -3035,10 +3035,13 @@ version = "0.1.0"
 dependencies = [
  "rowl-audio",
  "rowl-game",
+ "rowl-history",
  "rowl-platform",
  "rowl-schema",
  "rowl-stage",
+ "rowl-story",
  "rowl-util",
+ "serde",
  "serde_json",
 ]
 
@@ -3048,6 +3051,7 @@ version = "0.1.0"
 dependencies = [
  "rowl-editor-core",
  "rowl-util",
+ "serde",
  "serde_json",
 ]
 

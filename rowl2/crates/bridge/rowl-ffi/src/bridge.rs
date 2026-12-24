@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rowl_editor_core::{EditError, Editor};
 use rowl_util::Id;
+use serde::de::DeserializeOwned;
 use serde_json::Value as Json;
+use serde_json::error::Category;
 
 use crate::listeners::Listeners;
 
@@ -57,7 +59,7 @@ impl From<EditError> for Failure {
     fn from(error: EditError) -> Self {
         let status = match error {
             EditError::Project(_) => RowlStatus::Project,
-            EditError::File(_) => RowlStatus::File,
+            EditError::File(_) | EditError::History(_) => RowlStatus::File,
             EditError::NotFound(_) => RowlStatus::NotFound,
             EditError::Unclear(_) | EditError::Invalid(_) => RowlStatus::Refused,
             EditError::Changed(_) => RowlStatus::Changed,
@@ -70,8 +72,9 @@ impl From<EditError> for Failure {
 
 pub(crate) type Outcome<T> = Result<T, Failure>;
 
-/// Tells a listener: its own number, what happened (1: something with this id was changed; 2:
-/// files were changed by other programs), and an id in UTF-8 that is gone after the call.
+/// Tells a listener: its own number, what happened (1: a value of the thing with this id was
+/// changed; 2: more than that was changed, here or by other programs), and an id in UTF-8 that is
+/// gone after the call.
 pub type RowlListener =
     extern "C" fn(user_data: usize, event: i32, id: *const u8, id_length: usize);
 
@@ -79,9 +82,9 @@ pub type RowlListener =
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
-    /// Something with an id was changed, taken back or done again.
+    /// A value of something with an id was changed, taken back or done again.
     Changed = 1,
-    /// Files were changed by other programs.
+    /// More than one value was changed, by a command or by other programs.
     Refreshed = 2,
 }
 
@@ -118,6 +121,7 @@ fn is_broken() -> bool {
 
 thread_local! {
     static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+    static ANSWER: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 /// A panic closes the whole bridge, so what it left behind is not used again.
@@ -127,6 +131,15 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub(crate) fn last_error() -> String {
     LAST_ERROR.with_borrow(String::clone)
+}
+
+/// Keeps an answer until its thread reads it, so that nothing is done twice for lack of room.
+pub(crate) fn keep(answer: String) {
+    ANSWER.set(answer);
+}
+
+pub(crate) fn kept<T>(read: impl FnOnce(&str) -> T) -> T {
+    ANSWER.with_borrow(|answer| read(answer))
 }
 
 /// Runs the body of a function of the ABI: no panic gets past this.
@@ -216,6 +229,17 @@ pub(crate) fn project(handle: u64) -> Outcome<Arc<Project>> {
     projects.open.get(&handle).cloned().ok_or_else(no_project)
 }
 
+/// What a caller wants, from JSON.
+fn read<T: DeserializeOwned>(text: &str) -> Outcome<T> {
+    serde_json::from_str(text).map_err(|error| {
+        let status = match error.classify() {
+            Category::Data => RowlStatus::InvalidArgument,
+            _ => RowlStatus::InvalidJson,
+        };
+        Failure::new(status, error.to_string())
+    })
+}
+
 fn id(text: &str) -> Outcome<Id> {
     text.parse()
         .map_err(|_| Failure::new(RowlStatus::InvalidArgument, format!("{text:?} is no id")))
@@ -228,54 +252,22 @@ impl Project {
         });
     }
 
-    pub(crate) fn outline(&self) -> String {
-        lock(&self.editor).outline().to_string()
-    }
-
-    pub(crate) fn problems(&self) -> String {
-        lock(&self.editor).problems().to_string()
-    }
-
-    pub(crate) fn scene(&self, scene: &str) -> Outcome<String> {
-        Ok(lock(&self.editor).scene(id(scene)?)?.to_string())
-    }
-
-    pub(crate) fn component(&self, component: &str) -> Outcome<String> {
-        let found = lock(&self.editor).component(id(component)?)?;
-        Ok(found.to_string())
-    }
-
-    pub(crate) fn set(
-        &self,
-        what: &str,
-        path: &str,
-        value: Option<&str>,
-        join: bool,
-    ) -> Outcome<()> {
-        let value: Option<Json> = value
-            .map(serde_json::from_str)
-            .transpose()
-            .map_err(|error| Failure::new(RowlStatus::InvalidJson, error.to_string()))?;
+    pub(crate) fn run(&self, command: &str) -> Outcome<String> {
+        let command = read(command)?;
         // Those who are told may ask at once, so the lock is over by then.
-        lock(&self.editor).set(id(what)?, path, value.as_ref(), join)?;
-        self.tell(Event::Changed, what);
-        Ok(())
+        let done = lock(&self.editor).run(command)?;
+        // A value is told by its id. Anything else may have changed everywhere.
+        let about = done["about"].as_str().unwrap_or_default();
+        match about.split_once('/') {
+            Some((id, _)) if id.parse::<Id>().is_ok() => self.tell(Event::Changed, id),
+            _ => self.tell(Event::Refreshed, ""),
+        }
+        Ok(done.to_string())
     }
 
-    pub(crate) fn undo(&self) -> Outcome<()> {
-        let id = lock(&self.editor).undo()?;
-        self.tell(Event::Changed, &id.to_string());
-        Ok(())
-    }
-
-    pub(crate) fn redo(&self) -> Outcome<()> {
-        let id = lock(&self.editor).redo()?;
-        self.tell(Event::Changed, &id.to_string());
-        Ok(())
-    }
-
-    pub(crate) fn history(&self) -> [usize; 2] {
-        lock(&self.editor).history()
+    pub(crate) fn ask(&self, question: &str) -> Outcome<String> {
+        let question = read(question)?;
+        Ok(lock(&self.editor).ask(question)?.to_string())
     }
 
     pub(crate) fn refresh(&self) -> Outcome<bool> {

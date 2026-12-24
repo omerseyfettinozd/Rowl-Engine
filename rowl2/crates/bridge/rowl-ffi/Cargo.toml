@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 rowl-editor-core.workspace = true
 rowl-util.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [lints]

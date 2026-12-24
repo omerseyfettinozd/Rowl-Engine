@@ -4,6 +4,7 @@
 mod error;
 mod id;
 mod short_id;
+mod slug;
 
 /// Stable error codes, severities, and the coded-error trait.
 pub use error::{Coded, ErrorCode, Severity};
@@ -11,3 +12,5 @@ pub use error::{Coded, ErrorCode, Severity};
 pub use id::{Id, IdError};
 /// Compact identifier indexes and their table type.
 pub use short_id::{IdTable, IdTableFull, ShortId};
+/// Names for files.
+pub use slug::slug;

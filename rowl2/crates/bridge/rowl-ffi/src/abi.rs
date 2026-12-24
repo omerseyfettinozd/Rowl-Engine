@@ -7,8 +7,8 @@
 //! what it points to. An address may be null only when its length is 0 or where it says so.
 
 use crate::bridge::{
-    Failure, Listener, Outcome, RowlListener, RowlStatus, close, guarded, last_error, open,
-    project, shut_down, tidied,
+    Failure, Listener, Outcome, RowlListener, RowlStatus, close, guarded, keep, kept, last_error,
+    open, project, shut_down, tidied,
 };
 
 /// Longer sides cannot be drawn anywhere.
@@ -17,7 +17,7 @@ const LONGEST: u32 = 16_384;
 /// Goes up when a function changes its meaning; new functions leave it as it is.
 #[unsafe(no_mangle)]
 pub extern "C" fn rowl_abi_version() -> u32 {
-    1
+    2
 }
 
 fn bad(what: &str) -> Failure {
@@ -135,142 +135,50 @@ pub extern "C" fn rowl_project_close(project: u64) -> RowlStatus {
     tidied(|| close(project))
 }
 
-/// The project with its chapters and scenes, as JSON.
+/// Does what an author wants. `command` is JSON such as
+/// `{"do": "set", "target": "<id>", "path": "/title", "value": "Garden"}`; see `Command` in
+/// `rowl-editor-core` for all of them. What came of it is in `rowl_answer`.
 ///
 /// # Safety
 /// See the promise of the caller in the description of the library.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rowl_outline(
-    project: u64,
+pub unsafe extern "C" fn rowl_run(project: u64, command: *const u8, length: usize) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let command = unsafe { text(command, length)? };
+        keep(self::project(project)?.run(command)?);
+        Ok(())
+    })
+}
+
+/// Asks something. `question` is JSON such as `{"ask": "scene", "id": "<id>"}`; see `Ask` in
+/// `rowl-editor-core` for all of them. The answer is in `rowl_answer`.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_ask(project: u64, question: *const u8, length: usize) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let question = unsafe { text(question, length)? };
+        keep(self::project(project)?.ask(question)?);
+        Ok(())
+    })
+}
+
+/// What the last `rowl_run` or `rowl_ask` of this thread that worked had to say, as JSON. It can
+/// be read as often as wanted until the next one.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_answer(
     buffer: *mut u8,
     size: usize,
     needed: *mut usize,
 ) -> RowlStatus {
-    guarded(|| {
-        let found = self::project(project)?.outline();
-        // SAFETY: passed on.
-        unsafe { answer(found.as_bytes(), buffer, size, needed) }
-    })
-}
-
-/// Everything that is not right in the project, as JSON.
-///
-/// # Safety
-/// See the promise of the caller in the description of the library.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rowl_problems(
-    project: u64,
-    buffer: *mut u8,
-    size: usize,
-    needed: *mut usize,
-) -> RowlStatus {
-    guarded(|| {
-        let found = self::project(project)?.problems();
-        // SAFETY: passed on.
-        unsafe { answer(found.as_bytes(), buffer, size, needed) }
-    })
-}
-
-/// The objects of a scene with the names of their components, as JSON.
-///
-/// # Safety
-/// See the promise of the caller in the description of the library.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rowl_scene(
-    project: u64,
-    id: *const u8,
-    id_length: usize,
-    buffer: *mut u8,
-    size: usize,
-    needed: *mut usize,
-) -> RowlStatus {
-    guarded(|| {
-        // SAFETY: passed on.
-        let id = unsafe { text(id, id_length)? };
-        let found = self::project(project)?.scene(id)?;
-        // SAFETY: passed on.
-        unsafe { answer(found.as_bytes(), buffer, size, needed) }
-    })
-}
-
-/// A component with its data and the description of its fields, as JSON.
-///
-/// # Safety
-/// See the promise of the caller in the description of the library.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rowl_component(
-    project: u64,
-    id: *const u8,
-    id_length: usize,
-    buffer: *mut u8,
-    size: usize,
-    needed: *mut usize,
-) -> RowlStatus {
-    guarded(|| {
-        // SAFETY: passed on.
-        let id = unsafe { text(id, id_length)? };
-        let found = self::project(project)?.component(id)?;
-        // SAFETY: passed on.
-        unsafe { answer(found.as_bytes(), buffer, size, needed) }
-    })
-}
-
-/// Changes one value and writes its file. `path` leads from the thing with the id to the value,
-/// such as `/data/lines/0/text`. `value` is JSON; when it is null the value goes away. With
-/// `join` other than 0 it becomes one step with the change before if that was the same value.
-///
-/// # Safety
-/// See the promise of the caller in the description of the library.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rowl_set(
-    project: u64,
-    id: *const u8,
-    id_length: usize,
-    path: *const u8,
-    path_length: usize,
-    value: *const u8,
-    value_length: usize,
-    join: u8,
-) -> RowlStatus {
-    guarded(|| {
-        // SAFETY: passed on.
-        let (id, path) = unsafe { (text(id, id_length)?, text(path, path_length)?) };
-        let value = match value.is_null() {
-            true => None,
-            // SAFETY: passed on.
-            false => Some(unsafe { text(value, value_length)? }),
-        };
-        self::project(project)?.set(id, path, value, join != 0)
-    })
-}
-
-/// Takes the last change back.
-#[unsafe(no_mangle)]
-pub extern "C" fn rowl_undo(project: u64) -> RowlStatus {
-    guarded(|| self::project(project)?.undo())
-}
-
-/// Does again what was taken back.
-#[unsafe(no_mangle)]
-pub extern "C" fn rowl_redo(project: u64) -> RowlStatus {
-    guarded(|| self::project(project)?.redo())
-}
-
-/// How many changes can be taken back, and how many done again.
-///
-/// # Safety
-/// See the promise of the caller in the description of the library.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rowl_history(project: u64, undo: *mut u32, redo: *mut u32) -> RowlStatus {
-    guarded(|| {
-        let counts = self::project(project)?.history();
-        let [back, again] = counts.map(|count| u32::try_from(count).unwrap_or(u32::MAX));
-        // SAFETY: passed on.
-        unsafe {
-            give(undo, back)?;
-            give(redo, again)
-        }
-    })
+    // SAFETY: passed on.
+    guarded(|| kept(|answer| unsafe { self::answer(answer.as_bytes(), buffer, size, needed) }))
 }
 
 /// Looks for changes of other programs; `changed` becomes 1 if there are any.
@@ -398,7 +306,7 @@ mod tests {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use rowl_util::Id;
-    use serde_json::Value as Json;
+    use serde_json::{Value as Json, json};
 
     use super::*;
 
@@ -471,48 +379,58 @@ mod tests {
         read(|buffer, size, needed| unsafe { rowl_last_error(buffer, size, needed) })
     }
 
+    fn run(project: u64, command: &str) -> RowlStatus {
+        // SAFETY: the text lives through the call.
+        unsafe { rowl_run(project, command.as_ptr(), command.len()) }
+    }
+
+    fn ask(project: u64, question: &str) -> RowlStatus {
+        // SAFETY: the text lives through the call.
+        unsafe { rowl_ask(project, question.as_ptr(), question.len()) }
+    }
+
+    fn answer() -> Json {
+        // SAFETY: `read` gives places that live through the call.
+        let text = read(|buffer, size, needed| unsafe { rowl_answer(buffer, size, needed) });
+        serde_json::from_str(&text).unwrap()
+    }
+
+    fn undo(project: u64) -> RowlStatus {
+        run(project, r#"{"do": "undo"}"#)
+    }
+
     fn set(project: u64, id: &str, path: &str, value: Option<&str>) -> RowlStatus {
-        let (at, length) = value.map_or((null(), 0), |value| (value.as_ptr(), value.len()));
-        // SAFETY: all texts live through the call.
-        unsafe {
-            rowl_set(
-                project,
-                id.as_ptr(),
-                id.len(),
-                path.as_ptr(),
-                path.len(),
-                at,
-                length,
-                0,
-            )
-        }
+        let place = format!(r#""target": "{id}", "path": "{path}""#);
+        let command = match value {
+            Some(value) => format!(r#"{{"do": "set", {place}, "value": {value}}}"#),
+            None => format!(r#"{{"do": "unset", {place}}}"#),
+        };
+        run(project, &command)
     }
 
     fn outline(project: u64) -> Json {
-        // SAFETY: `read` gives places that live through the call.
-        let text =
-            read(|buffer, size, needed| unsafe { rowl_outline(project, buffer, size, needed) });
-        serde_json::from_str(&text).unwrap()
+        assert_eq!(ask(project, r#"{"ask": "outline"}"#), RowlStatus::Ok);
+        answer()
     }
 
     #[test]
     fn a_project_is_read_and_changed() {
         let game = game();
-        assert_eq!(rowl_abi_version(), 1);
+        assert_eq!(rowl_abi_version(), 2);
         assert_eq!(
             set(game.project, SCENE, "/title", Some("\"\u{130}ki\"")),
             RowlStatus::Ok
         );
         assert_eq!(outline(game.project)["scenes"][0]["title"], "İki");
-        assert_eq!(rowl_undo(game.project), RowlStatus::Ok);
+        assert_eq!(undo(game.project), RowlStatus::Ok);
         assert_eq!(outline(game.project)["scenes"][0]["title"], "Bahçe");
-        let (mut undo, mut redo) = (9, 9);
-        // SAFETY: both live through the call.
-        let status = unsafe { rowl_history(game.project, &mut undo, &mut redo) };
-        assert_eq!((status, undo, redo), (RowlStatus::Ok, 0, 1));
-        assert_eq!(rowl_redo(game.project), RowlStatus::Ok);
+        assert_eq!(ask(game.project, r#"{"ask": "steps"}"#), RowlStatus::Ok);
+        assert_eq!(answer(), json!({"undo": 0, "redo": 1, "trial": null}));
+        let redo = r#"{"do": "redo"}"#;
+        assert_eq!(run(game.project, redo), RowlStatus::Ok);
+        assert_eq!(answer()["about"], format!("{SCENE}/title"));
         assert_eq!(error(), "");
-        assert_eq!(rowl_redo(game.project), RowlStatus::Nothing);
+        assert_eq!(run(game.project, redo), RowlStatus::Nothing);
         assert_eq!(error(), "there is nothing to undo or redo");
         // The same text can be asked for twice.
         assert_eq!(error(), "there is nothing to undo or redo");
@@ -536,10 +454,14 @@ mod tests {
             RowlStatus::Refused
         );
         assert_eq!(set(project, SCENE, "/title", None), RowlStatus::Refused);
-        assert_eq!(
-            set(project, "x", "/title", None),
-            RowlStatus::InvalidArgument
-        );
+        assert_eq!(set(project, "x", "/title", None), RowlStatus::NotFound);
+        for wrong in [r#"{"do": "dance"}"#, r#"{"ask": "outline"}"#, "[]"] {
+            assert_eq!(run(project, wrong), RowlStatus::InvalidArgument);
+        }
+        for wrong in [r#"{"ask": "scene", "id": "x"}"#, r#"{"do": "undo"}"#, "7"] {
+            assert_eq!(ask(project, wrong), RowlStatus::InvalidArgument);
+        }
+        assert_eq!(ask(project, "{"), RowlStatus::InvalidJson);
         assert_eq!(
             set(project, &SCENE.replace('a', "b"), "/a", None),
             RowlStatus::NotFound
@@ -565,14 +487,16 @@ mod tests {
                 rowl_project_open(bad.as_ptr(), 1, null_mut()),
                 RowlStatus::InvalidArgument
             );
+            assert_eq!(rowl_ask(project, null(), 1), RowlStatus::InvalidArgument);
+            assert_eq!(ask(project, r#"{"ask": "outline"}"#), RowlStatus::Ok);
             assert_eq!(
-                rowl_outline(project, null_mut(), 0, null_mut()),
+                rowl_answer(null_mut(), 0, null_mut()),
                 RowlStatus::InvalidArgument
             );
             let mut needed = 0;
             let far = 1 << 20;
             assert_eq!(
-                rowl_outline(project, null_mut(), far, &mut needed),
+                rowl_answer(null_mut(), far, &mut needed),
                 RowlStatus::InvalidArgument
             );
             let scene = (SCENE.as_ptr(), SCENE.len());
@@ -600,17 +524,18 @@ mod tests {
         assert_eq!(rowl_unsubscribe(project, 77), RowlStatus::NotFound);
         assert_eq!(rowl_project_close(project), RowlStatus::Ok);
         assert_eq!(rowl_project_close(project), RowlStatus::InvalidHandle);
-        assert_eq!(rowl_undo(project), RowlStatus::InvalidHandle);
+        assert_eq!(undo(project), RowlStatus::InvalidHandle);
     }
 
     #[test]
     fn what_is_wrong_is_told() {
         let game = game();
         let project = game.project;
+        let problems = || {
+            assert_eq!(ask(project, r#"{"ask": "problems"}"#), RowlStatus::Ok);
+            answer().to_string()
+        };
         // SAFETY: `read` gives places that live through the call.
-        let problems =
-            || read(|to, size, needed| unsafe { rowl_problems(project, to, size, needed) });
-        // SAFETY: as above.
         let shown =
             || read(|to, size, needed| unsafe { rowl_view_problems(project, to, size, needed) });
         assert_eq!((problems().as_str(), shown().as_str()), ("[]", "[]"));
@@ -671,12 +596,12 @@ mod tests {
         let game = game();
         assert_eq!(rowl_debug_panic(), RowlStatus::Panic);
         assert_eq!(error(), "the engine broke down: on purpose");
-        assert_eq!(rowl_undo(game.project), RowlStatus::Panic);
+        assert_eq!(undo(game.project), RowlStatus::Panic);
         assert!(error().contains("shut down"));
         let folder = game.folder.to_str().unwrap();
         assert_eq!(try_open(folder).0, RowlStatus::Panic);
         assert_eq!(rowl_shutdown(), RowlStatus::Ok);
-        assert_eq!(rowl_undo(game.project), RowlStatus::InvalidHandle);
+        assert_eq!(undo(game.project), RowlStatus::InvalidHandle);
         let (status, again) = try_open(folder);
         assert_eq!(status, RowlStatus::Ok);
         assert!(again > game.project);
@@ -709,7 +634,9 @@ mod tests {
             set(game.project, SCENE, "/title", Some("4")),
             RowlStatus::Refused
         );
-        assert_eq!(rowl_undo(game.project), RowlStatus::Ok);
+        assert_eq!(undo(game.project), RowlStatus::Ok);
+        let chapter = r#"{"do": "add_chapter", "title": "x"}"#;
+        assert_eq!(run(game.project, chapter), RowlStatus::Ok);
         let file = game.folder.join("chapters/c/a.scene.json");
         let text = fs::read_to_string(&file).unwrap().replace("Bahçe", "Üç");
         fs::write(&file, text).unwrap();
@@ -720,7 +647,9 @@ mod tests {
         assert_eq!(changed, 1);
         let heard = std::mem::take(&mut *HEARD.lock().unwrap());
         let one = |event, id: &str| (own, event, id.to_owned());
-        assert_eq!(heard, [one(1, SCENE), one(1, SCENE), one(2, "")]);
+        let all = one(2, "");
+        let expected = [one(1, SCENE), one(1, SCENE), all.clone(), all];
+        assert_eq!(heard, expected);
         assert_eq!(rowl_unsubscribe(game.project, number), RowlStatus::Ok);
         assert_eq!(
             set(game.project, SCENE, "/title", Some("\"c\"")),

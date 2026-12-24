@@ -1,8 +1,8 @@
 //! What an author can expect of the history of a project.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use rowl_history::{Act, Found, History, HistoryError, Kind, Texts, Writes};
 use rowl_platform::{
@@ -19,6 +19,8 @@ struct Project {
     /// So many more changes come to the disk.
     power: AtomicUsize,
     time: AtomicU64,
+    /// What begins like this cannot be read, listed or taken away.
+    broken: Mutex<Option<&'static str>>,
 }
 
 impl Project {
@@ -71,14 +73,33 @@ impl Project {
             .try_update(Ordering::Relaxed, Ordering::Relaxed, less);
         match left {
             Ok(_) => Ok(()),
-            // Any error does.
-            Err(_) => Err(MemoryStorage::with_limit(0).write(path, b"x").unwrap_err()),
+            Err(_) => Err(some_error(path)),
         }
     }
+
+    fn whole(&self, path: &RelPath) -> Result<(), FileError> {
+        match *self.broken.lock().unwrap() {
+            Some(broken) if path.as_str().starts_with(broken) => Err(some_error(path)),
+            _ => Ok(()),
+        }
+    }
+
+    fn try_open(self: &Arc<Self>) -> Result<(History, Found), HistoryError> {
+        let storage = Arc::clone(self) as Arc<dyn Storage>;
+        History::open(storage, &Texts::new(), Box::new(|| 5))
+    }
+}
+
+/// Any error that does not say that nothing is there.
+fn some_error(path: &RelPath) -> FileError {
+    let error = MemoryStorage::with_limit(0).write(path, b"x").unwrap_err();
+    assert_eq!(error.kind(), FileErrorKind::NoSpace);
+    error
 }
 
 impl Storage for Project {
     fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, FileError> {
+        self.whole(path)?;
         self.files.read(path, max_len)
     }
 
@@ -97,11 +118,13 @@ impl Storage for Project {
     }
 
     fn remove(&self, path: &RelPath) -> Result<(), FileError> {
+        self.whole(path)?;
         self.spend(path)?;
         self.files.remove(path)
     }
 
     fn list(&self, path: Option<&RelPath>) -> Result<Vec<Entry>, FileError> {
+        path.map_or(Ok(()), |path| self.whole(path))?;
         self.files.list(path)
     }
 }
@@ -148,13 +171,15 @@ fn a_step_over_several_files_is_taken_back_and_done_again_as_one() {
     assert_eq!(after, ["-", "two!", "one"]);
     assert_eq!(history.steps(), [1, 0]);
 
-    assert_eq!(history.undo().unwrap().as_deref(), Some("move"));
+    let turned = history.undo().unwrap().unwrap();
+    assert_eq!((&*turned.label, &*turned.about), ("move", "move"));
+    assert_eq!(turned.files, ["a", "b", "c"]);
     let before = [project.text("a"), project.text("b"), project.text("c")];
     assert_eq!(before, ["one", "two", "-"]);
     assert_eq!(history.steps(), [0, 1]);
     assert_eq!(history.undo().unwrap(), None);
 
-    assert_eq!(history.redo().unwrap().as_deref(), Some("move"));
+    assert_eq!(history.redo().unwrap().unwrap().about, "move");
     assert_eq!(project.text("c"), "one");
     assert_eq!(history.redo().unwrap(), None);
     // What is so already is no step.
@@ -177,7 +202,7 @@ fn it_goes_on_after_the_editor_was_closed() {
     let (mut history, found) = project.open();
     assert_eq!(found, Found::default());
     assert_eq!(history.steps(), [2, 1]);
-    assert_eq!(history.redo().unwrap().as_deref(), Some("3"));
+    assert_eq!(history.redo().unwrap().unwrap().about, "3");
     for text in ["2", "1", "0"] {
         history.undo().unwrap();
         assert_eq!(project.text("a"), text);
@@ -323,7 +348,7 @@ fn the_power_may_go_off_at_any_moment() {
         }
         let (mut history, _) = project.open();
         project.power.store(steps, Ordering::Relaxed);
-        let mut files = writes([("a", Some("2")), ("b", Some("2"))]);
+        let mut files = writes([("a", Some("2")), ("b", Some("2")), ("n", Some("2"))]);
         for picture in ["p.png", "q.png"] {
             files.insert(picture.to_owned(), Some(vec![0xff, 2]));
         }
@@ -338,6 +363,7 @@ fn the_power_may_go_off_at_any_moment() {
             let picture = project.get(picture).unwrap()[1];
             assert_eq!(picture.to_string(), now[0], "{steps}");
         }
+        assert_eq!(project.get("n").is_some(), now[0] == "2", "{steps}");
         while history.undo().unwrap().is_some() {}
         assert_eq!([project.text("a"), project.text("b")], ["1", "1"]);
         assert_eq!(project.get("p.png").unwrap(), [0xff, 1]);
@@ -414,6 +440,8 @@ fn any_moment_can_be_looked_at_and_gone_back_to() {
     project.put("p.png", [0xff]);
     let (mut history, _) = project.open();
     set(&mut history, "a", "1");
+    assert_eq!(history.text("a"), Some("1"));
+    assert_eq!([history.text("p.png"), history.text("q")], [None; 2]);
     let point = history.point("good").unwrap();
     set(&mut history, "a", "2");
     set(&mut history, "b", "2");
@@ -629,7 +657,7 @@ fn whatever_an_author_does_every_step_leads_where_it_should() {
                     (history, found) = project.open();
                     assert_eq!(found, Found::default(), "{seed}");
                 }
-                10 => project.wait(next(5) * HOUR),
+                10 => project.wait(next(15) * HOUR),
                 _ => {
                     let old = history.steps();
                     history.thin().unwrap();
@@ -666,6 +694,14 @@ fn whatever_an_author_does_every_step_leads_where_it_should() {
 fn an_error_says_what_is_wrong() {
     let error = MemoryStorage::default().read(&path("a"), 1).unwrap_err();
     assert_eq!(error.kind(), FileErrorKind::NotFound);
+    let source = |error: &HistoryError| std::error::Error::source(error).is_some();
+    assert!(source(&HistoryError::from(
+        MemoryStorage::default().read(&path("a"), 1).unwrap_err()
+    )));
+    assert!(!source(&HistoryError::NoMoment(3)));
+    let (history, _) = Project::new().open();
+    let words = "History { entries: 0, undo: 0, redo: 0, .. }";
+    assert_eq!(format!("{history:?}"), words);
     for (error, text) in [
         (HistoryError::from(error), "NotFound error at `a`"),
         (
@@ -684,4 +720,246 @@ fn an_error_says_what_is_wrong() {
     ] {
         assert_eq!(error.to_string(), text);
     }
+}
+
+#[test]
+fn what_cannot_be_read_is_not_taken_for_missing() {
+    let project = Project::new();
+    project.put("a", "0");
+    let picture = |byte| Writes::from([("p.png".to_owned(), Some(vec![0xff, byte]))]);
+    let (mut history, _) = project.open();
+    set(&mut history, "a", "1");
+    history.run(act("p"), &picture(1)).unwrap();
+    history.run(act("p"), &picture(2)).unwrap();
+    let breaks = |what| *project.broken.lock().unwrap() = what;
+    let is_file = |error: HistoryError| matches!(error, HistoryError::File(_));
+
+    breaks(Some("a"));
+    assert!(is_file(history.undo().map(|_| ()).err().unwrap_or_else(
+        || {
+            // The picture is taken back; the text is what cannot be read.
+            history.undo().unwrap();
+            history.undo().unwrap_err()
+        }
+    )));
+    breaks(None);
+    while history.redo().unwrap().is_some() {}
+    breaks(Some(".rowl/history/objects"));
+    assert!(is_file(history.undo().unwrap_err()));
+    assert_eq!(project.get("p.png").unwrap(), [0xff, 2]);
+    project.wait(3 * DAY);
+    assert!(is_file(history.thin().unwrap_err()));
+    breaks(None);
+    drop(history);
+    for broken in [".rowl/history", ".rowl/history/2.base", "a"] {
+        breaks(Some(broken));
+        assert!(is_file(project.try_open().unwrap_err()), "{broken}");
+    }
+    breaks(None);
+    // A base that is missing is damage.
+    let base = project.get(".rowl/history/2.base").unwrap();
+    project.files.remove(&path(".rowl/history/2.base")).unwrap();
+    assert!(project.open().1.damaged);
+    assert!(!base.is_empty());
+}
+
+#[test]
+fn a_picture_that_was_kept_wrong_does_not_come_back() {
+    let project = Project::new();
+    project.put("p.png", [0xff, 1]);
+    let (mut history, _) = project.open();
+    history
+        .run(act("gone"), &writes([("p.png", None)]))
+        .unwrap();
+    // The base does not know it, and nothing is wrong with that.
+    let (mut again, found) = project.open();
+    assert_eq!((found, again.steps()), (Found::default(), [1, 0]));
+    let folder = path(".rowl/history/objects");
+    let kept = project.files.list(Some(&folder)).unwrap();
+    project.put(&format!("{folder}/{}", kept[0].name), [0xff, 9]);
+    assert!(matches!(again.undo(), Err(HistoryError::Damaged(_))));
+    assert_eq!(project.get("p.png"), None);
+}
+
+#[test]
+fn a_chain_of_pictures_that_does_not_fit_is_damage() {
+    let project = Project::new();
+    let (mut history, _) = project.open();
+    for byte in 1..4 {
+        let files = Writes::from([("p.png".to_owned(), Some(vec![0xff, byte]))]);
+        history.run(act("p"), &files).unwrap();
+    }
+    let journal = project.text(JOURNAL);
+    let lines: Vec<&str> = journal.lines().collect();
+    project.put(JOURNAL, format!("{}\n{}\n", lines[0], lines[2]));
+    assert!(project.open().1.damaged);
+}
+
+#[test]
+fn what_is_no_text_may_have_been_there_all_the_time() {
+    let project = Project::new();
+    project.put("a", "0");
+    project.put("odd.json", [0xff]);
+    let (mut history, _) = project.open();
+    set(&mut history, "a", "1");
+    // Nothing has to be written for looking at it.
+    project.power.store(0, Ordering::Relaxed);
+    let (_, found) = project.open();
+    assert_eq!(found, Found::default());
+}
+
+#[test]
+fn a_folder_may_take_the_place_of_a_file() {
+    let project = Project::new();
+    project.put("a", "0");
+    let (mut history, _) = project.open();
+    set(&mut history, "a", "1");
+    project.files.remove(&path("a")).unwrap();
+    project.put("a/x", "2");
+    let (history, found) = project.try_open().unwrap();
+    assert_eq!(found.outside, ["a"]);
+    assert_eq!(history.steps(), [2, 0]);
+}
+
+#[test]
+fn an_older_state_from_outside_stays() {
+    let project = Project::new();
+    project.put("a", "0");
+    let (mut history, _) = project.open();
+    set(&mut history, "a", "1");
+    project.put("a", "0");
+    let (mut history, found) = project.open();
+    assert_eq!(
+        (found.outside, project.text("a")),
+        (vec!["a".to_owned()], "0".into())
+    );
+
+    // Half of a change is brought to its end.
+    let both = writes([("a", Some("2")), ("b", Some("2"))]);
+    history.run(act("both"), &both).unwrap();
+    project.put("a", "0");
+    let (mut history, found) = project.open();
+    assert_eq!(
+        (found.finished, project.text("a")),
+        (vec!["a".to_owned()], "2".into())
+    );
+
+    // But a picture that is missing went away later.
+    let mut files = writes([("a", Some("3"))]);
+    files.insert("p.png".to_owned(), Some(vec![0xff]));
+    history.run(act("picture"), &files).unwrap();
+    project.files.remove(&path("p.png")).unwrap();
+    let (_, found) = project.open();
+    assert_eq!(
+        (found.outside, project.text("a")),
+        (vec!["p.png".to_owned()], "3".into())
+    );
+}
+
+#[test]
+fn a_file_that_cannot_be_taken_away_is_told() {
+    let project = Project::new();
+    project.put("a", "0");
+    project.put("b", "0");
+    let (mut history, _) = project.open();
+    set(&mut history, "b", "1");
+    *project.broken.lock().unwrap() = Some("a");
+    // It can be read as far as this knows; only taking it away does not work.
+    let failed = history.run(act("x"), &writes([("a", None)]));
+    assert!(matches!(failed, Err(HistoryError::File(_))));
+    *project.broken.lock().unwrap() = None;
+    // The journal still works, and the first removal does not.
+    project.power.store(1, Ordering::Relaxed);
+    let failed = history.run(act("x"), &writes([("a", None)]));
+    assert!(matches!(failed, Err(HistoryError::File(_))));
+    assert_eq!(project.text("a"), "0");
+}
+
+#[test]
+fn a_change_of_an_unknown_text_is_written_whole_only_once() {
+    let project = Project::new();
+    let long = "word ".repeat(200);
+    project.put("a", &long);
+    let (mut history, _) = project.try_open().unwrap();
+    // Nothing at all has changed.
+    assert!(
+        !history
+            .run(act("same"), &writes([("a", Some(&long))]))
+            .unwrap()
+    );
+    let more = writes([("a", Some(&format!("{long}!")))]);
+    history.run(act("x"), &more).unwrap();
+    let first = project.text(JOURNAL).len();
+    assert!(first > 2 * long.len());
+    let more = writes([("a", Some(&format!("{long}!!")))]);
+    history.run(act("x"), &more).unwrap();
+    let more = writes([("b", Some("new"))]);
+    history.run(act("x"), &more).unwrap();
+    let second = project.text(JOURNAL).len();
+    assert!(second < first + 1_000, "{first} {second}");
+}
+
+#[test]
+fn a_step_that_was_put_together_is_not_taken_back_twice() {
+    let project = Project::new();
+    project.put("a", "0");
+    let (mut history, _) = project.open();
+    for text in ["1", "2", "3"] {
+        set(&mut history, "a", text);
+    }
+    project.wait(3 * DAY);
+    history.undo().unwrap();
+    history.undo().unwrap();
+    assert_eq!(project.text("a"), "1");
+    // It needs the steps that it took back, so only the first one is old.
+    history.thin().unwrap();
+    let mut history = project.open().0;
+    assert_eq!(history.steps(), [1, 2]);
+    history.undo().unwrap();
+    assert_eq!(project.text("a"), "0");
+    while history.redo().unwrap().is_some() {}
+    assert_eq!((project.text("a"), history.steps()), ("3".into(), [3, 0]));
+}
+
+#[test]
+fn what_never_came_to_an_end_stays_together_with_its_end() {
+    let project = Project::new();
+    project.put("a", "0");
+    let (mut history, _) = project.open();
+    set(&mut history, "a", "1");
+    let mut files = writes([("a", Some("2")), ("b", Some("2"))]);
+    for picture in ["p.png", "q.png"] {
+        files.insert(picture.to_owned(), Some(vec![0xff]));
+    }
+    // The journal has it, and one of the pictures arrives before the power goes.
+    project.power.store(2, Ordering::Relaxed);
+    assert!(history.run(act("both"), &files).is_err());
+    project.power.store(usize::MAX, Ordering::Relaxed);
+    project.wait(3 * DAY);
+    let (mut history, _) = project.open();
+    assert_eq!((project.text("a"), history.steps()), ("1".into(), [1, 0]));
+    history.thin().unwrap();
+    let (mut history, found) = project.open();
+    assert_eq!((found, history.steps()), (Found::default(), [1, 0]));
+    history.undo().unwrap();
+    assert_eq!(project.text("a"), "0");
+}
+
+#[test]
+fn hours_become_days_after_a_week() {
+    let project = Project::new();
+    project.put("a", "0");
+    let (mut history, _) = project.open();
+    for text in ["1", "2", "3"] {
+        set(&mut history, "a", text);
+        project.wait(HOUR);
+    }
+    project.wait(2 * DAY);
+    assert!(history.thin().unwrap());
+    assert_eq!(history.moments().count(), 3);
+    project.wait(6 * DAY);
+    assert!(history.thin().unwrap());
+    assert_eq!(history.moments().count(), 1);
+    history.undo().unwrap();
+    assert_eq!(project.text("a"), "0");
 }

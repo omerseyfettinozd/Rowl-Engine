@@ -61,72 +61,35 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_project_close(ulong project);
 
         /// <summary>
-        ///  The project with its chapters and scenes, as JSON.
+        ///  Does what an author wants. `command` is JSON such as
+        ///  `{"do": "set", "target": "&lt;id&gt;", "path": "/title", "value": "Garden"}`; see `Command` in
+        ///  `rowl-editor-core` for all of them. What came of it is in `rowl_answer`.
         ///
         ///  # Safety
         ///  See the promise of the caller in the description of the library.
         /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_outline", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_outline(ulong project, byte* buffer, nuint size, nuint* needed);
+        [DllImport(__DllName, EntryPoint = "rowl_run", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_run(ulong project, byte* command, nuint length);
 
         /// <summary>
-        ///  Everything that is not right in the project, as JSON.
+        ///  Asks something. `question` is JSON such as `{"ask": "scene", "id": "&lt;id&gt;"}`; see `Ask` in
+        ///  `rowl-editor-core` for all of them. The answer is in `rowl_answer`.
         ///
         ///  # Safety
         ///  See the promise of the caller in the description of the library.
         /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_problems", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_problems(ulong project, byte* buffer, nuint size, nuint* needed);
+        [DllImport(__DllName, EntryPoint = "rowl_ask", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_ask(ulong project, byte* question, nuint length);
 
         /// <summary>
-        ///  The objects of a scene with the names of their components, as JSON.
+        ///  What the last `rowl_run` or `rowl_ask` of this thread that worked had to say, as JSON. It can
+        ///  be read as often as wanted until the next one.
         ///
         ///  # Safety
         ///  See the promise of the caller in the description of the library.
         /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_scene", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_scene(ulong project, byte* id, nuint id_length, byte* buffer, nuint size, nuint* needed);
-
-        /// <summary>
-        ///  A component with its data and the description of its fields, as JSON.
-        ///
-        ///  # Safety
-        ///  See the promise of the caller in the description of the library.
-        /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_component", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_component(ulong project, byte* id, nuint id_length, byte* buffer, nuint size, nuint* needed);
-
-        /// <summary>
-        ///  Changes one value and writes its file. `path` leads from the thing with the id to the value,
-        ///  such as `/data/lines/0/text`. `value` is JSON; when it is null the value goes away. With
-        ///  `join` other than 0 it becomes one step with the change before if that was the same value.
-        ///
-        ///  # Safety
-        ///  See the promise of the caller in the description of the library.
-        /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_set", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_set(ulong project, byte* id, nuint id_length, byte* path, nuint path_length, byte* value, nuint value_length, byte join);
-
-        /// <summary>
-        ///  Takes the last change back.
-        /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_undo", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_undo(ulong project);
-
-        /// <summary>
-        ///  Does again what was taken back.
-        /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_redo", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_redo(ulong project);
-
-        /// <summary>
-        ///  How many changes can be taken back, and how many done again.
-        ///
-        ///  # Safety
-        ///  See the promise of the caller in the description of the library.
-        /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_history", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_history(ulong project, uint* undo, uint* redo);
+        [DllImport(__DllName, EntryPoint = "rowl_answer", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_answer(byte* buffer, nuint size, nuint* needed);
 
         /// <summary>
         ///  Looks for changes of other programs; `changed` becomes 1 if there are any.

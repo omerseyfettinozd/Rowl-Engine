@@ -75,13 +75,16 @@ fn line(entry: &Entry) -> Result<Vec<u8>, HistoryError> {
 }
 
 impl Store {
-    /// `None` when somebody else writes there already.
+    /// `None` when somebody else writes there already, or nobody can.
     pub(crate) fn open(
         storage: Arc<dyn Storage>,
     ) -> Result<Option<(Self, Option<Saved>)>, HistoryError> {
-        let Some(claim) = storage.claim(&path("lock")?)? else {
-            return Ok(None);
+        let claim = match storage.claim(&path("lock")?) {
+            // A project that can only be looked at.
+            Err(error) if error.kind() == FileErrorKind::Denied => None,
+            claim => claim?,
         };
+        let Some(claim) = claim else { return Ok(None) };
         let mut store = Self {
             storage,
             number: 0,

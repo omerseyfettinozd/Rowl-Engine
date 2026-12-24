@@ -278,7 +278,7 @@ public sealed class EditorTests : IDisposable
         game.SceneText = "{";
         await shell.ReturnAsync();
         await Until(() => issues.Issues.Count > 0, "an issue");
-        Assert.Contains("a.scene.json", issues.Issues[0].Path, StringComparison.Ordinal);
+        Assert.Contains("a.scene.json", issues.Issues[0].File, StringComparison.Ordinal);
     });
 
     [Fact]
@@ -327,7 +327,8 @@ public sealed class EditorTests : IDisposable
         line.Text = "Sonra";
         await Until(() => line.Error is not null, "the mistake");
         Assert.Contains("yeniden başladı", shell.Notice, StringComparison.Ordinal);
-        Assert.False(shell.UndoCommand.CanExecute(null));
+        // The steps are on the disk, so they are still there.
+        Assert.True(shell.UndoCommand.CanExecute(null));
         line.Text = "Daha sonra";
         await Until(() => game.SceneText.Contains("Daha sonra", StringComparison.Ordinal), "the next change");
         await Until(() => line.Error is null, "no mistake");
