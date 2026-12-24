@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Rowl.Editor.Core;
+using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.UI.Theme;
+
+namespace Rowl.Editor.UI.Panels;
+
+/// <summary>
+/// Shows the panels of the workspace: boxes that share the room, with edges between them, and others
+/// above. Everything can be taken with the pointer; what it means is decided by <see cref="Desk"/>.
+/// </summary>
+public sealed class DeskView : Panel
+{
+    private const double Gap = 6;
+    private readonly ShellViewModel shell;
+    private readonly PanelViews views;
+    private readonly bool canSetApart;
+    private readonly List<BoxView> boxes = [];
+    private readonly List<EdgeView> edges = [];
+    private readonly Dictionary<BoxView, Area> places = [];
+    private readonly Border mark = new() { Classes = { "drop" }, IsVisible = false, IsHitTestVisible = false };
+    private readonly Border hint = new() { Classes = { "hint" }, IsVisible = false, IsHitTestVisible = false, Child = new TextBlock() };
+    private readonly WrapPanel empty = new() { ItemSpacing = 8, LineSpacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly Control nothing;
+    private readonly Dictionary<string, WeakReference<Control>> focused = [];
+    private readonly BoxMenus menus;
+    private Desk? shown;
+    private bool narrow;
+
+    public DeskView(ShellViewModel shell, PanelViews views, bool canSetApart)
+    {
+        (this.shell, this.views, this.canSetApart) = (shell, views, canSetApart);
+        menus = new BoxMenus(
+            (from, panel) => PanelMenu(from, id => shell.Arrange(desk => desk.OpenIn(id, panel))),
+            MoreMenu,
+            panel => shell.Arrange(desk => desk.ToggleFull(panel)),
+            panel => shell.Arrange(desk => desk.Close(panel)));
+        nothing = new StackPanel
+        {
+            Spacing = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { new TextBlock { Text = Words.Get("Workspace.Empty"), Classes = { "second" }, TextAlignment = TextAlignment.Center }, empty },
+        };
+        (mark.ZIndex, hint.ZIndex) = (3, 4);
+        Background = Brushes.Transparent;
+        _ = new DeskDrag(this, shell);
+        AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <summary>On a phone all panels are in one box; where they are on larger screens stays as it was.</summary>
+    public bool Narrow
+    {
+        get => narrow;
+        set
+        {
+            if (narrow != value)
+            {
+                narrow = value;
+                Show(shell.Desk);
+            }
+        }
+    }
+
+    internal IEnumerable<BoxView> Boxes => boxes;
+
+    internal Area Room => new(0, 0, Bounds.Width, Bounds.Height);
+
+    internal Area PlaceOf(BoxView box) => places[box];
+
+    /// <summary>The panels that are not to be found in this workspace, and those that are.</summary>
+    public void PanelMenu(Control from, Action<string> open)
+    {
+        var menu = new MenuFlyout();
+        foreach (var panel in shell.Registry.All.OrderBy(panel => shell.Desk.Now.Has(panel.Id) || shell.Desk.IsApart(panel.Id)))
+        {
+            var there = shell.Desk.Now.Has(panel.Id) || shell.Desk.IsApart(panel.Id);
+            var item = Item(panel.Icon, Words.Get(panel.TitleKey), "", () => open(panel.Id));
+            item.Classes.Set("there", there);
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(from);
+    }
+
+    public void Show(Desk desk)
+    {
+        var before = shown;
+        shown = desk;
+        var now = desk.Now;
+        List<(TabsLayout Tabs, bool Loose)> wanted = narrow
+            ? now.Panels.ToList() is { Count: > 0 } all ? [(new TabsLayout(all, now.Focus ?? all[0]), false)] : []
+            : now.Full is { } full
+                ? [(now.Tiles?.BoxOf(full) is { } around ? around with { Front = full } : new TabsLayout(full), false)]
+                : [
+                    .. now.Tiles?.Boxes(Room).Select(one => (one.Box, false)) ?? [],
+                    .. now.Loose.Select(one => (new TabsLayout(one.Panel), true)),
+                ];
+
+        // A box stays the one it is if it shows the same panel: who drags or writes in it is not disturbed.
+        var free = boxes.ToList();
+        BoxView? Take(Func<BoxView, bool> fits)
+        {
+            var found = free.Find(one => fits(one));
+            _ = found is not null && free.Remove(found);
+            return found;
+        }
+        var taken = wanted.Select(one => Take(old => old.Front == one.Tabs.Front)).ToList();
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            taken[i] ??= Take(old => old.Tabs.Any(tab => wanted[i].Tabs.Tabs.Contains(tab.Panel)));
+        }
+        foreach (var old in free)
+        {
+            old.Release();
+            Children.Remove(old);
+        }
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            taken[i]?.Release(unless: wanted[i].Tabs.Front);
+        }
+        boxes.Clear();
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var box = taken[i];
+            if (box is null)
+            {
+                box = new BoxView(views, shell.Registry, menus);
+                box.Chosen += id => shell.Arrange(desk => desk.FocusOn(id));
+                Children.Add(box);
+            }
+            var (tabs, loose) = wanted[i];
+            box.IsLoose = loose;
+            // Those above lie in the order in which they were used.
+            box.ZIndex = loose ? 2 : 0;
+            box.Show(tabs, desk.Now.Focus is { } focus && focus == tabs.Front && wanted.Count > 1, now.Full is not null && !narrow);
+            boxes.Add(box);
+        }
+        foreach (var loose in boxes.Where(box => box.IsLoose).ToList())
+        {
+            var at = Children.IndexOf(loose);
+            if (at != Children.Count - 1 && Children.Skip(at + 1).Any(other => other is BoxView { IsLoose: true } above && boxes.IndexOf(above) < boxes.IndexOf(loose)))
+            {
+                Children.Move(at, Children.Count - 1);
+            }
+        }
+        ShowEdges(narrow || now.Full is not null ? null : now.Tiles as SplitLayout);
+        ShowEmpty(boxes.Count == 0);
+        // Who drags an edge does not wait until everything is drawn.
+        Place(Room);
+        foreach (var above in new[] { mark, hint }.Where(above => !Children.Contains(above)))
+        {
+            Children.Add(above);
+        }
+        InvalidateMeasure();
+        InvalidateArrange();
+        if (before is not null && before.Now.Focus != now.Focus)
+        {
+            Focus(now.Focus);
+        }
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var room = new Area(0, 0, Real(availableSize.Width), Real(availableSize.Height));
+        Place(room);
+        foreach (var child in Children)
+        {
+            child.Measure(child switch
+            {
+                BoxView box when places.TryGetValue(box, out var area) => new Size(area.Width, area.Height),
+                EdgeView { Between: { Split: not null } between } => EdgeRect(between.Split, between.Area).Size,
+                _ => new Size(room.Width, room.Height),
+            });
+        }
+        return new Size(room.Width, room.Height);
+
+        static double Real(double value) => double.IsFinite(value) ? value : 0;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var room = new Area(0, 0, finalSize.Width, finalSize.Height);
+        shell.Room = room;
+        Place(room);
+        foreach (var child in Children)
+        {
+            child.Arrange(child switch
+            {
+                BoxView box when places.TryGetValue(box, out var area) => new Rect(area.X, area.Y, area.Width, area.Height),
+                EdgeView { Between: { Split: not null } between } => EdgeRect(between.Split, between.Area),
+                _ when child == mark => marked,
+                _ when child == hint => new Rect(hinted, hint.DesiredSize),
+                _ => new Rect(finalSize),
+            });
+        }
+        return finalSize;
+    }
+
+    private Rect marked;
+    private Point hinted;
+
+    /// <summary>Shows where something would go; nothing with null.</summary>
+    internal void Mark(Area? area, string? text, Point pointer)
+    {
+        mark.IsVisible = area is not null;
+        if (area is not null)
+        {
+            marked = new Rect(area.X, area.Y, area.Width, area.Height);
+        }
+        hint.IsVisible = text is not null;
+        ((TextBlock)hint.Child!).Text = text;
+        hint.Measure(Size.Infinity);
+        hinted = new Point(
+            Math.Clamp(pointer.X + 14, 0, Math.Max(Bounds.Width - hint.DesiredSize.Width, 0)),
+            Math.Clamp(pointer.Y + 18, 0, Math.Max(Bounds.Height - hint.DesiredSize.Height, 0)));
+        InvalidateArrange();
+    }
+
+    private static Rect EdgeRect(SplitLayout split, Area area)
+    {
+        var (first, _) = area.Split(split.Stacked, split.ShareIn(area));
+        return split.Stacked
+            ? new Rect(area.X, first.Bottom - (Gap / 2), area.Width, Gap)
+            : new Rect(first.Right - (Gap / 2), area.Y, Gap, area.Height);
+    }
+
+    private void Place(Area room)
+    {
+        places.Clear();
+        if (shown?.Now is not { } now)
+        {
+            return;
+        }
+        if (narrow || now.Full is not null)
+        {
+            boxes.ForEach(box => places[box] = room);
+            return;
+        }
+        var tiles = now.Tiles?.Boxes(room).ToList() ?? [];
+        foreach (var box in boxes)
+        {
+            if (box.IsLoose)
+            {
+                places[box] = now.Loose.First(loose => loose.Panel == box.Front).Area.Within(room);
+                continue;
+            }
+            var area = tiles.First(one => one.Box.Front == box.Front).Area;
+            // Half of the gap comes from each side, and nothing is lost at the outer edges.
+            var (left, top) = (area.X > room.X + 1 ? Gap / 2 : 0, area.Y > room.Y + 1 ? Gap / 2 : 0);
+            var (right, bottom) = (area.Right < room.Right - 1 ? Gap / 2 : 0, area.Bottom < room.Bottom - 1 ? Gap / 2 : 0);
+            places[box] = new Area(area.X + left, area.Y + top, Math.Max(area.Width - left - right, 0), Math.Max(area.Height - top - bottom, 0));
+        }
+        if (now.Tiles is SplitLayout split)
+        {
+            foreach (var (edge, (between, area)) in edges.Zip(split.Edges(room)))
+            {
+                edge.Show(between, area);
+            }
+        }
+    }
+
+    private void ShowEdges(SplitLayout? split)
+    {
+        var count = split?.Edges(Room).Count() ?? 0;
+        while (edges.Count > count)
+        {
+            Children.Remove(edges[^1]);
+            edges.RemoveAt(edges.Count - 1);
+        }
+        while (edges.Count < count)
+        {
+            var edge = new EdgeView { ZIndex = 1 };
+            edge.Moved += (between, share) => shell.Arrange(desk => desk.Resize(between, share));
+            edges.Add(edge);
+            Children.Add(edge);
+        }
+    }
+
+    private void ShowEmpty(bool isEmpty)
+    {
+        if (!isEmpty)
+        {
+            Children.Remove(nothing);
+            return;
+        }
+        empty.Children.Clear();
+        foreach (var panel in shell.Registry.All.Where(panel => !shell.Desk.IsApart(panel.Id)))
+        {
+            var button = new Button { Content = Labelled(panel.Icon, Words.Get(panel.TitleKey)) };
+            button.Click += (_, _) => shell.Arrange(desk => desk.Open(panel.Id, shell.Room));
+            empty.Children.Add(button);
+        }
+        if (!Children.Contains(nothing))
+        {
+            Children.Add(nothing);
+        }
+    }
+
+    private void MoreMenu(Control from, string panel)
+    {
+        var (desk, room) = (shell.Desk, shell.Room);
+        var loose = desk.Now.Loose.Any(one => one.Panel == panel);
+        var menu = new MenuFlyout();
+        void Add(string icon, string action, Func<Desk, Desk> change, string? word = null) => menu.Items.Add(Item(
+            icon, Words.Get(word ?? $"Action.{action}"), shell.Actions.All.FirstOrDefault(one => one.Id == action)?.Keys ?? "", () => shell.Arrange(change)));
+        if (!narrow)
+        {
+            Add(desk.Now.Full == panel ? "Restore" : "Maximize", "full", now => now.ToggleFull(panel));
+            Add(loose ? "Layout" : "Float", "loose", now => loose ? now.Fasten(panel, room) : now.Loosen(panel, DeskActions.Middle(room)));
+            if (canSetApart)
+            {
+                Add("Popout", "apart", now => now.SetApart(panel, new Area(0, 0, room.Width / 2, room.Height / 2)));
+            }
+            if (!loose)
+            {
+                Add("Rotate", "turn", now => now.Turn(panel));
+            }
+        }
+        if (desk.Workspaces.Count > 1)
+        {
+            menu.Items.Add(new Separator());
+            foreach (var (there, number) in desk.Workspaces.Select((one, at) => (one, at + 1)).Where(one => one.one.Id != desk.Current))
+            {
+                menu.Items.Add(Item(
+                    "Jump", Words.Get("Panel.SendTo", WorkspaceBar.NameOf(there)), $"Alt+Shift+{number}",
+                    () => shell.Arrange(now => now.Send(panel, there.Id, room))));
+            }
+        }
+        menu.Items.Add(new Separator());
+        Add("Close", "close-panel", now => now.Close(panel));
+        ((MenuItem)menu.Items[^1]!).Classes.Add("danger");
+        menu.ShowAt(from);
+    }
+
+    internal static MenuItem Item(string icon, string text, string keys, Action run)
+    {
+        var item = new MenuItem { Header = text, Icon = new Icon { Kind = icon }, InputGesture = Keyboard.Read(keys).FirstOrDefault() };
+        item.Click += (_, _) => run();
+        return item;
+    }
+
+    internal static Control Labelled(string icon, string text) => new StackPanel
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = 6,
+        Children = { new Icon { Kind = icon }, new TextBlock { Text = text } },
+    };
+
+    /// <summary>Whoever does something in a panel wants to go on there.</summary>
+    private void OnFocus(object? sender, RoutedEventArgs what)
+    {
+        if (what.Source is not Control control || control.FindAncestorOfType<BoxView>(includeSelf: true) is not { } box)
+        {
+            return;
+        }
+        if (box.Shown is { } panel && panel.IsVisualAncestorOf(control))
+        {
+            focused[box.Front] = new WeakReference<Control>(control);
+        }
+        // A tab only gets its panel when it is clicked.
+        if (control is not PanelTab && shell.Desk.Now.Has(box.Front))
+        {
+            shell.Arrange(desk => desk.FocusOn(box.Front));
+        }
+    }
+
+    /// <summary>The keyboard goes where the author went: to the same place as last time.</summary>
+    private void Focus(string? panel)
+    {
+        if (panel is null || boxes.Find(box => box.Front == panel) is not { } box
+            || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual now && box.IsVisualAncestorOf(now))
+        {
+            return;
+        }
+        UpdateLayout();
+        var last = focused.TryGetValue(panel, out var known) && known.TryGetTarget(out var control) && box.IsVisualAncestorOf(control) ? control : null;
+        if (last?.Focus() != true)
+        {
+            box.Tabs.First(tab => tab.IsFront).Focus();
+        }
+    }
+}

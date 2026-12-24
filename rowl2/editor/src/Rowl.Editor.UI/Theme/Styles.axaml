@@ -183,6 +183,90 @@
     <Setter Property="Foreground" Value="{DynamicResource Rowl.DangerInk}" />
   </Style>
 
+  <Style Selector="Button.small">
+    <Setter Property="Width" Value="26" />
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="26" />
+  </Style>
+
+  <!-- Panels: a box with tabs, the edges between them, and where one would go -->
+  <Style Selector="Border.box">
+    <Setter Property="Background" Value="{DynamicResource Rowl.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineThin}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Border.box.loose">
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Line}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BoxShadow" Value="0 4 8 -2 #60000000, 0 16 32 -8 #70000000" />
+  </Style>
+  <Style Selector="Border.box.focused">
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
+  </Style>
+  <Style Selector="Border.box Border.head">
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineThin}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Button.tab">
+    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="MinWidth" Value="32" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.TextSecond}" />
+    </Style>
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.LineThin}" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
+    </Style>
+    <Style Selector="^.front /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
+    </Style>
+    <Style Selector="^.target /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.AccentDrop}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
+    </Style>
+  </Style>
+  <Style Selector="Border.workspaces">
+    <Setter Property="Background" Value="{DynamicResource Rowl.Panel}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="2" />
+  </Style>
+  <Style Selector="Border.edge">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="3" />
+  </Style>
+  <Style Selector="Border.edge:pointerover, Border.edge:focus-visible">
+    <Setter Property="Background" Value="{DynamicResource Rowl.Accent}" />
+  </Style>
+  <Style Selector="Border.drop">
+    <Setter Property="Background" Value="{DynamicResource Rowl.AccentDrop}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Border.hint">
+    <Setter Property="Background" Value="{DynamicResource Rowl.Menu}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="10,5" />
+  </Style>
+  <Style Selector="MenuItem.danger">
+    <Setter Property="Foreground" Value="{DynamicResource Rowl.Error}" />
+  </Style>
+  <Style Selector="MenuItem.there">
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+
   <!-- Boxes to write in and lists to choose from -->
   <Style Selector="TextBox">
     <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Rowl.AccentInk}" />

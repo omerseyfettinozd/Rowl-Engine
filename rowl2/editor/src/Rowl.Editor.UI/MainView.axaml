@@ -2,14 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Rowl.Editor.Core.ViewModels"
              xmlns:ui="using:Rowl.Editor.UI"
+             xmlns:p="using:Rowl.Editor.UI.Panels"
              xmlns:t="using:Rowl.Editor.UI.Theme"
              x:Class="Rowl.Editor.UI.MainView"
              x:DataType="vm:ShellViewModel">
-  <UserControl.KeyBindings>
-    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
-    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
-    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
-  </UserControl.KeyBindings>
   <LayoutTransformControl x:Name="Scaled">
     <Panel>
       <DockPanel x:Name="Everything">
@@ -22,6 +18,11 @@
           <Button x:Name="Redo" Classes="icon" Command="{Binding RedoCommand}"
                   ToolTip.Tip="{ui:Word App.Redo}" AutomationProperties.Name="{ui:Word App.Redo}">
             <t:Icon Kind="Redo" />
+          </Button>
+          <p:WorkspaceBar x:Name="Workspaces" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="AddPanel" Classes="icon" Click="OnPanels" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  ToolTip.Tip="{ui:Word Panel.All}" AutomationProperties.Name="{ui:Word Panel.All}">
+            <t:Icon Kind="Layout" />
           </Button>
           <Button x:Name="Settings" Classes="icon" Click="OnSettings"
                   ToolTip.Tip="{ui:Word App.Settings}" AutomationProperties.Name="{ui:Word App.Settings}">

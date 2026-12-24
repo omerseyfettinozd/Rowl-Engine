@@ -2,7 +2,9 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Platform;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -24,11 +26,12 @@ public sealed partial class MainView : UserControl
     private readonly IPlatform platform;
     private readonly SettingsService settings;
     private readonly Look look;
-    private LayoutView? layout;
+    private readonly DispatcherTimer saving = new() { Interval = TimeSpan.FromSeconds(1) };
+    private DeskView? desk;
+    private ApartWindows? apart;
     private TopLevel? window;
     private bool narrow;
     private bool picking;
-    private string? front;
 
     /// <summary>Below this there is only room for one panel at a time.</summary>
     private const double Narrow = 600;
@@ -40,6 +43,13 @@ public sealed partial class MainView : UserControl
         this.views = views;
         DataContext = shell;
         InitializeComponent();
+        AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnEscape, RoutingStrategies.Bubble, handledEventsToo: true);
+        saving.Tick += (_, _) =>
+        {
+            saving.Stop();
+            shell.SaveLayout();
+        };
     }
 
     /// <summary>As large and as lively as the author wants it.</summary>
@@ -78,40 +88,79 @@ public sealed partial class MainView : UserControl
             case nameof(shell.Panels):
                 ShowPanels();
                 break;
-            case nameof(shell.Layout) when layout is not null:
-                ShowLayout();
+            case nameof(shell.Desk):
+                ShowDesk();
+                // Moving something changes this many times in a second.
+                saving.Stop();
+                saving.Start();
                 break;
         }
     }
 
     private void ShowPanels()
     {
-        layout = shell.Panels is { } panels
-            ? new LayoutView(new PanelViews(views, panels), shell.Registry, Change)
-            : null;
-        ShowLayout();
-        Place.Child = layout;
+        CloseWindows();
+        var panels = shell.Panels is { } open ? new PanelViews(views, open) : null;
+        desk = panels is null ? null : new DeskView(shell, panels, CanSetApart) { Narrow = narrow };
+        apart = panels is not null && CanSetApart ? new ApartWindows(shell, panels, look) : null;
+        Place.Child = desk;
+        ShowDesk();
     }
 
-    /// <summary>On a phone all panels are in one box; where they are on larger screens stays as it was.</summary>
-    private void ShowLayout()
+    /// <summary>Phones and tablets have one window.</summary>
+    private static bool CanSetApart => Application.Current?.ApplicationLifetime is not ISingleViewApplicationLifetime;
+
+    private void ShowDesk()
     {
-        var panels = shell.Layout.Panels.ToList();
-        layout?.Show(narrow ? new TabsLayout(panels, front is { } one && panels.Contains(one) ? one : panels[0]) : shell.Layout);
+        Workspaces.Show(shell);
+        // A panel that got its own window must be let go of first, and the other way round.
+        apart?.Leave(shell.Desk);
+        desk?.Show(shell.Desk);
+        apart?.Show(shell.Desk, window as Window);
     }
 
-    private void Change(PanelLayout next)
+    private void CloseWindows()
     {
-        if (narrow)
+        apart?.Dispose();
+        apart = null;
+    }
+
+    private void OnPanels(object? sender, RoutedEventArgs what) =>
+        desk?.PanelMenu(AddPanel, id => shell.Arrange(now => now.Open(id, shell.Room)));
+
+    /// <summary>
+    /// Keys that are held together with others come before what is written in, or a box would undo only
+    /// its own letters; single ones come after it.
+    /// </summary>
+    private void OnKeyFirst(object? sender, KeyEventArgs what)
+    {
+        if ((what.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None && Front.Child is null)
         {
-            front = (next as TabsLayout)?.Front;
-            ShowLayout();
-        }
-        else
-        {
-            shell.Layout = next;
+            Run(what);
         }
     }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || Front.Child is not null)
+        {
+            return;
+        }
+        Run(e);
+    }
+
+    /// <summary>Boxes to write in also want this key, though most often for nothing.</summary>
+    private void OnEscape(object? sender, KeyEventArgs what)
+    {
+        if (what is { Key: Key.Escape, KeyModifiers: KeyModifiers.None } && Front.Child is null && shell.Desk.Now.Full is not null)
+        {
+            shell.Arrange(now => now.LeaveFull());
+            what.Handled = true;
+        }
+    }
+
+    private void Run(KeyEventArgs what) => what.Handled |= Keyboard.Find(shell.Actions, what)?.TryRun() == true;
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
@@ -119,7 +168,10 @@ public sealed partial class MainView : UserControl
         if (narrow != e.NewSize.Width < Narrow)
         {
             narrow = !narrow;
-            ShowLayout();
+            if (desk is not null)
+            {
+                desk.Narrow = narrow;
+            }
         }
         Dispatcher.UIThread.Post(FitKeyboard);
     }
@@ -129,8 +181,8 @@ public sealed partial class MainView : UserControl
         base.OnAttachedToVisualTree(e);
         // On a phone the editor lives longer than its window, and must not hold on to old ones.
         shell.PropertyChanged += OnShell;
-        ShowPanels();
         window = TopLevel.GetTopLevel(this);
+        ShowPanels();
         window?.Classes.Set("touch", platform.IsTouch);
         look.Changed += Fit;
         Fit();
@@ -159,6 +211,8 @@ public sealed partial class MainView : UserControl
         shell.PropertyChanged -= OnShell;
         look.Changed -= Fit;
         CloseSettings();
+        CloseWindows();
+        Place.Child = desk = null;
         window = null;
         base.OnDetachedFromVisualTree(e);
     }

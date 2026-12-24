@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.VisualTree;
+using Rowl.Editor.Core;
+using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.UI.Theme;
+
+namespace Rowl.Editor.UI.Panels;
+
+/// <summary>The workspaces side by side, and a button for one more. Panels can be let go of here.</summary>
+public sealed class WorkspaceBar : Border
+{
+    private readonly StackPanel all = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private ShellViewModel? shell;
+
+    public WorkspaceBar()
+    {
+        Classes.Add("workspaces");
+        Child = all;
+        AutomationProperties.SetName(this, Words.Get("Workspace.All"));
+    }
+
+    protected override Type StyleKeyOverride => typeof(Border);
+
+    public static string NameOf(Workspace one) => one.Name ?? Words.Get($"Workspace.{one.Id}");
+
+    public void Show(ShellViewModel model)
+    {
+        shell = model;
+        var desk = model.Desk;
+        if (!all.Children.OfType<Button>().SkipLast(1).Select(button => (button.Tag, button.Content)).SequenceEqual(
+            desk.Workspaces.Select(one => ((object?)one.Id, (object?)NameOf(one)))))
+        {
+            all.Children.Clear();
+            foreach (var one in desk.Workspaces)
+            {
+                all.Children.Add(Choice(one));
+            }
+            var add = new Button { Classes = { "icon", "small" }, Content = new Icon { Kind = "Plus", Size = 14 } };
+            ToolTip.SetTip(add, Words.Get("Workspace.New"));
+            AutomationProperties.SetName(add, Words.Get("Workspace.New"));
+            add.Click += (_, _) => model.Arrange(now => now.AddWorkspace(Unused(now)));
+            all.Children.Add(add);
+        }
+        foreach (var button in all.Children.OfType<Button>())
+        {
+            var front = button.Tag as string == desk.Current;
+            button.Classes.Set("front", front);
+            AutomationProperties.SetItemStatus(button, front ? Words.Get("Panel.Front") : null);
+        }
+    }
+
+    /// <summary>The workspace at a place, seen from another control.</summary>
+    internal static string? At(Visual from, Point place) => Of(from)?.all.Children.OfType<Button>().FirstOrDefault(button =>
+        button.Tag is string && from.TranslatePoint(place, button) is { } inside && new Rect(button.Bounds.Size).Contains(inside))?.Tag as string;
+
+    /// <summary>Shows that something would go there.</summary>
+    internal static void Mark(Visual from, string? workspace)
+    {
+        foreach (var button in Of(from)?.all.Children.OfType<Button>() ?? [])
+        {
+            button.Classes.Set("target", workspace is not null && button.Tag as string == workspace);
+        }
+    }
+
+    private static WorkspaceBar? Of(Visual from) =>
+        from.FindAncestorOfType<MainView>()?.GetVisualDescendants().OfType<WorkspaceBar>().FirstOrDefault();
+
+    /// <summary>A number that no workspace has in its name.</summary>
+    private static string Unused(Desk desk) => Enumerable.Range(desk.Workspaces.Count + 1, 100)
+        .Select(number => Words.Get("Workspace.Own", number))
+        .First(name => desk.Workspaces.All(one => NameOf(one) != name));
+
+    private Button Choice(Workspace one)
+    {
+        var button = new Button { Classes = { "tab" }, Tag = one.Id, Content = NameOf(one) };
+        button.Click += (_, _) => shell!.Arrange(desk => desk.GoTo(one.Id));
+        button.DoubleTapped += (_, _) => Rename(button, one);
+        var menu = new MenuFlyout();
+        menu.Items.Add(DeskView.Item("Edit", Words.Get("Workspace.Rename"), "", () => Rename(button, one)));
+        var remove = DeskView.Item("Trash", Words.Get("Workspace.Remove"), "", () => shell!.Arrange(desk => desk.RemoveWorkspace(one.Id)));
+        remove.Classes.Add("danger");
+        menu.Items.Add(remove);
+        menu.Opening += (_, _) => remove.IsEnabled = shell!.Desk.Workspaces.Count > 1;
+        button.ContextFlyout = menu;
+        return button;
+    }
+
+    /// <summary>What was written counts however the box is left, only not with Escape.</summary>
+    private void Rename(Button button, Workspace one)
+    {
+        var box = new TextBox { Text = NameOf(one), Width = 200, MaxLength = 40 };
+        AutomationProperties.SetName(box, Words.Get("Workspace.Rename"));
+        var flyout = new Flyout { Content = box };
+        var keep = true;
+        box.KeyDown += (_, what) =>
+        {
+            if (what.Key is Key.Enter or Key.Escape)
+            {
+                (keep, what.Handled) = (what.Key == Key.Enter, true);
+                flyout.Hide();
+            }
+        };
+        flyout.Opened += (_, _) =>
+        {
+            box.Focus();
+            box.SelectAll();
+        };
+        flyout.Closed += (_, _) =>
+        {
+            if (keep && box.Text != NameOf(one))
+            {
+                shell!.Arrange(desk => desk.Rename(one.Id, box.Text ?? ""));
+            }
+        };
+        FlyoutBase.SetAttachedFlyout(button, flyout);
+        flyout.ShowAt(button);
+    }
+}

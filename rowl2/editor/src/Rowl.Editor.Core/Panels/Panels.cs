@@ -13,6 +13,9 @@ public interface IPanelDescriptor
 
     string TitleKey { get; }
 
+    /// <summary>The name of its picture.</summary>
+    string Icon { get; }
+
     PhonePanelBehavior PhoneBehavior { get; }
 
     IPanelViewModel CreateViewModel(IEditorServices services);
@@ -46,7 +49,7 @@ public sealed record EditorServices(
     IProject Project, ICommandBus Commands, IEventBus Events, ISelectionService Selection) : IEditorServices;
 
 public sealed record PanelDescriptor(
-    string Id, string TitleKey, PhonePanelBehavior PhoneBehavior, Func<IEditorServices, IPanelViewModel> Create)
+    string Id, string TitleKey, string Icon, PhonePanelBehavior PhoneBehavior, Func<IEditorServices, IPanelViewModel> Create)
     : IPanelDescriptor
 {
     public IPanelViewModel CreateViewModel(IEditorServices services) => Create(services);

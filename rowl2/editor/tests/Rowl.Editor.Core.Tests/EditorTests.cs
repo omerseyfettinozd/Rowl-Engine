@@ -354,7 +354,7 @@ public sealed class EditorTests : IDisposable
         var made = new List<string>();
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
-        registry.Add(new PanelDescriptor("author.own", "Own", PhonePanelBehavior.ModeOnly, services =>
+        registry.Add(new PanelDescriptor("author.own", "Own", "Puzzle", PhonePanelBehavior.ModeOnly, services =>
         {
             made.Add("own");
             return new IssuesViewModel(services);
@@ -362,13 +362,13 @@ public sealed class EditorTests : IDisposable
         Assert.Throws<ArgumentException>(() => registry.Add(registry.All[0]));
         Run(async () =>
         {
-            store.Text = BuiltInPanels.DefaultLayout.Move("author.own", BuiltInPanels.Scene, PanelSide.Below).Save();
+            store.Text = BuiltInPanels.DefaultDesk.Open("author.own", new Area(0, 0, 1280, 720)).Save();
             using var shell = new ShellViewModel(registry, store);
-            Assert.Contains("author.own", shell.Layout.Panels);
+            Assert.Contains("author.own", shell.Desk.Now.Panels);
             await shell.OpenAsync(game.Folder);
             Assert.Empty(made);
             var own = shell.Panels!.Get("author.own");
-            shell.Layout = shell.Layout.Move("author.own", BuiltInPanels.Scenes, PanelSide.Inside);
+            shell.Arrange(desk => desk.Move("author.own", BuiltInPanels.Scenes, PanelSide.Inside));
             Assert.Same(own, shell.Panels.Get("author.own"));
             Assert.Throws<KeyNotFoundException>(() => shell.Panels.Get("nobody"));
         });
@@ -378,8 +378,38 @@ public sealed class EditorTests : IDisposable
         var plain = new PanelRegistry();
         BuiltInPanels.AddTo(plain);
         using var next = new ShellViewModel(plain, store);
-        Assert.Equal(BuiltInPanels.DefaultLayout.Panels.Order(), next.Layout.Panels.Order());
+        Assert.Equal(BuiltInPanels.DefaultDesk.Now.Panels.Order(), next.Desk.Now.Panels.Order());
     }
+
+    [Fact]
+    public void Panels_are_moved_with_the_keyboard() => Run(() =>
+    {
+        var registry = new PanelRegistry();
+        BuiltInPanels.AddTo(registry);
+        using var shell = new ShellViewModel(registry, store) { Room = new Area(0, 0, 1200, 800) };
+        bool Do(string action) => shell.Actions.Find(action).TryRun();
+        Assert.Equal(BuiltInPanels.Scenes, shell.Desk.Now.Focus);
+        Assert.False(Do("focus-left"));
+        Assert.True(Do("focus-right"));
+        Assert.Equal(BuiltInPanels.Scene, shell.Desk.Now.Focus);
+        Assert.True(Do("swap-left") && Do("turn") && Do("edge-right"));
+        Assert.Equal(BuiltInPanels.Scene, shell.Desk.Now.Panels.First());
+        Assert.True(Do("full") && !Do("focus-right") && Do("full"));
+        Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 1);
+        Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 0);
+        Assert.True(Do("send-2") && !shell.Desk.Now.Has(BuiltInPanels.Scene) && !Do("workspace-4"));
+        Assert.True(Do("workspace-2"));
+        Assert.Equal("flow", shell.Desk.Current);
+        while (shell.Desk.Now.Focus is not null)
+        {
+            Assert.True(Do("close-panel"));
+        }
+        Assert.False(Do("close-panel") || Do("full") || Do("undo") || Do("send-1"));
+        Assert.All(shell.Actions.All, action => Assert.DoesNotContain("Action.", action.Name, StringComparison.Ordinal));
+        var keys = shell.Actions.All.SelectMany(action => action.Keys.Split('|')).ToList();
+        Assert.Equal(keys.Distinct(), keys);
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public void Everybody_on_the_list_is_told_until_they_leave()

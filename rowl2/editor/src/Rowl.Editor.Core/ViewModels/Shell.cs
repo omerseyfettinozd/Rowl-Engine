@@ -18,7 +18,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public partial PanelSet? Panels { get; private set; }
 
     [ObservableProperty]
-    public partial PanelLayout Layout { get; set; }
+    public partial Desk Desk { get; private set; }
+
+    /// <summary>How much room all panels have together.</summary>
+    public Area Room { get; set; } = new(0, 0, 1280, 720);
 
     [ObservableProperty]
     public partial string Title { get; private set; } = Words.Get("App.Title");
@@ -39,11 +42,20 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Registry = registry;
         this.store = store;
         var saved = store.Read();
-        Layout = (saved is null ? null : PanelLayout.Load(saved, id => registry.Find(id) is not null))
-            ?? BuiltInPanels.DefaultLayout;
+        Desk = (saved is null ? null : Desk.Load(saved, id => registry.Find(id) is not null)) ?? BuiltInPanels.DefaultDesk;
+        Actions = new ActionRegistry();
+        Actions.Add("undo", "Ctrl+Z", () => UndoCommand.Execute(null), () => UndoCommand.CanExecute(null));
+        Actions.Add("redo", "Ctrl+Y|Ctrl+Shift+Z", () => RedoCommand.Execute(null), () => RedoCommand.CanExecute(null));
+        DeskActions.AddTo(Actions, this);
     }
 
     public IPanelRegistry Registry { get; }
+
+    /// <summary>Everything that can be done from the keyboard.</summary>
+    public ActionRegistry Actions { get; }
+
+    /// <summary>Puts panels somewhere else.</summary>
+    public void Arrange(Func<Desk, Desk> change) => Desk = change(Desk);
 
     /// <summary>The folder of the open project.</summary>
     public string? Folder => session?.Folder;
@@ -52,7 +64,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void Tell(string notice) => Notice = notice;
 
     /// <summary>Phones end programs without telling them, so this is done whenever nobody looks.</summary>
-    public void SaveLayout() => store.Write(Layout.Save());
+    public void SaveLayout() => store.Write(Desk.Save());
 
     /// <summary>Opens the folder of a project; the one before is closed if that worked.</summary>
     public async Task<bool> OpenAsync(string folder)
@@ -160,19 +172,23 @@ public static class BuiltInPanels
     public const string Inspector = "rowl.inspector";
     public const string Issues = "rowl.issues";
 
-    public static PanelLayout DefaultLayout { get; } = new SplitLayout(
+    /// <summary>The workspaces that the editor comes with.</summary>
+    public static Desk DefaultDesk => new(
+        new Workspace("write", DefaultLayout), new Workspace("flow", DefaultLayout), new Workspace("scene", DefaultLayout));
+
+    private static PanelLayout DefaultLayout { get; } = new SplitLayout(
         false, 0.22, new TabsLayout(Scenes),
         new SplitLayout(false, 0.64, new TabsLayout(Scene), new TabsLayout(Inspector, Issues)));
 
     public static void AddTo(IPanelRegistry registry)
     {
         registry.Add(new PanelDescriptor(
-            Scenes, "Panel.Scenes", PhonePanelBehavior.PrimaryTab, services => new ScenesViewModel(services)));
+            Scenes, "Panel.Scenes", "Folder", PhonePanelBehavior.PrimaryTab, services => new ScenesViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Scene, "Panel.Scene", PhonePanelBehavior.PrimaryTab, services => new SceneViewModel(services)));
+            Scene, "Panel.Scene", "Image", PhonePanelBehavior.PrimaryTab, services => new SceneViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Inspector, "Panel.Inspector", PhonePanelBehavior.BottomSheet, services => new InspectorViewModel(services)));
+            Inspector, "Panel.Inspector", "Sliders", PhonePanelBehavior.BottomSheet, services => new InspectorViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Issues, "Panel.Issues", PhonePanelBehavior.ModeOnly, services => new IssuesViewModel(services)));
+            Issues, "Panel.Issues", "Warn", PhonePanelBehavior.ModeOnly, services => new IssuesViewModel(services)));
     }
 }

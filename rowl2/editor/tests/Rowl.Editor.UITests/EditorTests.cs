@@ -98,6 +98,13 @@ public sealed class EditorTests : IDisposable
     private IEnumerable<T> All<T>()
         where T : Visual => window.GetVisualDescendants().OfType<T>();
 
+    private T Named<T>()
+        where T : Visual => All<T>().Single();
+
+    /// <summary>The tab of a panel.</summary>
+    private Button Tab(string panel) => All<Button>().Single(button =>
+        button.Classes.Contains("tab") && Avalonia.Automation.AutomationProperties.GetName(button) == Words.Get(shell.Registry.Find(panel)!.TitleKey));
+
     private T Panel<T>(string id) => (T)shell.Panels!.Get(id);
 
     /// <summary>Opens the game and clicks its only object.</summary>
@@ -197,16 +204,16 @@ public sealed class EditorTests : IDisposable
         await Open();
         var (editor, scene) = (All<TextEditor>().First(), All<CopySceneView>().Single());
         await Until(() => Panel<SceneViewModel>(BuiltInPanels.Scene).Drawn > 0, "a picture");
-        shell.Layout = shell.Layout.Move(BuiltInPanels.Inspector, BuiltInPanels.Scenes, PanelSide.Below)
-            .Move(BuiltInPanels.Scene, BuiltInPanels.Issues, PanelSide.Above);
+        shell.Arrange(desk => desk.Move(BuiltInPanels.Inspector, BuiltInPanels.Scenes, PanelSide.Below)
+            .Move(BuiltInPanels.Scene, BuiltInPanels.Issues, PanelSide.Above));
         window.UpdateLayout();
         Assert.Same(editor, All<TextEditor>().First());
         Assert.Same(scene, All<CopySceneView>().Single());
         // Behind another panel it is not seen, and comes back as it was.
-        shell.Layout = shell.Layout.Move(BuiltInPanels.Issues, BuiltInPanels.Inspector, PanelSide.Inside);
+        shell.Arrange(desk => desk.Move(BuiltInPanels.Issues, BuiltInPanels.Inspector, PanelSide.Inside));
         window.UpdateLayout();
         Assert.Empty(All<TextEditor>());
-        Click(All<ToggleButton>().Single(tab => tab.Tag as string == BuiltInPanels.Inspector));
+        Click(Tab(BuiltInPanels.Inspector));
         window.UpdateLayout();
         Assert.Same(editor, All<TextEditor>().First());
     }
@@ -215,12 +222,11 @@ public sealed class EditorTests : IDisposable
     public async Task An_edge_is_moved_and_remembered()
     {
         await Open();
-        var edge = All<GridSplitter>().First(edge => edge.ResizeDirection == GridResizeDirection.Columns);
-        var from = edge.TranslatePoint(new Point(2, 200), window)!.Value;
+        var from = Named<DeskView>().TranslatePoint(new Point(((SplitLayout)shell.Desk.Now.Tiles!).Share * Named<DeskView>().Bounds.Width, 200), window)!.Value;
         window.MouseDown(from, MouseButton.Left);
         window.MouseMove(from + new Point(100, 0));
         window.MouseUp(from + new Point(100, 0), MouseButton.Left);
-        var share = ((SplitLayout)shell.Layout).Share;
+        var share = ((SplitLayout)shell.Desk.Now.Tiles!).Share;
         Assert.InRange(share, 0.28, 0.32);
     }
 
@@ -228,23 +234,23 @@ public sealed class EditorTests : IDisposable
     public async Task A_phone_has_all_panels_in_one_box_and_a_larger_screen_its_own_again()
     {
         await shell.OpenAsync(game.Folder);
-        var before = shell.Layout;
+        var before = shell.Desk.Now.Tiles;
         window.Width = 360;
         Dispatcher.UIThread.RunJobs();
 
         Assert.Single(All<ScenesView>());
         Assert.Empty(All<CopySceneView>());
-        Click(All<ToggleButton>().Single(tab => tab.Tag as string == BuiltInPanels.Scene));
+        Click(Tab(BuiltInPanels.Scene));
         window.UpdateLayout();
         Assert.Empty(All<ScenesView>());
         Assert.Single(All<CopySceneView>());
-        Assert.Equal(before, shell.Layout);
+        Assert.Equal(before, shell.Desk.Now.Tiles);
 
         window.Width = 1200;
         Dispatcher.UIThread.RunJobs();
         Assert.Single(All<ScenesView>());
         Assert.Single(All<CopySceneView>());
-        Assert.Equal(before, shell.Layout);
+        Assert.Equal(before, shell.Desk.Now.Tiles);
     }
 
     [AvaloniaFact]
@@ -300,6 +306,168 @@ public sealed class EditorTests : IDisposable
             .Any(text => text is { Text: "Bir sayı yaz", IsVisible: true }), "the mistake");
         box.Text = "1,5";
         await Until(() => game.SceneText.Contains("\"scale\": 1.5", StringComparison.Ordinal), "the file");
+    }
+
+    /// <summary>Takes something with the pointer and lets go of it elsewhere.</summary>
+    private void Drag(Point from, Point to, RawInputModifiers held = RawInputModifiers.None, MouseButton button = MouseButton.Left)
+    {
+        var pressed = held | (button == MouseButton.Left ? RawInputModifiers.LeftMouseButton : RawInputModifiers.RightMouseButton);
+        window.MouseMove(from, held);
+        window.MouseDown(from, button, held);
+        window.MouseMove(from + ((to - from) / 2), pressed);
+        window.MouseMove(to, pressed);
+        Look($"drag-{++dragged}");
+        window.MouseUp(to, button, held);
+        window.UpdateLayout();
+    }
+
+    private int dragged;
+
+    private Point Middle(Visual what) => what.TranslatePoint(new Point(what.Bounds.Width / 2, what.Bounds.Height / 2), window)!.Value;
+
+    /// <summary>A place in the room of all panels, in parts of it.</summary>
+    private Point In(double x, double y)
+    {
+        var desk = Named<DeskView>();
+        return desk.TranslatePoint(new Point(desk.Bounds.Width * x, desk.Bounds.Height * y), window)!.Value;
+    }
+
+    [AvaloniaFact]
+    public async Task Panels_are_taken_with_the_pointer()
+    {
+        await Open();
+        Workspace Now() => shell.Desk.Now;
+        string Order() => string.Join(' ', Now().Panels.Select(panel => panel["rowl.".Length..]));
+        Look("desk");
+        // Beside another one, into the box of another one, and to the outermost edge.
+        Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.45, 0.95));
+        Assert.Equal("scenes scene issues inspector", Order());
+        Assert.Equal(BuiltInPanels.Issues, Now().Focus);
+        Drag(Middle(Tab(BuiltInPanels.Issues)), Middle(Tab(BuiltInPanels.Scenes)) - new Point(30, 0));
+        Assert.Equal([BuiltInPanels.Issues, BuiltInPanels.Scenes], Now().Tiles!.BoxOf(BuiltInPanels.Scenes)!.Tabs);
+        Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.5, 0.999));
+        Assert.Equal("scenes scene inspector issues", Order());
+        Assert.True(((SplitLayout)Now().Tiles!).Stacked);
+
+        // With Shift above the others, where it is moved, made larger, and brought back.
+        Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.5, 0.4), RawInputModifiers.Shift);
+        var loose = Now().Loose.Single();
+        Drag(Middle(Tab(BuiltInPanels.Issues)), Middle(Tab(BuiltInPanels.Issues)) + new Point(-100, 50));
+        Assert.Equal(loose.Area.X - 100, Now().Loose.Single().Area.X, 3);
+        Assert.Equal(loose.Area.Y + 50, Now().Loose.Single().Area.Y, 3);
+        loose = Now().Loose.Single();
+        var corner = Named<DeskView>().TranslatePoint(new Point(loose.Area.Right - 2, loose.Area.Bottom - 2), window)!.Value;
+        Drag(corner, corner + new Point(40, 30));
+        Assert.Equal(loose.Area.Width + 40, Now().Loose.Single().Area.Width, 3);
+        Assert.Equal(loose.Area.Height + 30, Now().Loose.Single().Area.Height, 3);
+        Look("desk-loose");
+
+        // Escape brings back where it was.
+        var before = shell.Desk;
+        window.MouseDown(Middle(Tab(BuiltInPanels.Issues)), MouseButton.Left);
+        window.MouseMove(In(0.1, 0.1), RawInputModifiers.LeftMouseButton);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.MouseUp(In(0.1, 0.1), MouseButton.Left);
+        Assert.Equal(before.Save(), shell.Desk.Save());
+
+        // To another workspace, over its name.
+        Drag(Middle(Tab(BuiltInPanels.Scene)), Middle(All<Button>().Single(button => button.Tag as string == "flow")));
+        Assert.False(Now().Has(BuiltInPanels.Scene));
+
+        // Anywhere in a panel with Alt, and the edges with the other button.
+        Drag(In(0.9, 0.8), In(0.02, 0.8), RawInputModifiers.Alt);
+        Assert.Equal(BuiltInPanels.Inspector, Now().Tiles!.Panels.First());
+        var share = ((SplitLayout)Now().Tiles!).Share;
+        Drag(In(0.1, 0.9), In(0.2, 0.9), RawInputModifiers.Alt, MouseButton.Right);
+        Assert.Equal(share + 0.1, ((SplitLayout)Now().Tiles!).Share, 2);
+    }
+
+    [AvaloniaFact]
+    public async Task Panels_are_moved_and_closed_with_keys_while_somebody_writes()
+    {
+        await Open();
+        Workspace Now() => shell.Desk.Now;
+        var editor = All<TextEditor>().First();
+        editor.BringIntoView();
+        window.UpdateLayout();
+        Click(editor);
+        Assert.Equal(BuiltInPanels.Inspector, Now().Focus);
+        window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Alt);
+        window.UpdateLayout();
+        Assert.Empty(All<CopySceneView>());
+        Look("desk-full");
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.UpdateLayout();
+        Assert.Null(Now().Full);
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Alt);
+        Assert.Equal(BuiltInPanels.Scene, Now().Focus);
+        Assert.False(editor.IsKeyboardFocusWithin);
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Alt);
+        Assert.True(editor.IsKeyboardFocusWithin);
+        window.KeyPressQwerty(PhysicalKey.Digit2, RawInputModifiers.Alt | RawInputModifiers.Shift);
+        window.UpdateLayout();
+        Assert.False(Now().Has(BuiltInPanels.Inspector));
+        window.KeyPressQwerty(PhysicalKey.Digit2, RawInputModifiers.Alt);
+        window.UpdateLayout();
+        Assert.Same(editor, All<TextEditor>().First());
+        while (Now().Focus is not null)
+        {
+            window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.Alt);
+        }
+        window.UpdateLayout();
+        Look("desk-empty");
+        Click(All<Button>().First(button => button is { Content: StackPanel { Children: [Icon, TextBlock { Text: "Denetçi" }] } }));
+        window.UpdateLayout();
+        Assert.Same(editor, All<TextEditor>().First());
+        Assert.Equal("Merhaba.", editor.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task A_panel_has_a_window_of_its_own_until_that_is_closed()
+    {
+        await Open();
+        var scene = Named<CopySceneView>();
+        shell.Arrange(desk => desk.SetApart(BuiltInPanels.Scene, new Area(0, 0, 600, 400)));
+        window.UpdateLayout();
+        Assert.Empty(All<CopySceneView>());
+        var own = (Window)TopLevel.GetTopLevel(scene)!;
+        Assert.NotSame(window, own);
+        Assert.Equal((600.0, 400.0), (own.Width, own.Height));
+        own.Width = 700;
+        await Until(() => shell.Desk.Apart.Single().Area.Width == 700, "the new size");
+        own.Close();
+        window.UpdateLayout();
+        Assert.Same(scene, Named<CopySceneView>());
+        Assert.True(shell.Desk.Now.Has(BuiltInPanels.Scene));
+    }
+
+    [AvaloniaFact]
+    public async Task A_workspace_is_made_named_and_removed()
+    {
+        await Open();
+        Button Choice(string name) => Named<WorkspaceBar>().GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == name);
+        Click(Named<WorkspaceBar>().GetVisualDescendants().OfType<Button>().Last());
+        window.UpdateLayout();
+        Assert.Equal("own-1", shell.Desk.Current);
+        Assert.Empty(All<BoxView>());
+        var made = Choice("Alan 4");
+        var menu = (MenuFlyout)made.ContextFlyout!;
+        menu.ShowAt(made);
+        ((MenuItem)menu.Items[0]!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        var naming = (Flyout)FlyoutBase.GetAttachedFlyout(made)!;
+        await Until(() => naming.IsOpen, "the box for the name");
+        ((TextBox)naming.Content!).Text = "Ses";
+        // Nobody pressed Enter, and it still counts.
+        Click(Choice("Yaz"));
+        window.UpdateLayout();
+        Click(Choice("Yaz"));
+        window.UpdateLayout();
+        Assert.NotNull(Choice("Ses"));
+        Assert.Equal("write", shell.Desk.Current);
+        Look("workspaces");
+        shell.Arrange(desk => desk.RemoveWorkspace("own-1"));
+        Assert.Equal(3, shell.Desk.Workspaces.Count);
     }
 
     private T Named<T>(string name)

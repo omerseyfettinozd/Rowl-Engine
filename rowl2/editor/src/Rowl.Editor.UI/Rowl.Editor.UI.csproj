@@ -11,4 +11,7 @@
     <ProjectReference Include="../Rowl.Editor.Core/Rowl.Editor.Core.csproj" />
     <ProjectReference Include="../Rowl.Bridge/Rowl.Bridge.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rowl.Editor.UITests" />
+  </ItemGroup>
 </Project>
