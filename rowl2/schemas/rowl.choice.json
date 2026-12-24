@@ -48,7 +48,10 @@
           "name": "when",
           "type": "string",
           "label": "Schema.Choice.Options.When",
-          "default": ""
+          "default": "",
+          "inspector": {
+            "source": "condition"
+          }
         },
         {
           "name": "label",

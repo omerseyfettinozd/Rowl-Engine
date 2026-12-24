@@ -43,17 +43,23 @@ internal static class Trial
 
     private static async Task<string> MeasureAsync(ShellViewModel shell, Window window)
     {
-        var scenes = (ScenesViewModel)shell.Panels!.Get(BuiltInPanels.Scenes);
+        _ = shell.Panels!.Get(BuiltInPanels.Scenes);
+        var objects = (ObjectsViewModel)shell.Panels.Get(BuiltInPanels.Objects);
         var inspector = (InspectorViewModel)shell.Panels.Get(BuiltInPanels.Inspector);
         var scene = (SceneViewModel)shell.Panels.Get(BuiltInPanels.Scene);
         FieldViewModel? line = null;
-        await Until(() => scenes.Objects.Count > 0 && scene.Drawn > 0, "the first picture");
-        foreach (var item in scenes.Objects.ToList())
+        await Until(() => objects.Rows.Count > 0 && scene.Drawn > 0, "the first picture");
+        foreach (var item in objects.Rows.ToList())
         {
-            scenes.SelectedObject = item;
+            objects.Selected = item;
             await Task.Delay(200);
+            // The first line may be in a list that is closed.
+            while (inspector.Components.SelectMany(component => component.Fields).FirstOrDefault(field => field is { IsHeading: true, IsOpen: false }) is { } closed)
+            {
+                closed.Toggle();
+            }
             line = inspector.Components.SelectMany(component => component.Fields)
-                .FirstOrDefault(field => field is { Kind: FieldKind.LongText, IsHeading: false });
+                .FirstOrDefault(field => field is { Kind: FieldKind.LongText });
             if (line is not null)
             {
                 break;

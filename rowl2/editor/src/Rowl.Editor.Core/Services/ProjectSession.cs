@@ -34,10 +34,13 @@ public interface IProject
     /// <summary>Where a text is written, titles and names before others.</summary>
     Task<SearchAnswer> SearchAsync(string text, int count);
 
-    /// <summary>Draws a scene into <paramref name="pixels"/> and tells what could not be shown.</summary>
     /// <summary>All images, sounds and other files of the project.</summary>
     Task<IReadOnlyList<AssetEntry>> AssetsAsync();
 
+    /// <summary>The kinds of components, those of the project itself too.</summary>
+    Task<IReadOnlyList<ComponentKind>> TypesAsync();
+
+    /// <summary>Draws a scene into <paramref name="pixels"/> and tells what could not be shown.</summary>
     Task<PictureAbout> DrawAsync(PictureView view, int width, int height, Memory<byte> pixels);
 
     /// <summary>Looks for changes of other programs.</summary>
@@ -107,6 +110,9 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<SearchAnswer> SearchAsync(string text, int count) => Ask(
         project => Read(project.Ask(new JsonObject { ["ask"] = "search", ["text"] = text, ["count"] = count }.ToJsonString()), EngineJson.Default.SearchAnswer));
+
+    public Task<IReadOnlyList<ComponentKind>> TypesAsync() =>
+        Ask(project => Read(project.Ask("""{"ask": "types"}"""), EngineJson.Default.IReadOnlyListComponentKind));
 
     public Task<IReadOnlyList<AssetEntry>> AssetsAsync() =>
         Ask(project => Read(project.Ask("""{"ask": "assets"}"""), EngineJson.Default.IReadOnlyListAssetEntry));

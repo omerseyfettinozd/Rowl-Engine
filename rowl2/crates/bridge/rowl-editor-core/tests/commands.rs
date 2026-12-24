@@ -1339,3 +1339,34 @@ fn the_whole_story_is_seen_at_once() {
     }
     book.check();
 }
+
+#[test]
+fn what_can_be_chosen_is_in_the_outline() {
+    let (mut book, _, scene, _) = story();
+    let style = book.run(json!({"do": "add_file", "kind": "style", "name": "Kutu"}));
+    let money = json!({"id": "00000000-0000-7000-8000-0000000000f1", "name": "para",
+        "type": "list<int>", "default": []});
+    book.run(json!({"do": "set", "target": "file:variables.json", "path": "/variables", "value": [money]}));
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["styles"][0]["id"], style.as_str());
+    assert_eq!(outline["styles"][0]["name"], "Kutu");
+    assert_eq!(
+        outline["variables"],
+        json!([{"id": "00000000-0000-7000-8000-0000000000f1", "name": "para", "type": "list<int>"}])
+    );
+
+    let object = book.run(json!({"do": "add_object", "scene": scene, "name": "Kedi",
+        "components": [{"type": "rowl.transform", "data": {"layer": 3}}]}));
+    let own = |book: &mut Book| {
+        let scene = book.ask(json!({"ask": "scene", "id": scene}));
+        let objects = scene["objects"].as_array().unwrap().clone();
+        (objects.into_iter().find(|one| one["id"] == object.as_str())).unwrap()
+    };
+    let cat = own(&mut book);
+    assert_eq!((&cat["layer"], &cat["locked"]), (&json!(3), &json!(false)));
+    book.run(json!({"do": "set", "target": object, "path": "/locked", "value": true}));
+    assert_eq!(own(&mut book)["locked"], true);
+    // The game does not mind, and a copy is locked too.
+    assert_eq!(book.ask(json!({"ask": "problems"})), json!([]));
+    book.check();
+}

@@ -57,7 +57,10 @@
           "name": "expression",
           "type": "string",
           "label": "Schema.Dialogue.Lines.Expression",
-          "default": ""
+          "default": "",
+          "inspector": {
+            "source": "speaker_character.expressions"
+          }
         }
       ]
     },

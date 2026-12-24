@@ -118,14 +118,17 @@ public sealed class EditorTests : IDisposable
 
     private T Panel<T>(string id) => (T)shell.Panels!.Get(id);
 
+    private List<ListBoxItem> RowsOf(string panel) =>
+        [.. All<TreePanel>().Single(tree => tree.DataContext == shell.Panels!.Get(panel)).GetVisualDescendants().OfType<ListBoxItem>().OrderBy(row => row.Bounds.Y)];
+
     /// <summary>Opens the game where all panels are seen, and clicks its only object.</summary>
     private async Task Open()
     {
         Assert.True(await shell.OpenAsync(game.Folder), shell.Notice);
         Assert.True(shell.Actions.Find("workspace-3").TryRun());
-        await Until(() => Panel<ScenesViewModel>(BuiltInPanels.Scenes).Objects.Count == 1, "objects");
+        await Until(() => Panel<ObjectsViewModel>(BuiltInPanels.Objects).Rows.Count == 1, "objects");
         window.UpdateLayout();
-        Click(All<ListBox>().Single(list => list.Name == "Objects").GetVisualDescendants().OfType<ListBoxItem>().First());
+        Click(RowsOf(BuiltInPanels.Objects)[0]);
         await Until(() => All<TextEditor>().Count() == 2, "the lines of the dialogue");
         window.UpdateLayout();
     }
@@ -251,17 +254,17 @@ public sealed class EditorTests : IDisposable
         window.Width = 360;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Single(All<ScenesView>());
+        Assert.Single(All<TreePanel>());
         Assert.Empty(All<CopySceneView>());
         Click(Tab(BuiltInPanels.Scene));
         window.UpdateLayout();
-        Assert.Empty(All<ScenesView>());
+        Assert.Empty(All<TreePanel>());
         Assert.Single(All<CopySceneView>());
         Assert.Equal(before, shell.Desk.Now.Tiles);
 
         window.Width = 1200;
         Dispatcher.UIThread.RunJobs();
-        Assert.Single(All<ScenesView>());
+        Assert.Equal(2, All<TreePanel>().Count());
         Assert.Single(All<CopySceneView>());
         Assert.Equal(before, shell.Desk.Now.Tiles);
     }
@@ -354,12 +357,12 @@ public sealed class EditorTests : IDisposable
         Look("desk");
         // Beside another one, into the box of another one, and to the outermost edge.
         Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.45, 0.95));
-        Assert.Equal("scenes scene issues inspector", Order());
+        Assert.Equal("scenes objects scene issues inspector", Order());
         Assert.Equal(BuiltInPanels.Issues, Now().Focus);
         Drag(Middle(Tab(BuiltInPanels.Issues)), Middle(Tab(BuiltInPanels.Scenes)) - new Point(30, 0));
         Assert.Equal([BuiltInPanels.Issues, BuiltInPanels.Scenes], Now().Tiles!.BoxOf(BuiltInPanels.Scenes)!.Tabs);
         Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.5, 0.999));
-        Assert.Equal("scenes scene inspector issues", Order());
+        Assert.Equal("scenes objects scene inspector issues", Order());
         Assert.True(((SplitLayout)Now().Tiles!).Stacked);
 
         // With Shift above the others, where it is moved, made larger, and brought back.
@@ -388,7 +391,7 @@ public sealed class EditorTests : IDisposable
         Assert.False(Now().Has(BuiltInPanels.Scene));
 
         // Anywhere in a panel with Alt, and the edges with the other button.
-        Drag(In(0.9, 0.8), In(0.02, 0.8), RawInputModifiers.Alt);
+        Drag(In(0.9, 0.8), In(0.001, 0.8), RawInputModifiers.Alt);
         Assert.Equal(BuiltInPanels.Inspector, Now().Tiles!.Panels.First());
         var share = ((SplitLayout)Now().Tiles!).Share;
         Drag(In(0.1, 0.9), In(0.2, 0.9), RawInputModifiers.Alt, MouseButton.Right);
@@ -470,7 +473,7 @@ public sealed class EditorTests : IDisposable
         Assert.Equal(Path.Combine(shelf.Home, "Fener"), shell.Folder);
         await Until(() => shelf.List() is [{ Cover: not null }], "the cover");
         window.UpdateLayout();
-        await Until(() => Panel<ScenesViewModel>(BuiltInPanels.Scenes).Objects.Count == 3, "objects");
+        await Until(() => Panel<ObjectsViewModel>(BuiltInPanels.Objects).Rows.Count == 3, "objects");
         await Task.Delay(300);
         window.UpdateLayout();
         Look("home-project");
@@ -707,6 +710,169 @@ public sealed class EditorTests : IDisposable
         window.TouchEnd(one, beside + new Point(0, 50));
         Assert.True(flow.IsSettled);
         Assert.Equal(offset + 50, canvas.OffsetY, 3);
+    }
+
+    [AvaloniaFact]
+    public async Task Trees_are_changed_with_mouse_fingers_and_keys()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-3").TryRun());
+        window.UpdateLayout();
+        var (scenes, objects) = (Panel<ScenesViewModel>(BuiltInPanels.Scenes), Panel<ObjectsViewModel>(BuiltInPanels.Objects));
+        await Until(() => objects.Rows.Count == 3, "objects");
+        window.UpdateLayout();
+        string Names() => string.Join('|', objects.Rows.Select(row => new string('>', row.Depth) + row.Name));
+        ListBoxItem Of(TreeViewModel tree, string id) => All<ListBoxItem>().Single(item => item.DataContext is TreeRow row && row.Id == id && tree.Rows.Contains(row));
+        Point At(string id, double part) => Of(objects, id).TranslatePoint(new Point(90, Of(objects, id).Bounds.Height * part), window)!.Value;
+        var (talk, keeper, back) = (objects.Rows[0], objects.Rows[1], objects.Rows[2]);
+        async Task Becomes(string names)
+        {
+            await Until(() => Names() == names, $"{names}, and not {Names()}");
+            window.UpdateLayout();
+        }
+
+        // Dragged with a mouse: behind the other one, on it, and nowhere with Escape.
+        Drag(At(keeper.Id, 0.5), At(back.Id, 0.9));
+        await Becomes($"{talk.Name}|{back.Name}|{keeper.Name}");
+        Drag(At(keeper.Id, 0.5), At(back.Id, 0.1));
+        await Becomes($"{talk.Name}|{keeper.Name}|{back.Name}");
+        Drag(At(keeper.Id, 0.5), At(back.Id, 0.5));
+        await Becomes($"{talk.Name}|{back.Name}|>{keeper.Name}");
+        window.MouseDown(At(keeper.Id, 0.5), MouseButton.Left);
+        window.MouseMove(At(talk.Id, 0.1), RawInputModifiers.LeftMouseButton);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.MouseUp(At(talk.Id, 0.1), MouseButton.Left);
+        Look("tree");
+        // The keys close and open, and go to what it is in.
+        Click(Of(objects, keeper.Id));
+        Assert.Equal(keeper.Id, objects.Selected?.Id);
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        Assert.Equal(back.Id, objects.Selected?.Id);
+        window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        await Becomes($"{talk.Name}|{back.Name}");
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        await Becomes($"{talk.Name}|{back.Name}|>{keeper.Name}");
+
+        // A finger that rests takes it, and one that goes on at once does not.
+        var finger = window.TouchBegin(At(keeper.Id, 0.5));
+        await Task.Delay(550);
+        window.TouchMove(finger, At(back.Id, 0.4));
+        window.TouchMove(finger, At(back.Id, 0.1));
+        window.TouchEnd(finger, At(back.Id, 0.1));
+        await Becomes($"{talk.Name}|{keeper.Name}|{back.Name}");
+        finger = window.TouchBegin(At(keeper.Id, 0.5));
+        window.TouchMove(finger, At(back.Id, 0.5));
+        window.TouchMove(finger, At(back.Id, 0.9));
+        window.TouchEnd(finger, At(back.Id, 0.9));
+        await Task.Delay(100);
+        Assert.Equal($"{talk.Name}|{keeper.Name}|{back.Name}", Names());
+
+        // F2 writes the name where it stands; Escape keeps the old one.
+        Click(Of(objects, keeper.Id));
+        window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "Rename" }, "the box");
+        window.KeyTextInput("Bekçi 2");
+        Look("tree-name");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Becomes($"{talk.Name}|Bekçi 2|{back.Name}");
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        window.KeyTextInput("Yanlış");
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Equal($"{talk.Name}|Bekçi 2|{back.Name}", Names());
+        // What is written is kept when somebody goes elsewhere.
+        window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        window.KeyTextInput("Bekçi 3");
+        Click(Of(scenes, scenes.Rows[1].Id));
+        await Until(() => Names().Contains("Bekçi 3", StringComparison.Ordinal), "the name");
+        window.UpdateLayout();
+
+        // The eye and the lock are in the row.
+        Button Mark(string id, int at) => Of(objects, id).GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("mark")).ElementAt(at);
+        Click(Mark(keeper.Id, 0));
+        await Until(() => objects.Rows.Any(row => row.Id == keeper.Id && !row.IsOn), "hidden");
+        window.UpdateLayout();
+        Click(Mark(keeper.Id, 1));
+        await Until(() => objects.Rows.Any(row => row.Id == keeper.Id && row.IsLocked), "locked");
+        window.UpdateLayout();
+        Look("tree-marks");
+
+        // A scene goes into another chapter.
+        scenes.New()[1].Run!();
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "Rename" }, "a name for the chapter");
+        window.KeyTextInput("Son");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => scenes.Rows[^1].Name == "Son", "the chapter");
+        window.UpdateLayout();
+        var moved = scenes.Rows[1];
+        Drag(Middle(Of(scenes, moved.Id)), Middle(Of(scenes, scenes.Rows[^1].Id)));
+        await Until(() => scenes.Rows[^1].Id == moved.Id, "it is there");
+        Assert.Null(scenes.Notice);
+        Assert.Null(objects.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task Every_kind_of_value_has_its_own_control()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-3").TryRun());
+        window.Height = 1400;
+        window.UpdateLayout();
+        var (objects, inspector) = (Panel<ObjectsViewModel>(BuiltInPanels.Objects), Panel<InspectorViewModel>(BuiltInPanels.Inspector));
+        await Until(() => objects.Rows.Count == 3, "objects");
+        objects.Selected = objects.Rows[1];
+        await Until(() => inspector.IsSettled && inspector.Components.Count > 2, "components");
+        window.UpdateLayout();
+        Look("inspector");
+        T Of<T>(string name)
+            where T : Control => All<T>().Single(control => Avalonia.Automation.AutomationProperties.GetName(control) == name && control.IsEffectivelyVisible);
+        FieldViewModel Field(string name) => inspector.Components.SelectMany(component => component.Fields).First(field => field.Name == name);
+
+        // Two numbers beside each other.
+        var place = Field(Words.Get("Schema.Transform.Position"));
+        var x = Of<TextBox>($"{place.Name} X");
+        x.Focus();
+        x.SelectAll();
+        window.KeyTextInput("123");
+        await Until(() => place.CanReset, "another place");
+        Assert.Equal("123", place.Text);
+        // A choice, in words.
+        var fit = inspector.Components.SelectMany(component => component.Fields).First(field => field.Kind == FieldKind.Choice);
+        var list = All<ComboBox>().First(box => box.IsEffectivelyVisible);
+        list.SelectedItem = fit.Choices.First(one => one.Value != fit.Text);
+        Assert.Equal(((FieldChoice)list.SelectedItem).Value, fit.Text);
+        // A file is chosen from a list, and another image is seen then.
+        PickList? asked = null;
+        shell.Picking += picks => asked = picks;
+        var image = inspector.Components.SelectMany(component => component.Fields).First(field => field.Kind == FieldKind.Pick);
+        Click(All<Button>().First(button => button.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(button)?.StartsWith($"{image.Name}: ", StringComparison.Ordinal) == true
+            && !button.Classes.Contains("small")));
+        await Until(() => asked is not null, "the list");
+        window.UpdateLayout();
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.UpdateLayout();
+
+        // Closed, all fields of the component are away, also for somebody who cannot see.
+        var part = inspector.Components[^1];
+        Click(Of<Button>(part.Title));
+        window.UpdateLayout();
+        Assert.Empty(part.Fields);
+        Click(Of<Button>(part.Title));
+        // One more component, with a list in it.
+        inspector.New().SelectMany(group => group.Inside!).Single(one => one.Name == Words.Get("Schema.Choice")).Run!();
+        await Until(() => inspector.IsSettled && inspector.Components.Any(one => one.Title == Words.Get("Schema.Choice")), "the choice");
+        window.UpdateLayout();
+        var options = Field(Words.Get("Schema.Choice.Options"));
+        Click(Of<Button>(Words.Get("Inspector.AddItem", options.Name)));
+        await Until(() => options.Summary == "1", "an option");
+        window.UpdateLayout();
+        Look("inspector-list");
+        // In a small panel the names are above.
+        window.Width = 700;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Look("inspector-small");
     }
 
     [AvaloniaFact]

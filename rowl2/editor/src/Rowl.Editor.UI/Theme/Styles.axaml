@@ -199,6 +199,45 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineStrong}" />
     </Style>
   </Style>
+  <!-- Switches in the rows of a tree: seen when somebody is at the row, or when they say something. -->
+  <Style Selector="Button.mark">
+    <Setter Property="Opacity" Value="0.3" />
+  </Style>
+  <Style Selector="ListBoxItem:selected Button.mark, ListBoxItem:pointerover Button.mark">
+    <Setter Property="Opacity" Value="0.7" />
+  </Style>
+  <Style Selector="Button.mark.special, Button.mark:pointerover, Button.mark:focus-visible">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="ListBox.narrow Button.mark:not(.special)">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <!-- Around what has no frame of its own. -->
+  <Style Selector="Border.field">
+    <Setter Property="Background" Value="{DynamicResource TextControlBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="8,5" />
+    <Style Selector="^:focus-within">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
+    </Style>
+  </Style>
+  <!-- A whole row that opens and closes what is below it. -->
+  <Style Selector="Button.row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.LineThin}" />
+    </Style>
+  </Style>
   <Style Selector="Button.small">
     <Setter Property="Width" Value="26" />
     <Setter Property="Height" Value="26" />

@@ -53,7 +53,10 @@
               "name": "easing",
               "type": "string",
               "label": "Schema.Animation.Tracks.Keys.Easing",
-              "default": "linear"
+              "default": "linear",
+              "inspector": {
+                "source": "curves"
+              }
             }
           ]
         }

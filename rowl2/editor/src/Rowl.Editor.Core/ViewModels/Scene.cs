@@ -32,6 +32,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     /// <summary>How long the small pictures wait until an author pauses.</summary>
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(250);
 
+    private readonly NewObjects maker;
     private readonly List<Small> smalls = [];
     private readonly List<PictureTrial> trials = [];
     private byte[] pixels = [];
@@ -66,6 +67,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     public SceneViewModel(IEditorServices services)
         : base(services)
     {
+        maker = new NewObjects(services, told => Notice = told, command => _ = RunNewAsync(command), () => IsClosed);
         scene = services.Selection.Scene;
         moment = services.Selection.Line;
         On<ProjectChanged>(what =>
@@ -358,6 +360,9 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
 
     private JsonObject? ObjectOf(string id) => Objects.FirstOrDefault(item => Text(item, "id") == id);
 
+    /// <summary>It can only be selected where all objects are listed, and it stays where it is.</summary>
+    public bool IsLocked(string id) => ObjectOf(id)?["locked"] is JsonValue value && value.TryGetValue<bool>(out var locked) && locked;
+
     public string NameOf(string id) => ObjectOf(id) is { } item ? Text(item, "name") : "";
 
     /// <summary>The boxes of texts have no scale that images have, and cannot be turned.</summary>
@@ -372,7 +377,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     {
         get
         {
-            if (Selected is not { } thing || ObjectOf(thing.Id) is not { } item)
+            if (Selected is not { } thing || ObjectOf(thing.Id) is not { } item || IsLocked(thing.Id))
             {
                 return [];
             }
@@ -397,14 +402,14 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     }
 
     /// <summary>What is at a place of the picture, the front first.</summary>
-    public IEnumerable<Thing> At(Spot at) => Things.Reverse().Where(one => one.IsVisible && one.Has(at));
+    public IEnumerable<Thing> At(Spot at) => Things.Reverse().Where(one => one.IsVisible && !IsLocked(one.Id) && one.Has(at));
 
     public void Select(string? id) => Services.Selection.SelectObject(id);
 
     /// <summary>The next one in the picture, or the one before.</summary>
     public void Step(int by)
     {
-        var seen = Things.Where(one => one.IsVisible).ToList();
+        var seen = Things.Where(one => one.IsVisible && !IsLocked(one.Id)).ToList();
         if (seen.Count > 0)
         {
             var now = seen.FindIndex(one => one.Id == Services.Selection.Object);
@@ -423,7 +428,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     public bool Begin(Grip grip, Spot at)
     {
         Cancel();
-        if (Selected is not { } thing || ObjectOf(thing.Id) is not { } item)
+        if (Selected is not { } thing || ObjectOf(thing.Id) is not { } item || IsLocked(thing.Id))
         {
             return false;
         }
@@ -683,127 +688,14 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
 
     // --- New objects ---
 
-    /// <summary>Everything that can be put into the scene.</summary>
-    public IReadOnlyList<Offer> New() =>
-    [
-        new Offer("Image", Words.Get("Scene.NewImage"), "", PickImage),
-        .. (outline?.Characters ?? []).Select(one => new Offer("Person", Words.Get("Scene.NewCharacter", one.Name), "", () => AddCharacter(one))),
-        .. Objects.Any(item => PartOf(item, Talk) is not null) ? Array.Empty<Offer>() :
-            [new Offer("Talk", Words.Get("Scene.NewTalk"), "", () => Add(Words.Get("Template.Dialogue"), [Part(Talk)], [Game.Width * 0.05, Game.Height * 0.76, Game.Width * 0.9, Game.Height * 0.19]))],
-        new Offer("Grid", Words.Get("Scene.NewEmpty"), "", () => Add(Words.Get("Scene.Object"), [], null)),
-    ];
-
-    private static JsonObject Part(string type, params (string Name, JsonNode? Value)[] data)
-    {
-        var fields = new JsonObject();
-        foreach (var (name, value) in data)
-        {
-            fields[name] = value;
-        }
-        return new JsonObject { ["type"] = type, ["data"] = fields };
-    }
-
-    private async void PickImage()
-    {
-        var here = scene;
-        IReadOnlyList<AssetEntry> assets;
-        try
-        {
-            assets = await Services.Project.AssetsAsync();
-        }
-        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
-        {
-            return;
-        }
-        if (IsClosed || scene != here)
-        {
-            return;
-        }
-        var images = assets.Where(one => one.Kind == "image").ToList();
-        if (images.Count == 0)
-        {
-            Notice = Words.Get("Scene.NoImages");
-            return;
-        }
-        Services.Events.Publish(new PickAsked(new ChoiceList(
-            Words.Get("Scene.PickImage"),
-            query => images.Where(one => one.Asset.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                .Select(one => new PaletteItem("Image", one.Name, one.Folder, "", () => AddImage(one))),
-            () => { })));
-    }
+    /// <summary>What can be added to the scene.</summary>
+    public IReadOnlyList<Offer> New() => maker.Offers(outline, Objects.Any(item => PartOf(item, Talk) is not null));
 
     /// <summary>Puts an image into the middle of the picture; one that is too large is made smaller.</summary>
-    public void AddImage(AssetEntry image) => AddSeen(Path.GetFileNameWithoutExtension(image.Name), [Part(Sprite, ("image", image.Asset), ("fit", "contain"))], stands: false);
+    public void AddImage(AssetEntry image) => maker.AddImage(image);
 
     /// <summary>Lets a character stand in the middle of the picture.</summary>
-    public void AddCharacter(CharacterEntry who) =>
-        AddSeen(who.Name, [Part(Sprite, ("fit", "contain")), Part(Character, ("definition", who.Id), ("expression", who.Expressions.Count > 0 ? who.Expressions[0] : "neutral"))], stands: true);
-
-    /// <summary>How large it is only the engine knows, so that is asked first.</summary>
-    private async void AddSeen(string name, IReadOnlyList<JsonObject> parts, bool stands)
-    {
-        if (scene is not { } here)
-        {
-            return;
-        }
-        var id = SceneScript.NewId();
-        var tried = written["objects"]?.DeepClone() as JsonArray ?? [];
-        var place = Part(Place);
-        tried.Add(new JsonObject
-        {
-            ["id"] = id,
-            ["name"] = name,
-            ["components"] = new JsonArray([.. parts.Prepend(place).Select(part =>
-            {
-                var copy = (JsonObject)part.DeepClone();
-                copy["id"] = SceneScript.NewId();
-                return (JsonNode)copy;
-            })]),
-        });
-        Placement? area = null;
-        try
-        {
-            var about = await Services.Project.DrawAsync(new PictureView(here, null, [new PictureTrial(here, "/objects", tried)]), 8, 8, new byte[256]);
-            area = about.Objects.Select(one => new Thing(one)).FirstOrDefault(one => one.Id == id)?.Area;
-        }
-        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
-        {
-            // Then it gets some size.
-        }
-        if (IsClosed || scene != here)
-        {
-            // Somebody has gone to another scene meanwhile.
-            return;
-        }
-        var (wide, high) = area is { Width: > 0, Height: > 0 } ? (area.Width, area.Height) : (Game.Width / 3, Game.Height / 2);
-        var part = Math.Min(1, Math.Min(Game.Width / wide, Game.Height * (stands ? 0.9 : 1) / high));
-        (wide, high) = (wide * part, high * part);
-        Add(name, parts, [(Game.Width - wide) / 2, stands ? Game.Height - high : (Game.Height - high) / 2, wide, high]);
-    }
-
-    private async void Add(string name, IReadOnlyList<JsonObject> parts, double[]? area)
-    {
-        if (scene is not { } here)
-        {
-            return;
-        }
-        // In front of all other images.
-        var layer = Objects.Select(item => PartOf(item, Place) is { } place && !IsTalk(item) ? Number(place["data"]?["layer"], 0) : 0).DefaultIfEmpty(0).Max();
-        var all = new JsonArray([.. parts.Select(part => part.DeepClone())]);
-        if (area is not null)
-        {
-            var place = Part(
-                Place,
-                ("position", new JsonArray(Math.Round(area[0]), Math.Round(area[1]))),
-                ("size", new JsonArray(Math.Round(area[2]), Math.Round(area[3]))));
-            if (layer != 0)
-            {
-                place["data"]!["layer"] = (long)layer;
-            }
-            all.Insert(0, place);
-        }
-        await RunNewAsync(new JsonObject { ["do"] = "add_object", ["scene"] = here, ["name"] = name, ["components"] = all });
-    }
+    public void AddCharacter(CharacterEntry who) => maker.AddCharacter(who);
 
     // --- What can be done ---
 
@@ -886,6 +778,10 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
         }
     }
 
+    private void Lock(string id) => Run(IsLocked(id)
+        ? new JsonObject { ["do"] = "unset", ["target"] = id, ["path"] = "/locked" }
+        : new JsonObject { ["do"] = "set", ["target"] = id, ["path"] = "/locked", ["value"] = true });
+
     public void Remove(string id)
     {
         if (Services.Selection.Object == id)
@@ -963,6 +859,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
             {
                 all.AddRange([Same("Up", "move-up", Words.Get("Scene.Forward")), Same("Down", "move-down", Words.Get("Scene.Back"))]);
             }
+            all.Add(new Offer("Lock", Words.Get(IsLocked(thing.Id) ? "Objects.Unlock" : "Objects.Lock"), "", () => Lock(thing.Id)));
             all.AddRange([Same("Plus", "duplicate"), Same("Save", "copy"), Same("Close", "cut")]);
         }
         all.Add(Same("Save", "paste"));

@@ -49,7 +49,10 @@
       "name": "easing",
       "type": "string",
       "label": "Schema.Transition.Easing",
-      "default": "linear"
+      "default": "linear",
+      "inspector": {
+        "source": "curves"
+      }
     },
     {
       "name": "color",

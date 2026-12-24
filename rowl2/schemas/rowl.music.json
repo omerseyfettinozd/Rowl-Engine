@@ -53,7 +53,10 @@
       "name": "dsp_filter",
       "type": "string",
       "label": "Schema.Music.DspFilter",
-      "default": ""
+      "default": "",
+      "inspector": {
+        "source": "filters"
+      }
     }
   ]
 }

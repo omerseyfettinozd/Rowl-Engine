@@ -298,6 +298,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 public static class BuiltInPanels
 {
     public const string Scenes = "rowl.scenes";
+    public const string Objects = "rowl.objects";
     public const string Script = "rowl.script";
     public const string Flow = "rowl.flow";
     public const string Scene = "rowl.scene";
@@ -317,13 +318,15 @@ public static class BuiltInPanels
         new SplitLayout(false, 0.7, new TabsLayout(Flow), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
 
     private static PanelLayout DefaultLayout { get; } = new SplitLayout(
-        false, 0.22, new TabsLayout(Scenes),
+        false, 0.22, new SplitLayout(true, 0.45, new TabsLayout(Scenes), new TabsLayout(Objects)),
         new SplitLayout(false, 0.64, new TabsLayout(Scene), new TabsLayout(Inspector, Issues)));
 
     public static void AddTo(IPanelRegistry registry)
     {
         registry.Add(new PanelDescriptor(
             Scenes, "Panel.Scenes", "Folder", PhonePanelBehavior.PrimaryTab, services => new ScenesViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Objects, "Panel.Objects", "Layers", PhonePanelBehavior.BottomSheet, services => new ObjectsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(

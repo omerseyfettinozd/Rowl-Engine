@@ -7,7 +7,8 @@ namespace Rowl.Editor.Core.Models;
 
 /// <summary>The project with its chapters, scenes and characters. <see cref="Project"/> is null if its file is broken.</summary>
 public sealed record ProjectOutline(
-    ProjectInfo? Project, IReadOnlyList<ChapterEntry> Chapters, IReadOnlyList<SceneEntry> Scenes, IReadOnlyList<CharacterEntry> Characters);
+    ProjectInfo? Project, IReadOnlyList<ChapterEntry> Chapters, IReadOnlyList<SceneEntry> Scenes, IReadOnlyList<CharacterEntry> Characters,
+    IReadOnlyList<StyleEntry> Styles, IReadOnlyList<VariableEntry> Variables);
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
 
@@ -17,6 +18,11 @@ public sealed record SceneEntry(string Id, string Title, string Path, string Cha
 
 /// <param name="Color">As the author wrote it, such as <c>#f6d98e</c>.</param>
 public sealed record CharacterEntry(string Id, string Name, string Path, string? Color, IReadOnlyList<string> Expressions);
+
+public sealed record StyleEntry(string Id, string Name, string Path);
+
+/// <param name="Type">Such as <c>int</c> or <c>list&lt;string&gt;</c>.</param>
+public sealed record VariableEntry(string Id, string Name, string Type);
 
 /// <summary>Every scene in short, with all ways out of it.</summary>
 /// <param name="Canvas">What the editor knows about it: where the scenes are, groups and notes.</param>
@@ -33,7 +39,7 @@ public sealed record FlowEdge(string Id, string To, string? When);
 public sealed record SceneContent(string Id, string Title, IReadOnlyList<SceneObject> Objects);
 
 public sealed record SceneObject(
-    string Id, string Name, bool Active, string? Parent, IReadOnlyList<ObjectComponent> Components);
+    string Id, string Name, bool Active, string? Parent, IReadOnlyList<ObjectComponent> Components, bool Locked = false, double? Layer = null);
 
 public sealed record ObjectComponent(string Id, string Type, bool Enabled);
 
@@ -79,7 +85,14 @@ public sealed record ComponentContent(
 
 public sealed record FieldSchema(
     string Name, string Type, string? Label, JsonElement? Default, IReadOnlyList<string>? Values,
-    IReadOnlyList<FieldSchema>? Fields);
+    IReadOnlyList<FieldSchema>? Fields, FieldHints? Inspector = null);
+
+/// <summary>What the description of a field tells the inspector.</summary>
+/// <param name="Source">Where the texts are that it can have.</param>
+public sealed record FieldHints(double? Min = null, double? Max = null, string? Source = null, bool Multiline = false);
+
+/// <summary>A kind of component that an object can have.</summary>
+public sealed record ComponentKind(string Type, string Label, string? Icon, string? Category, IReadOnlyList<string> Requires, IReadOnlyList<FieldSchema> Fields);
 
 /// <summary>
 /// Something that is not right, and where: <see cref="About"/> is what has an id there, or <c>file:</c> and
@@ -95,6 +108,8 @@ public sealed record Issue(
 [JsonSerializable(typeof(ComponentContent))]
 [JsonSerializable(typeof(IReadOnlyList<Issue>))]
 [JsonSerializable(typeof(SearchAnswer))]
+[JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(IReadOnlyList<ComponentKind>))]
 [JsonSerializable(typeof(PictureView))]
 [JsonSerializable(typeof(IReadOnlyList<AssetEntry>))]
 [JsonSerializable(typeof(PictureAbout))]

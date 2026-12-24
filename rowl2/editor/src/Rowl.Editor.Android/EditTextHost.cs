@@ -39,10 +39,6 @@ internal sealed class LongTextView : Border
     {
         this.field = field;
         shown = new TextBlock { Text = field.Text, TextWrapping = TextWrapping.Wrap, MinHeight = 32, FontSize = 16 };
-        Padding = new Thickness(8, 6);
-        BorderThickness = new Thickness(1);
-        BorderBrush = Brushes.Gray;
-        CornerRadius = new CornerRadius(3);
         // Without one only the letters could be touched.
         Background = Brushes.Transparent;
         Child = shown;

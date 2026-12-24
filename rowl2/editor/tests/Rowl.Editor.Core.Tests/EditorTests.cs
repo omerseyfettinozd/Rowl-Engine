@@ -43,16 +43,27 @@ public sealed class EditorTests : IDisposable
     /// <summary>The inspector with the dialogue in it.</summary>
     private static async Task<InspectorViewModel> Inspect(ShellViewModel shell)
     {
-        var scenes = Panel<ScenesViewModel>(shell, BuiltInPanels.Scenes);
+        _ = Panel<ScenesViewModel>(shell, BuiltInPanels.Scenes);
+        var objects = Panel<ObjectsViewModel>(shell, BuiltInPanels.Objects);
         var inspector = Panel<InspectorViewModel>(shell, BuiltInPanels.Inspector);
-        await Until(() => scenes.Objects.Count == 1, "objects");
-        scenes.SelectedObject = scenes.Objects[0];
-        await Until(() => inspector.Components.Count == 2, "components");
+        await Until(() => objects.Rows.Count == 1, "objects");
+        objects.Selected = objects.Rows[0];
+        await Until(() => inspector.Components.Count == 3, "components");
+        Open(inspector);
         return inspector;
     }
 
     private static FieldViewModel Field(InspectorViewModel inspector, string label) =>
-        inspector.Components.SelectMany(component => component.Fields).First(field => field.Label == label);
+        inspector.Components.SelectMany(component => component.Fields).First(field => field.Name == label);
+
+    /// <summary>Opens every heading.</summary>
+    private static void Open(InspectorViewModel inspector)
+    {
+        while (inspector.Components.SelectMany(component => component.Fields).FirstOrDefault(field => field is { IsHeading: true, IsOpen: false }) is { } closed)
+        {
+            closed.Toggle();
+        }
+    }
 
     [Fact]
     public void One_line_changes_and_nothing_else() => WithEditor(async shell =>
@@ -111,7 +122,7 @@ public sealed class EditorTests : IDisposable
         // Something inside of a value that was not there at all.
         Field(inspector, "Perde").Text = "2";
         var effect = Field(inspector, "Efekt");
-        Assert.Contains("fade", effect.Choices);
+        Assert.Contains(new FieldChoice("fade", "Belirme"), effect.Choices);
         effect.Text = "fade";
         await Until(() => game.SceneText.Contains("\"fade\"", StringComparison.Ordinal), "the effect");
         var text = game.SceneText;
@@ -119,8 +130,8 @@ public sealed class EditorTests : IDisposable
         {
             Assert.Contains(part, text, StringComparison.Ordinal);
         }
-        Assert.Equal(FieldKind.ReadOnly, Field(inspector, "Konum").Kind);
-        Assert.DoesNotContain(inspector.Components.SelectMany(one => one.Fields), field => field.Label.Contains("kimliği", StringComparison.Ordinal));
+        Assert.Equal((FieldKind.Pair, "40", "250"), (Field(inspector, "Konum").Kind, Field(inspector, "Konum").Text, Field(inspector, "Konum").Second));
+        Assert.DoesNotContain(inspector.Components.SelectMany(one => one.Fields), field => field.Name.Contains("kimliği", StringComparison.Ordinal));
         // Nobody lost the field they were in.
         Assert.Same(speed, Field(inspector, "Yazı hızı"));
     });
@@ -214,7 +225,7 @@ public sealed class EditorTests : IDisposable
         using var inspector = new InspectorViewModel(new EditorServices(session, slow, events, selection));
         selection.SelectScene(GameFolder.Scene);
         selection.SelectObject(GameFolder.Object);
-        await Until(() => inspector.Components.Count == 2, "components");
+        await Until(() => inspector.Components.Count == 3, "components");
         var line = Field(inspector, "1. Metin");
         line.Text = "a";
         line.Text = "ab";
@@ -226,7 +237,7 @@ public sealed class EditorTests : IDisposable
         {
             selection.SelectObject(null);
         }
-        await Until(() => inspector.Components.Count == 0 || Field(inspector, "1. Metin") != line, "other fields");
+        await Until(() => !inspector.Components.SelectMany(component => component.Fields).Contains(line), "other fields");
         slow.Go.SetResult();
         await Task.Delay(100);
         Assert.Equal(rows ? ["\"a\""] : ["\"a\"", "\"ab\""], slow.Sent);
@@ -269,9 +280,8 @@ public sealed class EditorTests : IDisposable
         game.SceneText = game.SceneText.Replace("Merhaba.", "Selam.", StringComparison.Ordinal)
             .Replace("Bahçe", "Avlu", StringComparison.Ordinal);
         await shell.ReturnAsync();
-        await Until(() => line.Text == "Selam." && scenes.Scenes[0].Title == "Avlu", "the changes");
-        Assert.Equal("Avlu", scenes.SelectedScene?.Title);
-        Assert.Equal(GameFolder.Object, scenes.SelectedObject?.Id);
+        await Until(() => line.Text == "Selam." && scenes.Selected?.Name == "Avlu", "the changes");
+        Assert.Equal(GameFolder.Object, Panel<ObjectsViewModel>(shell, BuiltInPanels.Objects).Selected?.Id);
         // What cannot be read is told.
         var issues = Panel<IssuesViewModel>(shell, BuiltInPanels.Issues);
         await Until(() => issues.IsEmpty, "no issues");

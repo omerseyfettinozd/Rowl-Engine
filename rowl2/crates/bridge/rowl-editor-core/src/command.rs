@@ -575,8 +575,12 @@ impl Work<'_> {
                 let mut all = Done::default();
                 for command in commands {
                     let one = self.run(command)?;
+                    let id = |about: &str| about.split('/').next().map(str::to_owned);
                     if all.about.is_empty() {
                         (all.about, all.name) = (one.about, one.name);
+                    } else if id(&all.about) != id(&one.about) {
+                        // More than one value is another one, so whoever asks is not told of only one.
+                        all.about = id(&all.about).unwrap_or_default();
                     }
                     all.made.extend(one.made);
                     all.assets.extend(one.assets);

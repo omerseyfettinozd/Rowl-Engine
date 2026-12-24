@@ -41,7 +41,10 @@
       "name": "dsp_filter",
       "type": "string",
       "label": "Schema.Ambience.DspFilter",
-      "default": ""
+      "default": "",
+      "inspector": {
+        "source": "filters"
+      }
     }
   ]
 }

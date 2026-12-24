@@ -1,0 +1,645 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Rowl.Bridge;
+using Rowl.Editor.Core.Commands;
+using Rowl.Editor.Core.Models;
+
+namespace Rowl.Editor.Core.ViewModels;
+
+/// <summary>How a value is edited.</summary>
+public enum FieldKind
+{
+    /// <summary>One line.</summary>
+    Text,
+
+    /// <summary>What players read: many lines, with everything a platform offers for writing.</summary>
+    LongText,
+    Number,
+    WholeNumber,
+
+    /// <summary>Two numbers beside each other.</summary>
+    Pair,
+    Switch,
+    Choice,
+    Color,
+
+    /// <summary>A file, a character, a scene: chosen from a list.</summary>
+    Pick,
+
+    /// <summary>A value that is made of others, written as JSON.</summary>
+    Json,
+
+    /// <summary>Only a name for the fields below.</summary>
+    Heading,
+}
+
+/// <param name="Value">As it is written in the project.</param>
+public sealed record FieldChoice(string Value, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>A value with the way to it, and all that its field shows.</summary>
+/// <param name="List">For an item: the way to its list; empty for all others.</param>
+/// <param name="Count">How many items a list has, or the list of an item.</param>
+internal sealed record FieldValue(string Path, string Label, string Name, FieldSchema Schema, JsonElement? Value, int Depth, FieldKind Kind)
+{
+    public bool IsOpen { get; init; }
+
+    public string Summary { get; init; } = "";
+
+    public string List { get; init; } = "";
+
+    public int At { get; init; }
+
+    public int Count { get; init; }
+
+    public IReadOnlyList<FieldChoice> Choices { get; init; } = [];
+}
+
+/// <summary>Turns the data of a component into rows, by the descriptions of the engine alone.</summary>
+/// <param name="isOpen">Whether the rows below a heading are wanted; its way, and what happens if nobody said so.</param>
+internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bool> isOpen)
+{
+    private static readonly string[] Curves = ["linear", "ease_in", "ease_out", "ease_in_out", "smooth_step", "hold", "back", "elastic", "bounce"];
+    private static readonly string[] Filters = ["", "telephone", "underwater", "cave"];
+
+    /// <summary>As many items are seen at once; more are asked for with <see cref="FieldViewModel.ShowAll"/>.</summary>
+    internal const int MostItems = 50;
+
+    public IEnumerable<FieldValue> Read(IReadOnlyList<FieldSchema> fields, JsonElement data, string way) =>
+        fields.SelectMany(field => Read(field, data, way, "", 0));
+
+    private IEnumerable<FieldValue> Read(FieldSchema field, JsonElement parent, string way, string before, int depth)
+    {
+        if (field.Type == "id")
+        {
+            // The identity of a value is not for authors.
+            return [];
+        }
+        var value = Of(parent, field.Name) ?? field.Default;
+        var path = $"{way}/{field.Name.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal)}";
+        var label = field.Label is { } key ? Words.Get(key) : field.Name;
+        return Read(field, value, parent, path, label, before + label, depth);
+    }
+
+    private IEnumerable<FieldValue> Read(FieldSchema field, JsonElement? value, JsonElement parent, string path, string label, string name, int depth)
+    {
+        if (field.Type == "struct" && field.Fields is { } inner)
+        {
+            var open = isOpen(path, value is { } own && field.Default is { } none && !JsonElement.DeepEquals(own, none));
+            yield return new FieldValue(path, label, name, field, value, depth, FieldKind.Heading) { IsOpen = open };
+            foreach (var one in open ? inner.SelectMany(one => Read(one, value ?? default, path, "", depth + 1)) : [])
+            {
+                yield return one;
+            }
+        }
+        else if (Inner(field.Type) is { } type)
+        {
+            var items = value is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray().ToArray() : [];
+            var open = isOpen(path, items.Length is > 0 and <= 3);
+            yield return new FieldValue(path, label, name, field, value, depth, FieldKind.Heading)
+            {
+                IsOpen = open,
+                Count = items.Length,
+                Summary = items.Length.ToString(CultureInfo.CurrentCulture),
+            };
+            var most = isOpen($"{path}/*", false) ? items.Length : MostItems;
+            for (var at = 0; open && at < Math.Min(items.Length, most); at++)
+            {
+                foreach (var one in Item(field, type, items[at], path, at, items.Length, depth + 1))
+                {
+                    yield return one;
+                }
+            }
+        }
+        else
+        {
+            var (kind, choices) = KindOf(field, value, parent);
+            yield return new FieldValue(path, label, name, field, value, depth, kind) { Choices = choices };
+        }
+    }
+
+    private IEnumerable<FieldValue> Item(FieldSchema list, string type, JsonElement value, string way, int at, int count, int depth)
+    {
+        var (path, number) = ($"{way}/{at}", (at + 1).ToString(CultureInfo.CurrentCulture));
+        if (type != "struct" || list.Fields is not { } columns)
+        {
+            var schema = new FieldSchema(number, type, null, null, list.Values, list.Fields, list.Inspector);
+            foreach (var one in Read(schema, value, default, path, number, number, depth))
+            {
+                yield return one with { List = way, At = at, Count = count };
+            }
+            yield break;
+        }
+        var open = isOpen(path, count <= 3);
+        yield return new FieldValue(path, number, number, list, value, depth, FieldKind.Heading)
+        {
+            IsOpen = open,
+            List = way,
+            At = at,
+            Count = count,
+            Summary = Short(columns, value),
+        };
+        foreach (var one in open ? columns.SelectMany(column => Read(column, value, path, $"{number}. ", depth + 1)) : [])
+        {
+            yield return one;
+        }
+    }
+
+    /// <summary>What tells an item from the others.</summary>
+    private string Short(IReadOnlyList<FieldSchema> columns, JsonElement item)
+    {
+        var parts = new List<string>();
+        foreach (var column in columns.Where(column => column.Type != "id"))
+        {
+            var value = Of(item, column.Name);
+            var text = value is not { } own ? "" : own.ValueKind switch
+            {
+                JsonValueKind.String => IsPick(column.Type) ? NameOf(column.Type, own.GetString()!) : column.Type == "enum" ? Words.Get($"Value.{own.GetString()}") : own.GetString()!,
+                JsonValueKind.Number => own.GetRawText(),
+                _ => "",
+            };
+            if (text.Length > 0)
+            {
+                parts.Add(text);
+            }
+            if (column.Type == "text" && text.Length > 0 || parts.Count == 3)
+            {
+                break;
+            }
+        }
+        var all = string.Join(" · ", parts).ReplaceLineEndings(" ");
+        return all.Length > 80 ? all[..80] : all;
+    }
+
+    private static JsonElement? Of(JsonElement parent, string name) =>
+        parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var own) ? own : null;
+
+    private static string TextOf(JsonElement? value) => value is { ValueKind: JsonValueKind.String } text ? text.GetString()! : "";
+
+    /// <summary>What the items of a list are.</summary>
+    internal static string? Inner(string type) =>
+        type.StartsWith("list<", StringComparison.Ordinal) && type.EndsWith('>') ? type[5..^1] : null;
+
+    internal static bool IsPick(string type) => type.StartsWith("asset:", StringComparison.Ordinal) || type.StartsWith("ref:", StringComparison.Ordinal);
+
+    private (FieldKind Kind, IReadOnlyList<FieldChoice> Choices) KindOf(FieldSchema field, JsonElement? value, JsonElement parent)
+    {
+        var text = TextOf(value);
+        switch (field.Type)
+        {
+            case "text":
+                return (FieldKind.LongText, []);
+            case "color":
+                return (FieldKind.Color, []);
+            case "float":
+                return (FieldKind.Number, []);
+            case "int":
+                return (FieldKind.WholeNumber, []);
+            case "vec2":
+                return (FieldKind.Pair, []);
+            case "bool":
+                return (FieldKind.Switch, []);
+            case "enum":
+                return (FieldKind.Choice, Named(field.Values ?? [], text));
+            case "any":
+                return (KindOfVariable(parent, value), []);
+            case "string":
+                break;
+            default:
+                return IsPick(field.Type) ? (FieldKind.Pick, []) : (FieldKind.Json, []);
+        }
+        switch (field.Inspector?.Source)
+        {
+            case "curves" when !text.StartsWith("bezier", StringComparison.Ordinal):
+                return (FieldKind.Choice, [.. Named(Curves, text), new FieldChoice("bezier(0.25, 0.1, 0.25, 1)", Words.Get("Inspector.OwnCurve"))]);
+            case "filters":
+                return (FieldKind.Choice, Named(Filters, text));
+            case { } source when source.EndsWith(".expressions", StringComparison.Ordinal):
+                // Those of the character that is named beside it.
+                var who = TextOf(Of(parent, source[..^".expressions".Length]));
+                var known = outline?.Characters.FirstOrDefault(one => one.Id == who)?.Expressions ?? [];
+                return known.Count == 0 ? (FieldKind.Text, []) : (FieldKind.Choice,
+                    [new FieldChoice("", Words.Get("Inspector.SameExpression")), .. known.Append(text).Where(one => one.Length > 0).Distinct().Select(one => new FieldChoice(one, one))]);
+        }
+        return (field.Inspector?.Multiline == true ? FieldKind.LongText : FieldKind.Text, []);
+    }
+
+    private static IReadOnlyList<FieldChoice> Named(IEnumerable<string> values, string now) =>
+        [.. values.Append(now).Distinct().Where(one => one.Length > 0 || values.Contains("")).Select(one => new FieldChoice(one, Words.Get(one.Length > 0 ? $"Value.{one}" : "Value.none")))];
+
+    /// <summary>A value that a variable gets is of the kind of the variable.</summary>
+    private FieldKind KindOfVariable(JsonElement parent, JsonElement? value)
+    {
+        var id = TextOf(Of(parent, "var"));
+        return outline?.Variables.FirstOrDefault(one => one.Id == id)?.Type switch
+        {
+            "bool" => FieldKind.Switch,
+            "int" => FieldKind.WholeNumber,
+            "float" => FieldKind.Number,
+            "string" => FieldKind.Text,
+            null when value is null or { ValueKind: JsonValueKind.String } => FieldKind.Text,
+            _ => FieldKind.Json,
+        };
+    }
+
+    /// <summary>Whether all items of a list are wanted, however many there are.</summary>
+    public bool IsAll(string path) => isOpen($"{path}/*", false);
+
+    /// <summary>What an author calls something that is chosen.</summary>
+    public string NameOf(string type, string value)
+    {
+        if (value.Length == 0)
+        {
+            return "";
+        }
+        var found = type switch
+        {
+            "ref:character" => outline?.Characters.FirstOrDefault(one => one.Id == value)?.Name,
+            "ref:scene" => outline?.Scenes.FirstOrDefault(one => one.Id == value)?.Title,
+            "ref:style" => outline?.Styles.FirstOrDefault(one => one.Id == value)?.Name,
+            "ref:variable" => outline?.Variables.FirstOrDefault(one => one.Id == value)?.Name,
+            _ => type.StartsWith("ref:", StringComparison.Ordinal) ? value : value[(value.LastIndexOfAny(['/', ':']) + 1)..],
+        };
+        return found ?? Words.Get("Inspector.Gone");
+    }
+}
+
+/// <summary>What a field cannot do by itself.</summary>
+internal interface IFieldHost
+{
+    ICommandBus Commands { get; }
+
+    FieldReader Reader { get; }
+
+    /// <summary>Lets somebody choose what this one has; <paramref name="take"/> is told.</summary>
+    void Pick(FieldViewModel field, Action<string> take);
+
+    /// <summary>Opens or closes the rows below a heading.</summary>
+    void Open(string owner, string path, bool open);
+
+    /// <summary>Shows what is in the project now.</summary>
+    void Read();
+
+    /// <summary>Changes a list. What still waits in other rows is not sent any more.</summary>
+    void Run(JsonObject command);
+}
+
+/// <summary>
+/// One value that can be edited. Every change goes to the disk at once. While one is on its way only the
+/// last of those behind it waits, so writing never lags.
+/// </summary>
+public sealed partial class FieldViewModel : ObservableObject
+{
+    private readonly string owner;
+    private readonly string target;
+    private readonly string path;
+    private readonly IFieldHost host;
+    private readonly FieldSchema schema;
+    private FieldValue now;
+    private bool taking;
+    private bool sending;
+    private bool joins;
+    private (string? Json, string Text)? waiting;
+    /// <summary>What is written in the field is nothing that could be sent.</summary>
+    private bool wrong;
+    /// <summary>What the project has, as far as this field knows.</summary>
+    private string taken = "";
+
+    /// <summary>What is written in the field; for a choice its value. Of a pair it is the first number.</summary>
+    [ObservableProperty]
+    public partial string Text { get; set; } = "";
+
+    /// <summary>The second number of a pair.</summary>
+    [ObservableProperty]
+    public partial string Second { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsOn { get; set; }
+
+    /// <summary>Why the value was not taken.</summary>
+    [ObservableProperty]
+    public partial string? Error { get; private set; }
+
+    /// <summary>What was chosen, as authors call it, or what is inside of a heading.</summary>
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    /// <summary>It is written in the project and is not what it would be otherwise.</summary>
+    [ObservableProperty]
+    public partial bool CanReset { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<FieldChoice> Choices { get; private set; } = [];
+
+    /// <param name="owner">The card that shows it.</param>
+    /// <param name="target">What its way starts at in the project.</param>
+    internal FieldViewModel(string owner, string target, FieldValue value, IFieldHost host)
+    {
+        (this.owner, this.target, this.host, now) = (owner, target, host, value);
+        (path, schema, Kind, Label, Name, Depth) = (value.Path, value.Schema, value.Kind, value.Label, value.Name, value.Depth);
+        Take(value);
+    }
+
+    public string Label { get; }
+
+    /// <summary>The label, with the number of the item that it belongs to.</summary>
+    public string Name { get; }
+
+    public int Depth { get; }
+
+    public FieldKind Kind { get; }
+
+    public bool IsHeading => Kind == FieldKind.Heading;
+
+    /// <summary>A heading with items below that can be more or fewer.</summary>
+    public bool IsList => IsHeading && !IsItem && FieldReader.Inner(schema.Type) is not null;
+
+    public bool IsItem => now.List.Length > 0;
+
+    /// <summary>Not all items of the list are seen.</summary>
+    public bool HasMore => IsList && IsOpen && now.Count > FieldReader.MostItems && !host.Reader.IsAll(path);
+
+    public double? Min => schema.Inspector?.Min;
+
+    public double? Max => schema.Inspector?.Max;
+
+    /// <summary>What can be chosen here, such as <c>asset:image</c>.</summary>
+    internal string Type => schema.Type;
+
+    internal string Path => path;
+
+    internal string List => now.List;
+
+    internal int Count => now.Count;
+
+    /// <summary>The author has gone somewhere else: what comes next is another step.</summary>
+    public void Leave() => joins = false;
+
+    internal bool Fits(FieldValue value) => value.Path == path && value.Label == Label && value.Name == Name
+        && value.Kind == Kind && value.Depth == Depth && value.List == now.List && value.Schema.Type == schema.Type;
+
+    internal void Take(FieldValue value)
+    {
+        now = value;
+        IsOpen = value.IsOpen;
+        CanReset = value is { Value: { } own, List: "", Kind: not (FieldKind.Heading or FieldKind.LongText or FieldKind.Pick) }
+            && value.Schema.Default is { } none && !JsonElement.DeepEquals(own, none);
+        if (!Choices.SequenceEqual(value.Choices))
+        {
+            taking = true;
+            Choices = value.Choices;
+            taking = false;
+        }
+        OnPropertyChanged(nameof(HasMore));
+        if (IsHeading)
+        {
+            Summary = value.Summary;
+            return;
+        }
+        // What the author is writing is newer.
+        var written = Written(value);
+        if (sending || Error is not null && Same(written, taken))
+        {
+            return;
+        }
+        taking = true;
+        taken = written;
+        IsOn = value.Value is { ValueKind: JsonValueKind.True };
+        if (!Same(Together(), taken))
+        {
+            (Text, Second) = Kind == FieldKind.Pair && taken.Split(' ') is [var one, var other] ? (one, other) : (taken, "");
+        }
+        if (Kind == FieldKind.Pick)
+        {
+            Summary = host.Reader.NameOf(schema.Type, taken);
+        }
+        Error = null;
+        wrong = false;
+        taking = false;
+    }
+
+    /// <summary>What was not sent yet is not sent any more.</summary>
+    internal void Cancel() => waiting = null;
+
+    // --- What its buttons do ---
+
+    /// <summary>Lets somebody choose a file, a character, a scene.</summary>
+    public void Pick() => host.Pick(this, chosen => Send(chosen.Length > 0 ? Quoted(chosen) : "null", chosen));
+
+    /// <summary>Nothing is chosen then.</summary>
+    public void Clear() => Send("null", "");
+
+    /// <summary>Takes the value away, so that it is what it would be without.</summary>
+    public void Reset()
+    {
+        if (CanReset)
+        {
+            Leave();
+            wrong = false;
+            Error = null;
+            Send(null, "");
+            Leave();
+        }
+    }
+
+    public void Toggle() => host.Open(owner, path, !IsOpen);
+
+    /// <summary>Shows also the items that were too many at first.</summary>
+    public void ShowAll() => host.Open(owner, $"{path}/*", true);
+
+    /// <summary>One more item behind the others.</summary>
+    public void Add()
+    {
+        JsonNode? value = FieldReader.Inner(schema.Type) switch
+        {
+            "struct" => new JsonObject(),
+            "string" or "text" => "",
+            "color" => "#ffffff",
+            "int" or "float" => 0,
+            "bool" => false,
+            "vec2" => new JsonArray(0, 0),
+            "enum" => schema.Values is [var first, ..] ? first : null,
+            _ => null,
+        };
+        host.Open(owner, path, true);
+        host.Open(owner, $"{path}/{now.Count}", true);
+        host.Run(new JsonObject { ["do"] = "insert", ["target"] = target, ["path"] = path, ["value"] = value });
+    }
+
+    /// <summary>What can be done with an item of a list.</summary>
+    public IReadOnlyList<Offer> Offers()
+    {
+        if (!IsItem)
+        {
+            return [];
+        }
+        var (at, all) = (now.At, new List<Offer>());
+        Offer Moved(string icon, string name, int to) => new(icon, Words.Get(name), "", () => host.Run(
+            new JsonObject { ["do"] = "reorder", ["target"] = target, ["path"] = now.List, ["from"] = at, ["to"] = to }));
+        if (at > 0)
+        {
+            all.Add(Moved("Up", "Inspector.ItemUp", at - 1));
+        }
+        if (at + 1 < now.Count)
+        {
+            all.Add(Moved("Down", "Inspector.ItemDown", at + 1));
+        }
+        all.Add(new Offer("Trash", Words.Get("Action.remove"), "", RemoveItem, IsDanger: true));
+        return all;
+    }
+
+    public void RemoveItem() => host.Run(new JsonObject { ["do"] = "unset", ["target"] = target, ["path"] = path });
+
+    // --- What is written in it ---
+
+    private string Together() => Kind == FieldKind.Pair ? $"{Text} {Second}" : Text;
+
+    /// <summary>Authors may write a number in another way than the project does, such as 10.0 on the way to 10.05.</summary>
+    private bool Same(string one, string other) => one == other
+        || Kind is FieldKind.Number or FieldKind.WholeNumber && Number(one) is { } number && number == Number(other)
+        || Kind == FieldKind.Pair && Pair(one) is { } pair && pair == Pair(other);
+
+    private string Written(FieldValue value) => value.Value switch
+    {
+        null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined } => Kind == FieldKind.Pair ? "0 0" : "",
+        { ValueKind: JsonValueKind.String } text when Kind != FieldKind.Json => text.GetString()!,
+        { ValueKind: JsonValueKind.Array } pair when Kind == FieldKind.Pair => string.Join(' ', pair.EnumerateArray().Select(one => one.GetRawText())),
+        { } other => other.GetRawText(),
+    };
+
+    partial void OnSecondChanged(string value) => Changed();
+
+    partial void OnTextChanged(string value) => Changed();
+
+    private void Changed()
+    {
+        if (taking || Kind is FieldKind.Switch or FieldKind.Pick or FieldKind.Heading)
+        {
+            return;
+        }
+        switch (Kind)
+        {
+            case FieldKind.Number or FieldKind.WholeNumber when Number(Text) is { } number:
+                var size = double.Parse(number, CultureInfo.InvariantCulture);
+                if (size < Min || size > Max)
+                {
+                    Refuse(Max is null ? Words.Get("Error.TooSmall", Min!) : Min is null ? Words.Get("Error.TooLarge", Max) : Words.Get("Error.NotBetween", Min, Max));
+                    break;
+                }
+                Send(number, number);
+                break;
+            case FieldKind.Number:
+                Refuse(Words.Get("Error.NotANumber"));
+                break;
+            case FieldKind.WholeNumber:
+                Refuse(Words.Get("Error.NotAWholeNumber"));
+                break;
+            case FieldKind.Pair when Pair(Together()) is { } pair:
+                Send($"[{pair.Replace(' ', ',')}]", pair);
+                break;
+            case FieldKind.Pair:
+                Refuse(Words.Get("Error.NotANumber"));
+                break;
+            case FieldKind.Json when Json(Text) is { } json:
+                Send(json, Text);
+                break;
+            case FieldKind.Json:
+                Refuse(Words.Get("Error.NotAValue"));
+                break;
+            default:
+                Send(Quoted(Text), Text);
+                break;
+        }
+    }
+
+    private void Refuse(string why)
+    {
+        waiting = null;
+        wrong = true;
+        Error = why;
+    }
+
+    partial void OnIsOnChanged(bool value)
+    {
+        if (!taking && Kind == FieldKind.Switch)
+        {
+            Send(value ? "true" : "false", value ? "true" : "false");
+        }
+    }
+
+    private static string Quoted(string text) => JsonValue.Create(text).ToJsonString();
+
+    private static string? Json(string text)
+    {
+        try
+        {
+            return JsonNode.Parse(text)?.ToJsonString();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Pair(string text) =>
+        text.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var one, var other] && Fraction(one) is { } x && Fraction(other) is { } y ? $"{x} {y}" : null;
+
+    private static string? Fraction(string text)
+    {
+        const NumberStyles Style = NumberStyles.AllowLeadingSign
+            | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+        return double.TryParse(text.Trim().Replace(',', '.'), Style, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number)
+            ? number.ToString("R", CultureInfo.InvariantCulture).Replace("E+", "e", StringComparison.Ordinal) : null;
+    }
+
+    /// <summary>A number as JSON has it. Authors may write a comma, whatever language they use.</summary>
+    private string? Number(string text) => Kind != FieldKind.WholeNumber ? Fraction(text)
+        : long.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var whole)
+            ? whole.ToString(CultureInfo.InvariantCulture) : null;
+
+    private async void Send(string? json, string text)
+    {
+        wrong = false;
+        waiting = (json, text);
+        if (sending)
+        {
+            return;
+        }
+        sending = true;
+        var unset = false;
+        while (waiting is { } next)
+        {
+            waiting = null;
+            try
+            {
+                unset = next.Json is null;
+                await host.Commands.DispatchAsync(new SetFieldCommand(target, path, next.Json, joins && !unset));
+                joins = Kind is not (FieldKind.Switch or FieldKind.Choice or FieldKind.Pick) && !unset;
+                taken = next.Text;
+                Error = wrong ? Error : null;
+            }
+            catch (BridgeException error)
+            {
+                Error = wrong ? Error : Mistakes.InWords(error);
+            }
+            catch (ObjectDisposedException)
+            {
+                waiting = null;
+            }
+        }
+        sending = false;
+        if ((unset || Kind == FieldKind.Pick) && Error is null)
+        {
+            // Only the project knows what it is now.
+            host.Read();
+        }
+    }
+}

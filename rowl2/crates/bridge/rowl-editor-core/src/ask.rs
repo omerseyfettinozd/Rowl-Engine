@@ -18,7 +18,8 @@ pub enum Ask {
     Outline,
     /// Every scene in short, with all ways out of it and what the canvas has.
     Flow,
-    /// The objects of a scene with the names of their components.
+    /// The objects of a scene with the names of their components, the `layer` they are drawn on if
+    /// they have one, and whether the author has `locked` them.
     Scene { id: Id },
     /// A component with its data and the description of its fields.
     Component { id: Id },
@@ -85,6 +86,7 @@ impl Model {
     pub(crate) fn outline(&self) -> Json {
         let mut project = Json::Null;
         let (mut chapters, mut scenes, mut characters) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut styles, mut variables) = (Vec::new(), Vec::new());
         let mut start = None;
         for (path, file) in &self.read {
             match file {
@@ -110,6 +112,14 @@ impl Model {
                     characters.push(json!({"id": known.id.to_string(), "name": known.name,
                         "path": path, "color": color, "expressions": expressions}));
                 }
+                ProjectFile::Style(style) => styles
+                    .push(json!({"id": style.id.to_string(), "name": style.name, "path": path})),
+                ProjectFile::Variables(all) => {
+                    variables.extend(all.variables.iter().map(|own| {
+                        json!({"id": own.id.to_string(), "name": own.name,
+                            "type": own.type_name.to_string()})
+                    }));
+                }
                 ProjectFile::Scene(scene) => scenes.push((path, scene)),
                 _ => {}
             }
@@ -123,7 +133,7 @@ impl Model {
             })
             .collect();
         json!({"project": project, "chapters": in_order(chapters), "scenes": scenes,
-            "characters": characters})
+            "characters": characters, "styles": styles, "variables": variables})
     }
 
     /// What somebody needs to see the whole story at once.
@@ -157,7 +167,13 @@ impl Model {
                 json!({"id": component.id.to_string(), "type": component.type_name.as_str(),
                     "enabled": component.enabled})
             });
+            let layer = object.components.iter().find_map(|component| {
+                let place = component.type_name.as_str() == "rowl.transform";
+                component.data.get("layer").filter(|_| place)
+            });
+            let locked = matches!(object.extra.get("locked"), Some(Value::Bool(true)));
             json!({"id": object.id.to_string(), "name": object.name, "active": object.active,
+                "locked": locked, "layer": layer,
                 "parent": object.parent.map(|id| id.to_string()),
                 "components": components.collect::<Vec<Json>>()})
         });

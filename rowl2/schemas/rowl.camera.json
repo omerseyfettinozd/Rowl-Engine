@@ -59,7 +59,10 @@
       "type": "string",
       "label": "Schema.Camera.Easing",
       "default": "ease_in_out",
-      "saved": true
+      "saved": true,
+      "inspector": {
+        "source": "curves"
+      }
     },
     {
       "name": "shake",

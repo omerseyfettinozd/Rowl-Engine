@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,343 +11,452 @@ using Rowl.Editor.Core.Services;
 
 namespace Rowl.Editor.Core.ViewModels;
 
-/// <summary>How a value is edited.</summary>
-public enum FieldKind
+/// <summary>
+/// The selected object with its components, made from the descriptions of the engine alone. When somebody
+/// is at a line, what belongs to the line is above; when nothing is selected, what belongs to the scene.
+/// </summary>
+public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
 {
-    /// <summary>One line.</summary>
-    Text,
+    private const string Line = "line";
+    private const string Object = "object";
+    private const string Scene = "scene";
 
-    /// <summary>What players read: many lines, with everything a platform offers for writing.</summary>
-    LongText,
-    Number,
-    WholeNumber,
-    Switch,
-    Choice,
+    private static readonly IReadOnlyList<FieldSchema> SceneFields = [new("title", "string", "Inspector.Title", null, null, null)];
 
-    /// <summary>Shown, but not edited here yet.</summary>
-    ReadOnly,
-}
+    private static readonly IReadOnlyList<FieldSchema> ObjectFields =
+    [
+        new("name", "string", "Inspector.Name", null, null, null),
+        new("active", "bool", "Inspector.Active", JsonElement.Parse("true"), null, null),
+        new("locked", "bool", "Inspector.Locked", JsonElement.Parse("false"), null, null),
+    ];
 
-/// <summary>The components of the selected object, made from the descriptions of the engine alone.</summary>
-public sealed partial class InspectorViewModel : PanelViewModel
-{
-    private string? shown;
+    /// <summary>What was opened and closed, for as long as the editor runs: the kind of component and the way in it.</summary>
+    private static readonly Dictionary<string, bool> Opened = [];
+
+    /// <param name="Target">What the ways of its values start at in the project, and <paramref name="Way"/> how they start.</param>
+    internal sealed record Card(ComponentContent Content, string Target, string Way)
+    {
+        public Card(ComponentContent content)
+            : this(content, content.Id, IsPart(content.Type) ? "/data" : "")
+        {
+        }
+
+        public string Id => Content.Id;
+
+        public string Type => Content.Type;
+    }
+
+    private ProjectOutline? outline;
+    private IReadOnlyList<ComponentKind> kinds = [];
+    private IReadOnlyList<Card> contents = [];
+    private bool stale = true;
+    private bool reading;
+    private bool old;
 
     [ObservableProperty]
     public partial string? Notice { get; private set; } = Words.Get("Inspector.Empty");
+
+    /// <summary>Whether an object is selected that can have more components.</summary>
+    [ObservableProperty]
+    public partial bool HasObject { get; private set; }
 
     public InspectorViewModel(IEditorServices services)
         : base(services)
     {
         On<SelectionChanged>(_ => Reload());
-        On<ProjectChanged>(_ => Reload());
+        On<LineChanged>(_ => Reload());
+        On<ProjectChanged>(what =>
+        {
+            var concerns = what.Id is not { } id || contents.Any(one => one.Target == id);
+            // Names that are shown here may be those of something else.
+            var isName = what.Id is not { } other || outline is null || outline.Characters.Any(one => one.Id == other)
+                || outline.Styles.Any(one => one.Id == other) || outline.Scenes.Any(one => one.Id == other) || other.StartsWith("file:", StringComparison.Ordinal);
+            stale |= isName;
+            // Nothing else is read again, so that writing elsewhere does not wait for this panel.
+            if (concerns || isName)
+            {
+                Reload();
+            }
+        });
+        Reader = new FieldReader(null, (_, _) => false);
         Reload();
     }
 
     public ObservableCollection<ComponentViewModel> Components { get; } = [];
 
-    private void Reload()
+    /// <summary>Whether all that has changed is seen.</summary>
+    public bool IsSettled => !reading;
+
+    ICommandBus IFieldHost.Commands => Services.Commands;
+
+    FieldReader IFieldHost.Reader => Reader;
+
+    internal FieldReader Reader { get; private set; }
+
+    public Func<string, string> KeysOf => Services.KeysOf;
+
+    void IFieldHost.Read() => Reload();
+
+    private async void Reload()
     {
-        var (scene, item) = (Services.Selection.Scene, Services.Selection.Object);
-        if (scene is null || item is null)
+        old = true;
+        if (reading)
         {
-            Fill(null, []);
             return;
         }
-        Show(project => ReadAsync(project, scene, item), components =>
+        reading = true;
+        while (old && !IsClosed)
         {
-            if (item == Services.Selection.Object)
+            old = false;
+            var (scene, item, line) = (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line);
+            try
             {
-                Fill(item, components ?? []);
-            }
-        });
-    }
-
-    private static async Task<List<ComponentContent>> ReadAsync(IProject project, string scene, string item)
-    {
-        var content = await project.SceneAsync(scene);
-        var parts = content.Objects.FirstOrDefault(other => other.Id == item)?.Components ?? [];
-        return [.. await Task.WhenAll(parts.Select(part => project.ComponentAsync(part.Id)))];
-    }
-
-    private void Fill(string? item, IReadOnlyList<ComponentContent> components)
-    {
-        Notice = item is null ? Words.Get("Inspector.Empty") : null;
-        // The same fields keep their places, so that nobody loses the one they are writing in.
-        var same = item == shown && components.Count == Components.Count
-            && components.Zip(Components).All(pair => pair.Second.Take(pair.First));
-        if (!same)
-        {
-            if (item == shown)
-            {
-                // There are other rows now, so what still waits could end up in the wrong one.
-                foreach (var field in Components.SelectMany(component => component.Fields))
+                if (stale)
                 {
-                    field.Cancel();
+                    stale = false;
+                    outline = await Services.Project.OutlineAsync();
+                    kinds = await Services.Project.TypesAsync();
+                }
+                var all = scene is null ? [] : await ReadAsync(scene, item, line);
+                if ((scene, item, line) == (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line) && !IsClosed)
+                {
+                    contents = all;
+                    HasObject = all.Any(one => one.Type == Object);
+                    Notice = all.Count == 0 ? Words.Get("Inspector.Empty") : null;
+                    Fill();
                 }
             }
-            shown = item;
-            Components.Clear();
-            foreach (var component in components)
+            catch (BridgeException error) when (error.Code == BridgeError.NotFound)
             {
-                Components.Add(new ComponentViewModel(component, Services.Commands));
+                // It was taken away while this asked.
+                contents = [];
+                (HasObject, Notice) = (false, Words.Get("Inspector.Empty"));
+                Fill();
+            }
+            catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+            {
+                stale = true;
+            }
+        }
+        reading = false;
+    }
+
+    private async Task<IReadOnlyList<Card>> ReadAsync(string scene, string? item, string? line)
+    {
+        var project = Services.Project;
+        var all = new List<Card>();
+        if (item is not null && (await project.SceneAsync(scene)).Objects.FirstOrDefault(one => one.Id == item) is { } known)
+        {
+            all.Add(new Card(new ComponentContent(item, item, Object, true, "Inspector.Object", Element(new JsonObject
+            {
+                ["name"] = known.Name,
+                ["active"] = known.Active,
+                ["locked"] = known.Locked,
+            }), ObjectFields)));
+            all.AddRange((await Task.WhenAll(known.Components.Select(part => project.ComponentAsync(part.Id)))).Select(part => new Card(part)));
+        }
+        if (Guid.TryParse(line, out _) && all.All(one => one.Id != line))
+        {
+            if (all.Select(one => LineIn(one.Content, line)).FirstOrDefault(one => one is not null) is { } said)
+            {
+                all.Insert(0, said);
+            }
+            else if (item is null && await FindAsync(scene, line) is { } own)
+            {
+                all.Insert(0, own);
+            }
+        }
+        if (all.Count == 0 && outline?.Scenes.FirstOrDefault(one => one.Id == scene) is { } entry)
+        {
+            all.Add(new Card(new ComponentContent(scene, "", Scene, true, "Inspector.Scene", Element(new JsonObject { ["title"] = entry.Title }), SceneFields)));
+        }
+        return all;
+    }
+
+    /// <summary>A line or a menu of a scene. One that is only begun is not in the project yet.</summary>
+    private async Task<Card?> FindAsync(string scene, string id)
+    {
+        var parts = (await Services.Project.SceneAsync(scene)).Objects.SelectMany(one => one.Components);
+        foreach (var part in parts.Where(one => one.Type == "rowl.dialogue" || one.Id == id))
+        {
+            var content = await Services.Project.ComponentAsync(part.Id);
+            if (part.Id == id || LineIn(content, id) is not null)
+            {
+                return part.Id == id ? new Card(content) : LineIn(content, id);
+            }
+        }
+        return null;
+    }
+
+    private static Card? LineIn(ComponentContent part, string line)
+    {
+        if (part.Type != "rowl.dialogue" || part.Data.ValueKind != JsonValueKind.Object
+            || !part.Data.TryGetProperty("lines", out var lines) || lines.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+        var at = 0;
+        foreach (var one in lines.EnumerateArray())
+        {
+            if (one.ValueKind == JsonValueKind.Object && one.TryGetProperty("content_id", out var id) && id.ValueKind == JsonValueKind.String && id.ValueEquals(line))
+            {
+                var columns = part.Fields?.FirstOrDefault(field => field.Name == "lines")?.Fields ?? [];
+                return new Card(new ComponentContent(line, "", Line, true, "Inspector.Line", one, columns), part.Id, $"/data/lines/{at}");
+            }
+            at++;
+        }
+        return null;
+    }
+
+    private static JsonElement Element(JsonObject json) => JsonSerializer.SerializeToElement(json, EngineJson.Default.JsonObject);
+
+    private void Fill()
+    {
+        // The same fields keep their places, so that nobody loses the one they are writing in.
+        var same = contents.Count == Components.Count && contents.Zip(Components).All(pair => pair.Second.Id == pair.First.Id);
+        if (!same)
+        {
+            Components.Clear();
+        }
+        for (var at = 0; at < contents.Count; at++)
+        {
+            var card = contents[at];
+            var content = card.Content;
+            Reader = new FieldReader(outline, (path, byDefault) => IsOpen(content.Type, path, byDefault));
+            var isOpen = IsOpen(content.Type, "", true);
+            var rows = isOpen && content.Fields is { } fields
+                ? Reader.Read(fields, content.Data, card.Way).ToList() : [];
+            if (same)
+            {
+                Components[at].Take(card, rows, isOpen);
+            }
+            else
+            {
+                Components.Add(new ComponentViewModel(card, rows, isOpen, IconOf(content.Type), this));
             }
         }
     }
+
+    // --- What is open ---
+
+    private static bool IsOpen(string type, string path, bool byDefault) => Opened.GetValueOrDefault($"{type} {path}", byDefault);
+
+    void IFieldHost.Open(string owner, string path, bool open) => Open(owner, path, open);
+
+    private void Open(string owner, string path, bool open)
+    {
+        if (contents.FirstOrDefault(one => one.Id == owner) is { } content)
+        {
+            Opened[$"{content.Type} {path}"] = open;
+            Fill();
+        }
+    }
+
+    internal void Toggle(ComponentViewModel component) => Open(component.Id, "", !component.IsOpen);
+
+    // --- What can be done ---
+
+    void IFieldHost.Run(JsonObject command)
+    {
+        // There are other rows afterwards, so what still waits could end up in the wrong one.
+        foreach (var field in Components.SelectMany(component => component.Fields))
+        {
+            field.Cancel();
+        }
+        Run(command);
+    }
+
+    private async void Run(JsonObject command)
+    {
+        try
+        {
+            await Services.Commands.DispatchAsync(new EngineCommand(command));
+        }
+        catch (BridgeException error)
+        {
+            Notice = Mistakes.InWords(error);
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    internal static string IconOf(string type) => type switch
+    {
+        Line or "rowl.dialogue" => "Talk",
+        Object => "Grid",
+        Scene => "Image",
+        "rowl.transform" => "Move",
+        "rowl.sprite" => "Image",
+        "rowl.character" => "Person",
+        "rowl.choice" => "Choice",
+        "rowl.music" => "Music",
+        "rowl.sound" or "rowl.ambience" => "Sound",
+        "rowl.script" => "Code",
+        "rowl.camera" => "Stage",
+        "rowl.transition" => "Sparkle",
+        "rowl.animation" => "Speed",
+        "rowl.set_variables" => "Var",
+        _ => "Puzzle",
+    };
+
+    internal static bool IsPart(string type) => type is not (Line or Object or Scene);
+
+    internal void Enable(string component, bool on) =>
+        Run(new JsonObject { ["do"] = "set", ["target"] = component, ["path"] = "/enabled", ["value"] = on });
+
+    internal void Remove(string component) => Run(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(component) });
+
+    /// <summary>The components that the selected object does not have yet, by what they are for.</summary>
+    public IReadOnlyList<Offer> New()
+    {
+        if (Services.Selection.Object is not { } item)
+        {
+            return [];
+        }
+        var there = contents.Select(one => one.Type).ToHashSet();
+        return
+        [
+            .. kinds.Where(kind => !there.Contains(kind.Type)).GroupBy(kind => kind.Category ?? "").Select(group => new Offer(
+                "", Words.Get(group.Key.Length > 0 ? $"Inspector.Kind.{group.Key}" : "Inspector.Kind.other"), "", null,
+                [.. group.Select(kind => new Offer(IconOf(kind.Type), Words.Get(kind.Label), "", () => Add(item, kind.Type)))])),
+        ];
+    }
+
+    private void Add(string item, string type)
+    {
+        Opened[$"{type} "] = true;
+        Run(new JsonObject { ["do"] = "add_component", ["object"] = item, ["component"] = new JsonObject { ["type"] = type, ["data"] = new JsonObject() } });
+    }
+
+    async void IFieldHost.Pick(FieldViewModel field, Action<string> take)
+    {
+        IEnumerable<(string Icon, string Value, string Name, string Detail)> all;
+        try
+        {
+            all = field.Type switch
+            {
+                "ref:character" => outline?.Characters.Select(one => ("Person", one.Id, one.Name, "")) ?? [],
+                "ref:style" => outline?.Styles.Select(one => ("Sliders", one.Id, one.Name, "")) ?? [],
+                "ref:variable" => outline?.Variables.Select(one => ("Var", one.Id, one.Name, one.Type)) ?? [],
+                "ref:scene" => outline?.Scenes.Select(one => ("Image", one.Id, one.Title, outline.Chapters.FirstOrDefault(chapter => chapter.Id == one.Chapter)?.Title ?? "")) ?? [],
+                var type when type.StartsWith("asset:", StringComparison.Ordinal) => (await Services.Project.AssetsAsync())
+                    .Where(one => one.Kind == type["asset:".Length..]).Select(one => (IconOfAsset(one.Kind), one.Asset, one.Name, one.Folder)),
+                _ => [],
+            };
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            return;
+        }
+        var list = all.ToList();
+        if (IsClosed)
+        {
+            return;
+        }
+        Services.Events.Publish(new PickAsked(new ChoiceList(
+            list.Count > 0 ? field.Name : Words.Get("Inspector.NothingToPick"),
+            query => list.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                .Select(one => new PaletteItem(one.Icon, one.Name, one.Detail, "", () => take(one.Value))),
+            () => { })));
+    }
+
+    private static string IconOfAsset(string? kind) => kind switch { "audio" => "Sound", "script" => "Code", _ => "Image" };
 }
 
 /// <summary>One component: its name and all values in it, those deep inside too.</summary>
-public sealed class ComponentViewModel
+public sealed partial class ComponentViewModel : ObservableObject
 {
-    private readonly string id;
+    private readonly InspectorViewModel panel;
+    private string way;
 
-    public ComponentViewModel(ComponentContent content, ICommandBus commands)
+    internal ComponentViewModel(InspectorViewModel.Card card, IReadOnlyList<FieldValue> rows, bool isOpen, string icon, InspectorViewModel panel)
     {
-        id = content.Id;
+        var content = card.Content;
+        way = card.Way;
+        (Id, this.panel, Icon) = (content.Id, panel, icon);
         Title = content.Label is { } label ? Words.Get(label) : Words.Get("Inspector.UnknownType", content.Type);
-        Fields = [.. Values(content).Select(value => new FieldViewModel(id, value, commands))];
+        IsPart = InspectorViewModel.IsPart(content.Type);
+        Take(card, rows, isOpen);
     }
+
+    public string Id { get; }
 
     public string Title { get; }
 
-    public IReadOnlyList<FieldViewModel> Fields { get; }
+    public string Icon { get; }
 
-    /// <summary>Takes new values; false when there are other fields now.</summary>
-    internal bool Take(ComponentContent content)
-    {
-        var values = content.Id == id ? Values(content).ToList() : [];
-        if (values.Count != Fields.Count || !values.Zip(Fields).All(pair => pair.Second.Fits(pair.First)))
-        {
-            return false;
-        }
-        foreach (var (value, field) in values.Zip(Fields))
-        {
-            field.Take(value);
-        }
-        return true;
-    }
-
-    private static IEnumerable<FieldValue> Values(ComponentContent content) =>
-        (content.Fields ?? []).SelectMany(field => Values(field, content.Data, "/data", "", 0));
-
-    private static IEnumerable<FieldValue> Values(
-        FieldSchema field, JsonElement parent, string way, string before, int depth)
-    {
-        var value = parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(field.Name, out var own)
-            ? own : field.Default;
-        var path = $"{way}/{field.Name.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal)}";
-        var label = before + (field.Label is { } key ? Words.Get(key) : field.Name);
-        if (field.Type == "struct" && field.Fields is { } inner)
-        {
-            yield return new FieldValue(path, label, field, null, depth, IsHeading: true);
-            var inside = value ?? default;
-            foreach (var one in inner.SelectMany(one => Values(one, inside, path, "", depth + 1)))
-            {
-                yield return one;
-            }
-        }
-        else if (field.Type == "list<struct>" && field.Fields is { } columns)
-        {
-            yield return new FieldValue(path, label, field, null, depth, IsHeading: true);
-            var items = value is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray().ToArray() : [];
-            for (var at = 0; at < items.Length; at++)
-            {
-                // The identity of a value is not for authors.
-                foreach (var one in columns.Where(column => column.Type != "id")
-                    .SelectMany(column => Values(column, items[at], $"{path}/{at}", $"{at + 1}. ", depth + 1)))
-                {
-                    yield return one;
-                }
-            }
-        }
-        else if (field.Type != "id")
-        {
-            yield return new FieldValue(path, label, field, value, depth, IsHeading: false);
-        }
-    }
-}
-
-/// <summary>A value with the way to it.</summary>
-internal sealed record FieldValue(
-    string Path, string Label, FieldSchema Schema, JsonElement? Value, int Depth, bool IsHeading);
-
-/// <summary>
-/// One value that can be edited. Every change goes to the disk at once. While one is on its way only the
-/// last of those behind it waits, so writing never lags.
-/// </summary>
-public sealed partial class FieldViewModel : ObservableObject
-{
-    private readonly string owner;
-    private readonly string path;
-    private readonly ICommandBus commands;
-    private bool taking;
-    private bool sending;
-    private bool joins;
-    private (string Json, string Text)? waiting;
-    /// <summary>What is written in the field is nothing that could be sent.</summary>
-    private bool wrong;
-    /// <summary>What the project has, as far as this field knows.</summary>
-    private string taken = "";
-
-    /// <summary>What is written in the field; for a choice its name.</summary>
-    [ObservableProperty]
-    public partial string Text { get; set; } = "";
+    /// <summary>It can be taken away; the object itself and the line cannot.</summary>
+    public bool IsPart { get; }
 
     [ObservableProperty]
-    public partial bool IsOn { get; set; }
+    public partial bool IsOpen { get; private set; }
 
-    /// <summary>Why the value was not taken.</summary>
     [ObservableProperty]
-    public partial string? Error { get; private set; }
+    public partial bool IsEnabled { get; private set; }
 
-    internal FieldViewModel(string owner, FieldValue value, ICommandBus commands)
+    public ObservableCollection<FieldViewModel> Fields { get; } = [];
+
+    public void Toggle() => panel.Toggle(this);
+
+    public void Enable(bool on)
     {
-        this.owner = owner;
-        this.commands = commands;
-        path = value.Path;
-        Label = value.Label;
-        Depth = value.Depth;
-        IsHeading = value.IsHeading;
-        Choices = value.Schema.Values ?? [];
-        Kind = value.Schema.Type switch
+        if (on != IsEnabled)
         {
-            "string" or "color" => FieldKind.Text,
-            "text" => FieldKind.LongText,
-            "float" => FieldKind.Number,
-            "int" => FieldKind.WholeNumber,
-            "bool" => FieldKind.Switch,
-            "enum" => FieldKind.Choice,
-            _ => FieldKind.ReadOnly,
-        };
-        Take(value);
-    }
-
-    public string Label { get; }
-
-    public int Depth { get; }
-
-    /// <summary>Only a name for the fields below.</summary>
-    public bool IsHeading { get; }
-
-    public FieldKind Kind { get; }
-
-    public IReadOnlyList<string> Choices { get; }
-
-    /// <summary>The author has gone somewhere else: what comes next is another step.</summary>
-    public void Leave() => joins = false;
-
-    internal bool Fits(FieldValue value) =>
-        value.Path == path && value.Label == Label && value.IsHeading == IsHeading;
-
-    internal void Take(FieldValue value)
-    {
-        // What the author is writing is newer.
-        var written = Written(value);
-        if (sending || Error is not null && Same(written, taken))
-        {
-            return;
-        }
-        taking = true;
-        taken = written;
-        IsOn = value.Value is { ValueKind: JsonValueKind.True };
-        if (!Same(Text, taken))
-        {
-            Text = taken;
-        }
-        Error = null;
-        wrong = false;
-        taking = false;
-    }
-
-    /// <summary>What was not sent yet is not sent any more.</summary>
-    internal void Cancel() => waiting = null;
-
-    /// <summary>Authors may write a number in another way than the project does, such as 10.0 on the way to 10.05.</summary>
-    private bool Same(string one, string other) => one == other
-        || Kind is FieldKind.Number or FieldKind.WholeNumber && Number(one) is { } number && number == Number(other);
-
-    private static string Written(FieldValue value) => value.Value switch
-    {
-        null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined } => "",
-        { ValueKind: JsonValueKind.String } text => text.GetString()!,
-        { } other => other.GetRawText(),
-    };
-
-    partial void OnTextChanged(string value)
-    {
-        if (taking || Kind is FieldKind.Switch or FieldKind.ReadOnly)
-        {
-            return;
-        }
-        if (Kind is not (FieldKind.Number or FieldKind.WholeNumber))
-        {
-            Send(Quoted(value), value);
-        }
-        else if (Number(value) is { } number)
-        {
-            Send(number, number);
-        }
-        else
-        {
-            waiting = null;
-            wrong = true;
-            Error = Words.Get(Kind == FieldKind.Number ? "Error.NotANumber" : "Error.NotAWholeNumber");
+            panel.Enable(Id, on);
         }
     }
 
-    partial void OnIsOnChanged(bool value)
-    {
-        if (!taking && Kind == FieldKind.Switch)
-        {
-            Send(value ? "true" : "false", value ? "true" : "false");
-        }
-    }
+    public IReadOnlyList<Offer> Offers() => !IsPart ? [] :
+    [
+        new Offer(IsEnabled ? "Eye" : "Check", Words.Get(IsEnabled ? "Inspector.Disable" : "Inspector.Enable"), "", () => panel.Enable(Id, !IsEnabled)),
+        new Offer("Trash", Words.Get("Action.remove"), "", () => panel.Remove(Id), IsDanger: true),
+    ];
 
-    private static string Quoted(string text) => JsonValue.Create(text).ToJsonString();
-
-    /// <summary>A number as JSON has it. Authors may write a comma, whatever language they use.</summary>
-    private string? Number(string text)
+    /// <summary>Takes new values. Fields that are still there stay as they are, with the caret in them.</summary>
+    internal void Take(InspectorViewModel.Card card, IReadOnlyList<FieldValue> rows, bool isOpen)
     {
-        text = text.Trim().Replace(',', '.');
-        if (Kind == FieldKind.WholeNumber)
+        (IsOpen, IsEnabled) = (isOpen, card.Content.Enabled);
+        if (way != card.Way)
         {
-            return long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var whole)
-                ? whole.ToString(CultureInfo.InvariantCulture) : null;
-        }
-        const NumberStyles Style = NumberStyles.AllowLeadingSign
-            | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
-        return double.TryParse(text, Style, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number)
-            ? number.ToString("R", CultureInfo.InvariantCulture).Replace("E+", "e", StringComparison.Ordinal) : null;
-    }
-
-    private async void Send(string json, string text)
-    {
-        wrong = false;
-        waiting = (json, text);
-        if (sending)
-        {
-            return;
-        }
-        sending = true;
-        while (waiting is { } next)
-        {
-            waiting = null;
-            try
+            // It has another place now, and another one is where it was.
+            foreach (var field in Fields)
             {
-                await commands.DispatchAsync(new SetFieldCommand(owner, path, next.Json, joins));
-                joins = Kind is not (FieldKind.Switch or FieldKind.Choice);
-                taken = next.Text;
-                Error = wrong ? Error : null;
+                field.Cancel();
             }
-            catch (BridgeException error)
+            way = card.Way;
+        }
+        var before = Fields.GroupBy(field => field.Path).ToDictionary(group => group.Key, group => group.First());
+        // Behind an item that came or went there is another one at every place.
+        var shifted = rows.Where(row => before.TryGetValue(row.Path, out var field) && field.IsList && field.Count != row.Count)
+            .Select(row => row.Path + "/").ToList();
+        foreach (var gone in Fields.Where(field => shifted.Any(way => field.Path.StartsWith(way, StringComparison.Ordinal))))
+        {
+            gone.Cancel();
+        }
+        for (var at = 0; at < rows.Count; at++)
+        {
+            var row = rows[at];
+            var kept = before.GetValueOrDefault(row.Path) is { } field && field.Fits(row)
+                && !shifted.Any(way => row.Path.StartsWith(way, StringComparison.Ordinal)) ? field : null;
+            // Whatever stands here and is not wanted any more goes.
+            while (at < Fields.Count && Fields[at] != kept && (kept is not null || !rows.Skip(at).Any(other => other.Path == Fields[at].Path && Fields[at].Fits(other)
+                && !shifted.Any(way => other.Path.StartsWith(way, StringComparison.Ordinal)))))
             {
-                Error = wrong ? Error : Mistakes.InWords(error);
+                Fields.RemoveAt(at);
             }
-            catch (ObjectDisposedException)
+            if (kept is null)
             {
-                waiting = null;
+                Fields.Insert(at, new FieldViewModel(Id, card.Target, row, panel));
+            }
+            else
+            {
+                kept.Take(row);
             }
         }
-        sending = false;
+        while (Fields.Count > rows.Count)
+        {
+            Fields.RemoveAt(Fields.Count - 1);
+        }
     }
 }
