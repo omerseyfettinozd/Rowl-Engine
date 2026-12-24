@@ -830,6 +830,10 @@ public sealed class EditorTests : IDisposable
         // Twice on the box leads to where its text is written.
         var words = On(scene.Things[^1].Middle.X, scene.Things[^1].Middle.Y);
         Press(words);
+        await Rest();
+        // Two presses of a hand are not as far apart as this one and the next.
+        await Task.Delay(600);
+        Press(words);
         Press(words);
         Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
     }
