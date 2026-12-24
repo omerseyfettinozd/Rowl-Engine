@@ -40,6 +40,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>How many mistakes the project has.</summary>
+    [ObservableProperty]
+    public partial int MistakeCount { get; private set; }
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
     private partial bool CanUndo { get; set; }
@@ -184,6 +188,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             KeysOf = id => Actions.All.FirstOrDefault(one => one.Id == id) is { } action ? Actions.KeysOf(action) : "",
         };
+        var issues = services.Issues;
+        issues.Changed += () => MistakeCount = session == next ? issues.Mistakes : MistakeCount;
         Panels = new PanelSet(Registry, services);
         Shelf?.Opened(folder, name);
         _ = PictureAsync(next);
@@ -310,7 +316,23 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         services?.Dispose();
         session?.Dispose();
         (session, services, name) = (null, null, null);
-        (CanUndo, CanRedo) = (false, false);
+        (CanUndo, CanRedo, MistakeCount) = (false, false, 0);
+    }
+
+    partial void OnNoticeChanged(string? value)
+    {
+        if (value is not null)
+        {
+            Activity.Note("info", "editor.notice", ("message", value));
+        }
+    }
+
+    partial void OnDeskChanged(Desk oldValue, Desk newValue)
+    {
+        if (oldValue is { } before && before.Now.Id != newValue.Now.Id)
+        {
+            Activity.Note("info", "editor.workspace", ("workspace", newValue.Now.Id));
+        }
     }
 }
 
@@ -333,6 +355,7 @@ public static class BuiltInPanels
     public const string Variables = "rowl.variables";
     public const string Translations = "rowl.translations";
     public const string Code = "rowl.code";
+    public const string Log = "rowl.log";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
@@ -343,7 +366,7 @@ public static class BuiltInPanels
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
-        new SplitLayout(false, 0.66, new TabsLayout(Script, Code), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
+        new SplitLayout(false, 0.66, new TabsLayout(Script, Code), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues, Log))));
 
     private static PanelLayout FlowLayout { get; } = new SplitLayout(
         false, 0.18, new TabsLayout(Scenes),
@@ -400,5 +423,7 @@ public static class BuiltInPanels
             Inspector, "Panel.Inspector", "Sliders", PhonePanelBehavior.BottomSheet, services => new InspectorViewModel(services)));
         registry.Add(new PanelDescriptor(
             Issues, "Panel.Issues", "Warn", PhonePanelBehavior.ModeOnly, services => new IssuesViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Log, "Panel.Log", "Terminal", PhonePanelBehavior.ModeOnly, services => new LogViewModel(services)));
     }
 }

@@ -46,6 +46,18 @@ pub enum DocError {
     },
 }
 
+impl DocError {
+    /// The one-based line of the problem when known.
+    pub fn line(&self) -> Option<usize> {
+        match self {
+            DocError::Syntax { line, .. } | DocError::Invalid { line, .. } => {
+                Some(*line).filter(|line| *line > 0)
+            }
+            _ => None,
+        }
+    }
+}
+
 impl fmt::Display for DocError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
-using Avalonia.Controls;
 using Rowl.Editor.Core.ViewModels;
 
 namespace Rowl.Editor.UI.Panels;
-
-public sealed partial class IssuesView : UserControl
-{
-    public IssuesView() => InitializeComponent();
-}
 
 /// <summary>The controls of the panels that come with the editor.</summary>
 public static class BuiltInViews
@@ -28,7 +22,8 @@ public static class BuiltInViews
         views.Add(BuiltInPanels.Script, model => new ScriptView((ScriptViewModel)model));
         views.Add(BuiltInPanels.Flow, model => new FlowView((FlowViewModel)model));
         views.Add(BuiltInPanels.Inspector, model => new InspectorView((InspectorViewModel)model, longText));
-        views.Add(BuiltInPanels.Issues, model => new IssuesView { DataContext = model });
+        views.Add(BuiltInPanels.Issues, model => new IssuesView((IssuesViewModel)model));
+        views.Add(BuiltInPanels.Log, model => new LogView((LogViewModel)model));
         views.Add(BuiltInPanels.Scene, model =>
         {
             var scene = (SceneViewModel)model;

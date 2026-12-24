@@ -199,6 +199,7 @@ public sealed partial class ScreensViewModel
             Tell();
         }
         Changed?.Invoke();
+        Arrive();
     }
 
     private JsonObject Look(ScreenEntry entry)

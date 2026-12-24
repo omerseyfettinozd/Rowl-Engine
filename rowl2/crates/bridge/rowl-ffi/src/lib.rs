@@ -11,6 +11,7 @@
 #![deny(unsafe_code)]
 
 mod abi;
+mod activity;
 mod bridge;
 mod listeners;
 

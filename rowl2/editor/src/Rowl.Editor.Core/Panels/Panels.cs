@@ -48,6 +48,9 @@ public interface IEditorServices
     /// <summary>What the author hears now.</summary>
     SoundRoom Sounds { get; }
 
+    /// <summary>What is not right in the project.</summary>
+    IssueWatch Issues { get; }
+
     /// <summary>The keys that an action has now, by its id; people can choose others.</summary>
     Func<string, string> KeysOf { get; }
 }
@@ -57,9 +60,18 @@ public sealed record EditorServices(
 {
     public SoundRoom Sounds { get; } = new(Project);
 
+    private IssueWatch? issues;
+
+    /// <summary>Nobody looks before somebody wants to know.</summary>
+    public IssueWatch Issues => issues ??= new(Project, Events);
+
     public Func<string, string> KeysOf { get; init; } = _ => "";
 
-    public void Dispose() => Sounds.Dispose();
+    public void Dispose()
+    {
+        issues?.Dispose();
+        Sounds.Dispose();
+    }
 }
 
 public sealed record PanelDescriptor(

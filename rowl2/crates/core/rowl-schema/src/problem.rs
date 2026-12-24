@@ -11,6 +11,10 @@ pub struct Problem {
     message: String,
     /// How seriously the problem should be treated.
     severity: Severity,
+    /// The id or the name that the problem is about.
+    what: Option<String>,
+    /// The one-based line, when the file could not be read.
+    line: Option<usize>,
 }
 
 impl Problem {
@@ -21,7 +25,29 @@ impl Problem {
             code,
             message,
             severity,
+            what: None,
+            line: None,
         }
+    }
+
+    pub(crate) fn about(mut self, what: impl ToString) -> Self {
+        self.what = Some(what.to_string());
+        self
+    }
+
+    pub(crate) fn at_line(mut self, line: Option<usize>) -> Self {
+        self.line = line;
+        self
+    }
+
+    /// Returns the id or the name that this problem is about, such as that of a missing scene.
+    pub fn what(&self) -> Option<&str> {
+        self.what.as_deref()
+    }
+
+    /// Returns the one-based line of a problem that keeps the file from being read.
+    pub fn line(&self) -> Option<usize> {
+        self.line
     }
 
     /// Returns the project-relative path containing the problem.

@@ -22,6 +22,37 @@ public static unsafe class Engine
     /// <summary>Lets the engine break down, to see that the editor survives it.</summary>
     public static void BreakDown() => Check(NativeMethods.rowl_debug_panic());
 
+    /// <summary>
+    /// Begins to keep what the engine and the editor do: in files of a folder, or only in memory when it is
+    /// empty. What was begun before ends with this, so that is also how a program ends.
+    /// </summary>
+    public static void Watch(string folder, string build)
+    {
+        NeedVersion();
+        var (place, version) = (Encoding.UTF8.GetBytes(folder), Encoding.UTF8.GetBytes(build));
+        fixed (byte* first = place, second = version)
+        {
+            Check(NativeMethods.rowl_watch(first, (nuint)place.Length, second, (nuint)version.Length));
+        }
+    }
+
+    /// <summary>Adds something that the editor did, such as <c>{"level": "info", "kind": "editor.panel"}</c>.</summary>
+    public static void Note(string note)
+    {
+        var json = Encoding.UTF8.GetBytes(note);
+        fixed (byte* start = json)
+        {
+            Check(NativeMethods.rowl_note(start, (nuint)json.Length));
+        }
+    }
+
+    /// <summary>What was done after the record with this number: <c>last</c>, <c>records</c> and <c>folder</c>.</summary>
+    public static byte[] Watched(ulong after)
+    {
+        Check(NativeMethods.rowl_watched(after));
+        return Read(NativeMethods.rowl_answer);
+    }
+
     internal static void NeedVersion()
     {
         if (!Fits.Value)

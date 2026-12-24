@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using Rowl.Bridge;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
@@ -28,20 +29,24 @@ internal static class UsesList
             var scene = place.Scene is { } id ? scenes[id] : null;
             var item = scene?.Objects.FirstOrDefault(one => one.Id == place.About || one.Components.Any(part => part.Id == place.About));
             var who = outline.Characters.FirstOrDefault(one => one.Path == place.File)?.Name;
-            return new PaletteItem(scene is null ? "Person" : "Image", scene?.Title ?? who ?? place.File, item?.Name ?? "", "", () =>
-            {
-                if (scene is not null)
-                {
-                    services.Selection.SelectScene(scene.Id);
-                    services.Selection.SelectObject(item?.Id);
-                    services.Events.Publish(new PanelAsked(BuiltInPanels.Scene));
-                }
-            });
+            return new PaletteItem(scene is null ? "Person" : "Image", scene?.Title ?? who ?? place.File, item?.Name ?? "", "", () => _ = GoAsync(services, place));
         }).ToList();
         services.Events.Publish(new PickAsked(new ChoiceList(
             items.Count > 0 ? Words.Get("Assets.UsedAt", name) : Words.Get("Assets.UsedNowhere", name),
             query => items.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase)),
             () => { })));
+    }
+
+    private static async Task GoAsync(IEditorServices services, Place place)
+    {
+        try
+        {
+            await Places.GoAsync(services, new Places.Spot(place.File, place.About, place.At, place.Scene, place.Line));
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            // It was taken away meanwhile.
+        }
     }
 
     /// <summary>Lets somebody choose an image of the project.</summary>

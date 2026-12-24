@@ -70,6 +70,9 @@ public sealed record EngineRestarted(string Reason);
 
 public sealed record SelectionChanged(string? Scene, string? Object);
 
+/// <summary>There is something to <see cref="ISelectionService.Take"/>.</summary>
+public sealed record SubjectBrought;
+
 /// <summary>Somebody wants to see a script.</summary>
 public sealed record ScriptChosen(ScriptPlace Script);
 

@@ -454,3 +454,43 @@ fn events_after_shutdown_are_counted_and_long_names_are_cut() {
     assert_eq!(handle.stats().dropped, 2);
     assert_eq!(sink.records().len(), records.len());
 }
+
+#[test]
+fn what_is_private_is_left_out() {
+    let sink = MemorySink::default();
+    let (dispatch, handle) = session(Builder::new("p", "b").sink(sink.clone()));
+    tracing::dispatcher::with_default(&dispatch, || {
+        tracing::info!(
+            private_text = "secret",
+            private_debug = ?Some("secret"),
+            private_number = 7,
+            private_float = 7.5,
+            kept = 1,
+            privately = true,
+        );
+    });
+    handle.shutdown();
+    let records = parse(&sink.records());
+    let expected = serde_json::json!({"kept": 1, "privately": true});
+    assert_eq!(records[0]["data"], expected);
+}
+
+#[test]
+fn others_can_tell_something_too() {
+    let sink = MemorySink::default();
+    let (_, handle) = session(Builder::new("p", "b").sink(sink.clone()));
+    handle.note(
+        "WARN",
+        "editor.notice",
+        r#"{"text":"a \"b\"","at":{"x":1}}"#,
+    );
+    handle.note("info", "editor.panel", " {}");
+    handle.shutdown();
+    let records = parse(&sink.records());
+    assert_eq!(records[0]["level"], "warn");
+    assert_eq!(records[0]["kind"], "editor.notice");
+    let data = serde_json::json!({"text": "a \"b\"", "at": {"x": 1}});
+    assert_eq!(records[0]["data"], data);
+    assert_eq!(records[1]["data"], serde_json::json!({}));
+    assert_eq!(records[1]["seq"], 2);
+}

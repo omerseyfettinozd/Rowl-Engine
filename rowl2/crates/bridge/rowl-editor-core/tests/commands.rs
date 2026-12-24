@@ -97,8 +97,9 @@ impl Book {
     fn check(&mut self) {
         let wrong = self.ask(json!({"ask": "problems"}));
         let wrong = wrong.as_array().unwrap().iter();
-        // Scenes that are new have no way to them yet.
-        let mut wrong = wrong.filter(|one| one["code"] != "editor.never_seen");
+        // Scenes that are new have no way to them yet, and nobody has translated what is new.
+        let open = ["editor.never_seen", "editor.untranslated"];
+        let mut wrong = wrong.filter(|one| !open.contains(&one["code"].as_str().unwrap()));
         assert_eq!(wrong.next(), None);
         self.check_steps();
     }
@@ -845,6 +846,7 @@ fn what_is_wrong_is_told_with_its_place() {
     );
     let wrong = ["story.condition_failed", &asks, "/data/options/0"].map(str::to_owned);
     assert_eq!(codes(&mut book), [wrong]);
+    assert_eq!(found(&mut book, "story.condition_failed")[0].2, "coin");
     book.run(json!({"do": "unset", "target": asks, "path": "/data/options/0/when"}));
 
     let gone = Id::new_v7().to_string();
@@ -2040,6 +2042,13 @@ fn a_translation_knows_what_it_was_made_of() {
         .unwrap();
     assert_eq!(done["about"], format!("{says}/data/lines/0/text"));
     let id = line.as_str().unwrap();
+    let left = |book: &mut Book| {
+        let all = book.ask(json!({"ask": "problems"}));
+        let mut all = all.as_array().unwrap().iter();
+        let own = all.find(|one| one["code"] == "editor.untranslated");
+        own.map(|own| own["count"].as_u64().unwrap())
+    };
+    let missing = left(&mut book).unwrap();
     assert_eq!(
         book.at(file)["entries"],
         json!({id: {"text": "Hallo.", "source": "Selam."}})
@@ -2055,6 +2064,7 @@ fn a_translation_knows_what_it_was_made_of() {
         (&json!("old"), &json!("Selam."), &json!("Hallo."))
     );
     assert_eq!(states(&mut book)[1].3[0], 1);
+    assert_eq!(left(&mut book), Some(missing + 1), "an old one is told too");
     // Only a look at it was needed.
     book.run(say(json!([{"id": line, "text": "Hallo."}])));
     assert_eq!(told(&mut book, "de")["Merhaba."]["state"], "done");
@@ -2316,4 +2326,128 @@ fn scripts_are_looked_at_before_they_run() {
     );
     let names = book.ask(json!({"ask": "script_names"}));
     assert_eq!(names["moments"], json!(["enter", "line", "choice", "exit"]));
+}
+
+/// What is told of the problems with a code: about, at, what and line.
+#[track_caller]
+fn found(book: &mut Book, code: &str) -> Vec<(String, String, Json, Json)> {
+    let all = book.ask(json!({"ask": "problems"}));
+    let own = all.as_array().unwrap().iter();
+    let own = own.filter(|one| one["code"] == code).map(|one| {
+        let text = |name: &str| one[name].as_str().unwrap().to_owned();
+        (
+            text("about"),
+            text("at"),
+            one["what"].clone(),
+            one["line"].clone(),
+        )
+    });
+    own.collect()
+}
+
+#[test]
+fn a_problem_leads_to_its_place() {
+    let mut book = Book::new();
+    book.run(json!({"do": "add_chapter", "title": "Bir"}));
+    let scene = book.run(json!({"do": "add_scene", "title": "Bahçe"}));
+    let nowhere = Id::new_v7().to_string();
+    let path = |book: &mut Book, scene: &str| {
+        let outline = book.ask(json!({"ask": "outline"}));
+        let scenes = outline["scenes"].as_array().unwrap();
+        let own = scenes.iter().find(|one| one["id"] == *scene).unwrap();
+        own["path"].as_str().unwrap().to_owned()
+    };
+    let file = path(&mut book, &scene);
+
+    // A way on that leads nowhere is where it is written.
+    let mut text = book.at(&scene);
+    let edge = Id::new_v7().to_string();
+    text["flow"]["next"] = json!([{"id": edge, "to": nowhere}]);
+    let object = Id::new_v7().to_string();
+    let part = Id::new_v7().to_string();
+    text["objects"] = json!([{"id": object, "name": "Kapı", "components": [
+        {"id": part, "type": "rowl.transform", "data": {"position": [1, "x"]}},
+        {"id": Id::new_v7().to_string(), "type": "rowl.transform", "data": {}}]}]);
+    book.write(&file, &text);
+    let (none, empty) = (Json::Null, String::new());
+    let place = (edge, "/to".to_owned(), none.clone(), none.clone());
+    assert_eq!(found(&mut book, "schema.missing_target"), [place]);
+    let place = (object, empty.clone(), none.clone(), none.clone());
+    assert_eq!(found(&mut book, "schema.duplicate_component"), [place]);
+    let wrong = found(&mut book, "schema.wrong_type");
+    assert_eq!(wrong[0].0, part);
+    assert_eq!(wrong[0].1, "/data/position");
+    assert_eq!(wrong[0].2, "position");
+
+    // A scene that nothing leads to is called by its name.
+    let alone = book.run(json!({"do": "add_scene", "title": "Ada"}));
+    let seen = found(&mut book, "editor.never_seen");
+    assert_eq!(seen, [(alone, empty.clone(), json!("Ada"), none.clone())]);
+
+    // Of two variables with one name it is the second.
+    let ids = [Id::new_v7().to_string(), Id::new_v7().to_string()];
+    let one = |id: &str| json!({"id": id, "name": "altin", "type": "int", "default": 0});
+    book.run(json!({"do": "add_variable", "name": "altin", "type": "int"}));
+    let mut all = book.at("file:variables.json");
+    all["variables"] = json!([one(&ids[0]), one(&ids[1])]);
+    book.write("variables.json", &all);
+    let place = (ids[1].clone(), empty.clone(), json!("altin"), none.clone());
+    assert_eq!(found(&mut book, "schema.duplicate_name"), [place]);
+
+    // The screen of the game that is not there.
+    let mut game = book.files()["project.rowl.json"].parse::<Json>().unwrap();
+    game["screens"] = json!({"title": nowhere});
+    let id = game["id"].as_str().unwrap().to_owned();
+    book.write("project.rowl.json", &game);
+    let place = (id, "/screens/title".to_owned(), none.clone(), none);
+    assert_eq!(found(&mut book, "editor.missing_target"), [place]);
+
+    // A file that cannot be read is told with its line.
+    fs::write(book.folder.join(&file), "{\n  \"format\": }").unwrap();
+    book.editor.refresh().unwrap();
+    let place = (format!("file:{file}"), empty, Json::Null, json!(2));
+    assert_eq!(found(&mut book, "schema.syntax"), [place]);
+}
+
+#[test]
+fn a_language_that_is_not_done_is_told() {
+    let mut book = Book::new();
+    book.run(json!({"do": "add_chapter", "title": "Bir"}));
+    let scene = book.run(json!({"do": "add_scene", "title": "Bahçe"}));
+    book.run(
+        json!({"do": "add_object", "scene": scene, "name": "talk", "components": [
+        {"type": "rowl.dialogue", "data": {"lines": [{"text": "Selam"}]}}]}),
+    );
+    book.run(json!({"do": "add_language", "language": "tr"}));
+    assert_eq!(found(&mut book, "editor.untranslated"), []);
+    book.try_run(json!({"do": "add_language", "language": "de"}))
+        .unwrap();
+    let all = book.ask(json!({"ask": "problems"}));
+    let own = all.as_array().unwrap().iter();
+    let own: Vec<_> = own.filter(|one| one["language"] == "de").collect();
+    let languages = book.ask(json!({"ask": "languages"}));
+    let known = languages["languages"].as_array().unwrap().iter();
+    let known = known.clone().find(|one| one["language"] == "de").unwrap();
+    let open = known["missing"].as_u64().unwrap() + known["old"].as_u64().unwrap();
+    assert!(open > 0);
+    assert_eq!(own.len(), 1);
+    assert_eq!(own[0]["count"], open);
+    assert_eq!(own[0]["severity"], "warn");
+    assert_eq!(own[0]["what"], known["name"]);
+
+    // Nobody waits for a language that players cannot choose, or that is done.
+    let shown = json!({"do": "set", "target": "file:project.rowl.json", "path": "/languages",
+        "value": ["tr"]});
+    book.try_run(shown).unwrap();
+    assert_eq!(found(&mut book, "editor.untranslated"), []);
+    book.try_run(json!({"do": "undo"})).unwrap();
+    assert_eq!(found(&mut book, "editor.untranslated").len(), 1);
+    let rows = book.ask(json!({"ask": "translations", "language": "de"}));
+    let rows = rows.as_array().unwrap().iter();
+    let texts: Vec<Json> = rows
+        .map(|row| json!({"id": row["id"], "text": "x"}))
+        .collect();
+    book.try_run(json!({"do": "translate", "language": "de", "texts": texts}))
+        .unwrap();
+    assert_eq!(found(&mut book, "editor.untranslated"), []);
 }

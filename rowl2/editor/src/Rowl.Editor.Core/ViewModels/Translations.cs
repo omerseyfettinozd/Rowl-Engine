@@ -127,6 +127,7 @@ public sealed partial class TranslationsViewModel : PanelViewModel, IDoes
     {
         On<ProjectChanged>(_ => Later(Pause));
         On<HistoryTurned>(_ => joins = null);
+        On<SubjectBrought>(_ => Arrive());
         Later(TimeSpan.Zero);
     }
 
@@ -226,6 +227,7 @@ public sealed partial class TranslationsViewModel : PanelViewModel, IDoes
         OnPropertyChanged(nameof(IsUnsaid));
         Fill();
         Preview();
+        Arrive();
     }
 
     partial void OnFilterChanged(TranslationFilter value) => Fill();
@@ -492,6 +494,16 @@ public sealed partial class TranslationsViewModel : PanelViewModel, IDoes
         {
             Notice = error is BridgeException told ? Mistakes.InWords(told) : null;
             return null;
+        }
+    }
+
+    /// <summary>Somebody was brought to a language, for what is left to do in it.</summary>
+    private void Arrive()
+    {
+        if (Services.Selection.Take(BuiltInPanels.Translations, id => Languages.Any(one => $"language:{one.Language}" == id)) is { } subject)
+        {
+            (Query, Filter) = ("", TranslationFilter.All);
+            Go(subject.Id["language:".Length..]);
         }
     }
 

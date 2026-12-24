@@ -6,9 +6,12 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Theme;
@@ -36,7 +39,20 @@ public sealed class InspectorView : UserControl
         }
         model.PropertyChanged += (_, _) => Show();
         Show();
+        void Go(FieldViewModel field) => Dispatcher.UIThread.Post(() => Bring(field), DispatcherPriority.Input);
+        AttachedToVisualTree += (_, _) => model.Went += Go;
+        DetachedFromVisualTree += (_, _) => model.Went -= Go;
         Content = new ScrollViewer { Content = new StackPanel { Children = { notice, cards, add } } };
+    }
+
+    /// <summary>Somebody can write there at once.</summary>
+    private void Bring(FieldViewModel field)
+    {
+        if (this.GetVisualDescendants().OfType<FieldView>().FirstOrDefault(one => one.Field == field) is { } view)
+        {
+            view.BringIntoView();
+            view.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(one => one is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus();
+        }
     }
 }
 

@@ -20,6 +20,15 @@ public interface ISelectionService
     /// <summary>The script that somebody was brought to the last time.</summary>
     ScriptPlace? Script { get; }
 
+    /// <summary>
+    /// Brings somebody to something in a panel, such as a character: the panel takes it, also one that is
+    /// only made after this.
+    /// </summary>
+    void Bring(Subject subject, string panel);
+
+    /// <summary>What somebody is to be brought to in this panel, if it is one of these; only once.</summary>
+    Subject? Take(string panel, Func<string, bool> isHere);
+
     void SelectLanguage(string? language);
 
     void SelectScript(ScriptPlace script);
@@ -43,6 +52,24 @@ public sealed record ScriptPlace(string About, int? Line = null);
 
 public sealed class SelectionService(IEventBus events) : ISelectionService
 {
+    private (Subject Subject, string Panel)? brought;
+
+    public void Bring(Subject subject, string panel)
+    {
+        brought = (subject, panel);
+        events.Publish(new SubjectBrought());
+    }
+
+    public Subject? Take(string panel, Func<string, bool> isHere)
+    {
+        if (brought is not ({ } subject, { } wanted) || wanted != panel || !isHere(subject.Id))
+        {
+            return null;
+        }
+        brought = null;
+        return subject;
+    }
+
     public string? Scene { get; private set; }
 
     public string? Object { get; private set; }

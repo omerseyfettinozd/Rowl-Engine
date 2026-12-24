@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Platform;
@@ -99,6 +100,17 @@ public sealed partial class MainView : UserControl
         }
     }
 
+    private void OnMistakes(object? sender, RoutedEventArgs what) => shell.Services?.Events.Publish(new PanelAsked(BuiltInPanels.Issues));
+
+    /// <summary>Only seen while there are any.</summary>
+    private void ShowMistakes()
+    {
+        Mistakes.IsVisible = shell.MistakeCount > 0;
+        var name = Words.Get("Issues.Count", shell.MistakeCount);
+        ToolTip.SetTip(Mistakes, name);
+        AutomationProperties.SetName(Mistakes, name);
+    }
+
     private void OnSettings(object? sender, RoutedEventArgs what) => ShowSettings(0);
 
     internal void ShowSettings(int? open)
@@ -174,6 +186,9 @@ public sealed partial class MainView : UserControl
         {
             case nameof(shell.Panels):
                 ShowPanels();
+                break;
+            case nameof(shell.MistakeCount):
+                ShowMistakes();
                 break;
             case nameof(shell.Desk):
                 ShowDesk();
@@ -285,6 +300,7 @@ public sealed partial class MainView : UserControl
         // Here and not at this view: nobody has the keyboard after what had it went away.
         window?.AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
         ShowPanels();
+        ShowMistakes();
         window?.Classes.Set("touch", platform.IsTouch);
         FlowDirection = Words.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         look.Changed += Fit;

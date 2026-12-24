@@ -6,6 +6,7 @@
 //! gives something back, for that many bytes during the call; an address without a length for
 //! what it points to. An address may be null only when its length is 0 or where it says so.
 
+use crate::activity;
 use crate::bridge::{
     Failure, Listener, Outcome, RowlListener, RowlStatus, close, convert, guarded, keep, kept,
     last_error, open, project, shut_down, tidied,
@@ -110,6 +111,51 @@ pub extern "C" fn rowl_debug_panic() -> RowlStatus {
     guarded(|| panic!("on purpose"))
 }
 
+/// Begins to keep what the engine and the editor do, for those who look for a mistake. It is kept in
+/// files of `folder` and stays on this device; when `folder` is empty it is only kept in memory.
+/// What was begun before ends with this, so an empty `folder` is also how a program ends. `build`
+/// is the version of the editor. Even when the files cannot be written, memory is.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_watch(
+    folder: *const u8,
+    folder_length: usize,
+    build: *const u8,
+    build_length: usize,
+) -> RowlStatus {
+    tidied(|| {
+        // SAFETY: passed on.
+        let (folder, build) = unsafe { (text(folder, folder_length)?, text(build, build_length)?) };
+        activity::watch(folder, build)
+    })
+}
+
+/// Adds something that the editor did. `note` is JSON such as
+/// `{"level": "info", "kind": "editor.panel", "data": {"name": "log"}}`. What is in `data`
+/// under a name that begins with `private_` is left out.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_note(note: *const u8, length: usize) -> RowlStatus {
+    tidied(|| {
+        // SAFETY: passed on.
+        activity::note(unsafe { text(note, length)? })
+    })
+}
+
+/// What was done after the record with a number, 0 for all that is known: `records`, the number of
+/// the `last` one, and the `folder` with the files. It is in `rowl_answer`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rowl_watched(after: u64) -> RowlStatus {
+    guarded(|| {
+        keep(activity::watched(after));
+        Ok(())
+    })
+}
+
 /// Opens the folder of a project.
 ///
 /// # Safety
@@ -203,7 +249,7 @@ pub unsafe extern "C" fn rowl_hear(project: u64, wanted: *const u8, length: usiz
     })
 }
 
-/// What the last `rowl_run`, `rowl_ask` or `rowl_hear` of this thread that worked had to say, as JSON. It can
+/// What the last `rowl_run`, `rowl_ask`, `rowl_hear` or `rowl_watched` of this thread that worked had to say, as JSON. It can
 /// be read as often as wanted until the next one.
 ///
 /// # Safety

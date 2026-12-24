@@ -202,8 +202,29 @@ public sealed record ComponentKind(string Type, string Label, string? Icon, stri
 /// Something that is not right, and where: <see cref="About"/> is what has an id there, or <c>file:</c> and
 /// the path of the file, and <see cref="At"/> leads from there to the value.
 /// </summary>
+/// <param name="Line">In a script or a file that cannot be read, counted from one.</param>
+/// <param name="What">The name that is wrong, or that of what is wrong.</param>
+/// <param name="Language">Of a translation, with the <paramref name="Count"/> of what is left to do.</param>
 public sealed record Issue(
-    string File, string About, string At, string? Scene, string Code, string Message, string Severity);
+    string File, string About, string At, string? Scene, string Code, string Message, string Severity,
+    int? Line = null, string? What = null, string? Language = null, int? Count = null)
+{
+    /// <summary>The game does something else than the author wants; the others are only worth a look.</summary>
+    public bool IsMistake => Severity != "warn";
+
+    /// <summary>For authors.</summary>
+    public string InWords
+    {
+        get
+        {
+            var key = $"Issues.Code.{Code}";
+            var named = What is null ? key : $"{key}.named";
+            return Words.Has(named) ? Words.Get(named, What ?? "", Count ?? 0)
+                : Words.Has(key) ? Words.Get(key, What ?? "", Count ?? 0)
+                : Words.Has($"Code.Wrong.{Code}") ? Words.Get($"Code.Wrong.{Code}", What ?? "") : Message;
+        }
+    }
+}
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(ProjectOutline))]

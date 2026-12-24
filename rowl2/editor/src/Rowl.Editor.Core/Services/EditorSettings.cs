@@ -50,6 +50,9 @@ public sealed record EditorSettings
 
     public double Scale { get; set; } = 1;
 
+    /// <summary>Whether what the editor does is kept in files on this device.</summary>
+    public bool KeepsActivity { get; set; } = true;
+
     public IReadOnlyDictionary<string, string> DarkColors { get; set; } = new Dictionary<string, string>();
 
     public IReadOnlyDictionary<string, string> LightColors { get; set; } = new Dictionary<string, string>();

@@ -137,6 +137,20 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
     }
 
     /// <param name="select">The row that is selected afterwards; without it the one that was.</param>
+    /// <summary>Selects a row that somebody was brought to, also when the search hides it.</summary>
+    protected void Show(string id)
+    {
+        if (Rows.All(row => row.Id != id))
+        {
+            Query = "";
+            Reveal(id);
+            Fill();
+        }
+        Selected = Rows.FirstOrDefault(row => row.Id == id);
+        // It was selected already, but the inspector may show something else.
+        OnSelected(Selected);
+    }
+
     protected void Fill(string? select = null)
     {
         var all = All();

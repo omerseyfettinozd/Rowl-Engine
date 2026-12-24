@@ -27,6 +27,12 @@
                   ToolTip.Tip="{ui:Word Panel.All}" AutomationProperties.Name="{ui:Word Panel.All}">
             <t:Icon Kind="Layout" />
           </Button>
+          <Button x:Name="Mistakes" Classes="icon" Click="OnMistakes">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <t:Icon Kind="Warn" TextBlock.Foreground="{DynamicResource Rowl.Error}" />
+              <TextBlock Text="{Binding MistakeCount}" Classes="mistake" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Button x:Name="Settings" Classes="icon" Click="OnSettings"
                   ToolTip.Tip="{ui:Word App.Settings}" AutomationProperties.Name="{ui:Word App.Settings}">
             <t:Icon Kind="Settings" />

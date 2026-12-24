@@ -36,14 +36,17 @@ pub struct ProjectSet {
     redirects: BTreeMap<Id, Id>,
 }
 
-/// Adds one recoverable problem to a collection.
-fn add_problem(problems: &mut Vec<Problem>, path: &str, code: &'static str, message: String) {
-    problems.push(Problem::new(
-        path.to_owned(),
-        ErrorCode::new(code),
-        message,
-        Severity::Recoverable,
-    ));
+/// Adds one recoverable problem about something to a collection.
+fn add_problem(
+    problems: &mut Vec<Problem>,
+    path: &str,
+    code: &'static str,
+    what: impl ToString,
+    message: String,
+) {
+    let code = ErrorCode::new(code);
+    let problem = Problem::new(path.to_owned(), code, message, Severity::Recoverable);
+    problems.push(problem.about(what));
 }
 
 /// Records one shared identifier, reporting its first repetition once.
@@ -64,6 +67,7 @@ fn record_id(
                     problems,
                     path,
                     "schema.duplicate_id",
+                    id,
                     format!("duplicate id {id}"),
                 );
             }
@@ -266,12 +270,9 @@ impl ProjectSet {
                     if kind == Kind::Chapter {
                         chapter_unreadable = true;
                     }
-                    problems.push(Problem::new(
-                        path.to_owned(),
-                        error.code(),
-                        error.to_string(),
-                        error.severity(),
-                    ));
+                    let (code, severity) = (error.code(), error.severity());
+                    let problem = Problem::new(path.to_owned(), code, error.to_string(), severity);
+                    problems.push(problem.at_line(error.line()));
                 }
             }
         }
@@ -344,6 +345,7 @@ impl ProjectSet {
                             &mut problems,
                             path,
                             "schema.missing_target",
+                            start_scene,
                             format!("start scene {start_scene} does not exist"),
                         );
                     }
@@ -357,6 +359,7 @@ impl ProjectSet {
                             &mut problems,
                             path,
                             "schema.missing_target",
+                            start_scene,
                             format!("start scene {start_scene} does not exist"),
                         );
                     }
@@ -367,6 +370,7 @@ impl ProjectSet {
                             &mut problems,
                             path,
                             "schema.missing_target",
+                            document.chapter,
                             format!("chapter {} does not exist", document.chapter),
                         );
                     }
@@ -380,6 +384,7 @@ impl ProjectSet {
                                 &mut problems,
                                 path,
                                 "schema.missing_target",
+                                parent,
                                 format!("parent object {parent} does not exist in this scene"),
                             );
                         }
@@ -390,6 +395,7 @@ impl ProjectSet {
                                     &mut problems,
                                     path,
                                     "schema.duplicate_component",
+                                    object.id,
                                     format!(
                                         "object {} has two components `{}`",
                                         object.id, component.type_name
@@ -404,6 +410,7 @@ impl ProjectSet {
                                 &mut problems,
                                 path,
                                 "schema.missing_target",
+                                edge.to,
                                 format!("scene {} does not exist", edge.to),
                             );
                         }
@@ -413,6 +420,7 @@ impl ProjectSet {
                             &mut problems,
                             path,
                             "schema.parent_cycle",
+                            document.id,
                             format!("scene {} has a parent cycle", document.id),
                         );
                     }
@@ -423,6 +431,7 @@ impl ProjectSet {
                             &mut problems,
                             path,
                             "schema.locale_mismatch",
+                            &document.locale,
                             format!("locale {} does not match file name", document.locale),
                         );
                     }
@@ -434,6 +443,7 @@ impl ProjectSet {
                                 &mut problems,
                                 path,
                                 "schema.redirect_shadows_scene",
+                                from,
                                 format!("redirect {from} shadows a scene"),
                             );
                         }
@@ -445,6 +455,7 @@ impl ProjectSet {
                                 &mut problems,
                                 path,
                                 "schema.missing_target",
+                                to,
                                 format!("redirect target {to} does not exist"),
                             );
                         }
@@ -454,6 +465,7 @@ impl ProjectSet {
                             &mut problems,
                             path,
                             "schema.redirect_cycle",
+                            "",
                             "redirects contain a cycle".to_owned(),
                         );
                     }
@@ -465,6 +477,7 @@ impl ProjectSet {
                                 &mut problems,
                                 path,
                                 "schema.duplicate_name",
+                                &variable.name,
                                 format!("duplicate variable name {}", variable.name),
                             );
                         }
@@ -473,6 +486,7 @@ impl ProjectSet {
                                 &mut problems,
                                 path,
                                 "schema.bad_name",
+                                &variable.name,
                                 format!("invalid variable name {}", variable.name),
                             );
                         }
@@ -481,6 +495,7 @@ impl ProjectSet {
                                 &mut problems,
                                 path,
                                 "schema.wrong_type",
+                                &variable.name,
                                 format!(
                                     "default value for variable {} has the wrong type",
                                     variable.name

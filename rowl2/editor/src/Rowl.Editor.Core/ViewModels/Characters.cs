@@ -90,6 +90,7 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
             }
         });
         On<Returned>(_ => PicturesChanged?.Invoke());
+        On<SubjectBrought>(_ => Arrive());
         Read();
     }
 
@@ -222,6 +223,15 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         Put(Characters, [.. all.Select(one => Tile(one.Id, one.Name, Words.Get("Character.Count", one.Expressions.Count, one.LayerNames.Count), one.Looks(), one.Color))]);
         FillCurrent();
         OnPropertyChanged(nameof(IsEmpty));
+        Arrive();
+    }
+
+    private void Arrive()
+    {
+        if (Services.Selection.Take(BuiltInPanels.Characters, sheets.ContainsKey) is { } subject)
+        {
+            ChooseCharacter(subject.Id);
+        }
     }
 
     private static CastTile Tile(string id, string name, string detail, IReadOnlyList<Look> looks, string color = "") =>

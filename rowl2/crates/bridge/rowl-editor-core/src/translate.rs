@@ -239,7 +239,7 @@ impl Model {
     }
 
     /// The file of a language, and what it is called there.
-    fn locale(&self, language: &str) -> Option<(&str, &Locale)> {
+    pub(crate) fn locale(&self, language: &str) -> Option<(&str, &Locale)> {
         self.read.iter().find_map(|(file, read)| match read {
             ProjectFile::Locale(own) if tag(&own.locale).as_deref() == Some(language) => {
                 Some((file.as_str(), own))

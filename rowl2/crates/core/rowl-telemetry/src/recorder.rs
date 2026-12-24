@@ -475,6 +475,20 @@ impl Handle {
         }
     }
 
+    /// Records something that was not made by `tracing`, such as what the editor tells.
+    ///
+    /// `level` is one such as `info`, and `data` the JSON of an object in one line.
+    pub fn note(&self, level: &str, kind: &str, data: &str) {
+        let (mut start, mut tail) = (Vec::new(), Vec::new());
+        head(&mut start);
+        open_tail(&mut tail, level, kind);
+        // The brace of the object is there already.
+        let members = data.trim().trim_start_matches('{');
+        tail.extend_from_slice(members.as_bytes());
+        tail.push(b'}');
+        self.core.push(&start, &tail, kind);
+    }
+
     /// Delivers everything and stops queueing; later events only reach the ring.
     pub fn shutdown(&self) {
         self.core.shutdown();

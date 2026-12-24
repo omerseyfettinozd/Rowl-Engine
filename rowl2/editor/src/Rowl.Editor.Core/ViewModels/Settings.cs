@@ -29,7 +29,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         SettingsService service, Func<(bool Light, bool HighContrast)> device, ActionRegistry actions, LanguageFolder languages)
     {
         this.service = service;
-        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions)];
+        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions), new ActivityPage(service)];
         Page = Pages[0];
         service.Changed += Refresh;
     }
@@ -115,6 +115,24 @@ public sealed class AppearancePage(SettingsService service, Func<(bool Light, bo
             if (value != LessMotion)
             {
                 service.Change(now => now with { LessMotion = value });
+            }
+        }
+    }
+
+    public override void Refresh() => OnPropertyChanged(string.Empty);
+}
+
+/// <summary>What the editor keeps of what is done in it.</summary>
+public sealed class ActivityPage(SettingsService service) : SettingsPage("Activity", "Terminal")
+{
+    public bool Keeps
+    {
+        get => service.Now.KeepsActivity;
+        set
+        {
+            if (value != Keeps)
+            {
+                service.Change(now => now with { KeepsActivity = value });
             }
         }
     }

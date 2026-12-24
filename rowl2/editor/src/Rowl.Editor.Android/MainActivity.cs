@@ -34,6 +34,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnStart();
         if (Shell is { Folder: not null } shell)
         {
+            Rowl.Editor.Core.Services.Activity.Note("info", "app.resume");
             await shell.ReturnAsync();
         }
         else if (!started && Shell is { } empty && DeviceProjects.Last is { } last)
@@ -52,6 +53,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         Shell?.SaveLayout();
         (Avalonia.Application.Current as EditorApp)?.Settings.Save();
         DeviceProjects.Last = Shell?.Folder;
+        Rowl.Editor.Core.Services.Activity.Note("info", "app.suspend");
         base.OnStop();
     }
 

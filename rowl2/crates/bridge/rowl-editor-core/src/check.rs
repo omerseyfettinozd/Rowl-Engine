@@ -2,7 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_schema::{ProjectFile, ProjectSet, kind_of_path};
-use rowl_story::{StoryBook, StoryError, StoryScene};
+use rowl_story::{EvalError, StoryBook, StoryError, StoryScene};
 use rowl_util::{Coded, Id, Severity};
 use serde_json::Value as Json;
 
@@ -14,12 +14,36 @@ pub(crate) fn severity(severity: Severity) -> String {
     format!("{severity:?}").to_lowercase()
 }
 
-pub(crate) fn problem(spot: &Spot, code: &str, message: &str, how_bad: Severity) -> Json {
+/// `what` is the name that is wrong, for those who say it in their own words.
+pub(crate) fn problem(
+    spot: &Spot,
+    code: &str,
+    what: Option<&str>,
+    message: &str,
+    how_bad: Severity,
+) -> Json {
     let mut problem = spot.json();
+    problem["what"] = what.into();
     problem["code"] = code.into();
     problem["message"] = message.into();
     problem["severity"] = severity(how_bad).into();
     problem
+}
+
+/// The way of a value as a component names it, such as `lines[0].text`.
+fn steps(path: &str) -> impl Iterator<Item = Step> {
+    path.split(['.', '[']).map(|part| {
+        let item = part.strip_suffix(']').and_then(|at| at.parse().ok());
+        item.map_or_else(|| Step::Key(part.to_owned()), Step::Item)
+    })
+}
+
+/// The name in a mistake of the story.
+fn what_of(error: &StoryError) -> Option<&str> {
+    match error {
+        StoryError::Eval(EvalError::UnknownVariable(name)) => Some(name),
+        _ => None,
+    }
 }
 
 /// The scenes that a scene can lead to.
@@ -39,21 +63,23 @@ impl Model {
         let mut problems: Vec<Json> = set
             .problems()
             .iter()
-            .map(|wrong| {
-                let spot = self.spot(wrong.path(), &[]);
-                let code = wrong.code().to_string();
-                problem(&spot, &code, wrong.message(), wrong.severity())
-            })
+            .map(|wrong| self.unread(wrong))
             .collect();
         for (file, read) in &self.read {
             for (id, message) in self.wrong_data(read) {
-                let spot = self.spot_of(file, id);
+                let path = message.split_once(':').map(|(path, _)| path);
+                let way = self.place(id).ok().filter(|place| place.file == *file);
+                let way = way.map(|place| {
+                    let data = Step::Key("data".to_owned());
+                    let inside = std::iter::once(data).chain(path.into_iter().flat_map(steps));
+                    place.way.iter().cloned().chain(inside).collect()
+                });
+                let way: Vec<Step> = way.unwrap_or_default();
+                let (spot, bad) = (self.spot(file, &way), Severity::Recoverable);
                 let code = "schema.wrong_type";
-                problems.push(problem(&spot, code, &message, Severity::Recoverable));
+                problems.push(problem(&spot, code, path, &message, bad));
             }
-            if matches!(read, ProjectFile::Scene(_)) {
-                self.dead_links(file, read, &set, &mut problems);
-            }
+            self.dead_links(file, read, &set, &mut problems);
         }
         if let Some(assets) = assets {
             self.missing_assets(assets, &mut problems);
@@ -62,7 +88,65 @@ impl Model {
         let book = StoryBook::new(&set, &self.types);
         self.story_problems(&book, &mut problems);
         self.never_seen(&book, &mut problems);
+        self.untranslated(&mut problems);
         Json::Array(problems)
+    }
+
+    /// What is wrong with the files themselves, as near to its place as can be told.
+    fn unread(&self, wrong: &rowl_schema::Problem) -> Json {
+        let (file, what) = (wrong.path(), wrong.what());
+        let mut way = Vec::new();
+        if let (Some(read), Some(what)) = (self.read.get(file), what) {
+            let id = what.parse::<Id>().ok();
+            // Something that is not there is where somebody points to it.
+            let mut links = self.links(read).into_iter();
+            let link = links.find(|link| Some(link.to) == id && self.place(link.to).is_err());
+            let place = || {
+                let place = self.place(id?).ok()?;
+                (place.file == file).then(|| place.way.clone())
+            };
+            let named = || {
+                let ProjectFile::Variables(all) = read else {
+                    return None;
+                };
+                // Of two with one name it is the later one.
+                let at = all.variables.iter().rposition(|one| one.name == what)?;
+                Some(vec![Step::Key("variables".to_owned()), Step::Item(at)])
+            };
+            let found = link.map(|link| link.way).or_else(place).or_else(named);
+            way = found.unwrap_or_default();
+        }
+        let mut spot = self.spot(file, &way);
+        spot.line = wrong.line();
+        // Nobody but the engine knows an id.
+        let what = what.filter(|what| !what.is_empty() && what.parse::<Id>().is_err());
+        let code = wrong.code().to_string();
+        problem(&spot, &code, what, wrong.message(), wrong.severity())
+    }
+
+    /// Languages that a player can choose although not all of them is there.
+    fn untranslated(&self, problems: &mut Vec<Json>) {
+        let Ok(all) = self.languages() else {
+            return;
+        };
+        for one in all["languages"].as_array().into_iter().flatten() {
+            let count = |name: &str| one[name].as_u64().unwrap_or_default();
+            let open = count("missing") + count("old");
+            if one["is_first"] == true || one["is_shown"] == false || open == 0 {
+                continue;
+            }
+            let language = one["language"].as_str().unwrap_or_default();
+            let own = self.locale(language).map(|(file, _)| file.to_owned());
+            // It may be nothing but a name so far.
+            let file = own.unwrap_or_else(|| "project.rowl.json".to_owned());
+            let name = one["name"].as_str().unwrap_or_default();
+            let message = format!("{open} texts are not translated into {name}");
+            let (spot, code) = (self.spot(&file, &[]), "editor.untranslated");
+            let mut told = problem(&spot, code, Some(name), &message, Severity::Warn);
+            told["language"] = language.into();
+            told["count"] = open.into();
+            problems.push(told);
+        }
     }
 
     fn spot_of(&self, file: &str, id: Id) -> Spot {
@@ -70,7 +154,7 @@ impl Model {
         self.spot(file, place.map_or(&[], |place| &place.way))
     }
 
-    /// Components that point to what is not there.
+    /// Whatever points to what is not there. [`ProjectSet`] knows what the story itself needs.
     fn dead_links(
         &self,
         file: &str,
@@ -78,17 +162,22 @@ impl Model {
         set: &ProjectSet,
         problems: &mut Vec<Json>,
     ) {
-        let in_component = |way: &[Step]| {
-            let inside = way.get(2);
-            matches!(inside, Some(Step::Key(name)) if name == "components")
+        let ours = |way: &[Step]| match read {
+            ProjectFile::Scene(_) => {
+                matches!(way.get(2), Some(Step::Key(name)) if name == "components")
+            }
+            ProjectFile::Project(_) => {
+                matches!(way.first(), Some(Step::Key(name)) if name == "screens")
+            }
+            _ => false,
         };
         for link in self.links(read) {
             let there = self.has(link.to) || set.resolve_scene(link.to).is_some();
-            if in_component(&link.way) && !there {
+            if ours(&link.way) && !there {
                 let spot = self.spot(file, &link.way);
                 let message = format!("{} does not exist", link.to);
                 let code = "editor.missing_target";
-                problems.push(problem(&spot, code, &message, Severity::Recoverable));
+                problems.push(problem(&spot, code, None, &message, Severity::Recoverable));
             }
         }
     }
@@ -121,17 +210,20 @@ impl Model {
                 let spot = self.spot(file, way);
                 // It works on Windows, and then not on a phone.
                 let near = assets.iter().find(|path| path.eq_ignore_ascii_case(asset));
-                let (code, message) = match near {
+                let (code, what, message) = match near {
                     Some(near) => (
                         "editor.asset_case",
+                        near.as_str(),
                         format!("the file is called assets/{near}, not assets/{asset}"),
                     ),
                     None => (
                         "editor.missing_asset",
+                        asset,
                         format!("there is no file assets/{asset}"),
                     ),
                 };
-                problems.push(problem(&spot, code, &message, Severity::Recoverable));
+                let bad = Severity::Recoverable;
+                problems.push(problem(&spot, code, Some(what), &message, bad));
             });
         }
     }
@@ -163,7 +255,8 @@ impl Model {
             };
             let error = &wrong.error;
             let code = error.code().to_string();
-            problems.push(problem(&spot, &code, &error.to_string(), error.severity()));
+            let (what, bad) = (what_of(error), error.severity());
+            problems.push(problem(&spot, &code, what, &error.to_string(), bad));
         }
     }
 
@@ -186,7 +279,8 @@ impl Model {
                 let spot = self.spot(&place.file, &[]);
                 let message = format!("no way leads to {}", scene.doc().title);
                 let code = "editor.never_seen";
-                problems.push(problem(&spot, code, &message, Severity::Warn));
+                let title = Some(scene.doc().title.as_str());
+                problems.push(problem(&spot, code, title, &message, Severity::Warn));
             }
         }
     }

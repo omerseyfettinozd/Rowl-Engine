@@ -243,9 +243,14 @@ impl Model {
         let mut tell = |spot: &Spot, wrong: Wrong| {
             let mut spot = spot.clone();
             spot.line = Some(wrong.line);
-            let mut told = problem(&spot, wrong.code, &wrong.message, wrong.severity);
-            told["what"] = wrong.what.into();
-            problems.push(told);
+            let what = Some(wrong.what.as_str());
+            problems.push(problem(
+                &spot,
+                wrong.code,
+                what,
+                &wrong.message,
+                wrong.severity,
+            ));
         };
         for (path, text) in self.script_files() {
             let spot = self.spot(&format!("assets/{path}"), &[]);

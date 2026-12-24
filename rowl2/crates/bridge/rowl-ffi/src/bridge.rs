@@ -4,6 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
 use rowl_convert::ConvertError;
 use rowl_editor_core::{Ear, EditError, Editor, Hear};
@@ -49,6 +50,7 @@ pub enum RowlStatus {
     Picture = 13,
 }
 
+#[derive(Debug)]
 pub(crate) struct Failure(pub(crate) RowlStatus, pub(crate) String);
 
 impl Failure {
@@ -195,6 +197,11 @@ fn ended(done: Outcome<()>) -> RowlStatus {
         Ok(()) => (RowlStatus::Ok, String::new()),
         Err(Failure(status, text)) => (status, text),
     };
+    match status {
+        // Nothing went wrong, or it was told already where it happened.
+        RowlStatus::Ok | RowlStatus::BufferTooSmall | RowlStatus::Nothing | RowlStatus::Panic => {}
+        _ => tracing::warn!(name: "error", code = ?status, message = text),
+    }
     LAST_ERROR.set(text);
     status
 }
@@ -212,7 +219,9 @@ pub(crate) fn shut_down() {
 }
 
 pub(crate) fn open(folder: &str) -> Outcome<u64> {
+    let begin = Instant::now();
     let editor = Editor::open(Path::new(folder))?;
+    tracing::info!(name: "project.open", ms = ms(begin));
     let project = Project {
         ear: editor.ear(),
         editor: Mutex::new(editor),
@@ -255,13 +264,26 @@ pub(crate) fn project(handle: u64) -> Outcome<Arc<Project>> {
     projects.open.get(&handle).cloned().ok_or_else(no_project)
 }
 
+fn ms(since: Instant) -> f64 {
+    since.elapsed().as_secs_f64() * 1000.0
+}
+
+/// What a caller calls it, for the records; never what is in it.
+fn named(what: &Json, key: &str) -> String {
+    let name = |key: &str| what[key].as_str().unwrap_or_default().to_owned();
+    match (name(key), name("label")) {
+        (many, label) if many == "many" && !label.is_empty() => format!("many: {label}"),
+        (name, _) => name,
+    }
+}
+
 /// What a caller wants, from JSON.
 fn from<T: DeserializeOwned>(value: Json) -> Outcome<T> {
     serde_json::from_value(value)
         .map_err(|error| Failure::new(RowlStatus::InvalidArgument, error.to_string()))
 }
 
-fn read<T: DeserializeOwned>(text: &str) -> Outcome<T> {
+pub(crate) fn read<T: DeserializeOwned>(text: &str) -> Outcome<T> {
     serde_json::from_str(text).map_err(|error| {
         let status = match error.classify() {
             Category::Data => RowlStatus::InvalidArgument,
@@ -279,9 +301,13 @@ impl Project {
     }
 
     pub(crate) fn run(&self, command: &str) -> Outcome<String> {
-        let command = read(command)?;
+        let command: Json = read(command)?;
+        let name = named(&command, "do");
+        let begin = Instant::now();
         // Those who are told may ask at once, so the lock is over by then.
-        let done = lock(&self.editor).run(command)?;
+        let done = lock(&self.editor).run(from(command)?);
+        tracing::info!(name: "editor.action", action = name, ms = ms(begin), ok = done.is_ok());
+        let done = done?;
         // A value is told by its id. Anything else may have changed everywhere.
         let about = done["about"].as_str().unwrap_or_default();
         match about.split_once('/') {
@@ -292,8 +318,12 @@ impl Project {
     }
 
     pub(crate) fn ask(&self, question: &str) -> Outcome<String> {
-        let question = read(question)?;
-        Ok(lock(&self.editor).ask(question)?.to_string())
+        let question: Json = read(question)?;
+        let name = named(&question, "ask");
+        let begin = Instant::now();
+        let answer = lock(&self.editor).ask(from(question)?);
+        tracing::debug!(name: "editor.question", question = name, ms = ms(begin), ok = answer.is_ok());
+        Ok(answer?.to_string())
     }
 
     pub(crate) fn hear(&self, wanted: &str) -> Outcome<String> {
@@ -314,6 +344,7 @@ impl Project {
         let view: Json = read(view)?;
         // If nothing comes of it, nobody hears of the picture before.
         *lock(&self.about) = Default::default();
+        let begin = Instant::now();
         let has = |name| view.get(name).is_some_and(|one: &Json| !one.is_null());
         let (shot, screen) = if has("style") {
             (lock(&self.editor).style(&from(view)?, size)?, None)
@@ -323,6 +354,11 @@ impl Project {
         } else {
             (lock(&self.editor).picture(&from(view)?, size)?, None)
         };
+        let [width, height] = size;
+        tracing::debug!(name: "editor.picture", width, height, ms = ms(begin));
+        for problem in &shot.problems {
+            tracing::warn!(name: "picture.problem", message = problem);
+        }
         *lock(&self.about) = About {
             problems: shot.problems,
             objects: shot.objects,

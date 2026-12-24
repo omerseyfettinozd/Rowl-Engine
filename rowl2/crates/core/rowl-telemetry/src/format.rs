@@ -52,6 +52,9 @@ impl fmt::Write for Escaped<'_> {
     }
 }
 
+/// Fields whose name begins like this never leave the program: what somebody wrote, for example.
+pub(crate) const PRIVATE: &str = "private_";
+
 /// Writes the members of the `data` object.
 pub(crate) struct Fields<'a> {
     pub(crate) out: &'a mut Vec<u8>,
@@ -59,24 +62,32 @@ pub(crate) struct Fields<'a> {
 }
 
 impl Fields<'_> {
-    fn key(&mut self, field: &Field) {
+    /// Whether the value is wanted.
+    fn key(&mut self, field: &Field) -> bool {
+        if field.name().starts_with(PRIVATE) {
+            return false;
+        }
         if !self.first {
             self.out.push(b',');
         }
         self.first = false;
         string(self.out, field.name());
         self.out.push(b':');
+        true
     }
 
     fn integer(&mut self, field: &Field, value: impl fmt::Display) {
-        self.key(field);
-        number(self.out, value);
+        if self.key(field) {
+            number(self.out, value);
+        }
     }
 }
 
 impl Visit for Fields<'_> {
     fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
-        self.key(field);
+        if !self.key(field) {
+            return;
+        }
         self.out.push(b'"');
         // A failing Debug impl leaves a shortened but still valid string.
         let _ = write!(Escaped(self.out), "{value:?}");
@@ -84,8 +95,9 @@ impl Visit for Fields<'_> {
     }
 
     fn record_str(&mut self, field: &Field, value: &str) {
-        self.key(field);
-        string(self.out, value);
+        if self.key(field) {
+            string(self.out, value);
+        }
     }
 
     fn record_i64(&mut self, field: &Field, value: i64) {
@@ -109,7 +121,9 @@ impl Visit for Fields<'_> {
     }
 
     fn record_f64(&mut self, field: &Field, value: f64) {
-        self.key(field);
+        if !self.key(field) {
+            return;
+        }
         if value.is_finite() {
             // Debug keeps the ".0", so a float stays a float for readers.
             let _ = write!(self.out, "{value:?}");

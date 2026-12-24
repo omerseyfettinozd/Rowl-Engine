@@ -85,39 +85,3 @@ public static class Mistakes
         _ => Words.Get("Error.Other", error.Message),
     };
 }
-
-/// <summary>Everything that is not right in the project; looked for when the author pauses.</summary>
-public sealed partial class IssuesViewModel : PanelViewModel
-{
-    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(300);
-    private int changes;
-
-    [ObservableProperty]
-    public partial IReadOnlyList<Issue> Issues { get; private set; } = [];
-
-    [ObservableProperty]
-    public partial bool IsEmpty { get; private set; } = true;
-
-    public IssuesViewModel(IEditorServices services)
-        : base(services)
-    {
-        On<ProjectChanged>(_ => Later());
-        Reload();
-    }
-
-    private async void Later()
-    {
-        var change = ++changes;
-        await Task.Delay(Pause);
-        if (change == changes)
-        {
-            Reload();
-        }
-    }
-
-    private void Reload() => Show(project => project.IssuesAsync(), issues =>
-    {
-        Issues = issues ?? [];
-        IsEmpty = Issues.Count == 0;
-    });
-}

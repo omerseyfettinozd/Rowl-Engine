@@ -69,6 +69,14 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         Settings = new SettingsService(platform.Settings);
         language = Words.Find(Settings.Now.Language);
         Words.Language = language.Code;
+        Watch();
+        AppDomain.CurrentDomain.UnhandledException += (_, what) =>
+        {
+            if (what.ExceptionObject is Exception error)
+            {
+                Activity.Note(error);
+            }
+        };
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
         var views = new PanelViewRegistry();
@@ -80,11 +88,16 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         Look = new Look(this, Settings);
         Root Main() => new(this, () => new MainView(Shell, views, platform, Settings, Look, platform.Languages));
         Settings.Changed += Speak;
+        Settings.Changed += Watch;
         switch (ApplicationLifetime)
         {
             case IClassicDesktopStyleApplicationLifetime desktop:
                 desktop.MainWindow = new MainWindow(Shell, Main());
-                desktop.Exit += (_, _) => Shell.Dispose();
+                desktop.Exit += (_, _) =>
+                {
+                    Shell.Dispose();
+                    Activity.End();
+                };
                 break;
             // Phones may take a window away and want a new one, while the project stays open.
             case IActivityApplicationLifetime activities:
@@ -95,6 +108,18 @@ public sealed partial class EditorApp(IPlatform platform) : Application
                 break;
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private bool? keeps;
+
+    /// <summary>Keeps what is done where this person wants it.</summary>
+    private void Watch()
+    {
+        if (keeps != Settings.Now.KeepsActivity)
+        {
+            keeps = Settings.Now.KeepsActivity;
+            Activity.Begin(keeps == true ? Path.Combine(platform.Own, Activity.FolderName) : null);
+        }
     }
 
     /// <summary>

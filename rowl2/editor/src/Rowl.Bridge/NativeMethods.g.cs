@@ -46,6 +46,36 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_debug_panic();
 
         /// <summary>
+        ///  Begins to keep what the engine and the editor do, for those who look for a mistake. It is kept in
+        ///  files of `folder` and stays on this device; when `folder` is empty it is only kept in memory.
+        ///  What was begun before ends with this, so an empty `folder` is also how a program ends. `build`
+        ///  is the version of the editor. Even when the files cannot be written, memory is.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_watch", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_watch(byte* folder, nuint folder_length, byte* build, nuint build_length);
+
+        /// <summary>
+        ///  Adds something that the editor did. `note` is JSON such as
+        ///  `{"level": "info", "kind": "editor.panel", "data": {"name": "log"}}`. What is in `data`
+        ///  under a name that begins with `private_` is left out.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_note", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_note(byte* note, nuint length);
+
+        /// <summary>
+        ///  What was done after the record with a number, 0 for all that is known: `records`, the number of
+        ///  the `last` one, and the `folder` with the files. It is in `rowl_answer`.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_watched", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_watched(ulong after);
+
+        /// <summary>
         ///  Opens the folder of a project.
         ///
         ///  # Safety
@@ -104,7 +134,7 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_hear(ulong project, byte* wanted, nuint length);
 
         /// <summary>
-        ///  What the last `rowl_run`, `rowl_ask` or `rowl_hear` of this thread that worked had to say, as JSON. It can
+        ///  What the last `rowl_run`, `rowl_ask`, `rowl_hear` or `rowl_watched` of this thread that worked had to say, as JSON. It can
         ///  be read as often as wanted until the next one.
         ///
         ///  # Safety

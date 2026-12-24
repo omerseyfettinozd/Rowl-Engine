@@ -1224,6 +1224,90 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_click_on_an_issue_goes_to_its_place()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        var issues = Panel<IssuesViewModel>(BuiltInPanels.Issues);
+        await Until(() => issues.IsKnown, "the first look");
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Issues, shell.Room));
+        window.UpdateLayout();
+        Look("issues-none");
+        Assert.False(Named<Button>("Mistakes").IsVisible);
+
+        var outline = await shell.Services!.Project.OutlineAsync();
+        Task Do(string command) => shell.Services.Commands.DispatchAsync(new Core.Commands.EngineCommand((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(command)!));
+        await Do($$"""{"do": "add_scene", "title": "Ada", "chapter": "{{outline.Chapters[0].Id}}"}""");
+        await Do("""{"do": "add_language", "language": "en"}""");
+        await Do("""{"do": "write_script", "asset": "asset:scripts/fener.luau", "text": "local a = 1\nif a the\n"}""");
+        var scene = await shell.Services.Project.SceneAsync(outline.Scenes[0].Id);
+        await Do($$"""{"do": "add_component", "object": "{{scene.Objects[0].Id}}", "component": {"type": "rowl.script", "data": {"code": "rowl.yok()"} } }""");
+        await Until(() => issues.Rows.Count >= 4 && shell.MistakeCount == 2, "the issues");
+        window.UpdateLayout();
+        Look("issues");
+        Assert.True(Named<Button>("Mistakes").IsVisible);
+
+        // With the mouse to the script, and with the button above back again.
+        var list = Named<ListBox>("IssueList");
+        var at = issues.Rows.ToList().FindIndex(one => one.Issue.File.EndsWith(".luau", StringComparison.Ordinal));
+        Click(list.ContainerFromIndex(at)!);
+        await Until(() => shell.Desk.Now.Focus == BuiltInPanels.Code, "the script");
+        var code = Panel<CodeViewModel>(BuiltInPanels.Code);
+        await Until(() => code is { IsSettled: true, Selected.Asset: "asset:scripts/fener.luau" }, "its text");
+        window.UpdateLayout();
+        Assert.Equal(issues.Rows[at].Issue.Line, All<TextEditor>().Single(one => one.IsEffectivelyVisible).TextArea.Caret.Line);
+        Look("issues-script");
+        Click(Named<Button>("Mistakes"));
+        window.UpdateLayout();
+        Assert.Equal(BuiltInPanels.Issues, shell.Desk.Now.Focus);
+
+        // And with the keyboard to the translations.
+        at = issues.Rows.ToList().FindIndex(one => one.Issue.Language == "en");
+        list = Named<ListBox>("IssueList");
+        list.SelectedIndex = at;
+        window.UpdateLayout();
+        list.ContainerFromIndex(at)!.Focus();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await Until(() => shell.Desk.Now.Focus == BuiltInPanels.Translations && Panel<TranslationsViewModel>(BuiltInPanels.Translations).Language?.Language == "en", "the language");
+
+        (window.Width, window.Height) = (390, 780);
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Issues, shell.Room));
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Look("issues-phone");
+    }
+
+    [AvaloniaFact]
+    public async Task What_the_editor_does_is_seen_in_the_log()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        shell.Arrange(desk => desk.GoTo("write").Open(BuiltInPanels.Log, shell.Room));
+        window.UpdateLayout();
+        var log = Panel<LogViewModel>(BuiltInPanels.Log);
+        await Until(() => log.Rows.Any(row => row.Record.Kind == "project.open"), "the project");
+        var title = new Core.Commands.EngineCommand(new System.Text.Json.Nodes.JsonObject { ["do"] = "add_scene", ["title"] = "Ada" });
+        await shell.Services!.Commands.DispatchAsync(title);
+        await Until(() => log.Rows.Any(row => row.Detail.Contains("add_scene", StringComparison.Ordinal)), "the change, without anybody asking");
+        Rowl.Editor.Core.Services.Activity.Note("error", "editor.crash", ("message", "Deneme"));
+        await Until(() => log.Rows.Any(row => row.Record.Kind == "editor.crash"), "the mistake");
+        window.UpdateLayout();
+        var list = Named<ListBox>("LogList");
+        Click(list.ContainerFromIndex(log.Rows.ToList().FindLastIndex(row => row.Record.Kind == "editor.crash"))!);
+        window.UpdateLayout();
+        Assert.Contains("message: Deneme", log.Copied(), StringComparison.Ordinal);
+        Look("log");
+        log.Filter = LogFilter.Everything;
+        window.UpdateLayout();
+        Look("log-all");
+        Assert.False(Named<Button>("Mistakes").IsVisible, "what happened once is no mistake of the project");
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Look("log-phone");
+    }
+
+    [AvaloniaFact]
     public async Task A_line_with_a_mistake_is_marked_in_a_script()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));

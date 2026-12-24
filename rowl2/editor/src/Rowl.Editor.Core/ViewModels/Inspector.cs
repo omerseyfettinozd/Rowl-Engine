@@ -71,6 +71,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     {
         On<SelectionChanged>(_ => Reload());
         On<LineChanged>(_ => Reload());
+        On<SubjectBrought>(_ => Reload());
         On<ProjectChanged>(what =>
         {
             var concerns = what.Id is not { } id || contents.Any(one => one.Target == id) || Services.Selection.Subject?.Id == id;
@@ -157,6 +158,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                     HasObject = all.Any(one => one.Type == Object);
                     Notice = all.Count == 0 ? Words.Get("Inspector.Empty") : null;
                     Fill();
+                    Arrive();
                 }
             }
             catch (BridgeException error) when (error.Code == BridgeError.NotFound)
@@ -278,6 +280,40 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             {
                 Components.Add(new ComponentViewModel(card, rows, isOpen, IconOf(content.Type), this));
             }
+        }
+    }
+
+    /// <summary>Somebody is brought to a value.</summary>
+    public event Action<FieldViewModel>? Went;
+
+    private void Arrive()
+    {
+        if (Services.Selection.Take(BuiltInPanels.Inspector, id => contents.Any(one => one.Target == id)) is not { } subject
+            || Components.FirstOrDefault(one => contents.Any(card => card.Id == one.Id && card.Target == subject.Id)) is not { } component)
+        {
+            return;
+        }
+        if (!component.IsOpen)
+        {
+            component.Toggle();
+        }
+        while (true)
+        {
+            var near = component.Fields.Where(one => subject.Part == one.Path || subject.Part.StartsWith(one.Path + "/", StringComparison.Ordinal))
+                .MaxBy(one => one.Path.Length);
+            if (near is { IsHeading: true, IsOpen: false })
+            {
+                near.Toggle();
+                if (near.IsOpen)
+                {
+                    continue;
+                }
+            }
+            if (near is not null)
+            {
+                Went?.Invoke(near);
+            }
+            return;
         }
     }
 

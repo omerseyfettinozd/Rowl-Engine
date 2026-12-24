@@ -34,6 +34,16 @@
         </Grid>
       </StackPanel>
     </DataTemplate>
+    <DataTemplate x:DataType="vm:ActivityPage">
+      <StackPanel Spacing="20">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <TextBlock Text="{ui:Word Settings.Activity.Keep}" />
+          <TextBlock Grid.Row="1" Text="{ui:Word Settings.Activity.About}" Classes="quiet" TextWrapping="Wrap" Margin="0,4,12,0" />
+          <ToggleButton x:Name="KeepsActivity" Grid.Column="1" Grid.RowSpan="2" Theme="{StaticResource Rowl.Switch}"
+                        IsChecked="{Binding Keeps}" AutomationProperties.Name="{ui:Word Settings.Activity.Keep}" />
+        </Grid>
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate x:DataType="vm:ColorsPage">
       <StackPanel Spacing="20">
         <StackPanel Spacing="6">

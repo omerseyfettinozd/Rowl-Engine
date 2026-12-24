@@ -144,6 +144,7 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
     {
         On<SelectionChanged>(_ => Follow());
         On<HistoryTurned>(_ => joins = null);
+        On<SubjectBrought>(_ => Arrive());
         On<ProjectChanged>(what =>
         {
             stale = true;
@@ -254,11 +255,21 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
                 arriving = null;
                 Go("title", All);
             }
+            Arrive();
         }
         else
         {
             (Scene, written, script, outlineStale) = (null, [], new([]), true);
             Rows.Clear();
+        }
+    }
+
+    /// <summary>Somebody was brought to a line or an option.</summary>
+    private void Arrive()
+    {
+        if (Services.Selection.Take(BuiltInPanels.Script, id => Rows.Any(row => row.Part.Key == id)) is { } subject)
+        {
+            Go(subject.Id, 0);
         }
     }
 

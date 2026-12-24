@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Globalization;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Services;
 
 namespace Rowl.Editor.Core.ViewModels;
 
@@ -16,6 +17,7 @@ public sealed record EditorAction(string Id, string Name, string Keys, Action Ru
         {
             return false;
         }
+        Activity.Note("info", "editor.command", ("command", Id));
         Run();
         return true;
     }

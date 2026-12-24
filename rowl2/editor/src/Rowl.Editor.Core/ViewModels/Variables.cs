@@ -30,6 +30,7 @@ public sealed class VariablesViewModel : TreeViewModel
             }
         });
         On<SelectionChanged>(_ => Follow());
+        On<SubjectBrought>(_ => Arrive());
         Reload();
     }
 
@@ -49,7 +50,16 @@ public sealed class VariablesViewModel : TreeViewModel
             // What the inspector shows is gone.
             Services.Selection.SelectSubject(null);
         }
+        Arrive();
     });
+
+    private void Arrive()
+    {
+        if (Services.Selection.Take(BuiltInPanels.Variables, id => variables.Any(one => one.Id == id)) is { } subject)
+        {
+            Show(subject.Id);
+        }
+    }
 
     /// <summary>Somebody selected something else, so the inspector shows none of these.</summary>
     private void Follow()

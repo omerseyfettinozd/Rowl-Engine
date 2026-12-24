@@ -55,6 +55,7 @@ public sealed partial class StylesViewModel : TreeViewModel, IPictures
             stale = true;
             Redraw();
         });
+        On<SubjectBrought>(_ => Arrive());
         On<SelectionChanged>(_ =>
         {
             if (Services.Selection.Scene != scene)
@@ -178,6 +179,15 @@ public sealed partial class StylesViewModel : TreeViewModel, IPictures
         {
             // What the inspector shows is gone.
             Services.Selection.SelectSubject(null);
+        }
+        Arrive();
+    }
+
+    private void Arrive()
+    {
+        if (Services.Selection.Take(BuiltInPanels.Styles, id => styles.Any(one => one.Id == id)) is { } subject)
+        {
+            Show(subject.Id);
         }
     }
 

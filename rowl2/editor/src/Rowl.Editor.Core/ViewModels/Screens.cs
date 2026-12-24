@@ -51,6 +51,7 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
         On<SelectionChanged>(_ => Behind());
         On<LineChanged>(_ => Behind());
         On<LanguageChosen>(_ => Redraw());
+        On<SubjectBrought>(_ => Arrive());
         Redraw();
     }
 
@@ -101,6 +102,16 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
             Redraw();
         }
         Tell();
+    }
+
+    /// <summary>The id of one, or <c>screen:</c> and the name that the project has for it.</summary>
+    private void Arrive()
+    {
+        ScreenEntry? Of(string id) => entries.FirstOrDefault(one => one.Id == id || $"screen:{one.Name}" == id);
+        if (Services.Selection.Take(BuiltInPanels.Screens, id => Of(id) is not null) is { } subject)
+        {
+            Choose(Of(subject.Id)!);
+        }
     }
 
     /// <summary>All screens to choose from.</summary>

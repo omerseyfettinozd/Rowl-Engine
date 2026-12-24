@@ -284,11 +284,11 @@ public sealed class EditorTests : IDisposable
         Assert.Equal(GameFolder.Object, Panel<ObjectsViewModel>(shell, BuiltInPanels.Objects).Selected?.Id);
         // What cannot be read is told.
         var issues = Panel<IssuesViewModel>(shell, BuiltInPanels.Issues);
-        await Until(() => issues.IsEmpty, "no issues");
+        await Until(() => issues is { IsKnown: true, Rows.Count: 0 }, "no issues");
         game.SceneText = "{";
         await shell.ReturnAsync();
-        await Until(() => issues.Issues.Count > 0, "an issue");
-        Assert.Contains("a.scene.json", issues.Issues[0].File, StringComparison.Ordinal);
+        await Until(() => issues.Rows.Count > 0, "an issue");
+        Assert.Contains("a.scene.json", issues.Rows[0].Issue.File, StringComparison.Ordinal);
     });
 
     [Fact]
