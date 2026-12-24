@@ -16,18 +16,17 @@ getrandom.workspace = true
 image.workspace = true
 p256.workspace = true
 rowl-basis = { workspace = true, features = ["encoder"] }
+rowl-game.workspace = true
 rowl-l10n.workspace = true
 rowl-platform.workspace = true
 rowl-schema.workspace = true
+rowl-util.workspace = true
 rowl-vfs.workspace = true
 rsa.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 zip.workspace = true
-
-[dev-dependencies]
-rowl-game.workspace = true
 
 [lints]
 workspace = true

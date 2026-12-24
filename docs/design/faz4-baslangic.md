@@ -31,7 +31,7 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 107 | Oyun kumandası, tam ekran ve komut satırı denetimi | **Bitti.** Envanterdeki satırlar sınamalı |
 | 108 | Kurulum: Linux ve Windows | **Bitti.** Linux'ta menü kaydı; Windows'ta kurucu Wine'da kurar ve kaldırır |
 | 109 | Google Play paketi (AAB) | **Bitti.** `bundletool` doğrular, emülatörde kurulur |
-| 110 | Oyun güncellemesi (K39) | Fark paketi uygulanır; bozuk paket reddedilir; eski kayıt açılır |
+| 110 | Oyun güncellemesi (K39) | **Bitti.** Fark paketi uygulanır; bozuk paket reddedilir; eski kayıt açılır |
 | 111 | Editörün kendi paketi ve güncellenmesi | İki yuvalı kurulum; bozuk güncellemede eski sürüm açılır |
 | 112 | Platform hizmetleri arayüzü (K38) | Yerel başarım ortak arayüzden geçer; mağaza bağlantısı sonradan takılır |
 | 113 | macOS ve iOS hazırlığı | Paket yapısı ve betikler hazır; "denenmedi" diye işaretli |
@@ -46,7 +46,8 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 104, 105 | `883aa5c` | Web oyuncusu ve editörden web çıktısı; ayrıntı `derleme-dagitim.md` |
 | 106, 107 | `4117c18` | Aşağıda |
 | 108 | `b79c505` | Aşağıda |
-| 109 | bu commit | Aşağıda |
+| 109 | `9f867d3` | Aşağıda |
+| 110 | bu commit | Aşağıda |
 
 ### Çökme raporu (iş 106)
 
@@ -90,3 +91,11 @@ Editörün "Google Play" çıktısı `.aab` dosyasıdır. Oyun, programla birlik
 Play yükleme anahtarı olarak yalnız RSA kabul eder. Bu anahtar da yazarın tek anahtar dosyasından türetilir; yedeklenecek ikinci dosya yoktur ve türetme bir sınamayla sabitlenmiştir. Telefona giden kurulumu Play kendi anahtarıyla imzalar, bu yüzden APK ile kurulan oyun Play'den güncellenmez (editör söyler).
 
 Denenen: `bundletool validate`, `jarsigner -verify`, `bundletool` ile emülatöre parça parça kurulum ve oyunun açılması. Play Console'a yükleme denenmedi (hesap gerekir).
+
+### Oyun güncellemesi (iş 110)
+
+Editörde "Güncelleme" hedefi `<ad>-<sürüm>.rowlupdate` yapar. Eski sürümleri çıktı klasöründen kendisi bulur: kendi anahtarıyla imzalanmış, aynı kimlikli her zip, APK, kurucu ve `.rowlpkg` (oyun hepsinde sıkıştırılmadan durur, yerinde okunur). Dosyada yeni paketin imzalı başlığı ve dizini ile eskilerin en az birinde olmayan girdiler bulunur; bu yüzden ayrıca imzası yoktur ve klasördeki bütün eski sürümlere uyar. Hiç eski sürüm yoksa editör bunu söyler.
+
+Oyuncu dosyayı oyunun klasörüne koyar (ya da `oyun <dosya>` ile verir). Oyun açılırken yeni paketi eskisinin yanına kurar, her girdinin özetini denetler, aynı oyun olduğuna, sürümün eskimediğine ve bu programın onu oynatabildiğine bakar; ancak ondan sonra adını değiştirir. Uymayan ya da bozuk dosya `.refused` olur, oyuna dokunulmaz ve nedeni oyuncunun dilinde gösterilir. Kayıtlar başka klasördedir ve satır kimlikleriyle sürer.
+
+Yalnız `game.rowlpkg` yenilenir, oynatıcı programın kendisi yenilenmez; yeni motor isteyen sürüm eski programca reddedilir ve oyuncuya tam sürümü indirmesi söylenir. Telefonda ve sitede oyunun tamamı yenilenir (APK, Play, zip). Ölçüm: Kayıp Tablo'da tam zip 45,8 MB, güncelleme 22 KB.

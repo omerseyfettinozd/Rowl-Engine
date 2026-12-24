@@ -91,7 +91,14 @@ fn rsa(kind: u8) -> Vec<u8> {
 
 /// A number that is not negative.
 fn whole(bytes: &[u8]) -> Vec<u8> {
-    der(2, &[&[0], bytes])
+    // As short as it can be, and the first bit says whether it is negative.
+    let start = bytes.iter().take_while(|byte| **byte == 0).count();
+    let bytes = bytes.get(start..).unwrap_or_default();
+    let sign: &[u8] = match bytes.first() {
+        Some(first) if first >> 7 == 0 => &[],
+        _ => &[0],
+    };
+    der(2, &[sign, bytes])
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -270,4 +277,17 @@ pub fn sign_apk(apk: &mut (impl Read + Write + Seek), key: &SigningKey) -> io::R
         apk.write_all(part)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::whole;
+
+    #[test]
+    fn a_number_is_as_short_as_it_can_be() {
+        assert_eq!(whole(&[1, 0, 1]), [2, 3, 1, 0, 1]);
+        assert_eq!(whole(&[0, 0, 5]), [2, 1, 5]);
+        assert_eq!(whole(&[0x80]), [2, 2, 0, 0x80]);
+        assert_eq!(whole(&[0]), [2, 1, 0]);
+    }
 }

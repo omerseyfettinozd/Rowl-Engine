@@ -14,7 +14,7 @@ use rowl_schema::{Project, ProjectSet};
 use serde::Serialize;
 use zip::{CompressionMethod, ZipWriter};
 
-use crate::export::{ExportError, GAME, Parts, Target, copy, failed, plain};
+use crate::export::{ExportError, GAME, Parts, SETUP, Target, copy, failed, plain};
 use crate::names::file_name;
 use crate::{GoesOn, MAX_FILE};
 
@@ -169,7 +169,7 @@ pub(crate) fn setup(
     file: File,
     goes_on: GoesOn<'_>,
 ) -> Result<File, ExportError> {
-    let own = std::fs::read(players.join(Target::Setup.player()))?;
+    let own = std::fs::read(players.join(SETUP))?;
     let picture = parts.icon.map(|(picture, _)| picture);
     let own = dressed(&own, about, picture, Some(MANIFEST));
     let own = own.map_err(|_| ExportError::BadPlayer(Target::Setup))?;

@@ -137,7 +137,9 @@ fn a_game_for_a_computer_is_one_folder() {
     let names = Target::ALL.map(Target::name);
     assert_eq!(
         names,
-        ["linux", "windows", "setup", "android", "play", "web"]
+        [
+            "linux", "windows", "setup", "android", "play", "web", "update"
+        ]
     );
     assert_eq!(names.map(Target::named), Target::ALL.map(Some));
 

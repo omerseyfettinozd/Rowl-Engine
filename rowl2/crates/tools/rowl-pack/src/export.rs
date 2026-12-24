@@ -29,13 +29,16 @@ use crate::bundle::bundle;
 use crate::manifest::{Manifest, manifest};
 use crate::names::{app_id, file_name, is_app_id, version_number};
 use crate::web::web;
-use crate::{AuthorKey, GoesOn, MAX_FILE, Making, PackError, icon, pack, sign, windows};
+use crate::{AuthorKey, GoesOn, MAX_FILE, Making, PackError, icon, pack, refresh, sign, windows};
 
 /// The game beside or inside of its player.
 pub const GAME: &str = "game.rowlpkg";
 /// The icon beside a game, for its window.
 const ICON: &str = "icon.png";
 const WINDOWS: &str = "windows-x86_64/rowl-player.exe";
+pub(crate) const SETUP: &str = "windows-x86_64/rowl-setup.exe";
+const PLAY: &str = "android/play.zip";
+pub(crate) const PAGE_OF_WEB: &str = "web/index.html";
 pub(crate) const NOTICES: &str = "NOTICES.txt";
 
 /// Where a game shall run.
@@ -53,20 +56,23 @@ pub enum Target {
     Play,
     /// A browser; a zip file with a page.
     Web,
+    /// For those who have an older version on a computer; what is new in this one.
+    Update,
 }
 
 impl Target {
     /// All of them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Linux,
         Self::Windows,
         Self::Setup,
         Self::Android,
         Self::Play,
         Self::Web,
+        Self::Update,
     ];
 
-    /// `linux`, `windows`, `setup`, `android`, `play` or `web`.
+    /// `linux`, `windows`, `setup`, `android`, `play`, `web` or `update`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Linux => "linux",
@@ -75,6 +81,7 @@ impl Target {
             Self::Android => "android",
             Self::Play => "play",
             Self::Web => "web",
+            Self::Update => "update",
         }
     }
 
@@ -83,20 +90,23 @@ impl Target {
         Self::ALL.into_iter().find(|target| target.name() == name)
     }
 
-    pub(crate) fn player(self) -> &'static str {
-        match self {
+    /// What this is made of, in the folder with the players. An update brings no player.
+    fn player(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Update => return None,
             Self::Linux => "linux-x86_64/rowl-player",
             Self::Windows => WINDOWS,
-            Self::Setup => "windows-x86_64/rowl-setup.exe",
+            Self::Setup => SETUP,
             Self::Android => "android/player.apk",
-            Self::Play => "android/play.zip",
-            Self::Web => "web/index.html",
-        }
+            Self::Play => PLAY,
+            Self::Web => PAGE_OF_WEB,
+        })
     }
 
     /// Whether the folder has what is needed for this one.
     pub fn is_there(self, players: &Path) -> bool {
-        players.join(self.player()).is_file()
+        self.player()
+            .is_none_or(|player| players.join(player).is_file())
             && (self.base() == self || self.base().is_there(players))
     }
 
@@ -129,6 +139,8 @@ pub enum ExportError {
     Icon(String),
     /// Windows starts no program of this size, and Google Play takes no such game.
     TooLarge(Target),
+    /// There is no older version that an update could be for.
+    NoOlder,
     /// The game cannot be written.
     Write(io::Error),
     /// Somebody did not want to wait.
@@ -146,6 +158,7 @@ impl fmt::Display for ExportError {
             Self::Page => write!(f, "web/index.html has no {{{{engine}}}} or no {{{{game}}}}"),
             Self::Icon(why) => write!(f, "the icon cannot be used: {why}"),
             Self::TooLarge(target) => write!(f, "the game is too large for {}", target.name()),
+            Self::NoOlder => write!(f, "there is no older version of the game in the folder"),
             Self::Write(error) => write!(f, "{error}"),
             Self::Stopped => write!(f, "stopped"),
         }
@@ -239,11 +252,13 @@ pub fn export(
     goes_on: GoesOn<'_>,
 ) -> Result<PathBuf, ExportError> {
     let about = about(project).ok_or(ExportError::NoProject)?;
-    let player =
-        File::open(players.join(to.base().player())).map_err(|error| match error.kind() {
+    let part = |player: &str| {
+        File::open(players.join(player)).map_err(|error| match error.kind() {
             io::ErrorKind::NotFound => ExportError::NoPlayer(to),
             _ => ExportError::Write(error),
-        })?;
+        })
+    };
+    let player = to.base().player().map(part).transpose()?;
     let name = file_name(&about.name);
     let version = file_name(&about.version);
     let ending = match to {
@@ -253,6 +268,7 @@ pub fn export(
         Target::Android => ".apk",
         Target::Play => ".aab",
         Target::Web => "-web.zip",
+        Target::Update => ".rowlupdate",
     };
     fs::create_dir_all(out)?;
     let target = out.join(format!("{name}-{version}{ending}"));
@@ -275,8 +291,8 @@ pub fn export(
         Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
         Err(error) => return Err(error.into()),
     };
-    let file = match to {
-        Target::Android | Target::Play => {
+    let file = match (to, player) {
+        (Target::Android | Target::Play, Some(player)) => {
             let open = |file: File| {
                 ZipArchive::new(BufReader::new(file)).map_err(|_| ExportError::BadPlayer(to))
             };
@@ -302,7 +318,7 @@ pub fn export(
             let icon = icon.map_err(ExportError::Icon)?;
             let icon = icon.as_deref();
             if to == Target::Play {
-                let forms = open(File::open(players.join(to.player()))?)?;
+                let forms = open(part(PLAY)?)?;
                 let key = key.play().map_err(io::Error::other)?;
                 bundle(
                     base, forms, packed, &notices, &info, icon, &key, file, goes_on,
@@ -313,8 +329,12 @@ pub fn export(
                 file
             }
         }
-        Target::Web => web(players, packed, &notices, &about, project, file, goes_on)?,
-        Target::Linux | Target::Windows | Target::Setup => {
+        (Target::Update, _) => {
+            refresh::refresh(packed, about.id, &key.package(), out, file, goes_on)?
+        }
+        (Target::Web, _) => web(players, packed, &notices, &about, project, file, goes_on)?,
+        (_, None) => return Err(ExportError::NoPlayer(to)),
+        (_, Some(player)) => {
             let picture = icon_of(&about, project)?;
             let small = picture.as_ref().map(icon::png).transpose();
             let small = small.map_err(ExportError::Icon)?;

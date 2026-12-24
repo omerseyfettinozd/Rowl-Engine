@@ -6,6 +6,7 @@ mod menu;
 mod record;
 mod report;
 mod trial;
+mod update;
 mod watched;
 
 pub use home::{device, saves};
@@ -14,4 +15,5 @@ pub use record::Records;
 pub use report::{Report, about};
 pub use rowl_stage::{Player, Reopen};
 pub use trial::Trial;
+pub use update::{NoUpdate, is_update, renew, updates};
 pub use watched::Watched;

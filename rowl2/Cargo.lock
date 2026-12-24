@@ -3501,6 +3501,7 @@ dependencies = [
  "rowl-l10n",
  "rowl-platform",
  "rowl-schema",
+ "rowl-util",
  "rowl-vfs",
  "rsa",
  "serde",
@@ -3532,11 +3533,15 @@ dependencies = [
  "image",
  "rowl-audio",
  "rowl-game",
+ "rowl-pack",
  "rowl-platform",
  "rowl-render",
+ "rowl-schema",
  "rowl-stage",
  "rowl-telemetry",
  "rowl-util",
+ "rowl-vfs",
+ "serde_json",
  "sys-locale",
  "tracing",
  "tracing-subscriber",
@@ -3698,6 +3703,18 @@ dependencies = [
  "serde_json",
  "tracing",
  "web-time",
+]
+
+[[package]]
+name = "rowl-start"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "rowl-platform",
+ "rowl-util",
+ "rowl-vfs",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

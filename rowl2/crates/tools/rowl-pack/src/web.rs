@@ -21,7 +21,7 @@ use rowl_schema::Project;
 use sha2::{Digest, Sha256};
 use zip::{CompressionMethod, ZipWriter};
 
-use crate::export::{ExportError, NOTICES, Target, copy, failed, icon_of, plain};
+use crate::export::{ExportError, NOTICES, PAGE_OF_WEB, Target, copy, failed, icon_of, plain};
 use crate::{GoesOn, MAX_FILE, icon};
 
 /// Some places for web sites take no larger files.
@@ -143,7 +143,7 @@ pub(crate) fn web(
     goes_on: GoesOn<'_>,
 ) -> Result<File, ExportError> {
     let bad = |_| ExportError::BadPlayer(Target::Web);
-    let folder = players.join(Target::Web.player());
+    let folder = players.join(PAGE_OF_WEB);
     let folder = folder.parent().ok_or(ExportError::NoPlayer(Target::Web))?;
     let all = files(folder)?;
     let is_look = |name: &str| LOOKS.contains(&name);

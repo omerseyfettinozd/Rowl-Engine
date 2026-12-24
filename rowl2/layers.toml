@@ -164,6 +164,10 @@ unsafe_modules = ["src/start.rs"]
 [crates.rowl-player-ios]
 layer = 5
 
+[crates.rowl-start]
+layer = 5
+internal = ["rowl-platform", "rowl-util", "rowl-vfs"]
+
 [crates.rowl-setup]
 layer = 5
 internal = []

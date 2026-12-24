@@ -40,6 +40,8 @@ pub enum PackageError {
         /// The caller's limit.
         max: u64,
     },
+    /// An update is made for other packages than this one.
+    OtherBase,
     /// The source could not be read.
     Io(io::Error),
 }
@@ -59,6 +61,7 @@ impl fmt::Display for PackageError {
             PackageError::TooLarge { len, max } => {
                 write!(f, "entry has {len} bytes, more than the limit of {max}")
             }
+            PackageError::OtherBase => f.write_str("the update is not for this version"),
             PackageError::Io(error) => write!(f, "package i/o: {error}"),
         }
     }
@@ -83,6 +86,7 @@ impl Coded for PackageError {
             PackageError::Corrupt(_) => "vfs.package_corrupt",
             PackageError::NotFound(_) => "vfs.not_found",
             PackageError::TooLarge { .. } => "vfs.too_large",
+            PackageError::OtherBase => "vfs.other_base",
             PackageError::Io(_) => "vfs.package_io",
         })
     }
@@ -98,8 +102,11 @@ impl From<io::Error> for PackageError {
     }
 }
 
+/// See [`EntryInfo::stored_as`].
+pub(crate) type StoredAs = ([u8; 32], u8, u64, u64);
+
 /// What the index says about one entry.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntryInfo {
     path: RelPath,
     method: u8,
@@ -118,6 +125,47 @@ impl EntryInfo {
     /// The length of the content.
     pub fn len(&self) -> u64 {
         self.len
+    }
+
+    /// What the content is known by: its blake3 hash.
+    pub fn hash(&self) -> &[u8; 32] {
+        &self.hash
+    }
+
+    /// The same for all entries that have the same bytes in their packages.
+    pub(crate) fn stored_as(&self) -> StoredAs {
+        (self.hash, self.method, self.stored_len, self.len)
+    }
+
+    /// Reads and verifies the content, which is stored at this place.
+    pub(crate) fn read(
+        &self,
+        source: &dyn RandomRead,
+        at: u64,
+        max_len: u64,
+    ) -> Result<Vec<u8>, PackageError> {
+        let too_large = || PackageError::TooLarge {
+            len: self.len,
+            max: max_len,
+        };
+        if self.len > max_len {
+            return Err(too_large());
+        }
+        let mut content = zeroed(self.len).ok_or_else(too_large)?;
+        let mut stored = Section::new(source, at, self.stored_len);
+        if self.method == RAW {
+            source.read_at(at, &mut content)?;
+        } else {
+            decode(&mut stored, &mut content)?;
+        }
+        if *blake3::hash(&content).as_bytes() != self.hash {
+            return Err(PackageError::Corrupt("content hash"));
+        }
+        Ok(content)
+    }
+
+    pub(crate) fn offset(&self) -> u64 {
+        self.offset
     }
 
     /// Whether the content is empty.
@@ -139,30 +187,30 @@ impl EntryInfo {
 /// An opened package. Header and index are verified; each entry is verified when read.
 pub struct Package {
     source: Arc<dyn RandomRead>,
-    // Boxed: the expanded key is large, and packages are moved around.
-    signer: Box<VerifyingKey>,
+    head: Head,
     entries: Vec<EntryInfo>,
 }
 
-impl fmt::Debug for Package {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Package")
-            .field("entries", &self.entries.len())
-            .finish_non_exhaustive()
-    }
+/// What a header says, after its signature was verified.
+pub(crate) struct Head {
+    // Boxed: the expanded key is large, and packages are moved around.
+    pub(crate) signer: Box<VerifyingKey>,
+    pub(crate) index_offset: u64,
+    pub(crate) index_len: u64,
+    pub(crate) index_hash: [u8; 32],
 }
 
-impl Package {
-    /// Verifies the header and the index, without reading any entry.
-    pub fn open(source: impl RandomRead + 'static, trust: &Trust) -> Result<Self, PackageError> {
-        Self::open_shared(Arc::new(source), trust)
-    }
-
-    fn open_shared(source: Arc<dyn RandomRead>, trust: &Trust) -> Result<Self, PackageError> {
-        let total = source.len();
+impl Head {
+    /// Reads the header that begins here.
+    pub(crate) fn read(
+        source: &dyn RandomRead,
+        at: u64,
+        trust: &Trust,
+    ) -> Result<Self, PackageError> {
+        let total = source.len().saturating_sub(at);
         let mut header = [0u8; HEADER_LEN];
         let have = usize::try_from(total).map_or(HEADER_LEN, |total| total.min(HEADER_LEN));
-        source.read_at(0, &mut header[..have])?;
+        source.read_at(at, &mut header[..have])?;
         let mut rest = Cursor(&header[..have]);
         if rest.array() != Some(format::MAGIC) {
             return Err(PackageError::NotAPackage);
@@ -195,30 +243,107 @@ impl Package {
                 &Signature::from_bytes(&signature),
             )
             .map_err(|_| PackageError::BadSignature)?;
-
         if index_len > MAX_INDEX {
             return Err(PackageError::Corrupt("index is too large"));
         }
-        if index_offset < HEADER_LEN as u64 || index_offset.checked_add(index_len) != Some(total) {
+        if index_offset < HEADER_LEN as u64 || index_offset.checked_add(index_len).is_none() {
             return Err(PackageError::Corrupt("file length does not match"));
         }
+        Ok(Self {
+            signer: Box::new(signer),
+            index_offset,
+            index_len,
+            index_hash,
+        })
+    }
+
+    /// Reads the index that begins here.
+    pub(crate) fn entries(
+        &self,
+        source: &dyn RandomRead,
+        at: u64,
+    ) -> Result<Vec<EntryInfo>, PackageError> {
+        let end = at.checked_add(self.index_len);
+        if end.is_none_or(|end| end > source.len()) {
+            return Err(PackageError::Corrupt("index is cut off"));
+        }
         let mut index =
-            zeroed(index_len).ok_or_else(|| io::Error::from(io::ErrorKind::OutOfMemory))?;
-        source.read_at(index_offset, &mut index)?;
-        if *blake3::hash(&index).as_bytes() != index_hash {
+            zeroed(self.index_len).ok_or_else(|| io::Error::from(io::ErrorKind::OutOfMemory))?;
+        source.read_at(at, &mut index)?;
+        if *blake3::hash(&index).as_bytes() != self.index_hash {
             return Err(PackageError::Corrupt("index hash"));
         }
-        let entries = parse_index(&index, index_offset)?;
+        parse_index(&index, self.index_offset)
+    }
+}
+
+impl fmt::Debug for Package {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Package")
+            .field("entries", &self.entries.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Package {
+    /// Verifies the header and the index, without reading any entry.
+    pub fn open(source: impl RandomRead + 'static, trust: &Trust) -> Result<Self, PackageError> {
+        Self::open_shared(Arc::new(source), trust)
+    }
+
+    fn open_shared(source: Arc<dyn RandomRead>, trust: &Trust) -> Result<Self, PackageError> {
+        let head = Head::read(&*source, 0, trust)?;
+        if head.index_offset.checked_add(head.index_len) != Some(source.len()) {
+            return Err(PackageError::Corrupt("file length does not match"));
+        }
+        let entries = head.entries(&*source, head.index_offset)?;
         Ok(Self {
             source,
-            signer: Box::new(signer),
+            head,
             entries,
         })
     }
 
     /// The key that signed this package.
     pub fn signer(&self) -> &VerifyingKey {
-        &self.signer
+        &self.head.signer
+    }
+
+    /// Where the index is and how long.
+    pub(crate) fn index(&self) -> (u64, u64) {
+        (self.head.index_offset, self.head.index_len)
+    }
+
+    pub(crate) fn index_hash(&self) -> [u8; 32] {
+        self.head.index_hash
+    }
+
+    pub(crate) fn source(&self) -> &dyn RandomRead {
+        &*self.source
+    }
+
+    /// Whether both have the same content, whoever signed them.
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.head.index_hash == other.head.index_hash
+    }
+
+    /// Verifies every entry, so that all that could be wrong with the package is known. Nobody
+    /// reads compressed ones of more than `max_len` bytes, so those are wrong, too.
+    pub fn check(&self, max_len: u64) -> Result<(), PackageError> {
+        for entry in &self.entries {
+            if entry.method != RAW {
+                self.read(&entry.path, max_len)?;
+                continue;
+            }
+            // A film may be larger than the memory.
+            let mut hash = blake3::Hasher::new();
+            let mut stored = Section::new(&*self.source, entry.offset, entry.len);
+            io::copy(&mut stored, &mut hash)?;
+            if *hash.finalize().as_bytes() != entry.hash {
+                return Err(PackageError::Corrupt("content hash"));
+            }
+        }
+        Ok(())
     }
 
     /// All entries, ascending by path.
@@ -269,28 +394,7 @@ impl Package {
         let entry = self
             .entry(path)
             .ok_or_else(|| PackageError::NotFound(path.clone()))?;
-        let too_large = || PackageError::TooLarge {
-            len: entry.len,
-            max: max_len,
-        };
-        if entry.len > max_len {
-            return Err(too_large());
-        }
-        let mut content = zeroed(entry.len).ok_or_else(too_large)?;
-        let mut stored = Section {
-            source: &*self.source,
-            at: entry.offset,
-            left: entry.stored_len,
-        };
-        if entry.method == RAW {
-            self.source.read_at(entry.offset, &mut content)?;
-        } else {
-            decode(&mut stored, &mut content)?;
-        }
-        if *blake3::hash(&content).as_bytes() != entry.hash {
-            return Err(PackageError::Corrupt("content hash"));
-        }
-        Ok(content)
+        entry.read(&*self.source, entry.offset, max_len)
     }
 }
 
@@ -366,10 +470,16 @@ impl<R: Read> Read for Watch<'_, R> {
 }
 
 /// The stored bytes of one entry as a stream, so they need no buffer of their own.
-struct Section<'a> {
+pub(crate) struct Section<'a> {
     source: &'a dyn RandomRead,
     at: u64,
     left: u64,
+}
+
+impl<'a> Section<'a> {
+    pub(crate) fn new(source: &'a dyn RandomRead, at: u64, left: u64) -> Self {
+        Self { source, at, left }
+    }
 }
 
 impl Read for Section<'_> {

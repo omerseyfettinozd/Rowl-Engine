@@ -392,7 +392,8 @@ public sealed class ExportTests : IDisposable
         {
             Assert.False(panel.IsOpen);
             Assert.Equal("Dosya yazılamadı: no room", panel.Notice);
-            Assert.All(panel.Targets, one => Assert.False(one.IsThere));
+            // An update needs none of them.
+            Assert.All(panel.Targets, one => Assert.Equal(one.Id == "update", one.IsThere));
             isFull = false;
             await panel.RenameAsync("Fener 2");
             await Until(() => For(panel, "windows").IsThere, "another look");

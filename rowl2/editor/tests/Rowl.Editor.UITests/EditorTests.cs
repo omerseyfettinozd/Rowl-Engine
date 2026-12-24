@@ -1449,7 +1449,7 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Click(All<Button>().Single(one => one.Name == "Export"));
         var model = Panel<ExportViewModel>(BuiltInPanels.Export);
-        await Until(() => model.Targets.Count == 6 && model.IsSettled, "the systems");
+        await Until(() => model.Targets.Count == 7 && model.IsSettled, "the systems");
         window.UpdateLayout();
         var view = Named<ExportView>();
         T Of<T>(string name)

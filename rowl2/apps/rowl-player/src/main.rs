@@ -14,11 +14,12 @@ use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{MemoryStorage, folders};
 use rowl_player::{
-    Player, Records, Report, Trial, Watched, about, device, into_menu, name_for_systems,
-    out_of_menu, saves,
+    NoUpdate, Player, Records, Report, Trial, Watched, about, device, into_menu, is_update,
+    name_for_systems, out_of_menu, renew, saves, updates,
 };
 use rowl_render::GpuWish;
-use rowl_stage::{Play, Setup, Studio};
+use rowl_schema::ProjectSet;
+use rowl_stage::{Play, Setup, Studio, languages};
 use rowl_util::Id;
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::prelude::*;
@@ -29,7 +30,8 @@ const ICON: &str = "icon.png";
 
 const HELP: &str = "rowl-player <project folder or .rowlpkg file> [options]
 
-Without a project it plays the file game.rowlpkg beside this program.
+Without a project it plays the file game.rowlpkg beside this program. Updates (.rowlupdate) that lie
+there make it newer first; one can also be given instead of the project.
 
   --scene <id>       begin with this scene
   --slot <name>      begin with this save: 1, 2 and so on, auto or quick
@@ -54,6 +56,8 @@ struct Options {
     telemetry: Option<PathBuf>,
     /// Whether the game shall be in the menu.
     menu: Option<bool>,
+    /// Makes the game beside this program newer.
+    update: Option<PathBuf>,
     /// A player started it, not an author.
     alone: bool,
 }
@@ -70,6 +74,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         slot: None,
         telemetry: None,
         menu: None,
+        update: None,
         alone: false,
     };
     while let Some(arg) = args.next() {
@@ -89,7 +94,10 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--shot" => options.shot = Some(value()?.into()),
             "--trial" => options.trial = Some(value()?.into()),
             name if name.starts_with("--") => return Err(format!("{name} is not known")),
-            _ if folder.is_some() => return Err("only one project can be played".to_owned()),
+            _ if folder.is_some() || options.update.is_some() => {
+                return Err("only one project can be played".to_owned());
+            }
+            _ if is_update(Path::new(&arg)) => options.update = Some(arg.into()),
             _ => folder = Some(PathBuf::from(arg)),
         }
     }
@@ -133,6 +141,84 @@ fn menu(files: &Files, into: bool) -> Result<String, Box<dyn Error>> {
         true => format!("{} is no longer in the menu", game.name),
         false => format!("{} was not in the menu", game.name),
     })
+}
+
+/// Makes the game newer if somebody wants that. Tells the player if it stays as it is.
+fn newer(options: &Options) {
+    let game = &options.project;
+    let mut left = updates(game);
+    let beside = left.len();
+    left.extend(options.update.clone());
+    let mut left: Vec<(PathBuf, bool)> = left
+        .into_iter()
+        .enumerate()
+        .map(|(at, file)| (file, at < beside))
+        .collect();
+    // One can be for a version that another one makes.
+    loop {
+        let mut some = false;
+        let mut refused = Vec::new();
+        for (file, is_beside) in left {
+            let error = match renew(game, &file) {
+                Ok(version) => {
+                    if let Some(version) = version {
+                        eprintln!("the game is {version} now");
+                        some = true;
+                    }
+                    if is_beside && let Err(error) = std::fs::remove_file(&file) {
+                        eprintln!("{} cannot be removed: {error}", file.display());
+                    }
+                    continue;
+                }
+                Err(error) => error,
+            };
+            refused.push((file, is_beside, error));
+        }
+        if !some {
+            for (file, is_beside, error) in refused {
+                stays(game, &file, is_beside, &error);
+            }
+            return;
+        }
+        left = refused
+            .into_iter()
+            .map(|(file, is_beside, _)| (file, is_beside))
+            .collect();
+    }
+}
+
+/// Tells the player why a game did not become newer.
+fn stays(game: &Path, file: &Path, is_beside: bool, error: &NoUpdate) {
+    let why = format!("{}: {error}", file.display());
+    eprintln!("{why}");
+    if is_beside && !error.may_work() {
+        // Nobody wants to read this at every start.
+        let mut refused = file.to_path_buf().into_os_string();
+        refused.push(".refused");
+        let _ = std::fs::rename(file, refused);
+    }
+    let word = match error {
+        // Nothing is wrong with the game.
+        NoUpdate::Older | NoUpdate::Busy => return,
+        NoUpdate::Write(_) => "update_unwritten",
+        _ => "update_refused",
+    };
+    let told = std::env::temp_dir().join(format!("{GAME}.txt"));
+    let text = format!("{}\n\n{why}\n", say(game, word));
+    if std::fs::write(&told, text).is_ok() {
+        show(&told);
+    }
+}
+
+/// A word of the engine in the best language that the game has.
+fn say(game: &Path, word: &str) -> String {
+    let files = Files::open_any(game).and_then(|files| files.story());
+    let files = files.unwrap_or_default();
+    let project = ProjectSet::load(files.iter().map(|(path, file)| (path.as_str(), &**file)));
+    let languages = languages(&project);
+    let wanted: Vec<String> = sys_locale::get_locales().collect();
+    let catalog = languages.catalog(languages.best(wanted.iter().map(String::as_str)));
+    catalog.words().get(word).unwrap_or(&"").to_string()
 }
 
 /// Opens a file with the program that the player likes for it.
@@ -267,6 +353,9 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if options.alone {
+        newer(&options);
+    }
     let files = match Files::open_any(&options.project) {
         Ok(files) => files,
         Err(error) => {
@@ -360,6 +449,11 @@ mod tests {
         assert_eq!(wrong("game --scene here"), "here is not an id");
         assert_eq!(wrong("one two"), "only one project can be played");
         assert_eq!(wrong("--window"), "which project?");
+        assert_eq!(wrong("new.rowlupdate"), "which project?");
+        assert_eq!(
+            wrong("new.rowlupdate game"),
+            "only one project can be played"
+        );
         for other in [
             "--shot a",
             "--trial a",

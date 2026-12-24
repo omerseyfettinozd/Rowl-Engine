@@ -65,6 +65,8 @@
     "sound": "Ses",
     "start": "Yeni oyun",
     "step_back": "Bir adım geri",
+    "update_refused": "Bu güncelleme oyununa uymuyor ya da dosyası bozuk. Oyunun eskisi gibi çalışıyor, kayıtların duruyor. Güncellemeyi yeniden indir ya da yeni sürümün tamamını al.",
+    "update_unwritten": "Güncelleme yazılamadı. Oyunun eskisi gibi çalışıyor. Diskte yer aç, oyunun başka penceresi varsa kapat ve oyunu yeniden başlat.",
     "stopped": "Oyun geçen sefer birden kapandı.",
     "stopped_about": "Kaydettiklerin duruyor. Nedenini yazan raporu oyunun yapımcısına gönderebilirsin.",
     "text_at_once": "Satırı bir anda göster",

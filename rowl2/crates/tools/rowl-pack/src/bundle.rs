@@ -15,8 +15,8 @@ use crate::manifest::{Manifest, bundle_manifest};
 use crate::proto::{count, field};
 use crate::{GoesOn, sign};
 
-/// Play takes no larger pack.
-const LARGEST: u64 = 3 << 29;
+/// Play takes packs of 1.5 GB, and there is a little more in this one than the game.
+const LARGEST: u64 = 1_490_000_000;
 /// The tool whose rules this file follows.
 const BUNDLETOOL: &[u8] = b"1.18.3";
 

@@ -65,6 +65,8 @@
     "sound": "Sound",
     "start": "New game",
     "step_back": "One step back",
+    "update_refused": "This update does not fit your game, or its file is damaged. Your game works as before, and your saves are still there. Download the update again, or get the whole new version.",
+    "update_unwritten": "The update could not be written. Your game works as before. Make room on the disk, close other windows of the game and start it again.",
     "stopped": "The game stopped suddenly last time.",
     "stopped_about": "What you saved is still there. You can send the report that says why to the makers of the game.",
     "text_at_once": "Show lines at once",
