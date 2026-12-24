@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rowl_frame::{DrawList, Viewport};
-use rowl_platform::input::{Button, Gesture, Gestures, Settings};
+use rowl_platform::input::{Button, Gesture, Gestures, PointerKind, Settings};
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Shown};
 
@@ -104,6 +104,8 @@ pub struct Player {
     shift: bool,
     /// How far the wheel was turned since the last step back, in lines.
     wheel: f32,
+    /// Where a finger that moves over the story began, and where it is.
+    swipe: Option<[[f32; 2]; 2]>,
     /// When the game was last told the time.
     told: Duration,
     /// The game went on, and what it shows was not looked at yet.
@@ -131,6 +133,23 @@ pub struct Player {
     report: Option<Box<dyn Fn()>>,
     /// How many pictures were shown.
     pictures: u64,
+}
+
+/// What a finger does with the story, as with a page of a book.
+enum Page {
+    Next,
+    Last,
+}
+
+/// Whether a finger went far enough to one side, and which way.
+fn turned([from, to]: [[f32; 2]; 2], window: &dyn Surface) -> Option<Page> {
+    let [width, height] = window.size().map(|side| side as f32);
+    let far = (48.0 * window.scale() as f32).max(width.min(height) * 0.05);
+    let [x, y] = [to[0] - from[0], to[1] - from[1]];
+    if x.abs() < far || x.abs() <= y.abs() {
+        return None;
+    }
+    Some(if x < 0.0 { Page::Next } else { Page::Last })
 }
 
 impl Player {
@@ -203,6 +222,7 @@ impl Player {
             sliding: false,
             shift: false,
             wheel: 0.0,
+            swipe: None,
             told: Duration::ZERO,
             changed: false,
             ahead: Vec::new(),
@@ -701,7 +721,12 @@ impl Player {
         if matches!(gesture, Gesture::DragEnd { .. } | Gesture::DragCancel) {
             self.sliding = false;
         }
+        let swipe = match gesture {
+            Gesture::DragEnd { .. } => self.swipe.take(),
+            _ => None,
+        };
         if self.menus.name().is_some() {
+            self.swipe = None;
             return self.point(window, now, gesture);
         }
         match gesture {
@@ -725,6 +750,31 @@ impl Player {
                 let place = self.place(window, at);
                 return self.talk.hover(place);
             }
+            Gesture::DragStart {
+                kind: PointerKind::Touch,
+                from,
+                ..
+            } => {
+                self.swipe = Some([from, from]);
+                return;
+            }
+            Gesture::Drag { at, .. } => {
+                if let Some([_, now]) = &mut self.swipe {
+                    *now = at;
+                }
+                return;
+            }
+            // Another finger, or a mouse in between.
+            Gesture::DragCancel | Gesture::DragStart { .. } => {
+                self.swipe = None;
+                return;
+            }
+            Gesture::DragEnd { .. } => match swipe.and_then(|way| turned(way, window)) {
+                None => return,
+                Some(_) if self.stop_skipping(now) => return,
+                Some(Page::Next) => self.advance(now),
+                Some(Page::Last) => self.play.back(),
+            },
             Gesture::Scroll { lines: [_, y], .. } => {
                 // A touchpad sends many small steps for what a wheel does in one.
                 self.wheel = (self.wheel + y).max(0.0);
@@ -920,6 +970,23 @@ impl Player {
         });
     }
 
+    /// Nobody can read small letters on a phone.
+    fn fit_letters(&mut self, window: &dyn Surface, now: Duration) {
+        if window.size().contains(&0) {
+            return;
+        }
+        let side = window.held().then(|| {
+            let [wide, high] = self.play.size().map(|side| side.max(1) as f32);
+            let [width, height] = window.size().map(|side| side as f32);
+            wide.min(high) * (width / wide).min(height / high) / window.scale().max(0.1) as f32
+        });
+        if self.play.seen_at(side) {
+            self.talk.refresh(&self.play, now);
+            self.menus.refill(&self.play);
+            self.changed = true;
+        }
+    }
+
     /// There is something to draw on, for the first time or again.
     pub fn opened(&mut self, window: &dyn Surface) {
         self.let_all_go(window);
@@ -1015,6 +1082,7 @@ impl Player {
         if self.over {
             return Next::End;
         }
+        self.fit_letters(window, now);
         if self.pictures == 0 {
             // Nobody could see the first line so far.
             self.talk.begin(now);

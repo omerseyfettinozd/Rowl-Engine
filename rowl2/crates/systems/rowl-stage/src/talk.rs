@@ -378,6 +378,35 @@ fn button(style: &Read<'_>, open: bool, text: &str, size: [f32; 2]) -> Panel {
     }
 }
 
+/// Larger letters get higher buttons, which are easier to hit with a finger as well. They grow from
+/// their middle as far as there is room, and stay where the author has put them in all else.
+fn make_room(content: &mut Content, scale: f32, high: f32) {
+    let areas = || content.buttons.iter().map(|button| button.panel.area);
+    let top = areas().map(|area| area.y).fold(f32::INFINITY, f32::min);
+    let end = areas().map(|area| area.y + area.h).fold(0.0, f32::max);
+    // A picture would look stretched.
+    let drawn = content.buttons.iter().any(|one| one.panel.image.is_some());
+    if scale <= 1.0 || end <= top || drawn {
+        return;
+    }
+    let edge = high * 0.04;
+    let speech = content.speech.as_ref().map(|speech| {
+        let badge = speech.speaker.as_ref();
+        badge.map_or(speech.panel.area.y, |badge| badge.area.y)
+    });
+    // What is said stays free, if it was.
+    let floor = speech.filter(|speech| end <= *speech).unwrap_or(high);
+    let (least, most) = (edge.min(top), (floor - edge / 2.0).max(end));
+    let grown = scale.min((most - least) / (end - top));
+    let tall = (end - top) * grown;
+    let from = ((top + end - tall) / 2.0).clamp(least, (most - tall).max(least));
+    for button in &mut content.buttons {
+        let area = &mut button.panel.area;
+        area.y = from + (area.y - top) * grown;
+        area.h *= grown;
+    }
+}
+
 fn content(play: &Play) -> Content {
     let mut content = said_now(play);
     let settings = play.settings();
@@ -388,6 +417,8 @@ fn content(play: &Play) -> Content {
         badge.area.y -= more;
         badge.area.h += more;
     }
+    let high = play.size()[1] as f32;
+    make_room(&mut content, settings.text_scale, high);
     if settings.high_contrast {
         if let Some(speech) = &mut content.speech {
             speech.panel.clear();

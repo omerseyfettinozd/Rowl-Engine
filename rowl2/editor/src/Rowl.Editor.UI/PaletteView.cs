@@ -148,11 +148,16 @@ public sealed class PaletteView : Panel
         Control icon = item.Picture is null ? new Icon { Kind = item.Icon } : new Thumb(item.Picture, item.Icon) { Width = 34, Height = 26 };
         icon.Margin = new Thickness(0, 0, 10, 0);
         var keys = new TextBlock { Text = Keyboard.InWords(item.Keys), Classes = { "quiet" }, VerticalAlignment = VerticalAlignment.Center };
-        var detail = new TextBlock { Text = item.Detail, Classes = { "quiet" }, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var detail = new TextBlock { Text = item.Detail, Classes = { "quiet" }, Margin = new Thickness(12, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(keys, Dock.Right);
-        DockPanel.SetDock(detail, Dock.Right);
         var name = new TextBlock { Text = item.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        return new DockPanel { Children = { icon, item.Keys.Length > 0 ? keys : detail, name } };
+        if (item.Keys.Length > 0)
+        {
+            return new DockPanel { Children = { icon, keys, name } };
+        }
+        // Where there is no room for both, the name is what somebody looks for.
+        DockPanel.SetDock(name, Dock.Left);
+        return new DockPanel { Children = { icon, name, detail } };
     }
 }

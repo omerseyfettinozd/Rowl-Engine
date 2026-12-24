@@ -145,6 +145,10 @@ impl Player {
             self.send("rowl.story.advance", None)?;
             after.0 = now(self.story()?);
         }
+        // An option that leads nowhere ends the story after its question; that is asked again then.
+        if before.0.over && after.0.menu {
+            (after.0.over, after.0.menu) = (true, false);
+        }
         if before == after {
             Ok(bytes)
         } else {

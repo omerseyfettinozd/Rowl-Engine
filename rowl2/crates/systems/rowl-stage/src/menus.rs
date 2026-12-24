@@ -302,6 +302,13 @@ impl Menus {
     }
 
     /// Tells the screen how things are now.
+    /// Something else is so now, such as a setting.
+    pub fn refill(&mut self, play: &Play) {
+        if !self.open.is_empty() {
+            self.fill(play);
+        }
+    }
+
     fn fill(&mut self, play: &Play) {
         if self.language != play.catalog().language() {
             play.catalog().language().clone_into(&mut self.language);

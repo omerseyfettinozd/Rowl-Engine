@@ -96,6 +96,8 @@ pub struct Play {
     reached: Vec<Id>,
     problems: Problems,
     known: bool,
+    /// How large the letters have to be to be read on this device, see [`Settings::text_scale`].
+    letters: f32,
 }
 
 impl fmt::Debug for Play {
@@ -332,6 +334,7 @@ impl Play {
             reached: Vec::new(),
             problems,
             known: false,
+            letters: 1.0,
         };
         if let Some(story) = play.story() {
             play.goals = Goals::new(&play.project, story.book());
@@ -445,7 +448,20 @@ impl Play {
         for (name, value) in self.set_values().into_iter().flatten() {
             all.insert(name.clone(), value.clone());
         }
+        if self.letters != 1.0 {
+            let usual = || Value::Float(self.letters.into());
+            all.entry("text_scale".to_owned()).or_insert_with(usual);
+        }
         all
+    }
+
+    /// The device has a picture whose shorter side is so many points, or is not held in a hand.
+    /// Whether that makes other letters.
+    pub(crate) fn seen_at(&mut self, side: Option<f32>) -> bool {
+        // As large as on a small tablet. In steps, so that a window that moves a bit changes nothing.
+        let scale = side.map_or(1.0, |side| 600.0 / side.max(1.0));
+        let letters = ((scale * 20.0).round() / 20.0).clamp(1.0, 1.75);
+        std::mem::replace(&mut self.letters, letters) != letters
     }
 
     /// Changes a setting, see [`Settings`]; `None` makes it as usual. `volume` is for everything

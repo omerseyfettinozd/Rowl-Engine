@@ -11,6 +11,11 @@ pub trait Surface {
     fn size(&self) -> [u32; 2];
     /// How many pixels a point has.
     fn scale(&self) -> f64;
+    /// It is held in a hand. The letters of a game that was made for a large screen are too small on
+    /// it then.
+    fn held(&self) -> bool {
+        cfg!(any(target_os = "android", target_os = "ios"))
+    }
     /// Asks for [`Player::draw`](crate::Player::draw).
     fn redraw(&self);
     /// Nothing else is on the screen.

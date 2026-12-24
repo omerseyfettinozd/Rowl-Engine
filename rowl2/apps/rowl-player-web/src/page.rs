@@ -7,6 +7,16 @@ use std::time::Duration;
 use rowl_platform::window::{Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, RenderError};
 use rowl_stage::{Canvas, Player, Surface};
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+extern "C" {
+    type Answer;
+    #[wasm_bindgen(js_namespace = globalThis, js_name = matchMedia)]
+    fn ask(query: &str) -> Answer;
+    #[wasm_bindgen(method, getter)]
+    fn matches(this: &Answer) -> bool;
+}
 
 type Over = Box<dyn FnOnce(bool)>;
 type Opened = Result<(Gpu, Canvas), RenderError>;
@@ -40,6 +50,10 @@ impl Surface for Place<'_> {
 
     fn scale(&self) -> f64 {
         self.window.scale()
+    }
+
+    fn held(&self) -> bool {
+        ask("(hover: none) and (pointer: coarse)").matches()
     }
 
     fn redraw(&self) {

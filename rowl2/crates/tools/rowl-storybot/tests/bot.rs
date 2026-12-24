@@ -355,6 +355,16 @@ fn an_option_without_a_target_takes_the_way_of_the_scene() {
 }
 
 #[test]
+fn a_story_may_end_with_an_answer() {
+    let mut ask = choice("a", &[("stay", "b", ""), ("go", "b", "")]);
+    ask["components"][0]["data"]["options"][0]["to"] = Json::Null;
+    let scenes = vec![scene("a", &[ask], &[]), scene("b", &[], &[])];
+    let report = run(scenes, Limits::default());
+    assert_eq!(found(&report), []);
+    assert_eq!(report.json["engine"]["ways"], 2);
+}
+
+#[test]
 fn a_scene_has_a_share_of_the_search() {
     let options = [("again", "a", "gold < 100"), ("out", "b", "")];
     let more = [change("a", "gold", "add", 1), choice("a", &options)];

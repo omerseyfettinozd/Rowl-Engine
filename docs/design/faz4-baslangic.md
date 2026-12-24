@@ -1,6 +1,6 @@
 # Faz 4: çıktı ve platformlar
 
-- **Durum:** sırada (Faz 3 2026-12-24'te bitti).
+- **Durum:** bütün işler bitti (2026-12-24). Açık kalan: gerçek Windows, Apple cihazları ve mağaza yüklemeleri denenmedi.
 - **Hedef:** Yazar oyununu tek ekrandan her sisteme çıkarsın; oyuncu kolayca kursun, güncellesin, bozulursa neden bozulduğu anlaşılsın.
 - **Ölçüt:** `ozellik-envanteri.md` içindeki Faz 4 satırları (OY-38, 39, 69, 70, 71; VP-03, 13–19; ED-34; PL-01–06; GT-09).
 - **Dayandığı belgeler:** `derleme-dagitim.md` (K20), K38 (platform hizmetleri), K39 (güncelleme), `paket-guvenligi.md` (K34), `ek-icerik.md`.
@@ -35,7 +35,7 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 111 | Editörün kendi paketi ve güncellenmesi | **Bitti.** İki yuvalı kurulum; bozuk güncellemede eski sürüm açılır |
 | 112 | Platform hizmetleri arayüzü (K38) | **Bitti.** Yerel başarım ortak arayüzden geçer; mağaza bağlantısı sonradan takılır |
 | 113 | macOS ve iOS hazırlığı | **Bitti, denenmedi.** Paket yapısı ve betikler hazır; "denenmedi" diye işaretli |
-| 114 | Eşitlik turu | Envanterin Faz 4 satırları |
+| 114 | Eşitlik turu | **Bitti.** Envanterin Faz 4 satırları ve telefonda baştan sona deneme |
 
 **Faz 4 dışında:** reklam ve satın alma (K53, ilk yayında yok), hesap ve sunucu (K58), mod dağıtımı (Faz 5).
 
@@ -50,6 +50,7 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 110 | `ddd256c` | Aşağıda |
 | 111 | `adf1da8` | Aşağıda |
 | 112 | `885ee74` | Aşağıda |
+| 113 | `767b584` | Aşağıda |
 
 ### Çökme raporu (iş 106)
 
@@ -149,3 +150,20 @@ macOS çıktısı `<ad>.app` içeren zip, iOS çıktısı imzasız IPA'dır. Bet
 **Bilinen engel:** iOS 27 SDK'siyle derlenen uygulama `UIScene` düzenini kullanmıyorsa açılmaz ([TN3187](https://developer.apple.com/documentation/technotes/tn3187-migrating-to-the-uikit-scene-based-life-cycle)); winit 0.30.13'te bu düzen yok. `build.sh` bu yüzden Xcode 26 ister. Apple mağazada yeni SDK'yi zorunlu tutmadan önce winit yükseltilmeli ya da yama yazılmalı.
 
 Yok: editörün Mac ve iPhone sürümü, dmg.
+
+### Eşitlik turu (iş 114)
+
+Envanterin Faz 4 satırları tek tek koda bakılarak geçildi: `ozellik-envanteri.md` §12. Bilerek alınmayan iki şey var: kendini açan `.sh` (yerine `install.sh`) ve Linux arm64 oyuncusu.
+
+**Baştan sona telefonda (Android emülatörü, 320x640):** boş projeden başlandı, satırlar ve seçenekler yazıldı, APK ve Google Play dosyası telefonun kendisinde yaklaşık 20 saniyede çıktı, APK aynı telefona kuruldu ve oynandı. Bilgisayar hiç kullanılmadı. Google Play Console'a yükleme denenmedi.
+
+Bu denemede bulunup düzeltilenler:
+
+| Sorun | Şimdi |
+|---|---|
+| Dar ekranda yazı ikinci satıra geçince klavye kapanıyor, harfler kayboluyordu | Yazılan satır listede tutulur |
+| Dar ekranda seçenek metnine bir harflik yer kalıyordu, ekleme listesinde açıklama adı eziyordu | Sığmayan yan parça alta iner; önce ad görünür |
+| Geri tuşu açık menüyle birlikte editörü de kapatıyordu | Önce en son açılan kapanır |
+| Bir seçenekle biten hikâyeye dışa aktarma denetimi "oyun burada bozuluyor" diyordu | Bot, sorunun yüklemeden sonra yeniden sorulmasını hata saymaz |
+| Telefonda geri dönmek için hareket yoktu | Sağa kaydırınca bir adım geri, sola kaydırınca ileri |
+| Bilgisayar için yazılmış harfler telefonda okunmuyordu | Elde tutulan küçük ekranda harfler 1,75 kata kadar büyür; oyuncunun ya da yazarın seçtiği boy (`text_scale`) buna üstün gelir. Seçenek düğmeleri de birlikte yükselir |

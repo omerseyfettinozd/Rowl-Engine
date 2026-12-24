@@ -221,6 +221,35 @@ public sealed class ExportTests : IDisposable
         await Until(() => panel.IconFile == image.Picture, "the icon");
     });
 
+    /// <summary>What somebody makes in the first minutes: a few lines, a question, and a scene that is still empty.</summary>
+    [Fact]
+    public void A_first_little_story_is_whole() => Run(async () =>
+    {
+        var registry = new PanelRegistry();
+        BuiltInPanels.AddTo(registry);
+        var places = new ExportPlaces(Path.Combine(place, "players"), Path.Combine(place, "keys", "author.key"), Path.Combine(place, "out")) { IsOpen = true, Prepare = prepare };
+        using var shell = new ShellViewModel(registry, new NoStore()) { Places = places };
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Deniz", place)), shell.Notice);
+        var script = (ScriptViewModel)shell.Panels!.Get(BuiltInPanels.Script);
+        await Until(() => script.Rows.Any(row => row.Kind == Script.PartKind.Line), "the scene");
+        script.Begin(null);
+        script.Current!.Text = "Deniz sakin.";
+        script.AddChoice();
+        script.Current!.Text = "Seslen";
+        script.AddOption(script.Current.Part.Key);
+        var hide = script.Current;
+        hide.Text = "Saklan";
+        await Until(() => script.IsSettled, "the question");
+        script.AddScene("Yeni sahne", hide, leads: true, go: false);
+        await Until(() => script.IsSettled, "the scene");
+        var panel = (ExportViewModel)shell.Panels!.Get(BuiltInPanels.Export);
+        await Until(() => panel.Targets.Count > 0 && panel.IsSettled, "what can be made");
+        panel.Start();
+        await Until(() => !panel.IsBusy, "the game");
+        Assert.Equal("", string.Join(", ", panel.Mistakes.Select(one => one.Text)));
+        Assert.Single(panel.Made);
+    });
+
     [Fact]
     public void Mistakes_are_told_before_a_game_is_made() => With(async (shell, panel) =>
     {

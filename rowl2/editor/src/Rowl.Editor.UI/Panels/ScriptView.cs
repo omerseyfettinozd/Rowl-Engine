@@ -43,6 +43,15 @@ public sealed class ScriptView : UserControl
             ItemTemplate = new FuncDataTemplate<ScriptRow>((row, _) => row is null ? null : new ScriptRowView(row, model)),
             Margin = new Thickness(0, 24, 0, 160),
         };
+        // The panel throws away rows that nobody sees. While a text grows, that can for a moment be the row it is
+        // written in, unless the list says that this one is in use; a ListBox does so by itself.
+        list.AddHandler(GotFocusEvent, (_, what) =>
+        {
+            if ((what.Source as Visual)?.GetSelfAndVisualAncestors().FirstOrDefault(one => one.GetVisualParent() == list.ItemsPanelRoot) is Control row)
+            {
+                KeyboardNavigation.SetTabOnceActiveElement(list, row);
+            }
+        }, handledEventsToo: true);
         var make = new Button { Content = Words.Get("Script.AddScene"), Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Center };
         make.Click += (_, _) => model.AddScene(Words.Get("Script.NewScene"), null, leads: false, go: true);
         nothing = new StackPanel
@@ -240,11 +249,10 @@ internal sealed class ScriptRowView : UserControl
                 box = Box("Script.OptionHint");
                 frame.Classes.Add("option");
                 var to = Target();
-                DockPanel.SetDock(to, Dock.Right);
                 box.VerticalAlignment = VerticalAlignment.Center;
                 frame.Child = new StackPanel
                 {
-                    Children = { new DockPanel { Children = { Tools(Dock.Right), to, box } }, Condition() },
+                    Children = { new DockPanel { Children = { Tools(Dock.Right), new Beside(box, to) } }, Condition() },
                 };
                 focus = box;
                 break;

@@ -1503,6 +1503,91 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Back_closes_what_is_open_and_nothing_else()
+    {
+        (window.MinWidth, window.Width, window.Height) = (0, 360, 760);
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Fener", shelf.Home)));
+        window.UpdateLayout();
+        bool Back()
+        {
+            var back = new Avalonia.Interactivity.RoutedEventArgs(TopLevel.BackRequestedEvent);
+            window.RaiseEvent(back);
+            Dispatcher.UIThread.RunJobs();
+            return back.Handled;
+        }
+        var menu = new MenuFlyout { Items = { new MenuItem { Header = "Fener" } } };
+        menu.ShowAt(Named<Button>("More"));
+        window.UpdateLayout();
+        Assert.True(menu.IsOpen);
+        Assert.True(Back());
+        Assert.False(menu.IsOpen);
+        // Android sends the same press twice.
+        foreach (var open in new Action[] { () => menu.ShowAt(Named<Button>("More")), () => Assert.True(shell.Actions.Find("palette").TryRun()) })
+        {
+            open();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(menu.IsOpen || All<PaletteView>().Any());
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(menu.IsOpen || All<PaletteView>().Any());
+            // It is held for a while.
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.True(Back());
+        }
+        // Now the system may go to where the author came from.
+        Assert.False(Back());
+    }
+
+    [AvaloniaFact]
+    public async Task An_option_is_written_on_a_small_phone()
+    {
+        (window.MinWidth, window.Width, window.Height) = (0, 320, 640);
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Fener", shelf.Home)));
+        var script = Panel<ScriptViewModel>(BuiltInPanels.Script);
+        await Until(() => script.Rows.Any(row => row.Kind == Core.Script.PartKind.Line), "the scene");
+        window.UpdateLayout();
+        script.AddChoice();
+        await Until(() => script.IsSettled && window.FocusManager!.GetFocusedElement() is TextBox, "the option");
+        window.UpdateLayout();
+        // A phone sends letter after letter, and the editor writes meanwhile.
+        foreach (var letter in "Seslen")
+        {
+            window.KeyTextInput(letter.ToString());
+            await Task.Delay(30);
+            window.UpdateLayout();
+        }
+        await Until(() => script.IsSettled, "it is written");
+        Assert.Equal("Seslen", script.Rows.Single(row => row.Kind == Core.Script.PartKind.Option).Text);
+        var box = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+        Assert.True(box.Bounds.Width > 150, $"{box.Bounds.Width}");
+        Look("script-small");
+
+        // With the keyboard there is little room, and the text needs more and more of it.
+        window.Height = 380;
+        window.UpdateLayout();
+        box.BringIntoView();
+        window.UpdateLayout();
+        foreach (var letter in " karanlığa doğru ve suyun öte yanından biri yanıt verene kadar bekle, ışık sönmeden önce orada olan kim ise")
+        {
+            window.KeyTextInput(letter.ToString());
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(box.IsFocused, box.Text);
+        }
+        await Until(() => script.IsSettled, "all of it is written");
+        Assert.EndsWith("kim ise", script.Rows.Single(row => row.Kind == Core.Script.PartKind.Option).Text);
+        window.Height = 640;
+        window.UpdateLayout();
+
+        script.Offer(script.Rows.First(row => row.Kind == Core.Script.PartKind.Line), slash: false);
+        await Until(() => All<PaletteView>().Count() == 1, "what can be added");
+        window.UpdateLayout();
+        Look("insert-small");
+        Assert.All(All<PaletteView>().Single().GetVisualDescendants().OfType<TextBlock>().Where(one => one.DataContext is PaletteItem item && one.Text == item.Name), one => Assert.True(one.Bounds.Width >= Math.Min(one.DesiredSize.Width, 60), one.Text));
+    }
+
+    [AvaloniaFact]
     public async Task The_game_is_played_in_the_editor()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));

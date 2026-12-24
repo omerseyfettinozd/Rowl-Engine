@@ -316,6 +316,64 @@ fn a_box_grows_with_its_object_and_its_text_is_aligned() {
     left("start", "ليلى");
 }
 
+/// Where the boxes of two options are, and that of the line at `y`.
+fn options_at(y: f32, scale: f64, look: &Json) -> Vec<[f32; 4]> {
+    let said = json!({"typewriter_enabled": false, "lines": [
+        {"content_id": id("a/0").to_string(), "text": "H"}]});
+    let option =
+        |name: &str| json!({"id": id(name).to_string(), "text": "H", "to": id("b").to_string()});
+    let options =
+        json!({"box_style": id("look").to_string(), "options": [option("1"), option("2")]});
+    let place = json!({"position": [0, y], "size": [1280, 100]});
+    let folder = project(
+        "room",
+        vec![
+            scene(
+                "a",
+                &[
+                    object("a", "box", &[("transform", place), ("dialogue", said)]),
+                    object("a", "ask", &[("choice", options)]),
+                ],
+                &[],
+            ),
+            scene("b", &[line("b")], &[]),
+        ],
+    );
+    folder.write(
+        "styles/look.style.json",
+        json!({"format": "rowl.style/1", "id": id("look").to_string(), "name": "look",
+            "option": look}),
+    );
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    play.set("text_scale", Some(Value::Float(scale)));
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    next(&mut play, &mut talk, 0.0);
+    let all = round(&quads(&mut talk, 0.0));
+    all.into_iter()
+        .filter(|area| area[2] == 373.3)
+        .step_by(2)
+        .collect()
+}
+
+#[test]
+fn larger_letters_get_higher_buttons() {
+    let none = json!({});
+    let heights = |y, scale, look: &Json| -> Vec<_> {
+        let areas = options_at(y, scale, look).into_iter();
+        areas.map(|area| (area[1], area[3])).collect()
+    };
+    assert_eq!(heights(560.0, 1.0, &none), [(346.7, 42.7), (400.0, 42.7)]);
+    assert_eq!(heights(560.0, 0.8, &none), [(346.7, 42.7), (400.0, 42.7)]);
+    // The middle of both stays.
+    assert_eq!(heights(560.0, 1.5, &none), [(322.7, 64.0), (402.7, 64.0)]);
+    // What is said stays free.
+    assert_eq!(heights(460.0, 2.0, &none), [(253.6, 85.3), (360.3, 85.3)]);
+    // A picture is not stretched.
+    let drawn = json!({"normal_image": format!("asset:{}", id("wood"))});
+    assert_eq!(heights(560.0, 1.5, &drawn)[0], (346.7, 42.7));
+}
+
 /// Numbers with a decimal digit, to compare.
 fn round(quads: &[Quad]) -> Vec<[f32; 4]> {
     let short = |side: f32| (side * 10.0).round() / 10.0;

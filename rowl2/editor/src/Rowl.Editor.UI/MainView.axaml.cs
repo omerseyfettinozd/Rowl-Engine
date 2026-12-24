@@ -43,6 +43,9 @@ public sealed partial class MainView : UserControl
     private string? cameFrom;
     private ApartWindows? apart;
     private TopLevel? window;
+    private int before;
+    private long pressed;
+    private KeyEventArgs? escape;
     private bool narrow;
     private bool picking;
 
@@ -202,6 +205,33 @@ public sealed partial class MainView : UserControl
     }
 
     /// <summary>The button of phones that leads back: out of what is open, step by step.</summary>
+    private int InFront => OpenLists.Count(window) + (Front.Child is null ? 0 : 1);
+
+    /// <summary>
+    /// Android sends the button that leads back twice: as Escape when it goes down, which closes what is open, and
+    /// as itself when it comes up.
+    /// </summary>
+    private void OnPressed(TopLevel? where, RoutedEventArgs what)
+    {
+        if (where != window || ReferenceEquals(escape, what))
+        {
+            return;
+        }
+        // A button that is held down comes again and again.
+        if (what is not KeyEventArgs { Key: Key.Escape } key)
+        {
+            (escape, before) = (null, 0);
+        }
+        else if (!IsBackDone)
+        {
+            (escape, before) = (key, InFront);
+        }
+        pressed = Environment.TickCount64;
+    }
+
+    /// <summary>Whether the press that comes up now has done something already. A real Escape is long over.</summary>
+    private bool IsBackDone => escape is not null && (escape.Handled || InFront < before) && Environment.TickCount64 - pressed < 1000;
+
     private void OnBack(object? sender, RoutedEventArgs what)
     {
         if (what.Handled)
@@ -209,7 +239,13 @@ public sealed partial class MainView : UserControl
             return;
         }
         what.Handled = true;
-        if (Front.Child is PaletteView list)
+        var isDone = IsBackDone;
+        (escape, before) = (null, 0);
+        if (isDone || OpenLists.Close(window))
+        {
+            // Nothing else goes with it.
+        }
+        else if (Front.Child is PaletteView list)
         {
             list.Quit();
         }
@@ -510,6 +546,8 @@ public sealed partial class MainView : UserControl
         // Here and not at this view: nobody has the keyboard after what had it went away.
         window?.AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
         window?.BackRequested += OnBack;
+        OpenLists.Watch();
+        OpenLists.Pressed += OnPressed;
         ShowPanels();
         ShowMistakes();
         ShowTools();
@@ -542,6 +580,7 @@ public sealed partial class MainView : UserControl
         }
         window?.RemoveHandler(KeyDownEvent, OnKeyFirst);
         window?.BackRequested -= OnBack;
+        OpenLists.Pressed -= OnPressed;
         shell.PropertyChanged -= OnShell;
         look.Changed -= Fit;
         CloseFront();

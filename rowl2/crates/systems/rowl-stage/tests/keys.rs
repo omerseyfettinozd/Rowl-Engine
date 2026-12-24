@@ -10,15 +10,18 @@ use std::time::Duration;
 use common::{Folder, id, line, object, project, scene};
 use rowl_audio::Silence;
 use rowl_game::Files;
+use rowl_platform::input::{Button, Pointer, PointerKind, Raw};
 use rowl_platform::window::{Key, WindowInput};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{Gpu, GpuWish, RenderError};
+use rowl_schema::Value;
 use rowl_stage::{Canvas, Play, Player, Setup, Sheet, Surface};
 use serde_json::{Value as Json, json};
 
 #[derive(Default)]
 struct Wall {
     full: Cell<bool>,
+    held: Cell<bool>,
     sheet: Sheet,
 }
 
@@ -27,7 +30,10 @@ impl Surface for Wall {
         [320, 180]
     }
     fn scale(&self) -> f64 {
-        1.0
+        if self.held.get() { 0.5 } else { 1.0 }
+    }
+    fn held(&self) -> bool {
+        self.held.get()
     }
     fn redraw(&self) {}
     fn fullscreen(&self) -> bool {
@@ -97,6 +103,29 @@ impl Seat {
         self.go(1);
     }
 
+    fn swipe(&mut self, kind: PointerKind, from: [f32; 2], to: [f32; 2]) {
+        let (pointer, button) = (Pointer { id: 1, kind }, Button::Main);
+        let half = [(from[0] + to[0]) / 2.0, (from[1] + to[1]) / 2.0];
+        for raw in [
+            Raw::Down {
+                pointer,
+                button,
+                at: from,
+            },
+            Raw::Move { pointer, at: half },
+            Raw::Move { pointer, at: to },
+            Raw::Up {
+                pointer,
+                button,
+                at: to,
+            },
+        ] {
+            let input = WindowInput::Pointer(raw);
+            self.player.input(&self.wall, self.now, input);
+            self.go(1);
+        }
+    }
+
     fn press(&mut self, code: &str) -> Option<&str> {
         self.turn(code, true);
         self.turn(code, false);
@@ -150,6 +179,71 @@ fn a_game_is_played_with_a_controller_alone() {
     seat.press("GamepadWest");
     seat.go(200);
     assert_ne!(seat.scene(), first);
+}
+
+#[test]
+fn a_finger_turns_the_pages() {
+    let folder = game();
+    let mut seat = Seat::new(&folder, &Arc::default());
+    seat.press("GamepadSouth");
+    assert_eq!(seat.press("GamepadSouth"), None);
+    seat.go(40);
+    let first = seat.scene();
+    seat.swipe(PointerKind::Touch, [400.0, 300.0], [250.0, 320.0]);
+    seat.go(40);
+    let second = seat.scene();
+    assert_ne!(second, first);
+    // Neither far enough, nor to a side, nor with a finger.
+    seat.swipe(PointerKind::Touch, [400.0, 300.0], [440.0, 300.0]);
+    seat.swipe(PointerKind::Touch, [400.0, 100.0], [500.0, 300.0]);
+    seat.swipe(PointerKind::Mouse, [250.0, 300.0], [400.0, 300.0]);
+    assert_eq!(seat.scene(), second);
+    seat.swipe(PointerKind::Touch, [250.0, 300.0], [400.0, 300.0]);
+    assert_eq!(seat.scene(), first);
+    // On a screen it means nothing for the story behind it.
+    assert_eq!(seat.press("GamepadStart"), Some("pause"));
+    seat.swipe(PointerKind::Touch, [400.0, 300.0], [250.0, 300.0]);
+    assert_eq!(seat.press("GamepadStart"), None);
+    assert_eq!(seat.scene(), first);
+}
+
+#[test]
+fn letters_can_be_read_on_a_phone() {
+    let folder = game();
+    let mut seat = Seat::new(&folder, &Arc::default());
+    let scale = |seat: &Seat| seat.player.play().settings().text_scale;
+    let picture = |seat: &Seat| seat.wall.sheet.look(|frame| frame.rgba.clone());
+    let small = picture(&seat);
+    assert_eq!(scale(&seat), 1.0);
+    // 360 points are three fifths of a small tablet. The title that is open shows it at once.
+    seat.wall.held.set(true);
+    seat.go(2);
+    assert_eq!(scale(&seat), 1.65);
+    assert_ne!(picture(&seat), small);
+    // The player knows better, and may want it as usual again.
+    seat.player
+        .play_mut()
+        .set("text_scale", Some(Value::Float(1.2)));
+    seat.go(2);
+    assert_eq!(scale(&seat), 1.2);
+    seat.player.play_mut().set("text_scale", None);
+    assert_eq!(scale(&seat), 1.65);
+    seat.wall.held.set(false);
+    seat.go(2);
+    assert_eq!(scale(&seat), 1.0);
+    assert_eq!(picture(&seat), small);
+
+    // So does the author.
+    folder.write(
+        "project.rowl.json",
+        json!({"format": "rowl.project/1", "id": id("game").to_string(), "name": "Two words",
+            "version": "1", "start_scene": id("a").to_string(), "resolution": [1280, 720],
+            "revision": 0, "settings": {"text_scale": 1.1}}),
+    );
+    let mut seat = Seat::new(&folder, &Arc::default());
+    seat.wall.held.set(true);
+    seat.go(2);
+    assert_eq!(scale(&seat), 1.1);
 }
 
 #[test]

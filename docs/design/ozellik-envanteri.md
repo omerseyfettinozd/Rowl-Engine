@@ -334,3 +334,26 @@ Faz 3 satırlarının yeni editördeki karşılığı. Buradaki "var", sınamayl
 - Ses cihazı düşünce editörde bildirim (ED-44): motor cihazı kendisi yeniden arar, yazara henüz söylenmez → Faz 6 cila.
 - Örnek oyunlar (VP-20): eski örnekler dönüştürülerek açılır; yeni motorun kendi örnek oyunu → Faz 6.
 - Sahne görünümünde yakınlaştırma ve birden çok nesne seçme: eski motorda da yoktu → Faz 6 cila.
+
+## 12. Faz 4 eşitlik turu (2026-12-24, iş 114)
+
+| Eski satır | Yeni karşılığı |
+|---|---|
+| OY-38 Dokunma | Var: dokununca ilerler, sola kaydırınca ilerler, sağa kaydırınca bir adım geri döner. Kaydırma bu işte eklendi; öncesinde telefonda geri dönmenin yolu yoktu |
+| OY-39 Oyun kumandası | Var (iş 107); gerçek kumandayla denenmedi |
+| OY-56, PL-10 GPU metin, çizim yedeği | **Yerine başka şey:** bütün çizim GPU'da ve her sistemde aynı; Vulkan/Metal/DX12 yoksa OpenGL ya da WebGL |
+| OY-69, GT-09 Çökme günlüğü, sorun çıktısı | Var, Windows ve web dahil (iş 106); sinyalle çökmede yığın izi yok |
+| OY-70 Komut satırı | Var (iş 107); boyut, ad ve eski sınama bayrakları bilerek alınmadı |
+| OY-71 Tam ekran | Var: F11 ve ayarlar ekranı |
+| VP-03 Paket doğrulama | Var: ayrı araç yok, oyuncu her pakette imzayı ve okuduğu her girdinin özetini denetler |
+| VP-13 Taşınabilir zip | Var: Linux ve Windows |
+| VP-14 Kendini açan `.sh` | **Bırakıldı:** zip içindeki `install.sh` menüye ekler ve çıkarır; geri almayı güncelleme paketi (K39) karşılar |
+| VP-15 Windows kurucusu | Var (iş 108); yalnız Wine'da denendi, imzasız |
+| VP-16, PL-05 Android | Var: imzalı APK ve AAB, yazarın bilgisayarında Android araçları gerekmez; son sürümler yalnız emülatörde denendi |
+| VP-17, PL-04, PL-06 macOS, iOS | Paket ve betikler hazır, **hiçbir cihazda denenmedi** (iş 113) |
+| VP-18 Başlatıcı betikler | Gerek kalmadı: oyuncu yanındaki oyunu kendisi bulur |
+| VP-19 Lisanslar | Var: `NOTICES.txt` her çıktıda |
+| ED-34 Dışa aktarma | Var: denetim, ilerleme, durdurma, birden çok sistem birden |
+| PL-01 Linux x86_64 | Var: gerçek pencerede denendi |
+| PL-02 Linux arm64 | **Yok.** Oyuncu yalnız x86_64 için derlenir; istek olursa eklenir |
+| PL-03 Windows x64 | Var; yalnız Wine'da denendi |
