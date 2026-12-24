@@ -283,6 +283,7 @@ public sealed class ScriptTests : IDisposable
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
+    [InlineData(4)]
     public void What_is_shown_at_once_is_what_becomes_of_it(int seed) => Write(async (shell, script) =>
     {
         var random = new Random(seed);

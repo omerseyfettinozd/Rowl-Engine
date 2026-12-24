@@ -26,3 +26,4 @@ pub use screen::{Area, ScreenPart, ScreenView};
 pub use settings::Settings;
 pub use shot::{Shot, Studio, compose, keep_before, overlay, small_picture};
 pub use talk::{Pace, Spot, Talk};
+pub use words::{languages, own_words};

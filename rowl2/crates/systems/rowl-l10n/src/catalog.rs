@@ -54,6 +54,11 @@ const NAMES: [(&str, &str); 40] = [
     ("zh-Hant", "繁體中文"),
 ];
 
+/// Languages that many people read, each with what it calls itself.
+pub fn known_languages() -> impl Iterator<Item = (&'static str, &'static str)> {
+    NAMES.into_iter()
+}
+
 /// The usual way to write a language: `pt-BR` for `pt_br.UTF-8`.
 pub fn tag(language: &str) -> Option<String> {
     let end = language.find(['.', '@']).unwrap_or(language.len());

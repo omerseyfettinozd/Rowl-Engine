@@ -52,6 +52,10 @@ pub enum Ask {
     ScreenParts,
     /// What can be written into a style: how what is said and the options look.
     StyleParts,
+    /// The languages of the game and how far each is translated, and those that many people read.
+    Languages,
+    /// Everything that a player reads, with what it is in a language.
+    Translations { language: String },
     /// What is written in a file, or in the part of it that has an id.
     File { target: String },
     /// What `paste` needs to put copies of these elsewhere.
@@ -281,7 +285,7 @@ impl Model {
 
 /// The scenes as players come to them, first those that a choice leads to and then where the scene
 /// goes on by itself. Those that nobody comes to follow behind them in the same way.
-fn in_story<'a>(
+pub(crate) fn in_story<'a>(
     start: Option<Id>,
     scenes: &[(&'a String, &'a Scene)],
 ) -> Vec<(&'a String, &'a Scene)> {

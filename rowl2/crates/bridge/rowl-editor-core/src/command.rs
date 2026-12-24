@@ -10,6 +10,7 @@ use crate::error::EditError;
 use crate::json_edit::Step;
 use crate::links::{Link, Loss};
 use crate::model::{Place, key, steps};
+use crate::translate::Translation;
 use crate::work::{Target, Work, free_name, give_ids, rename_ids};
 
 /// A component that an object is to get.
@@ -135,6 +136,31 @@ pub enum Command {
     RenameVariable {
         id: Id,
         to: String,
+    },
+    /// Adds a language, such as `de` or `pt-BR`. The first one is that in which the author writes.
+    /// `name` is what it calls itself, if nobody else knows.
+    AddLanguage {
+        language: String,
+        name: Option<String>,
+    },
+    /// Takes away a language with everything that was translated.
+    RemoveLanguage {
+        language: String,
+    },
+    /// Says in which language the author writes.
+    WriteIn {
+        language: String,
+    },
+    /// Gives an id to every text that a player reads and that has none; only then it can be
+    /// translated.
+    NameTexts,
+    /// Writes texts in another language. With `join` it becomes one step with the change before
+    /// if that was the same text.
+    Translate {
+        language: String,
+        texts: Vec<Translation>,
+        #[serde(default)]
+        join: bool,
     },
     /// A way from one scene to another.
     Link {
@@ -273,6 +299,11 @@ impl Command {
             Self::AddScreen { .. } => "add_screen",
             Self::AddVariable { .. } => "add_variable",
             Self::RenameVariable { .. } => "rename_variable",
+            Self::AddLanguage { .. } => "add_language",
+            Self::RemoveLanguage { .. } => "remove_language",
+            Self::WriteIn { .. } => "write_in",
+            Self::NameTexts => "name_texts",
+            Self::Translate { .. } => "translate",
             Self::Link { .. } => "link",
             Self::Remove { .. } => "remove",
             Self::Place { .. } => "place",
@@ -300,7 +331,9 @@ impl Command {
     pub(crate) fn joins(&self) -> bool {
         matches!(
             self,
-            Self::Set { join: true, .. } | Self::WriteScript { join: true, .. }
+            Self::Set { join: true, .. }
+                | Self::WriteScript { join: true, .. }
+                | Self::Translate { join: true, .. }
         )
     }
 }
@@ -316,6 +349,14 @@ fn about_asset(asset: String) -> Done {
     Done {
         name: asset.trim_start_matches("asset:").to_owned(),
         about: asset,
+        ..Done::default()
+    }
+}
+
+fn about_language(name: String) -> Done {
+    Done {
+        about: format!("file:locales/{name}.json"),
+        name,
         ..Done::default()
     }
 }
@@ -551,6 +592,24 @@ impl Work<'_> {
                     ..Done::default()
                 }
             }
+            Command::AddLanguage { language, name } => {
+                about_language(self.add_language(&language, name.as_deref())?)
+            }
+            Command::RemoveLanguage { language } => {
+                about_language(self.remove_language(&language)?)
+            }
+            Command::WriteIn { language } => about_language(self.write_in(&language)?),
+            Command::NameTexts => {
+                self.name_texts()?;
+                Done::default()
+            }
+            Command::Translate {
+                language, texts, ..
+            } => Done {
+                about: self.translate(&language, &texts)?,
+                name: language,
+                ..Done::default()
+            },
             Command::Link { id, from, to, when } => {
                 let id = self.new_id(id)?;
                 self.model.scene(to)?;

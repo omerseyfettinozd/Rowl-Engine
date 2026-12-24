@@ -41,7 +41,6 @@ Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünüm
 | | 91 | Ses, karıştırıcı, ölçerler | Tepe ve ortalama düzey görünür |
 | | 92 | Animasyon ve geçiş | Zaman çizgisi |
 | | 93 | Oyuncu arayüzü: bütün ekranlar | Hazır her ekran değişir |
-| 94 | bu commit | Değişkenler: tür, başlangıç, kapsam; ad değişince koşullar, betikler, `{ad}` yazan metinler, çeviriler ve ekranlar birlikte değişir. Ekranlar `var_<ad>` ile değişkeni gösterir (altın sayacı gibi). Stiller: kutu, yazı, konuşan ve bütün seçenekler canlı önizlemeyle; sahnede ya da bütün oyunda tek adımda kullanılır. Yazı tipi dosyadan gelir, oyunun genel yazı tipi seçilir, dosyanın adı değişince kullananlar bilir. |
 | | 94 | Değişkenler, stiller, yazı tipleri | |
 | | 95 | Çeviri masası | CSV gidiş dönüşü kayıpsız |
 | | 96 | Betik düzenleyici | Hata satırı işaretlenir |
@@ -74,7 +73,9 @@ Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünüm
 | 90 | `bf32995` | Karakterler: resim bırakınca karakter, katman ya da ifade olur; sayıları sınırsız. Önizleme konuşurken ağzı, göz kırpmayı ve kare dizisini oynatır. İfadede katman başka resim alır, gizlenir ya da her zamanki gibi kalır. Ad değişince satırlar da değişir. Değerler Denetçi'de. |
 | 91 | `63f9684` | Ses: dosya dalga biçimiyle çalınır, süzgeç denenir; karıştırıcıda her kanalın tepe ve ortalama düzeyi görünür; sahne oyundaki gibi dinlenir. Fader'lar ve konuşmada kısılma oyunun başlangıç ayarını yazar. Yaz ve Denetçi'de hızlı yazarken son harfler artık kaybolmaz. |
 | 92 | `a765999` | Animasyon: zaman çizgisinde ana kareler ve süreler sürüklenir, klavyeyle de olur; hız eğrisinin tutamakları çekilir. Sahne herhangi bir anında, bir önceki sahneden gelirken görünür ve oynar. Hareket, geçiş, ışık ve kamera “+” ile eklenir; dokuz hazır animasyon var. |
-| 93 | bu commit | Ekranlar: oyuncunun gördüğü on bir hazır ekranın hepsi projeye alınıp değiştirilir; konuşma ve seçenekler de bir ekran olabilir. Parçalar tuvalde taşınır ve boyutlanır, ağaçta sürüklenir; her değer Denetçi'de. Yeni ekran eklenir, oyunun başka durumları ve “üzerindeyken” görünüşü denenir. Ekrana sığmayan seçenekler kaydırılır. |
+| 93 | `6fc2313` | Ekranlar: oyuncunun gördüğü on bir hazır ekranın hepsi projeye alınıp değiştirilir; konuşma ve seçenekler de bir ekran olabilir. Parçalar tuvalde taşınır ve boyutlanır, ağaçta sürüklenir; her değer Denetçi'de. Yeni ekran eklenir, oyunun başka durumları ve “üzerindeyken” görünüşü denenir. Ekrana sığmayan seçenekler kaydırılır. |
+| 94 | `7bb29ef` | Değişkenler: tür, başlangıç, kapsam; ad değişince koşullar, betikler, `{ad}` yazan metinler, çeviriler ve ekranlar birlikte değişir. Ekranlar `var_<ad>` ile değişkeni gösterir (altın sayacı gibi). Stiller: kutu, yazı, konuşan ve bütün seçenekler canlı önizlemeyle; sahnede ya da bütün oyunda tek adımda kullanılır. Yazı tipi dosyadan gelir, oyunun genel yazı tipi seçilir, dosyanın adı değişince kullananlar bilir. |
+| 95 | bu commit | Çeviri: oyuncunun okuduğu her metin (replik, seçenek, ad, menü sözü, ekran yazısı) tek masada; istenen her dil eklenir, uydurma diller de. Aslı değişen çeviri “eskimiş”, yazımı ya da değişkeni bozuk olan “hatalı” görünür. Masa açıkken sahne ve ekranlar o dilde çizilir. CSV tablosu kayıpsız gider gelir; deneme dili sığmayan yazıları gösterir. 10 bin satırda ve beş dilde masa 0,16 sn’de yenilenir. |
 
 Açık kalanlar: döşeme ve ayarlar Android emülatöründe denenmedi (APK iş 81'de derlendi); ayrı pencere gerçek
 masaüstünde denenmedi, yalnız ekransız sınandı; sorun iletileri İngilizce (iş 97).

@@ -331,12 +331,14 @@ public static class BuiltInPanels
     public const string Screens = "rowl.screens";
     public const string Styles = "rowl.styles";
     public const string Variables = "rowl.variables";
+    public const string Translations = "rowl.translations";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
         new Workspace("write", WriteLayout), new Workspace("flow", FlowLayout), new Workspace("scene", DefaultLayout),
         new Workspace("cast", CastLayout), new Workspace("sound", SoundLayout),
-        new Workspace("motion", MotionLayout), new Workspace("screens", ScreensLayout));
+        new Workspace("motion", MotionLayout), new Workspace("screens", ScreensLayout),
+        new Workspace("translate", TranslateLayout));
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
@@ -360,6 +362,9 @@ public static class BuiltInPanels
 
     private static PanelLayout ScreensLayout { get; } = new SplitLayout(false, 0.72, new TabsLayout(Screens, Styles), new TabsLayout(Inspector, Assets));
 
+    private static PanelLayout TranslateLayout { get; } = new SplitLayout(
+        false, 0.66, new TabsLayout(Translations), new SplitLayout(true, 0.45, new TabsLayout(Scene, Screens), new TabsLayout(Inspector, Issues)));
+
     public static void AddTo(IPanelRegistry registry)
     {
         registry.Add(new PanelDescriptor(
@@ -380,6 +385,8 @@ public static class BuiltInPanels
             Styles, "Panel.Styles", "Sliders", PhonePanelBehavior.PrimaryTab, services => new StylesViewModel(services)));
         registry.Add(new PanelDescriptor(
             Variables, "Panel.Variables", "Var", PhonePanelBehavior.PrimaryTab, services => new VariablesViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Translations, "Panel.Translations", "Translate", PhonePanelBehavior.PrimaryTab, services => new TranslationsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(

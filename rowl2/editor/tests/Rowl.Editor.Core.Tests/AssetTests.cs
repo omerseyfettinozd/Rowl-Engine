@@ -142,7 +142,7 @@ public sealed class AssetTests : IDisposable
         await Until(() => game.SceneText.Contains("asset:arka/ev/kapı.png"), "the other folder");
 
         assets.Go("arka");
-        Assert.Equal("ev/2", Seen(assets));
+        await Until(() => Seen(assets) == "ev/2", "what is in it");
         assets.Choose(assets.Tiles);
         assets.Remove();
         await Until(() => assets.Notice == Words.Get("Assets.WereUsed", 1), "the warning");

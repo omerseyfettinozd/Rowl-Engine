@@ -50,6 +50,7 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
         });
         On<SelectionChanged>(_ => Behind());
         On<LineChanged>(_ => Behind());
+        On<LanguageChosen>(_ => Redraw());
         Redraw();
     }
 

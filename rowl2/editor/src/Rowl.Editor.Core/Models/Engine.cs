@@ -71,6 +71,9 @@ public sealed record PictureView(string Scene, string? Line, IReadOnlyList<Pictu
 
     /// <summary>For that: the scene whose place it takes. Without one that was an empty picture.</summary>
     public string? Before { get; init; }
+
+    /// <summary>In this language; without it as the author wrote it.</summary>
+    public string? Language { get; init; }
 }
 
 public sealed record PictureTrial(string Id, string Path, JsonNode? Value);
@@ -103,6 +106,42 @@ public sealed record ScreenEntry(string Name, bool Ready, string? Id, string? Pa
 
 /// <summary>What can be written into a part of a screen.</summary>
 public sealed record ScreenParts(IReadOnlyList<ScreenGroup> Groups, IReadOnlyList<ScreenAction> Actions);
+
+/// <summary>The languages of the game, that of the author first.</summary>
+/// <param name="Known">Languages that many people read.</param>
+public sealed record GameLanguages(IReadOnlyList<GameLanguage> Languages, IReadOnlyList<KnownLanguage> Known);
+
+/// <param name="Language">Such as <c>pt-BR</c>.</param>
+/// <param name="Name">What it calls itself.</param>
+/// <param name="IsShown">Whether players can choose it.</param>
+/// <param name="Old">What the author has written anew since it was translated.</param>
+public sealed record GameLanguage(string Language, string Name, bool IsFirst, bool IsShown, int Done, int Old, int Missing)
+{
+    /// <summary>How much of it is done, from 0 to 100; all of it only when nothing is left.</summary>
+    public int Percent => Done + Old + Missing is > 0 and var all ? (int)(100L * Done / all) : 100;
+}
+
+public sealed record KnownLanguage(string Language, string Name);
+
+/// <summary>Something that a player reads, and what it is in another language.</summary>
+/// <param name="Id">An id, or <c>word:</c> and the name of a word in the screens; null until somebody translates it.</param>
+/// <param name="Kind">Such as <c>line</c> or <c>option</c>.</param>
+/// <param name="About">What it belongs to; <paramref name="At"/> leads from there to the text.</param>
+/// <param name="Place">The title of the scene, or the name of the screen or the word.</param>
+/// <param name="IsKnown">Whoever says it is a character, whose name is translated once.</param>
+/// <param name="Source">What the author had written when it was translated.</param>
+/// <param name="Usual">What the engine has for a word anyway.</param>
+/// <param name="State"><c>done</c>, <c>old</c> or <c>missing</c>.</param>
+public sealed record TranslationRow(
+    string? Id, string Kind, string About, string At, string? Scene, string Place, string Own, string OwnSpeaker, string OwnAlt, bool IsKnown,
+    string Text, string Speaker, string AltText, string? Source, string? Usual, string State, TranslationFault? Wrong)
+{
+    /// <summary>What it is called for as long as nobody moves it.</summary>
+    public string Key => Id ?? About + At;
+}
+
+/// <param name="Why"><c>format</c>, <c>missing</c> or <c>unknown</c>.</param>
+public sealed record TranslationFault(string Why, string What);
 
 /// <summary>What can be written into a style.</summary>
 public sealed record StyleParts(IReadOnlyList<ScreenGroup> Groups);
@@ -161,4 +200,6 @@ public sealed record Issue(
 [JsonSerializable(typeof(IReadOnlyList<ScreenEntry>))]
 [JsonSerializable(typeof(ScreenParts))]
 [JsonSerializable(typeof(StyleParts))]
+[JsonSerializable(typeof(GameLanguages))]
+[JsonSerializable(typeof(IReadOnlyList<TranslationRow>))]
 public sealed partial class EngineJson : JsonSerializerContext;

@@ -70,5 +70,8 @@ public sealed record EngineRestarted(string Reason);
 
 public sealed record SelectionChanged(string? Scene, string? Object);
 
+/// <summary>The game is seen in another language.</summary>
+public sealed record LanguageChosen(string? Language);
+
 /// <summary>Somebody is at another line of the scene.</summary>
 public sealed record LineChanged(string? Line);

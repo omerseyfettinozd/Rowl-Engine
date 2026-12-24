@@ -95,7 +95,10 @@ fn texts(scene: &StoryScene) -> Vec<(Option<Id>, &str)> {
         for option in data.list("options") {
             let option = fields(Some(option));
             texts.push((option.id("content_id"), option.text("text")));
-            texts.push((None, option.text("locked_hint")));
+            texts.push((
+                option.id("locked_hint_content_id"),
+                option.text("locked_hint"),
+            ));
         }
     }
     texts

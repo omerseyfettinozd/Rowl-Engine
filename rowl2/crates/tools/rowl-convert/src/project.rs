@@ -298,6 +298,7 @@ fn locale(
         match key.parse::<Id>() {
             Ok(id) => {
                 let entry = LocaleEntry {
+                    source: None,
                     text,
                     speaker,
                     alt_text,

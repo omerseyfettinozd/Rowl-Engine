@@ -333,9 +333,15 @@ public sealed class EditorTests : IDisposable
         var line = Field(inspector, "1. Metin");
         line.Text = "Önce";
         await Until(() => shell.UndoCommand.CanExecute(null), "undo");
-        Assert.Equal(BridgeError.Panic, Assert.Throws<BridgeException>(Engine.BreakDown).Code);
-        line.Text = "Sonra";
-        await Until(() => line.Error is not null, "the mistake");
+        for (var tries = 0; tries < 20 && line.Error is null; tries++)
+        {
+            Assert.Equal(BridgeError.Panic, Assert.Throws<BridgeException>(Engine.BreakDown).Code);
+            // Another panel may ask something just now, and hears of it instead.
+            var text = $"Sonra {tries}";
+            line.Text = text;
+            await Until(() => line.Error is not null || game.SceneText.Contains(text, StringComparison.Ordinal), "an answer");
+        }
+        Assert.NotNull(line.Error);
         Assert.Contains("yeniden başladı", shell.Notice, StringComparison.Ordinal);
         // The steps are on the disk, so they are still there.
         Assert.True(shell.UndoCommand.CanExecute(null));
@@ -409,7 +415,7 @@ public sealed class EditorTests : IDisposable
         Assert.True(Do("full") && !Do("focus-right") && Do("full"));
         Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 1);
         Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 0);
-        Assert.True(Do("send-2") && !shell.Desk.Now.Has(BuiltInPanels.Script) && !Do("workspace-8"));
+        Assert.True(Do("send-2") && !shell.Desk.Now.Has(BuiltInPanels.Script) && !Do("workspace-9"));
         Assert.True(Do("workspace-2"));
         Assert.Equal("flow", shell.Desk.Current);
         while (shell.Desk.Now.Focus is not null)

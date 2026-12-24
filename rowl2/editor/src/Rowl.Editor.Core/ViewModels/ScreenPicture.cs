@@ -209,6 +209,7 @@ public sealed partial class ScreensViewModel
             ["usual"] = Usual(),
             ["values"] = forced.GetValueOrDefault(KeyOf(entry))?.DeepClone() ?? new JsonObject(),
             ["set"] = trials.DeepClone(),
+            ["language"] = Services.Selection.Language,
         };
         // Before the story begins there is nothing behind the title.
         if (scene is not null && entry.Name != "title")

@@ -291,6 +291,9 @@ object! {
         speaker "speaker": Option<String> = omit(None),
         /// Description for screen readers.
         alt_text "alt_text": Option<String> = omit(None),
+        /// What the author had written when this was translated. If it is something else now,
+        /// somebody has to look at the translation again.
+        source "source": Option<String> = omit(None),
     }
 }
 

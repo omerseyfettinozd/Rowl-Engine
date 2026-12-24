@@ -108,6 +108,11 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
             }
             Changed?.Invoke();
         });
+        On<LanguageChosen>(_ =>
+        {
+            SmallsOld?.Invoke();
+            Redraw();
+        });
         On<LineChanged>(line =>
         {
             // A line that is only begun is not in the project yet, and what is seen stays.
@@ -253,8 +258,8 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
         }
     }
 
-    private static PictureView View(string scene, string? line, IReadOnlyList<PictureTrial> trials) =>
-        new(scene, Guid.TryParse(line, out _) ? line : null, trials);
+    private PictureView View(string scene, string? line, IReadOnlyList<PictureTrial> trials) =>
+        new(scene, Guid.TryParse(line, out _) ? line : null, trials) { Language = Services.Selection.Language };
 
     private async Task ReadAsync(string asked)
     {

@@ -1183,6 +1183,47 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_game_is_translated_with_the_keyboard()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-8").TryRun());
+        window.UpdateLayout();
+        var desk = Panel<TranslationsViewModel>(BuiltInPanels.Translations);
+        await Until(() => desk.IsSettled, "the languages");
+        window.UpdateLayout();
+        Look("translate-own");
+        await desk.AddAsync("de", null);
+        await Until(() => desk.IsSettled && desk.Language?.Language == "de" && desk.Lines.Count > 20, "the texts");
+        window.UpdateLayout();
+        var scene = Panel<SceneViewModel>(BuiltInPanels.Scene);
+        var view = Named<TranslationsView>();
+        var list = view.GetVisualDescendants().OfType<ListBox>().Single(one => one.Name == "Texts");
+        var first = desk.Lines.First(line => line.Row.Kind == "line");
+        list.ScrollIntoView(first);
+        window.UpdateLayout();
+        Click(list.ContainerFromItem(first)!);
+        await Until(() => desk.Selected == first && scene.IsSettled && scene.Drawn > 0, "the line is seen in its scene");
+        window.UpdateLayout();
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        window.KeyTextInput("Guten Abend, {x}.");
+        await Until(() => desk.IsSettled && first.Row is { State: "done", Wrong.Why: "unknown" }, "it is translated");
+        var drawn = scene.Drawn;
+        window.KeyPress(Key.Enter, RawInputModifiers.Control, PhysicalKey.Enter, null);
+        await Until(() => desk.Selected is { } next && next != first, "the next one");
+        window.UpdateLayout();
+        window.KeyTextInput("Danke.");
+        await Until(() => desk.IsSettled && desk.Selected!.Row.Text == "Danke." && scene.IsSettled && scene.Drawn > drawn, "the next one is translated");
+        window.UpdateLayout();
+        Look("translate");
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        await Until(() => desk.IsSettled, "in a phone");
+        Look("translate-phone");
+    }
+
+    [AvaloniaFact]
     public async Task A_character_is_made_from_images()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
@@ -1807,7 +1848,7 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Assert.Equal("own-1", shell.Desk.Current);
         Assert.Empty(All<BoxView>());
-        var made = Choice("Alan 8");
+        var made = Choice("Alan 9");
         var menu = (MenuFlyout)made.ContextFlyout!;
         menu.ShowAt(made);
         ((MenuItem)menu.Items[0]!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
@@ -1824,7 +1865,7 @@ public sealed class EditorTests : IDisposable
         Assert.Equal("write", shell.Desk.Current);
         Look("workspaces");
         shell.Arrange(desk => desk.RemoveWorkspace("own-1"));
-        Assert.Equal(7, shell.Desk.Workspaces.Count);
+        Assert.Equal(8, shell.Desk.Workspaces.Count);
     }
 
     private T Named<T>(string name)

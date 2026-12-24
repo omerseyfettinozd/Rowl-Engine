@@ -332,6 +332,12 @@ mod tests {
             ),
             ("'x' .. -- not\ngold", "'x' .. -- not\ncoins"),
             ("all[gold]", "all[coins]"),
+            ("[=[gold ]] ]=] .. gold", "[=[gold ]] ]=] .. coins"),
+            ("x = 'a\ngold = 1", "x = 'a\ncoins = 1"),
+            ("`\\`gold` .. gold", "`\\`gold` .. coins"),
+            ("`\\{gold}` .. gold", "`\\{gold}` .. coins"),
+            ("{`{gold}`, gold = 1}", "{`{coins}`, gold = 1}"),
+            ("{gold} gold", "{coins} coins"),
             ("ışık(gold)", "ışık(coins)"),
         ] {
             assert_eq!(new(code).as_deref(), Some(expected), "{code}");

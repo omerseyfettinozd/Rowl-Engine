@@ -46,6 +46,9 @@ pub struct View {
     /// For that: the scene whose place it takes. Without it that was an empty picture.
     #[serde(default)]
     pub before: Option<Id>,
+    /// In this language, such as `de`; without it as the author wrote it.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// What somebody wants to see of a style.
@@ -82,6 +85,9 @@ pub struct ScreenLook {
     /// See [`View::line`].
     #[serde(default)]
     pub line: Option<Id>,
+    /// See [`View::language`].
+    #[serde(default)]
+    pub language: Option<String>,
     /// See [`View::set`].
     #[serde(default)]
     pub set: Vec<Trial>,
@@ -123,6 +129,29 @@ fn no_picture(error: &dyn fmt::Display) -> EditError {
     EditError::Picture(error.to_string())
 }
 
+/// Lets the game speak a language, also one that players cannot choose yet.
+fn speak(
+    language: Option<&str>,
+    texts: &mut BTreeMap<String, Vec<u8>>,
+    setup: &mut Setup,
+) -> Result<(), EditError> {
+    let Some(language) = language else {
+        return Ok(());
+    };
+    setup.languages = vec![language.to_owned()];
+    if let Some(own) = texts.get_mut("project.rowl.json") {
+        let mut project: Json = as_json(serde_json::from_slice(own))?;
+        if let Some(Json::Array(listed)) = project.get_mut("languages")
+            && !listed.is_empty()
+            && listed.iter().all(|one| one != language)
+        {
+            listed.push(language.into());
+            *own = project.to_string().into_bytes();
+        }
+    }
+    Ok(())
+}
+
 /// What is written in a screen that comes with the engine.
 pub(crate) fn ready_screen(name: &str) -> Result<Json, EditError> {
     let mut ready = rowl_stage::ready_screens();
@@ -141,6 +170,7 @@ impl View {
             set: Vec::new(),
             at: None,
             before: None,
+            language: None,
         }
     }
 }
@@ -473,6 +503,8 @@ impl Editor {
             Ask::ReadyScreen { name } => ready_screen(&name)?,
             Ask::StyleParts => as_json(serde_json::from_str(rowl_stage::STYLE_PARTS))?,
             Ask::ScreenParts => as_json(serde_json::from_str(rowl_stage::SCREEN_PARTS))?,
+            Ask::Languages => self.model.languages()?,
+            Ask::Translations { language } => Json::Array(self.model.translations(&language)?),
             Ask::File { target } => self.model.written(&target)?,
             Ask::Copy { ids } => self.model.copy(&ids)?,
             Ask::Steps => {
@@ -537,7 +569,11 @@ impl Editor {
         let (play, before) = self.with_trials(&view.set, |model, files| {
             let play = Self::play(model, files, view, Box::new(Silence))?;
             let before = view.before.filter(|_| view.at.is_some()).map(|scene| {
-                let view = View::of(scene);
+                let language = view.language.clone();
+                let view = View {
+                    language,
+                    ..View::of(scene)
+                };
                 Self::play(model, files, &view, Box::new(Silence))
             });
             Ok((play, before.transpose()?))
@@ -660,6 +696,7 @@ impl Editor {
                     let line = look.line;
                     let view = View {
                         line,
+                        language: look.language.clone(),
                         ..View::of(scene)
                     };
                     Self::play(model, files, &view, Box::new(Silence))?
@@ -670,9 +707,10 @@ impl Editor {
                         !matches!(kind_of_path(path), Some(Kind::Scene | Kind::EditorLayout))
                     });
                     let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
-                    let setup = Self::setup(files, None, Box::new(Silence));
-                    Play::with_story_at_rest(&texts.collect(), setup)
-                        .map_err(|error| no_picture(&error))?
+                    let mut texts = texts.collect();
+                    let mut setup = Self::setup(files, None, Box::new(Silence));
+                    speak(look.language.as_deref(), &mut texts, &mut setup)?;
+                    Play::with_story_at_rest(&texts, setup).map_err(|error| no_picture(&error))?
                 }
             };
             Ok((screen, talks, play))
@@ -737,12 +775,16 @@ impl Editor {
         let needed = |path: &str| match kind_of_path(path) {
             Some(Kind::Scene) => path == place.file,
             Some(Kind::Chapter) => chapter.is_some_and(|chapter| chapter.file == path),
-            Some(Kind::EditorLayout | Kind::Locale) => false,
+            Some(Kind::Locale) => view.language.is_some(),
+            Some(Kind::EditorLayout) => false,
             _ => true,
         };
         let texts = model.texts.iter().filter(|(path, _)| needed(path));
         let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
-        let play = Play::with_story(&texts.collect(), Self::setup(files, Some(scene), speaker));
+        let mut texts = texts.collect();
+        let mut setup = Self::setup(files, Some(scene), speaker);
+        speak(view.language.as_deref(), &mut texts, &mut setup)?;
+        let play = Play::with_story(&texts, setup);
         let mut play = play.map_err(|error| EditError::Picture(error.to_string()))?;
         if let Some(line) = view.line {
             Self::go_to(&mut play, scene, line);

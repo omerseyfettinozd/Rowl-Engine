@@ -1,7 +1,9 @@
 //! The words in the engine's own screens. A project changes them, and brings other languages, with
 //! the `words` in its `locales/<language>.json`.
 
-use rowl_l10n::{Catalog, Languages};
+use std::collections::BTreeMap;
+
+use rowl_l10n::{Catalog, Languages, parts};
 use rowl_schema::{Document, Locale, ProjectSet, Screen, Value};
 use rowl_ui::Data;
 
@@ -12,8 +14,16 @@ const OWN: [&str; 2] = [
     include_str!("../words/tr.json"),
 ];
 
+/// The words that the engine has for its screens in a language, as far as it knows it.
+pub fn own_words(language: &str) -> BTreeMap<String, String> {
+    let own = OWN.iter();
+    let own = own.filter_map(|own| Locale::from_json(own.as_bytes()).ok());
+    let mut own = own.filter(|own| parts(language).any(|part| part == own.locale));
+    own.next().map(|own| own.words).unwrap_or_default()
+}
+
 /// The languages of a project.
-pub(crate) fn languages(project: &ProjectSet) -> Languages {
+pub fn languages(project: &ProjectSet) -> Languages {
     let own = OWN
         .iter()
         .filter_map(|own| Locale::from_json(own.as_bytes()).ok());

@@ -3036,6 +3036,7 @@ dependencies = [
  "rowl-audio",
  "rowl-game",
  "rowl-history",
+ "rowl-l10n",
  "rowl-platform",
  "rowl-schema",
  "rowl-stage",

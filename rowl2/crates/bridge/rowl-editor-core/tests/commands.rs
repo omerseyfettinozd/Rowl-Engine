@@ -1636,7 +1636,15 @@ fn a_variable_has_another_name_everywhere() {
     assert!(matches!(book.try_run(wrong), Err(EditError::NotFound(_))));
     assert_eq!(book.files(), before);
 
-    book.run(json!({"do": "rename_variable", "id": coin, "to": " gold "}));
+    let done = book
+        .try_run(json!({"do": "rename_variable", "id": coin, "to": " gold "}))
+        .unwrap();
+    assert_eq!(done["about"], coin);
+    let last = book.ask(json!({"ask": "history", "count": 1}));
+    assert_eq!(
+        (&last[0]["command"], &last[0]["name"]),
+        (&json!("rename_variable"), &json!(" gold "))
+    );
     assert_eq!(uses(&mut book), 7);
     assert_eq!(
         book.at("file:variables.json")["variables"][0]["name"],
@@ -1684,6 +1692,14 @@ fn a_variable_has_another_name_everywhere() {
         ("int", json!(0)),
     ] {
         assert_eq!(turn(kind), expected, "{kind}");
+    }
+    // Only another type makes it fit; what somebody writes stays.
+    let wrong = json!({"do": "set", "target": coin, "path": "/default", "value": "12"});
+    if book.try_run(wrong).is_ok() {
+        assert_eq!(
+            book.at("file:variables.json")["variables"][0]["default"],
+            "12"
+        );
     }
 }
 
@@ -1754,4 +1770,378 @@ fn a_font_is_known_by_its_name() {
     assert!(look.get("font_family").is_none() && look.get("speaker_font_family").is_none());
     assert_eq!(look["option"], json!({}));
     assert!(book.at(project).get("font").is_none());
+}
+
+/// Everything that can be translated, by what the author wrote or the name of the word.
+fn told(book: &mut Book, language: &str) -> BTreeMap<String, Json> {
+    let rows = book.ask(json!({"ask": "translations", "language": language}));
+    let rows = rows.as_array().unwrap().iter().map(|row| {
+        let own = match &row["kind"] {
+            kind if kind == "word" => &row["id"],
+            _ if row["own"] == "" => &row["own_alt"],
+            _ => &row["own"],
+        };
+        (own.as_str().unwrap().to_owned(), row.clone())
+    });
+    rows.collect()
+}
+
+fn states(book: &mut Book) -> Vec<(String, bool, bool, Vec<i64>)> {
+    let all = book.ask(json!({"ask": "languages"}));
+    let all = all["languages"].as_array().unwrap().iter().map(|one| {
+        let count = |name: &str| one[name].as_i64().unwrap();
+        let is = |name: &str| one[name].as_bool().unwrap();
+        (
+            one["language"].as_str().unwrap().to_owned(),
+            is("is_first"),
+            is("is_shown"),
+            ["old", "missing"].map(count).to_vec(),
+        )
+    });
+    all.collect()
+}
+
+#[test]
+fn a_game_gets_languages() {
+    let (mut book, _, one, _) = story();
+    assert_eq!(states(&mut book), []);
+    let all = book.ask(json!({"ask": "languages"}));
+    assert!(
+        all["known"]
+            .as_array()
+            .unwrap()
+            .contains(&json!({"language": "de", "name": "Deutsch"}))
+    );
+    // Texts that somebody wrote before there was a language for them.
+    let entries = json!({one.clone(): {"text": "Garden"}});
+    book.run(
+        json!({"do": "set", "target": "file:locales/en.json", "path": "/entries",
+        "value": entries}),
+    );
+    assert_eq!(states(&mut book)[0].0, "en");
+
+    let before = book.files();
+    book.run(json!({"do": "add_language", "language": "tr_TR.UTF-8"}));
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    let project = project.as_str().unwrap().to_owned();
+    assert_eq!(
+        book.at(&project)["languages"],
+        json!(["tr-TR", "en"]),
+        "what players could choose stays"
+    );
+    assert!(!book.files().contains_key("locales/tr-TR.json"));
+    let done = book.try_run(json!({"do": "add_language", "language": "de"}));
+    assert_eq!(done.unwrap()["about"], "file:locales/de.json");
+    let last = book.ask(json!({"ask": "history", "count": 1}));
+    assert_eq!(last[0]["name"], "de");
+    assert_eq!(book.at("file:locales/de.json")["locale"], "de");
+    // Any language, also one that somebody made up.
+    book.run(json!({"do": "add_language", "language": "qya", "name": " Quenya "}));
+    assert_eq!(book.at("file:locales/qya.json")["name"], "Quenya");
+    let names = book.ask(json!({"ask": "languages"}));
+    let names = names["languages"].as_array().unwrap().iter();
+    let names: Vec<&str> = names.map(|one| one["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["tr-TR", "English", "Deutsch", "Quenya"]);
+
+    for wrong in [
+        json!({"do": "add_language", "language": "de"}),
+        json!({"do": "add_language", "language": "not a language"}),
+        json!({"do": "remove_language", "language": "tr-TR"}),
+        json!({"do": "translate", "language": "", "texts": []}),
+    ] {
+        let told = book.try_run(wrong.clone());
+        assert!(matches!(told, Err(EditError::Invalid(_))), "{wrong}");
+    }
+    for wrong in [
+        json!({"do": "remove_language", "language": "fr"}),
+        json!({"do": "translate", "language": "fr", "texts": []}),
+        json!({"do": "translate", "language": "de", "texts": [{"id": "word", "text": "x"}]}),
+        json!({"do": "translate", "language": "de",
+            "texts": [{"id": Id::new_v7().to_string(), "text": "x"}]}),
+    ] {
+        let told = book.try_run(wrong.clone());
+        assert!(matches!(told, Err(EditError::NotFound(_))), "{wrong}");
+    }
+
+    // A language that players cannot choose yet is still there.
+    book.run(json!({"do": "set", "target": project, "path": "/languages",
+        "value": ["tr-TR", "en", "qya"]}));
+    let shown = states(&mut book).into_iter();
+    let shown: Vec<_> = shown
+        .map(|(tag, first, shown, _)| (tag, first, shown))
+        .collect();
+    let expected = [
+        ("tr-TR", true, true),
+        ("en", false, true),
+        ("qya", false, true),
+        ("de", false, false),
+    ];
+    assert_eq!(
+        shown,
+        expected.map(|(tag, first, shown)| (tag.to_owned(), first, shown))
+    );
+    // It gets its place back with all that it has.
+    book.run(json!({"do": "add_language", "language": "de"}));
+    book.run(json!({"do": "write_in", "language": "en"}));
+    assert_eq!(book.at(&project)["languages"], json!(["en", "qya", "de"]));
+    // What is written in the one before is not hidden.
+    book.run(json!({"do": "write_in", "language": "de"}));
+    assert_eq!(book.at(&project)["languages"], json!(["de", "en", "qya"]));
+    book.run(json!({"do": "write_in", "language": "qya"}));
+    assert_eq!(book.at(&project)["languages"], json!(["qya", "de", "en"]));
+    book.run(json!({"do": "write_in", "language": "en"}));
+    assert_eq!(book.at(&project)["languages"], json!(["en", "qya", "de"]));
+    for language in ["qya", "de"] {
+        book.run(json!({"do": "remove_language", "language": language}));
+    }
+    assert_eq!(book.at(&project)["languages"], json!(["en"]));
+    assert!(!book.files().contains_key("locales/qya.json"));
+    for _ in 0..11 {
+        book.run(json!({"do": "undo"}));
+    }
+    assert_eq!(book.files(), before);
+    // The languages that are there already do not go away with the first word about it.
+    fs::create_dir_all(book.folder.join("locales")).unwrap();
+    let old = json!({"format": "rowl.locale/1", "locale": "fr", "name": "", "entries": {}});
+    fs::write(book.folder.join("locales/fr.json"), old.to_string()).unwrap();
+    book.editor.refresh().unwrap();
+    book.run(json!({"do": "write_in", "language": "en"}));
+    assert_eq!(book.at(&project)["languages"], json!(["en", "fr"]));
+}
+
+#[test]
+fn everything_that_a_player_reads_can_be_translated() {
+    let (mut book, _, one, _) = story();
+    let anna = book.run(json!({"do": "add_file", "kind": "character", "name": "Anna"}));
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let asks = book.component(&one, 0, "rowl.choice");
+    let lines = json!([{"text": "Selam."}, {"text": "{coin} para.", "speaker_character": anna},
+        {"text": "Ben de.", "speaker": "Anna"}, {"text": ""}]);
+    for (target, path, value) in [
+        (&says, "/data/lines", lines),
+        (&asks, "/data/prompt", json!("Nereye?")),
+        (&asks, "/data/options/0/locked_hint", json!("Kilitli")),
+    ] {
+        book.run(json!({"do": "set", "target": target, "path": path, "value": value}));
+    }
+    book.run(json!({"do": "add_variable", "name": "coin", "type": "int"}));
+    let screen = book.run(json!({"do": "add_screen", "name": "HUD"}));
+    let part = |text: &str, label: &str| json!({"id": Id::new_v7().to_string(), "type": "text", "text": text, "label": label});
+    let parts = [
+        part("Para {coin}", ""),
+        part("{word_start}", ""),
+        part("%", "Yüzde"),
+    ];
+    let root = json!({"id": Id::new_v7().to_string(), "type": "box", "children": parts});
+    book.run(json!({"do": "set", "target": screen, "path": "/root", "value": root}));
+    for language in ["tr", "de"] {
+        book.run(json!({"do": "add_language", "language": language}));
+    }
+
+    let rows = book.ask(json!({"ask": "translations", "language": "de"}));
+    let rows = rows.as_array().unwrap().clone();
+    let known = |name: &str| {
+        let rows = rows.iter().filter(|row| row["kind"] != "word");
+        let texts = rows.map(|row| row[name].as_str().unwrap().to_owned());
+        texts.collect::<Vec<_>>()
+    };
+    assert_eq!(
+        known("own"),
+        [
+            "Kitap",
+            "Anna",
+            "Bahçe",
+            "Selam.",
+            "{coin} para.",
+            "Ben de.",
+            "Nereye?",
+            "Eve",
+            "Kilitli",
+            "Ev",
+            "Para {coin}",
+            ""
+        ]
+    );
+    assert_eq!(
+        known("kind"),
+        [
+            "game", "name", "title", "line", "line", "line", "prompt", "option", "hint", "title",
+            "screen", "screen"
+        ]
+    );
+    assert_eq!(known("own_alt").last().unwrap(), "Yüzde");
+    assert_eq!(known("place")[3], "Bahçe");
+    assert_eq!(rows[3]["about"], says);
+    assert_eq!(rows[3]["at"], "/data/lines/0/text");
+    assert_eq!(rows[3]["scene"], one);
+    let speakers = rows[3..7].iter();
+    let speakers = speakers.map(|row| (row["own_speaker"].clone(), row["is_known"].clone()));
+    assert_eq!(
+        speakers.collect::<Vec<_>>(),
+        [("Ayşe", false), ("Anna", true), ("Anna", true), ("", false)]
+            .map(|(name, known)| (json!(name), json!(known)))
+    );
+    assert!(rows.iter().all(|row| row["id"].is_string()));
+
+    // Whoever writes in German has to say what the engine cannot.
+    let german = told(&mut book, "de");
+    assert_eq!(german["word:start"]["state"], "missing");
+    assert_eq!(german["word:start"]["own"], "Yeni oyun");
+    let english = told(&mut book, "en");
+    assert_eq!(english["word:start"]["state"], "done");
+    assert_ne!(english["word:start"]["usual"], "");
+    // In the own language there are only those.
+    let own = told(&mut book, "tr");
+    assert!(own.values().all(|row| row["kind"] == "word"));
+    assert_eq!(own["word:start"]["usual"], "Yeni oyun");
+    assert_ne!(own["word:start"]["own"], "Yeni oyun");
+    book.check();
+}
+
+#[test]
+fn a_translation_knows_what_it_was_made_of() {
+    let (mut book, _, one, _) = story();
+    for language in ["tr", "de"] {
+        book.run(json!({"do": "add_language", "language": language}));
+    }
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let line = told(&mut book, "de")["Selam."]["id"].clone();
+    let title = one.clone();
+    let say = |texts: Json| json!({"do": "translate", "language": "de", "texts": texts});
+    let file = "file:locales/de.json";
+
+    let done = book
+        .try_run(say(json!([{"id": line, "text": "Hallo."}])))
+        .unwrap();
+    assert_eq!(done["about"], format!("{says}/data/lines/0/text"));
+    let id = line.as_str().unwrap();
+    assert_eq!(
+        book.at(file)["entries"],
+        json!({id: {"text": "Hallo.", "source": "Selam."}})
+    );
+    let set = |text: &str| {
+        json!({"do": "set", "target": says, "path": "/data/lines/0/text",
+            "value": text})
+    };
+    book.run(set("Merhaba."));
+    let row = told(&mut book, "de")["Merhaba."].clone();
+    assert_eq!(
+        (&row["state"], &row["source"], &row["text"]),
+        (&json!("old"), &json!("Selam."), &json!("Hallo."))
+    );
+    assert_eq!(states(&mut book)[1].3[0], 1);
+    // Only a look at it was needed.
+    book.run(say(json!([{"id": line, "text": "Hallo."}])));
+    assert_eq!(told(&mut book, "de")["Merhaba."]["state"], "done");
+    // Nobody looks for what it was.
+    let found = book.ask(json!({"ask": "search", "text": "Merhaba"}));
+    assert_eq!(found["total"], 1);
+
+    // Many at once, with what they were made of elsewhere.
+    book.run(say(json!([
+        {"id": line, "speaker": "Aische", "alt_text": "Gruß"},
+        {"id": title, "text": "Garten", "source": "Bahce"},
+        {"id": "word:start", "text": "Los"},
+    ])));
+    let rows = told(&mut book, "de");
+    assert_eq!(rows["Merhaba."]["speaker"], "Aische");
+    assert_eq!(rows["Merhaba."]["alt_text"], "Gruß");
+    assert_eq!(rows["Merhaba."]["text"], "Hallo.");
+    assert_eq!(rows["Bahçe"]["state"], "old");
+    assert_eq!(rows["word:start"]["text"], "Los");
+    assert_eq!(book.at(file)["words"], json!({"start": "Los"}));
+    // What is empty is gone.
+    book.run(say(json!([{"id": line, "speaker": "", "alt_text": ""}])));
+    book.run(say(json!([{"id": line, "text": ""}])));
+    book.run(say(json!([{"id": line, "text": ""}])));
+    book.run(say(
+        json!([{"id": title, "text": " "}, {"id": "word:start", "text": ""}]),
+    ));
+    assert_eq!(book.at(file)["entries"], json!({}));
+    assert_eq!(book.at(file)["words"], json!({}));
+    assert_eq!(told(&mut book, "de")["Merhaba."]["state"], "missing");
+
+    // The letters of a word are one step.
+    let [before, _] = book.editor.steps();
+    for text in ["H", "Ha", "Hallo"] {
+        book.run(
+            json!({"do": "translate", "language": "de", "texts": [{"id": line, "text": text}],
+            "join": true}),
+        );
+    }
+    assert_eq!(book.editor.steps()[0], before + 1);
+    book.check();
+}
+
+#[test]
+fn wrong_translations_are_told() {
+    let (mut book, _, one, _) = story();
+    let says = book.component(&one, 0, "rowl.dialogue");
+    book.run(
+        json!({"do": "set", "target": says, "path": "/data/lines/0/text",
+        "value": "{coin} para."}),
+    );
+    for name in ["coin", "hope"] {
+        book.run(json!({"do": "add_variable", "name": name, "type": "int"}));
+    }
+    for language in ["tr", "de"] {
+        book.run(json!({"do": "add_language", "language": language}));
+    }
+    let line = told(&mut book, "de")["{coin} para."]["id"].clone();
+    for (text, wrong) in [
+        ("{coin} Münzen.", Json::Null),
+        ("{coin} Münzen, {hope}.", Json::Null),
+        (
+            "{ $coin -> [one] Eine Münze *[other] {$coin} Münzen }.",
+            Json::Null,
+        ),
+        ("Münzen.", json!({"why": "missing", "what": "{coin}"})),
+        ("{coin} {cion}", json!({"why": "unknown", "what": "{cion}"})),
+        ("", Json::Null),
+    ] {
+        book.run(
+            json!({"do": "translate", "language": "de", "texts": [{"id": line, "text": text}]}),
+        );
+        assert_eq!(
+            told(&mut book, "de")["{coin} para."]["wrong"],
+            wrong,
+            "{text}"
+        );
+    }
+    book.run(json!({"do": "translate", "language": "de",
+        "texts": [{"id": line, "text": "{ $coin -> [one] a"}]}));
+    let row = &told(&mut book, "de")["{coin} para."];
+    assert_eq!(row["wrong"]["why"], "format");
+}
+
+#[test]
+fn texts_without_an_id_get_one() {
+    let (mut book, _, one, _) = story();
+    let asks = book.component(&one, 0, "rowl.choice");
+    book.run(json!({"do": "set", "target": asks, "path": "/data/prompt", "value": "Nereye?"}));
+    for field in ["prompt_content_id", "options/0/locked_hint_content_id"] {
+        let path = format!("/data/{field}");
+        book.run(json!({"do": "unset", "target": asks, "path": path}));
+    }
+    book.run(
+        json!({"do": "set", "target": asks, "path": "/data/options/0/locked_hint",
+        "value": "Kilitli"}),
+    );
+    for language in ["tr", "de"] {
+        book.run(json!({"do": "add_language", "language": language}));
+    }
+    let rows = told(&mut book, "de");
+    assert_eq!(
+        (&rows["Nereye?"]["id"], &rows["Kilitli"]["id"]),
+        (&Json::Null, &Json::Null)
+    );
+    assert_ne!(rows["Eve"]["id"], Json::Null);
+    book.run(json!({"do": "name_texts"}));
+    let rows = told(&mut book, "de");
+    for text in ["Nereye?", "Kilitli"] {
+        let id = rows[text]["id"].clone();
+        book.run(json!({"do": "translate", "language": "de", "texts": [{"id": id, "text": "x"}]}));
+        assert_eq!(told(&mut book, "de")[text]["text"], "x");
+    }
+    book.check();
 }

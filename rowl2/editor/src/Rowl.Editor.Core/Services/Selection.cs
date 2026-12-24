@@ -14,6 +14,11 @@ public interface ISelectionService
     /// <summary>A file of its own that somebody works on, such as a character; objects and lines take its place.</summary>
     Subject? Subject { get; }
 
+    /// <summary>The language in which pictures of the game are seen; null for that of the author.</summary>
+    string? Language { get; }
+
+    void SelectLanguage(string? language);
+
     void SelectSubject(Subject? subject);
 
     void SelectLine(string? line);
@@ -36,6 +41,17 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
     public string? Line { get; private set; }
 
     public Subject? Subject { get; private set; }
+
+    public string? Language { get; private set; }
+
+    public void SelectLanguage(string? language)
+    {
+        if (language != Language)
+        {
+            Language = language;
+            events.Publish(new LanguageChosen(language));
+        }
+    }
 
     public void SelectSubject(Subject? subject)
     {

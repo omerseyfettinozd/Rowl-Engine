@@ -548,6 +548,121 @@ fn a_picture_shows_any_moment_of_a_scene() {
     assert!(editor.picture(&gone, size).is_err());
 }
 
+/// What stands under this name, wherever it is.
+fn names(at: &Json, name: &str, into: &mut Vec<String>) {
+    match at {
+        Json::Object(all) => {
+            for (key, value) in all {
+                match value {
+                    Json::String(text) if key == name => into.push(text.clone()),
+                    _ => names(value, name, into),
+                }
+            }
+        }
+        Json::Array(all) => all.iter().for_each(|one| names(one, name, into)),
+        _ => {}
+    }
+}
+
+#[test]
+fn what_is_in_a_scene_stands_behind_a_style_and_every_line_is_found() {
+    let folder = project("behind");
+    fs::create_dir_all(folder.0.join("assets/images")).unwrap();
+    fs::write(folder.0.join("assets/images/red.png"), RED).unwrap();
+    let mut editor = folder.open();
+    let mut run = |command: Json| {
+        let done = editor.run(serde_json::from_value(command).unwrap());
+        let made = done.unwrap()["made"][0].clone();
+        made.as_str().unwrap_or_default().to_owned()
+    };
+    let style = run(json!({"do": "add_file", "kind": "style", "name": "Kutu"}));
+    let scene = run(json!({"do": "add_scene", "title": "Duvar", "objects": [
+        {"id": Id::new_v7().to_string(), "name": "Duvar", "components": [
+            {"id": Id::new_v7().to_string(), "type": "rowl.transform",
+                "data": {"position": [0, 0], "size": [1280, 720]}},
+            {"id": Id::new_v7().to_string(), "type": "rowl.sprite",
+                "data": {"image": "asset:images/red.png"}},
+            {"id": Id::new_v7().to_string(), "type": "rowl.dialogue", "data": {"lines": [
+                {"content_id": Id::new_v7().to_string(), "text": "Bir."},
+                {"content_id": Id::new_v7().to_string(), "text": "Bambaşka bir satır."}]}},
+            {"id": Id::new_v7().to_string(), "type": "rowl.choice",
+                "data": {"options": [{"text": "Git"}]}}]}]}));
+    let look = json!({"style": style, "scene": scene, "text": "Merhaba."});
+    let shot = editor.style(&serde_json::from_value(look).unwrap(), [640, 360]);
+    assert_eq!(shot.unwrap().rgba[..3], [255, 0, 0]);
+    let all = ask(&mut editor, json!({"ask": "file", "target": scene})).unwrap();
+    let mut lines = Vec::new();
+    names(&all, "content_id", &mut lines);
+    let mut at = |line: Id| {
+        let view = View {
+            line: Some(line),
+            ..View::of(id(&scene))
+        };
+        editor.picture(&view, [640, 360]).unwrap().rgba
+    };
+    let [first, second] = [&lines[0], &lines[1]].map(|line| at(id(line)));
+    assert!(first != second);
+    // It ends where the player has to choose.
+    assert!(second != at(Id::new_v7()));
+}
+
+#[test]
+fn a_scene_is_seen_in_every_language() {
+    let folder = project("tongues");
+    let mut editor = folder.open();
+    let run = |editor: &mut Editor, command: Json| {
+        editor
+            .run(serde_json::from_value(command).unwrap())
+            .unwrap();
+    };
+    for language in ["tr", "de"] {
+        run(
+            &mut editor,
+            json!({"do": "add_language", "language": language}),
+        );
+    }
+    let size = [640, 360];
+    let seen = |editor: &mut Editor, language: Option<&str>| {
+        let language = language.map(str::to_owned);
+        let view = View {
+            language: language.clone(),
+            ..View::of(id(SCENE))
+        };
+        let picture = editor.picture(&view, size).unwrap().rgba;
+        let look = json!({"screen": "title", "language": language});
+        let look = serde_json::from_value(look).unwrap();
+        (picture, editor.screen(&look, size).unwrap().values)
+    };
+    let own = seen(&mut editor, None);
+    assert!(
+        own.0 == seen(&mut editor, Some("de")).0,
+        "nothing is translated yet"
+    );
+    let rows = json!({"ask": "translations", "language": "de"});
+    let rows = editor.ask(serde_json::from_value(rows).unwrap()).unwrap();
+    let mut rows = rows.as_array().unwrap().iter();
+    let line = rows.find(|row| row["kind"] == "line").unwrap()["id"].clone();
+    run(
+        &mut editor,
+        json!({"do": "translate", "language": "de", "texts": [
+            {"id": line, "text": "Etwas ganz anderes."}, {"id": "word:start", "text": "Los"}]}),
+    );
+    // Players cannot choose it yet.
+    run(
+        &mut editor,
+        json!({"do": "set", "target": GAME, "path": "/languages", "value": ["tr"]}),
+    );
+    assert!(
+        own.0 == seen(&mut editor, None).0,
+        "the author still sees the own words"
+    );
+    let german = seen(&mut editor, Some("de"));
+    assert!(own.0 != german.0);
+    assert_eq!(german.1["word_start"], Value::Text("Los".to_owned()));
+    assert_eq!(german.1["language"], Value::Text("de".to_owned()));
+    assert_eq!(own.1["word_start"], Value::Text("Yeni oyun".to_owned()));
+}
+
 #[test]
 fn a_folder_without_a_project_is_told() {
     let folder = project("none");

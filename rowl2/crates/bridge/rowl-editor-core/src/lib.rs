@@ -13,6 +13,7 @@ mod find;
 mod json_edit;
 mod links;
 mod model;
+mod translate;
 mod variables;
 mod work;
 
@@ -21,3 +22,4 @@ pub use command::{Command, NewComponent, Whole};
 pub use ear::{Ear, Hear};
 pub use editor::{Editor, ScreenLook, ScreenShot, StyleLook, Trial, View};
 pub use error::EditError;
+pub use translate::Translation;

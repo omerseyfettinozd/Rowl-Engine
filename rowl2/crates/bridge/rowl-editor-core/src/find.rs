@@ -100,6 +100,11 @@ fn name_of(way: &[Step]) -> &str {
     }
 }
 
+/// What a translation was made of is there a second time.
+fn is_old_text(file: &str, way: &[Step]) -> bool {
+    file.starts_with("locales/") && name_of(way) == "source"
+}
+
 impl Model {
     pub(crate) fn spot(&self, file: &str, way: &[Step]) -> Spot {
         let read = self.read.get(file);
@@ -168,7 +173,11 @@ impl Model {
             each_text(&json, &mut Vec::new(), &mut |way, text| {
                 let name = name_of(way);
                 let named = field.is_none_or(|field| field == name);
-                if matches!(name, "id" | "format") || !named || !folded(text).contains(&wanted) {
+                let old = is_old_text(file, way);
+                if matches!(name, "id" | "format") || old || !named {
+                    return;
+                }
+                if !folded(text).contains(&wanted) {
                     return;
                 }
                 if text.parse::<Id>().is_err() {
@@ -234,7 +243,7 @@ impl Model {
                     true => mentions(text, name),
                     false => shows(text, name),
                 };
-                if used {
+                if used && !is_old_text(file, way) {
                     spots.push(self.spot(file, way));
                 }
             });

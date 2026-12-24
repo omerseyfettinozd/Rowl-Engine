@@ -9,5 +9,5 @@
 mod catalog;
 mod message;
 
-pub use catalog::{Catalog, Languages, parts, tag};
+pub use catalog::{Catalog, Languages, known_languages, parts, tag};
 pub use message::{check, say};

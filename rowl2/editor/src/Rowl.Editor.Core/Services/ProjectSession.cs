@@ -59,6 +59,12 @@ public interface IProject
     /// <summary>What can be written into a style.</summary>
     Task<StyleParts> StylePartsAsync();
 
+    /// <summary>The languages of the game, and how far each of them is.</summary>
+    Task<GameLanguages> LanguagesAsync();
+
+    /// <summary>Everything that a player reads, with what it is in a language.</summary>
+    Task<IReadOnlyList<TranslationRow>> TranslationsAsync(string language);
+
     /// <summary>Draws a screen of the player, such as <c>{"screen": "title"}</c>, or what is said in a style.</summary>
     Task<PictureAbout> DrawScreenAsync(JsonObject look, int width, int height, Memory<byte> pixels);
 
@@ -178,6 +184,12 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<StyleParts> StylePartsAsync() => styleParts is { IsFaulted: false, IsCanceled: false } known ? known
         : styleParts = Ask(project => Read(project.Ask("""{"ask": "style_parts"}"""), EngineJson.Default.StyleParts));
+
+    public Task<GameLanguages> LanguagesAsync() =>
+        Ask(project => Read(project.Ask("""{"ask": "languages"}"""), EngineJson.Default.GameLanguages));
+
+    public Task<IReadOnlyList<TranslationRow>> TranslationsAsync(string language) => Ask(
+        project => Read(project.Ask(new JsonObject { ["ask"] = "translations", ["language"] = language }.ToJsonString()), EngineJson.Default.IReadOnlyListTranslationRow));
 
     public Task<JsonNode?> HearAsync(JsonObject wanted)
     {

@@ -297,6 +297,11 @@ public sealed class SceneScript(JsonObject scene)
         {
             var copy = option.Json.DeepClone();
             (copy["id"], copy["content_id"]) = (id, contentId);
+            // Its other texts are other ones too; the engine gives them their ids.
+            foreach (var name in copy.AsObject().Select(one => one.Key).Where(name => name.EndsWith("_content_id", StringComparison.Ordinal)).ToList())
+            {
+                copy.AsObject().Remove(name);
+            }
             ListOf(option.Box, "options").Insert(option.At + 1, copy);
             Changed(option.Box);
         }

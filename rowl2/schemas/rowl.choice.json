@@ -77,6 +77,11 @@
           "default": ""
         },
         {
+          "name": "locked_hint_content_id",
+          "type": "id",
+          "label": "Schema.Choice.Options.LockedHintContentId"
+        },
+        {
           "name": "always",
           "type": "bool",
           "label": "Schema.Choice.Options.Always",

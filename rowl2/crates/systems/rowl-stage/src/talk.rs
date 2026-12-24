@@ -321,12 +321,10 @@ fn badge(style: &Read<'_>, below: &Panel, name: &str, unit: f32) -> Panel {
 fn look_of_option(all: &Fields, own: Option<&Fields>, row: usize, size: [f32; 2]) -> Fields {
     let unit = size[1] / HEIGHT;
     let mut look = all.clone();
-    if row > 0 {
-        let all = Read(Some(all));
-        let step = all.number("height", 64.0 * unit) + all.number("gap", 16.0 * unit);
-        let y = all.number("y", 520.0 * unit) + row as f32 * step;
-        look.insert("y".to_owned(), Value::Float(y.into()));
-    }
+    let all = Read(Some(all));
+    let step = all.number("height", 64.0 * unit) + all.number("gap", 16.0 * unit);
+    let y = all.number("y", 520.0 * unit) + row as f32 * step;
+    look.insert("y".to_owned(), Value::Float(y.into()));
     look.extend(
         own.into_iter()
             .flatten()
@@ -474,7 +472,10 @@ fn said_now(play: &Play) -> Content {
         let mut text = play.told(option.id("content_id"), option.text("text"));
         let hint = option.text("locked_hint");
         if !is_open && !hint.trim().is_empty() {
-            text = format!("{text} ({})", play.told(None, hint));
+            text = format!(
+                "{text} ({})",
+                play.told(option.id("locked_hint_content_id"), hint)
+            );
         }
         content.buttons.push(Button {
             panel: button(&Read(Some(&own)), is_open, &text, size),

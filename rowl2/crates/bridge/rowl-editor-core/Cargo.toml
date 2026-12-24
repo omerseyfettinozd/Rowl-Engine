@@ -11,6 +11,7 @@ publish.workspace = true
 rowl-audio.workspace = true
 rowl-game.workspace = true
 rowl-history.workspace = true
+rowl-l10n.workspace = true
 rowl-platform.workspace = true
 rowl-schema.workspace = true
 rowl-stage.workspace = true
