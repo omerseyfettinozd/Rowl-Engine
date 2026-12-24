@@ -2,13 +2,14 @@
 
 use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
-use rowl_ui::{Action, Data, Way};
+use rowl_ui::{Action, Complaint, Data, Way};
 
 use crate::history;
 use crate::play::Play;
 use crate::screen::ScreenView;
 use crate::settings;
 use crate::slots;
+use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
@@ -30,6 +31,12 @@ const OWN: [(&str, &str); 10] = [
     ),
     ("delete", include_str!("../screens/delete.screen.json")),
 ];
+/// What is said, as a screen that looks like the usual boxes. It is not used by itself: with a
+/// screen `talk` the author gives up the styles of the lines.
+const TALK: &str = include_str!("../screens/talk.screen.json");
+/// Everything that can be written into a part of a screen, for an editor: `groups` of values in its
+/// `layout` and `look`, and the `actions` of its buttons with what stands in `with`.
+pub const SCREEN_PARTS: &str = include_str!("../screens/parts.json");
 /// More screens over each other than this are a mistake.
 const DEEPEST: usize = 16;
 
@@ -103,6 +110,77 @@ fn written(play: &Play, name: &str) -> Option<Screen> {
         let (_, own) = OWN.iter().find(|(own, _)| *own == name)?;
         Screen::from_json(own.as_bytes()).ok()
     })
+}
+
+/// The screens that come with the engine, by name. An author who wants to change one takes it as a
+/// file of the project.
+pub fn ready_screens() -> impl Iterator<Item = (&'static str, &'static str)> {
+    OWN.into_iter().chain([("talk", TALK)])
+}
+
+/// A screen as players see it, for its author. Where the game has nothing to show yet, such as in
+/// the slots before anybody saved, `usual` steps in; `values` are what they are there in any case.
+/// Tells also what cannot work, and all values that the screen can use.
+pub fn preview(
+    play: &Play,
+    screen: &Screen,
+    usual: &Data,
+    values: &Data,
+) -> (ScreenView, Vec<Complaint>, Data) {
+    let mut screen = screen.clone();
+    words::translate(&mut screen, play.catalog());
+    let (mut view, complaints) = ScreenView::new(&screen, play.fonts());
+    let mut own = std::mem::take(&mut screen.values);
+    own.extend(values.clone());
+    let mut data = always(play);
+    let word = |name: &str| data.get(&format!("word_{name}")).cloned();
+    let slots = slots::values(&[], &own, |name| word(name).unwrap_or(Value::Null));
+    data.extend(own.clone());
+    data.extend(slots);
+    data.extend(history::values(play, &own));
+    data.extend(talk::now(play));
+    let known = [
+        ("has_title", find(play, "title").is_some()),
+        ("can_continue", false),
+        ("has_saves", false),
+        ("has_problem", false),
+        ("auto", false),
+        ("skipping", false),
+    ];
+    data.extend(known.map(|(name, value)| (name.to_owned(), Value::Bool(value))));
+    data.insert("problem".to_owned(), Value::Text(String::new()));
+    step_in(&mut data, usual);
+    data.extend(values.clone());
+    view.fill(data.clone());
+    (view, complaints, data)
+}
+
+/// Puts what is usual where nothing is.
+fn step_in(data: &mut Data, usual: &Data) {
+    for (name, usual) in usual {
+        let nothing = match data.get(name) {
+            None | Some(Value::Null | Value::Bool(false)) => true,
+            Some(Value::Text(text)) => text.trim().is_empty(),
+            // What is said, with its look.
+            Some(Value::Map(rich)) => {
+                matches!(rich.get("markup"), Some(Value::Text(text)) if text.trim().is_empty())
+            }
+            Some(Value::List(list)) => list.is_empty(),
+            Some(_) => false,
+        };
+        if nothing {
+            data.insert(name.clone(), usual.clone());
+        } else if let (Some(Value::List(there)), Value::List(usual)) = (data.get_mut(name), usual) {
+            for entry in there.iter_mut().zip(usual) {
+                let (Value::Map(there), Value::Map(usual)) = entry else {
+                    continue;
+                };
+                if there.get("empty") == Some(&Value::Bool(true)) {
+                    there.extend(usual.clone());
+                }
+            }
+        }
+    }
 }
 
 /// What every screen knows.

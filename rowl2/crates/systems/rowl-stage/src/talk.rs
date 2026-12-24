@@ -506,6 +506,11 @@ fn said(play: &Play, content: &Content) -> Data {
     data
 }
 
+/// What a screen can show now, for its author.
+pub(crate) fn now(play: &Play) -> Data {
+    said(play, &content(play))
+}
+
 /// The style of the component that speaks or asks now.
 fn line_style(play: &Play) -> Option<&Fields> {
     let story = play.story()?;
@@ -580,6 +585,13 @@ impl Talk {
             self.pace = Pace::Own;
         }
         self.refresh_screen(play);
+    }
+
+    /// Nothing is said any more, until the next [`Talk::refresh`].
+    pub(crate) fn hush(&mut self) {
+        self.content = Content::default();
+        (self.speech, self.speaker, self.screen) = (None, None, None);
+        self.buttons.clear();
     }
 
     fn refresh_screen(&mut self, play: &Play) {

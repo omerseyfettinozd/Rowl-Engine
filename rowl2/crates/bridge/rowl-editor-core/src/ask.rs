@@ -43,6 +43,13 @@ pub enum Ask {
     Assets,
     /// The kinds of components that an object can have.
     Types,
+    /// All screens of the player: those that come with the engine, each with the `id` of the file
+    /// of the project that takes its place, then those that only this project has.
+    Screens,
+    /// What is written in a screen that comes with the engine.
+    ReadyScreen { name: String },
+    /// What can be written into the parts of a screen.
+    ScreenParts,
     /// What is written in a file, or in the part of it that has an id.
     File { target: String },
     /// What `paste` needs to put copies of these elsewhere.
@@ -63,7 +70,7 @@ fn hundred() -> usize {
     100
 }
 
-fn as_json(value: Result<Json, serde_json::Error>) -> Result<Json, EditError> {
+pub(crate) fn as_json(value: Result<Json, serde_json::Error>) -> Result<Json, EditError> {
     value.map_err(|error| EditError::Invalid(error.to_string()))
 }
 
@@ -218,6 +225,36 @@ impl Model {
         });
         let types: Result<Vec<Json>, EditError> = types.collect();
         Ok(Json::Array(types?))
+    }
+
+    pub(crate) fn screens(&self) -> Json {
+        let (mut chosen, mut files) = (None, Vec::new());
+        for (path, file) in &self.read {
+            match file {
+                ProjectFile::Project(info) => chosen = Some(&info.screens),
+                ProjectFile::Screen(screen) => files.push((path, screen)),
+                _ => {}
+            }
+        }
+        let mut taken = Vec::new();
+        let mut all = Vec::new();
+        for (name, _) in rowl_stage::ready_screens() {
+            let chosen = chosen.and_then(|chosen| chosen.get(name));
+            let file = match chosen {
+                Some(id) => files.iter().find(|(_, screen)| Some(screen.id) == *id),
+                None => files.iter().find(|(_, screen)| screen.name == name),
+            };
+            taken.extend(file.map(|(_, screen)| screen.id));
+            all.push(json!({"name": name, "ready": true,
+                "id": file.map(|(_, screen)| screen.id.to_string()),
+                "path": file.map(|(path, _)| path), "gone": chosen == Some(&None)}));
+        }
+        let own = files.iter().filter(|(_, own)| !taken.contains(&own.id));
+        all.extend(own.map(|(path, own)| {
+            json!({"name": own.name, "ready": false, "id": own.id.to_string(), "path": path,
+                "gone": false})
+        }));
+        Json::Array(all)
     }
 
     /// What is written at a target; `null` for a file that a project may have and this has not.

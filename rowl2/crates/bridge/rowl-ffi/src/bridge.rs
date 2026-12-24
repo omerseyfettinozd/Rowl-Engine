@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rowl_convert::ConvertError;
 use rowl_editor_core::{Ear, EditError, Editor, Hear};
-use rowl_stage::Placed;
+use rowl_stage::{Area, Placed};
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
 use serde_json::error::Category;
@@ -97,12 +97,21 @@ pub(crate) struct Listener {
     pub(crate) user_data: usize,
 }
 
+/// What there is to know about a picture.
+#[derive(Default)]
+struct About {
+    problems: Vec<String>,
+    objects: Vec<Placed>,
+    /// Of a screen: where its parts are, and its values.
+    screen: Option<(Vec<Area>, Json)>,
+}
+
 pub(crate) struct Project {
     editor: Mutex<Editor>,
     ear: Ear,
     pub(crate) listeners: Listeners<Listener>,
     /// What could not be shown in the last picture, and where the objects are in it.
-    about: Mutex<(Vec<String>, Vec<Placed>)>,
+    about: Mutex<About>,
 }
 
 struct Projects {
@@ -247,6 +256,11 @@ pub(crate) fn project(handle: u64) -> Outcome<Arc<Project>> {
 }
 
 /// What a caller wants, from JSON.
+fn from<T: DeserializeOwned>(value: Json) -> Outcome<T> {
+    serde_json::from_value(value)
+        .map_err(|error| Failure::new(RowlStatus::InvalidArgument, error.to_string()))
+}
+
 fn read<T: DeserializeOwned>(text: &str) -> Outcome<T> {
     serde_json::from_str(text).map_err(|error| {
         let status = match error.classify() {
@@ -297,21 +311,31 @@ impl Project {
     }
 
     pub(crate) fn picture(&self, view: &str, size: [u32; 2]) -> Outcome<Vec<u8>> {
-        let view = read(view)?;
+        let view: Json = read(view)?;
         // If nothing comes of it, nobody hears of the picture before.
         *lock(&self.about) = Default::default();
-        let shot = lock(&self.editor).picture(&view, size)?;
-        *lock(&self.about) = (shot.problems, shot.objects);
+        let (shot, screen) = if view.get("screen").is_some_and(|one| !one.is_null()) {
+            let seen = lock(&self.editor).screen(&from(view)?, size)?;
+            (seen.shot, Some((seen.parts, json!(seen.values))))
+        } else {
+            (lock(&self.editor).picture(&from(view)?, size)?, None)
+        };
+        *lock(&self.about) = About {
+            problems: shot.problems,
+            objects: shot.objects,
+            screen,
+        };
         Ok(shot.rgba)
     }
 
     #[cfg(test)]
     pub(crate) fn leave_problem(&self, text: &str) {
-        lock(&self.about).0.push(text.to_owned());
+        lock(&self.about).problems.push(text.to_owned());
     }
 
     pub(crate) fn about_picture(&self) -> String {
-        let (problems, objects) = &*lock(&self.about);
+        let about = &*lock(&self.about);
+        let (problems, objects) = (&about.problems, &about.objects);
         let objects = objects.iter().map(|one| {
             let area = [one.area.x, one.area.y, one.area.w, one.area.h];
             json!({
@@ -319,6 +343,15 @@ impl Project {
                 "visible": one.visible, "sized": one.sized,
             })
         });
-        json!({"problems": problems, "objects": objects.collect::<Vec<_>>()}).to_string()
+        let mut told = json!({"problems": problems, "objects": objects.collect::<Vec<_>>()});
+        if let Some((parts, values)) = &about.screen {
+            let parts = parts.iter().map(|one| {
+                json!({"part": one.part.to_string(), "rows": one.rows, "area": one.area,
+                    "seen": one.seen})
+            });
+            told["parts"] = parts.collect();
+            told["values"] = values.clone();
+        }
+        told.to_string()
     }
 }

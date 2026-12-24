@@ -44,6 +44,9 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         /// <summary>What it is called, if that is not said by its kind.</summary>
         public string? Title { get; init; }
 
+        /// <summary>Whether its values are seen before anybody said so.</summary>
+        public bool IsOpen { get; init; } = true;
+
         public string Id => Content.Id;
 
         public string Type => Content.Type;
@@ -70,7 +73,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         On<LineChanged>(_ => Reload());
         On<ProjectChanged>(what =>
         {
-            var concerns = what.Id is not { } id || contents.Any(one => one.Target == id);
+            var concerns = what.Id is not { } id || contents.Any(one => one.Target == id) || Services.Selection.Subject?.Id == id;
             // Names that are shown here may be those of something else.
             var isName = what.Id is not { } other || outline is null || outline.Characters.Any(one => one.Id == other)
                 || outline.Styles.Any(one => one.Id == other) || outline.Scenes.Any(one => one.Id == other) || other.StartsWith("file:", StringComparison.Ordinal);
@@ -176,7 +179,9 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     }
 
     private async Task<IReadOnlyList<Card>> ReadAsync(Subject subject) =>
-        await Services.Project.WrittenAsync(subject.Id) is JsonObject written ? CharacterCards.Of(subject.Id, written, subject.Part, kinds) : [];
+        await Services.Project.WrittenAsync(subject.Id) is not JsonObject written ? []
+            : Cast.Json.Text(written["format"]) == Screens.ScreenSheet.Format ? await ScreenCards.ReadAsync(Services.Project, subject.Id, written, subject.Part)
+            : CharacterCards.Of(subject.Id, written, subject.Part, kinds);
 
     private async Task<IReadOnlyList<Card>> ReadAsync(string scene, string? item, string? line)
     {
@@ -260,7 +265,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             var card = contents[at];
             var content = card.Content;
             Reader = new FieldReader(outline, (path, byDefault) => IsOpen(content.Type, path, byDefault));
-            var isOpen = IsOpen(content.Type, "", true);
+            var isOpen = IsOpen(content.Type, "", card.IsOpen);
             var rows = isOpen && content.Fields is { } fields
                 ? Reader.Read(fields, content.Data, card.Way).ToList() : [];
             if (same)
@@ -329,6 +334,16 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         "rowl.sprite" => "Image",
         "rowl.character" or CharacterCards.Whole => "Person",
         CharacterCards.Layer => "Layers",
+        "file.screen" => "UiPanel",
+        "file.part.does" => "Bolt",
+        "file.part.place" or "file.part.free" => "Move",
+        "file.part.inside" => "Layout",
+        "file.part.letters" => "Edit",
+        "file.part.picture" => "Image",
+        "file.part.when" => "Cond",
+        "file.part.hover" or "file.part.disabled" => "Thumbs",
+        "file.part.what" => "Tag",
+        "file.part.slides" or "file.part.waiting" or "file.part.ground" => "Sliders",
         "rowl.choice" => "Choice",
         "rowl.music" => "Music",
         "rowl.sound" or "rowl.ambience" => "Sound",

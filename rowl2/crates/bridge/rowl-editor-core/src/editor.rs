@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
@@ -7,14 +8,14 @@ use rowl_audio::{Order, Silence, Speaker};
 use rowl_game::{Files, is_story};
 use rowl_history::{Act, Found, History, HistoryError, Turned, Writes};
 use rowl_platform::{DirStorage, FileErrorKind, MemoryStorage, RelPath, Storage};
-use rowl_schema::{Kind, ProjectFile, kind_of_path};
-use rowl_stage::{Play, Setup, Shot, Studio, component_types};
+use rowl_schema::{Document, Kind, ProjectFile, Screen, Value, kind_of_path};
+use rowl_stage::{Area, Play, Setup, Shot, Studio, component_types, preview};
 use rowl_story::Story;
 use rowl_util::Id;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::ask::{Ask, label, moment};
+use crate::ask::{Ask, as_json, label, moment};
 use crate::command::{Command, Done};
 use crate::ear::{Ear, Notes};
 use crate::error::EditError;
@@ -47,6 +48,43 @@ pub struct View {
     pub before: Option<Id>,
 }
 
+/// What somebody wants to see of a screen of the player.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScreenLook {
+    /// The id of a screen of the project, or the name of one that comes with the engine.
+    pub screen: String,
+    /// The scene behind it. Without one the story has not begun.
+    #[serde(default)]
+    pub scene: Option<Id>,
+    /// See [`View::line`].
+    #[serde(default)]
+    pub line: Option<Id>,
+    /// See [`View::set`].
+    #[serde(default)]
+    pub set: Vec<Trial>,
+    /// Values for what the game has nothing for yet, such as saves.
+    #[serde(default)]
+    pub usual: BTreeMap<String, Value>,
+    /// Values that are these in any case.
+    #[serde(default)]
+    pub values: BTreeMap<String, Value>,
+    /// The part that a player has chosen, and in lists the number of each entry it is in.
+    #[serde(default)]
+    pub chosen: Option<(Id, Vec<usize>)>,
+}
+
+/// A picture of a screen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenShot {
+    /// The picture, with the scene behind.
+    pub shot: Shot,
+    /// Where the parts are in the pixels of the game, the last one on top.
+    pub parts: Vec<Area>,
+    /// The values that the screen can use, as they are in this picture.
+    pub values: BTreeMap<String, Value>,
+}
+
 /// A value that is only tried.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -57,6 +95,19 @@ pub struct Trial {
     pub path: String,
     /// The value.
     pub value: Json,
+}
+
+fn no_picture(error: &dyn fmt::Display) -> EditError {
+    EditError::Picture(error.to_string())
+}
+
+/// What is written in a screen that comes with the engine.
+pub(crate) fn ready_screen(name: &str) -> Result<Json, EditError> {
+    let mut ready = rowl_stage::ready_screens();
+    let (_, text) = ready
+        .find(|(ready, _)| *ready == name)
+        .ok_or_else(|| EditError::NotFound(format!("the screen {name:?}")))?;
+    as_json(serde_json::from_str(text))
 }
 
 impl View {
@@ -396,6 +447,9 @@ impl Editor {
             }
             Ask::Assets => self.model.asset_list()?,
             Ask::Types => self.model.types()?,
+            Ask::Screens => self.model.screens(),
+            Ask::ReadyScreen { name } => ready_screen(&name)?,
+            Ask::ScreenParts => as_json(serde_json::from_str(rowl_stage::SCREEN_PARTS))?,
             Ask::File { target } => self.model.written(&target)?,
             Ask::Copy { ids } => self.model.copy(&ids)?,
             Ask::Steps => {
@@ -426,46 +480,116 @@ impl Editor {
         })
     }
 
-    /// What the player would show, with all letters of the line. Only what the scene needs is read,
-    /// so it takes as long in a large project as in a small one.
-    pub fn picture(&mut self, view: &View, size: [u32; 2]) -> Result<Shot, EditError> {
+    /// Tries values for as long as somebody looks.
+    fn with_trials<T>(
+        &mut self,
+        trials: &[Trial],
+        look: impl FnOnce(&Model, &Files) -> Result<T, EditError>,
+    ) -> Result<T, EditError> {
         let mut work = Work::new(&mut self.model);
-        let tried = view.set.iter().try_for_each(|trial| {
+        let tried = trials.iter().try_for_each(|trial| {
             let mut place = work.find(&Target::Id(trial.id))?;
             place.way.extend(steps(&trial.path)?);
             work.set(&place, &trial.value)
         });
-        let play = tried.and_then(|()| {
-            let play = Self::play(work.model, &self.files, view, Box::new(Silence))?;
-            let before = view.before.filter(|_| view.at.is_some()).map(|scene| {
-                let view = View::of(scene);
-                Self::play(work.model, &self.files, &view, Box::new(Silence))
-            });
-            Ok((play, before.transpose()?))
-        });
+        let seen = tried.and_then(|()| look(work.model, &self.files));
         // It was only to be seen.
         work.drop_all();
-        let (play, before) = play?;
-        let failed = |error: &dyn fmt::Display| EditError::Picture(error.to_string());
+        seen
+    }
+
+    fn studio(&mut self) -> Result<&mut Studio, EditError> {
         if self.studio.as_ref().is_some_and(Studio::lost) {
             self.studio = None;
         }
-        let studio = match &mut self.studio {
+        Ok(match &mut self.studio {
             Some(studio) => studio,
-            none => none.insert(Studio::open().map_err(|error| failed(&error))?),
-        };
+            none => none.insert(Studio::open().map_err(|error| no_picture(&error))?),
+        })
+    }
+
+    /// What the player would show, with all letters of the line. Only what the scene needs is read,
+    /// so it takes as long in a large project as in a small one.
+    pub fn picture(&mut self, view: &View, size: [u32; 2]) -> Result<Shot, EditError> {
+        let (play, before) = self.with_trials(&view.set, |model, files| {
+            let play = Self::play(model, files, view, Box::new(Silence))?;
+            let before = view.before.filter(|_| view.at.is_some()).map(|scene| {
+                let view = View::of(scene);
+                Self::play(model, files, &view, Box::new(Silence))
+            });
+            Ok((play, before.transpose()?))
+        })?;
+        let studio = self.studio()?;
         let shot = match view.at {
             Some(at) => {
-                let time = Duration::from_secs_f32(if at.is_nan() {
+                let at = if at.is_nan() {
                     0.0
                 } else {
                     at.clamp(0.0, LATEST)
-                });
+                };
+                let time = Duration::from_secs_f32(at);
                 studio.at(&play, before.as_ref(), time, size)
             }
             None => studio.shot(&play, size),
         };
-        shot.map_err(|error| failed(&error))
+        shot.map_err(|error| no_picture(&error))
+    }
+
+    /// A screen as players see it, over a scene.
+    pub fn screen(&mut self, look: &ScreenLook, size: [u32; 2]) -> Result<ScreenShot, EditError> {
+        let (screen, talks, play) = self.with_trials(&look.set, |model, files| {
+            let missing = || EditError::NotFound(format!("the screen {:?}", look.screen));
+            let (screen, talks) = match look.screen.parse::<Id>() {
+                Ok(id) => match model.read.get(&model.place(id)?.file) {
+                    Some(ProjectFile::Screen(screen)) => (screen.clone(), model.talks(screen)),
+                    _ => return Err(missing()),
+                },
+                Err(_) => {
+                    let ready = ready_screen(&look.screen)?;
+                    let ready = Screen::from_json(ready.to_string().as_bytes());
+                    (ready.map_err(|_| missing())?, look.screen == "talk")
+                }
+            };
+            let play = match look.scene {
+                Some(scene) => {
+                    let line = look.line;
+                    let view = View {
+                        line,
+                        ..View::of(scene)
+                    };
+                    Self::play(model, files, &view, Box::new(Silence))?
+                }
+                None => {
+                    let texts = model.texts.iter();
+                    let texts = texts.filter(|(path, _)| {
+                        !matches!(kind_of_path(path), Some(Kind::Scene | Kind::EditorLayout))
+                    });
+                    let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
+                    let setup = Self::setup(files, None, Box::new(Silence));
+                    Play::with_story_at_rest(&texts.collect(), setup)
+                        .map_err(|error| no_picture(&error))?
+                }
+            };
+            Ok((screen, talks, play))
+        })?;
+        let (mut view, complaints, values) = preview(&play, &screen, &look.usual, &look.values);
+        if let Some((part, rows)) = &look.chosen {
+            view.choose_part(*part, rows.clone());
+        }
+        let studio = self.studio()?;
+        let shot = match talks {
+            true => studio.shot_of_talk(&play, &mut view, size),
+            false => studio.shot_of(&play, &mut view, size),
+        };
+        let mut shot = shot.map_err(|error| no_picture(&error))?;
+        let complaints = complaints.into_iter().map(|complaint| complaint.what);
+        shot.problems.extend(complaints);
+        let parts = view.areas();
+        Ok(ScreenShot {
+            shot,
+            parts,
+            values,
+        })
     }
 
     /// Hears the files of the project, apart from everything else.
@@ -482,6 +606,17 @@ impl Editor {
     }
 
     /// A game that is where somebody wants to see it.
+    fn setup(files: &Files, scene: Option<Id>, speaker: Box<dyn Speaker>) -> Setup {
+        Setup {
+            languages: Vec::new(),
+            files: files.clone(),
+            saves: Arc::new(MemoryStorage::default()),
+            device: Id::new_v7(),
+            scene,
+            speaker: Box::new(|_| speaker),
+        }
+    }
+
     fn play(
         model: &Model,
         files: &Files,
@@ -502,17 +637,7 @@ impl Editor {
         };
         let texts = model.texts.iter().filter(|(path, _)| needed(path));
         let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
-        let play = Play::with_story(
-            &texts.collect(),
-            Setup {
-                languages: Vec::new(),
-                files: files.clone(),
-                saves: Arc::new(MemoryStorage::default()),
-                device: Id::new_v7(),
-                scene: Some(scene),
-                speaker: Box::new(|_| speaker),
-            },
-        );
+        let play = Play::with_story(&texts.collect(), Self::setup(files, Some(scene), speaker));
         let mut play = play.map_err(|error| EditError::Picture(error.to_string()))?;
         if let Some(line) = view.line {
             let there = |play: &Play| {

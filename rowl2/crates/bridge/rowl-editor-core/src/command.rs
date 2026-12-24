@@ -5,6 +5,7 @@ use rowl_util::{Id, slug};
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
+use crate::editor::ready_screen;
 use crate::error::EditError;
 use crate::json_edit::Step;
 use crate::links::{Link, Loss};
@@ -113,6 +114,13 @@ pub enum Command {
         name: String,
         #[serde(default)]
         data: Map<String, Json>,
+    },
+    /// A screen of the player that begins as another one: one that comes with the engine by its
+    /// name, or one of the project by its id. Without `like` it is empty.
+    AddScreen {
+        id: Option<Id>,
+        name: String,
+        like: Option<String>,
     },
     /// A way from one scene to another.
     Link {
@@ -248,6 +256,7 @@ impl Command {
             Self::AddObject { .. } => "add_object",
             Self::AddComponent { .. } => "add_component",
             Self::AddFile { .. } => "add_file",
+            Self::AddScreen { .. } => "add_screen",
             Self::Link { .. } => "link",
             Self::Remove { .. } => "remove",
             Self::Place { .. } => "place",
@@ -498,6 +507,14 @@ impl Work<'_> {
             } => {
                 let id = self.new_id(id)?;
                 done(vec![self.add_file(id, kind, &name, data)?], name)
+            }
+            Command::AddScreen { id, name, like } => {
+                let id = self.new_id(id)?;
+                let data = match like {
+                    Some(like) => self.like_screen(&like)?,
+                    None => Map::new(),
+                };
+                done(vec![self.add_file(id, Whole::Screen, &name, data)?], name)
             }
             Command::Link { id, from, to, when } => {
                 let id = self.new_id(id)?;
@@ -911,6 +928,26 @@ impl Work<'_> {
         }
         asked.append(&mut needed);
         Ok(asked)
+    }
+
+    /// What is written in a screen, for a copy: with other ids.
+    fn like_screen(&mut self, like: &str) -> Result<Map<String, Json>, EditError> {
+        let mut screen = match like.parse::<Id>() {
+            Ok(id) => {
+                let place = whole(self.model.place(id)?.file.clone());
+                self.json(&place)?.unwrap_or_default()
+            }
+            Err(_) => ready_screen(like)?,
+        };
+        let mut own = BTreeSet::new();
+        find_ids(&screen, &mut own);
+        let own = own.into_iter();
+        let ids: BTreeMap<String, String> = own.map(|id| (id, Id::new_v7().to_string())).collect();
+        rename_ids(&mut screen, &ids);
+        match screen {
+            Json::Object(screen) if screen["format"] == "rowl.screen/1" => Ok(screen),
+            _ => invalid("this is no screen"),
+        }
     }
 
     fn add_file(

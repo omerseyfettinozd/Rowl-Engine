@@ -30,6 +30,9 @@ public enum FieldKind
     /// <summary>A file, a character, a scene: chosen from a list.</summary>
     Pick,
 
+    /// <summary>A number, a part of something such as <c>50%</c>, or a word: whatever is written becomes what it looks like.</summary>
+    Loose,
+
     /// <summary>A value that is made of others, written as JSON.</summary>
     Json,
 
@@ -84,8 +87,15 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
             // The identity of a value is not for authors.
             return [];
         }
-        var value = Of(parent, field.Name) ?? field.Default;
-        var path = $"{way}/{field.Name.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal)}";
+        // A name can lead further inside, such as `with/slot`.
+        JsonElement? at = parent;
+        var path = way;
+        foreach (var step in field.Name.Split('/'))
+        {
+            at = at is { } inside ? Of(inside, step) : null;
+            path += "/" + step.Replace("~", "~0", StringComparison.Ordinal);
+        }
+        var value = at ?? field.Default;
         var label = field.Label is { } key ? Words.Get(key) : field.Name;
         return Read(field, value, parent, path, label, before + label, depth);
     }
@@ -210,7 +220,14 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
             case "bool":
                 return (FieldKind.Switch, []);
             case "enum":
-                return (FieldKind.Choice, Named(field.Values ?? [], text));
+                // Some of them can also be only on or off.
+                return (FieldKind.Choice, Named(field.Values ?? [], value is { ValueKind: JsonValueKind.True or JsonValueKind.False } on ? on.GetRawText() : text));
+            case "action":
+                return (FieldKind.Choice, [.. (field.Values ?? []).Append(text).Distinct().Where(one => one.Length > 0).Select(one => new FieldChoice(one, Words.Get($"Do.{one}")))]);
+            case "screen":
+                return (FieldKind.Choice, [.. (field.Values ?? []).Append(text).Distinct().Where(one => one.Length > 0).Select(one => new FieldChoice(one, ScreensViewModel.NameOf(one)))]);
+            case "size" or "sides" or "loose":
+                return (FieldKind.Loose, []);
             case "any":
                 return (KindOfVariable(parent, value), []);
             case "string":
@@ -377,6 +394,9 @@ public sealed partial class FieldViewModel : ObservableObject
     /// <summary>Not all items of the list are seen.</summary>
     public bool HasMore => now.HasMore;
 
+    /// <summary>Nothing need be written here.</summary>
+    public bool IsOptional => schema.Inspector?.Optional == true;
+
     public double? Min => schema.Inspector?.Min;
 
     public double? Max => schema.Inspector?.Max;
@@ -408,7 +428,7 @@ public sealed partial class FieldViewModel : ObservableObject
         now = value;
         IsOpen = value.IsOpen;
         CanReset = value is { Value: { } own, List: "", Kind: not (FieldKind.Heading or FieldKind.LongText or FieldKind.Pick) }
-            && value.Schema.Default is { } none && !JsonElement.DeepEquals(own, none);
+            && (value.Schema.Default is { } none ? !JsonElement.DeepEquals(own, none) : IsOptional);
         if (!Choices.SequenceEqual(value.Choices))
         {
             taking = true;
@@ -558,6 +578,8 @@ public sealed partial class FieldViewModel : ObservableObject
         null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined } => Kind == FieldKind.Pair ? "0 0" : "",
         { ValueKind: JsonValueKind.String } text when Kind != FieldKind.Json => text.GetString()!,
         { ValueKind: JsonValueKind.Array } pair when Kind == FieldKind.Pair => string.Join(' ', pair.EnumerateArray().Select(one => one.GetRawText())),
+        { ValueKind: JsonValueKind.Array } sides when schema.Type == "sides" =>
+            string.Join(' ', sides.EnumerateArray().Select(one => one.ValueKind == JsonValueKind.String ? one.GetString() : one.GetRawText())),
         { } other => other.GetRawText(),
     };
 
@@ -571,8 +593,21 @@ public sealed partial class FieldViewModel : ObservableObject
         {
             return;
         }
+        if (IsOptional && string.IsNullOrWhiteSpace(Text))
+        {
+            // It is what it would be without.
+            Error = null;
+            Send(null, "");
+            return;
+        }
         switch (Kind)
         {
+            case FieldKind.Loose when Loose(Text) is { } loose:
+                Send(loose, Text);
+                break;
+            case FieldKind.Loose:
+                Refuse(Words.Get(schema.Type == "sides" ? "Error.NotSides" : "Error.NotASize"));
+                break;
             case FieldKind.Number or FieldKind.WholeNumber when Number(Text) is { } number:
                 var size = double.Parse(number, CultureInfo.InvariantCulture);
                 if (size < Min || size > Max)
@@ -634,6 +669,22 @@ public sealed partial class FieldViewModel : ObservableObject
             return null;
         }
     }
+
+    /// <summary>What somebody wrote as JSON; null if it cannot stand here.</summary>
+    private string? Loose(string text)
+    {
+        text = text.Trim();
+        if (schema.Type == "loose")
+        {
+            return text is "true" or "false" ? text : Fraction(text) ?? Quoted(text);
+        }
+        var sizes = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Size).ToList();
+        return sizes.Contains(null) ? null
+            : sizes.Count == 1 ? sizes[0]
+            : schema.Type == "sides" && sizes.Count is 2 or 4 ? $"[{string.Join(',', sizes)}]" : null;
+    }
+
+    private static string? Size(string text) => text.EndsWith('%') ? Fraction(text[..^1]) is { } part ? Quoted($"{part}%") : null : Fraction(text);
 
     private static string? Pair(string text) =>
         text.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var one, var other] && Fraction(one) is { } x && Fraction(other) is { } y ? $"{x} {y}" : null;

@@ -18,11 +18,11 @@ mod talk;
 mod words;
 
 pub use fonts::Fonts;
-pub use menus::{Menus, Wish};
+pub use menus::{Menus, SCREEN_PARTS, Wish, preview, ready_screens};
 pub use motion::{Motion, Placed};
 pub use play::{Blip, Play, Setup, component_types};
 pub use proof::{Mistake, TextProblem, proofread};
-pub use screen::{ScreenPart, ScreenView};
+pub use screen::{Area, ScreenPart, ScreenView};
 pub use settings::Settings;
 pub use shot::{Shot, Studio, compose, keep_before, overlay, small_picture};
 pub use talk::{Pace, Spot, Talk};

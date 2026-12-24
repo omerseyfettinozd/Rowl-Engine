@@ -1,0 +1,123 @@
+{
+  "format": "rowl.screen/1",
+  "id": "167b05e3-f197-504e-9f45-6a007ee3158f",
+  "name": "talk",
+  "height": 1080,
+  "root": {
+    "id": "dd2e95dd-362c-510b-830f-3caa750397cc",
+    "type": "box",
+    "children": [
+      {
+        "id": "a96d56eb-3073-5371-ad3e-1f7aa9f397f1",
+        "type": "box",
+        "when": "has_options",
+        "layout": {
+          "left": 0,
+          "right": 0,
+          "top": 40,
+          "bottom": 336,
+          "justify": "end"
+        },
+        "children": [
+          {
+            "id": "23f88224-e7a3-541f-8524-d2f0824c130d",
+            "type": "box",
+            "layout": {
+              "align": "center",
+              "gap": 16,
+              "scroll": true
+            },
+            "children": [
+              {
+                "id": "5ac55b97-1677-5d9c-82e4-de66dbe54ed1",
+                "type": "button",
+                "text": "{text}",
+                "do": "choose",
+                "with": {
+                  "option": "{option}"
+                },
+                "enabled": "open",
+                "each": "options",
+                "layout": {
+                  "width": 560,
+                  "min_height": 64,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "shrink": 0
+                },
+                "look": {
+                  "background": "#1e293b",
+                  "border": "#38bdf8",
+                  "border_width": 2,
+                  "radius": 8,
+                  "color": "#ffffff",
+                  "size": 22,
+                  "align": "center",
+                  "vertical": "center",
+                  "hover": {
+                    "background": "#0ea5e9"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "268c3a50-4fff-5653-9ccf-c38f0ab033ec",
+        "type": "box",
+        "when": "has_line",
+        "layout": {
+          "left": "5%",
+          "right": "5%",
+          "bottom": "5%",
+          "min_height": 200,
+          "padding": [
+            24,
+            28
+          ]
+        },
+        "look": {
+          "background": "#0f0f1ae0",
+          "border": "#00f0ff",
+          "border_width": 2,
+          "radius": 8
+        },
+        "children": [
+          {
+            "id": "5338212d-c519-5b8f-9b11-52507ad1e685",
+            "type": "text",
+            "text": "{text}",
+            "look": {
+              "color": "#f1f5f9",
+              "size": 24,
+              "typed": true
+            }
+          },
+          {
+            "id": "cd50b17e-bc06-5e74-9052-48a0b7bf0205",
+            "type": "text",
+            "text": "{speaker}",
+            "when": "has_speaker",
+            "layout": {
+              "left": 20,
+              "top": -24,
+              "padding": [
+                16,
+                6
+              ]
+            },
+            "look": {
+              "background": "#38bdf8",
+              "color": "#141414",
+              "size": 20,
+              "radius": 8
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

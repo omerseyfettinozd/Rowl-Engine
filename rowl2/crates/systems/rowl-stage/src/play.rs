@@ -220,6 +220,14 @@ impl Play {
         }
     }
 
+    /// The same without starting the story.
+    pub fn with_story_at_rest(
+        story: &BTreeMap<String, Vec<u8>>,
+        setup: Setup,
+    ) -> Result<Self, GameError> {
+        Self::ready(story, setup)
+    }
+
     /// Starts the story, or starts it again.
     pub fn begin(&mut self, scene: Option<Id>) {
         let scene = scene.map(|scene| ("scene", scene.to_string()));

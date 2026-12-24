@@ -1,0 +1,792 @@
+{
+  "groups": [
+    {
+      "name": "place",
+      "in": "layout",
+      "fields": [
+        {
+          "name": "width",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "height",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "min_width",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "min_height",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "max_width",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "max_height",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "grow",
+          "type": "float",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "shrink",
+          "type": "float",
+          "default": 1,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "align_self",
+          "type": "enum",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "free",
+      "in": "layout",
+      "fields": [
+        {
+          "name": "left",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "top",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "right",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "bottom",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "inside",
+      "in": "layout",
+      "fields": [
+        {
+          "name": "padding",
+          "type": "sides",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "default": "column",
+          "values": [
+            "column",
+            "row"
+          ]
+        },
+        {
+          "name": "gap",
+          "type": "size",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "align",
+          "type": "enum",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "justify",
+          "type": "enum",
+          "default": "start",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "between",
+            "around",
+            "evenly"
+          ]
+        },
+        {
+          "name": "wrap",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "scroll",
+          "type": "enum",
+          "values": [
+            "start",
+            "end"
+          ],
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ground",
+      "in": "look",
+      "fields": [
+        {
+          "name": "background",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "border",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "border_width",
+          "type": "float",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "radius",
+          "type": "float",
+          "default": 0,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "opacity",
+          "type": "float",
+          "default": 1,
+          "inspector": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "letters",
+      "in": "look",
+      "fields": [
+        {
+          "name": "color",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "size",
+          "type": "float",
+          "default": 32,
+          "inspector": {
+            "min": 1,
+            "max": 1000
+          }
+        },
+        {
+          "name": "font",
+          "type": "string",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "align",
+          "type": "enum",
+          "values": [
+            "start",
+            "left",
+            "center",
+            "right",
+            "justify"
+          ],
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "vertical",
+          "type": "enum",
+          "default": "start",
+          "values": [
+            "start",
+            "center",
+            "end"
+          ]
+        },
+        {
+          "name": "line_height",
+          "type": "float",
+          "default": 1.4,
+          "inspector": {
+            "min": 0.1,
+            "max": 10
+          }
+        },
+        {
+          "name": "typed",
+          "type": "bool",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "picture",
+      "in": "look",
+      "fields": [
+        {
+          "name": "image",
+          "type": "asset:image",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "fit",
+          "type": "enum",
+          "default": "cover",
+          "values": [
+            "cover",
+            "contain",
+            "stretch"
+          ]
+        },
+        {
+          "name": "tint",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "slides",
+      "in": "look",
+      "fields": [
+        {
+          "name": "track",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "fill",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "knob",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "thickness",
+          "type": "float",
+          "default": 6,
+          "inspector": {
+            "min": 0
+          }
+        }
+      ],
+      "only": [
+        "slider",
+        "check",
+        "box"
+      ]
+    },
+    {
+      "name": "waiting",
+      "in": "look",
+      "fields": [
+        {
+          "name": "waits",
+          "type": "bool",
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "hover",
+      "in": "look/hover",
+      "fields": [
+        {
+          "name": "background",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "border",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "border_width",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "optional": true
+          }
+        },
+        {
+          "name": "radius",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "optional": true
+          }
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "image",
+          "type": "asset:image",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "tint",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "opacity",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "max": 1,
+            "optional": true
+          }
+        },
+        {
+          "name": "track",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "fill",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "knob",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ],
+      "only": [
+        "button",
+        "slider",
+        "check"
+      ]
+    },
+    {
+      "name": "disabled",
+      "in": "look/disabled",
+      "fields": [
+        {
+          "name": "background",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "border",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "border_width",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "optional": true
+          }
+        },
+        {
+          "name": "radius",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "optional": true
+          }
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "image",
+          "type": "asset:image",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "tint",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "opacity",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "max": 1,
+            "optional": true
+          }
+        },
+        {
+          "name": "track",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "fill",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "knob",
+          "type": "color",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ],
+      "only": [
+        "button",
+        "slider",
+        "check"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "name": "start",
+      "fields": []
+    },
+    {
+      "name": "continue",
+      "fields": []
+    },
+    {
+      "name": "load",
+      "fields": [
+        {
+          "name": "slot",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "save",
+      "fields": [
+        {
+          "name": "slot",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "ask",
+          "type": "screen",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "close",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "delete",
+      "fields": [
+        {
+          "name": "slot",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "close",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "turn",
+      "fields": [
+        {
+          "name": "by",
+          "type": "int",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "open",
+      "fields": [
+        {
+          "name": "screen",
+          "type": "screen",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "close",
+      "fields": []
+    },
+    {
+      "name": "back",
+      "fields": []
+    },
+    {
+      "name": "set",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "value",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "from",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "to",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "step",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "close",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "change",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "value",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "from",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "to",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "step",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "close",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "reset",
+      "fields": []
+    },
+    {
+      "name": "fullscreen",
+      "fields": []
+    },
+    {
+      "name": "title",
+      "fields": []
+    },
+    {
+      "name": "quit",
+      "fields": []
+    },
+    {
+      "name": "auto",
+      "fields": []
+    },
+    {
+      "name": "skip",
+      "fields": []
+    },
+    {
+      "name": "choose",
+      "fields": [
+        {
+          "name": "option",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    }
+  ]
+}

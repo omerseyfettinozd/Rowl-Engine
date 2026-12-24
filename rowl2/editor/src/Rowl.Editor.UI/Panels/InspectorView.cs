@@ -275,7 +275,7 @@ public sealed class FieldView : UserControl
                 mark.IsCheckedChanged += (_, _) => field.IsOn = mark.IsChecked == true;
                 return mark;
             case FieldKind.Choice:
-                var list = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+                var list = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, PlaceholderText = Words.Get("Inspector.Usual") };
                 Follow(field, nameof(field.Choices), () =>
                 {
                     list.ItemsSource = field.Choices;
@@ -293,7 +293,12 @@ public sealed class FieldView : UserControl
                 return new Grid { ColumnDefinitions = new ColumnDefinitions("*,6,*"), Children = { one, other } };
             case FieldKind.Color:
                 var color = new ColorBox { Label = field.Name };
-                Follow(field, nameof(field.Text), () => color.Color = Core.Theme.Rgba.Parse(field.Text) ?? color.Color);
+                Follow(field, nameof(field.Text), () =>
+                {
+                    color.Color = Core.Theme.Rgba.Parse(field.Text) ?? color.Color;
+                    // One that is not written is not seen as if it were.
+                    color.Opacity = field.IsOptional && field.Text.Length == 0 ? 0.45 : 1;
+                });
                 color.PropertyChanged += (_, what) =>
                 {
                     if (what.Property == ColorBox.ColorProperty && Core.Theme.Rgba.Parse(field.Text) != color.Color)
@@ -332,7 +337,9 @@ public sealed class FieldView : UserControl
                 DockPanel.SetDock(number, Dock.Right);
                 return new DockPanel { HorizontalSpacing = 8, Children = { number, slider } };
             default:
-                return Box(field);
+                var line = Box(field);
+                line.PlaceholderText = field.IsOptional && field.Kind != FieldKind.Text ? Words.Get("Inspector.Usual") : null;
+                return line;
         }
     }
 

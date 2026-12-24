@@ -199,7 +199,24 @@ impl Studio {
         size: [u32; 2],
     ) -> Result<Shot, RenderError> {
         let (gpu, picture, problems, objects) =
-            self.paint(play, Some(screen), size, When::Still)?;
+            self.paint(play, Some((screen, false)), size, When::Still)?;
+        Ok(Shot {
+            size,
+            rgba: picture.read(gpu)?,
+            problems,
+            objects,
+        })
+    }
+
+    /// The same with a screen that shows what is said by itself, so nothing else does.
+    pub fn shot_of_talk(
+        &mut self,
+        play: &Play,
+        screen: &mut ScreenView,
+        size: [u32; 2],
+    ) -> Result<Shot, RenderError> {
+        let (gpu, picture, problems, objects) =
+            self.paint(play, Some((screen, true)), size, When::Still)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
@@ -216,6 +233,7 @@ impl Studio {
         screen: Option<&mut ScreenView>,
         size: [u32; 2],
     ) -> Result<Vec<u8>, RenderError> {
+        let screen = screen.map(|screen| (screen, false));
         let (gpu, picture, problems, _) = self.paint(play, screen, size, When::Still)?;
         for problem in problems {
             tracing::warn!("{problem}");
@@ -227,11 +245,15 @@ impl Studio {
     fn paint(
         &mut self,
         play: &Play,
-        mut screen: Option<&mut ScreenView>,
+        screen: Option<(&mut ScreenView, bool)>,
         size: [u32; 2],
         when: When<'_>,
     ) -> Result<(&Gpu, &Picture, Vec<String>, Vec<Placed>), RenderError> {
         let (gpu, painter) = (&self.gpu, &mut self.painter);
+        let (mut screen, alone) = match screen {
+            Some((screen, alone)) => (Some(screen), alone),
+            None => (None, false),
+        };
         let picture = match self.picture.take_if(|(was, _)| *was == size) {
             Some((_, picture)) => picture,
             None => Picture::new(gpu, size)?,
@@ -259,6 +281,9 @@ impl Studio {
         // A clock that anybody may turn back is not for what is said.
         let spoken = if live { now } else { Duration::ZERO };
         self.talk.refresh(play, spoken);
+        if alone {
+            self.talk.hush();
+        }
         match when {
             When::Still => motion.finish(),
             // It begins when it is seen for the first time.

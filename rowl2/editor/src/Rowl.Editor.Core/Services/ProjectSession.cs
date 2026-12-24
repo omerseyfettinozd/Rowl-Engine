@@ -47,6 +47,18 @@ public interface IProject
     /// <summary>Draws a scene into <paramref name="pixels"/> and tells what could not be shown.</summary>
     Task<PictureAbout> DrawAsync(PictureView view, int width, int height, Memory<byte> pixels);
 
+    /// <summary>All screens of the player, those of the engine first.</summary>
+    Task<IReadOnlyList<ScreenEntry>> ScreensAsync();
+
+    /// <summary>What is written in a screen that comes with the engine.</summary>
+    Task<JsonNode?> ReadyScreenAsync(string name);
+
+    /// <summary>What can be written into the parts of screens.</summary>
+    Task<ScreenParts> ScreenPartsAsync();
+
+    /// <summary>Draws a screen of the player, such as <c>{"screen": "title"}</c>.</summary>
+    Task<PictureAbout> DrawScreenAsync(JsonObject look, int width, int height, Memory<byte> pixels);
+
     /// <summary>Plays something, or tells how loud it is; see <see cref="Sound.SoundRoom"/>.</summary>
     Task<JsonNode?> HearAsync(JsonObject wanted);
 
@@ -135,11 +147,29 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         Ask(project => Read(project.Ask("""{"ask": "assets"}"""), EngineJson.Default.IReadOnlyListAssetEntry));
 
     public Task<PictureAbout> DrawAsync(PictureView view, int width, int height, Memory<byte> pixels) =>
+        Draw(JsonSerializer.Serialize(view, EngineJson.Default.PictureView), width, height, pixels);
+
+    public Task<PictureAbout> DrawScreenAsync(JsonObject look, int width, int height, Memory<byte> pixels) =>
+        Draw(look.ToJsonString(), width, height, pixels);
+
+    private Task<PictureAbout> Draw(string view, int width, int height, Memory<byte> pixels) =>
         Ask(project =>
         {
-            project.Snapshot(JsonSerializer.Serialize(view, EngineJson.Default.PictureView), width, height, pixels.Span);
+            project.Snapshot(view, width, height, pixels.Span);
             return Read(project.SnapshotAbout(), EngineJson.Default.PictureAbout);
         });
+
+    public Task<IReadOnlyList<ScreenEntry>> ScreensAsync() =>
+        Ask(project => Read(project.Ask("""{"ask": "screens"}"""), EngineJson.Default.IReadOnlyListScreenEntry));
+
+    public Task<JsonNode?> ReadyScreenAsync(string name) =>
+        Ask(project => JsonNode.Parse(project.Ask(new JsonObject { ["ask"] = "ready_screen", ["name"] = name }.ToJsonString())));
+
+    /// <summary>It is the same as long as the engine is.</summary>
+    private Task<ScreenParts>? parts;
+
+    public Task<ScreenParts> ScreenPartsAsync() => parts is { IsFaulted: false, IsCanceled: false } known ? known
+        : parts = Ask(project => Read(project.Ask("""{"ask": "screen_parts"}"""), EngineJson.Default.ScreenParts));
 
     public Task<JsonNode?> HearAsync(JsonObject wanted)
     {

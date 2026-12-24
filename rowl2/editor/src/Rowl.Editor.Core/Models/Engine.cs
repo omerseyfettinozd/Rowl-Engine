@@ -77,7 +77,14 @@ public sealed record PictureTrial(string Id, string Path, JsonNode? Value);
 
 /// <param name="Problems">What could not be shown.</param>
 /// <param name="Objects">From back to front.</param>
-public sealed record PictureAbout(IReadOnlyList<string> Problems, IReadOnlyList<PlacedObject> Objects);
+public sealed record PictureAbout(IReadOnlyList<string> Problems, IReadOnlyList<PlacedObject> Objects)
+{
+    /// <summary>Of a screen: where its parts are, the front one last.</summary>
+    public IReadOnlyList<PlacedPart> Parts { get; init; } = [];
+
+    /// <summary>Of a screen: what it can use, as it is in this picture.</summary>
+    public JsonObject Values { get; init; } = [];
+}
 
 /// <summary>Where an object is in a picture, in the pixels of the game.</summary>
 /// <param name="Area">Its box as it is written, before it is scaled and turned: left, top, width and height.</param>
@@ -87,6 +94,28 @@ public sealed record PictureAbout(IReadOnlyList<string> Problems, IReadOnlyList<
 /// <param name="Sized">Whether its size is written; otherwise it follows from something else.</param>
 public sealed record PlacedObject(
     string Id, IReadOnlyList<double> Area, IReadOnlyList<double> Shown, IReadOnlyList<double> Camera, bool Visible, bool Sized);
+
+/// <summary>A screen of the player.</summary>
+/// <param name="Ready">Whether one of this name comes with the engine.</param>
+/// <param name="Id">Of the file in the project; without one the engine's own is seen.</param>
+/// <param name="Gone">The author does not want it in the game.</param>
+public sealed record ScreenEntry(string Name, bool Ready, string? Id, string? Path, bool Gone);
+
+/// <summary>What can be written into a part of a screen.</summary>
+public sealed record ScreenParts(IReadOnlyList<ScreenGroup> Groups, IReadOnlyList<ScreenAction> Actions);
+
+/// <param name="In">Where its values are, such as <c>look/hover</c>.</param>
+/// <param name="Only">The kinds of parts that have them; without it all.</param>
+public sealed record ScreenGroup(string Name, string In, IReadOnlyList<FieldSchema> Fields, IReadOnlyList<string>? Only);
+
+/// <summary>Something that a button can do, with what it needs.</summary>
+public sealed record ScreenAction(string Name, IReadOnlyList<FieldSchema> Fields);
+
+/// <summary>Where a part of a screen is, in the pixels of the game.</summary>
+/// <param name="Rows">Which entry of each list it is in.</param>
+/// <param name="Area">Left, top, width and height.</param>
+/// <param name="Seen">The same without what is scrolled out of sight.</param>
+public sealed record PlacedPart(string Part, IReadOnlyList<int> Rows, IReadOnlyList<double> Area, IReadOnlyList<double> Seen);
 
 /// <summary>A component with its data; without <see cref="Fields"/> when nobody knows its type.</summary>
 public sealed record ComponentContent(
@@ -99,7 +128,8 @@ public sealed record FieldSchema(
 
 /// <summary>What the description of a field tells the inspector.</summary>
 /// <param name="Source">Where the texts are that it can have.</param>
-public sealed record FieldHints(double? Min = null, double? Max = null, string? Source = null, bool Multiline = false);
+/// <param name="Optional">It need not be written at all.</param>
+public sealed record FieldHints(double? Min = null, double? Max = null, string? Source = null, bool Multiline = false, bool Optional = false);
 
 /// <summary>A kind of component that an object can have.</summary>
 public sealed record ComponentKind(string Type, string Label, string? Icon, string? Category, IReadOnlyList<string> Requires, IReadOnlyList<FieldSchema> Fields);
@@ -125,4 +155,6 @@ public sealed record Issue(
 [JsonSerializable(typeof(IReadOnlyList<AssetEntry>))]
 [JsonSerializable(typeof(PictureAbout))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
+[JsonSerializable(typeof(IReadOnlyList<ScreenEntry>))]
+[JsonSerializable(typeof(ScreenParts))]
 public sealed partial class EngineJson : JsonSerializerContext;

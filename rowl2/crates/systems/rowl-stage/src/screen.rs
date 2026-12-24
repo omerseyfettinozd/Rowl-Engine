@@ -9,6 +9,7 @@ use rowl_render::{Fit, fit};
 use rowl_schema::{Screen, ScreenNode, Value};
 use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
 use rowl_ui::{Action, Complaint, Data, Key, Kind, Page, Piece, Sheet, Way};
+use rowl_util::Id;
 
 use crate::fonts::Fonts;
 use crate::panel::{self, BLACK, Read, WHITE, fields, uncolored};
@@ -89,6 +90,19 @@ pub struct ScreenPart {
     pub chosen: bool,
     /// Where it is on the picture.
     pub area: Rect,
+}
+
+/// Where a part of a screen is, for its author.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Area {
+    /// The part.
+    pub part: Id,
+    /// The entry of each list it is in, the outermost first.
+    pub rows: Vec<usize>,
+    /// Left, top, width and height on the picture.
+    pub area: [f32; 4],
+    /// The same without what is scrolled out of sight.
+    pub seen: [f32; 4],
 }
 
 /// What is seen of a color that lies on another one.
@@ -263,6 +277,14 @@ struct Glide {
     /// [`QUICK`] or [`SLOW`].
     slows: f32,
     since: Option<Duration>,
+}
+
+/// What two of them have in common.
+fn cut(area: Rect, by: Rect) -> Rect {
+    let (left, top) = (area.x.max(by.x), area.y.max(by.y));
+    let right = (area.x + area.w).min(by.x + by.w);
+    let bottom = (area.y + area.h).min(by.y + by.h);
+    Rect::new(left, top, (right - left).max(0.0), (bottom - top).max(0.0))
 }
 
 /// What the pointer drags.
@@ -533,6 +555,29 @@ impl ScreenView {
             })
         });
         parts.collect()
+    }
+
+    /// Where everything is on the picture, also what only holds others, in the order in which it is
+    /// drawn. It has to be laid out before.
+    pub fn areas(&self) -> Vec<Area> {
+        let sides = |area| {
+            let Rect { x, y, w, h } = sized(area, self.unit);
+            [x, y, w, h]
+        };
+        let pieces = self.page.pieces.iter();
+        let areas = pieces.map(|piece| Area {
+            part: piece.key.part,
+            rows: piece.key.rows.clone(),
+            area: sides(piece.area),
+            seen: sides(piece.clip.map_or(piece.area, |clip| cut(piece.area, clip))),
+        });
+        areas.collect()
+    }
+
+    /// Chooses a part, if it is there and can be used.
+    pub fn choose_part(&mut self, part: Id, rows: Vec<usize>) {
+        let at = self.page.find(&Key { part, rows });
+        self.chosen = at.filter(|at| self.page.pieces[*at].open());
     }
 
     fn state(&self, piece: &Piece, chosen: bool) -> Option<Data> {

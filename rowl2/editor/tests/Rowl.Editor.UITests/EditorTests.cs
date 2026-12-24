@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Flow;
+using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Motion;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
@@ -1037,6 +1038,104 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_screen_of_the_player_is_changed_in_its_picture()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-7").TryRun());
+        window.UpdateLayout();
+        var screens = Panel<ScreensViewModel>(BuiltInPanels.Screens);
+        await Until(() => screens is { IsSettled: true, Drawn: > 0 }, "the title");
+        window.UpdateLayout();
+        var view = Named<ScreensView>();
+        Button Press(string word) => view.GetVisualDescendants().OfType<Button>().Single(one => one.Content is string text && text == Words.Get(word));
+        Look("screens-ready");
+        Click(Press("Screens.Take"));
+        await Until(() => screens is { IsOwn: true, IsSettled: true }, "it is our own");
+        window.UpdateLayout();
+        Assert.False(Press("Screens.Take").IsEffectivelyVisible);
+
+        // A button is chosen in the picture, and its values are beside it.
+        var stage = Named<ScreenStage>();
+        Point At(PlacedPart part, double x = 0.5, double y = 0.5)
+        {
+            var picture = Named<CopySceneView>();
+            var scale = picture.Picture.Width / screens.Game.Width;
+            return picture.TranslatePoint(new Point(picture.Picture.X + ((part.Area[0] + (part.Area[2] * x)) * scale), picture.Picture.Y + ((part.Area[1] + (part.Area[3] * y)) * scale)), window)!.Value;
+        }
+        var start = screens.Rows.First(row => row.Icon == "Bolt" && row.IsOn);
+        PlacedPart Start() => screens.Areas.First(area => area.Part == start.Id);
+        window.MouseDown(At(Start()), MouseButton.Left);
+        window.MouseUp(At(Start()), MouseButton.Left);
+        Assert.Equal(start.Id, screens.Selected?.Id);
+        var inspector = Panel<InspectorViewModel>(BuiltInPanels.Inspector);
+        await Until(() => inspector.IsSettled && inspector.Components.Any(one => one.Title == Words.Get("Part.Group.does")), "its values");
+        window.UpdateLayout();
+        Look("screens");
+
+        // It is made wider at its edge, and then stands wherever it is dragged to.
+        var wide = Start().Area[2];
+        window.MouseDown(At(Start(), 1), MouseButton.Left);
+        window.MouseMove(At(Start(), 1.2));
+        window.MouseMove(At(Start(), 1.5));
+        window.MouseUp(At(Start(), 1.5), MouseButton.Left);
+        await Until(() => screens.IsSettled && Start().Area[2] > wide * 1.3, "it is wider");
+        screens.Offers().Single(offer => offer.Name == Words.Get("Screens.Free")).Run!();
+        await Until(() => screens.IsSettled && screens.CanMove, "it is free");
+        var (from, to) = (At(Start()), At(Start(), 1.1, -1.5));
+        var left = Start().Area[0];
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(from + new Point(6, 0));
+        window.MouseMove(to);
+        Assert.True(screens.IsHeld);
+        window.MouseUp(to, MouseButton.Left);
+        await Until(() => screens.IsSettled && Start().Area[0] > left + 50, "it is somewhere else");
+        left = Start().Area[0];
+        Assert.True(stage.IsFocused);
+        window.KeyPress(Key.Right, RawInputModifiers.Shift, PhysicalKey.ArrowRight, null);
+        window.KeyPress(Key.Right, RawInputModifiers.Shift, PhysicalKey.ArrowRight, null);
+        await Until(() => screens.IsSettled && Start().Area[0] > left + 15, "a little further");
+        Click(view.GetVisualDescendants().OfType<ToggleButton>().Single(one => one.Content is string text && text == Words.Get("Screens.Touched")));
+        await Until(() => screens is { IsSettled: true, Touches: true }, "as if a player was there");
+        window.UpdateLayout();
+        Look("screens-touched");
+
+        // Without a mouse there is the same menu.
+        stage.Focus();
+        window.KeyPress(Key.F10, RawInputModifiers.Shift, PhysicalKey.F10, null);
+        var menu = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(stage));
+        Assert.True(menu.IsOpen);
+        Assert.Contains(menu.Items.OfType<MenuItem>(), item => (string?)item.Header == Words.Get("Screens.InRow"));
+        menu.Hide();
+        stage.Focus();
+
+        // What is dragged and let go with Escape is where it was.
+        left = Start().Area[0];
+        window.MouseDown(At(Start()), MouseButton.Left);
+        window.MouseMove(At(Start(), 0.7));
+        window.MouseMove(At(Start(), 1.5));
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.MouseUp(from, MouseButton.Left);
+        await Until(() => screens.IsSettled && Start().Area[0] == left, "nothing happened");
+
+        // The lines and their options.
+        screens.Choose(screens.Entries.Single(one => one.Name == "talk"));
+        await Until(() => screens.IsSettled && screens.Entry!.Name == "talk" && screens.Areas.Count > 0, "how lines look");
+        window.UpdateLayout();
+        Look("screens-talk");
+        screens.Choose(screens.Entries.Single(one => one.Name == "saves"));
+        await Until(() => screens.IsSettled && screens.Entry!.Name == "saves" && screens.Areas.Count > 0, "the saves");
+        window.UpdateLayout();
+        Look("screens-saves");
+
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        await Until(() => screens.IsSettled, "in a phone");
+        Look("screens-phone");
+    }
+
+    [AvaloniaFact]
     public async Task A_character_is_made_from_images()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
@@ -1661,7 +1760,7 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Assert.Equal("own-1", shell.Desk.Current);
         Assert.Empty(All<BoxView>());
-        var made = Choice("Alan 7");
+        var made = Choice("Alan 8");
         var menu = (MenuFlyout)made.ContextFlyout!;
         menu.ShowAt(made);
         ((MenuItem)menu.Items[0]!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
@@ -1678,7 +1777,7 @@ public sealed class EditorTests : IDisposable
         Assert.Equal("write", shell.Desk.Current);
         Look("workspaces");
         shell.Arrange(desk => desk.RemoveWorkspace("own-1"));
-        Assert.Equal(6, shell.Desk.Workspaces.Count);
+        Assert.Equal(7, shell.Desk.Workspaces.Count);
     }
 
     private T Named<T>(string name)

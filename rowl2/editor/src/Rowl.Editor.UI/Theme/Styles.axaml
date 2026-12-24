@@ -270,7 +270,8 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineThin}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
-  <Style Selector="Button.tab">
+  <Style Selector="Button.tab, ToggleButton.tab">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Height" Value="26" />
     <Setter Property="MinHeight" Value="26" />
     <Setter Property="MinWidth" Value="32" />
@@ -285,7 +286,7 @@
       <Setter Property="Background" Value="{DynamicResource Rowl.LineThin}" />
       <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
     </Style>
-    <Style Selector="^.front /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="^.front /template/ ContentPresenter#PART_ContentPresenter, ^:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
       <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
     </Style>
@@ -502,7 +503,7 @@
   <Style Selector=":is(TopLevel).touch Border.box Border.head">
     <Setter Property="Height" Value="44" />
   </Style>
-  <Style Selector=":is(TopLevel).touch Button.tab">
+  <Style Selector=":is(TopLevel).touch Button.tab, :is(TopLevel).touch ToggleButton.tab">
     <Setter Property="Height" Value="40" />
     <Setter Property="MinHeight" Value="40" />
     <Setter Property="MinWidth" Value="44" />

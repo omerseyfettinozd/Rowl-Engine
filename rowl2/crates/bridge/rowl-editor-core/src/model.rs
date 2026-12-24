@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rowl_platform::DirStorage;
-use rowl_schema::{ProjectFile, Scene, SchemaRegistry, ScreenNode, kind_of_path};
+use rowl_schema::{ProjectFile, Scene, SchemaRegistry, Screen, ScreenNode, kind_of_path};
 use rowl_util::Id;
 
 use crate::error::EditError;
@@ -104,6 +104,15 @@ pub(crate) fn ids(file: &ProjectFile) -> Vec<(Id, Vec<Step>)> {
 }
 
 impl Model {
+    /// Whether the game shows what is said with this screen.
+    pub(crate) fn talks(&self, screen: &Screen) -> bool {
+        let chosen = self.read.values().find_map(|file| match file {
+            ProjectFile::Project(info) => info.screens.get("talk"),
+            _ => None,
+        });
+        chosen.map_or(screen.name == "talk", |chosen| *chosen == Some(screen.id))
+    }
+
     pub(crate) fn new(
         disk: Arc<DirStorage>,
         texts: BTreeMap<String, Vec<u8>>,

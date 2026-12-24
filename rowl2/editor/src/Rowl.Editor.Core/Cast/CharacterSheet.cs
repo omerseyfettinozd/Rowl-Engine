@@ -204,7 +204,9 @@ internal static class Json
     public static string Text(JsonNode? value) => value is JsonValue one && one.TryGetValue(out string? text) ? text : "";
 
     public static double Number(JsonNode? value, double other) =>
-        value is JsonValue one && one.GetValueKind() == JsonValueKind.Number && one.TryGetValue(out double number) && double.IsFinite(number) ? number : other;
+        // One that was made here and not read may be a whole number, and that is no fraction for it.
+        value is JsonValue one && one.GetValueKind() == JsonValueKind.Number
+            && double.TryParse(one.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number) ? number : other;
 
     public static (double X, double Y) Pair(JsonNode? value) => value is JsonArray { Count: 2 } pair ? (Number(pair[0], 0), Number(pair[1], 0)) : (0, 0);
 

@@ -42,6 +42,9 @@ public sealed class TreePanel : UserControl
     private Press? press;
     private bool hadFocus;
 
+    /// <summary>What was selected when a mouse or a finger came down.</summary>
+    private TreeRow? before;
+
     /// <summary>A row that a mouse or a finger is on.</summary>
     private sealed class Press(TreeRow row, Point from, IPointer pointer, bool isTouch)
     {
@@ -143,6 +146,13 @@ public sealed class TreePanel : UserControl
         list.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel);
         list.AddHandler(PointerCaptureLostEvent, OnLost, RoutingStrategies.Bubble | RoutingStrategies.Direct, handledEventsToo: true);
         list.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        list.AddHandler(PointerReleasedEvent, (_, what) =>
+        {
+            if (!IsOnButton(what.Source) && RowOf(what.Source) is { } row && row == before && row == model.Selected)
+            {
+                model.Again(row);
+            }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         list.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => finish?.Invoke());
         list.DoubleTapped += (_, what) =>
         {
@@ -326,11 +336,11 @@ public sealed class TreePanel : UserControl
     private void Write(TreeRow row)
     {
         finish?.Invoke();
-        if (AreaOf(row) is not { } area)
+        if (AreaOf(row) is not { } area || model.NameToWrite(row) is not { } name)
         {
             return;
         }
-        var box = new TextBox { Text = row.Name, Name = "Rename" };
+        var box = new TextBox { Text = name, Name = "Rename" };
         AutomationProperties.SetName(box, Words.Get("Action.rename"));
         writing = box;
         model.IsWriting = true;
@@ -415,6 +425,7 @@ public sealed class TreePanel : UserControl
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         End();
+        before = model.Selected;
         var isTouch = e.Pointer.Type == PointerType.Touch;
         if ((!isTouch && !e.GetCurrentPoint(list).Properties.IsLeftButtonPressed) || IsOnButton(e.Source)
             || RowOf(e.Source) is not { } row)

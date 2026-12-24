@@ -79,6 +79,14 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
 
     public abstract void Rename(TreeRow row, string name);
 
+    /// <summary>What somebody changes when they write its name anew; null if it has none of its own.</summary>
+    public virtual string? NameToWrite(TreeRow row) => row.Name;
+
+    /// <summary>Somebody comes back to the row that was selected all the time.</summary>
+    public virtual void Again(TreeRow row)
+    {
+    }
+
     /// <summary>All rows as they are now, also those that are not seen.</summary>
     protected abstract IReadOnlyList<TreeRow> All();
 
@@ -210,7 +218,7 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
     public abstract void Do(string what);
 
     /// <summary>The selected row as a text for the clipboard.</summary>
-    public async Task<string?> CopyAsync()
+    public virtual async Task<string?> CopyAsync()
     {
         try
         {

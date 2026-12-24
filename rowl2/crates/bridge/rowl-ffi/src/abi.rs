@@ -235,6 +235,10 @@ pub unsafe extern "C" fn rowl_refresh(project: u64, changed: *mut u8) -> RowlSta
 /// bytes for each pixel (red, green, blue, and how solid it is). Without a line it is the beginning
 /// of the scene. Values in `set` (`{"id", "path", "value"}`) are other ones only in this picture.
 ///
+/// With `screen` it is a screen of the player over the scene: the id of one, or the name of one that
+/// comes with the engine. `values` are what it is filled with, `usual` only where the game has
+/// nothing, and `chosen` is the part that the player is at with its rows.
+///
 /// # Safety
 /// See the promise of the caller in the description of the library.
 #[unsafe(no_mangle)]
@@ -274,7 +278,8 @@ pub unsafe extern "C" fn rowl_view_snapshot(
 /// What there is to know about the last picture: `problems` are texts about what could not be shown,
 /// `objects` where each of them is, from back to front. `area` is the box of an object as it is
 /// written, `shown` leads from there to the picture and `camera` from a place in the scene; both
-/// are the six numbers of a transform, in the pixels of the game.
+/// are the six numbers of a transform, in the pixels of the game. Of a screen there are also `parts`,
+/// the last one on top, and the `values` it can use.
 ///
 /// # Safety
 /// See the promise of the caller in the description of the library.

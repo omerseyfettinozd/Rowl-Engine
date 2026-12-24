@@ -4,7 +4,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rowl_editor_core::{Command, EditError, Editor, Trial, View};
+use rowl_editor_core::{Command, EditError, Editor, ScreenLook, Trial, View};
+use rowl_schema::Value;
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
@@ -626,4 +627,199 @@ fn a_file_that_cannot_be_read_is_not_taken_for_a_missing_one() {
     fs::set_permissions(&path, forbidden).unwrap();
     let done = editor.set(id(SCENE), "/title", Some(&json!("Yeni")), false);
     assert!(matches!(done, Err(EditError::File(_))), "{done:?}");
+}
+
+#[test]
+fn screens_are_seen_and_taken_over() {
+    let folder = project("screens");
+    let mut editor = folder.open();
+    let all = ask(&mut editor, json!({"ask": "screens"})).unwrap();
+    let all = all.as_array().unwrap().clone();
+    let of = |all: &[Json], name: &str| {
+        all.iter()
+            .find(|one| one["name"] == name)
+            .cloned()
+            .unwrap_or_default()
+    };
+    assert!(
+        all.iter()
+            .all(|one| one["ready"] == true && one["id"].is_null())
+    );
+    let look = |json: Json| -> ScreenLook { serde_json::from_value(json).unwrap() };
+    let size = [640, 360];
+    // Every one can be seen before anybody takes it, with and without a scene behind it.
+    for name in all.iter().map(|one| one["name"].as_str().unwrap()) {
+        for scene in [None, Some(SCENE)] {
+            let seen = editor.screen(&look(json!({"screen": name, "scene": scene})), size);
+            let seen = seen.unwrap();
+            assert_eq!(seen.shot.problems, Vec::<String>::new(), "{name}");
+            assert!(!seen.parts.is_empty(), "{name}");
+        }
+    }
+    assert!(
+        editor
+            .screen(&look(json!({"screen": "none"})), size)
+            .is_err()
+    );
+    assert!(ask(&mut editor, json!({"ask": "ready_screen", "name": "none"})).is_err());
+
+    // What is said is there once, in this screen and not in the usual box as well.
+    let talk = |more: Json| {
+        let mut own = json!({"screen": "talk", "scene": SCENE});
+        own.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        look(own)
+    };
+    let said = editor.screen(&talk(json!({})), size).unwrap();
+    let words = |value: &Value| match value {
+        Value::Map(rich) => rich["markup"].clone(),
+        other => other.clone(),
+    };
+    assert_eq!(
+        words(&said.values["text"]),
+        Value::Text("Merhaba.".to_owned())
+    );
+    assert_eq!(
+        words(&said.values["speaker"]),
+        Value::Text("Ayşe".to_owned())
+    );
+    let second = talk(json!({"line": "00000000-0000-7000-8000-0000000000c2"}));
+    let second = editor.screen(&second, size).unwrap();
+    assert_eq!(
+        words(&second.values["text"]),
+        Value::Text("İyi misin?".to_owned())
+    );
+    let nobody = json!({"screen": "talk", "usual": {"text": "Ne dersin?", "has_line": true}});
+    let nobody = editor.screen(&look(nobody), size).unwrap();
+    assert_eq!(
+        words(&nobody.values["text"]),
+        Value::Text("Ne dersin?".to_owned())
+    );
+    let hidden = talk(json!({"values": {"has_line": false}}));
+    let hidden = editor.screen(&hidden, size).unwrap();
+    let dark = hidden.shot.rgba.chunks(4);
+    assert!(dark.clone().all(|pixel| pixel[..3] == [0, 0, 0]));
+    let options = json!([{"text": "Git", "open": true, "option": 0}, {"text": "Kal"}]);
+    let asks = json!({"has_options": true, "options": options, "text": "Ne dersin?"});
+    let asks = editor.screen(&talk(json!({"usual": asks})), size).unwrap();
+    assert_eq!(
+        words(&asks.values["text"]),
+        Value::Text("Merhaba.".to_owned())
+    );
+    let option = asks.parts.iter().find(|part| part.rows == [1]).unwrap();
+    // In the pixels of the game, not in those of this picture.
+    assert!((option.area[0] - 360.0 * 1280.0 / 1920.0 * 1.888_889).abs() < 2.0);
+    let chosen = json!({"usual": {"has_options": true, "options": [{"open": true, "option": 0}]},
+        "chosen": [option.part, [0]]});
+    let chosen = editor.screen(&talk(chosen), size).unwrap();
+    assert_ne!(chosen.shot.rgba, asks.shot.rgba);
+    // However many there are, none lies over what is said, and those that do not fit are scrolled to.
+    let many: Vec<Json> = (0..20).map(|at| json!({"option": at})).collect();
+    let many = json!({"usual": {"has_options": true, "options": many}});
+    let many = editor.screen(&talk(many), size).unwrap();
+    let options = many.parts.iter().filter(|part| part.part == option.part);
+    let options: Vec<_> = options.collect();
+    assert_eq!(options.len(), 20);
+    let steps = 720.0 / 1080.0;
+    assert!((options[0].area[1] - 40.0 * steps).abs() < 1.0);
+    assert!((options[1].area[1] - options[0].area[1] - 80.0 * steps).abs() < 1.0);
+    let seen = options.iter().filter(|one| one.seen[3] > 0.0);
+    let lowest = seen.map(|one| one.seen[1] + one.seen[3]);
+    let lowest = lowest.fold(0.0, f32::max);
+    assert!((lowest - 744.0 * steps).abs() < 1.0, "{lowest}");
+    assert!(options[19].seen[3] <= 0.0);
+
+    // Slots that nobody has written look as if somebody had.
+    let slot = json!({"empty": false, "scene": "Liman", "time": "bugün"});
+    let saves = json!({"screen": "saves", "usual": {"slots": [slot]}});
+    let saves = editor.screen(&look(saves), size).unwrap();
+    let Value::List(slots) = &saves.values["slots"] else {
+        panic!("{:?}", saves.values["slots"]);
+    };
+    let empty = |at: usize| match &slots[at] {
+        Value::Map(slot) => slot["empty"].clone(),
+        other => other.clone(),
+    };
+    assert_eq!(
+        (empty(0), empty(1)),
+        (Value::Bool(false), Value::Bool(true))
+    );
+
+    // The author takes one, and it has ids of its own.
+    let run = |editor: &mut Editor, command: Json| {
+        editor
+            .run(serde_json::from_value(command).unwrap())
+            .unwrap()
+    };
+    let made = run(
+        &mut editor,
+        json!({"do": "add_screen", "name": "pause", "like": "pause"}),
+    );
+    let made = made["made"][0].as_str().unwrap().to_owned();
+    let all = ask(&mut editor, json!({"ask": "screens"})).unwrap();
+    let pause = of(all.as_array().unwrap(), "pause");
+    assert_eq!(
+        (&pause["id"], &pause["ready"]),
+        (&json!(made), &json!(true))
+    );
+    let ready = ask(&mut editor, json!({"ask": "ready_screen", "name": "pause"})).unwrap();
+    let own = ask(&mut editor, json!({"ask": "file", "target": made})).unwrap();
+    assert_ne!(own["root"]["id"], ready["root"]["id"]);
+    assert_eq!(own["root"]["look"], ready["root"]["look"]);
+    let before = editor
+        .screen(&look(json!({"screen": "pause"})), size)
+        .unwrap();
+    let same = editor.screen(&look(json!({"screen": made})), size).unwrap();
+    assert_eq!(before.shot.rgba, same.shot.rgba);
+    // A value that is only tried is seen and is gone again.
+    let trial = json!({"id": own["root"]["id"], "path": "/look/background", "value": "#ff0000"});
+    let red = look(json!({"screen": made, "set": [trial]}));
+    assert_ne!(editor.screen(&red, size).unwrap().shot.rgba, same.shot.rgba);
+    let again = editor.screen(&look(json!({"screen": made})), size).unwrap();
+    assert_eq!(again.shot.rgba, same.shot.rgba);
+
+    // One of the project can be the beginning of another one, and one may be empty.
+    let copy = json!({"do": "add_screen", "name": "Harita", "like": made});
+    let copy = run(&mut editor, copy)["made"][0].clone();
+    run(&mut editor, json!({"do": "add_screen", "name": "Boş"}));
+    let all = ask(&mut editor, json!({"ask": "screens"})).unwrap();
+    let all = all.as_array().unwrap();
+    assert_eq!(of(all, "Harita")["id"], copy);
+    assert_eq!(of(all, "Harita")["ready"], false);
+    assert_eq!(of(all, "Boş")["path"], "ui/bos.screen.json");
+    let nothing = json!({"do": "set", "target": GAME, "path": "/screens/title", "value": null});
+    run(&mut editor, nothing);
+    let all = ask(&mut editor, json!({"ask": "screens"})).unwrap();
+    assert_eq!(of(all.as_array().unwrap(), "title")["gone"], true);
+    // Lines are shown by the one that is chosen for them, and by no other.
+    let rgba = |editor: &mut Editor, screen: &Json| {
+        let look = look(json!({"screen": screen, "scene": SCENE}));
+        editor.screen(&look, size).unwrap().shot.rgba
+    };
+    let ready = rgba(&mut editor, &json!("talk"));
+    let add = json!({"do": "add_screen", "name": "talk", "like": "talk"});
+    let own = run(&mut editor, add)["made"][0].clone();
+    let other = json!({"do": "add_screen", "name": "Mektup", "like": "talk"});
+    let other = run(&mut editor, other)["made"][0].clone();
+    assert_eq!(rgba(&mut editor, &own), ready);
+    assert_ne!(rgba(&mut editor, &other), ready);
+    let choose = json!({"do": "set", "target": GAME, "path": "/screens/talk", "value": other});
+    run(&mut editor, choose);
+    let all = ask(&mut editor, json!({"ask": "screens"})).unwrap();
+    let all = all.as_array().unwrap();
+    assert_eq!(of(all, "talk")["id"], other);
+    assert!(
+        all.iter()
+            .any(|one| one["id"] == own && one["ready"] == false)
+    );
+    assert_eq!(rgba(&mut editor, &other), ready);
+    assert_ne!(rgba(&mut editor, &own), ready);
+
+    for wrong in [SCENE, "none"] {
+        let wrong = json!({"do": "add_screen", "name": "x", "like": wrong});
+        assert!(editor.run(serde_json::from_value(wrong).unwrap()).is_err());
+    }
+    let parts = ask(&mut editor, json!({"ask": "screen_parts"})).unwrap();
+    assert!(parts["groups"].is_array() && parts["actions"].is_array());
 }

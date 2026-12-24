@@ -409,7 +409,7 @@ public sealed class EditorTests : IDisposable
         Assert.True(Do("full") && !Do("focus-right") && Do("full"));
         Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 1);
         Assert.True(Do("loose") && shell.Desk.Now.Loose.Count == 0);
-        Assert.True(Do("send-2") && !shell.Desk.Now.Has(BuiltInPanels.Script) && !Do("workspace-7"));
+        Assert.True(Do("send-2") && !shell.Desk.Now.Has(BuiltInPanels.Script) && !Do("workspace-8"));
         Assert.True(Do("workspace-2"));
         Assert.Equal("flow", shell.Desk.Current);
         while (shell.Desk.Now.Focus is not null)

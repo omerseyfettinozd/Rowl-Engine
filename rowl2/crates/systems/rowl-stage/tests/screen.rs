@@ -1,11 +1,12 @@
 //! What a screen of the player shows and what its buttons do, without a graphics card.
 #![deny(unsafe_code)]
 
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rowl_frame::{Quad, Rect, TextureId, color};
 use rowl_schema::{Document, Screen, Value};
-use rowl_stage::{Fonts, ScreenView};
+use rowl_stage::{Fonts, SCREEN_PARTS, ScreenView};
 use rowl_ui::{Complaint, Data, Way};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
@@ -258,4 +259,50 @@ fn values_that_are_not_there_change_nothing() {
         seen,
         of(&[("112233", 100), ("445566", 100), ("ffffff", 18)])
     );
+}
+
+/// An editor offers exactly what a screen understands.
+#[test]
+fn authors_are_told_what_a_part_can_have() {
+    let all: Json = serde_json::from_str(SCREEN_PARTS).unwrap();
+    let complaints = |place: &str, name: &str, value: Json| {
+        let mut own = json!({name: value});
+        for name in place.split('/').rev() {
+            own = json!({name: own});
+        }
+        let root = json!({"id": id(1), "type": "button", "do": "close", "children": [
+            {"id": id(2), "type": "text"}]});
+        let mut root = root.as_object().unwrap().clone();
+        root.extend(own.as_object().unwrap().clone());
+        let screen = json!({"format": "rowl.screen/1", "id": id(0), "name": "s",
+            "root": root});
+        let screen = Screen::from_json(screen.to_string().as_bytes()).unwrap();
+        let (_, complaints) = ScreenView::new(&screen, &Fonts::default());
+        complaints.len()
+    };
+    let mut names = BTreeSet::new();
+    for group in all["groups"].as_array().unwrap() {
+        let place = group["in"].as_str().unwrap();
+        for field in group["fields"].as_array().unwrap() {
+            let name = field["name"].as_str().unwrap();
+            let values = match field["type"].as_str().unwrap() {
+                "size" => vec![json!(12), json!("50%")],
+                "sides" => vec![json!(1), json!([1, "2%"]), json!([1, 2, 3, 4])],
+                "float" => vec![json!(1)],
+                "bool" => vec![json!(true), json!(false)],
+                "color" => vec![json!("#ff0000")],
+                "string" | "asset:image" => vec![json!("x")],
+                "enum" => field["values"].as_array().unwrap().clone(),
+                other => panic!("{other}"),
+            };
+            for value in values {
+                assert_eq!(complaints(place, name, value.clone()), 0, "{name} {value}");
+            }
+            assert_ne!(complaints(place, name, json!([[]])), 0, "{name}");
+            names.insert((place.split('/').next().unwrap(), name));
+        }
+    }
+    // Whoever teaches a screen something new tells it here as well.
+    let of = |place| names.iter().filter(|(own, _)| *own == place).count();
+    assert_eq!((of("layout"), of("look")), (20, 20));
 }

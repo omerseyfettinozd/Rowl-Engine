@@ -18,5 +18,5 @@ mod work;
 pub use ask::Ask;
 pub use command::{Command, NewComponent, Whole};
 pub use ear::{Ear, Hear};
-pub use editor::{Editor, Trial, View};
+pub use editor::{Editor, ScreenLook, ScreenShot, Trial, View};
 pub use error::EditError;
