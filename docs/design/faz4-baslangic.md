@@ -30,7 +30,7 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 106 | Oyunun çökme kaydı ve sorun çıktısı | **Bitti.** Çöken oyun yanında okunur bir dosya bırakır; oyuncu tek düğmeyle paylaşabilir |
 | 107 | Oyun kumandası, tam ekran ve komut satırı denetimi | **Bitti.** Envanterdeki satırlar sınamalı |
 | 108 | Kurulum: Linux ve Windows | **Bitti.** Linux'ta menü kaydı; Windows'ta kurucu Wine'da kurar ve kaldırır |
-| 109 | Google Play paketi (AAB) | `bundletool` doğrular, emülatörde kurulur |
+| 109 | Google Play paketi (AAB) | **Bitti.** `bundletool` doğrular, emülatörde kurulur |
 | 110 | Oyun güncellemesi (K39) | Fark paketi uygulanır; bozuk paket reddedilir; eski kayıt açılır |
 | 111 | Editörün kendi paketi ve güncellenmesi | İki yuvalı kurulum; bozuk güncellemede eski sürüm açılır |
 | 112 | Platform hizmetleri arayüzü (K38) | Yerel başarım ortak arayüzden geçer; mağaza bağlantısı sonradan takılır |
@@ -45,7 +45,8 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 |---|---|---|
 | 104, 105 | `883aa5c` | Web oyuncusu ve editörden web çıktısı; ayrıntı `derleme-dagitim.md` |
 | 106, 107 | `4117c18` | Aşağıda |
-| 108 | bu commit | Aşağıda |
+| 108 | `b79c505` | Aşağıda |
+| 109 | bu commit | Aşağıda |
 
 ### Çökme raporu (iş 106)
 
@@ -81,3 +82,11 @@ Denenen: Linux'ta ve Android emülatöründe sanal kumanda aygıtı (`uinput`), 
 **Linux:** zip içindeki `install.sh` oyunu uygulama menüsüne ekler, `install.sh --uninstall` çıkarır; oyun açıldığı klasörde kalır.
 
 Denenen: Wine'da kurma, oyunu açma, güncelleme, açıkken güncelleme ve kaldırma (pencereyle ve `/S` ile); Linux'ta menü kaydı ve gerçek pencere. Gerçek Windows denenmedi. Kurucu imzasızdır, Windows ilk açılışta uyarır; imza için yazarın kendi sertifikası gerekir. AppImage, Flatpak, deb ve rpm yok.
+
+### Google Play paketi (iş 109)
+
+Editörün "Google Play" çıktısı `.aab` dosyasıdır. Oyun, programla birlikte inen ayrı bir pakettir (`game`, install-time), böylece 200 MB'lık program sınırına takılmaz; sınır 1,5 GB. Oyuncular klasöründe `player.apk` yanında Play'e özgü biçimleri taşıyan 10 KB'lık `play.zip` durur, yazarın bilgisayarında Android araçları gerekmez.
+
+Play yükleme anahtarı olarak yalnız RSA kabul eder. Bu anahtar da yazarın tek anahtar dosyasından türetilir; yedeklenecek ikinci dosya yoktur ve türetme bir sınamayla sabitlenmiştir. Telefona giden kurulumu Play kendi anahtarıyla imzalar, bu yüzden APK ile kurulan oyun Play'den güncellenmez (editör söyler).
+
+Denenen: `bundletool validate`, `jarsigner -verify`, `bundletool` ile emülatöre parça parça kurulum ve oyunun açılması. Play Console'a yükleme denenmedi (hesap gerekir).

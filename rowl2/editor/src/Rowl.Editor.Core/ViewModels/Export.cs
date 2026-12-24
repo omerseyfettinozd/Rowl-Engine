@@ -316,7 +316,7 @@ public sealed partial class ExportViewModel : PanelViewModel
             }
             var there = (about?["targets"] as JsonArray ?? []).Select(one => (string?)one).ToHashSet();
             var isFirst = Targets.Count == 0;
-            var targets = new[] { ("setup", "Desktop"), ("windows", "Folder"), ("linux", "Terminal"), ("android", "Phone"), ("web", "Globe") }
+            var targets = new[] { ("setup", "Desktop"), ("windows", "Folder"), ("linux", "Terminal"), ("android", "Phone"), ("play", "Bag"), ("web", "Globe") }
                 .Select(one => new ExportTarget(one.Item1, one.Item2, there.Contains(one.Item1))).ToList();
             if (!Targets.SequenceEqual(targets))
             {

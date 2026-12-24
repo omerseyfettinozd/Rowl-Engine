@@ -160,7 +160,7 @@ public sealed class ExportView : UserControl
         appId.Show(model.AppId);
         icon.Content = model.IconFile is { } file ? new Thumb(file, "Image", 54) : new Icon { Kind = "Image", Size = 22 };
         ShowTargets();
-        phone.IsVisible = model.Targets.Any(one => one.Id == "android" && model.IsChosen(one));
+        phone.IsVisible = model.Targets.Any(one => one.Id is "android" or "play" && model.IsChosen(one));
         folder.Text = model.Folder;
         ToolTip.SetTip(folder, model.Folder);
         count.Text = Words.Get(model.IsWarned && model.Mistakes.Count == 0 ? "Export.Warned" : "Export.Mistakes", model.KnownMistakes);

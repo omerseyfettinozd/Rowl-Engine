@@ -5,11 +5,13 @@
 //! `.rowl/cache` of the project.
 #![deny(unsafe_code)]
 
+mod bundle;
 mod export;
 mod icon;
 mod key;
 mod manifest;
 mod names;
+mod proto;
 mod sign;
 mod web;
 mod windows;

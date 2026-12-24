@@ -1061,7 +1061,7 @@ fn high_contrast_can_be_read() {
 fn the_fonts_have_every_letter_of_the_screens() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut setter = Typesetter::new(0);
-    for part in ["screens", "words"] {
+    for part in ["screens", "../rowl-l10n/words"] {
         for file in fs::read_dir(folder.join(part)).unwrap() {
             let path = file.unwrap().path();
             // The names in these files are read, too; that does no harm.

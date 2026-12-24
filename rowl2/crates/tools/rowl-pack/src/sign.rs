@@ -1,9 +1,12 @@
-//! Signs an APK as Android wants it (APK Signature Scheme v2, Android 7 and newer).
+//! Signs an APK as Android wants it (APK Signature Scheme v2, Android 7 and newer), and a bundle as
+//! Google Play wants it (the signed JAR files of Java).
 
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{DerSignature, SigningKey};
+use rsa::PrivateKey;
+use rsa::traits::PublicKeyParts;
 use sha2::{Digest, Sha256};
 
 const CHUNK: u64 = 1 << 20;
@@ -49,10 +52,16 @@ fn sign(key: &SigningKey, data: &[u8]) -> Vec<u8> {
 /// A certificate that says only that this key is that of the author. It is always the same one for
 /// the same key: Android compares it when a game is updated.
 fn certificate(key: &SigningKey) -> Vec<u8> {
-    let public = public(key);
     // ecdsa-with-SHA256
     let how = der(6, &[&[0x2a, 0x86, 0x48, 0xce, 0x3d, 4, 3, 2]]);
     let how = der(SEQUENCE, &[&how]);
+    let (told, _) = told(&public(key), &how);
+    let signature = der(BITS, &[&[0], &sign(key, &told)]);
+    der(SEQUENCE, &[&told, &how, &signature])
+}
+
+/// What a certificate says, and by whom and with which number of theirs it is.
+fn told(public: &[u8], how: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let common_name = der(6, &[&[0x55, 4, 3]]);
     let who = der(
         SEQUENCE,
@@ -64,15 +73,107 @@ fn certificate(key: &SigningKey) -> Vec<u8> {
     let valid = der(SEQUENCE, &[&from, &until]);
     let version = der(0xa0, &[&der(2, &[&[2]])]);
     // A number of its own; the first byte keeps it positive.
-    let mut serial = Sha256::digest(&public)[..9].to_vec();
+    let mut serial = Sha256::digest(public)[..9].to_vec();
     serial[0] = 1;
     let serial = der(2, &[&serial]);
     let told = der(
         SEQUENCE,
-        &[&version, &serial, &how, &who, &valid, &who, &public],
+        &[&version, &serial, how, &who, &valid, &who, public],
     );
-    let signature = der(BITS, &[&[0], &sign(key, &told)]);
-    der(SEQUENCE, &[&told, &how, &signature])
+    (told, [who, serial].concat())
+}
+
+/// `rsaEncryption` or, with 11, `sha256WithRSAEncryption`.
+fn rsa(kind: u8) -> Vec<u8> {
+    let kind = der(6, &[&[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, kind]]);
+    der(SEQUENCE, &[&kind, &der(5, &[])])
+}
+
+/// A number that is not negative.
+fn whole(bytes: &[u8]) -> Vec<u8> {
+    der(2, &[&[0], bytes])
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for part in bytes.chunks(3) {
+        let all = (0..3).fold(0, |all, at| {
+            (all << 8) | usize::from(part.get(at).copied().unwrap_or(0))
+        });
+        for at in 0..4 {
+            let sign = SIGNS[(all >> (18 - 6 * at)) & 63];
+            out.push(if at > part.len() { '=' } else { sign.into() });
+        }
+    }
+    out
+}
+
+/// What a list says of a file.
+fn listed(name: &str, digest: &[u8]) -> String {
+    let (mut out, mut length) = (String::new(), 0);
+    for sign in "Name: ".chars().chain(name.chars()) {
+        // No line has more than 72 bytes; one that begins with a space goes on with the last.
+        if length + sign.len_utf8() > 70 {
+            out.push_str("\r\n ");
+            length = 1;
+        }
+        out.push(sign);
+        length += sign.len_utf8();
+    }
+    let digest = base64(digest);
+    out + &format!("\r\nSHA-256-Digest: {digest}\r\n\r\n")
+}
+
+/// The files that sign these ones, given by their names and digests, inside of one zip file.
+pub(crate) fn sign_files(
+    files: &[(&str, [u8; 32])],
+    key: &PrivateKey,
+) -> rsa::Result<[(&'static str, Vec<u8>); 3]> {
+    let mut list = String::from("Manifest-Version: 1.0\r\n\r\n");
+    let mut parts = String::new();
+    for (name, digest) in files {
+        let part = listed(name, digest);
+        // Java takes a file for signed only if its part of the list is named here, too.
+        parts.push_str(&listed(name, &Sha256::digest(&part)));
+        list.push_str(&part);
+    }
+    let digest = base64(&Sha256::digest(&list));
+    let about =
+        format!("Signature-Version: 1.0\r\nSHA-256-Digest-Manifest: {digest}\r\n\r\n{parts}");
+
+    let numbers = der(SEQUENCE, &[&whole(&key.n_bytes()), &whole(&key.e_bytes())]);
+    let public = der(SEQUENCE, &[&rsa(1), &der(BITS, &[&[0], &numbers])]);
+    let (told, who) = told(&public, &rsa(11));
+    let signature = key.pkcs1v15_sign::<Sha256>(&told)?;
+    let signature = der(BITS, &[&[0], &signature]);
+    let certificate = der(SEQUENCE, &[&told, &rsa(11), &signature]);
+
+    // PKCS #7: signed data, whose data lies elsewhere.
+    let kind = |kind: u8| der(6, &[&[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 7, kind]]);
+    let sha = der(6, &[&[0x60, 0x86, 0x48, 1, 0x65, 3, 4, 2, 1]]);
+    let sha = der(SEQUENCE, &[&sha, &der(5, &[])]);
+    let version = der(2, &[&[1]]);
+    let signature = der(4, &[&key.pkcs1v15_sign::<Sha256>(about.as_bytes())?]);
+    let who = der(SEQUENCE, &[&who]);
+    let signer = der(SEQUENCE, &[&version, &who, &sha, &rsa(1), &signature]);
+    let data = der(SEQUENCE, &[&kind(1)]);
+    let all = der(
+        SEQUENCE,
+        &[
+            &version,
+            &der(0x31, &[&sha]),
+            &data,
+            &der(0xa0, &[&certificate]),
+            &der(0x31, &[&signer]),
+        ],
+    );
+    let block = der(SEQUENCE, &[&kind(2), &der(0xa0, &[&all])]);
+    Ok([
+        ("META-INF/MANIFEST.MF", list.into_bytes()),
+        ("META-INF/ROWL.SF", about.into_bytes()),
+        ("META-INF/ROWL.RSA", block),
+    ])
 }
 
 fn sized(parts: &[&[u8]]) -> Vec<u8> {

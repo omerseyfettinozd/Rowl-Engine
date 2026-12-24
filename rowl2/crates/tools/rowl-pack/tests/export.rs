@@ -2,6 +2,7 @@
 //! ones are made by `players.sh`, and a game made with them is tried by hand on each system.
 
 use std::cell::Cell;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -19,6 +20,9 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 /// As `aapt2` makes it of the manifest of the player for Android.
 const MANIFEST: &[u8] = include_bytes!("data/AndroidManifest.xml");
+
+/// What `build.sh` of that player makes for Google Play beside it.
+const PLAY: &[u8] = include_bytes!("data/play.zip");
 
 struct Desk(PathBuf);
 
@@ -131,7 +135,10 @@ fn a_game_for_a_computer_is_one_folder() {
     desk.player("NOTICES.txt", b"thanks");
     assert!(Target::Linux.is_there(&desk.0.join("players")));
     let names = Target::ALL.map(Target::name);
-    assert_eq!(names, ["linux", "windows", "setup", "android", "web"]);
+    assert_eq!(
+        names,
+        ["linux", "windows", "setup", "android", "play", "web"]
+    );
     assert_eq!(names.map(Target::named), Target::ALL.map(Some));
 
     let made = desk.export(&game, Target::Linux).unwrap();
@@ -418,6 +425,125 @@ fn a_game_for_a_phone_is_one_signed_file() {
         "{done:?}"
     );
     assert_eq!(desk.made(), before);
+}
+
+#[test]
+fn google_play_gets_a_bundle() {
+    let desk = Desk::new("play");
+    let players = desk.0.join("players");
+    desk.player("android/play.zip", PLAY);
+    assert!(!Target::Play.is_there(&players));
+    desk.player("android/player.apk", &base());
+    assert!(Target::Play.is_there(&players));
+    desk.player("NOTICES.txt", b"thanks");
+    let game = project(|project| {
+        project.app_id = Some("com.example.deniz".to_owned());
+        project.icon = Some("asset:images/icon.png".to_owned());
+        project.resolution = [1080, 1920];
+    });
+    let made = desk.export(&game, Target::Play).unwrap();
+    assert_eq!(made.file_name().unwrap(), "Deniz_ Feneri-1.2.3.aab");
+    let mut zip = open(&made);
+    let names: Vec<_> = zip
+        .file_names()
+        .map(|name| name.unwrap().into_owned())
+        .collect();
+    // Some tools of Java look for the signature only at the beginning.
+    assert_eq!(
+        names[..3],
+        [
+            "META-INF/MANIFEST.MF",
+            "META-INF/ROWL.SF",
+            "META-INF/ROWL.RSA"
+        ]
+    );
+    let library = "base/lib/arm64-v8a/librowl_player_android.so";
+    assert_eq!(read(&mut zip, library), b"runs on phones");
+    assert!(
+        names
+            .iter()
+            .all(|name| !name.contains(".arsc") && !name.ends_with('/'))
+    );
+    let packed = Files::package(read(&mut zip, "game/assets/game.rowlpkg")).unwrap();
+    assert_eq!(packed.asset("asset:audio/sea.ogg").unwrap(), b"waves");
+    assert_eq!(read(&mut zip, "game/assets/NOTICES.txt"), b"thanks");
+    let icon = read(&mut zip, "base/res/drawable-nodpi-v4/icon.png");
+    assert_eq!(image::load_from_memory(&icon).unwrap().width(), 432);
+    let says = |manifest: &[u8], text: &[u8]| manifest.windows(text.len()).any(|part| part == text);
+    let manifest = read(&mut zip, "base/manifest/AndroidManifest.xml");
+    // versionCode and screenOrientation as `aapt2` writes them.
+    let number = [0x32, 6, 0x3a, 4, 0x30, 0x93, 0x94, 0x3d];
+    let turned = [0x32, 4, 0x3a, 2, 0x30, 7];
+    for text in [
+        &b"com.example.deniz"[..],
+        "Deniz: Feneri".as_bytes(),
+        b"1.2.3",
+        &number,
+        &turned,
+    ] {
+        assert!(says(&manifest, text), "{text:?}");
+    }
+    assert!(!says(&manifest, b"Rowl Player") && !says(&manifest, b"com.rowl.player"));
+    assert!(says(
+        &read(&mut zip, "game/manifest/AndroidManifest.xml"),
+        b"com.example.deniz"
+    ));
+    let first = fs::read(&made).unwrap();
+    desk.export(&game, Target::Play).unwrap();
+    assert!(
+        fs::read(&made).unwrap() == first,
+        "the same project makes another bundle"
+    );
+
+    // Java and Google decide themselves, where they are.
+    let told = |program: &str, args: &[&OsStr]| {
+        let done = std::process::Command::new(program)
+            .args(args)
+            .output()
+            .ok()?;
+        Some(String::from_utf8_lossy(&[done.stdout, done.stderr].concat()).into_owned())
+    };
+    let signed = || told("jarsigner", &["-verify".as_ref(), made.as_ref()]);
+    let Some(good) = signed() else {
+        eprintln!("not tried: there is no jarsigner");
+        return;
+    };
+    assert!(
+        good.contains("jar verified") && !good.contains("unsigned entries"),
+        "{good}"
+    );
+    let tool = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let tool = tool.join(".cache/rowl-tools/bundletool.jar");
+    if tool.is_file() {
+        let file = OsString::from(format!("--bundle={}", made.display()));
+        let args = [
+            "-jar".as_ref(),
+            tool.as_ref(),
+            "validate".as_ref(),
+            file.as_ref(),
+        ];
+        let told = told("java", &args).unwrap();
+        assert!(told.contains("Asset pack: game"), "{told}");
+    } else {
+        eprintln!("not tried: there is no bundletool");
+    }
+    let mut bytes = first;
+    let game = bytes.windows(5).rposition(|part| part == b"waves").unwrap();
+    bytes[game] ^= 1;
+    fs::write(&made, bytes).unwrap();
+    assert!(
+        !signed().unwrap().contains("jar verified"),
+        "a changed game is a good one"
+    );
+
+    desk.player("android/play.zip", &base());
+    let done = desk.export(&project(|_| {}), Target::Play);
+    assert!(
+        matches!(done, Err(ExportError::BadPlayer(Target::Play))),
+        "{done:?}"
+    );
 }
 
 /// Android itself decides whether a signature is good; its tool does the same.

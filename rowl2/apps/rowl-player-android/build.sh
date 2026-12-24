@@ -40,8 +40,18 @@ done
 "$tools/aapt2" compile --dir "$here/res" -o "$work/res.zip"
 "$tools/aapt2" link -o "$work/player.apk" --manifest "$here/AndroidManifest.xml" \
   -I "$sdk/platforms/android-36/android.jar" "$work/res.zip"
+# Google Play wants the same in another form; `rowl-pack --for play` takes the rest from the APK.
+"$tools/aapt2" convert --output-format proto -o "$work/forms.apk" "$work/player.apk"
+"$tools/aapt2" link --proto-format -o "$work/game.apk" --manifest "$here/PlayGame.xml" \
+  -I "$sdk/platforms/android-36/android.jar"
+mkdir -p "$work/play/base/manifest" "$work/play/game/manifest"
+unzip -q "$work/forms.apk" -d "$work/play/base"
+mv "$work/play/base/AndroidManifest.xml" "$work/play/base/manifest/"
+unzip -q "$work/game.apk" AndroidManifest.xml -d "$work/play/game/manifest"
+(cd "$work/play" && zip -q -r ../play.zip .)
 # rowl-pack puts each part where Android wants it, and signs the whole.
 (cd "$work/apk" && zip -q -r ../player.apk lib)
 mkdir -p "$(dirname "$out")"
 mv "$work/player.apk" "$out"
+mv "$work/play.zip" "$(dirname "$out")/play.zip"
 ls -la "$out"

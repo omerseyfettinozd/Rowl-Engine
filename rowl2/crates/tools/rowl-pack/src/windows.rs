@@ -184,7 +184,7 @@ pub(crate) fn setup(
     let length = parts.game.metadata()?.len();
     let size = length + small.iter().map(|(_, data)| data.len() as u64).sum::<u64>();
     if size + own.len() as u64 > LARGEST {
-        return Err(ExportError::TooLarge);
+        return Err(ExportError::TooLarge(Target::Setup));
     }
     let info = Info {
         id: about.id.to_string(),

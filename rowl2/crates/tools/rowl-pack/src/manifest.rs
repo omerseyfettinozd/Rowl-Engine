@@ -5,6 +5,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::proto::{Field, count, field, fields, text};
+
 const XML: u16 = 0x0003;
 const STRINGS: u16 = 0x0001;
 const ELEMENT: u16 = 0x0102;
@@ -135,12 +137,9 @@ fn renumber(element: &mut [u8], names: &[String], numbers: &BTreeMap<&str, u32>)
     Some(changed)
 }
 
-/// The manifest of the player, `made`, for this game. `None` if it is not what the engine makes.
-pub fn manifest(made: &[u8], game: &Manifest<'_>) -> Option<Vec<u8>> {
-    let read = Reader(made);
-    if read.short(0)? != XML || read.place(4)? != made.len() {
-        return None;
-    }
+/// What stands in the manifest of the player, and what comes in its place: texts, and numbers by the
+/// names of their attributes.
+fn own<'a>(game: &Manifest<'a>) -> Own<'a> {
     let texts = BTreeMap::from([
         ("com.rowl.player", game.app_id),
         ("Rowl Player", game.name),
@@ -149,6 +148,76 @@ pub fn manifest(made: &[u8], game: &Manifest<'_>) -> Option<Vec<u8>> {
     // sensorPortrait, sensorLandscape
     let turned = if game.upright { 7 } else { 6 };
     let numbers = BTreeMap::from([("versionCode", game.number), ("screenOrientation", turned)]);
+    (texts, numbers)
+}
+
+/// The same for a manifest in a bundle, which is a message `XmlNode`. That of a pack has only the
+/// name of the program in it. Tells also how many texts and numbers are others now.
+pub(crate) fn bundle_manifest(made: &[u8], game: &Manifest<'_>) -> Option<(Vec<u8>, usize)> {
+    let mut changed = 0;
+    let made = node(made, &own(game), &mut changed)?;
+    Some((made, changed))
+}
+
+type Own<'a> = (BTreeMap<&'static str, &'a str>, BTreeMap<&'static str, u32>);
+
+/// Writes a message anew, with others for its fields of these numbers.
+fn anew(
+    message: &[Field<'_>],
+    mut other: impl FnMut(u32, &[u8]) -> Option<Option<Vec<u8>>>,
+) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    for one in message {
+        let own = match one.data {
+            Some(data) => other(one.number, data)?,
+            None => None,
+        };
+        match own {
+            Some(own) => out.extend(field(one.number, &own)),
+            None => out.extend(one.whole),
+        }
+    }
+    Some(out)
+}
+
+fn node(made: &[u8], own: &Own<'_>, changed: &mut usize) -> Option<Vec<u8>> {
+    // An element has attributes in 4 and other nodes in 5.
+    anew(&fields(made)?, |number, element| {
+        if number != 1 {
+            return Some(None);
+        }
+        let element = anew(&fields(element)?, |number, part| match number {
+            4 => Some(attribute(&fields(part)?, own, changed)),
+            5 => node(part, own, changed).map(Some),
+            _ => Some(None),
+        });
+        element.map(Some)
+    })
+}
+
+/// An attribute has its name in 2, its text in 3 and its number in 6.
+fn attribute(made: &[Field<'_>], own: &Own<'_>, changed: &mut usize) -> Option<Vec<u8>> {
+    let (name, value) = (text(made, 2)?, text(made, 3).unwrap_or_default());
+    let (number, new) = if let Some(number) = own.1.get(name.as_str()) {
+        // Item.prim.int_decimal_value
+        (6, field(7, &count(6, u64::from(*number))))
+    } else {
+        (3, own.0.get(value.as_str())?.as_bytes().to_vec())
+    };
+    *changed += 1;
+    let rest = made.iter().filter(|one| one.number != 3 && one.number != 6);
+    let mut out: Vec<u8> = rest.flat_map(|one| one.whole).copied().collect();
+    out.extend(field(number, &new));
+    Some(out)
+}
+
+/// The manifest of the player, `made`, for this game. `None` if it is not what the engine makes.
+pub fn manifest(made: &[u8], game: &Manifest<'_>) -> Option<Vec<u8>> {
+    let read = Reader(made);
+    if read.short(0)? != XML || read.place(4)? != made.len() {
+        return None;
+    }
+    let (texts, numbers) = own(game);
     let mut out = made.get(..8)?.to_vec();
     let (mut names, mut changed, mut at) = (Vec::new(), 0, 8);
     while at < made.len() {

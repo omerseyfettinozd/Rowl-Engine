@@ -6,7 +6,7 @@
 //! ```text
 //! linux-x86_64/rowl-player
 //! windows-x86_64/rowl-player.exe and rowl-setup.exe
-//! android/player.apk
+//! android/player.apk and play.zip
 //! web/index.html and what belongs to it
 //! NOTICES.txt
 //! ```
@@ -25,6 +25,7 @@ use rowl_schema::{Project, ProjectSet};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use crate::bundle::bundle;
 use crate::manifest::{Manifest, manifest};
 use crate::names::{app_id, file_name, is_app_id, version_number};
 use crate::web::web;
@@ -48,27 +49,31 @@ pub enum Target {
     Setup,
     /// A phone or tablet with Android; an APK.
     Android,
+    /// The same for Google Play, which makes APKs of it.
+    Play,
     /// A browser; a zip file with a page.
     Web,
 }
 
 impl Target {
     /// All of them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Linux,
         Self::Windows,
         Self::Setup,
         Self::Android,
+        Self::Play,
         Self::Web,
     ];
 
-    /// `linux`, `windows`, `setup`, `android` or `web`.
+    /// `linux`, `windows`, `setup`, `android`, `play` or `web`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Linux => "linux",
             Self::Windows => "windows",
             Self::Setup => "setup",
             Self::Android => "android",
+            Self::Play => "play",
             Self::Web => "web",
         }
     }
@@ -84,15 +89,24 @@ impl Target {
             Self::Windows => WINDOWS,
             Self::Setup => "windows-x86_64/rowl-setup.exe",
             Self::Android => "android/player.apk",
+            Self::Play => "android/play.zip",
             Self::Web => "web/index.html",
         }
     }
 
     /// Whether the folder has what is needed for this one.
     pub fn is_there(self, players: &Path) -> bool {
-        // The installer brings the player.
-        let player = self != Self::Setup || Self::Windows.is_there(players);
-        player && players.join(self.player()).is_file()
+        players.join(self.player()).is_file()
+            && (self.base() == self || self.base().is_there(players))
+    }
+
+    /// The one whose player this brings to somebody.
+    fn base(self) -> Self {
+        match self {
+            Self::Setup => Self::Windows,
+            Self::Play => Self::Android,
+            other => other,
+        }
     }
 }
 
@@ -113,8 +127,8 @@ pub enum ExportError {
     Page,
     /// The icon is no picture; why.
     Icon(String),
-    /// Windows starts no program of this size.
-    TooLarge,
+    /// Windows starts no program of this size, and Google Play takes no such game.
+    TooLarge(Target),
     /// The game cannot be written.
     Write(io::Error),
     /// Somebody did not want to wait.
@@ -131,7 +145,7 @@ impl fmt::Display for ExportError {
             Self::AppId(id) => write!(f, "`{id}` is no name such as com.example.game"),
             Self::Page => write!(f, "web/index.html has no {{{{engine}}}} or no {{{{game}}}}"),
             Self::Icon(why) => write!(f, "the icon cannot be used: {why}"),
-            Self::TooLarge => write!(f, "the game is too large for one program"),
+            Self::TooLarge(target) => write!(f, "the game is too large for {}", target.name()),
             Self::Write(error) => write!(f, "{error}"),
             Self::Stopped => write!(f, "stopped"),
         }
@@ -225,15 +239,11 @@ pub fn export(
     goes_on: GoesOn<'_>,
 ) -> Result<PathBuf, ExportError> {
     let about = about(project).ok_or(ExportError::NoProject)?;
-    let player = if to == Target::Setup {
-        Target::Windows
-    } else {
-        to
-    };
-    let player = File::open(players.join(player.player())).map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => ExportError::NoPlayer(to),
-        _ => ExportError::Write(error),
-    })?;
+    let player =
+        File::open(players.join(to.base().player())).map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound => ExportError::NoPlayer(to),
+            _ => ExportError::Write(error),
+        })?;
     let name = file_name(&about.name);
     let version = file_name(&about.version);
     let ending = match to {
@@ -241,6 +251,7 @@ pub fn export(
         Target::Windows => "-windows.zip",
         Target::Setup => "-setup.exe",
         Target::Android => ".apk",
+        Target::Play => ".aab",
         Target::Web => "-web.zip",
     };
     fs::create_dir_all(out)?;
@@ -265,12 +276,42 @@ pub fn export(
         Err(error) => return Err(error.into()),
     };
     let file = match to {
-        Target::Android => {
-            let base =
-                ZipArchive::new(BufReader::new(player)).map_err(|_| ExportError::BadPlayer(to))?;
-            let mut file = phone(base, packed, &notices, &about, project, file, goes_on)?;
-            sign::sign_apk(&mut file, &key.phone())?;
-            file
+        Target::Android | Target::Play => {
+            let open = |file: File| {
+                ZipArchive::new(BufReader::new(file)).map_err(|_| ExportError::BadPlayer(to))
+            };
+            let base = open(player)?;
+            let app_id = app_id(&about);
+            if !is_app_id(&app_id) {
+                return Err(ExportError::AppId(app_id));
+            }
+            // Phones end a text at the first sign that is none, and show no more than a few words.
+            let words = |text: &str| -> String {
+                let seen = text.chars().filter(|sign| !sign.is_control());
+                seen.take(200).collect()
+            };
+            let info = Manifest {
+                app_id: &app_id,
+                name: &words(&about.name),
+                version: &words(&about.version),
+                number: version_number(&about.version),
+                upright: about.resolution[1] > about.resolution[0],
+            };
+            let icon = icon_of(&about, project)?;
+            let icon = icon.as_ref().map(icon::phone).transpose();
+            let icon = icon.map_err(ExportError::Icon)?;
+            let icon = icon.as_deref();
+            if to == Target::Play {
+                let forms = open(File::open(players.join(to.player()))?)?;
+                let key = key.play().map_err(io::Error::other)?;
+                bundle(
+                    base, forms, packed, &notices, &info, icon, &key, file, goes_on,
+                )?
+            } else {
+                let mut file = phone(base, packed, &notices, &info, icon, file, goes_on)?;
+                sign::sign_apk(&mut file, &key.phone())?;
+                file
+            }
         }
         Target::Web => web(players, packed, &notices, &about, project, file, goes_on)?,
         Target::Linux | Target::Windows | Target::Setup => {
@@ -403,31 +444,12 @@ fn phone(
     mut base: ZipArchive<BufReader<File>>,
     mut game: File,
     notices: &[u8],
-    about: &Project,
-    project: &Arc<dyn Storage>,
+    about: &Manifest<'_>,
+    icon: Option<&[u8]>,
     file: File,
     goes_on: GoesOn<'_>,
 ) -> Result<File, ExportError> {
     let bad = |_| ExportError::BadPlayer(Target::Android);
-    let app_id = app_id(about);
-    if !is_app_id(&app_id) {
-        return Err(ExportError::AppId(app_id));
-    }
-    // Phones end a text at the first sign that is none, and show no more than a few words.
-    let words = |text: &str| -> String {
-        let seen = text.chars().filter(|sign| !sign.is_control());
-        seen.take(200).collect()
-    };
-    let game_info = Manifest {
-        app_id: &app_id,
-        name: &words(&about.name),
-        version: &words(&about.version),
-        number: version_number(&about.version),
-        upright: about.resolution[1] > about.resolution[0],
-    };
-    let icon = icon_of(about, project)?;
-    let icon = icon.as_ref().map(icon::phone).transpose();
-    let icon = icon.map_err(ExportError::Icon)?;
     let mut zip = ZipWriter::new(BufWriter::new(file));
     let small = plain().compression_method(CompressionMethod::Deflated);
     for index in 0..base.len() {
@@ -447,9 +469,9 @@ fn phone(
         if name == "AndroidManifest.xml" {
             let mut made = Vec::new();
             entry.read_to_end(&mut made)?;
-            let own = manifest(&made, &game_info);
+            let own = manifest(&made, about);
             zip.write_all(&own.ok_or(ExportError::BadPlayer(Target::Android))?)?;
-        } else if let Some(icon) = icon.as_ref().filter(|_| name.ends_with("/icon.png")) {
+        } else if let Some(icon) = icon.filter(|_| name.ends_with("/icon.png")) {
             zip.write_all(icon)?;
         } else {
             copy(&mut entry, &mut zip, goes_on)?;
