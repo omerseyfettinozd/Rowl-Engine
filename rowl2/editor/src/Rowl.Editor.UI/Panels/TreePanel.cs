@@ -234,6 +234,10 @@ public sealed class TreePanel : UserControl
         {
             Behind(new TextBlock { Text = row.Inside.ToString(CultureInfo.CurrentCulture), Classes = { "quiet" }, VerticalAlignment = VerticalAlignment.Center });
         }
+        if (row.Detail.Length > 0)
+        {
+            Behind(new TextBlock { Text = row.Detail, Classes = { "quiet" }, VerticalAlignment = VerticalAlignment.Center });
+        }
         if (row.IsStart)
         {
             var flag = new Icon { Kind = "Flag", Size = 13, VerticalAlignment = VerticalAlignment.Center };

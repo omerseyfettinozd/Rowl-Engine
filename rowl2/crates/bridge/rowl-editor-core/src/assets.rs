@@ -131,6 +131,18 @@ impl Model {
                 *uses.entry(path).or_default() += 1;
             }
         });
+        let fonts = assets.keys();
+        let fonts = fonts.filter_map(|path| Some((name_of_font(path)?, path.as_str())));
+        // Of two with the same name the game has the first.
+        let fonts: BTreeMap<&str, &str> = fonts.rev().collect();
+        self.texts_with("font", |_, way, text| {
+            for path in fonts_in(way, text)
+                .iter()
+                .filter_map(|name| fonts.get(name))
+            {
+                *uses.entry(path).or_default() += 1;
+            }
+        });
         let list = assets.iter().map(|(path, size)| {
             json!({"asset": format!("asset:{path}"), "kind": kind_of_name(path), "size": size,
                 "uses": uses.get(path.as_str()).unwrap_or(&0)})
@@ -150,6 +162,35 @@ impl Model {
             bytes => bytes.map_err(EditError::File),
         }
     }
+}
+
+/// What texts call a font: the path of its file in `fonts/` without the ending.
+pub(crate) fn name_of_font(path: &str) -> Option<&str> {
+    let name = (kind_of_name(path) == "font").then(|| path.strip_prefix("fonts/").unwrap_or(path));
+    Some(name?.rsplit_once('.')?.0)
+}
+
+const TAG: &str = "<font=";
+
+/// The name in a tag.
+fn bare(name: &str) -> &str {
+    name.trim().trim_matches('"')
+}
+
+/// Whether a text under this name is the name of a font.
+fn is_font(way: &[Step]) -> bool {
+    let fonts = ["font", "font_family", "speaker_font_family"];
+    matches!(way.last(), Some(Step::Key(name)) if fonts.contains(&name.as_str()))
+}
+
+/// The names of fonts in a text: all of it, or in tags such as `<font=Hand>`.
+pub(crate) fn fonts_in<'a>(way: &[Step], text: &'a str) -> Vec<&'a str> {
+    if is_font(way) {
+        return vec![text];
+    }
+    let tags = text.split(TAG).skip(1);
+    let names = tags.filter_map(|tag| Some(tag.split_once('>')?.0));
+    names.map(bare).collect()
 }
 
 /// A file from anywhere on the device.
@@ -320,6 +361,11 @@ impl Work<'_> {
             self.put(&format!("assets/{new}"), Some(bytes))?;
             moved.insert(path, own);
         }
+        let fonts = moved.iter().filter_map(|(old, new)| {
+            let new = name_of_font(new).map(str::to_owned);
+            Some((name_of_font(old)?.to_owned(), new))
+        });
+        self.change_fonts(&fonts.collect())?;
         self.change_uses(|asset| moved.get(asset).map(|new| Some(new.clone())))
     }
 
@@ -341,10 +387,56 @@ impl Work<'_> {
         if let Some(to) = to {
             self.now(&format!("assets/{to}"))?;
         }
+        let there = self.asset_paths()?;
+        let fonts = gone.iter().filter_map(|path| name_of_font(path));
+        // Another file may have the same name.
+        let fonts = fonts.filter(|font| there.keys().all(|path| name_of_font(path) != Some(font)));
+        let new = to.and_then(name_of_font).map(str::to_owned);
+        let fonts = fonts.map(|font| (font.to_owned(), new.clone()));
+        self.change_fonts(&fonts.collect())?;
         self.change_uses(|asset| {
             let gone = gone.iter().any(|gone| gone == asset);
             gone.then(|| to.map(str::to_owned))
         })
+    }
+
+    /// Texts that ask for a font by its name ask for another one, or for none.
+    fn change_fonts(&mut self, new: &BTreeMap<String, Option<String>>) -> Result<(), EditError> {
+        let mut changes: Vec<(Place, Option<String>)> = Vec::new();
+        self.model.texts_with("font", |file, way, text| {
+            let known = fonts_in(way, text).into_iter();
+            let known: Vec<_> = known.filter_map(|name| new.get_key_value(name)).collect();
+            let text = match known.first() {
+                None => return,
+                Some((_, to)) if is_font(way) => (*to).clone(),
+                // Without another font it is read in the usual one.
+                Some(_) => {
+                    let mut pieces = text.split(TAG);
+                    let mut out = pieces.next().unwrap_or_default().to_owned();
+                    for piece in pieces {
+                        let (own, rest) = piece.split_at(piece.find('>').unwrap_or(0));
+                        out.push_str(TAG);
+                        match new.get(bare(own)) {
+                            Some(Some(to)) => out.push_str(&own.replacen(bare(own), to, 1)),
+                            _ => out.push_str(own),
+                        }
+                        out.push_str(rest);
+                    }
+                    Some(out).filter(|out| out != text)
+                }
+            };
+            if text.is_some() || is_font(way) {
+                let (file, way) = (file.to_owned(), way.to_vec());
+                changes.push((Place { file, way }, text));
+            }
+        });
+        for (place, new) in changes {
+            match new {
+                Some(new) => self.set(&place, &new.into())?,
+                None => self.unset(&place)?,
+            }
+        }
+        Ok(())
     }
 
     /// Goes through everything that names an asset. `new` tells what it is called now; `None`
@@ -384,7 +476,10 @@ impl Work<'_> {
     }
 
     /// Changes the text of all scripts, also of those inside of scenes.
-    fn change_scripts(&mut self, change: impl Fn(&str) -> String) -> Result<(), EditError> {
+    pub(crate) fn change_scripts(
+        &mut self,
+        change: impl Fn(&str) -> String,
+    ) -> Result<(), EditError> {
         let mut inside: Vec<(Place, String)> = Vec::new();
         for (file, read) in &self.model.read {
             if !matches!(read, ProjectFile::Scene(_)) {

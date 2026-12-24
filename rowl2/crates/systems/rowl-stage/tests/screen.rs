@@ -291,7 +291,7 @@ fn authors_are_told_what_a_part_can_have() {
                 "float" => vec![json!(1)],
                 "bool" => vec![json!(true), json!(false)],
                 "color" => vec![json!("#ff0000")],
-                "string" | "asset:image" => vec![json!("x")],
+                "string" | "font" | "asset:image" => vec![json!("x")],
                 "enum" => field["values"].as_array().unwrap().clone(),
                 other => panic!("{other}"),
             };
@@ -305,4 +305,21 @@ fn authors_are_told_what_a_part_can_have() {
     // Whoever teaches a screen something new tells it here as well.
     let of = |place| names.iter().filter(|(own, _)| *own == place).count();
     assert_eq!((of("layout"), of("look")), (20, 20));
+}
+
+#[test]
+fn a_part_is_chosen_from_outside() {
+    let look = json!({"background": "#0000ff", "hover": {"background": "#ff0000"}});
+    let mut screen = screen(json!([button(2, look.clone()), button(3, look)]), json!({}));
+    let seen = |screen: &mut ScreenView| -> Vec<String> {
+        let all = colors(&draw(screen)).into_iter();
+        all.map(|(color, _)| color).collect()
+    };
+    let part = |number| -> Id { id(number).parse().unwrap() };
+    assert_eq!(seen(&mut screen), ["0000ff", "0000ff"]);
+    screen.choose_part(part(3), Vec::new());
+    assert_eq!(seen(&mut screen), ["0000ff", "ff0000"]);
+    // Nobody is at what is not there.
+    screen.choose_part(part(9), Vec::new());
+    assert_eq!(seen(&mut screen), ["0000ff", "0000ff"]);
 }

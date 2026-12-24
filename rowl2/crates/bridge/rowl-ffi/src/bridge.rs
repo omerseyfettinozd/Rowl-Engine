@@ -314,7 +314,10 @@ impl Project {
         let view: Json = read(view)?;
         // If nothing comes of it, nobody hears of the picture before.
         *lock(&self.about) = Default::default();
-        let (shot, screen) = if view.get("screen").is_some_and(|one| !one.is_null()) {
+        let has = |name| view.get(name).is_some_and(|one: &Json| !one.is_null());
+        let (shot, screen) = if has("style") {
+            (lock(&self.editor).style(&from(view)?, size)?, None)
+        } else if has("screen") {
             let seen = lock(&self.editor).screen(&from(view)?, size)?;
             (seen.shot, Some((seen.parts, json!(seen.values))))
         } else {

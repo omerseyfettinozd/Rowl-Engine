@@ -1155,3 +1155,18 @@ fn sized(area: Rect, unit: f32) -> Rect {
     let Rect { x, y, w, h } = area;
     Rect::new(x * unit, y * unit, w * unit, h * unit)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_two_areas_share() {
+        let own = Rect::new(10.0, 20.0, 100.0, 50.0);
+        let by = Rect::new(40.0, 5.0, 30.0, 40.0);
+        assert_eq!(cut(own, by), Rect::new(40.0, 20.0, 30.0, 25.0));
+        assert_eq!(cut(by, own), Rect::new(40.0, 20.0, 30.0, 25.0));
+        let away = cut(own, Rect::new(200.0, 300.0, 5.0, 5.0));
+        assert_eq!((away.w, away.h), (0.0, 0.0));
+    }
+}

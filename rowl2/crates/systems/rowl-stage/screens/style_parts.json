@@ -1,0 +1,392 @@
+{
+  "groups": [
+    {
+      "name": "box",
+      "in": "",
+      "fields": [
+        {
+          "name": "box_color",
+          "type": "color",
+          "default": "#0F0F1A"
+        },
+        {
+          "name": "box_opacity",
+          "type": "float",
+          "default": 0.88,
+          "inspector": {
+            "min": 0,
+            "max": 1
+          }
+        },
+        {
+          "name": "border_color",
+          "type": "color",
+          "default": "#00F0FF"
+        },
+        {
+          "name": "border_thickness",
+          "type": "float",
+          "default": 2,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "corner_radius",
+          "type": "float",
+          "default": 8,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "custom_box_texture",
+          "type": "asset:image",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "letters",
+      "in": "",
+      "fields": [
+        {
+          "name": "font_family",
+          "type": "font",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "font_size",
+          "type": "float",
+          "inspector": {
+            "min": 1,
+            "optional": true
+          }
+        },
+        {
+          "name": "text_color",
+          "type": "color",
+          "default": "#F1F5F9"
+        },
+        {
+          "name": "text_alignment",
+          "type": "enum",
+          "default": "left",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "speaker",
+      "in": "",
+      "fields": [
+        {
+          "name": "speaker_color",
+          "type": "color",
+          "default": "#38BDF8"
+        },
+        {
+          "name": "speaker_font_family",
+          "type": "font",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "speaker_font_size",
+          "type": "float",
+          "inspector": {
+            "min": 1,
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "option_place",
+      "in": "option",
+      "fields": [
+        {
+          "name": "x",
+          "type": "float",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "y",
+          "type": "float",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "width",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "optional": true
+          }
+        },
+        {
+          "name": "height",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "optional": true
+          }
+        },
+        {
+          "name": "gap",
+          "type": "float",
+          "inspector": {
+            "min": 0,
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "option_ground",
+      "in": "option",
+      "fields": [
+        {
+          "name": "background_color",
+          "type": "color",
+          "default": "#1E293B"
+        },
+        {
+          "name": "hover_color",
+          "type": "color",
+          "default": "#0EA5E9"
+        },
+        {
+          "name": "disabled_color",
+          "type": "color",
+          "default": "#1E293B"
+        },
+        {
+          "name": "border_color",
+          "type": "color",
+          "default": "#38BDF8"
+        },
+        {
+          "name": "border_thickness",
+          "type": "float",
+          "default": 2,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "corner_radius",
+          "type": "float",
+          "default": 8,
+          "inspector": {
+            "min": 0
+          }
+        },
+        {
+          "name": "opacity",
+          "type": "float",
+          "default": 1,
+          "inspector": {
+            "min": 0,
+            "max": 1
+          }
+        },
+        {
+          "name": "background_image",
+          "type": "asset:image",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "option_letters",
+      "in": "option",
+      "fields": [
+        {
+          "name": "font_family",
+          "type": "font",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "font_size",
+          "type": "float",
+          "inspector": {
+            "min": 1,
+            "optional": true
+          }
+        },
+        {
+          "name": "text_color",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "text_alignment",
+          "type": "enum",
+          "default": "center",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "options",
+      "in": "",
+      "fields": [
+        {
+          "name": "buttons",
+          "type": "list<struct>",
+          "default": [],
+          "fields": [
+            {
+              "name": "x",
+              "type": "float",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "y",
+              "type": "float",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "width",
+              "type": "float",
+              "inspector": {
+                "min": 0,
+                "optional": true
+              }
+            },
+            {
+              "name": "height",
+              "type": "float",
+              "inspector": {
+                "min": 0,
+                "optional": true
+              }
+            },
+            {
+              "name": "background_color",
+              "type": "color",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "hover_color",
+              "type": "color",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "disabled_color",
+              "type": "color",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "border_color",
+              "type": "color",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "border_thickness",
+              "type": "float",
+              "inspector": {
+                "min": 0,
+                "optional": true
+              }
+            },
+            {
+              "name": "corner_radius",
+              "type": "float",
+              "inspector": {
+                "min": 0,
+                "optional": true
+              }
+            },
+            {
+              "name": "opacity",
+              "type": "float",
+              "inspector": {
+                "min": 0,
+                "max": 1,
+                "optional": true
+              }
+            },
+            {
+              "name": "background_image",
+              "type": "asset:image",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "font_family",
+              "type": "font",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "font_size",
+              "type": "float",
+              "inspector": {
+                "min": 1,
+                "optional": true
+              }
+            },
+            {
+              "name": "text_color",
+              "type": "color",
+              "inspector": {
+                "optional": true
+              }
+            },
+            {
+              "name": "text_alignment",
+              "type": "enum",
+              "values": [
+                "left",
+                "center",
+                "right",
+                "justify"
+              ],
+              "inspector": {
+                "optional": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

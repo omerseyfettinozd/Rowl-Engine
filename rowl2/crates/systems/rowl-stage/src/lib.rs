@@ -18,7 +18,7 @@ mod talk;
 mod words;
 
 pub use fonts::Fonts;
-pub use menus::{Menus, SCREEN_PARTS, Wish, preview, ready_screens};
+pub use menus::{Menus, SCREEN_PARTS, STYLE_PARTS, Wish, preview, ready_screens};
 pub use motion::{Motion, Placed};
 pub use play::{Blip, Play, Setup, component_types};
 pub use proof::{Mistake, TextProblem, proofread};

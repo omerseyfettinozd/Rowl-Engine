@@ -200,7 +200,7 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
     internal static string? Inner(string type) =>
         type.StartsWith("list<", StringComparison.Ordinal) && type.EndsWith('>') ? type[5..^1] : null;
 
-    internal static bool IsPick(string type) => type.StartsWith("asset:", StringComparison.Ordinal) || type.StartsWith("ref:", StringComparison.Ordinal);
+    internal static bool IsPick(string type) => type == "font" || type.StartsWith("asset:", StringComparison.Ordinal) || type.StartsWith("ref:", StringComparison.Ordinal);
 
     private (FieldKind Kind, IReadOnlyList<FieldChoice> Choices) KindOf(FieldSchema field, JsonElement? value, JsonElement parent)
     {
@@ -282,6 +282,7 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
             "ref:scene" => outline?.Scenes.FirstOrDefault(one => one.Id == value)?.Title,
             "ref:style" => outline?.Styles.FirstOrDefault(one => one.Id == value)?.Name,
             "ref:variable" => outline?.Variables.FirstOrDefault(one => one.Id == value)?.Name,
+            "font" => value,
             _ => type.StartsWith("ref:", StringComparison.Ordinal) ? value : value[(value.LastIndexOfAny(['/', ':']) + 1)..],
         };
         return found ?? Words.Get("Inspector.Gone");
@@ -475,10 +476,14 @@ public sealed partial class FieldViewModel : ObservableObject
     internal bool IsIn(string target, string list) => target == this.target && path.StartsWith(list + "/", StringComparison.Ordinal);
 
     /// <summary>Puts an asset here that was dragged to it.</summary>
-    public void Take(string asset) => Send(Quoted(asset), asset);
+    public void Take(string asset)
+    {
+        var value = schema.Type == "font" ? FontNames.Of(asset) : asset;
+        Send(Quoted(value), value);
+    }
 
     /// <summary>The kind of assets that can be put here; null if none can.</summary>
-    public string? Takes() => Kind == FieldKind.Pick && schema.Type.StartsWith("asset:", StringComparison.Ordinal) ? schema.Type["asset:".Length..] : null;
+    public string? Takes() => Kind != FieldKind.Pick ? null : schema.Type == "font" ? "font" : schema.Type.StartsWith("asset:", StringComparison.Ordinal) ? schema.Type["asset:".Length..] : null;
 
     /// <summary>The sound that is chosen here, and where it is heard.</summary>
     public (SoundRoom Room, string Asset)? Sound => Takes() == "audio" && Text.StartsWith("asset:", StringComparison.Ordinal) ? (host.Sounds, Text) : null;
@@ -498,10 +503,20 @@ public sealed partial class FieldViewModel : ObservableObject
     // --- What its buttons do ---
 
     /// <summary>Lets somebody choose a file, a character, a scene.</summary>
-    public void Pick() => host.Pick(this, chosen => Send(chosen.Length > 0 ? Quoted(chosen) : "null", chosen));
+    public void Pick() => host.Pick(this, chosen =>
+    {
+        if (chosen.Length > 0)
+        {
+            Send(Quoted(chosen), chosen);
+        }
+        else
+        {
+            Clear();
+        }
+    });
 
     /// <summary>Nothing is chosen then.</summary>
-    public void Clear() => Send("null", "");
+    public void Clear() => Send(schema.Type == "font" ? null : "null", "");
 
     /// <summary>Takes the value away, so that it is what it would be without.</summary>
     public void Reset()

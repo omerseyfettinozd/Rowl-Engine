@@ -249,7 +249,7 @@
         },
         {
           "name": "font",
-          "type": "string",
+          "type": "font",
           "inspector": {
             "optional": true
           }

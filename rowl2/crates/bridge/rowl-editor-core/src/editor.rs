@@ -48,6 +48,28 @@ pub struct View {
     pub before: Option<Id>,
 }
 
+/// What somebody wants to see of a style.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StyleLook {
+    pub style: Id,
+    /// The scene behind it.
+    #[serde(default)]
+    pub scene: Option<Id>,
+    /// See [`View::set`].
+    #[serde(default)]
+    pub set: Vec<Trial>,
+    #[serde(default)]
+    pub speaker: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub options: Vec<String>,
+    /// The first option looks as if a player was at it.
+    #[serde(default)]
+    pub touches: bool,
+}
+
 /// What somebody wants to see of a screen of the player.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -449,6 +471,7 @@ impl Editor {
             Ask::Types => self.model.types()?,
             Ask::Screens => self.model.screens(),
             Ask::ReadyScreen { name } => ready_screen(&name)?,
+            Ask::StyleParts => as_json(serde_json::from_str(rowl_stage::STYLE_PARTS))?,
             Ask::ScreenParts => as_json(serde_json::from_str(rowl_stage::SCREEN_PARTS))?,
             Ask::File { target } => self.model.written(&target)?,
             Ask::Copy { ids } => self.model.copy(&ids)?,
@@ -533,6 +556,88 @@ impl Editor {
             None => studio.shot(&play, size),
         };
         shot.map_err(|error| no_picture(&error))
+    }
+
+    /// What is said and asked in a style, over a scene without its own lines.
+    pub fn style(&mut self, look: &StyleLook, size: [u32; 2]) -> Result<Shot, EditError> {
+        let play = self.with_trials(&look.set, |model, files| {
+            let place = model.place(look.style)?;
+            if !matches!(model.read.get(&place.file), Some(ProjectFile::Style(_))) {
+                return Err(EditError::NotFound(format!("the style {}", look.style)));
+            }
+            Self::play_of_style(model, files, look)
+        })?;
+        let studio = self.studio()?;
+        studio.mark(look.touches.then_some(0));
+        let shot = studio.shot(&play, size);
+        studio.mark(None);
+        shot.map_err(|error| no_picture(&error))
+    }
+
+    /// A story of one scene in which somebody says something in a style and asks something.
+    fn play_of_style(model: &Model, files: &Files, look: &StyleLook) -> Result<Play, EditError> {
+        let [chapter, id, object, says, asks, line] = [(); 6].map(|()| Id::new_v7().to_string());
+        let style = look.style.to_string();
+        let texts = model.texts.iter().filter(|(path, _)| {
+            !matches!(
+                kind_of_path(path),
+                Some(Kind::Scene | Kind::Chapter | Kind::EditorLayout | Kind::Locale)
+            )
+        });
+        let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
+        let mut texts: BTreeMap<String, Vec<u8>> = texts.collect();
+        let mut objects = Vec::new();
+        if let Some(scene) = look.scene {
+            let read = model.texts.get(&model.place(scene)?.file);
+            let read = read.map(Vec::as_slice).unwrap_or_default();
+            let scene: Json = as_json(serde_json::from_slice(read))?;
+            objects.extend(scene["objects"].as_array().into_iter().flatten().cloned());
+        }
+        for object in &mut objects {
+            if let Some(Json::Array(parts)) = object.get_mut("components") {
+                // Nothing of its own story happens here.
+                parts.retain(|part| {
+                    let kind = part["type"].as_str().unwrap_or_default();
+                    let story = ["dialogue", "choice", "script", "set_variables"];
+                    let kind = kind.strip_prefix("rowl.");
+                    kind.is_some_and(|kind| !story.contains(&kind))
+                });
+            }
+        }
+        let options = look.options.iter();
+        let options =
+            options.map(|text| json!({"content_id": Id::new_v7().to_string(), "text": text}));
+        let options: Vec<Json> = options.collect();
+        let mut parts = vec![json!({"id": says, "type": "rowl.dialogue", "data": {
+            "box_style": style, "speaker": look.speaker,
+            "lines": [{"content_id": line, "text": look.text}]}})];
+        if !options.is_empty() {
+            parts.push(json!({"id": asks, "type": "rowl.choice", "data": {
+                "box_style": style, "options": options}}));
+        }
+        objects.push(json!({"id": object, "name": "", "components": parts}));
+        let scene = json!({"format": "rowl.scene/1", "id": id, "title": "", "chapter": chapter,
+            "objects": objects, "flow": {"next": []}});
+        let chapter = json!({"format": "rowl.chapter/1", "id": chapter, "title": "", "order": 0});
+        for (file, own) in [
+            ("chapters/style/style.scene.json", scene),
+            ("chapters/style/chapter.json", chapter),
+        ] {
+            texts.insert(file.to_owned(), own.to_string().into_bytes());
+        }
+        if let Some(own) = texts.get_mut("project.rowl.json") {
+            // Its own beginning is not there.
+            let mut project: Json = as_json(serde_json::from_slice(own))?;
+            project["start_scene"] = id.as_str().into();
+            *own = project.to_string().into_bytes();
+        }
+        let id = id.parse().ok();
+        let play = Play::with_story(&texts, Self::setup(files, id, Box::new(Silence)));
+        let mut play = play.map_err(|error| EditError::Picture(error.to_string()))?;
+        if let (Some(scene), Ok(asks), false) = (id, asks.parse(), options.is_empty()) {
+            Self::go_to(&mut play, scene, asks);
+        }
+        Ok(play)
     }
 
     /// A screen as players see it, over a scene.
@@ -640,28 +745,33 @@ impl Editor {
         let play = Play::with_story(&texts.collect(), Self::setup(files, Some(scene), speaker));
         let mut play = play.map_err(|error| EditError::Picture(error.to_string()))?;
         if let Some(line) = view.line {
-            let there = |play: &Play| {
-                let story = play.story()?;
-                let now = story.scene().filter(|now| now.id == scene)?;
-                let asks = now
-                    .choice
-                    .as_ref()
-                    .is_some_and(|choice| choice.component == line);
-                Some(match story.menu().is_some() {
-                    true => asks,
-                    false => !asks && story.line().is_some_and(|now| now.id == Some(line)),
-                })
-            };
-            let lines = |play: &Play| Some(play.story()?.scene()?.lines.len());
-            // Lines may be left out here; then it stays at the last one that can be seen.
-            for _ in 0..=lines(&play).unwrap_or(0) {
-                if there(&play).unwrap_or(true) || play.story().is_some_and(Story::is_over) {
-                    break;
-                }
-                play.advance();
-                play.step(0.0);
-            }
+            Self::go_to(&mut play, scene, line);
         }
         Ok(play)
+    }
+
+    /// Goes on to a line of a scene, or to the component with the options.
+    fn go_to(play: &mut Play, scene: Id, line: Id) {
+        let there = |play: &Play| {
+            let story = play.story()?;
+            let now = story.scene().filter(|now| now.id == scene)?;
+            let asks = now
+                .choice
+                .as_ref()
+                .is_some_and(|choice| choice.component == line);
+            Some(match story.menu().is_some() {
+                true => asks,
+                false => !asks && story.line().is_some_and(|now| now.id == Some(line)),
+            })
+        };
+        let lines = |play: &Play| Some(play.story()?.scene()?.lines.len());
+        // Lines may be left out here; then it stays at the last one that can be seen.
+        for _ in 0..=lines(play).unwrap_or(0) {
+            if there(play).unwrap_or(true) || play.story().is_some_and(Story::is_over) {
+                break;
+            }
+            play.advance();
+            play.step(0.0);
+        }
     }
 }

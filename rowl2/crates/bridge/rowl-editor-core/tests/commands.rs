@@ -1573,3 +1573,185 @@ fn others_keep_their_expressions_and_layers_their_own_values() {
         &json!({"name": "gövde", "image": "asset:images/a.png", "flipbook": {"columns": 2}})
     );
 }
+
+#[test]
+fn a_variable_has_another_name_everywhere() {
+    let (mut book, _, one, _) = story();
+    let coin = book.run(json!({"do": "add_variable", "name": "coin", "type": "int"}));
+    let goal = json!({"do": "add_variable", "name": "goal", "type": "list<int>", "default": [3]});
+    let goal = book.run(goal);
+    let written = book.at("file:variables.json");
+    assert_eq!(
+        written["variables"],
+        json!([{"id": coin, "name": "coin", "type": "int", "default": 0},
+            {"id": goal, "name": "goal", "type": "list<int>", "default": [3]}])
+    );
+    for (name, kind) in [
+        ("coin", "int"),
+        ("", "int"),
+        ("para birimi", "int"),
+        ("end", "int"),
+        ("x", "money"),
+    ] {
+        let wrong = json!({"do": "add_variable", "name": name, "type": kind});
+        assert!(matches!(book.try_run(wrong), Err(EditError::Invalid(_))));
+    }
+
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let asks = book.component(&one, 0, "rowl.choice");
+    let screen = book.run(json!({"do": "add_screen", "name": "HUD"}));
+    let part = json!({"id": Id::new_v7().to_string(), "type": "text", "text": "{var_coin} {coin}",
+        "when": "var_coin > 0 and coin"});
+    let root = json!({"id": Id::new_v7().to_string(), "type": "box", "children": [part]});
+    book.run(json!({"do": "set", "target": screen, "path": "/root", "value": root}));
+    let line = book.at(&says)["data"]["lines"][0]["content_id"].clone();
+    let line = line.as_str().unwrap();
+    for (target, path, value) in [
+        (&*says, "/data/lines/0/text", json!("{coin} coins, a coin")),
+        (&asks, "/data/options/0/when", json!("coin >= 2 and coins")),
+        (
+            "file:locales/tr.json",
+            "/entries",
+            json!({line: {"text": "{coin} para"}}),
+        ),
+    ] {
+        book.run(json!({"do": "set", "target": target, "path": path, "value": value}));
+    }
+    let script = json!({"do": "write_script", "asset": "asset:scripts/shop.luau",
+        "text": "coin = coin - 1 -- coin\nrowl.var_set(\"coin\", 2)"});
+    book.run(script);
+    let uses = |book: &mut Book| {
+        let uses = book.ask(json!({"ask": "uses", "what": coin}));
+        uses.as_array().unwrap().len()
+    };
+    // Two in the scene, one in a translation, two in the screen, two lines of the script.
+    assert_eq!(uses(&mut book), 7);
+    let before = book.files();
+
+    for wrong in ["goal", "", "2x", "not"] {
+        let wrong = json!({"do": "rename_variable", "id": coin, "to": wrong});
+        assert!(matches!(book.try_run(wrong), Err(EditError::Invalid(_))));
+    }
+    let wrong = json!({"do": "rename_variable", "id": one, "to": "x"});
+    assert!(matches!(book.try_run(wrong), Err(EditError::NotFound(_))));
+    assert_eq!(book.files(), before);
+
+    book.run(json!({"do": "rename_variable", "id": coin, "to": " gold "}));
+    assert_eq!(uses(&mut book), 7);
+    assert_eq!(
+        book.at("file:variables.json")["variables"][0]["name"],
+        "gold"
+    );
+    assert_eq!(
+        book.at(&says)["data"]["lines"][0]["text"],
+        "{gold} coins, a coin"
+    );
+    assert_eq!(
+        book.at(&asks)["data"]["options"][0]["when"],
+        "gold >= 2 and coins"
+    );
+    let part = book.at(&screen)["root"]["children"][0].clone();
+    assert_eq!(
+        (&part["text"], &part["when"]),
+        (&json!("{var_gold} {coin}"), &json!("var_gold > 0 and coin"))
+    );
+    assert_eq!(
+        book.at("file:locales/tr.json")["entries"][line]["text"],
+        "{gold} para"
+    );
+    let script = &book.files()["assets/scripts/shop.luau"];
+    assert_eq!(
+        *script,
+        "gold = gold - 1 -- coin\nrowl.var_set(\"gold\", 2)"
+    );
+    // It is one step.
+    book.run(json!({"do": "undo"}));
+    assert_eq!(book.files(), before);
+
+    // What it begins with fits its type.
+    let mut turn = |kind: &str| {
+        let set = json!({"do": "set", "target": coin, "path": "/type", "value": kind});
+        book.run(set);
+        book.at("file:variables.json")["variables"][0]["default"].clone()
+    };
+    for (kind, expected) in [
+        ("string", json!("0")),
+        ("bool", json!(false)),
+        ("float", json!(0)),
+        ("list<string>", json!([])),
+        ("map<string,int>", json!({})),
+        ("string", json!("")),
+        ("int", json!(0)),
+    ] {
+        assert_eq!(turn(kind), expected, "{kind}");
+    }
+}
+
+#[test]
+fn a_font_is_known_by_its_name() {
+    let (mut book, _, one, _) = story();
+    book.put_asset("fonts/hand/Ink.ttf", b"\0\x01\0\0 1");
+    book.put_asset("fonts/Plain.otf", b"OTTO");
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    let project = project.as_str().unwrap();
+    let style = json!({"do": "add_file", "kind": "style", "name": "Box",
+        "data": {"font_family": "hand/Ink", "option": {"font_family": "Plain"}}});
+    let style = book.run(style);
+    let says = book.component(&one, 0, "rowl.dialogue");
+    for (target, path, value) in [
+        (project, "/font", "hand/Ink"),
+        (&*style, "/speaker_font_family", "hand/Ink"),
+        (
+            &*says,
+            "/data/lines/0/text",
+            "font hand/Ink <font=hand/Ink>a</font> <font= \"hand/Ink\" >b</font>",
+        ),
+    ] {
+        book.run(json!({"do": "set", "target": target, "path": path, "value": value}));
+    }
+    let count = |book: &mut Book, font: &str| {
+        let list = book.ask(json!({"ask": "assets"}));
+        let mut list = list.as_array().unwrap().iter();
+        let own = list.find(|one| one["asset"] == font).unwrap();
+        let uses = book.ask(json!({"ask": "uses", "what": font}));
+        (
+            own["uses"].as_u64().unwrap(),
+            uses.as_array().unwrap().len(),
+        )
+    };
+    // Twice in one line, which is one place.
+    assert_eq!(count(&mut book, "asset:fonts/hand/Ink.ttf"), (5, 4));
+    assert_eq!(count(&mut book, "asset:fonts/Plain.otf"), (1, 1));
+    let moved = json!({"do": "move_asset", "from": "asset:fonts/hand/", "to": "asset:fonts/pen/"});
+    book.try_run(moved).unwrap();
+    assert_eq!(count(&mut book, "asset:fonts/pen/Ink.ttf"), (5, 4));
+    assert_eq!(book.at(project)["font"], "pen/Ink");
+    assert_eq!(
+        book.at(&says)["data"]["lines"][0]["text"],
+        "font hand/Ink <font=pen/Ink>a</font> <font= \"pen/Ink\" >b</font>"
+    );
+    let instead = json!({"do": "remove_assets", "assets": ["asset:fonts/Plain.otf"],
+        "to": "asset:fonts/pen/Ink.ttf"});
+    book.try_run(instead).unwrap();
+    assert_eq!(book.at(&style)["option"]["font_family"], "pen/Ink");
+    // Another file has the same name, so nothing is lost.
+    book.put_asset("fonts/pen/Ink.otf", b"OTTO");
+    let gone = json!({"do": "remove_assets", "assets": ["asset:fonts/pen/Ink.otf"]});
+    book.try_run(gone).unwrap();
+    assert_eq!(book.at(project)["font"], "pen/Ink");
+    // A folder in itself.
+    for (from, to, name) in [
+        ("asset:fonts/pen/", "asset:fonts/pen/pen/", "pen/pen/Ink"),
+        ("asset:fonts/pen/pen/", "asset:fonts/pen/", "pen/Ink"),
+    ] {
+        book.try_run(json!({"do": "move_asset", "from": from, "to": to}))
+            .unwrap();
+        assert_eq!(book.at(project)["font"], name);
+    }
+    let gone = json!({"do": "remove_assets", "assets": ["asset:fonts/pen/Ink.ttf"]});
+    book.try_run(gone).unwrap();
+    let look = book.at(&style);
+    assert!(look.get("font_family").is_none() && look.get("speaker_font_family").is_none());
+    assert_eq!(look["option"], json!({}));
+    assert!(book.at(project).get("font").is_none());
+}

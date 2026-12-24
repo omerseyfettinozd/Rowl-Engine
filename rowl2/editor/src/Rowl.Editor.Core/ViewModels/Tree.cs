@@ -16,7 +16,11 @@ namespace Rowl.Editor.Core.ViewModels;
 /// <param name="IsStart">Whether the game begins with it.</param>
 public sealed record TreeRow(
     string Id, string Name, string Icon, int Depth, string Parent = "", int Inside = 0, bool IsOpen = true,
-    bool IsOn = true, bool IsLocked = false, bool IsStart = false);
+    bool IsOn = true, bool IsLocked = false, bool IsStart = false)
+{
+    /// <summary>What is said about it behind its name.</summary>
+    public string Detail { get; init; } = "";
+}
 
 /// <summary>Where something that is dragged comes to, seen from the row below it.</summary>
 public enum DropPlace

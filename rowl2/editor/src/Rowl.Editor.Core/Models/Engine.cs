@@ -104,6 +104,9 @@ public sealed record ScreenEntry(string Name, bool Ready, string? Id, string? Pa
 /// <summary>What can be written into a part of a screen.</summary>
 public sealed record ScreenParts(IReadOnlyList<ScreenGroup> Groups, IReadOnlyList<ScreenAction> Actions);
 
+/// <summary>What can be written into a style.</summary>
+public sealed record StyleParts(IReadOnlyList<ScreenGroup> Groups);
+
 /// <param name="In">Where its values are, such as <c>look/hover</c>.</param>
 /// <param name="Only">The kinds of parts that have them; without it all.</param>
 public sealed record ScreenGroup(string Name, string In, IReadOnlyList<FieldSchema> Fields, IReadOnlyList<string>? Only);
@@ -157,4 +160,5 @@ public sealed record Issue(
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(IReadOnlyList<ScreenEntry>))]
 [JsonSerializable(typeof(ScreenParts))]
+[JsonSerializable(typeof(StyleParts))]
 public sealed partial class EngineJson : JsonSerializerContext;

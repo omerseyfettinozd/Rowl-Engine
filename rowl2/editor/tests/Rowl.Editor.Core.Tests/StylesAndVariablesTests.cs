@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json.Nodes;
+using Rowl.Editor.Core.Models;
+using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.ViewModels;
+using Rowl.Tests;
+using static Rowl.Editor.Core.Tests.InterfaceThread;
+
+namespace Rowl.Editor.Core.Tests;
+
+/// <summary>What the story remembers, and how what is said looks.</summary>
+public sealed class StylesAndVariablesTests : IDisposable
+{
+    private readonly GameFolder game = new();
+
+    private sealed class NoStore : ITextStore
+    {
+        public string? Read() => null;
+
+        public void Write(string layout)
+        {
+        }
+    }
+
+    public StylesAndVariablesTests() => Words.Language = "tr";
+
+    public void Dispose() => game.Dispose();
+
+    private void With<T>(string panel, Func<ShellViewModel, T, InspectorViewModel, Task> test)
+        where T : TreeViewModel => Run(async () =>
+    {
+        var registry = new PanelRegistry();
+        BuiltInPanels.AddTo(registry);
+        using var shell = new ShellViewModel(registry, new NoStore());
+        Assert.True(await shell.OpenAsync(game.Folder), shell.Notice);
+        shell.Services!.Selection.SelectScene(GameFolder.Scene);
+        await test(shell, (T)shell.Panels!.Get(panel), (InspectorViewModel)shell.Panels.Get(BuiltInPanels.Inspector));
+    });
+
+    private static void Do(IReadOnlyList<Offer> offers, string name) => offers.Single(offer => offer.Name == Words.Get(name)).Run!();
+
+    private static FieldViewModel Field(InspectorViewModel inspector, string label) =>
+        inspector.Components.SelectMany(one => one.Fields).First(field => field.Label == Words.Get(label));
+
+    private static async Task<string> Text(ShellViewModel shell, string id) => (await shell.Services!.Project.WrittenAsync(id))!.ToJsonString();
+
+    private static async Task UntilAsync(Func<Task<bool>> reached, string what)
+    {
+        for (var tries = 0; !await reached(); tries++)
+        {
+            Assert.True(tries < 2000, $"never happened: {what}");
+            await Task.Delay(5);
+        }
+    }
+
+    [Theory]
+    [InlineData("Altın sayısı", "altin_sayisi")]
+    [InlineData("  Gold ", "Gold")]
+    [InlineData("kapı açık mı?", "kapi_acik_mi")]
+    [InlineData("2. gün", "_2_gun")]
+    [InlineData("3x", "_3x")]
+    [InlineData("名前", "")]
+    [InlineData("?!", "")]
+    public void A_name_is_one_that_scripts_can_use(string written, string expected) => Assert.Equal(expected, VariablesViewModel.NameFrom(written));
+
+    [Fact]
+    public void A_variable_is_made_named_changed_and_taken_away() => With<VariablesViewModel>(BuiltInPanels.Variables, async (shell, all, inspector) =>
+    {
+        var asked = new List<string>();
+        all.Asked += asked.Add;
+        var before = all.Rows.Count;
+        Do(all.New(), "Value.int");
+        await Until(() => asked.Contains("rename"), "it gets a name");
+        var row = all.Selected!;
+        Assert.Equal((Words.Get("Variables.Called.int"), Words.Get("Value.int")), (row.Name, row.Detail));
+        await Until(() => inspector.IsSettled && inspector.Components.Count == 1, "its values");
+
+        // A line that uses it has the new name, too.
+        await shell.Services!.Commands.DispatchAsync(new Commands.EngineCommand(new JsonObject
+        {
+            ["do"] = "set",
+            ["target"] = GameFolder.Dialogue,
+            ["path"] = "/data/lines/0/text",
+            ["value"] = $"{{{row.Name}}} altın",
+        }));
+        all.Rename(row, "Altın sayısı");
+        await Until(() => all.Selected?.Name == "altin_sayisi", "the new name");
+        Assert.Contains("{altin_sayisi} altın", (await shell.Services.Project.ComponentAsync(GameFolder.Dialogue)).Data.ToString(), StringComparison.Ordinal);
+        await Until(() => inspector.IsSettled && inspector.Components[0].Title == Words.Get("Variable.Named", "altin_sayisi"), "it is seen beside it");
+
+        // The value follows the type.
+        Field(inspector, "Variable.Default").Text = "7";
+        await UntilAsync(async () => (await Text(shell, row.Id)).Contains("\"default\":7", StringComparison.Ordinal), "7");
+        Field(inspector, "Variable.Type").Text = "string";
+        await Until(() => inspector.IsSettled && Field(inspector, "Variable.Default") is { Kind: FieldKind.Text, Text: "7" }, "a text");
+        Assert.Equal(Words.Get("Value.string"), all.Selected!.Detail);
+        Field(inspector, "Variable.Scope").Text = "persistent";
+        await UntilAsync(async () => (await Text(shell, row.Id)).Contains("persistent", StringComparison.Ordinal), "for all saves");
+
+        all.Do("duplicate");
+        await Until(() => all.Rows.Count == before + 2 && all.Selected?.Name == "altin_sayisi_2", "another one");
+        Assert.Contains("persistent", await Text(shell, all.Selected!.Id), StringComparison.Ordinal);
+        all.Rename(all.Selected, "altin_sayisi");
+        Assert.Equal(Words.Get("Variables.Taken", "altin_sayisi"), all.Notice);
+        all.Rename(all.Selected, "??");
+        Assert.Equal(Words.Get("Variables.Letters"), all.Notice);
+        var second = all.Selected.Id;
+        Assert.False(all.Can("move-down"));
+        all.Do("move-up");
+        await Until(() => all.Rows[before].Id == second, "it is before the other");
+        Assert.True(all.CanDrop(all.Rows[before], all.Rows[^1], DropPlace.After));
+        all.Drop(all.Rows[before], all.Rows[^1], DropPlace.After);
+        await Until(() => all.Rows[^1].Id == second, "and behind it");
+        all.Drop(all.Rows[^1], all.Rows[before], DropPlace.Before);
+        await Until(() => all.Rows[before].Id == second, "and before it");
+
+        // Nobody loses something without a word.
+        all.Selected = all.Rows[^1];
+        all.Do("remove");
+        await Until(() => all.Rows.Count == before + 1 && all.Notice is not null, "it is gone");
+        Assert.Equal(Words.Get("Variables.WasUsed", "altin_sayisi", 1), all.Notice);
+        Assert.Null(shell.Services.Selection.Subject);
+    });
+
+    [Fact]
+    public void A_style_is_made_seen_and_used() => With<StylesViewModel>(BuiltInPanels.Styles, async (shell, styles, inspector) =>
+    {
+        byte[] last = [];
+        styles.PictureReady += (_, _, pixels) => last = pixels.ToArray();
+        styles.Resize(320, 180);
+        await Until(() => styles.IsSettled, "all styles");
+        var before = styles.Rows.Count;
+        Do(styles.New(), "Styles.Like.Paper");
+        await Until(() => styles.Rows.Count == before + 1 && styles is { IsSettled: true, Drawn: > 0 } && styles.Selected is not null, "a style");
+        await Until(() => inspector.IsSettled && inspector.Components.Count == 7, "its cards");
+        Assert.All(inspector.Components, one => Assert.DoesNotContain("Style.", one.Title, StringComparison.Ordinal));
+        Assert.All(inspector.Components.SelectMany(one => one.Fields), field => Assert.NotEqual(field.Label, field.Label.ToLowerInvariant()));
+
+        async Task<byte[]> After(Action change, string what)
+        {
+            var (old, drawn) = (last, styles.Drawn);
+            change();
+            await Until(() => styles.IsSettled && styles.Drawn > drawn, what);
+            Assert.NotEqual(old, last);
+            return last;
+        }
+        FieldViewModel Of(string card, string label) =>
+            inspector.Components.Single(one => one.Title == Words.Get($"Style.Group.{card}")).Fields.First(field => field.Label == Words.Get($"Style.{label}"));
+        await After(() => Of("box", "box_color").Text = "#ff0000", "a red box");
+        await After(() => Of("option_ground", "background_color").Text = "#00ff00", "green options");
+        await After(() => styles.Touches = true, "somebody is at it");
+        var id = styles.Selected!.Id;
+        Assert.Contains("\"background_color\":\"#00ff00\"", await Text(shell, id), StringComparison.Ordinal);
+
+        // The scene looks like that afterwards.
+        Do(styles.Offers(), "Styles.UseHere");
+        await Until(() => styles.Notice is not null, "it is used");
+        Assert.Contains(id, (await shell.Services!.Project.ComponentAsync(GameFolder.Dialogue)).Data.ToString(), StringComparison.Ordinal);
+        styles.Rename(styles.Selected, "Mektup");
+        await Until(() => styles.Selected?.Name == "Mektup", "another name");
+        styles.Do("duplicate");
+        await Until(() => styles.Rows.Count == before + 2 && styles.Selected?.Id != id, "another one");
+        styles.Do("remove");
+        await Until(() => styles.Rows.Count == before + 1, "it is gone");
+        Assert.Null(shell.Services.Selection.Subject);
+    });
+
+    [Fact]
+    public void The_game_gets_a_font_from_a_file() => With<StylesViewModel>(BuiltInPanels.Styles, async (shell, styles, inspector) =>
+    {
+        await Until(() => styles.IsSettled, "all styles");
+        Assert.Null(styles.GameFont);
+        var file = Path.Combine(GameFolder.Engine, "crates/systems/rowl-text/fonts/LiberationSans-Bold.ttf");
+        await styles.ImportFontsAsync([file]);
+        await Until(() => styles is { IsSettled: true, GameFont: not null }, "the font");
+        var name = styles.GameFont!;
+        Assert.DoesNotContain(".", name, StringComparison.Ordinal);
+        var offers = await styles.FontsAsync();
+        Assert.Equal(["", "Check", "Plus"], offers.Select(offer => offer.Icon));
+
+        Do(styles.New(), "Styles.Like.Dark");
+        await Until(() => inspector.IsSettled && inspector.Components.Count == 7, "its cards");
+        var field = Field(inspector, "Style.font_family");
+        Assert.Equal((FieldKind.Pick, "font"), (field.Kind, field.Takes()));
+        field.Take($"asset:fonts/{name}.ttf");
+        var id = styles.Selected!.Id;
+        await UntilAsync(async () => (await Text(shell, id)).Contains($"\"font_family\":\"{name}\"", StringComparison.Ordinal), "the font of the style");
+        await Until(() => field.Summary == name, "it is seen");
+        field.Clear();
+        await UntilAsync(async () => !(await Text(shell, id)).Contains("font_family", StringComparison.Ordinal), "none of its own");
+
+        Do(offers, "Styles.EngineFont");
+        await Until(() => styles is { IsSettled: true, GameFont: null }, "the font of the engine");
+        await styles.ImportFontsAsync([Path.Combine(game.Folder, "project.rowl.json")]);
+        Assert.NotNull(styles.Notice);
+        Assert.Null(styles.GameFont);
+    });
+}

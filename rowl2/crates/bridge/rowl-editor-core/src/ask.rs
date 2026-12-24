@@ -50,6 +50,8 @@ pub enum Ask {
     ReadyScreen { name: String },
     /// What can be written into the parts of a screen.
     ScreenParts,
+    /// What can be written into a style: how what is said and the options look.
+    StyleParts,
     /// What is written in a file, or in the part of it that has an id.
     File { target: String },
     /// What `paste` needs to put copies of these elsewhere.

@@ -37,6 +37,8 @@ const TALK: &str = include_str!("../screens/talk.screen.json");
 /// Everything that can be written into a part of a screen, for an editor: `groups` of values in its
 /// `layout` and `look`, and the `actions` of its buttons with what stands in `with`.
 pub const SCREEN_PARTS: &str = include_str!("../screens/parts.json");
+/// What can be written into a style, as JSON.
+pub const STYLE_PARTS: &str = include_str!("../screens/style_parts.json");
 /// More screens over each other than this are a mistake.
 const DEEPEST: usize = 16;
 
@@ -191,6 +193,13 @@ pub(crate) fn always(play: &Play) -> Data {
     let mut data: Data = play.all_settings();
     data.extend(settings::known(&data));
     data.extend(words::values(play));
+    let story = play.story();
+    let variables = story.iter().flat_map(|story| story.book().variables());
+    // They have names of their own, so that none hides what a screen needs.
+    data.extend(variables.filter_map(|own| {
+        let value = story?.variable(&own.name)?;
+        Some((format!("var_{}", own.name), value.clone()))
+    }));
     let known = [
         ("title", text(play.title())),
         ("version", text(info.map_or("", |info| &info.version))),

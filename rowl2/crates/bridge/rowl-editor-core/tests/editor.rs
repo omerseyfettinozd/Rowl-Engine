@@ -4,8 +4,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rowl_editor_core::{Command, EditError, Editor, ScreenLook, Trial, View};
+use rowl_editor_core::{Command, EditError, Editor, ScreenLook, StyleLook, Trial, View};
 use rowl_schema::Value;
+use rowl_stage::Shot;
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
@@ -822,4 +823,68 @@ fn screens_are_seen_and_taken_over() {
     }
     let parts = ask(&mut editor, json!({"ask": "screen_parts"})).unwrap();
     assert!(parts["groups"].is_array() && parts["actions"].is_array());
+}
+
+#[test]
+fn a_style_is_seen_over_a_scene() {
+    let folder = project("style");
+    let mut editor = folder.open();
+    let mut run = |command: Json| {
+        let done = editor.run(serde_json::from_value(command).unwrap());
+        done.unwrap()["made"][0]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let style = run(json!({"do": "add_file", "kind": "style", "name": "Kutu",
+        "data": {"box_color": "#ff0000", "box_opacity": 1.0,
+            "option": {"background_color": "#00ff00", "hover_color": "#0000ff"}}}));
+    run(json!({"do": "add_variable", "name": "gold", "type": "int", "default": 7}));
+    let mut shot = |more: Json| {
+        let mut look = json!({"style": style, "text": "Merhaba.", "options": ["Git", "Kal"]});
+        look.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let look: StyleLook = serde_json::from_value(look).unwrap();
+        editor.style(&look, [640, 360])
+    };
+    let count = |shot: &Shot, color: [u8; 3]| {
+        let pixels = shot.rgba.chunks(4);
+        pixels.filter(|pixel| pixel[..3] == color).count()
+    };
+    let (red, green, blue) = ([255, 0, 0], [0, 255, 0], [0, 0, 255]);
+    let both = shot(json!({})).unwrap();
+    assert_eq!(both.problems, Vec::<String>::new());
+    assert!(count(&both, red) > 20_000);
+    let one = count(&both, green) / 2;
+    assert!(one > 2_000);
+    assert_eq!(count(&both, blue), 0);
+    let touched = shot(json!({"touches": true})).unwrap();
+    assert!(count(&touched, blue).abs_diff(one) < 100);
+    // Nothing of that stays, and a scene behind it says nothing of its own.
+    let again = shot(json!({"scene": SCENE})).unwrap();
+    assert_eq!(again.rgba, both.rgba);
+    let alone = shot(json!({"options": []})).unwrap();
+    assert_eq!(count(&alone, green), 0);
+    let trial = json!({"id": style, "path": "/box_color", "value": "#0000ff"});
+    let tried = shot(json!({"set": [trial], "options": []})).unwrap();
+    assert_eq!(
+        (count(&tried, red), count(&tried, blue)),
+        (0, count(&alone, red))
+    );
+    let named = shot(json!({"speaker": "Ayşe"})).unwrap();
+    assert_ne!(named.rgba, both.rgba);
+    for wrong in [SCENE, "00000000-0000-7000-8000-0000000000ff"] {
+        assert!(matches!(
+            shot(json!({"style": wrong})),
+            Err(EditError::NotFound(_))
+        ));
+    }
+
+    // A screen can show what the story counts.
+    let look = json!({"screen": "talk", "scene": SCENE});
+    let screen = editor.screen(&serde_json::from_value(look).unwrap(), [64, 36]);
+    assert_eq!(screen.unwrap().values["var_gold"], Value::Int(7));
+    let parts = ask(&mut editor, json!({"ask": "style_parts"})).unwrap();
+    assert!(parts["groups"].is_array());
 }

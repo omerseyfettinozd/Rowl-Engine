@@ -1136,6 +1136,53 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_style_and_a_variable_are_made_with_the_mouse()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-7").TryRun());
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Styles, shell.Room));
+        window.UpdateLayout();
+        var styles = Panel<StylesViewModel>(BuiltInPanels.Styles);
+        var scenes = Panel<ScenesViewModel>(BuiltInPanels.Scenes);
+        await Until(() => scenes.Rows.Any(row => row.Icon == "Image"), "the scenes");
+        scenes.Selected = scenes.Rows.First(row => row.Icon == "Image");
+        styles.New()[1].Run!();
+        await Until(() => styles is { IsSettled: true, Drawn: > 0 } && styles.IsWriting, "a style with a name to write");
+        window.KeyTextInput("Mektup");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await Until(() => styles.Selected?.Name == "Mektup" && styles.IsSettled, "its name");
+        var inspector = Panel<InspectorViewModel>(BuiltInPanels.Inspector);
+        await Until(() => inspector.IsSettled && inspector.Components.Count == 7, "its values");
+        window.UpdateLayout();
+        Look("styles");
+        Click(Named<StylesView>().GetVisualDescendants().OfType<ToggleButton>().Single());
+        await Until(() => styles is { Touches: true, IsSettled: true }, "somebody is at an option");
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        await Until(() => styles.IsSettled, "in a phone");
+        Look("styles-phone");
+
+        (window.Width, window.Height) = (1280, 800);
+        Assert.True(shell.Actions.Find("workspace-2").TryRun());
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Variables, shell.Room));
+        window.UpdateLayout();
+        var variables = Panel<VariablesViewModel>(BuiltInPanels.Variables);
+        foreach (var (type, name, made) in new[] { ("Value.int", "Altın sayısı", "altin_sayisi"), ("Value.bool", "kapı açık", "kapi_acik") })
+        {
+            variables.New().Single(offer => offer.Name == Words.Get(type)).Run!();
+            await Until(() => variables.IsWriting, "a name to write");
+            window.KeyTextInput(name);
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await Until(() => variables.Selected?.Name == made, made);
+        }
+        await Until(() => inspector.IsSettled && inspector.Components.Count == 1, "its value");
+        window.UpdateLayout();
+        Look("variables");
+    }
+
+    [AvaloniaFact]
     public async Task A_character_is_made_from_images()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));

@@ -122,6 +122,20 @@ pub enum Command {
         name: String,
         like: Option<String>,
     },
+    /// `kind` is its type, such as `int` or `list<string>`. Without `default` it begins with
+    /// nothing: `false`, 0 or an empty text.
+    AddVariable {
+        id: Option<Id>,
+        name: String,
+        #[serde(rename = "type")]
+        kind: String,
+        default: Option<Json>,
+    },
+    /// Gives a variable another name; conditions, scripts, texts and translations follow.
+    RenameVariable {
+        id: Id,
+        to: String,
+    },
     /// A way from one scene to another.
     Link {
         id: Option<Id>,
@@ -257,6 +271,8 @@ impl Command {
             Self::AddComponent { .. } => "add_component",
             Self::AddFile { .. } => "add_file",
             Self::AddScreen { .. } => "add_screen",
+            Self::AddVariable { .. } => "add_variable",
+            Self::RenameVariable { .. } => "rename_variable",
             Self::Link { .. } => "link",
             Self::Remove { .. } => "remove",
             Self::Place { .. } => "place",
@@ -409,6 +425,7 @@ impl Work<'_> {
                 self.complete(&place, &mut value, false);
                 let name = self.name_of(&from);
                 self.set(&place, &value)?;
+                self.fit_default(&place)?;
                 Done {
                     made: Vec::new(),
                     about: format!("{target}{path}"),
@@ -515,6 +532,24 @@ impl Work<'_> {
                     None => Map::new(),
                 };
                 done(vec![self.add_file(id, Whole::Screen, &name, data)?], name)
+            }
+            Command::AddVariable {
+                id,
+                name,
+                kind,
+                default,
+            } => {
+                let id = self.new_id(id)?;
+                self.add_variable(id, name.trim(), &kind, default)?;
+                done(vec![id], name)
+            }
+            Command::RenameVariable { id, to } => {
+                self.rename_variable(id, &to)?;
+                Done {
+                    about: id.to_string(),
+                    name: to,
+                    ..Done::default()
+                }
             }
             Command::Link { id, from, to, when } => {
                 let id = self.new_id(id)?;

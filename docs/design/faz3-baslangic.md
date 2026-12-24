@@ -41,6 +41,7 @@ Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünüm
 | | 91 | Ses, karıştırıcı, ölçerler | Tepe ve ortalama düzey görünür |
 | | 92 | Animasyon ve geçiş | Zaman çizgisi |
 | | 93 | Oyuncu arayüzü: bütün ekranlar | Hazır her ekran değişir |
+| 94 | bu commit | Değişkenler: tür, başlangıç, kapsam; ad değişince koşullar, betikler, `{ad}` yazan metinler, çeviriler ve ekranlar birlikte değişir. Ekranlar `var_<ad>` ile değişkeni gösterir (altın sayacı gibi). Stiller: kutu, yazı, konuşan ve bütün seçenekler canlı önizlemeyle; sahnede ya da bütün oyunda tek adımda kullanılır. Yazı tipi dosyadan gelir, oyunun genel yazı tipi seçilir, dosyanın adı değişince kullananlar bilir. |
 | | 94 | Değişkenler, stiller, yazı tipleri | |
 | | 95 | Çeviri masası | CSV gidiş dönüşü kayıpsız |
 | | 96 | Betik düzenleyici | Hata satırı işaretlenir |

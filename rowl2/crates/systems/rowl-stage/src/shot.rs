@@ -83,6 +83,7 @@ pub struct Studio {
     /// For [`Studio::moment`].
     motion: Motion,
     picture: Option<([u32; 2], Picture)>,
+    marked: Option<usize>,
 }
 
 /// Which moment a picture shows.
@@ -128,6 +129,7 @@ impl Studio {
             talk: Talk::default(),
             motion: Motion::default(),
             picture: None,
+            marked: None,
             gpu,
         })
     }
@@ -135,6 +137,11 @@ impl Studio {
     /// The graphics card does not answer any more; a new studio is needed.
     pub fn lost(&self) -> bool {
         self.gpu.lost()
+    }
+
+    /// From here on this option looks as if a player was at it.
+    pub fn mark(&mut self, option: Option<usize>) {
+        self.marked = option;
     }
 
     /// The files of the images changed.
@@ -292,6 +299,7 @@ impl Studio {
         }
         if !live {
             self.talk.finish(spoken);
+            self.talk.select(self.marked);
         }
         if let Some(before) = before
             && !matches!(when, When::Still)

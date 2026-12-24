@@ -317,12 +317,30 @@ fn badge(style: &Read<'_>, below: &Panel, name: &str, unit: f32) -> Panel {
     }
 }
 
-fn button(style: &Read<'_>, row: usize, open: bool, text: &str, size: [f32; 2]) -> Panel {
+/// The look of an option: that of all of them, and what one has for itself.
+fn look_of_option(all: &Fields, own: Option<&Fields>, row: usize, size: [f32; 2]) -> Fields {
+    let unit = size[1] / HEIGHT;
+    let mut look = all.clone();
+    if row > 0 {
+        let all = Read(Some(all));
+        let step = all.number("height", 64.0 * unit) + all.number("gap", 16.0 * unit);
+        let y = all.number("y", 520.0 * unit) + row as f32 * step;
+        look.insert("y".to_owned(), Value::Float(y.into()));
+    }
+    look.extend(
+        own.into_iter()
+            .flatten()
+            .map(|(name, value)| (name.clone(), value.clone())),
+    );
+    look
+}
+
+fn button(style: &Read<'_>, open: bool, text: &str, size: [f32; 2]) -> Panel {
     let unit = size[1] / HEIGHT;
     let wide = style.number("width", 560.0 * unit);
     let area = Rect::new(
         style.number("x", (size[0] - wide) / 2.0),
-        style.number("y", (520.0 + row as f32 * 80.0) * unit),
+        style.number("y", 520.0 * unit),
         wide,
         style.number("height", 64.0 * unit),
     );
@@ -440,13 +458,18 @@ fn said_now(play: &Play) -> Content {
             blips: None,
         });
     }
+    let every = match look.0.and_then(|look| look.get("option")) {
+        Some(Value::Map(every)) => every.clone(),
+        _ => Fields::new(),
+    };
     let (mut row, mut open) = (0, 0);
     for (at, (_, shown)) in options.enumerate() {
         if shown == Shown::Hidden {
             continue;
         }
         let option = fields(data.list("options").get(at));
-        let own = fields(look.list("buttons").get(at));
+        let own = fields(look.list("buttons").get(at)).0;
+        let own = look_of_option(&every, own, row, size);
         let is_open = shown == Shown::Open;
         let mut text = play.told(option.id("content_id"), option.text("text"));
         let hint = option.text("locked_hint");
@@ -454,7 +477,7 @@ fn said_now(play: &Play) -> Content {
             text = format!("{text} ({})", play.told(None, hint));
         }
         content.buttons.push(Button {
-            panel: button(&own, row, is_open, &text, size),
+            panel: button(&Read(Some(&own)), is_open, &text, size),
             open: is_open.then_some(open),
         });
         row += 1;

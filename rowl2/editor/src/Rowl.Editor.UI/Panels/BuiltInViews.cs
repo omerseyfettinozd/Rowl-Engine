@@ -21,6 +21,8 @@ public static class BuiltInViews
         views.Add(BuiltInPanels.Sounds, model => new SoundsView((SoundsViewModel)model));
         views.Add(BuiltInPanels.Motion, model => new MotionView((MotionViewModel)model, longText));
         views.Add(BuiltInPanels.Screens, model => new ScreensView((ScreensViewModel)model));
+        views.Add(BuiltInPanels.Styles, model => new StylesView((StylesViewModel)model));
+        views.Add(BuiltInPanels.Variables, model => new TreePanel((TreeViewModel)model));
         views.Add(BuiltInPanels.Script, model => new ScriptView((ScriptViewModel)model));
         views.Add(BuiltInPanels.Flow, model => new FlowView((FlowViewModel)model));
         views.Add(BuiltInPanels.Inspector, model => new InspectorView((InspectorViewModel)model, longText));

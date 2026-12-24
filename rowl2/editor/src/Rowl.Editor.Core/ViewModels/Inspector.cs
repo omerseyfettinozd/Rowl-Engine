@@ -117,7 +117,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             {
                 return null;
             }
-            var fits = (await Services.Project.AssetsAsync()).Any(one => one.Asset == asset && $"asset:{one.Kind}" == type);
+            var fits = (await Services.Project.AssetsAsync()).Any(one => one.Asset == asset && (one.Kind == type || $"asset:{one.Kind}" == type));
             Notice = fits ? Notice : Words.Get("Inspector.OtherKind");
             return fits ? asset : null;
         }
@@ -181,6 +181,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     private async Task<IReadOnlyList<Card>> ReadAsync(Subject subject) =>
         await Services.Project.WrittenAsync(subject.Id) is not JsonObject written ? []
             : Cast.Json.Text(written["format"]) == Screens.ScreenSheet.Format ? await ScreenCards.ReadAsync(Services.Project, subject.Id, written, subject.Part)
+            : StyleCards.Is(written) ? StyleCards.Of(subject.Id, written, await Services.Project.StylePartsAsync())
+            : VariableCards.Is(written) ? VariableCards.Of(subject.Id, written)
             : CharacterCards.Of(subject.Id, written, subject.Part, kinds);
 
     private async Task<IReadOnlyList<Card>> ReadAsync(string scene, string? item, string? line)
@@ -351,7 +353,12 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         "rowl.camera" => "Stage",
         "rowl.transition" => "Sparkle",
         "rowl.animation" => "Speed",
-        "rowl.set_variables" => "Var",
+        "rowl.set_variables" or VariableCards.Whole => "Var",
+        "file.style.box" or "file.style.option_ground" => "UiPanel",
+        "file.style.letters" or "file.style.option_letters" => "Edit",
+        "file.style.speaker" => "Person",
+        "file.style.option_place" => "Move",
+        "file.style.options" => "Choice",
         _ => "Puzzle",
     };
 
@@ -394,6 +401,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                 "ref:character" => outline?.Characters.Select(one => ("Person", one.Id, one.Name, "")) ?? [],
                 "ref:style" => outline?.Styles.Select(one => ("Sliders", one.Id, one.Name, "")) ?? [],
                 "ref:variable" => outline?.Variables.Select(one => ("Var", one.Id, one.Name, one.Type)) ?? [],
+                "font" => FontNames.All(await Services.Project.AssetsAsync()).Select(name => ("Edit", name, name, "")),
                 "ref:scene" => outline?.Scenes.Select(one => ("Image", one.Id, one.Title, outline.Chapters.FirstOrDefault(chapter => chapter.Id == one.Chapter)?.Title ?? "")) ?? [],
                 var type when type.StartsWith("asset:", StringComparison.Ordinal) => (await Services.Project.AssetsAsync())
                     .Where(one => one.Kind == type["asset:".Length..]).Select(one => (IconOfAsset(one.Kind), one.Asset, one.Name, one.Folder)),

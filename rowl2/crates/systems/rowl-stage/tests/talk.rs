@@ -10,7 +10,7 @@ use common::{Folder, Notes, id, line, object, project, scene, start, start_with}
 use rowl_audio::{Channel, Duck, Order};
 use rowl_frame::{Quad, TextureId};
 use rowl_schema::Value;
-use rowl_stage::{Pace, Play, Settings, Spot, Talk};
+use rowl_stage::{Pace, Play, STYLE_PARTS, Settings, Spot, Talk};
 use serde_json::{Value as Json, json};
 
 const LETTERS: u64 = 1 << 32;
@@ -857,4 +857,63 @@ fn the_author_draws_what_is_said() {
         .filter(|quad| quad.color == [1.0, 0.0, 0.0, 1.0])
         .collect();
     assert_eq!((red.len(), red[0].rect.y), (1, 0.0));
+}
+
+#[test]
+fn one_look_is_that_of_all_options() {
+    let id_of = |name: &str| id(name).to_string();
+    let options = ["o1", "o2", "o3"].map(|name| json!({"id": id_of(name), "text": ""}));
+    let ask = json!({"options": options, "box_style": id_of("menu")});
+    let folder = project(
+        "all-options",
+        vec![scene(
+            "a",
+            &[line("a"), object("a", "ask", &[("choice", ask)])],
+            &[],
+        )],
+    );
+    let look = json!({"format": "rowl.style/1", "id": id_of("menu"), "name": "menu",
+        "option": {"x": 30, "y": 40, "width": 400, "height": 50, "gap": 10,
+            "background_color": "#ffffff", "border_thickness": 0},
+        "buttons": [{}, {"width": 100, "background_color": "#ff0000"}]});
+    folder.write("styles/menu.style.json", look);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    next(&mut play, &mut talk, 0.0);
+    let shown = quads(&mut talk, 0.0);
+    let shown = &shown[shown.len() - 3..];
+    assert_eq!(
+        round(shown),
+        [
+            [30.0, 40.0, 400.0, 50.0],
+            [30.0, 100.0, 100.0, 50.0],
+            [30.0, 160.0, 400.0, 50.0]
+        ]
+    );
+    let colors: Vec<[f32; 4]> = shown.iter().map(|quad| quad.color).collect();
+    let (white, red) = ([1.0; 4], [1.0, 0.0, 0.0, 1.0]);
+    assert_eq!(colors, [white, red, white]);
+}
+
+/// An editor offers only what is drawn. What each of them does is in the other tests.
+#[test]
+fn authors_are_told_what_a_style_can_have() {
+    let drawn = include_str!("../src/talk.rs");
+    let parts: serde_json::Value = serde_json::from_str(STYLE_PARTS).unwrap();
+    let groups = parts["groups"].as_array().unwrap();
+    let fields = groups
+        .iter()
+        .flat_map(|group| group["fields"].as_array().unwrap());
+    let inside = |field: &serde_json::Value| field["fields"].as_array().cloned();
+    let mut names = Vec::new();
+    for field in fields {
+        let inner = inside(field).unwrap_or_default();
+        for field in inner.iter().chain([field]) {
+            names.push(field["name"].as_str().unwrap().to_owned());
+        }
+    }
+    assert!(names.len() > 40);
+    for name in names {
+        assert!(drawn.contains(&format!("\"{name}\"")), "{name}");
+    }
 }

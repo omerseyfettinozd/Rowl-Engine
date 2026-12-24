@@ -3,9 +3,11 @@ use rowl_schema::ProjectFile;
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
+use crate::assets::{fonts_in, name_of_font};
 use crate::error::EditError;
 use crate::json_edit::Step;
 use crate::model::{Model, ids, key};
+use crate::variables::{IN_SCREENS, is_code};
 
 /// Scripts as long as this are read by nobody.
 const LONGEST_LINE: usize = 200;
@@ -221,10 +223,21 @@ impl Model {
         }
         if let Some(variable) = variable.filter(|variable| !variable.name.is_empty()) {
             let name = variable.name.as_str();
-            spots.extend(self.texts_where(name, |way, text| match name_of(way) {
-                "when" | "code" => mentions(text, name),
-                _ => shows(text, name),
-            }));
+            let in_screens = format!("{IN_SCREENS}{name}");
+            self.texts_with(name, |file, way, text| {
+                let name = match self.read.get(file) {
+                    // What nobody calls this there is something of the screen.
+                    Some(ProjectFile::Screen(_)) => in_screens.as_str(),
+                    _ => name,
+                };
+                let used = match is_code(name_of(way)) {
+                    true => mentions(text, name),
+                    false => shows(text, name),
+                };
+                if used {
+                    spots.push(self.spot(file, way));
+                }
+            });
             let lines = self.script_lines();
             spots.extend(
                 lines
@@ -240,6 +253,13 @@ impl Model {
             "code" => text.contains(asset),
             _ => text.strip_prefix("asset:") == Some(asset),
         });
+        if let Some(font) = name_of_font(asset) {
+            self.texts_with("font", |file, way, text| {
+                if fonts_in(way, text).contains(&font) {
+                    spots.push(self.spot(file, way));
+                }
+            });
+        }
         let lines = self.script_lines();
         spots.extend(
             lines

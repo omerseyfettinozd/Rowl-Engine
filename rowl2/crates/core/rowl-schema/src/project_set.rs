@@ -134,7 +134,8 @@ fn redirects_have_cycle(redirects: &BTreeMap<Id, Id>) -> bool {
 }
 
 /// Returns whether a text identifier is a valid script variable name.
-fn valid_variable_name(name: &str) -> bool {
+/// Whether conditions and scripts can use a variable with this name.
+pub fn valid_variable_name(name: &str) -> bool {
     if name.is_empty() || LUA_KEYWORDS.contains(&name) {
         return false;
     }

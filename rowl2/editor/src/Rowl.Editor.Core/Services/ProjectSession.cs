@@ -56,7 +56,10 @@ public interface IProject
     /// <summary>What can be written into the parts of screens.</summary>
     Task<ScreenParts> ScreenPartsAsync();
 
-    /// <summary>Draws a screen of the player, such as <c>{"screen": "title"}</c>.</summary>
+    /// <summary>What can be written into a style.</summary>
+    Task<StyleParts> StylePartsAsync();
+
+    /// <summary>Draws a screen of the player, such as <c>{"screen": "title"}</c>, or what is said in a style.</summary>
     Task<PictureAbout> DrawScreenAsync(JsonObject look, int width, int height, Memory<byte> pixels);
 
     /// <summary>Plays something, or tells how loud it is; see <see cref="Sound.SoundRoom"/>.</summary>
@@ -170,6 +173,11 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<ScreenParts> ScreenPartsAsync() => parts is { IsFaulted: false, IsCanceled: false } known ? known
         : parts = Ask(project => Read(project.Ask("""{"ask": "screen_parts"}"""), EngineJson.Default.ScreenParts));
+
+    private Task<StyleParts>? styleParts;
+
+    public Task<StyleParts> StylePartsAsync() => styleParts is { IsFaulted: false, IsCanceled: false } known ? known
+        : styleParts = Ask(project => Read(project.Ask("""{"ask": "style_parts"}"""), EngineJson.Default.StyleParts));
 
     public Task<JsonNode?> HearAsync(JsonObject wanted)
     {

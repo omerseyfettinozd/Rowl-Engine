@@ -329,6 +329,8 @@ public static class BuiltInPanels
     public const string Sounds = "rowl.sound";
     public const string Motion = "rowl.motion";
     public const string Screens = "rowl.screens";
+    public const string Styles = "rowl.styles";
+    public const string Variables = "rowl.variables";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
@@ -342,7 +344,7 @@ public static class BuiltInPanels
 
     private static PanelLayout FlowLayout { get; } = new SplitLayout(
         false, 0.18, new TabsLayout(Scenes),
-        new SplitLayout(false, 0.7, new TabsLayout(Flow), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
+        new SplitLayout(false, 0.7, new TabsLayout(Flow), new SplitLayout(true, 0.4, new TabsLayout(Scene, Variables), new TabsLayout(Inspector, Issues))));
 
     private static PanelLayout DefaultLayout { get; } = new SplitLayout(
         false, 0.22, new SplitLayout(true, 0.45, new TabsLayout(Scenes), new TabsLayout(Objects)),
@@ -356,7 +358,7 @@ public static class BuiltInPanels
     private static PanelLayout MotionLayout { get; } = new SplitLayout(
         false, 0.2, new SplitLayout(true, 0.45, new TabsLayout(Scenes), new TabsLayout(Objects)), new TabsLayout(Motion, Inspector));
 
-    private static PanelLayout ScreensLayout { get; } = new SplitLayout(false, 0.72, new TabsLayout(Screens), new TabsLayout(Inspector, Assets));
+    private static PanelLayout ScreensLayout { get; } = new SplitLayout(false, 0.72, new TabsLayout(Screens, Styles), new TabsLayout(Inspector, Assets));
 
     public static void AddTo(IPanelRegistry registry)
     {
@@ -374,6 +376,10 @@ public static class BuiltInPanels
             Motion, "Panel.Motion", "Speed", PhonePanelBehavior.PrimaryTab, services => new MotionViewModel(services)));
         registry.Add(new PanelDescriptor(
             Screens, "Panel.Screens", "UiPanel", PhonePanelBehavior.PrimaryTab, services => new ScreensViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Styles, "Panel.Styles", "Sliders", PhonePanelBehavior.PrimaryTab, services => new StylesViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Variables, "Panel.Variables", "Var", PhonePanelBehavior.PrimaryTab, services => new VariablesViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(
