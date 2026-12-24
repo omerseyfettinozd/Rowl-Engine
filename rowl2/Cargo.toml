@@ -91,6 +91,8 @@ cc = { version = "1.2", features = ["parallel"] }
 # The time zone of the player. Windows has no list of them, so it brings its own there.
 jni = "0.22"
 gilrs = "0.11.2"
+editpe = "0.2.4"
+windows = "0.62.2"
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tz-fat", "tzdb-bundle-platform", "tzdb-zoneinfo", "tzdb-concatenated"] }
 pollster = "1.0.3"
 uuid = { version = "1.30", features = ["v5", "v7"] }

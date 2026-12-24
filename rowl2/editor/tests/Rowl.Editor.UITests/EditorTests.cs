@@ -1443,17 +1443,13 @@ public sealed class EditorTests : IDisposable
     [AvaloniaFact]
     public async Task A_game_is_made_for_players()
     {
-        foreach (var (system, player) in new[] { ("linux", "rowl-player"), ("windows", "rowl-player.exe") })
-        {
-            var folder = Directory.CreateDirectory(Path.Combine(place, "players", $"{system}-x86_64")).FullName;
-            File.WriteAllText(Path.Combine(folder, player), system);
-        }
+        Players.Make(Path.Combine(place, "players"), installs: true);
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(place, "players", "web")).FullName, "index.html"), "{{engine}} {{game}}");
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Fener", shelf.Home)));
         window.UpdateLayout();
         Click(All<Button>().Single(one => one.Name == "Export"));
         var model = Panel<ExportViewModel>(BuiltInPanels.Export);
-        await Until(() => model.Targets.Count == 4 && model.IsSettled, "the systems");
+        await Until(() => model.Targets.Count == 5 && model.IsSettled, "the systems");
         window.UpdateLayout();
         var view = Named<ExportView>();
         T Of<T>(string name)

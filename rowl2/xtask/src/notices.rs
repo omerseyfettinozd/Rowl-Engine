@@ -7,7 +7,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-const PLAYERS: [&str; 2] = ["rowl-player", "rowl-player-android"];
+const PLAYERS: [&str; 3] = ["rowl-player", "rowl-player-android", "rowl-setup"];
 const SYSTEMS: [&str; 4] = [
     "x86_64-unknown-linux-gnu",
     "x86_64-pc-windows-gnu",

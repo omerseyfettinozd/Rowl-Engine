@@ -95,6 +95,7 @@ impl Game {
             title: player.title().to_owned(),
             size: [1280.0, 720.0],
             fullscreen: false,
+            ..WindowSettings::default()
         };
         let player = Rc::new(RefCell::new(player));
         let wishes = Rc::new(Wishes::default());

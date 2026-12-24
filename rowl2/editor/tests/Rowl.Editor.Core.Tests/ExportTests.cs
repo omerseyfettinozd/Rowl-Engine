@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.IO.Compression;
 using System.Text.Json.Nodes;
+using Rowl.Tests;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Exporting;
@@ -36,11 +37,7 @@ public sealed class ExportTests : IDisposable
     {
         Words.Language = "tr";
         ProjectSession.IsSilent = true;
-        foreach (var (system, player) in new[] { ("linux", "rowl-player"), ("windows", "rowl-player.exe") })
-        {
-            var folder = Directory.CreateDirectory(Path.Combine(place, "players", $"{system}-x86_64")).FullName;
-            File.WriteAllText(Path.Combine(folder, player), system);
-        }
+        Players.Make(Path.Combine(place, "players"));
     }
 
     public void Dispose() => Directory.Delete(place, recursive: true);
@@ -97,6 +94,24 @@ public sealed class ExportTests : IDisposable
         await Until(() => !panel.IsBusy, "the games again");
         Assert.Equal(2, panel.Made.Count);
     });
+
+    [Fact]
+    public void A_game_for_Windows_is_one_file_that_installs_it()
+    {
+        Players.Make(Path.Combine(place, "players"), installs: true);
+        With(async (shell, panel) =>
+        {
+            Assert.True(panel.IsChosen(For(panel, "setup")));
+            Assert.False(panel.IsChosen(For(panel, "windows")));
+            panel.Start();
+            await Until(() => !panel.IsBusy, "the game");
+            Assert.Null(panel.Notice);
+            var game = Assert.Single(panel.Made);
+            Assert.EndsWith("-setup.exe", game.Name, StringComparison.Ordinal);
+            using var zip = ZipFile.OpenRead(game.File);
+            Assert.Contains(zip.Entries, one => one.FullName == "files/game.rowlpkg");
+        });
+    }
 
     [Fact]
     public void A_game_for_the_web_is_played_in_a_browser_of_this_device()
@@ -296,7 +311,7 @@ public sealed class ExportTests : IDisposable
         Assert.Equal(panel.Folder, chosen);
         panel.Start();
         await Until(() => !panel.IsBusy, "the end");
-        Assert.StartsWith("Windows: Dosya yazılamadı", panel.Notice, StringComparison.Ordinal);
+        Assert.StartsWith("Windows, kurulumsuz: Dosya yazılamadı", panel.Notice, StringComparison.Ordinal);
         Assert.Empty(panel.Made);
     });
 

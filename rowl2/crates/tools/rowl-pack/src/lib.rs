@@ -12,6 +12,7 @@ mod manifest;
 mod names;
 mod sign;
 mod web;
+mod windows;
 
 use std::fmt;
 use std::io::{self, Write};

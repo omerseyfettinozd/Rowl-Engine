@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use zip::{CompressionMethod, ZipWriter};
 
 use crate::export::{ExportError, NOTICES, Target, copy, failed, icon_of, plain};
-use crate::{GoesOn, MAX_FILE};
+use crate::{GoesOn, MAX_FILE, icon};
 
 /// Some places for web sites take no larger files.
 const PART: u64 = 24 << 20;
@@ -165,6 +165,8 @@ pub(crate) fn web(
 
     own(project, OWN, &mut page)?;
     let icon = icon_of(about, project)?;
+    let icon = icon.as_ref().map(icon::png).transpose();
+    let icon = icon.map_err(ExportError::Icon)?;
     let has_icon = page.iter().any(|(name, _)| name == "icon.png");
     if let Some(icon) = icon.filter(|_| !has_icon) {
         page.push(("icon.png".to_owned(), icon));

@@ -11,3 +11,15 @@ mod message;
 
 pub use catalog::{Catalog, Languages, known_languages, parts, tag};
 pub use message::{check, say};
+use rowl_schema::{Document, Locale};
+
+/// The words that the engine brings along, for its screens and for the installer of a game.
+pub fn own() -> Vec<Locale> {
+    let own = [
+        include_str!("../words/en.json"),
+        include_str!("../words/tr.json"),
+    ];
+    let own = own.iter();
+    own.filter_map(|own| Locale::from_json(own.as_bytes()).ok())
+        .collect()
+}

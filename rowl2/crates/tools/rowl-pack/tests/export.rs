@@ -124,11 +124,14 @@ fn a_game_for_a_computer_is_one_folder() {
         "{missing:?}"
     );
     desk.player("linux-x86_64/rowl-player", b"runs on Linux");
-    desk.player("windows-x86_64/rowl-player.exe", b"runs on Windows");
+    desk.player(
+        "windows-x86_64/rowl-player.exe",
+        &program(b"runs on Windows"),
+    );
     desk.player("NOTICES.txt", b"thanks");
     assert!(Target::Linux.is_there(&desk.0.join("players")));
     let names = Target::ALL.map(Target::name);
-    assert_eq!(names, ["linux", "windows", "android", "web"]);
+    assert_eq!(names, ["linux", "windows", "setup", "android", "web"]);
     assert_eq!(names.map(Target::named), Target::ALL.map(Some));
 
     let made = desk.export(&game, Target::Linux).unwrap();
@@ -141,7 +144,7 @@ fn a_game_for_a_computer_is_one_folder() {
     let folder = |name: &str| format!("Deniz_ Feneri/{name}");
     assert_eq!(
         names,
-        ["Deniz_ Feneri", "game.rowlpkg", "NOTICES.txt"].map(folder)
+        ["Deniz_ Feneri", "NOTICES.txt", "install.sh", "game.rowlpkg"].map(folder)
     );
     let mode = zip.by_name(&folder("Deniz_ Feneri")).unwrap().unix_mode();
     assert_eq!(mode.unwrap() & 0o777, 0o755);
@@ -157,13 +160,151 @@ fn a_game_for_a_computer_is_one_folder() {
     );
 
     let made = desk.export(&game, Target::Windows).unwrap();
-    assert_eq!(
-        read(&mut open(&made), &folder("Deniz_ Feneri.exe")),
-        b"runs on Windows"
-    );
+    let made = read(&mut open(&made), &folder("Deniz_ Feneri.exe"));
+    assert_eq!(code(&made), b"runs on Windows");
     // Nothing half done is left.
     let both = ["linux", "windows"].map(|name| format!("Deniz_ Feneri-1.2.3-{name}.zip"));
     assert_eq!(desk.made(), both);
+}
+
+/// The least that Windows takes for a program, with this in place of code.
+fn program(code: &[u8]) -> Vec<u8> {
+    let mut file = vec![0; 0x400];
+    let mut put = |at: usize, data: &[u8]| file[at..at + data.len()].copy_from_slice(data);
+    let four = u32::to_le_bytes;
+    put(0, b"MZ");
+    put(0x3c, &four(0x80));
+    put(0x80, b"PE\0\0\x64\x86\x01\0");
+    // How long the next header is, and that it is a program for 64 bits.
+    put(0x94, &[0xf0, 0, 0x22, 0]);
+    put(0x98, &[0x0b, 0x02]);
+    for (at, number) in [
+        (0xa8, 0x1000),
+        (0xb0, 0x40_0000),
+        (0xb8, 0x1000),
+        (0xbc, 0x200),
+        (0xd0, 0x2000),
+        (0xd4, 0x200),
+        (0x104, 16),
+    ] {
+        put(at, &four(number));
+    }
+    put(0x188, b".text");
+    for (at, number) in [
+        (0x190, code.len() as u32),
+        (0x194, 0x1000),
+        (0x198, 0x200),
+        (0x19c, 0x200),
+    ] {
+        put(at, &four(number));
+    }
+    put(0x200, code);
+    file
+}
+
+/// What was put into a [`program`], if it still is one.
+fn code(program: &[u8]) -> &[u8] {
+    let whole = editpe::Image::parse(program).unwrap();
+    let first = whole.section_header(0_usize).unwrap();
+    let (at, size) = (first.pointer_to_raw_data, first.virtual_size);
+    &program[at as usize..][..size as usize]
+}
+
+/// The name, the number and the icons that Windows shows for it.
+fn looks(program: &[u8]) -> (String, String, usize) {
+    let whole = editpe::Image::parse(program).unwrap();
+    let resources = whole.resource_directory().unwrap();
+    let info = resources.get_version_info().unwrap().unwrap();
+    let text = |key: &str| info.strings[0].strings[key].clone();
+    let icons = resources.root().get(editpe::ResourceEntryName::ID(3));
+    let icons = icons
+        .and_then(|icons| icons.as_table())
+        .map_or(0, |icons| icons.entries().len());
+    (text("ProductName"), text("ProductVersion"), icons)
+}
+
+#[test]
+fn a_program_for_windows_looks_like_the_game() {
+    let desk = Desk::new("looks");
+    let game = project(|project| project.icon = Some("asset:images/icon.png".to_owned()));
+    let players = desk.0.join("players");
+    desk.player("windows-x86_64/rowl-setup.exe", &program(b"installs"));
+    // The game itself is missing.
+    assert!(!Target::Setup.is_there(&players));
+    let missing = desk.export(&game, Target::Setup);
+    assert!(
+        matches!(missing, Err(ExportError::NoPlayer(_))),
+        "{missing:?}"
+    );
+    desk.player("windows-x86_64/rowl-player.exe", &program(b"plays"));
+    assert!(Target::Setup.is_there(&players));
+
+    let made = desk.export(&game, Target::Windows).unwrap();
+    let mut zip = open(&made);
+    let player = read(&mut zip, "Deniz_ Feneri/Deniz_ Feneri.exe");
+    assert_eq!(code(&player), b"plays");
+    let name = "Deniz: Feneri".to_owned();
+    assert_eq!(looks(&player), (name.clone(), "1.2.3".to_owned(), 6));
+    let icon = image::load_from_memory(&read(&mut zip, "Deniz_ Feneri/icon.png")).unwrap();
+    assert_eq!((icon.width(), icon.height()), (40, 40));
+
+    let made = desk.export(&game, Target::Setup).unwrap();
+    assert_eq!(made.file_name().unwrap(), "Deniz_ Feneri-1.2.3-setup.exe");
+    let whole = fs::read(&made).unwrap();
+    assert_eq!(code(&whole), b"installs");
+    assert_eq!(looks(&whole).0, name);
+    let mut zip = open(&made);
+    let info: serde_json::Value = serde_json::from_slice(&read(&mut zip, "setup.json")).unwrap();
+    assert_eq!(info["name"], "Deniz: Feneri");
+    assert_eq!(info["folder"], "Deniz_ Feneri");
+    assert_eq!(info["program"], "Deniz_ Feneri.exe");
+    let files: Vec<_> = info["files"].as_array().unwrap().iter().collect();
+    assert_eq!(files, ["Deniz_ Feneri.exe", "icon.png", "game.rowlpkg"]);
+    let mut size = 0;
+    for name in &files {
+        let name = format!("files/{}", name.as_str().unwrap());
+        size += read(&mut zip, &name).len();
+    }
+    assert_eq!(info["size"], size);
+    assert_eq!(read(&mut zip, "files/Deniz_ Feneri.exe"), player);
+    let game = Files::package(read(&mut zip, "files/game.rowlpkg")).unwrap();
+    assert_eq!(game.asset("asset:audio/sea.ogg").unwrap(), b"waves");
+
+    desk.player("windows-x86_64/rowl-setup.exe", b"no program");
+    let done = desk.export(&project(|_| {}), Target::Setup);
+    assert!(
+        matches!(done, Err(ExportError::BadPlayer(Target::Setup))),
+        "{done:?}"
+    );
+}
+
+#[test]
+fn an_installer_speaks_every_language_of_the_game() {
+    let desk = Desk::new("speaks");
+    desk.player("windows-x86_64/rowl-setup.exe", &program(b"installs"));
+    desk.player("windows-x86_64/rowl-player.exe", &program(b"plays"));
+    let game = project(|project| project.languages = vec!["tr".to_owned(), "de".to_owned()]);
+    for (language, word) in [("de", "Installieren"), ("tr", "Hadi kur")] {
+        let text = format!(
+            r#"{{"format": "rowl.locale/1", "locale": "{language}",
+                "words": {{"setup_install": "{word}", "start": "x"}}, "entries": {{}}}}"#
+        );
+        let path = RelPath::new(&format!("locales/{language}.json")).unwrap();
+        game.write(&path, text.as_bytes()).unwrap();
+    }
+    let mut zip = open(&desk.export(&game, Target::Setup).unwrap());
+    let info: serde_json::Value = serde_json::from_slice(&read(&mut zip, "setup.json")).unwrap();
+    let words = info["words"].as_array().unwrap();
+    let languages: Vec<_> = words.iter().map(|one| &one[0]).collect();
+    assert_eq!(languages, ["tr", "de", "en"]);
+    let say = |at: usize, word: &str| words[at][1][word].as_str().unwrap_or_default().to_owned();
+    assert_eq!(say(0, "setup_install"), "Hadi kur");
+    assert_eq!(say(0, "setup_cancel"), "Vazgeç");
+    assert_eq!(say(1, "setup_install"), "Installieren");
+    // What the author did not translate is there all the same.
+    assert_ne!(say(1, "setup_cancel"), "");
+    assert_eq!(say(2, "setup_install"), "Install");
+    assert_eq!(say(0, "start"), "");
 }
 
 fn base() -> Vec<u8> {

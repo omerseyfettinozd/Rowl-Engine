@@ -9,19 +9,22 @@ publish.workspace = true
 
 [dependencies]
 blake3.workspace = true
+editpe.workspace = true
 flate2.workspace = true
 getrandom.workspace = true
 image.workspace = true
 p256.workspace = true
 rowl-basis = { workspace = true, features = ["encoder"] }
+rowl-l10n.workspace = true
 rowl-platform.workspace = true
 rowl-schema.workspace = true
 rowl-vfs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
 rowl-game.workspace = true
 
 [lints]

@@ -61,6 +61,7 @@ fn play(
         title: player.title().to_owned(),
         size: [1280.0, 720.0],
         fullscreen: true,
+        ..WindowSettings::default()
     };
     if cfg!(feature = "trial") {
         // Some phones keep no log, and this folder can be read from a computer.

@@ -5,7 +5,7 @@
 //!
 //! ```text
 //! linux-x86_64/rowl-player
-//! windows-x86_64/rowl-player.exe
+//! windows-x86_64/rowl-player.exe and rowl-setup.exe
 //! android/player.apk
 //! web/index.html and what belongs to it
 //! NOTICES.txt
@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use image::RgbaImage;
 use rowl_platform::{RelPath, Storage};
 use rowl_schema::{Project, ProjectSet};
 use zip::write::SimpleFileOptions;
@@ -27,10 +28,13 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::manifest::{Manifest, manifest};
 use crate::names::{app_id, file_name, is_app_id, version_number};
 use crate::web::web;
-use crate::{AuthorKey, GoesOn, MAX_FILE, Making, PackError, icon, pack, sign};
+use crate::{AuthorKey, GoesOn, MAX_FILE, Making, PackError, icon, pack, sign, windows};
 
 /// The game beside or inside of its player.
 pub const GAME: &str = "game.rowlpkg";
+/// The icon beside a game, for its window.
+const ICON: &str = "icon.png";
+const WINDOWS: &str = "windows-x86_64/rowl-player.exe";
 pub(crate) const NOTICES: &str = "NOTICES.txt";
 
 /// Where a game shall run.
@@ -40,6 +44,8 @@ pub enum Target {
     Linux,
     /// A computer with Windows; a zip file.
     Windows,
+    /// The same as one program that installs the game.
+    Setup,
     /// A phone or tablet with Android; an APK.
     Android,
     /// A browser; a zip file with a page.
@@ -48,13 +54,20 @@ pub enum Target {
 
 impl Target {
     /// All of them.
-    pub const ALL: [Self; 4] = [Self::Linux, Self::Windows, Self::Android, Self::Web];
+    pub const ALL: [Self; 5] = [
+        Self::Linux,
+        Self::Windows,
+        Self::Setup,
+        Self::Android,
+        Self::Web,
+    ];
 
-    /// `linux`, `windows`, `android` or `web`.
+    /// `linux`, `windows`, `setup`, `android` or `web`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Linux => "linux",
             Self::Windows => "windows",
+            Self::Setup => "setup",
             Self::Android => "android",
             Self::Web => "web",
         }
@@ -68,7 +81,8 @@ impl Target {
     pub(crate) fn player(self) -> &'static str {
         match self {
             Self::Linux => "linux-x86_64/rowl-player",
-            Self::Windows => "windows-x86_64/rowl-player.exe",
+            Self::Windows => WINDOWS,
+            Self::Setup => "windows-x86_64/rowl-setup.exe",
             Self::Android => "android/player.apk",
             Self::Web => "web/index.html",
         }
@@ -76,7 +90,9 @@ impl Target {
 
     /// Whether the folder has what is needed for this one.
     pub fn is_there(self, players: &Path) -> bool {
-        players.join(self.player()).is_file()
+        // The installer brings the player.
+        let player = self != Self::Setup || Self::Windows.is_there(players);
+        player && players.join(self.player()).is_file()
     }
 }
 
@@ -97,6 +113,8 @@ pub enum ExportError {
     Page,
     /// The icon is no picture; why.
     Icon(String),
+    /// Windows starts no program of this size.
+    TooLarge,
     /// The game cannot be written.
     Write(io::Error),
     /// Somebody did not want to wait.
@@ -113,6 +131,7 @@ impl fmt::Display for ExportError {
             Self::AppId(id) => write!(f, "`{id}` is no name such as com.example.game"),
             Self::Page => write!(f, "web/index.html has no {{{{engine}}}} or no {{{{game}}}}"),
             Self::Icon(why) => write!(f, "the icon cannot be used: {why}"),
+            Self::TooLarge => write!(f, "the game is too large for one program"),
             Self::Write(error) => write!(f, "{error}"),
             Self::Stopped => write!(f, "stopped"),
         }
@@ -206,7 +225,12 @@ pub fn export(
     goes_on: GoesOn<'_>,
 ) -> Result<PathBuf, ExportError> {
     let about = about(project).ok_or(ExportError::NoProject)?;
-    let player = File::open(players.join(to.player())).map_err(|error| match error.kind() {
+    let player = if to == Target::Setup {
+        Target::Windows
+    } else {
+        to
+    };
+    let player = File::open(players.join(player.player())).map_err(|error| match error.kind() {
         io::ErrorKind::NotFound => ExportError::NoPlayer(to),
         _ => ExportError::Write(error),
     })?;
@@ -215,6 +239,7 @@ pub fn export(
     let ending = match to {
         Target::Linux => "-linux.zip",
         Target::Windows => "-windows.zip",
+        Target::Setup => "-setup.exe",
         Target::Android => ".apk",
         Target::Web => "-web.zip",
     };
@@ -248,8 +273,28 @@ pub fn export(
             file
         }
         Target::Web => web(players, packed, &notices, &about, project, file, goes_on)?,
-        Target::Linux | Target::Windows => {
-            computer(to, player, packed, &notices, &name, file, goes_on)?
+        Target::Linux | Target::Windows | Target::Setup => {
+            let picture = icon_of(&about, project)?;
+            let small = picture.as_ref().map(icon::png).transpose();
+            let small = small.map_err(ExportError::Icon)?;
+            let icon = picture.as_ref().zip(small.as_deref());
+            let mut program = Vec::new();
+            copy(&mut &player, &mut program, goes_on)?;
+            if to != Target::Linux {
+                let dressed = windows::dressed(&program, &about, picture.as_ref(), None);
+                program = dressed.map_err(|_| ExportError::BadPlayer(to))?;
+            }
+            let parts = Parts {
+                program: &program,
+                game: packed,
+                icon,
+                notices: &notices,
+            };
+            if to == Target::Setup {
+                windows::setup(players, parts, &about, project, file, goes_on)?
+            } else {
+                computer(to, parts, &name, file, goes_on)?
+            }
         }
     };
     file.sync_all()?;
@@ -261,11 +306,29 @@ pub fn export(
     Ok(target)
 }
 
-/// The icon of the game as a PNG file, if it has one.
+/// What a game on a computer is made of.
+pub(crate) struct Parts<'a> {
+    pub(crate) program: &'a [u8],
+    pub(crate) game: File,
+    /// As a picture and as a file.
+    pub(crate) icon: Option<(&'a RgbaImage, &'a [u8])>,
+    pub(crate) notices: &'a [u8],
+}
+
+impl Parts<'_> {
+    /// The files beside the program and the game.
+    pub(crate) fn small(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        let icon = self.icon.map(|(_, file)| (ICON, file));
+        let notices = (!self.notices.is_empty()).then_some((NOTICES, self.notices));
+        icon.into_iter().chain(notices)
+    }
+}
+
+/// The icon of the game, if it has one: the middle of its picture.
 pub(crate) fn icon_of(
     about: &Project,
     project: &Arc<dyn Storage>,
-) -> Result<Option<Vec<u8>>, ExportError> {
+) -> Result<Option<RgbaImage>, ExportError> {
     let Some(name) = &about.icon else {
         return Ok(None);
     };
@@ -274,7 +337,7 @@ pub(crate) fn icon_of(
     let path = path.map_err(|error| ExportError::Icon(error.to_string()))?;
     let file = project.read(&path, MAX_FILE);
     let file = file.map_err(|error| ExportError::Icon(error.to_string()))?;
-    icon::icon(&file).map(Some).map_err(ExportError::Icon)
+    icon::square(&file).map(Some).map_err(ExportError::Icon)
 }
 
 pub(crate) fn plain() -> SimpleFileOptions {
@@ -288,11 +351,20 @@ pub(crate) fn failed(error: zip::result::ZipError) -> ExportError {
     ExportError::Write(error.into())
 }
 
+/// Puts the game into the menu, for whoever finds it before `--install`.
+const INSTALL: &str = "#!/bin/sh
+# Puts the game into the menu of this computer; with --uninstall takes it out again.
+cd \"$(dirname \"$0\")\" && exec ./{name} \"${1:---install}\"
+";
+
+/// A name as a shell reads it.
+fn quoted(name: &str) -> String {
+    format!("'{}'", name.replace('\'', "'\\''"))
+}
+
 fn computer(
     to: Target,
-    mut player: File,
-    mut game: File,
-    notices: &[u8],
+    mut parts: Parts<'_>,
     name: &str,
     file: File,
     goes_on: GoesOn<'_>,
@@ -304,16 +376,21 @@ fn computer(
     let runs = small.unix_permissions(0o755);
     zip.start_file(format!("{name}/{name}{ending}"), runs)
         .map_err(failed)?;
-    copy(&mut player, &mut zip, goes_on)?;
-    let large = game.metadata()?.len() >= u64::from(u32::MAX);
+    copy(&mut parts.program, &mut zip, goes_on)?;
+    for (file, mut data) in parts.small() {
+        zip.start_file(format!("{name}/{file}"), small)
+            .map_err(failed)?;
+        copy(&mut data, &mut zip, goes_on)?;
+    }
+    if to == Target::Linux {
+        zip.start_file(format!("{name}/install.sh"), runs)
+            .map_err(failed)?;
+        zip.write_all(INSTALL.replace("{name}", &quoted(name)).as_bytes())?;
+    }
+    let large = parts.game.metadata()?.len() >= u64::from(u32::MAX);
     zip.start_file(format!("{name}/{GAME}"), plain().large_file(large))
         .map_err(failed)?;
-    copy(&mut game, &mut zip, goes_on)?;
-    if !notices.is_empty() {
-        zip.start_file(format!("{name}/{NOTICES}"), small)
-            .map_err(failed)?;
-        zip.write_all(notices)?;
-    }
+    copy(&mut parts.game, &mut zip, goes_on)?;
     let file = zip.finish().map_err(failed)?;
     Ok(file.into_inner().map_err(io::IntoInnerError::into_error)?)
 }
@@ -349,6 +426,8 @@ fn phone(
         upright: about.resolution[1] > about.resolution[0],
     };
     let icon = icon_of(about, project)?;
+    let icon = icon.as_ref().map(icon::phone).transpose();
+    let icon = icon.map_err(ExportError::Icon)?;
     let mut zip = ZipWriter::new(BufWriter::new(file));
     let small = plain().compression_method(CompressionMethod::Deflated);
     for index in 0..base.len() {

@@ -26,10 +26,12 @@ for system in "${@:-linux}"; do
       # Between flags there is a sign of its own, since the folder may have a space in its name.
       flags="-Ctarget-feature=+crt-static"$'\x1f'"-Lnative=$library"$'\x1f'"-Clink-arg=-static"
       CARGO_ENCODED_RUSTFLAGS=$flags \
-        cargo build --locked --release -p rowl-player --target x86_64-pc-windows-gnu
+        cargo build --locked --release -p rowl-player -p rowl-setup --target x86_64-pc-windows-gnu
       mkdir -p "$folder/windows-x86_64"
-      x86_64-w64-mingw32-strip -o "$folder/windows-x86_64/rowl-player.exe" \
-        target/x86_64-pc-windows-gnu/release/rowl-player.exe
+      for program in rowl-player rowl-setup; do
+        x86_64-w64-mingw32-strip -o "$folder/windows-x86_64/$program.exe" \
+          "target/x86_64-pc-windows-gnu/release/$program.exe"
+      done
       ;;
     android) apps/rowl-player-android/build.sh "$folder/android/player.apk" arm64-v8a x86_64 ;;
     web) apps/rowl-player-web/build.sh "$folder/web" ;;

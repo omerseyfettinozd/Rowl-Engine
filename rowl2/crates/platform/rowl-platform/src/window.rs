@@ -28,8 +28,13 @@ const MOUSE: Pointer = Pointer {
 const LINE: f64 = 40.0;
 
 /// How a window starts.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct WindowSettings {
+    /// What the system knows the program by. Linux finds its icon and its name in the menu so.
+    pub id: String,
+    /// The picture for its title bar and for the list of windows: width and height, and then red,
+    /// green, blue and how solid it is for each pixel.
+    pub icon: Option<([u32; 2], Vec<u8>)>,
     /// Shown in its title bar.
     pub title: String,
     /// Width and height as they would be on a screen of normal density.
@@ -267,7 +272,24 @@ impl<A: WindowApp> ApplicationHandler<Key> for Runner<A> {
         #[cfg(not(target_arch = "wasm32"))]
         let attributes = {
             let [width, height] = self.settings.size;
-            attributes.with_inner_size(winit::dpi::LogicalSize::new(width, height))
+            let icon = self
+                .settings
+                .icon
+                .take()
+                .and_then(|([width, height], pixels)| {
+                    winit::window::Icon::from_rgba(pixels, width, height)
+                        .inspect_err(|error| tracing::warn!("the icon cannot be used: {error}"))
+                        .ok()
+                });
+            attributes
+                .with_window_icon(icon)
+                .with_inner_size(winit::dpi::LogicalSize::new(width, height))
+        };
+        #[cfg(target_os = "linux")]
+        let attributes = {
+            use winit::platform::wayland::WindowAttributesExtWayland;
+            // It is the same for X11.
+            attributes.with_name(&self.settings.id, "")
         };
         match events.create_window(attributes) {
             Ok(window) => {

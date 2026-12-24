@@ -2,12 +2,14 @@
 #![deny(unsafe_code)]
 
 mod home;
+mod menu;
 mod record;
 mod report;
 mod trial;
 mod watched;
 
 pub use home::{device, saves};
+pub use menu::{into_menu, name_for_systems, out_of_menu};
 pub use record::Records;
 pub use report::{Report, about};
 pub use rowl_stage::{Player, Reopen};

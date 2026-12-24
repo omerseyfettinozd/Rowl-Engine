@@ -193,9 +193,11 @@ public sealed class LessonLayer : Panel
                     {
                         ring = AreaOf(found)?.Inflate(3);
                         // Until it was seen once: afterwards somebody may want to see something else.
-                        if (brought != step)
+                        // But when the card grows, the panel gets smaller, and nobody wanted that.
+                        var now = (step, scope.Bounds.Size);
+                        if (brought != now)
                         {
-                            (brought, tries) = (step, 5);
+                            (brought, tries) = (now, 5);
                         }
                         tries = ring is null ? tries - 1 : 0;
                         if (tries > 0)
@@ -218,8 +220,8 @@ public sealed class LessonLayer : Panel
         }
     }
 
-    /// <summary>The step whose control was brought to where it can be seen.</summary>
-    private LessonStep? brought;
+    /// <summary>The step whose control was brought to where it can be seen, and how large its panel was.</summary>
+    private (LessonStep, Size)? brought;
 
     private int tries;
 

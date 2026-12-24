@@ -29,7 +29,7 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 105 | Web çıktısı | **Bitti.** Editör tek zip verir; içindekiler herhangi bir sunucuda açılır |
 | 106 | Oyunun çökme kaydı ve sorun çıktısı | **Bitti.** Çöken oyun yanında okunur bir dosya bırakır; oyuncu tek düğmeyle paylaşabilir |
 | 107 | Oyun kumandası, tam ekran ve komut satırı denetimi | **Bitti.** Envanterdeki satırlar sınamalı |
-| 108 | Kurulum: Linux ve Windows | Linux'ta menü kaydı; Windows'ta kurucu Wine'da kurar ve kaldırır |
+| 108 | Kurulum: Linux ve Windows | **Bitti.** Linux'ta menü kaydı; Windows'ta kurucu Wine'da kurar ve kaldırır |
 | 109 | Google Play paketi (AAB) | `bundletool` doğrular, emülatörde kurulur |
 | 110 | Oyun güncellemesi (K39) | Fark paketi uygulanır; bozuk paket reddedilir; eski kayıt açılır |
 | 111 | Editörün kendi paketi ve güncellenmesi | İki yuvalı kurulum; bozuk güncellemede eski sürüm açılır |
@@ -44,7 +44,8 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | İş | Commit | Ne oldu |
 |---|---|---|
 | 104, 105 | `883aa5c` | Web oyuncusu ve editörden web çıktısı; ayrıntı `derleme-dagitim.md` |
-| 106, 107 | bu commit | Aşağıda |
+| 106, 107 | `4117c18` | Aşağıda |
+| 108 | bu commit | Aşağıda |
 
 ### Çökme raporu (iş 106)
 
@@ -72,3 +73,11 @@ Android'de çubuk ve çapraz için `android-activity` kitaplığının değişti
 Tam ekran F11 ve ayarlar ekranından açılıp kapanır, seçim saklanır (`fullscreen` ayarı; yazar projede ilk hâlini verebilir). `--window` her zaman pencerede açar. Komut satırında eski motordan `--width`, `--height`, `--title`, `--title-state`, `--no-vsync` ve `--print-game-identity` alınmadı: boyutu ve adı proje söyler, ötekiler eski sınama düzenine aitti.
 
 Denenen: Linux'ta ve Android emülatöründe sanal kumanda aygıtı (`uinput`), Chrome ve Firefox'ta sahte `Gamepad`. Gerçek kumanda ve Windows denenmedi.
+
+### Kurulum (iş 108)
+
+**Windows:** editörün "Windows" çıktısı tek `…-setup.exe` dosyasıdır. Oyunu yalnız o kullanıcı için `%LOCALAPPDATA%\Programs\<ad>` klasörüne kurar (yönetici izni gerekmez), Başlat menüsüne ve istenirse masaüstüne koyar, Windows'un uygulama listesine yazar. Aynı dosyanın yenisi kurulu oyunu günceller; oyun açıkken güncellemez, söyler; yarıda kalan güncellemede eski oyun geri gelir. Kaldırınca yalnız kendi koyduğu dosyalar gider; oyuncunun klasöre koyduğu dosya ve kayıtlar kalır. `/S` soru sormaz. Pencerede ve exe'de oyunun simgesi, adı, sürümü görünür. Sözcükler projenin dillerindedir (`setup_*`), yazar değiştirebilir. Sınır 4 GB; üstünde "Windows, kurulumsuz" (zip) seçilir.
+
+**Linux:** zip içindeki `install.sh` oyunu uygulama menüsüne ekler, `install.sh --uninstall` çıkarır; oyun açıldığı klasörde kalır.
+
+Denenen: Wine'da kurma, oyunu açma, güncelleme, açıkken güncelleme ve kaldırma (pencereyle ve `/S` ile); Linux'ta menü kaydı ve gerçek pencere. Gerçek Windows denenmedi. Kurucu imzasızdır, Windows ilk açılışta uyarır; imza için yazarın kendi sertifikası gerekir. AppImage, Flatpak, deb ve rpm yok.

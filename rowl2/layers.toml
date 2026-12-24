@@ -164,6 +164,12 @@ unsafe_modules = ["src/start.rs"]
 [crates.rowl-player-ios]
 layer = 5
 
+[crates.rowl-setup]
+layer = 5
+internal = []
+# unsafe: windows, folders, shortcuts and the registry of Windows
+unsafe_modules = ["src/system.rs"]
+
 [crates.rowl-player-web]
 layer = 5
 # unsafe: one memory and one start for Rust and C++

@@ -4,30 +4,22 @@
 use std::collections::BTreeMap;
 
 use rowl_l10n::{Catalog, Languages, parts};
-use rowl_schema::{Document, Locale, ProjectSet, Screen, Value};
+use rowl_schema::{ProjectSet, Screen, Value};
 use rowl_ui::Data;
 
 use crate::play::Play;
 
-const OWN: [&str; 2] = [
-    include_str!("../words/en.json"),
-    include_str!("../words/tr.json"),
-];
-
 /// The words that the engine has for its screens in a language, as far as it knows it.
 pub fn own_words(language: &str) -> BTreeMap<String, String> {
-    let own = OWN.iter();
-    let own = own.filter_map(|own| Locale::from_json(own.as_bytes()).ok());
-    let mut own = own.filter(|own| parts(language).any(|part| part == own.locale));
+    let mut own = rowl_l10n::own()
+        .into_iter()
+        .filter(|own| parts(language).any(|part| part == own.locale));
     own.next().map(|own| own.words).unwrap_or_default()
 }
 
 /// The languages of a project.
 pub fn languages(project: &ProjectSet) -> Languages {
-    let own = OWN
-        .iter()
-        .filter_map(|own| Locale::from_json(own.as_bytes()).ok());
-    Languages::new(project, &own.collect::<Vec<_>>())
+    Languages::new(project, &rowl_l10n::own())
 }
 
 /// What screens know of the language: every word as `word_<name>`, and those to choose from.

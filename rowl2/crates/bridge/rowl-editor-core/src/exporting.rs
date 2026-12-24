@@ -111,6 +111,7 @@ fn code(error: &ExportError) -> &'static str {
         ExportError::AppId(_) => "app_id",
         ExportError::Icon(_) => "icon",
         ExportError::Page => "page",
+        ExportError::TooLarge => "too_large",
         ExportError::Stopped => "stopped",
     }
 }

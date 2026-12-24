@@ -232,7 +232,7 @@
 ```
 
 - **`entries`** kimlikle çalışır: satır, seçenek, soru, karakter, sahne, oyunun adı ve yazarın ekranındaki her parça. `alt_text` ekran okuyucu içindir.
-- **`words`** hazır ekranların sözcükleridir (`{word_start}`). Yazar yenisini de ekler. Motorun Türkçesi ve İngilizcesi `rowl-stage/words/` içinde; başka dilde eksik kalan sözcük ana dilden gelir.
+- **`words`** hazır ekranların sözcükleridir (`{word_start}`). Yazar yenisini de ekler. Motorun Türkçesi ve İngilizcesi `rowl-l10n/words/` içinde; başka dilde eksik kalan sözcük ana dilden gelir.
 - **Sıra:** seçilen dil (`de-AT` → `de`) → projenin ilk dili → yazarın yazdığı metin. Bozuk satır atlanır ve `schema.bad_translation` ile bildirilir, dilin kalanı çalışır.
 - **Sayıya göre değişen metin** Fluent biçimindedir (K18): `{ $para -> [0] Param yok [one] Bir liram var *[other] {$para} liram var }`. Tek satırda da yazılır. Her metin kendi dilinin çoğul kuralına uyar. Kesin sayı, çoğul türünden önce gelir. Biçim yalnız okunur, seçimi `rowl-l10n` yapar.
 - **Dile özel resim, ses, yazı tipi:** `assets/locales/de/images/tabela.png`, Almancada `images/tabela.png` yerine geçer. Ayar gerekmez.

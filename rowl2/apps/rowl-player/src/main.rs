@@ -13,7 +13,10 @@ use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
 use rowl_platform::{MemoryStorage, folders};
-use rowl_player::{Player, Records, Report, Trial, Watched, about, device, saves};
+use rowl_player::{
+    Player, Records, Report, Trial, Watched, about, device, into_menu, name_for_systems,
+    out_of_menu, saves,
+};
 use rowl_render::GpuWish;
 use rowl_stage::{Play, Setup, Studio};
 use rowl_util::Id;
@@ -22,6 +25,7 @@ use tracing_subscriber::prelude::*;
 
 /// The game beside its player.
 const GAME: &str = "game.rowlpkg";
+const ICON: &str = "icon.png";
 
 const HELP: &str = "rowl-player <project folder or .rowlpkg file> [options]
 
@@ -31,6 +35,8 @@ Without a project it plays the file game.rowlpkg beside this program.
   --slot <name>      begin with this save: 1, 2 and so on, auto or quick
   --gpu <which>      low, high, or a part of the name of a graphics card
   --window           do not fill the screen
+  --install          put the game into the menu of this computer (Linux), and end
+  --uninstall        take it out of the menu again, and end
   --trial <file>     play by itself, write how fast it was to a file and end
   --shot <file.png>  write the first picture to a file and end
   --telemetry <dir>  write down what happens in the game. A project folder does so anyway, in the
@@ -46,6 +52,8 @@ struct Options {
     trial: Option<PathBuf>,
     slot: Option<String>,
     telemetry: Option<PathBuf>,
+    /// Whether the game shall be in the menu.
+    menu: Option<bool>,
     /// A player started it, not an author.
     alone: bool,
 }
@@ -61,6 +69,7 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         trial: None,
         slot: None,
         telemetry: None,
+        menu: None,
         alone: false,
     };
     while let Some(arg) = args.next() {
@@ -73,6 +82,8 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             }
             "--gpu" => options.gpu = GpuWish::parse(&value()?),
             "--window" => options.window = true,
+            "--install" => options.menu = Some(true),
+            "--uninstall" => options.menu = Some(false),
             "--slot" => options.slot = Some(value()?),
             "--telemetry" => options.telemetry = Some(value()?.into()),
             "--shot" => options.shot = Some(value()?.into()),
@@ -87,6 +98,9 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         return Err("--slot does not go together with --scene, --shot or --trial".to_owned());
     }
     options.alone = folder.is_none();
+    if options.menu.is_some() && !(options.alone && cfg!(target_os = "linux")) {
+        return Err("only a game for Linux can put itself into the menu".to_owned());
+    }
     options.project = folder.or_else(beside).ok_or("which project?")?;
     Ok(options)
 }
@@ -95,6 +109,30 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
 fn beside() -> Option<PathBuf> {
     let game = std::env::current_exe().ok()?.with_file_name(GAME);
     game.is_file().then_some(game)
+}
+
+/// The picture beside the game.
+fn icon() -> Option<([u32; 2], Vec<u8>)> {
+    let file = std::env::current_exe().ok()?.with_file_name(ICON);
+    let picture = image::open(file).ok()?.into_rgba8();
+    Some((picture.dimensions().into(), picture.into_raw()))
+}
+
+/// Puts the game into the menu, or takes it out. Tells what happened.
+fn menu(files: &Files, into: bool) -> Result<String, Box<dyn Error>> {
+    let data = folders::user_data().ok_or("this system has no folder for menus")?;
+    let game = files.project()?;
+    let id = game.id.to_string();
+    if into {
+        let program = std::env::current_exe()?;
+        let icon = program.with_file_name(ICON);
+        let file = into_menu(&data, &id, &game.name, &program, &icon)?;
+        return Ok(format!("{} is in the menu: {}", game.name, file.display()));
+    }
+    Ok(match out_of_menu(&data, &id)? {
+        true => format!("{} is no longer in the menu", game.name),
+        false => format!("{} was not in the menu", game.name),
+    })
 }
 
 /// Opens a file with the program that the player likes for it.
@@ -124,6 +162,7 @@ fn start(
         }
         _ => Arc::new(MemoryStorage::default()),
     };
+    let id = files.project()?.id.to_string();
     let device = device(folders::user_state().map(|folder| folder.join("rowl")));
     let quiet = options.shot.is_some();
     let scene = options.scene;
@@ -159,6 +198,8 @@ fn start(
         player.stopped(Box::new(move || show(&last)));
     }
     let settings = WindowSettings {
+        id: name_for_systems(&id),
+        icon: options.alone.then(icon).flatten(),
         title: player.title().to_owned(),
         size: [1280.0, 720.0],
         fullscreen: !options.window && player.fullscreen(),
@@ -239,6 +280,18 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if let Some(into) = options.menu {
+        return match menu(&files, into) {
+            Ok(done) => {
+                println!("{done}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let watched = options.shot.is_none() && options.trial.is_none();
     let (report, last) = watched
         .then(|| keep_report(&files))
@@ -302,6 +355,7 @@ mod tests {
     #[test]
     fn a_line_that_makes_no_sense_says_why() {
         assert_eq!(wrong("game --width"), "--width is not known");
+        assert!(wrong("game --install").starts_with("only a game for Linux"));
         assert_eq!(wrong("game --slot"), "--slot needs a value");
         assert_eq!(wrong("game --scene here"), "here is not an id");
         assert_eq!(wrong("one two"), "only one project can be played");
