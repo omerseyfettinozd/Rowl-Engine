@@ -22,7 +22,8 @@ public sealed class WorkspaceBar : Border
     public WorkspaceBar()
     {
         Classes.Add("workspaces");
-        Child = all;
+        // On a phone there may be more of them than fit beside each other.
+        Child = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         AutomationProperties.SetName(this, Words.Get("Workspace.All"));
     }
 
@@ -52,6 +53,10 @@ public sealed class WorkspaceBar : Border
         {
             var front = button.Tag as string == desk.Current;
             button.Classes.Set("front", front);
+            if (front)
+            {
+                button.BringIntoView();
+            }
             AutomationProperties.SetItemStatus(button, front ? Words.Get("Panel.Front") : null);
         }
     }

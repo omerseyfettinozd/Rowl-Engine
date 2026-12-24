@@ -27,8 +27,8 @@
     <x:Double x:Key="CheckBoxMinHeight">28</x:Double>
 
     <ControlTheme x:Key="Rowl.Switch" TargetType="ToggleButton">
-      <Setter Property="Width" Value="30" />
-      <Setter Property="Height" Value="18" />
+      <Setter Property="MinWidth" Value="44" />
+      <Setter Property="MinHeight" Value="28" />
       <Setter Property="Background" Value="{DynamicResource Rowl.Button}" />
       <Setter Property="Foreground" Value="{DynamicResource Rowl.TextSecond}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineStrong}" />
@@ -37,9 +37,9 @@
         <ControlTemplate>
           <!-- The empty ground makes it easier to hit. -->
           <Panel Background="Transparent">
-            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+            <Border Width="30" Height="18" HorizontalAlignment="Right" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" />
-            <Ellipse x:Name="Knob" Width="12" Height="12" Margin="3" HorizontalAlignment="Left"
+            <Ellipse x:Name="Knob" Width="12" Height="12" Margin="0,0,15,0" HorizontalAlignment="Right"
                      Fill="{TemplateBinding Foreground}" />
           </Panel>
         </ControlTemplate>
@@ -49,7 +49,7 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource Rowl.AccentInk}" />
         <Style Selector="^ /template/ Ellipse#Knob">
-          <Setter Property="HorizontalAlignment" Value="Right" />
+          <Setter Property="Margin" Value="0,0,3,0" />
         </Style>
       </Style>
       <Style Selector="^:disabled">
@@ -244,7 +244,10 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="CornerRadius" Value="3" />
   </Style>
-  <Style Selector="Border.edge:pointerover, Border.edge:focus-visible">
+  <Style Selector="Border.edge > Border">
+    <Setter Property="CornerRadius" Value="3" />
+  </Style>
+  <Style Selector="Border.edge:pointerover > Border, Border.edge:focus-visible > Border">
     <Setter Property="Background" Value="{DynamicResource Rowl.Accent}" />
   </Style>
   <Style Selector="Border.drop">
@@ -269,6 +272,7 @@
 
   <!-- Boxes to write in and lists to choose from -->
   <Style Selector="TextBox">
+    <Setter Property="SelectionBrush" Value="{DynamicResource Rowl.Accent}" />
     <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Rowl.AccentInk}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -337,6 +341,24 @@
   <!-- Fingers need more room than a mouse. -->
   <Style Selector=":is(TopLevel).touch Button, :is(TopLevel).touch ListBoxItem, :is(TopLevel).touch ComboBox, :is(TopLevel).touch TextBox, :is(TopLevel).touch MenuItem, :is(TopLevel).touch ComboBoxItem">
     <Setter Property="MinHeight" Value="44" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch Border.box Border.head">
+    <Setter Property="Height" Value="44" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch Button.tab">
+    <Setter Property="Height" Value="40" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="MinWidth" Value="44" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch t|ColorLine">
+    <Setter Property="MinHeight" Value="32" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch t|ColorBox Button">
+    <Setter Property="MinWidth" Value="44" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch ToggleButton">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="MinWidth" Value="44" />
   </Style>
   <Style Selector=":is(TopLevel).touch Button.icon, :is(TopLevel).touch Button.close">
     <Setter Property="Width" Value="44" />

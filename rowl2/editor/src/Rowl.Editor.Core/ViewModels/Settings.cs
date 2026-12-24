@@ -23,10 +23,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <param name="service">Keeps what is chosen.</param>
     /// <param name="device">Whether the device itself has a light theme and strong contrast now.</param>
-    public SettingsViewModel(SettingsService service, Func<(bool Light, bool HighContrast)> device)
+    /// <param name="actions">What can have keys.</param>
+    /// <param name="languages">Keeps the languages that somebody adds.</param>
+    public SettingsViewModel(
+        SettingsService service, Func<(bool Light, bool HighContrast)> device, ActionRegistry actions, LanguageFolder languages)
     {
         this.service = service;
-        Pages = [new AppearancePage(service, device), new ColorsPage(service, device)];
+        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions)];
         Page = Pages[0];
         service.Changed += Refresh;
     }
@@ -160,6 +163,7 @@ public sealed partial class ColorsPage : SettingsPage
         var (light, now) = (Light, service.Now);
         var chosen = now.Colors(light);
         var colors = Palette.Make(light, chosen);
+        CanRestore &= before.Light == light;
         IsStrong = now.HighContrast ?? device().HighContrast;
         Theme = Words.Get("Settings.Colors.Theme", Words.Get(light ? "Theme.Light" : "Theme.Dark"));
         AnyChosen = chosen.Count > 0;
@@ -237,4 +241,197 @@ public sealed partial class ColorViewModel(string key, Action<string, Rgba?> cho
 
     [RelayCommand(CanExecute = nameof(IsChosen))]
     private void Reset() => choose(Key, null);
+}
+
+/// <summary>The languages of the editor. Anybody can add one, without waiting for us.</summary>
+public sealed partial class LanguagePage : SettingsPage
+{
+    private readonly SettingsService service;
+    private readonly LanguageFolder folder;
+
+    public LanguagePage(SettingsService service, LanguageFolder folder)
+        : base("Language", "Globe")
+    {
+        (this.service, this.folder) = (service, folder);
+        Refresh();
+    }
+
+    /// <summary>The first one follows the device.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<LanguageRow> Languages { get; private set; } = [];
+
+    public LanguageRow? Language
+    {
+        get => Languages.FirstOrDefault(one => one.Code == service.Now.Language) ?? Languages[0];
+        set
+        {
+            if (value is not null && value.Code != service.Now.Language)
+            {
+                service.Change(now => now with { Language = value.Code });
+            }
+        }
+    }
+
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
+
+    /// <summary>What people get to translate: the language that is chosen now.</summary>
+    public static (string Name, string Text) Template => ($"rowl-{Words.Language}.json", Words.Write(Words.Language));
+
+    /// <summary>Adds the language of a file.</summary>
+    public void Add(string text)
+    {
+        try
+        {
+            var added = folder.Add(text);
+            Notice = Words.Get("Settings.Language.Added", added.Name);
+            if (service.Now.Language == added.Code)
+            {
+                // It is used already, but these are other words.
+                service.Change(now => now with { });
+            }
+            Refresh();
+        }
+        catch (FormatException)
+        {
+            Notice = Words.Get("Settings.Language.Unreadable");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Notice = error.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void Remove(string code)
+    {
+        try
+        {
+            folder.Remove(code);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Notice = error.Message;
+        }
+        service.Change(now => now with { });
+        Refresh();
+    }
+
+    public override void Refresh()
+    {
+        IReadOnlyList<LanguageRow> now =
+        [
+            new(null, Words.Get("Settings.Language.Device", Words.Find(null).Name), "", false),
+            .. Words.Languages.Select(one => new LanguageRow(
+                one.Code,
+                one.Name,
+                one.Done < 1 ? Words.Get("Settings.Language.Done", Math.Floor(one.Done * 100)) : "",
+                one.IsOwn)),
+        ];
+        if (!now.SequenceEqual(Languages))
+        {
+            Languages = now;
+        }
+        OnPropertyChanged(nameof(Language));
+    }
+}
+
+/// <param name="Code">Null for the language of the device.</param>
+/// <param name="Detail">How much of it there is, if it is not everything.</param>
+public sealed record LanguageRow(string? Code, string Name, string Detail, bool CanRemove);
+
+/// <summary>Which keys do what.</summary>
+public sealed partial class KeysPage : SettingsPage
+{
+    private readonly SettingsService service;
+    private readonly ActionRegistry actions;
+    private readonly IReadOnlyList<KeyRow> all;
+
+    public KeysPage(SettingsService service, ActionRegistry actions)
+        : base("Keys", "Terminal")
+    {
+        (this.service, this.actions) = (service, actions);
+        all = [.. actions.All.Select(action => new KeyRow(action, Choose, Forget))];
+        Rows = all;
+        Refresh();
+    }
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<KeyRow> Rows { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
+    private partial bool AnyChosen { get; set; }
+
+    /// <summary>What happened to another action.</summary>
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
+
+    public override void Refresh()
+    {
+        AnyChosen = service.Now.Keys.Count > 0;
+        foreach (var row in all)
+        {
+            row.Show(actions.KeysOf(row.Action), service.Now.Keys.ContainsKey(row.Action.Id));
+        }
+    }
+
+    partial void OnQueryChanged(string value)
+    {
+        var words = Words.Fold(value).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Rows = [.. all.Where(row => words.All(Words.Fold($"{row.Name} {row.Keys}").Contains))];
+    }
+
+    private void Choose(EditorAction action, string keys)
+    {
+        var loser = keys.Length == 0 ? null : all.FirstOrDefault(row => row.Action != action && row.Keys.Split('|').Contains(keys));
+        Keep(actions.Choose(action, keys));
+        Notice = loser is null ? null : Words.Get("Settings.Keys.Taken", loser.Name);
+    }
+
+    private void Forget(EditorAction action)
+    {
+        Keep(actions.Forget(action));
+        Notice = null;
+    }
+
+    [RelayCommand(CanExecute = nameof(AnyChosen))]
+    private void Reset()
+    {
+        Keep(new Dictionary<string, string>());
+        Notice = null;
+    }
+
+    private void Keep(IReadOnlyDictionary<string, string> keys)
+    {
+        actions.Chosen = keys;
+        service.Change(now => now with { Keys = keys });
+    }
+}
+
+public sealed partial class KeyRow(EditorAction action, Action<EditorAction, string> choose, Action<EditorAction> forget) : ObservableObject
+{
+    public EditorAction Action { get; } = action;
+
+    public string Name => Action.Name;
+
+    public string ResetName => Words.Get("Settings.Keys.ResetOne", Name);
+
+    /// <summary>What it listens to now, or something else to choose; nothing for no key.</summary>
+    [ObservableProperty]
+    public partial string Keys { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
+    public partial bool IsChosen { get; private set; }
+
+    public void Choose(string keys) => choose(Action, keys);
+
+    internal void Show(string keys, bool chosen) => (Keys, IsChosen) = (keys, chosen);
+
+    [RelayCommand(CanExecute = nameof(IsChosen))]
+    private void Reset() => forget(Action);
 }

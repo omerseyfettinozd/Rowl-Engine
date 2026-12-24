@@ -129,7 +129,8 @@ public static class Palette
     {
         foreach (var (ink, ground) in Pairs.Where(pair => pair.Ink == name || pair.Ground == name))
         {
-            var contrast = Rgba.Contrast(colors[ink].On(colors[ground]), colors[ground]);
+            var below = colors[ground].On(colors["Window"]);
+            var contrast = Rgba.Contrast(colors[ink].On(below), below);
             if (contrast < Readable)
             {
                 return (ink == name ? ground : ink, ink == name, contrast);

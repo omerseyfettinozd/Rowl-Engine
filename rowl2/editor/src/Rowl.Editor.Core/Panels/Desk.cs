@@ -134,7 +134,7 @@ public sealed record Desk(IReadOnlyList<Workspace> Workspaces, string Current, I
         {
             return this;
         }
-        return Now.Has(panel) ? FocusOn(panel) : With(Tile(Now with { Full = null }, panel, room));
+        return Now.Has(panel) ? FocusOn(panel) : With(Tile(Now, panel, room));
     }
 
     /// <summary>Shows a panel in the box of another one.</summary>
@@ -297,13 +297,13 @@ public sealed record Desk(IReadOnlyList<Workspace> Workspaces, string Current, I
     {
         if (there.Tiles is not { } tiles)
         {
-            return there with { Tiles = new TabsLayout(panel), Focus = panel };
+            return there with { Tiles = new TabsLayout(panel), Focus = panel, Full = null };
         }
         var beside = there.Focus is { } focus && tiles.BoxOf(focus) is not null ? focus : tiles.Panels.First();
         var area = tiles.Boxes(room).First(box => box.Box.Tabs.Contains(beside)).Area;
         var (across, down) = (area.Width >= 2 * LeastWidth, area.Height >= 2 * LeastHeight);
         var side = across && (area.Width >= area.Height || !down) ? PanelSide.Right : down ? PanelSide.Below : PanelSide.Inside;
-        return there with { Tiles = tiles.Add(panel, beside, side), Focus = panel };
+        return there with { Tiles = tiles.Add(panel, beside, side), Focus = panel, Full = null };
     }
 
     private static Area Sized(Area area)

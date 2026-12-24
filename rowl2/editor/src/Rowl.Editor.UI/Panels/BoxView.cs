@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Panels;
@@ -64,6 +65,9 @@ internal sealed class TabStrip : Panel
 {
     private const double Gap = 2;
 
+    /// <summary>Some tabs cannot be seen.</summary>
+    public bool IsCut { get; private set; }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         double Measure(Func<PanelTab, bool> named)
@@ -82,6 +86,7 @@ internal sealed class TabStrip : Panel
         {
             width = Measure(tab => tab.IsFront);
         }
+        IsCut = width > availableSize.Width;
         return new Size(Math.Min(width, availableSize.Width), Children.Count == 0 ? 0 : Children.Max(tab => tab.DesiredSize.Height));
     }
 
@@ -104,8 +109,6 @@ internal sealed class TabStrip : Panel
 /// <summary>A box with tabs above and the panel of the one in front below.</summary>
 internal sealed class BoxView : Border
 {
-    public const double StripHeight = 34;
-
     /// <summary>Where a box that lies above the others can be taken to make it larger.</summary>
     public const double Rim = 5;
 
@@ -150,6 +153,9 @@ internal sealed class BoxView : Border
     public Button More { get; }
 
     public string Front => tabs.Front;
+
+    /// <summary>The panels whose tabs may be out of sight.</summary>
+    public IReadOnlyList<string> Behind => strip.IsCut ? [.. tabs.Tabs.Where(tab => tab != Front)] : [];
 
     /// <summary>The control of the panel in front.</summary>
     public Control? Shown => body.Content as Control;
@@ -249,6 +255,7 @@ internal sealed class EdgeView : Border
     public EdgeView()
     {
         Classes.Add("edge");
+        Child = new Border();
         Focusable = true;
         AutomationProperties.SetName(this, Words.Get("Panel.Edge"));
     }
@@ -287,6 +294,7 @@ internal sealed class EdgeView : Border
         };
         if (by != 0 && e.KeyModifiers == KeyModifiers.None)
         {
+            by = FlowDirection == FlowDirection.RightToLeft && !Between.Split.Stacked ? -by : by;
             var (split, area) = Between;
             var share = split.ShareIn(area);
             e.Handled = true;

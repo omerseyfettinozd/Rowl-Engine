@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Rowl.Editor.Core.ViewModels"
              xmlns:t="using:Rowl.Editor.UI.Theme"
+             xmlns:s="using:Rowl.Editor.UI.Settings"
              xmlns:ui="using:Rowl.Editor.UI"
              x:Class="Rowl.Editor.UI.Settings.SettingsView"
              x:DataType="vm:SettingsViewModel">
@@ -73,6 +74,65 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:LanguagePage">
+      <StackPanel Spacing="20">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{ui:Word Settings.Language.About}" Classes="quiet" TextWrapping="Wrap" />
+          <ListBox x:Name="LanguageList" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" MaxHeight="280" Padding="0"
+                   AutomationProperties.Name="{ui:Word Settings.Language}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:LanguageRow">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="close small" IsVisible="{Binding CanRemove}"
+                          Command="{Binding $parent[ListBox].((vm:LanguagePage)DataContext).RemoveCommand}" CommandParameter="{Binding Code}"
+                          ToolTip.Tip="{ui:Word Settings.Language.Remove}" AutomationProperties.Name="{ui:Word Settings.Language.Remove}">
+                    <t:Icon Kind="Trash" Size="14" />
+                  </Button>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Classes="quiet" VerticalAlignment="Center" Margin="8,0" />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="{ui:Word Settings.Language.Own}" FontWeight="Medium" />
+          <TextBlock Text="{ui:Word Settings.Language.Own.About}" Classes="quiet" TextWrapping="Wrap" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,4,0,0">
+            <Button Content="{ui:Word Settings.Language.Save}" Click="OnSaveLanguage" />
+            <Button Content="{ui:Word Settings.Language.Add}" Click="OnAddLanguage" />
+          </WrapPanel>
+          <TextBlock Text="{Binding Notice}" Classes="second" TextWrapping="Wrap"
+                     IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:KeysPage">
+      <StackPanel Spacing="12">
+        <TextBlock Text="{ui:Word Settings.Keys.About}" Classes="quiet" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Text="{Binding Query}" PlaceholderText="{ui:Word Settings.Keys.Search}"
+                   AutomationProperties.Name="{ui:Word Settings.Keys.Search}" />
+          <Button Grid.Column="1" Margin="8,0,0,0" Content="{ui:Word Settings.Keys.Reset}" Command="{Binding ResetCommand}" />
+        </Grid>
+        <TextBlock Text="{Binding Notice}" Classes="warning" TextWrapping="Wrap"
+                   IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:KeyRow">
+              <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <s:KeyBox Grid.Column="1" Keys="{Binding Keys}" />
+                <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ResetCommand}"
+                        ToolTip.Tip="{Binding ResetName}" AutomationProperties.Name="{Binding ResetName}">
+                  <t:Icon Kind="Undo" />
+                </Button>
+              </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

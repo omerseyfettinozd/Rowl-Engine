@@ -223,12 +223,15 @@ public sealed class DeskView : Panel
         InvalidateArrange();
     }
 
-    private static Rect EdgeRect(SplitLayout split, Area area)
+    /// <summary>The line lies in the gap. It can also be taken a little beside it, with fingers even more.</summary>
+    private Rect EdgeRect(SplitLayout split, Area area)
     {
+        var more = TopLevel.GetTopLevel(this)?.Classes.Contains("touch") == true ? 8 : 1;
+        edges.ForEach(edge => edge.Padding = edge.Between.Split?.Stacked == true ? new Thickness(0, more) : new Thickness(more, 0));
         var (first, _) = area.Split(split.Stacked, split.ShareIn(area));
         return split.Stacked
-            ? new Rect(area.X, first.Bottom - (Gap / 2), area.Width, Gap)
-            : new Rect(first.Right - (Gap / 2), area.Y, Gap, area.Height);
+            ? new Rect(area.X, first.Bottom - (Gap / 2) - more, area.Width, Gap + (2 * more))
+            : new Rect(first.Right - (Gap / 2) - more, area.Y, Gap + (2 * more), area.Height);
     }
 
     private void Place(Area room)
@@ -308,8 +311,17 @@ public sealed class DeskView : Panel
         var (desk, room) = (shell.Desk, shell.Room);
         var loose = desk.Now.Loose.Any(one => one.Panel == panel);
         var menu = new MenuFlyout();
+        foreach (var behind in boxes.Find(box => box.Front == panel)?.Behind ?? [])
+        {
+            var tab = shell.Registry.Find(behind);
+            menu.Items.Add(Item(tab?.Icon ?? "Puzzle", tab is null ? behind : Words.Get(tab.TitleKey), "", () => shell.Arrange(now => now.FocusOn(behind))));
+        }
+        if (menu.Items.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+        }
         void Add(string icon, string action, Func<Desk, Desk> change, string? word = null) => menu.Items.Add(Item(
-            icon, Words.Get(word ?? $"Action.{action}"), shell.Actions.All.FirstOrDefault(one => one.Id == action)?.Keys ?? "", () => shell.Arrange(change)));
+            icon, Words.Get(word ?? $"Action.{action}"), KeysOf(action), () => shell.Arrange(change)));
         if (!narrow)
         {
             Add(desk.Now.Full == panel ? "Restore" : "Maximize", "full", now => now.ToggleFull(panel));
@@ -329,7 +341,7 @@ public sealed class DeskView : Panel
             foreach (var (there, number) in desk.Workspaces.Select((one, at) => (one, at + 1)).Where(one => one.one.Id != desk.Current))
             {
                 menu.Items.Add(Item(
-                    "Jump", Words.Get("Panel.SendTo", WorkspaceBar.NameOf(there)), $"Alt+Shift+{number}",
+                    "Jump", Words.Get("Panel.SendTo", WorkspaceBar.NameOf(there)), KeysOf($"send-{number}"),
                     () => shell.Arrange(now => now.Send(panel, there.Id, room))));
             }
         }
@@ -338,6 +350,9 @@ public sealed class DeskView : Panel
         ((MenuItem)menu.Items[^1]!).Classes.Add("danger");
         menu.ShowAt(from);
     }
+
+    private string KeysOf(string action) =>
+        shell.Actions.All.FirstOrDefault(one => one.Id == action) is { } found ? shell.Actions.KeysOf(found) : "";
 
     internal static MenuItem Item(string icon, string text, string keys, Action run)
     {

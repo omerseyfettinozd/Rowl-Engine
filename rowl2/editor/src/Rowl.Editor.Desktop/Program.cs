@@ -49,12 +49,15 @@ internal sealed class DesktopPlatform : IPlatform
 
     public ITextStore Settings { get; } = Own("settings.json");
 
+    public LanguageFolder Languages { get; } = new(Path.Combine(Home, "languages"));
+
     public bool IsTouch => false;
 
     public IProjectPicker Projects { get; } = new FolderPicker();
 
     public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
 
-    private static TextFile Own(string name) => new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rowl-editor", name));
+    private static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rowl-editor");
+
+    private static TextFile Own(string name) => new(Path.Combine(Home, name));
 }

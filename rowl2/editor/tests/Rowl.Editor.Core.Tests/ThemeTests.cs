@@ -98,7 +98,7 @@ public sealed class ThemeTests
         var store = new Store();
         var service = new SettingsService(store);
         var light = false;
-        using var settings = new SettingsViewModel(service, () => (light, false));
+        using var settings = new SettingsViewModel(service, () => (light, false), new ActionRegistry(), new LanguageFolder("none"));
         var page = settings.Pages.OfType<ColorsPage>().Single();
         ColorViewModel Color(string name) => page.Groups.SelectMany(group => group.Colors).Single(color => color.Key == name);
         var text = Color("Text");
@@ -136,7 +136,7 @@ public sealed class ThemeTests
         var service = new SettingsService(store);
         var changes = 0;
         service.Changed += () => changes++;
-        using (var settings = new SettingsViewModel(service, () => (false, true)))
+        using (var settings = new SettingsViewModel(service, () => (false, true), new ActionRegistry(), new LanguageFolder("none")))
         {
             var page = settings.Pages.OfType<AppearancePage>().Single();
             Assert.True(page.HighContrast);

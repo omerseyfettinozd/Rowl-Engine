@@ -62,7 +62,10 @@ internal sealed class ApartWindows(ShellViewModel shell, PanelViews views, Look 
         window.WindowStartupLocation = area is { X: 0, Y: 0 } || !window.Screens.All.Any(screen => screen.WorkingArea.Contains(place))
             ? WindowStartupLocation.CenterScreen
             : WindowStartupLocation.Manual;
-        window.Position = place;
+        if (window.WindowStartupLocation == WindowStartupLocation.Manual)
+        {
+            window.Position = place;
+        }
         void Fit()
         {
             window.Classes.Set("still", look.LessMotion);
@@ -70,9 +73,9 @@ internal sealed class ApartWindows(ShellViewModel shell, PanelViews views, Look 
         }
         void Keep()
         {
-            if (open.GetValueOrDefault(panel) == window && window.IsVisible)
+            if (open.GetValueOrDefault(panel) == window && window is { IsVisible: true, WindowState: WindowState.Normal })
             {
-                shell.Arrange(desk => desk.Place(panel, new Area(window.Position.X, window.Position.Y, window.Width, window.Height)));
+                shell.Arrange(desk => desk.Place(panel, new Area(window.Position.X, window.Position.Y, window.ClientSize.Width, window.ClientSize.Height)));
             }
         }
         look.Changed += Fit;
@@ -82,6 +85,7 @@ internal sealed class ApartWindows(ShellViewModel shell, PanelViews views, Look 
         // Keys with Alt move the panels of the workspace, and this one is in none.
         window.KeyDown += (_, what) => what.Handled = what.Handled
             || !what.KeyModifiers.HasFlag(KeyModifiers.Alt) && Keyboard.Find(shell.Actions, what)?.TryRun() == true;
+        window.Closed += (_, _) => look.Changed -= Fit;
         window.Closing += (_, what) =>
         {
             if (what.CloseReason != WindowCloseReason.WindowClosing)
@@ -90,7 +94,6 @@ internal sealed class ApartWindows(ShellViewModel shell, PanelViews views, Look 
                 open.Remove(panel);
                 return;
             }
-            look.Changed -= Fit;
             if (open.Remove(panel))
             {
                 Empty(window);

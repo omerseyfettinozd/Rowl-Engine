@@ -2,7 +2,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Rowl.Editor.Core;
 using Rowl.Editor.Core.ViewModels;
 
 namespace Rowl.Editor.UI.Settings;
@@ -37,6 +40,52 @@ public sealed partial class SettingsView : UserControl
         {
             e.Handled = true;
             close();
+        }
+    }
+
+    private static readonly FilePickerFileType Json = new("JSON") { Patterns = ["*.json"], MimeTypes = ["application/json"] };
+
+    private async void OnSaveLanguage(object? sender, RoutedEventArgs what)
+    {
+        var (name, text) = LanguagePage.Template;
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanSave: true } storage)
+        {
+            return;
+        }
+        using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = Words.Get("Settings.Language.Save"),
+            SuggestedFileName = name,
+            DefaultExtension = "json",
+            FileTypeChoices = [Json],
+        });
+        if (file is not null)
+        {
+            await using var stream = await file.OpenWriteAsync();
+            await using var writer = new StreamWriter(stream);
+            await writer.WriteAsync(text);
+        }
+    }
+
+    private async void OnAddLanguage(object? sender, RoutedEventArgs what)
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage)
+        {
+            return;
+        }
+        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Words.Get("Settings.Language.Add"),
+            FileTypeFilter = [Json],
+        });
+        foreach (var file in picked)
+        {
+            using (file)
+            {
+                await using var stream = await file.OpenReadAsync();
+                using var reader = new StreamReader(stream);
+                ((sender as Control)?.DataContext as LanguagePage)?.Add(await reader.ReadToEndAsync());
+            }
         }
     }
 

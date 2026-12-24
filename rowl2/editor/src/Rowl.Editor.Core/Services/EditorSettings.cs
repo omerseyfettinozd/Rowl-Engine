@@ -5,7 +5,7 @@ using Rowl.Editor.Core.Theme;
 
 namespace Rowl.Editor.Core.Services;
 
-[JsonConverter(typeof(JsonStringEnumConverter<ThemeChoice>))]
+[JsonConverter(typeof(ThemeChoiceConverter))]
 public enum ThemeChoice
 {
     Dark,
@@ -13,6 +13,22 @@ public enum ThemeChoice
 
     /// <summary>As the rest of the device.</summary>
     System,
+}
+
+/// <summary>A theme of a newer editor is as good as none; everything else that was chosen stays.</summary>
+internal sealed class ThemeChoiceConverter : JsonConverter<ThemeChoice>
+{
+    public override ThemeChoice Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String && Enum.TryParse<ThemeChoice>(reader.GetString(), out var known) && Enum.IsDefined(known))
+        {
+            return known;
+        }
+        reader.Skip();
+        return default;
+    }
+
+    public override void Write(Utf8JsonWriter writer, ThemeChoice value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
 
 /// <summary>
@@ -37,6 +53,12 @@ public sealed record EditorSettings
     public IReadOnlyDictionary<string, string> DarkColors { get; set; } = new Dictionary<string, string>();
 
     public IReadOnlyDictionary<string, string> LightColors { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>The language of the editor; that of the device until somebody chooses.</summary>
+    public string? Language { get; set; }
+
+    /// <summary>The keys that somebody chose, by the ids of actions; nothing for no key at all.</summary>
+    public IReadOnlyDictionary<string, string> Keys { get; set; } = new Dictionary<string, string>();
 
     /// <summary>What a newer editor wrote stays for it.</summary>
     [JsonExtensionData]
@@ -72,6 +94,7 @@ public sealed record EditorSettings
                 Scale = double.IsFinite(read.Scale) ? Math.Clamp(read.Scale, SmallestScale, LargestScale) : 1,
                 DarkColors = read.DarkColors ?? new Dictionary<string, string>(),
                 LightColors = read.LightColors ?? new Dictionary<string, string>(),
+                Keys = read.Keys ?? new Dictionary<string, string>(),
             };
         }
         catch (JsonException)

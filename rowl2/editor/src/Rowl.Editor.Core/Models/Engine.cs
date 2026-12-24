@@ -42,5 +42,6 @@ public sealed record Issue(
 [JsonSerializable(typeof(SceneContent))]
 [JsonSerializable(typeof(ComponentContent))]
 [JsonSerializable(typeof(IReadOnlyList<Issue>))]
+[JsonSerializable(typeof(SearchAnswer))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 public sealed partial class EngineJson : JsonSerializerContext;

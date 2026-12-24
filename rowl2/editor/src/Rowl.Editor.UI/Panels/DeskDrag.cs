@@ -87,7 +87,7 @@ internal sealed class DeskDrag
             Carry(what, box, box.Front, place);
             what.Handled = true;
         }
-        else if (button.IsLeftButtonPressed && box.IsLoose && RimAt(place, view.PlaceOf(box)) is var rim && rim != default)
+        else if (button.IsLeftButtonPressed && box.IsLoose && RimAt(place, view.PlaceOf(box), what.Pointer.Type == PointerType.Touch) is var rim && rim != default)
         {
             Resize(what, box, place, rim);
             what.Handled = true;
@@ -227,6 +227,11 @@ internal sealed class DeskDrag
     /// </summary>
     private void Carry(PointerPressedEventArgs what, BoxView box, string panel, Point place)
     {
+        if (shell.Desk.Now.Full is not null)
+        {
+            // Nobody sees where it would go.
+            return;
+        }
         var (area, loose, title) = (view.PlaceOf(box), box.IsLoose, box.Tabs.First(tab => tab.Panel == panel).Title);
         Func<Desk, Desk>? result = null;
         Take(what, place, Move, () =>
@@ -257,7 +262,7 @@ internal sealed class DeskDrag
             {
                 var there = loose
                     ? area with { X = area.X + now.X - start.X, Y = area.Y + now.Y - start.Y }
-                    : new Area(now.X - 40, now.Y - (BoxView.StripHeight / 2), Math.Min(area.Width, view.Bounds.Width / 2), Math.Min(area.Height, view.Bounds.Height / 2));
+                    : new Area(now.X - 40, now.Y - (Strip / 2), Math.Min(area.Width, view.Bounds.Width / 2), Math.Min(area.Height, view.Bounds.Height / 2));
                 there = there.Within(view.Room);
                 if (loose)
                 {
@@ -276,18 +281,25 @@ internal sealed class DeskDrag
         }
     }
 
+    /// <summary>How high the tabs are; higher for fingers.</summary>
+    private double Strip => view.Boxes.FirstOrDefault()?.Head.Bounds.Height ?? 0;
+
     private Drop? Target(string panel, Point now)
     {
-        if (Drop.At(shell.Desk, panel, view.Room, now.X, now.Y, BoxView.StripHeight) is not { } target)
+        if (Drop.At(shell.Desk, panel, view.Room, now.X, now.Y, Strip) is not { } target)
         {
             return null;
         }
         if (target is { Side: PanelSide.Inside, Target: { } other }
             && view.Boxes.FirstOrDefault(box => !box.IsLoose && box.Tabs.Any(tab => tab.Panel == other)) is { } box
-            && now.Y < view.PlaceOf(box).Y + BoxView.StripHeight)
+            && now.Y < view.PlaceOf(box).Y + Strip)
         {
             var (tab, x) = box.TabAt(now.X, view);
-            return target with { Before = tab == panel ? null : tab, Mark = new Area(x - 1, view.PlaceOf(box).Y + 5, 2, BoxView.StripHeight - 10) };
+            if (tab == panel)
+            {
+                return null;
+            }
+            return target with { Before = tab, Mark = new Area(x - 1, view.PlaceOf(box).Y + 5, 2, Strip - 10) };
         }
         return target;
     }
@@ -321,8 +333,17 @@ internal sealed class DeskDrag
         ?? source.FindAncestorOfType<BoxView>(includeSelf: true);
 
     /// <summary>The sides that a panel above the others is taken at here.</summary>
-    private static (int X, int Y) RimAt(Point place, Area area)
+    private static (int X, int Y) RimAt(Point place, Area area, bool finger)
     {
+        const double Finger = 28;
+        if (finger)
+        {
+            // The lower corners are enough, and leave the rest to what is in the panel.
+            return area.Bottom - place.Y > Finger ? default
+                : place.X - area.X < Finger ? (-1, 1)
+                : area.Right - place.X < Finger ? (1, 1)
+                : default;
+        }
         const double Corner = 14;
         var (left, top) = (place.X - area.X, place.Y - area.Y);
         var (right, bottom) = (area.Right - place.X, area.Bottom - place.Y);
@@ -349,7 +370,7 @@ internal sealed class DeskDrag
     {
         if (pointer is null && what.Source is Visual source && BoxAt(source, what.GetPosition(view)) is { IsLoose: true } box)
         {
-            box.Cursor = CursorOf(RimAt(what.GetPosition(view), view.PlaceOf(box)));
+            box.Cursor = CursorOf(RimAt(what.GetPosition(view), view.PlaceOf(box), false));
         }
     }
 }

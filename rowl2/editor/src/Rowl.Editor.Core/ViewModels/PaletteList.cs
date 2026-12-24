@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using CommunityToolkit.Mvvm.ComponentModel;
+using Rowl.Bridge;
+using Rowl.Editor.Core.Models;
+using Rowl.Editor.Core.Panels;
+
+namespace Rowl.Editor.Core.ViewModels;
+
+/// <summary>Something that can be chosen from the list.</summary>
+/// <param name="Detail">What kind of thing it is, or where.</param>
+public sealed record PaletteItem(string Icon, string Name, string Detail, string Keys, Action Run);
+
+/// <summary>
+/// One box to find everything: what can be done, panels, scenes, and every text of the project. Nothing
+/// has to be remembered but its keys.
+/// </summary>
+public sealed partial class PaletteList : ObservableObject
+{
+    private const int MostTexts = 40;
+    private readonly ShellViewModel shell;
+    private readonly List<PaletteItem> known = [];
+    private int turn;
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PaletteItem> Items { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial PaletteItem? Selected { get; set; }
+
+    public PaletteList(ShellViewModel shell)
+    {
+        this.shell = shell;
+        foreach (var panel in shell.Services is null ? [] : shell.Registry.All)
+        {
+            known.Add(new PaletteItem(panel.Icon, Words.Get(panel.TitleKey), Words.Get("Palette.Panel"), "",
+                () => shell.Arrange(desk => desk.Open(panel.Id, shell.Room))));
+        }
+        known.AddRange(shell.Actions.All.Where(action => action.Id != "palette" && action.CanRun()).Select(action =>
+            new PaletteItem("Bolt", action.Name, Words.Get("Palette.Action"), shell.Actions.KeysOf(action), () => action.TryRun())));
+        Loading = AddScenes();
+        Fill([]);
+    }
+
+    /// <summary>Done when the scenes are on the list too.</summary>
+    internal Task Loading { get; }
+
+    /// <summary>The next or the one before; after the last comes the first.</summary>
+    public void Step(int by)
+    {
+        if (Items.Count > 0)
+        {
+            var at = Selected is null ? -1 : Items.ToList().IndexOf(Selected);
+            Selected = Items[(at + by + Items.Count) % Items.Count];
+        }
+    }
+
+    partial void OnQueryChanged(string value)
+    {
+        Fill([]);
+        _ = Search(value, ++turn);
+    }
+
+    private async Task AddScenes()
+    {
+        if (shell.Services is not { } services)
+        {
+            return;
+        }
+        try
+        {
+            var outline = await services.Project.OutlineAsync();
+            var chapters = outline.Chapters.ToDictionary(chapter => chapter.Id, chapter => chapter.Title);
+            known.InsertRange(0, outline.Scenes.Select(scene => new PaletteItem(
+                "Image", scene.Title, chapters.GetValueOrDefault(scene.Chapter) ?? "", "", () => Go(scene.Id, null))));
+            Fill([]);
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            // The rest of the list is still useful.
+        }
+    }
+
+    /// <summary>Looks for texts when nobody wrote anything for a moment.</summary>
+    private async Task Search(string text, int own)
+    {
+        if (shell.Services is not { } services || text.Trim().Length < 2)
+        {
+            return;
+        }
+        await Task.Delay(TimeSpan.FromMilliseconds(120));
+        if (own != turn)
+        {
+            return;
+        }
+        try
+        {
+            var answer = await services.Project.SearchAsync(text, MostTexts);
+            if (own == turn)
+            {
+                Fill([.. answer.Found.Where(place => !place.At.EndsWith("/title", StringComparison.Ordinal)).Select(place => new PaletteItem(
+                    place.Line is null ? "Talk" : "Code", Around(place.Text, text), place.File, "", () => _ = Show(place)))]);
+            }
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            // It is only a list.
+        }
+    }
+
+    /// <summary>Whatever has all the words, those first where one begins the name.</summary>
+    private void Fill(IReadOnlyList<PaletteItem> texts)
+    {
+        var words = Words.Fold(Query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var fitting = known.Select(item => (Item: item, Name: Words.Fold(item.Name)))
+            .Where(one => words.All(word => one.Name.Contains(word, StringComparison.Ordinal)))
+            .OrderBy(one => words.Length == 0 || one.Name.StartsWith(words[0], StringComparison.Ordinal) ? 0
+                : one.Name.Contains(' ' + words[0], StringComparison.Ordinal) ? 1 : 2)
+            .Select(one => one.Item);
+        var before = Selected;
+        Items = [.. fitting, .. texts];
+        // Texts that come later do not take away what somebody has gone to.
+        Selected = before is not null && Items.Contains(before) && texts.Count > 0 ? before : Items.Count > 0 ? Items[0] : null;
+    }
+
+    private void Go(string? scene, string? item)
+    {
+        if (scene is not null && shell.Services is { } services)
+        {
+            services.Selection.SelectScene(scene);
+            if (item is not null)
+            {
+                services.Selection.SelectObject(item);
+            }
+            shell.Arrange(desk => desk.Open(item is null ? BuiltInPanels.Scene : BuiltInPanels.Inspector, shell.Room));
+        }
+    }
+
+    /// <summary>Goes to the object that has a text, whichever part of it that is.</summary>
+    private async Task Show(Place place)
+    {
+        if (place.Scene is null || shell.Services is not { } services)
+        {
+            return;
+        }
+        try
+        {
+            var scene = await services.Project.SceneAsync(place.Scene);
+            Go(place.Scene, scene.Objects.FirstOrDefault(item => item.Id == place.About || item.Components.Any(part => part.Id == place.About))?.Id);
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            // It was taken away meanwhile.
+        }
+    }
+
+    /// <summary>The part of a long text where the word is.</summary>
+    private static string Around(string text, string word)
+    {
+        const int Before = 30;
+        var line = text.ReplaceLineEndings(" ");
+        var at = line.IndexOf(word.Trim(), StringComparison.CurrentCultureIgnoreCase);
+        return at > Before + 10 ? "…" + line[(at - Before)..] : line;
+    }
+}

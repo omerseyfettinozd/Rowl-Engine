@@ -44,6 +44,8 @@ public static class TestApp
 
         public ITextStore Settings { get; } = new Nowhere();
 
+        public LanguageFolder Languages { get; } = new(Path.Combine(Path.GetTempPath(), "no-languages"));
+
         public bool IsTouch => false;
 
         public IProjectPicker Projects { get; } = new FolderPicker();
@@ -68,6 +70,7 @@ public sealed class EditorTests : IDisposable
     private readonly GameFolder game = new();
     private readonly ShellViewModel shell;
     private readonly MainWindow window;
+    private readonly LanguageFolder languages = new(Path.Combine(Path.GetTempPath(), $"languages-{Guid.NewGuid():N}"));
 
     public EditorTests()
     {
@@ -76,7 +79,7 @@ public sealed class EditorTests : IDisposable
         shell = new ShellViewModel(registry, new TestApp.Nowhere());
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, new AvaloniaEditHost());
-        window = new MainWindow(shell, new MainView(shell, views, new TestApp.TestPlatform(), App.Settings, App.Look));
+        window = new MainWindow(shell, new MainView(shell, views, new TestApp.TestPlatform(), App.Settings, App.Look, languages));
         window.Show();
     }
 
@@ -439,6 +442,90 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Assert.Same(scene, Named<CopySceneView>());
         Assert.True(shell.Desk.Now.Has(BuiltInPanels.Scene));
+    }
+
+    [AvaloniaFact]
+    public async Task Everything_is_found_with_the_keyboard()
+    {
+        await Open();
+        window.KeyPressQwerty(PhysicalKey.K, RawInputModifiers.Control);
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox, "the box");
+        window.UpdateLayout();
+        Look("palette");
+        window.KeyTextInput("merh");
+        var list = (PaletteList)Named<PaletteView>().DataContext!;
+        await Until(() => list.Items.Any(item => item.Icon == "Talk"), "the line");
+        window.UpdateLayout();
+        Look("palette-text");
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Empty(All<PaletteView>());
+        window.KeyPressQwerty(PhysicalKey.K, RawInputModifiers.Control);
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Text: null or "" } box && box.FindAncestorOfType<PaletteView>() is not null, "the box again");
+        window.KeyTextInput("sorun");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.UpdateLayout();
+        Assert.Empty(All<PaletteView>());
+        Assert.Equal(BuiltInPanels.Issues, shell.Desk.Now.Focus);
+    }
+
+    [AvaloniaFact]
+    public async Task Other_keys_are_pressed_for_something()
+    {
+        await Open();
+        try
+        {
+            window.KeyPressQwerty(PhysicalKey.Comma, RawInputModifiers.Control);
+            window.UpdateLayout();
+            var settings = (SettingsViewModel)Named<SettingsView>().DataContext!;
+            settings.Page = settings.Pages.OfType<LanguagePage>().Single();
+            window.UpdateLayout();
+            Look("settings-language");
+            settings.Page = settings.Pages.OfType<KeysPage>().Single();
+            window.UpdateLayout();
+            Look("settings-keys");
+            var box = All<KeyBox>().Single(box => ((KeyRow)box.DataContext!).Action.Id == "full");
+            box.BringIntoView();
+            window.UpdateLayout();
+            Click(box);
+            window.KeyPressQwerty(PhysicalKey.F11, RawInputModifiers.None);
+            Assert.Equal("F11", shell.Actions.KeysOf(shell.Actions.Find("full")));
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            window.UpdateLayout();
+            Assert.Empty(All<SettingsView>());
+            window.KeyPressQwerty(PhysicalKey.F, RawInputModifiers.Alt);
+            Assert.Null(shell.Desk.Now.Full);
+            window.KeyPressQwerty(PhysicalKey.F11, RawInputModifiers.None);
+            Assert.NotNull(shell.Desk.Now.Full);
+        }
+        finally
+        {
+            App.Settings.Change(_ => new());
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Whoever_reads_from_the_right_sees_everything_the_other_way_round()
+    {
+        Words.Add("""{"Language.Code": "ar", "Language.Name": "العربية", "App.Open": "فتح مشروع", "Panel.Scenes": "المشاهد", "Panel.Inspector": "المفتش"}""");
+        Words.Language = "ar";
+        try
+        {
+            shell.Speak();
+            var views = new PanelViewRegistry();
+            BuiltInViews.AddTo(views, new AvaloniaEditHost());
+            window.Content = new MainView(shell, views, new TestApp.TestPlatform(), App.Settings, App.Look, languages);
+            await Open();
+            Look("right-to-left");
+            Assert.Equal(FlowDirection.LeftToRight, Named<CopySceneView>().FlowDirection);
+            Assert.True(Middle(Tab(BuiltInPanels.Scenes)).X > Middle(Tab(BuiltInPanels.Inspector)).X);
+            Drag(Middle(Tab(BuiltInPanels.Scenes)), In(0.999, 0.5));
+            Assert.Equal(BuiltInPanels.Scenes, shell.Desk.Now.Tiles!.Panels.Last());
+        }
+        finally
+        {
+            Words.Remove("ar");
+            Words.Language = "tr";
+        }
     }
 
     [AvaloniaFact]

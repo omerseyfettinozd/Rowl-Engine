@@ -169,7 +169,7 @@ public sealed record Area(double X, double Y, double Width, double Height)
     public Area Within(Area room)
     {
         var (width, height) = (Math.Min(Width, room.Width), Math.Min(Height, room.Height));
-        return new(Math.Clamp(X, room.X, room.Right - width), Math.Clamp(Y, room.Y, room.Bottom - height), width, height);
+        return new(Math.Max(Math.Min(X, room.Right - width), room.X), Math.Max(Math.Min(Y, room.Bottom - height), room.Y), width, height);
     }
 
     /// <summary>The two parts of this room.</summary>
@@ -257,7 +257,7 @@ public sealed record SplitLayout(bool Stacked, double Share, PanelLayout First, 
         var (all, first, second) = Stacked
             ? (room.Height, First.Least.Height, Second.Least.Height)
             : (room.Width, First.Least.Width, Second.Least.Width);
-        return first + second <= all ? Math.Clamp(Fit(wanted), first / all, 1 - (second / all)) : Fit(wanted);
+        return first + second <= all ? Math.Max(Math.Min(Fit(wanted), 1 - (second / all)), first / all) : Fit(wanted);
     }
 
     /// <summary>All edges between boxes.</summary>

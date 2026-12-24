@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Rowl.Bridge;
 using Rowl.Editor.Core.Commands;
@@ -19,6 +20,9 @@ public interface IProject
     Task<ComponentContent> ComponentAsync(string component);
 
     Task<IReadOnlyList<Issue>> IssuesAsync();
+
+    /// <summary>Where a text is written, titles and names before others.</summary>
+    Task<SearchAnswer> SearchAsync(string text, int count);
 
     /// <summary>Draws a scene into <paramref name="pixels"/> and tells what could not be shown.</summary>
     Task<IReadOnlyList<string>> DrawAsync(string scene, int width, int height, Memory<byte> pixels);
@@ -73,6 +77,9 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<IReadOnlyList<Issue>> IssuesAsync() =>
         Ask(project => Read(project.Problems(), EngineJson.Default.IReadOnlyListIssue));
+
+    public Task<SearchAnswer> SearchAsync(string text, int count) => Ask(
+        project => Read(project.Ask(new JsonObject { ["ask"] = "search", ["text"] = text, ["count"] = count }.ToJsonString()), EngineJson.Default.SearchAnswer));
 
     public Task<IReadOnlyList<string>> DrawAsync(string scene, int width, int height, Memory<byte> pixels) =>
         Ask(project =>

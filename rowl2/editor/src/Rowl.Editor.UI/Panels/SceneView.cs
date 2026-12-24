@@ -32,6 +32,8 @@ public sealed class CopySceneView : Control, ISceneView
     {
         this.model = model;
         ClipToBounds = true;
+        // The game looks the same wherever the editor is read from.
+        FlowDirection = FlowDirection.LeftToRight;
         model.PictureReady += Take;
         model.PropertyChanged += (_, what) =>
         {

@@ -54,6 +54,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     protected override void OnStop()
     {
         Shell?.SaveLayout();
+        (Avalonia.Application.Current as EditorApp)?.Settings.Save();
         DeviceProjects.Last = Shell?.Folder;
         Seen = Seen == this ? null : Seen;
         base.OnStop();
@@ -81,6 +82,8 @@ internal sealed class AndroidPlatform : IPlatform
     public ITextStore Layouts { get; } = new TextFile(Path.Combine(DeviceProjects.Private, "layout.json"));
 
     public ITextStore Settings { get; } = new TextFile(Path.Combine(DeviceProjects.Private, "settings.json"));
+
+    public LanguageFolder Languages { get; } = new(Path.Combine(DeviceProjects.Private, "languages"));
 
     public bool IsTouch => true;
 

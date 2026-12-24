@@ -26,6 +26,8 @@ public sealed partial class MainView : UserControl
     private readonly IPlatform platform;
     private readonly SettingsService settings;
     private readonly Look look;
+    private readonly LanguageFolder languages;
+    private Control? returnTo;
     private readonly DispatcherTimer saving = new() { Interval = TimeSpan.FromSeconds(1) };
     private DeskView? desk;
     private ApartWindows? apart;
@@ -36,8 +38,9 @@ public sealed partial class MainView : UserControl
     /// <summary>Below this there is only room for one panel at a time.</summary>
     private const double Narrow = 600;
 
-    public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look)
+    public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look, LanguageFolder languages)
     {
+        this.languages = languages;
         (this.platform, this.settings, this.look) = (platform, settings, look);
         this.shell = shell;
         this.views = views;
@@ -47,38 +50,83 @@ public sealed partial class MainView : UserControl
         AddHandler(KeyDownEvent, OnEscape, RoutingStrategies.Bubble, handledEventsToo: true);
         saving.Tick += (_, _) =>
         {
-            saving.Stop();
-            shell.SaveLayout();
+            Save();
         };
+    }
+
+    private void Save()
+    {
+        saving.Stop();
+        shell.SaveLayout();
+        settings.Save();
     }
 
     /// <summary>As large and as lively as the author wants it.</summary>
     private void Fit()
     {
         window?.Classes.Set("still", look.LessMotion);
-        if (Scaled.LayoutTransform is not ScaleTransform now || now.ScaleX != look.Scale)
-        {
-            Scaled.LayoutTransform = new ScaleTransform(look.Scale, look.Scale);
-        }
+        FitScale();
+        // The device may have another theme now.
+        (Front.Child?.DataContext as SettingsViewModel)?.Refresh();
+        saving.Start();
     }
 
-    private void OnSettings(object? sender, RoutedEventArgs what)
+    /// <summary>Not so large that a phone could not show a whole row any more.</summary>
+    private void FitScale()
     {
-        if (Front.Child is null)
+        const double Least = 320;
+        var scale = Bounds.Width > 0 ? Math.Min(look.Scale, Math.Max(Bounds.Width / Least, 1)) : look.Scale;
+        if (Scaled.LayoutTransform is not ScaleTransform now || Math.Abs(now.ScaleX - scale) > 0.001)
         {
-            Front.Child = new SettingsView(new SettingsViewModel(settings, () => look.Device), CloseSettings);
+            Scaled.LayoutTransform = new ScaleTransform(scale, scale);
         }
     }
 
-    private void CloseSettings()
+    private void OnSettings(object? sender, RoutedEventArgs what) => ShowSettings(0);
+
+    internal void ShowSettings(int? open)
+    {
+        if (Front.Child is null && open is { } page)
+        {
+            var model = new SettingsViewModel(settings, () => look.Device, shell.Actions, languages);
+            model.Page = model.Pages[page];
+            Front.Child = new SettingsView(model, CloseFront);
+        }
+    }
+
+    /// <summary>Something of the editor was asked for with keys or from the list.</summary>
+    private void OnAsked(string what)
+    {
+        switch (what)
+        {
+            case "settings":
+                ShowSettings(0);
+                break;
+            case "open":
+                OnOpen(this, new RoutedEventArgs());
+                break;
+            case "palette" when Front.Child is null:
+                returnTo = window?.FocusManager?.GetFocusedElement() as Control;
+                Front.Child = new PaletteView(new PaletteList(shell), CloseFront);
+                break;
+        }
+    }
+
+    /// <summary>The page of the settings that is open; null if they are closed.</summary>
+    internal int? SettingsPage => Front.Child is SettingsView { DataContext: SettingsViewModel model } ? model.Pages.ToList().IndexOf(model.Page) : null;
+
+    private void CloseFront()
     {
         if (Front.Child is not { } view)
         {
             return;
         }
+        // Half a code counts when somebody leaves its box.
+        (returnTo ?? Settings).Focus();
         Front.Child = null;
         (view.DataContext as IDisposable)?.Dispose();
-        Settings.Focus();
+        (returnTo ?? Settings).Focus();
+        returnTo = null;
     }
 
     private void OnShell(object? sender, PropertyChangedEventArgs what)
@@ -125,6 +173,8 @@ public sealed partial class MainView : UserControl
         apart = null;
     }
 
+    private void OnSearch(object? sender, RoutedEventArgs what) => OnAsked("palette");
+
     private void OnPanels(object? sender, RoutedEventArgs what) =>
         desk?.PanelMenu(AddPanel, id => shell.Arrange(now => now.Open(id, shell.Room)));
 
@@ -165,6 +215,7 @@ public sealed partial class MainView : UserControl
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        FitScale();
         if (narrow != e.NewSize.Width < Narrow)
         {
             narrow = !narrow;
@@ -181,9 +232,11 @@ public sealed partial class MainView : UserControl
         base.OnAttachedToVisualTree(e);
         // On a phone the editor lives longer than its window, and must not hold on to old ones.
         shell.PropertyChanged += OnShell;
+        shell.Asked += OnAsked;
         window = TopLevel.GetTopLevel(this);
         ShowPanels();
         window?.Classes.Set("touch", platform.IsTouch);
+        FlowDirection = Words.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         look.Changed += Fit;
         Fit();
         if (window?.InputPane is { } keyboard)
@@ -210,7 +263,12 @@ public sealed partial class MainView : UserControl
         }
         shell.PropertyChanged -= OnShell;
         look.Changed -= Fit;
-        CloseSettings();
+        CloseFront();
+        shell.Asked -= OnAsked;
+        if (saving.IsEnabled)
+        {
+            Save();
+        }
         CloseWindows();
         Place.Child = desk = null;
         window = null;

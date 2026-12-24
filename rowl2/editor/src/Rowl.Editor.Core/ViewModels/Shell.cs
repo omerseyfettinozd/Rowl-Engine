@@ -13,6 +13,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly ITextStore store;
     private ProjectSession? session;
     private int opening;
+    private string? name;
+    private EditorServices? services;
 
     [ObservableProperty]
     public partial PanelSet? Panels { get; private set; }
@@ -43,7 +45,34 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         this.store = store;
         var saved = store.Read();
         Desk = (saved is null ? null : Desk.Load(saved, id => registry.Find(id) is not null)) ?? BuiltInPanels.DefaultDesk;
-        Actions = new ActionRegistry();
+        AddActions();
+    }
+
+    /// <summary>What only the window can do: show the settings, a list, or a folder to choose.</summary>
+    public event Action<string>? Asked;
+
+    /// <summary>Everything is said in another language from now on.</summary>
+    public void Speak()
+    {
+        AddActions();
+        Notice = session is null ? Words.Get("App.Welcome") : null;
+        Title = TitleOf(name);
+        if (Panels is { } old)
+        {
+            // Their view models have words in them. What was written is in the project already.
+            Panels = new PanelSet(Registry, services!);
+            old.Dispose();
+        }
+    }
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(Actions))]
+    private void AddActions()
+    {
+        Actions = new ActionRegistry { Chosen = Actions?.Chosen ?? new Dictionary<string, string>() };
+        foreach (var (id, keys) in new[] { ("palette", "Ctrl+K"), ("open", "Ctrl+O"), ("settings", "Ctrl+OemComma") })
+        {
+            Actions.Add(id, keys, () => Asked?.Invoke(id));
+        }
         Actions.Add("undo", "Ctrl+Z", () => UndoCommand.Execute(null), () => UndoCommand.CanExecute(null));
         Actions.Add("redo", "Ctrl+Y|Ctrl+Shift+Z", () => RedoCommand.Execute(null), () => RedoCommand.CanExecute(null));
         DeskActions.AddTo(Actions, this);
@@ -52,7 +81,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public IPanelRegistry Registry { get; }
 
     /// <summary>Everything that can be done from the keyboard.</summary>
-    public ActionRegistry Actions { get; }
+    public ActionRegistry Actions { get; private set; }
 
     /// <summary>Puts panels somewhere else.</summary>
     public void Arrange(Func<Desk, Desk> change) => Desk = change(Desk);
@@ -72,11 +101,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var turn = ++opening;
         var events = new EventBus();
         ProjectSession? next = null;
-        string? name;
+        string? called;
         try
         {
             next = await ProjectSession.OpenAsync(folder, events);
-            name = (await next.OutlineAsync()).Project?.Name;
+            called = (await next.OutlineAsync()).Project?.Name;
         }
         catch (BridgeException error)
         {
@@ -106,8 +135,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         events.Subscribe<EngineRestarted>(_ =>
             Notice = session == next ? Words.Get("App.EngineRestarted") : Notice);
         Notice = null;
-        Title = $"{name ?? Path.GetFileName(folder)} — {Words.Get("App.Title")}";
-        Panels = new PanelSet(Registry, new EditorServices(next, next, events, new SelectionService(events)));
+        name = called ?? Path.GetFileName(folder);
+        Title = TitleOf(name);
+        services = new EditorServices(next, next, events, new SelectionService(events));
+        Panels = new PanelSet(Registry, services);
         return true;
     }
 
@@ -154,12 +185,18 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    private static string TitleOf(string? project) =>
+        project is null ? Words.Get("App.Title") : $"{project} — {Words.Get("App.Title")}";
+
+    /// <summary>What the open project offers; nothing if there is none.</summary>
+    public IEditorServices? Services => services;
+
     private void Close()
     {
         Panels?.Dispose();
         Panels = null;
         session?.Dispose();
-        session = null;
+        (session, services, name) = (null, null, null);
         (CanUndo, CanRedo) = (false, false);
     }
 }

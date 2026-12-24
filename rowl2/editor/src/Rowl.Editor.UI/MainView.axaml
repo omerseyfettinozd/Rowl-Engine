@@ -28,6 +28,10 @@
                   ToolTip.Tip="{ui:Word App.Settings}" AutomationProperties.Name="{ui:Word App.Settings}">
             <t:Icon Kind="Settings" />
           </Button>
+          <Button x:Name="Search" Classes="icon" Click="OnSearch"
+                  ToolTip.Tip="{ui:Word Action.palette}" AutomationProperties.Name="{ui:Word Action.palette}">
+            <t:Icon Kind="Search" />
+          </Button>
           <TextBlock x:Name="Notice" Text="{Binding Notice}" Classes="second" VerticalAlignment="Center" Margin="8,0"
                      TextWrapping="Wrap" />
         </WrapPanel>

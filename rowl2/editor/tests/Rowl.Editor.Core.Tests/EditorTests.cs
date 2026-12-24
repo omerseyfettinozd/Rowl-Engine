@@ -382,12 +382,14 @@ public sealed class EditorTests : IDisposable
     }
 
     [Fact]
-    public void Panels_are_moved_with_the_keyboard() => Run(() =>
+    public void Panels_are_moved_with_the_keyboard() => Run(async () =>
     {
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
         using var shell = new ShellViewModel(registry, store) { Room = new Area(0, 0, 1200, 800) };
         bool Do(string action) => shell.Actions.Find(action).TryRun();
+        Assert.DoesNotContain(shell.Actions.All, action => action.Id is not ("palette" or "open" or "settings") && action.CanRun());
+        await shell.OpenAsync(game.Folder);
         Assert.Equal(BuiltInPanels.Scenes, shell.Desk.Now.Focus);
         Assert.False(Do("focus-left"));
         Assert.True(Do("focus-right"));
@@ -408,7 +410,6 @@ public sealed class EditorTests : IDisposable
         Assert.All(shell.Actions.All, action => Assert.DoesNotContain("Action.", action.Name, StringComparison.Ordinal));
         var keys = shell.Actions.All.SelectMany(action => action.Keys.Split('|')).ToList();
         Assert.Equal(keys.Distinct(), keys);
-        return Task.CompletedTask;
     });
 
     [Fact]

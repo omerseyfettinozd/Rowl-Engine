@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using Avalonia.Threading;
+using Rowl.Editor.Core;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
@@ -21,6 +23,9 @@ public interface IPlatform
 
     /// <summary>What a person chose for their editor.</summary>
     ITextStore Settings { get; }
+
+    /// <summary>Where the languages are that somebody added.</summary>
+    LanguageFolder Languages { get; }
 
     /// <summary>Whether people mostly use fingers here.</summary>
     bool IsTouch { get; }
@@ -40,6 +45,9 @@ public sealed partial class EditorApp(IPlatform platform) : Application
     {
     }
 
+    private EditorLanguage? language;
+    private Action? changed;
+
     public ShellViewModel Shell { get; private set; } = null!;
 
     public SettingsService Settings { get; private set; } = null!;
@@ -54,14 +62,19 @@ public sealed partial class EditorApp(IPlatform platform) : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        platform.Languages.Load();
+        Settings = new SettingsService(platform.Settings);
+        language = Words.Find(Settings.Now.Language);
+        Words.Language = language.Code;
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, platform.LongText);
         Shell = new ShellViewModel(registry, platform.Layouts);
-        Settings = new SettingsService(platform.Settings);
+        Shell.Actions.Chosen = Settings.Now.Keys;
         Look = new Look(this, Settings);
-        MainView Main() => new(Shell, views, platform, Settings, Look);
+        Root Main() => new(this, () => new MainView(Shell, views, platform, Settings, Look, platform.Languages));
+        Settings.Changed += Speak;
         switch (ApplicationLifetime)
         {
             case IClassicDesktopStyleApplicationLifetime desktop:
@@ -78,11 +91,70 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         }
         base.OnFrameworkInitializationCompleted();
     }
+
+    /// <summary>
+    /// Uses the language that is chosen now. Words are written once, when something is made, so the
+    /// window is made anew; the project stays open.
+    /// </summary>
+    private void Speak()
+    {
+        var next = Words.Find(Settings.Now.Language);
+        if (ReferenceEquals(next, language))
+        {
+            return;
+        }
+        language = next;
+        Words.Language = next.Code;
+        // Whoever told this is in the old window, and must first be done there.
+        Dispatcher.UIThread.Post(() =>
+        {
+            Shell.Speak();
+            changed?.Invoke();
+        });
+    }
+
+    /// <summary>Makes the content of a window, and makes it anew when it has to be.</summary>
+    private sealed class Root : ContentControl
+    {
+        private readonly EditorApp app;
+        private readonly Func<MainView> make;
+
+        public Root(EditorApp app, Func<MainView> make)
+        {
+            (this.app, this.make) = (app, make);
+            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
+            Content = make();
+        }
+
+        protected override Type StyleKeyOverride => typeof(ContentControl);
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            app.changed += Renew;
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            app.changed -= Renew;
+            base.OnDetachedFromVisualTree(e);
+        }
+
+        private void Renew()
+        {
+            var old = (MainView)Content!;
+            var page = old.SettingsPage;
+            var next = make();
+            Content = next;
+            next.ShowSettings(page);
+        }
+    }
 }
 
 public sealed class MainWindow : Window
 {
-    public MainWindow(ShellViewModel shell, MainView main)
+    public MainWindow(ShellViewModel shell, Control main)
     {
         (Width, Height, MinWidth, MinHeight) = (1280, 800, 480, 320);
         DataContext = shell;

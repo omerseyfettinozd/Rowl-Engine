@@ -66,7 +66,7 @@ public sealed partial class LayerTests
     [Fact]
     public void All_words_are_there_in_every_language()
     {
-        Assert.Equal(["en", "tr"], Words.Languages.Order());
+        Assert.Equal(["en", "tr"], Words.Languages.Select(one => one.Code).Order());
         Assert.Equal(Words.Keys("en").Order(), Words.Keys("tr").Order());
         var schemas = Path.Combine(GameFolder.Engine, "schemas");
         var labels = Directory.EnumerateFiles(schemas, "*.json", SearchOption.AllDirectories)

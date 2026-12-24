@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -173,6 +175,8 @@ public abstract class ColorField : Control
     {
         Focusable = true;
         Cursor = new Cursor(StandardCursorType.Cross);
+        // Whoever reads from the right finds the colors where they are everywhere.
+        FlowDirection = FlowDirection.LeftToRight;
     }
 
     /// <summary>Somebody went to another place.</summary>
@@ -192,6 +196,7 @@ public abstract class ColorField : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        Focus();
         e.Pointer.Capture(this);
         e.PreventGestureRecognition();
         Go(e);
@@ -242,6 +247,34 @@ public abstract class ColorField : Control
     {
         base.OnLostFocus(e);
         InvalidateVisual();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    /// <summary>From left to right, for people who do not see the screen.</summary>
+    private void GoTo(double share)
+    {
+        At = new Point(share, At.Y);
+        Chosen?.Invoke();
+    }
+
+    private sealed class Peer(ColorField owner) : ControlAutomationPeer(owner), IRangeValueProvider
+    {
+        public bool IsReadOnly => false;
+
+        public double Minimum => 0;
+
+        public double Maximum => 100;
+
+        public double Value => Math.Round(owner.At.X * 100);
+
+        public double SmallChange => 1;
+
+        public double LargeChange => 10;
+
+        public void SetValue(double value) => owner.GoTo(value / 100);
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
     }
 
     /// <summary>A ring that is seen on every color.</summary>
