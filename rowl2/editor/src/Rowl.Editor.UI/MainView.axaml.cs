@@ -361,7 +361,7 @@ public sealed partial class MainView : UserControl
             if (await platform.Projects.PickAsync(top, "App.Open") is { } folder)
             {
                 // Another language may have been chosen since.
-                home = shell.Home;
+                home = shell.Home ?? home;
                 await home.TakeAsync(folder, isCopy: !platform.Projects.IsOpen);
             }
         }

@@ -1262,3 +1262,80 @@ fn scenes_stand_as_players_come_to_them() {
     );
     book.check();
 }
+
+#[test]
+fn the_whole_story_is_seen_at_once() {
+    let (mut book, chapter, one, two) = story();
+    let flow = book.ask(json!({"ask": "flow"}));
+    assert_eq!(flow["start"], one);
+    let first = &flow["scenes"][0];
+    assert_eq!(
+        (&first["title"], &first["begins"], &first["lines"]),
+        (&json!("Bahçe"), &json!("Selam."), &json!(1))
+    );
+    assert_eq!(first["chapter"], chapter);
+    assert_eq!(first["options"][0]["text"], "Eve");
+    assert_eq!(first["options"][0]["to"], two);
+    assert_eq!(first["next"][0]["to"], two);
+    assert_eq!(flow["scenes"][1]["begins"], Json::Null);
+    assert_eq!(flow["canvas"]["scenes"][&one]["y"], 20.5);
+
+    let color = json!({"do": "set", "target": "file:.rowl-editor/layout.json",
+        "path": format!("/scenes/{one}/color"), "value": "blue"});
+    book.run(color);
+    book.run(json!({"do": "place", "scenes": {&one: [1, 2], &two: [301, 52]}}));
+    let place =
+        |book: &mut Book, id: &str| book.at("file:.rowl-editor/layout.json")["scenes"][id].clone();
+    assert_eq!(
+        place(&mut book, &one),
+        json!({"color": "blue", "x": 1.0, "y": 2.0})
+    );
+    let nobody = json!({"do": "place", "scenes": {&chapter: [0, 0]}});
+    assert!(book.try_run(nobody).is_err());
+
+    // Copies come beside what they are made of, or where somebody wants them.
+    let made = book
+        .try_run(json!({"do": "duplicate", "ids": [one, two]}))
+        .unwrap()["made"]
+        .clone();
+    assert_eq!(
+        place(&mut book, made[0].as_str().unwrap()),
+        json!({"color": "blue", "x": 41.0, "y": 42.0})
+    );
+    assert_eq!(place(&mut book, made[1].as_str().unwrap())["x"], 341.0);
+    let clip = book.ask(json!({"ask": "copy", "ids": [one, two]}));
+    let paste = json!({"do": "paste", "what": clip, "at": [1000, 500]});
+    let made = book.try_run(paste).unwrap()["made"].clone();
+    assert_eq!(place(&mut book, made[1].as_str().unwrap())["x"], 1300.0);
+    assert_eq!(place(&mut book, made[1].as_str().unwrap())["y"], 550.0);
+    book.run(json!({"do": "undo"}));
+    assert_eq!(place(&mut book, made[1].as_str().unwrap()), Json::Null);
+
+    // One of which nobody knows the place comes under the others, and its color stays.
+    let three = book.run(json!({"do": "add_scene", "title": "Koy"}));
+    book.run(
+        json!({"do": "set", "target": "file:.rowl-editor/layout.json",
+        "path": format!("/scenes/{three}/color"), "value": "red"}),
+    );
+    let clip = book.ask(json!({"ask": "copy", "ids": [one, three]}));
+    let paste = json!({"do": "paste", "what": clip, "at": [1000, 500]});
+    let made = book.try_run(paste).unwrap()["made"].clone();
+    assert_eq!(
+        [0, 1].map(|at| place(&mut book, made[at].as_str().unwrap())),
+        [
+            json!({"color": "blue", "x": 1000.0, "y": 500.0}),
+            json!({"color": "red", "x": 1000.0, "y": 700.0})
+        ]
+    );
+    // What cannot be understood is not written over.
+    let odd = json!({"do": "set", "target": "file:.rowl-editor/layout.json",
+        "path": "/scenes", "value": ["?"]});
+    if book.try_run(odd).is_ok() {
+        assert!(
+            book.try_run(json!({"do": "place", "scenes": {&one: [1, 2]}}))
+                .is_err()
+        );
+        book.run(json!({"do": "undo"}));
+    }
+    book.check();
+}

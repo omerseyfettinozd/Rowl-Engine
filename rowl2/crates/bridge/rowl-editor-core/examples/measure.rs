@@ -72,6 +72,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{name}: middle {:.1?}, p99 {:.1?}", times[50], times[98]);
     }
     for (name, question) in [
+        ("outline", Ask::Outline),
+        ("flow", Ask::Flow),
         ("problems", Ask::Problems),
         (
             "search",

@@ -90,11 +90,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Actions.Add("redo", "Ctrl+Y|Ctrl+Shift+Z", () => RedoCommand.Execute(null), () => RedoCommand.CanExecute(null));
         foreach (var (id, keys) in new[]
         {
-            ("line-menu", "Ctrl+OemPeriod"), ("line-up", "Ctrl+Shift+Up"), ("line-down", "Ctrl+Shift+Down"), ("line-duplicate", "Ctrl+D"),
-            ("line-remove", "Ctrl+Shift+K"), ("line-follow", "Ctrl+Enter"), ("scene-new", "Ctrl+N"), ("scene-next", "Ctrl+PageDown"), ("scene-before", "Ctrl+PageUp"),
+            ("menu", "Ctrl+OemPeriod"), ("move-up", "Ctrl+Shift+Up"), ("move-down", "Ctrl+Shift+Down"), ("duplicate", "Ctrl+D"),
+            ("remove", "Ctrl+Shift+K"), ("follow", "Ctrl+Enter"), ("scene-new", "Ctrl+N"), ("scene-next", "Ctrl+PageDown"), ("scene-before", "Ctrl+PageUp"),
+            ("copy", "Ctrl+C"), ("cut", "Ctrl+X"), ("paste", "Ctrl+V"), ("select-all", "Ctrl+A"), ("select-others", "Ctrl+Shift+I"), ("rename", "F2"),
+            ("tidy", ""), ("note", ""), ("group", "Ctrl+G"), ("fit", "Ctrl+0"), ("larger", "Ctrl+OemPlus"), ("smaller", "Ctrl+OemMinus"),
         })
         {
-            Actions.Add(id, keys, () => services!.Events.Publish(new ScriptAsked(id)), () => services is not null && Desk.Now.Focus == BuiltInPanels.Script);
+            // The panel that somebody is in does it, in its own way.
+            IDoes? Here() => Desk.Now.Focus is { } focus && Desk.Now.Has(focus) ? Panels?.Get(focus) as IDoes : null;
+            Actions.Add(id, keys, () => Here()?.Do(id), () => Here()?.Can(id) == true);
         }
         DeskActions.AddTo(Actions, this);
     }
@@ -153,6 +157,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 (CanUndo, CanRedo) = (history.Undo > 0, history.Redo > 0);
             }
         });
+        events.Subscribe<PanelAsked>(what => Arrange(desk =>
+        {
+            // Rather to the workspace that is made for it than into this one.
+            var there = desk.Now.Has(what.Panel) ? null : desk.Workspaces.FirstOrDefault(one => one.Has(what.Panel));
+            return (there is null ? desk : desk.GoTo(there.Id)).Open(what.Panel, Room);
+        }));
         events.Subscribe<PickAsked>(what =>
         {
             if (Picking is { } show)
@@ -169,7 +179,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Notice = null;
         name = called ?? Path.GetFileName(folder);
         Title = TitleOf(name);
-        services = new EditorServices(next, next, events, new SelectionService(events));
+        services = new EditorServices(next, next, events, new SelectionService(events))
+        {
+            KeysOf = id => Actions.All.FirstOrDefault(one => one.Id == id) is { } action ? Actions.KeysOf(action) : "",
+        };
         Panels = new PanelSet(Registry, services);
         Shelf?.Opened(folder, name);
         _ = PictureAsync(next);
@@ -285,17 +298,22 @@ public static class BuiltInPanels
 {
     public const string Scenes = "rowl.scenes";
     public const string Script = "rowl.script";
+    public const string Flow = "rowl.flow";
     public const string Scene = "rowl.scene";
     public const string Inspector = "rowl.inspector";
     public const string Issues = "rowl.issues";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
-        new Workspace("write", WriteLayout), new Workspace("flow", DefaultLayout), new Workspace("scene", DefaultLayout));
+        new Workspace("write", WriteLayout), new Workspace("flow", FlowLayout), new Workspace("scene", DefaultLayout));
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
         new SplitLayout(false, 0.66, new TabsLayout(Script), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
+
+    private static PanelLayout FlowLayout { get; } = new SplitLayout(
+        false, 0.18, new TabsLayout(Scenes),
+        new SplitLayout(false, 0.7, new TabsLayout(Flow), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues))));
 
     private static PanelLayout DefaultLayout { get; } = new SplitLayout(
         false, 0.22, new TabsLayout(Scenes),
@@ -307,6 +325,8 @@ public static class BuiltInPanels
             Scenes, "Panel.Scenes", "Folder", PhonePanelBehavior.PrimaryTab, services => new ScenesViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Flow, "Panel.Flow", "Branch", PhonePanelBehavior.PrimaryTab, services => new FlowViewModel(services)));
         registry.Add(new PanelDescriptor(
             Scene, "Panel.Scene", "Image", PhonePanelBehavior.PrimaryTab, services => new SceneViewModel(services)));
         registry.Add(new PanelDescriptor(

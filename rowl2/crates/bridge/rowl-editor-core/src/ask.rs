@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rowl_history::{Kind, Moment};
 use rowl_schema::{ProjectFile, Scene, Value, kind_of_path};
@@ -16,6 +16,8 @@ use crate::work::{Target, Work};
 pub enum Ask {
     /// The project with its chapters, scenes and characters.
     Outline,
+    /// Every scene in short, with all ways out of it and what the canvas has.
+    Flow,
     /// The objects of a scene with the names of their components.
     Scene { id: Id },
     /// A component with its data and the description of its fields.
@@ -112,7 +114,6 @@ impl Model {
                 _ => {}
             }
         }
-        chapters.sort_by_key(|(order, _)| *order);
         let order = in_story(start, &scenes);
         let scenes: Vec<Json> = order
             .into_iter()
@@ -121,9 +122,32 @@ impl Model {
                     "chapter": scene.chapter.to_string()})
             })
             .collect();
-        let chapters: Vec<Json> = chapters.into_iter().map(|(_, chapter)| chapter).collect();
-        json!({"project": project, "chapters": chapters, "scenes": scenes,
+        json!({"project": project, "chapters": in_order(chapters), "scenes": scenes,
             "characters": characters})
+    }
+
+    /// What somebody needs to see the whole story at once.
+    pub(crate) fn flow(&self) -> Json {
+        let mut start = None;
+        let (mut chapters, mut scenes) = (Vec::new(), Vec::new());
+        let mut canvas = Json::Null;
+        for (path, file) in &self.read {
+            match file {
+                ProjectFile::Project(info) => start = info.start_scene,
+                ProjectFile::Chapter(chapter) => chapters.push((
+                    chapter.order,
+                    json!({"id": chapter.id.to_string(), "title": chapter.title, "path": path}),
+                )),
+                ProjectFile::Scene(scene) => scenes.push((path, scene)),
+                ProjectFile::EditorLayout(layout) => canvas = json!(layout.extra),
+                _ => {}
+            }
+        }
+        let scenes: Vec<Json> = (in_story(start, &scenes).into_iter())
+            .map(|(_, scene)| in_short(scene))
+            .collect();
+        json!({"start": start.map(|id| id.to_string()), "chapters": in_order(chapters),
+            "scenes": scenes, "canvas": canvas})
     }
 
     pub(crate) fn objects(&self, id: Id) -> Result<Json, EditError> {
@@ -232,22 +256,68 @@ fn in_story<'a>(
     order
 }
 
+fn in_order<T: Ord>(mut chapters: Vec<(T, Json)>) -> Vec<Json> {
+    chapters.sort_by(|(one, _), (other, _)| one.cmp(other));
+    chapters.into_iter().map(|(_, chapter)| chapter).collect()
+}
+
+/// The first words of a scene, how long it is, and what players can choose there.
+fn in_short(scene: &Scene) -> Json {
+    const LETTERS: usize = 160;
+    let text = |value: Option<&Value>| match value {
+        Some(Value::Text(text)) => Some(text.clone()),
+        _ => None,
+    };
+    let (mut begins, mut lines, mut options) = (None, 0, Vec::new());
+    let parts = scene.objects.iter().flat_map(|object| &object.components);
+    for part in parts {
+        match part.type_name.as_str() {
+            "rowl.dialogue" => {
+                let said = items(&part.data, "lines");
+                lines += said.len();
+                let mut said = said.iter().filter_map(|line| text(line.get("text")));
+                begins = begins.or_else(|| said.find(|text| !text.trim().is_empty()));
+            }
+            "rowl.choice" => {
+                let own = items(&part.data, "options").into_iter().enumerate();
+                options.extend(own.map(|(at, option)| {
+                    let id = text(option.get("id")).unwrap_or_else(|| format!("{}/{at}", part.id));
+                    json!({"id": id, "text": text(option.get("text")),
+                        "to": text(option.get("to")), "when": text(option.get("when"))})
+                }));
+            }
+            _ => {}
+        }
+    }
+    let begins: Option<String> = begins.map(|text| text.chars().take(LETTERS).collect());
+    let next = scene.flow.next.iter().map(
+        |edge| json!({"id": edge.id.to_string(), "to": edge.to.to_string(), "when": edge.when}),
+    );
+    json!({"id": scene.id.to_string(), "title": scene.title,
+        "chapter": scene.chapter.to_string(), "begins": begins, "lines": lines,
+        "options": options, "next": next.collect::<Vec<Json>>()})
+}
+
+/// The items of a list in the data of a component.
+fn items<'a>(data: &'a BTreeMap<String, Value>, name: &str) -> Vec<&'a BTreeMap<String, Value>> {
+    let Some(Value::List(list)) = data.get(name) else {
+        return Vec::new();
+    };
+    let maps = list.iter().filter_map(|item| match item {
+        Value::Map(item) => Some(item),
+        _ => None,
+    });
+    maps.collect()
+}
+
 /// Where a scene leads to.
 fn ways(scene: &Scene) -> impl Iterator<Item = Id> {
     let parts = scene.objects.iter().flat_map(|object| &object.components);
     let options = parts
         .filter(|part| part.type_name.as_str() == "rowl.choice")
-        .filter_map(|part| match part.data.get("options") {
-            Some(Value::List(options)) => Some(options),
-            _ => None,
-        })
-        .flatten()
-        .filter_map(|option| match option {
-            Value::Map(option) => option.get("to"),
-            _ => None,
-        })
-        .filter_map(|to| match to {
-            Value::Text(to) => to.parse().ok(),
+        .flat_map(|part| items(&part.data, "options"))
+        .filter_map(|option| match option.get("to") {
+            Some(Value::Text(to)) => to.parse().ok(),
             _ => None,
         });
     options.chain(scene.flow.next.iter().map(|edge| edge.to))

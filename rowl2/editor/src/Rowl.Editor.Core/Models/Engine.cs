@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Rowl.Editor.Core.Models;
@@ -16,6 +17,18 @@ public sealed record SceneEntry(string Id, string Title, string Path, string Cha
 
 /// <param name="Color">As the author wrote it, such as <c>#f6d98e</c>.</param>
 public sealed record CharacterEntry(string Id, string Name, string Path, string? Color, IReadOnlyList<string> Expressions);
+
+/// <summary>Every scene in short, with all ways out of it.</summary>
+/// <param name="Canvas">What the editor knows about it: where the scenes are, groups and notes.</param>
+public sealed record StoryFlow(string? Start, IReadOnlyList<ChapterEntry> Chapters, IReadOnlyList<FlowScene> Scenes, JsonObject? Canvas);
+
+/// <param name="Begins">The first words of it.</param>
+public sealed record FlowScene(
+    string Id, string Title, string Chapter, string? Begins, int Lines, IReadOnlyList<FlowOption> Options, IReadOnlyList<FlowEdge> Next);
+
+public sealed record FlowOption(string Id, string? Text, string? To, string? When);
+
+public sealed record FlowEdge(string Id, string To, string? When);
 
 public sealed record SceneContent(string Id, string Title, IReadOnlyList<SceneObject> Objects);
 
@@ -43,6 +56,7 @@ public sealed record Issue(
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(ProjectOutline))]
 [JsonSerializable(typeof(SceneContent))]
+[JsonSerializable(typeof(StoryFlow))]
 [JsonSerializable(typeof(ComponentContent))]
 [JsonSerializable(typeof(IReadOnlyList<Issue>))]
 [JsonSerializable(typeof(SearchAnswer))]

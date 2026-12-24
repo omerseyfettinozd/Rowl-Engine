@@ -321,6 +321,7 @@ impl Editor {
     pub fn ask(&mut self, ask: Ask) -> Result<Json, EditError> {
         Ok(match ask {
             Ask::Outline => self.model.outline(),
+            Ask::Flow => self.model.flow(),
             Ask::Scene { id } => self.model.objects(id)?,
             Ask::Component { id } => self.model.component(id)?,
             Ask::Problems => {

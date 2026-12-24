@@ -408,7 +408,7 @@ public sealed class EditorTests : IDisposable
         }
         Assert.False(Do("close-panel") || Do("full") || Do("undo") || Do("send-1"));
         Assert.All(shell.Actions.All, action => Assert.DoesNotContain("Action.", action.Name, StringComparison.Ordinal));
-        var keys = shell.Actions.All.SelectMany(action => action.Keys.Split('|')).ToList();
+        var keys = shell.Actions.All.SelectMany(action => action.Keys.Split('|', StringSplitOptions.RemoveEmptyEntries)).ToList();
         Assert.Equal(keys.Distinct(), keys);
     });
 

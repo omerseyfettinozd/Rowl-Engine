@@ -65,14 +65,23 @@ public sealed class SceneScript(JsonObject scene)
     private readonly List<JsonObject> changed = [];
     private (string Id, JsonObject Box, int At)? inserted;
 
+    /// <summary>What an object that is new here gets from the engine, and the command that says so.</summary>
+    private readonly Dictionary<JsonObject, JsonObject> made = [];
+
     public string Id => Text(scene, "id");
 
     /// <summary>What the engine has to do.</summary>
-    public IReadOnlyList<JsonObject> Commands =>
-    [
-        .. commands,
-        .. changed.Select(part => Set(Text(part, "id"), "/data", part["data"]!.DeepClone())),
-    ];
+    public IReadOnlyList<JsonObject> Commands
+    {
+        get
+        {
+            foreach (var (part, told) in made)
+            {
+                told["data"] = part["data"]!.DeepClone();
+            }
+            return [.. commands, .. changed.Select(part => Set(Text(part, "id"), "/data", part["data"]!.DeepClone()))];
+        }
+    }
 
     /// <summary>All rows, in the order in which players see them.</summary>
     public IReadOnlyList<ScriptPart> Parts()
@@ -233,7 +242,7 @@ public sealed class SceneScript(JsonObject scene)
     /// <summary>Somebody else says a line. A face of the one before does not fit any more.</summary>
     public void Tell(string key, Teller who)
     {
-        if (Find(key) is { } line && !TellerOf(line.Data, line.Json).Is(who))
+        if (Find(key) is { } line && TellerOf(line.Data, line.Json) != who)
         {
             Tell(line.Data, line.Json, who);
             line.Json.Remove("expression");
@@ -364,17 +373,16 @@ public sealed class SceneScript(JsonObject scene)
     }
 
     /// <summary>The scene goes on with another one.</summary>
-    public void AddExit(string to)
+    public void AddExit(string to, string id)
     {
         if (to != Id)
         {
-            // The engine gives it another id, which is there when the scene is read again.
             if (scene["flow"] is not JsonObject flow)
             {
                 scene["flow"] = flow = [];
             }
-            ListIn(flow, "next").Add(new JsonObject { ["id"] = $"new:{to}", ["to"] = to });
-            commands.Add(new JsonObject { ["do"] = "link", ["from"] = Id, ["to"] = to });
+            ListIn(flow, "next").Add(new JsonObject { ["id"] = id, ["to"] = to });
+            commands.Add(new JsonObject { ["do"] = "link", ["id"] = id, ["from"] = Id, ["to"] = to });
         }
     }
 
@@ -391,7 +399,7 @@ public sealed class SceneScript(JsonObject scene)
         line.Remove("speaker_character");
         line.Remove("speaker");
         var all = Own(data);
-        if (all.Is(who))
+        if (all == who)
         {
             return;
         }
@@ -419,12 +427,13 @@ public sealed class SceneScript(JsonObject scene)
     private void AddObject(string name, JsonObject place, string type, JsonObject data)
     {
         JsonObject Part(string kind, JsonObject own) => new() { ["type"] = kind, ["data"] = own.DeepClone() };
+        var told = Part(type, data);
         commands.Add(new JsonObject
         {
             ["do"] = "add_object",
             ["scene"] = Id,
             ["name"] = name,
-            ["components"] = new JsonArray(Part(Transform, place), Part(type, data)),
+            ["components"] = new JsonArray(Part(Transform, place), told),
         });
         JsonObject Whole(string kind, JsonObject own) => new()
         {
@@ -433,12 +442,14 @@ public sealed class SceneScript(JsonObject scene)
             ["enabled"] = true,
             ["data"] = own.DeepClone(),
         };
+        var part = Whole(type, data);
+        made.Add(part, told);
         ListIn(scene, "objects").Add(new JsonObject
         {
             ["id"] = NewId(),
             ["name"] = name,
             ["active"] = true,
-            ["components"] = new JsonArray(Whole(Transform, place), Whole(type, data)),
+            ["components"] = new JsonArray(Whole(Transform, place), part),
         });
     }
 
@@ -458,7 +469,7 @@ public sealed class SceneScript(JsonObject scene)
 
     private void Changed(JsonObject component)
     {
-        if (!changed.Contains(component))
+        if (!made.ContainsKey(component) && !changed.Contains(component))
         {
             changed.Add(component);
         }

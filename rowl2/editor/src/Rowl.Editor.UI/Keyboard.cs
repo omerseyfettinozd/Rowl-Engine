@@ -76,7 +76,7 @@ public static class Keyboard
         }))));
 
     /// <summary>On a Mac another key is held for what is held with Ctrl elsewhere.</summary>
-    private static KeyModifiers Command => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+    internal static KeyModifiers Command => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
     /// <summary>With Shift a digit is another sign, and which one depends on the keyboard; the key is the same.</summary>
     private static Key KeyOf(KeyEventArgs pressed) => pressed.PhysicalKey is >= PhysicalKey.Digit0 and <= PhysicalKey.Digit9

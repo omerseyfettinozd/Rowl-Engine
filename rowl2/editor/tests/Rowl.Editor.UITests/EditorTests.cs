@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using AvaloniaEdit;
 using Rowl.Editor.Core;
+using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
@@ -120,7 +121,7 @@ public sealed class EditorTests : IDisposable
     private async Task Open()
     {
         Assert.True(await shell.OpenAsync(game.Folder), shell.Notice);
-        Assert.True(shell.Actions.Find("workspace-2").TryRun());
+        Assert.True(shell.Actions.Find("workspace-3").TryRun());
         await Until(() => Panel<ScenesViewModel>(BuiltInPanels.Scenes).Objects.Count == 1, "objects");
         window.UpdateLayout();
         Click(All<ListBox>().Single(list => list.Name == "Objects").GetVisualDescendants().OfType<ListBoxItem>().First());
@@ -244,7 +245,7 @@ public sealed class EditorTests : IDisposable
     public async Task A_phone_has_all_panels_in_one_box_and_a_larger_screen_its_own_again()
     {
         await shell.OpenAsync(game.Folder);
-        Assert.True(shell.Actions.Find("workspace-2").TryRun());
+        Assert.True(shell.Actions.Find("workspace-3").TryRun());
         var before = shell.Desk.Now.Tiles;
         window.Width = 360;
         Dispatcher.UIThread.RunJobs();
@@ -589,6 +590,183 @@ public sealed class EditorTests : IDisposable
         Click(Tab(BuiltInPanels.Script));
         window.UpdateLayout();
         Look("write-phone");
+    }
+
+    [AvaloniaFact]
+    public async Task A_story_is_drawn_with_the_mouse()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All[0], "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-2").TryRun());
+        window.UpdateLayout();
+        var flow = Panel<FlowViewModel>(BuiltInPanels.Flow);
+        await Until(() => flow.Map?.Cards.Count > 0 && flow.IsSettled, "the map");
+        window.UpdateLayout();
+        var canvas = Named<FlowCanvas>();
+        Point On(double x, double y) => canvas.TranslatePoint(canvas.OnScreen(x, y), window)!.Value;
+        void DragTo(Point from, Point to, RawInputModifiers held = RawInputModifiers.None)
+        {
+            window.MouseMove(from, held);
+            window.MouseDown(from, MouseButton.Left, held);
+            window.MouseMove((from + to) / 2, held);
+            window.MouseMove(to, held);
+            window.MouseUp(to, MouseButton.Left, held);
+        }
+        FlowCard Card(string title) => flow.Map!.Cards.Single(card => card.Title == title);
+        async Task Name(string name)
+        {
+            await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { SelectedText: "Yeni sahne" }, "the name");
+            window.KeyTextInput(name);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            await Until(() => flow.IsSettled && flow.Map!.Cards.Any(card => card.Title == name), name);
+        }
+
+        // A wire that is let go where nothing is makes a scene there.
+        var first = flow.Map!.Cards[0];
+        var (x, y) = first.Out(first.Ways.Count);
+        DragTo(On(x, y), On(first.X + 330, first.Y - 80));
+        await Name("Lamba Odası");
+        Assert.Contains(flow.Map!.Wires, wire => wire.From.Id == first.Id && wire.To.Title == "Lamba Odası");
+        // Twice on nothing makes one that nothing leads to.
+        var there = On(first.X + 330, first.Y + 180);
+        window.MouseDown(there, MouseButton.Left);
+        window.MouseUp(there, MouseButton.Left);
+        window.MouseDown(there, MouseButton.Left);
+        window.MouseUp(there, MouseButton.Left);
+        await Name("Liman");
+        Assert.False(Card("Liman").IsReached);
+
+        // A scene is moved, and that can be taken back.
+        var was = (Card("Liman").X, Card("Liman").Y);
+        DragTo(On(was.X + 60, was.Y + 40), On(was.X + 60, was.Y + 140));
+        await Until(() => flow.IsSettled, "rest");
+        Assert.InRange(Card("Liman").Y - was.Y, 94, 106);
+        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        await Until(() => flow.IsSettled && Card("Liman").Y == was.Y, "the old place");
+
+        // From one scene to the other, over the wire that is there then, and away with it.
+        var tower = Card("Lamba Odası");
+        (x, y) = tower.Out(0);
+        DragTo(On(x, y), On(Card("Liman").X + 100, Card("Liman").Y + 40));
+        await Until(() => flow.IsSettled && Card("Liman").IsReached, "the way");
+        window.UpdateLayout();
+        Look("flow");
+        (x, y) = Card("Lamba Odası").Out(0);
+        DragTo(On(x, y), On(x + 200, y - 100));
+        await Until(() => flow.IsSettled && !Card("Liman").IsReached, "no way");
+
+        // All in a box, and the keyboard goes on from there.
+        var all = flow.Map!.Bounds!;
+        canvas.Fit();
+        DragTo(On(all.X - 20, all.Y - 35), On(all.Right + 20, all.Bottom + 20), RawInputModifiers.Shift);
+        Assert.Equal(flow.Map.Cards.Count, flow.Selected.Count);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Single(flow.Selected);
+        flow.Select(first.Id);
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        Assert.NotEqual(first.Id, flow.Current!.Id);
+        window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        await Until(() => flow.IsSettled && flow.Map!.Cards.Count == 2, "one less");
+
+        // The menu of a scene, and its name from there; then a color, which is in a menu inside of it.
+        flow.Select(first.Id);
+        window.UpdateLayout();
+        var on = On(first.X + 50, first.Y + 60);
+        window.MouseDown(on, MouseButton.Right);
+        window.MouseUp(on, MouseButton.Right);
+        var menu = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(canvas));
+        Assert.True(menu.IsOpen);
+        menu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == "Yeniden adlandır").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { SelectedText: "Başlangıç" }, "its name");
+        // What is written goes into the box, and no key does anything to the canvas.
+        window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        window.KeyTextInput("Açılış");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => flow.IsSettled && flow.Map!.Cards.Any(card => card.Title == "Açılış"), "the new name");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
+
+        // Two fingers make it larger, and what is between them stays there; one finger moves it.
+        Assert.True(shell.Actions.Find("workspace-2").TryRun());
+        window.UpdateLayout();
+        canvas = Named<FlowCanvas>();
+        var (zoom, middle) = (canvas.Zoom, On(first.X + 120, first.Y + 60));
+        var (left, right) = (middle - new Point(40, 0), middle + new Point(40, 0));
+        var (one, other) = (window.TouchBegin(left), window.TouchBegin(right));
+        window.TouchMove(one, left - new Point(40, 0));
+        window.TouchMove(other, right + new Point(40, 0));
+        window.TouchEnd(one, left - new Point(40, 0));
+        window.TouchEnd(other, right + new Point(40, 0));
+        Assert.Equal(zoom * 2, canvas.Zoom, 3);
+        Assert.True(Point.Distance(middle, On(first.X + 120, first.Y + 60)) < 1);
+        var offset = canvas.OffsetY;
+        var beside = On(first.X + 120, first.Y - 40);
+        one = window.TouchBegin(beside);
+        window.TouchMove(one, beside + new Point(0, 50));
+        window.TouchEnd(one, beside + new Point(0, 50));
+        Assert.True(flow.IsSettled);
+        Assert.Equal(offset + 50, canvas.OffsetY, 3);
+    }
+
+    [AvaloniaFact]
+    public async Task Thousands_of_scenes_move_at_once()
+    {
+        const int Count = 2000;
+        Assert.True(await shell.OpenAsync(game.Folder), shell.Notice);
+        Assert.True(shell.Actions.Find("workspace-2").TryRun());
+        window.UpdateLayout();
+        var flow = Panel<FlowViewModel>(BuiltInPanels.Flow);
+        await Until(() => flow.Map is not null, "the map");
+        var commands = new System.Text.Json.Nodes.JsonArray();
+        var random = new Random(3);
+        string Id(int at) => $"0197a000-0000-7000-8000-{at:x12}";
+        for (var at = 0; at < Count; at++)
+        {
+            commands.Add(new System.Text.Json.Nodes.JsonObject { ["do"] = "add_scene", ["id"] = Id(at), ["title"] = $"Sahne {at}" });
+        }
+        for (var at = 0; at < Count - 1; at++)
+        {
+            foreach (var to in new[] { at + 1, Math.Min(at + random.Next(2, 9), Count - 1) }.Distinct())
+            {
+                commands.Add(new System.Text.Json.Nodes.JsonObject { ["do"] = "link", ["from"] = Id(at), ["to"] = Id(to) });
+            }
+        }
+        var making = Stopwatch.StartNew();
+        await shell.Services!.Commands.DispatchAsync(new Core.Commands.EngineCommand(
+            new System.Text.Json.Nodes.JsonObject { ["do"] = "many", ["label"] = "add_scene", ["commands"] = commands }));
+        TestContext.Current.TestOutputHelper?.WriteLine($"made: {making.ElapsedMilliseconds} ms");
+        await Until(() => flow.IsSettled && flow.Map!.Cards.Count > Count, "the scenes");
+        TestContext.Current.TestOutputHelper?.WriteLine($"settled: {making.ElapsedMilliseconds} ms");
+        var canvas = Named<FlowCanvas>();
+        double Frames(string what)
+        {
+            const int Looks = 20;
+            var watch = Stopwatch.StartNew();
+            for (var look = 0; look < Looks; look++)
+            {
+                canvas.Look(canvas.OffsetX + 3, canvas.OffsetY + 2, canvas.Zoom);
+                window.CaptureRenderedFrame()?.Dispose();
+            }
+            var one = watch.Elapsed.TotalMilliseconds / Looks;
+            TestContext.Current.TestOutputHelper?.WriteLine($"{what}: {one:0.0} ms");
+            return one;
+        }
+        canvas.Middle(0, 0, 1);
+        var near = Frames("near");
+        canvas.Middle(1500, 1500, 0.3);
+        Frames("half");
+        canvas.Fit();
+        window.UpdateLayout();
+        Look("flow-2000");
+        var far = Frames("all");
+        var place = flow.Map!.Cards[5];
+        making.Restart();
+        place.X += 50;
+        flow.Place([place]);
+        await Until(() => flow.IsSettled, "rest");
+        TestContext.Current.TestOutputHelper?.WriteLine($"moved: {making.ElapsedMilliseconds} ms");
+        // Whatever the machine is like: all of it does not take much longer than a few of them.
+        Assert.True(far < near * 6, $"{near} ms became {far} ms");
     }
 
     [AvaloniaFact]

@@ -43,10 +43,16 @@ public interface IEditorServices
     IEventBus Events { get; }
 
     ISelectionService Selection { get; }
+
+    /// <summary>The keys that an action has now, by its id; people can choose others.</summary>
+    Func<string, string> KeysOf { get; }
 }
 
 public sealed record EditorServices(
-    IProject Project, ICommandBus Commands, IEventBus Events, ISelectionService Selection) : IEditorServices;
+    IProject Project, ICommandBus Commands, IEventBus Events, ISelectionService Selection) : IEditorServices
+{
+    public Func<string, string> KeysOf { get; init; } = _ => "";
+}
 
 public sealed record PanelDescriptor(
     string Id, string TitleKey, string Icon, PhonePanelBehavior PhoneBehavior, Func<IEditorServices, IPanelViewModel> Create)

@@ -11,9 +11,6 @@ using Rowl.Editor.Core.Services;
 
 namespace Rowl.Editor.Core.ViewModels;
 
-/// <summary>Something that can be done to the text was asked for from outside, such as with a key.</summary>
-public sealed record ScriptAsked(string What);
-
 /// <summary>Somebody has to choose one of these before it goes on.</summary>
 public sealed record PickAsked(PickList List);
 
@@ -75,7 +72,7 @@ public sealed partial class ScriptRow : ObservableObject
 /// when nothing is left to do the scene is read again. A new line is only in the project once something
 /// is written in it.
 /// </summary>
-public sealed partial class ScriptViewModel : PanelViewModel
+public sealed partial class ScriptViewModel : PanelViewModel, IDoes
 {
     private readonly List<Step> steps = [];
     private JsonObject written = [];
@@ -128,13 +125,18 @@ public sealed partial class ScriptViewModel : PanelViewModel
         : base(services)
     {
         On<SelectionChanged>(_ => Follow());
+        On<HistoryTurned>(_ => joins = null);
         On<ProjectChanged>(what =>
         {
             stale = true;
+            if (!working)
+            {
+                // Somebody else did that, or it was taken back: the next letter is a step of its own.
+                joins = null;
+            }
             outlineStale |= what.Id is not { } id || !IsHere(id);
             Read();
         });
-        On<ScriptAsked>(what => Do(what.What));
         Follow();
     }
 
@@ -202,7 +204,7 @@ public sealed partial class ScriptViewModel : PanelViewModel
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
             // What is shown stays. After a new start of the engine everything is read anew.
-            reading = false;
+            (reading, outlineStale) = (false, true);
             return;
         }
         reading = false;
@@ -366,7 +368,7 @@ public sealed partial class ScriptViewModel : PanelViewModel
     {
         var join = joins == of;
         joins = of;
-        if (steps is [.., { Of: { } last } waiting] && last == of && (steps.Count > 1 || !working))
+        if (steps is [.., { Of: { } last } waiting] && last == of && waiting.Scene == scene && (steps.Count > 1 || !working))
         {
             steps[^1] = waiting with { Edit = script => edit(script, join) };
         }
@@ -395,16 +397,16 @@ public sealed partial class ScriptViewModel : PanelViewModel
             return;
         }
         working = true;
+        string? mistake = null;
         while (steps is [var step, ..])
         {
             try
             {
                 await Services.Commands.DispatchAsync(new ScriptCommand(step.Scene, step.Label, step.Edit));
-                Notice = null;
             }
             catch (BridgeException error)
             {
-                Notice = Mistakes.InWords(error);
+                mistake = Mistakes.InWords(error);
             }
             catch (ObjectDisposedException)
             {
@@ -413,6 +415,7 @@ public sealed partial class ScriptViewModel : PanelViewModel
             }
             steps.RemoveAt(0);
         }
+        Notice = mistake;
         working = false;
         stale = true;
         _ = Rest();
@@ -644,7 +647,7 @@ public sealed partial class ScriptViewModel : PanelViewModel
             new SceneScript(written).Tell(key, who);
             Fill();
         }
-        else if (!row.Part.Who.Is(who))
+        else if (row.Part.Who != who)
         {
             Edit("speaker", script => script.Tell(key, who));
         }
@@ -699,7 +702,7 @@ public sealed partial class ScriptViewModel : PanelViewModel
             _ = AddFirst(title);
             return;
         }
-        var (id, key) = (SceneScript.NewId(), from?.Part.Key);
+        var (id, way, key) = (SceneScript.NewId(), SceneScript.NewId(), from?.Part.Key);
         var add = new JsonObject { ["do"] = "add_scene", ["id"] = id, ["title"] = title, ["chapter"] = chapter };
         outline = outline with { Scenes = [.. outline.Scenes, new SceneEntry(id, title, "", chapter)] };
         Edit("add_scene", script =>
@@ -711,7 +714,7 @@ public sealed partial class ScriptViewModel : PanelViewModel
             }
             else if (leads)
             {
-                script.AddExit(id);
+                script.AddExit(id, way);
             }
         });
         outlineStale = true;
@@ -774,7 +777,9 @@ public sealed partial class ScriptViewModel : PanelViewModel
     public void Select(ScenePart part) => Services.Selection.SelectObject(part.Object);
 
     /// <summary>What the keys of the editor do here.</summary>
-    private void Do(string what)
+    public bool Can(string what) => what is "menu" or "move-up" or "move-down" or "duplicate" or "remove" or "follow" or "scene-new" or "scene-next" or "scene-before";
+
+    public void Do(string what)
     {
         switch (what)
         {
@@ -800,22 +805,22 @@ public sealed partial class ScriptViewModel : PanelViewModel
     {
         switch (what)
         {
-            case "line-up":
+            case "move-up":
                 Move(row, -1);
                 break;
-            case "line-down":
+            case "move-down":
                 Move(row, 1);
                 break;
-            case "line-remove":
+            case "remove":
                 Remove(row);
                 break;
-            case "line-duplicate":
+            case "duplicate":
                 Duplicate(row);
                 break;
-            case "line-menu":
+            case "menu":
                 Offer(row);
                 break;
-            case "line-follow":
+            case "follow":
                 GoTo(row);
                 break;
         }
@@ -887,13 +892,13 @@ public sealed partial class ScriptViewModel : PanelViewModel
         Add("Image", "Script.AddScene", "", () => AddScene(Words.Get("Script.NewScene"), null, leads: false, go: true));
         if (row.Kind is PartKind.Line or PartKind.Option && row.Text.Length > 0)
         {
-            Add("Up", "Action.line-up", "", () => Move(row, -1));
-            Add("Down", "Action.line-down", "", () => Move(row, 1));
-            Add("Plus", "Action.line-duplicate", "", () => Duplicate(row));
+            Add("Up", "Action.move-up", "", () => Move(row, -1));
+            Add("Down", "Action.move-down", "", () => Move(row, 1));
+            Add("Plus", "Action.duplicate", "", () => Duplicate(row));
         }
         if (row.Kind is PartKind.Line or PartKind.Option or PartKind.Exit)
         {
-            Add("Trash", "Action.line-remove", "", () => Remove(row));
+            Add("Trash", "Action.remove", "", () => Remove(row));
         }
         var name = query.Trim();
         var fitting = items.Where(item => Fits(item.Name, query));
@@ -972,7 +977,8 @@ public sealed partial class ScriptViewModel : PanelViewModel
     /// <summary>Chooses with which scene the story goes on.</summary>
     public void Leave() => Targets(false, to =>
     {
-        Edit("link", script => script.AddExit(to!));
+        var id = SceneScript.NewId();
+        Edit("link", script => script.AddExit(to!, id));
         Go("end", -1);
     }, title => AddScene(title, null, leads: true, go: false), () => Go("end", -1));
 

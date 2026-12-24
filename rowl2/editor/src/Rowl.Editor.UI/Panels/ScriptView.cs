@@ -285,10 +285,24 @@ internal sealed class ScriptRowView : UserControl
     /// <summary>Keyboards on a screen send a new line as a letter.</summary>
     private void OnInput(object? sender, TextInputEventArgs what)
     {
-        if (what.Text is "\n" or "\r" or "\r\n")
+        if (box is not null && what.Text is { } text && text.IndexOfAny(['\n', '\r']) >= 0)
         {
             what.Handled = true;
-            Enter();
+            // Somebody who speaks to the device gives several lines at once.
+            var lines = text.ReplaceLineEndings("\n").Split('\n');
+            box.SelectedText = lines[0];
+            var here = this;
+            foreach (var line in lines.Skip(1))
+            {
+                here.Enter();
+                if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not TextBox next
+                    || next.FindAncestorOfType<ScriptRowView>() is not { } there || there == here || there.box != next)
+                {
+                    break;
+                }
+                next.SelectedText = line;
+                here = there;
+            }
         }
     }
 
@@ -453,6 +467,8 @@ internal sealed class ScriptRowView : UserControl
         ToolTip.SetTip(who, Words.Get("Script.Speaker"));
         var face = new Button { Classes = { "ghost", "who", "face" } };
         face.Click += (_, _) => script.OfferExpressions(row);
+        // Going there would end a line that is still empty; the menu of the line has both too.
+        (who.Focusable, face.Focusable) = (false, false);
         ToolTip.SetTip(face, Words.Get("Script.Expression"));
         var voice = new Icon { Kind = "Mic", Width = 13, Height = 13, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(voice, Words.Get("Script.HasVoice"));

@@ -116,6 +116,7 @@ pub enum Command {
     },
     /// A way from one scene to another.
     Link {
+        id: Option<Id>,
         from: Id,
         to: Id,
         when: Option<String>,
@@ -127,15 +128,21 @@ pub enum Command {
         ids: Vec<Id>,
         to: Option<Id>,
     },
+    /// Where scenes are on the canvas.
+    Place {
+        scenes: BTreeMap<Id, [f64; 2]>,
+    },
     /// Puts a copy beside each of them.
     Duplicate {
         ids: Vec<Id>,
     },
     /// Puts in what the question `copy` gave: scenes into a chapter, objects into a scene or
-    /// under an object, components into an object.
+    /// under an object, components into an object. `at` is where the scenes come on the canvas;
+    /// among themselves they stay as they were.
     Paste {
         what: Json,
         into: Option<Id>,
+        at: Option<[f64; 2]>,
     },
     /// Moves an object under another one or into a scene, a component into an object, or a scene
     /// into a chapter; without `into` it stays there and only its place `at` changes.
@@ -229,6 +236,7 @@ impl Command {
             Self::AddFile { .. } => "add_file",
             Self::Link { .. } => "link",
             Self::Remove { .. } => "remove",
+            Self::Place { .. } => "place",
             Self::Duplicate { .. } => "duplicate",
             Self::Paste { .. } => "paste",
             Self::Move { .. } => "move",
@@ -402,7 +410,7 @@ impl Work<'_> {
                     self.add_scene(id, &title, chapter, after, objects)?
                 };
                 if let Some([x, y]) = place {
-                    self.put_on_canvas(made, x, y)?;
+                    self.put_on_canvas([(made, json!({"x": x, "y": y}))])?;
                 }
                 done(vec![made], title)
             }
@@ -432,11 +440,11 @@ impl Work<'_> {
                 let id = self.new_id(id)?;
                 done(vec![self.add_file(id, kind, &name, data)?], name)
             }
-            Command::Link { from, to, when } => {
+            Command::Link { id, from, to, when } => {
+                let id = self.new_id(id)?;
                 self.model.scene(to)?;
                 let (file, scene) = self.model.scene(from)?;
                 let (file, count) = (file.to_owned(), scene.flow.next.len());
-                let id = Id::new_v7();
                 let name = scene.title.clone();
                 let next = below(&whole(file), &[key("flow"), key("next")]);
                 let edge = json!({"id": id.to_string(), "to": to.to_string(), "when": when});
@@ -460,18 +468,31 @@ impl Work<'_> {
                     ..Done::default()
                 }
             }
+            Command::Place { scenes } => {
+                let first = scenes.keys().next().copied();
+                for scene in scenes.keys() {
+                    self.model.scene(*scene)?;
+                }
+                let places = scenes.into_iter();
+                self.put_on_canvas(places.map(|(id, [x, y])| (id, json!({"x": x, "y": y}))))?;
+                Done {
+                    about: id_of(&[], first),
+                    name: first.map_or_else(String::new, |id| self.name_of(&Target::Id(id))),
+                    ..Done::default()
+                }
+            }
             Command::Duplicate { ids } => {
                 let first = ids.first().map(|id| Target::Id(*id));
                 let name = first.map_or_else(String::new, |first| self.name_of(&first));
                 let mut made = Vec::new();
                 for (into, ids) in self.by_owner(&ids)? {
                     let what = self.copy(&ids)?;
-                    made.extend(self.paste(what, into)?);
+                    made.extend(self.paste(what, into, None)?);
                 }
                 done(made, name)
             }
-            Command::Paste { what, into } => {
-                let made = self.paste(what, into)?;
+            Command::Paste { what, into, at } => {
+                let made = self.paste(what, into, at)?;
                 let first = made.first().map(|id| Target::Id(*id));
                 let name = first.map_or_else(String::new, |first| self.name_of(&first));
                 done(made, name)
@@ -608,10 +629,11 @@ impl Work<'_> {
         };
         self.write_scene(id, title, chapter, &json!({}))?;
         if !objects.is_empty() {
-            self.paste(json!({"objects": objects}), Some(id))?;
+            self.paste(json!({"objects": objects}), Some(id), None)?;
         }
         if let Some(after) = after {
             self.run(Command::Link {
+                id: None,
                 from: after,
                 to: id,
                 when: None,
@@ -675,10 +697,39 @@ impl Work<'_> {
         Ok(read.to_json())
     }
 
-    fn put_on_canvas(&mut self, scene: Id, x: f64, y: f64) -> Result<(), EditError> {
+    /// What the canvas has of a scene besides that stays.
+    fn put_on_canvas(
+        &mut self,
+        places: impl IntoIterator<Item = (Id, Json)>,
+    ) -> Result<(), EditError> {
         let canvas = self.find(&Target::File(".rowl-editor/layout.json".to_owned()))?;
-        let place = below(&canvas, &[key("scenes"), key(&scene.to_string())]);
-        self.set(&place, &json!({"x": x, "y": y}))
+        let all = below(&canvas, &[key("scenes")]);
+        let mut scenes = match self.json(&all)? {
+            Some(Json::Object(scenes)) => scenes,
+            None | Some(Json::Null) => Map::new(),
+            Some(_) => return Err(EditError::Invalid("the canvas has no scenes".to_owned())),
+        };
+        for (scene, place) in places {
+            let own = scenes.entry(scene.to_string()).or_insert(Json::Null);
+            match (own, place) {
+                (Json::Object(own), Json::Object(new)) => own.extend(new),
+                (own, new) => *own = new,
+            }
+        }
+        self.set(&all, &Json::Object(scenes))
+    }
+
+    /// Where these scenes are on the canvas, with their colors.
+    fn on_canvas(&self, ids: &[Id]) -> Map<String, Json> {
+        let canvas = Place {
+            file: ".rowl-editor/layout.json".to_owned(),
+            way: vec![key("scenes")],
+        };
+        let Ok(Some(Json::Object(mut scenes))) = self.json(&canvas) else {
+            return Map::new();
+        };
+        let ids = ids.iter().map(Id::to_string);
+        ids.filter_map(|id| scenes.remove_entry(&id)).collect()
     }
 
     fn add_object(
@@ -1013,13 +1064,22 @@ impl Work<'_> {
             }
         }
         let mut clip = json!(clip);
+        let canvas = self.on_canvas(ids);
+        if !canvas.is_empty() {
+            clip["canvas"] = Json::Object(canvas);
+        }
         clip["words"] = Json::Object(words);
         clip["own"] = content.into_iter().collect();
         Ok(clip)
     }
 
     /// Puts copies in with new ids; gives the ids of what was copied, not of its parts.
-    fn paste(&mut self, mut what: Json, into: Option<Id>) -> Result<Vec<Id>, EditError> {
+    fn paste(
+        &mut self,
+        mut what: Json,
+        into: Option<Id>,
+        at: Option<[f64; 2]>,
+    ) -> Result<Vec<Id>, EditError> {
         // What was not copied here says nothing about its ids, so they are looked for.
         let mut own: BTreeSet<String> = BTreeSet::new();
         if let Some(Json::Array(known)) = what.as_object_mut().and_then(|map| map.remove("own")) {
@@ -1039,6 +1099,7 @@ impl Work<'_> {
         let mut made = Vec::new();
         if !scenes.is_empty() {
             made.extend(self.paste_scenes(scenes, into)?);
+            self.place_copies(&made, &what["canvas"], at)?;
         }
         if !objects.is_empty() {
             made.extend(self.paste_objects(objects, into)?);
@@ -1072,6 +1133,58 @@ impl Work<'_> {
             return invalid("there is nothing to paste");
         }
         Ok(made)
+    }
+
+    /// Copies stand to each other as what they were made of does, and a little beside it if
+    /// nobody says where.
+    fn place_copies(
+        &mut self,
+        made: &[Id],
+        canvas: &Json,
+        at: Option<[f64; 2]>,
+    ) -> Result<(), EditError> {
+        const BESIDE: f64 = 40.0;
+        const ROOM: f64 = 200.0;
+        let of = |scene: &Id| -> Option<(Id, f64, f64)> {
+            let own = &canvas[scene.to_string()];
+            Some((*scene, own["x"].as_f64()?, own["y"].as_f64()?))
+        };
+        let known: Vec<(Id, f64, f64)> = made.iter().filter_map(of).collect();
+        let left = known.iter().map(|(_, x, _)| *x).reduce(f64::min);
+        let top = known.iter().map(|(_, _, y)| *y).reduce(f64::min);
+        let mut places = BTreeMap::new();
+        if let (Some(left), Some(top)) = (left, top) {
+            let [right, down] = at.map_or([BESIDE, BESIDE], |[x, y]| [x - left, y - top]);
+            places.extend(known.iter().map(|(id, x, y)| (*id, [x + right, y + down])));
+        }
+        if let Some([x, y]) = at {
+            // One under the other: nobody knows where these were.
+            let bottom = places.values().map(|[_, y]| *y).reduce(f64::max);
+            let mut next = bottom.map_or(y, |bottom| bottom + ROOM);
+            for id in made {
+                places.entry(*id).or_insert_with(|| {
+                    let place = [x, next];
+                    next += ROOM;
+                    place
+                });
+            }
+        }
+        let places = made.iter().filter_map(|id| {
+            let mut own = match &canvas[id.to_string()] {
+                Json::Object(own) => own.clone(),
+                _ => Map::new(),
+            };
+            if let Some([x, y]) = places.get(id) {
+                own.insert("x".to_owned(), (*x).into());
+                own.insert("y".to_owned(), (*y).into());
+            }
+            (!own.is_empty()).then_some((*id, Json::Object(own)))
+        });
+        let places: Vec<_> = places.collect();
+        match places.is_empty() {
+            true => Ok(()),
+            false => self.put_on_canvas(places),
+        }
     }
 
     fn push(&mut self, list: &Place, value: &Json) -> Result<(), EditError> {

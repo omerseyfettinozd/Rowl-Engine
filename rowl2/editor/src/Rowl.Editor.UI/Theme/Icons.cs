@@ -49,13 +49,21 @@ public sealed class Icon : Control
 
     public override void Render(DrawingContext context)
     {
-        if (!All.TryGetValue(Kind, out var drawing) || TextElement.GetForeground(this) is not { } color)
+        if (TextElement.GetForeground(this) is { } color)
+        {
+            Draw(context, Kind, color, new Point((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2), Size);
+        }
+    }
+
+    /// <summary>For controls that draw everything by themselves.</summary>
+    internal static void Draw(DrawingContext context, string kind, IBrush color, Point at, double size)
+    {
+        if (!All.TryGetValue(kind, out var drawing))
         {
             return;
         }
-        var scale = Size / Grid;
-        var place = Matrix.CreateScale(scale, scale)
-            * Matrix.CreateTranslation((Bounds.Width - Size) / 2, (Bounds.Height - Size) / 2);
+        var scale = size / Grid;
+        var place = Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(at.X, at.Y);
         using (context.PushTransform(place))
         {
             context.DrawGeometry(null, new Pen(color, 1.5, null, PenLineCap.Round, PenLineJoin.Round), drawing.Lines.Value);

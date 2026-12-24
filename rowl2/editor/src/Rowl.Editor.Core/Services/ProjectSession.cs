@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
@@ -14,6 +15,12 @@ public interface IProject
     string Folder { get; }
 
     Task<ProjectOutline> OutlineAsync();
+
+    /// <summary>The whole story at once.</summary>
+    Task<StoryFlow> FlowAsync();
+
+    /// <summary>What the command <c>paste</c> needs to put copies of these elsewhere.</summary>
+    Task<string> CopyAsync(IEnumerable<string> ids);
 
     Task<SceneContent> SceneAsync(string scene);
 
@@ -72,6 +79,15 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     public Task<ProjectOutline> OutlineAsync() =>
         Ask(project => Read(project.Outline(), EngineJson.Default.ProjectOutline));
 
+    public Task<StoryFlow> FlowAsync() =>
+        Ask(project => Read(project.Ask("""{"ask": "flow"}"""), EngineJson.Default.StoryFlow));
+
+    public Task<string> CopyAsync(IEnumerable<string> ids)
+    {
+        var what = new JsonObject { ["ask"] = "copy", ["ids"] = new JsonArray([.. ids.Select(id => (JsonNode)id)]) }.ToJsonString();
+        return Ask(project => Encoding.UTF8.GetString(project.Ask(what)));
+    }
+
     public Task<SceneContent> SceneAsync(string scene) =>
         Ask(project => Read(project.Scene(scene), EngineJson.Default.SceneContent));
 
@@ -100,9 +116,15 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task DispatchAsync(IEditorCommand command) => Change(project => command.Run(new Writer(project)));
 
-    public Task UndoAsync() => Change(project => project.Undo());
+    private Task Turn(Action<EngineProject> step)
+    {
+        events.Publish(new HistoryTurned());
+        return Change(step);
+    }
 
-    public Task RedoAsync() => Change(project => project.Redo());
+    public Task UndoAsync() => Turn(project => project.Undo());
+
+    public Task RedoAsync() => Turn(project => project.Redo());
 
     /// <summary>What was asked before is still done, and is over with this.</summary>
     public void Dispose()
@@ -189,7 +211,8 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     {
         public void Set(string id, string path, string? json, bool join) => project.Set(id, path, json, join);
 
-        public void Run(JsonObject command) => project.Run(command.ToJsonString());
+        public IReadOnlyList<string> Run(JsonObject command) =>
+            [.. (JsonNode.Parse(project.Run(command.ToJsonString()))?["made"] as JsonArray)?.Select(id => (string?)id).OfType<string>() ?? []];
 
         public JsonNode? Written(string target) => ProjectSession.Written(project, target);
     }

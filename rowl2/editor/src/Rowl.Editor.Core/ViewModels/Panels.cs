@@ -8,6 +8,18 @@ using Rowl.Editor.Core.Services;
 
 namespace Rowl.Editor.Core.ViewModels;
 
+/// <summary>A panel where the keys do something of its own.</summary>
+public interface IDoes
+{
+    /// <param name="what">The id of an action, such as <c>duplicate</c>.</param>
+    bool Can(string what);
+
+    void Do(string what);
+}
+
+/// <summary>Another panel is wanted; what it shows is selected already.</summary>
+public sealed record PanelAsked(string Panel);
+
 /// <summary>A panel that listens until it is closed.</summary>
 public abstract class PanelViewModel(IEditorServices services) : ObservableObject, IPanelViewModel
 {

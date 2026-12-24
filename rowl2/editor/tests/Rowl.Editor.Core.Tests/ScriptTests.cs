@@ -236,6 +236,48 @@ public sealed class ScriptTests : IDisposable
         await Until(() => script.Rows is [{ Text: "Orman" }, ..], "the next scene");
     });
 
+    /// <summary>What is new has not been told to the engine yet, and is changed already.</summary>
+    [Fact]
+    public void Nobody_waits_for_the_engine() => Write(async (shell, script) =>
+    {
+        var first = script.Scene!;
+        script.AddScene("Bodrum", null, leads: true, go: false);
+        var way = script.Rows.Single(row => row.Kind == PartKind.Exit);
+        script.Offer(way);
+        Choose("koşul");
+        way.When = "para > 3";
+        script.AddScene("Çatı", null, leads: true, go: false);
+        script.Rows[0].Text = "Avlu";
+        script.GoTo(way);
+        await Until(() => script.Rows is [{ Text: "Bodrum" }, ..], "the next scene");
+        // This one has no box yet, and all lines come into one.
+        script.Begin(null);
+        script.Paste(script.Current!, 0, 0, "Bir.\nİki.\nÜç.");
+        script.Rows[0].Text = "Kiler";
+        await Settle(script);
+        Assert.Equal(["Bir.", "İki.", "Üç."], Read(script));
+        shell.Services!.Selection.SelectScene(first);
+        await Until(() => script.Rows is [{ Text: "Avlu" }, ..], "the first scene");
+        await Settle(script);
+        Assert.Equal(["-> Kiler", "-> Çatı"], Read(script)[^2..]);
+        Assert.Contains("\"when\": \"para > 3\"", game.SceneText, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void Letters_after_going_back_are_a_step_of_their_own() => Write(async (shell, script) =>
+    {
+        var line = script.Rows[1];
+        var before = line.Text;
+        line.Text = "Bir";
+        await Settle(script);
+        await shell.UndoCommand.ExecuteAsync(null);
+        await Until(() => line.Text == before && script.IsSettled, "the text before");
+        line.Text = "İki";
+        await Settle(script);
+        await shell.UndoCommand.ExecuteAsync(null);
+        await Until(() => line.Text == before, "the text before again");
+    });
+
     /// <summary>However fast somebody works: what is shown at once is what the engine makes of it.</summary>
     [Theory]
     [InlineData(1)]
