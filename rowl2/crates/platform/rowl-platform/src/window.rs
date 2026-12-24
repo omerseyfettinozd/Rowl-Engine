@@ -4,6 +4,7 @@
 //! asked to, so a screen where nothing moves costs nothing.
 
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -58,6 +59,8 @@ pub enum WindowInput {
     Focused(bool),
     /// The player wants to close it. Nothing happens unless the application ends.
     Close,
+    /// The player lets a file go over it.
+    Dropped(PathBuf),
 }
 
 /// A key that goes down or up.
@@ -371,6 +374,7 @@ impl Inputs {
                 return vec![WindowInput::Resized];
             }
             WindowEvent::CloseRequested => return vec![WindowInput::Close],
+            WindowEvent::DroppedFile(file) => return vec![WindowInput::Dropped(file)],
             WindowEvent::CursorLeft { .. } => return vec![WindowInput::MouseLeft],
             WindowEvent::Focused(true) => return vec![WindowInput::Focused(true)],
             WindowEvent::Focused(false) => {

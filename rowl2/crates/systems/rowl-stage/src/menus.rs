@@ -1,11 +1,13 @@
 //! The screens around the story: which one is open, and what its buttons do.
 
+use rowl_platform::RandomRead;
 use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
 use rowl_ui::{Action, Complaint, Data, Way};
 
 use crate::goals;
 use crate::history;
+use crate::mods;
 use crate::play::Play;
 use crate::screen::ScreenView;
 use crate::settings;
@@ -14,7 +16,7 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 13] = [
+const OWN: [(&str, &str); 16] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("history", include_str!("../screens/history.screen.json")),
@@ -37,6 +39,12 @@ const OWN: [(&str, &str); 13] = [
     ),
     ("delete", include_str!("../screens/delete.screen.json")),
     ("stopped", include_str!("../screens/stopped.screen.json")),
+    ("mods", include_str!("../screens/mods.screen.json")),
+    ("mod_ask", include_str!("../screens/mod_ask.screen.json")),
+    (
+        "mod_remove",
+        include_str!("../screens/mod_remove.screen.json"),
+    ),
 ];
 /// What is said, as a screen that looks like the usual boxes. It is not used by itself: with a
 /// screen `talk` the author gives up the styles of the lines.
@@ -145,11 +153,12 @@ pub fn preview(
     own.extend(values.clone());
     let mut data = always(play);
     let word = |name: &str| data.get(&format!("word_{name}")).cloned();
-    let slots = slots::values(&[], &own, |name| word(name).unwrap_or(Value::Null));
+    let slots = slots::values(play, &[], &own, |name| word(name).unwrap_or(Value::Null));
     data.extend(own.clone());
     data.extend(slots);
     data.extend(history::values(play, &own));
     data.extend(goals::values(play));
+    data.extend(mods::values(play, &own));
     data.extend(talk::now(play));
     let known = [
         ("has_title", find(play, "title").is_some()),
@@ -277,6 +286,36 @@ impl Menus {
         }
     }
 
+    /// How many are open.
+    pub fn depth(&self) -> usize {
+        self.open.len()
+    }
+
+    /// Installs a mod and shows it among the others. Tells whether there is anything to see.
+    pub fn add_mod(&mut self, play: &Play, source: Box<dyn RandomRead>) -> bool {
+        let Some(shelf) = play.shelf() else {
+            return false;
+        };
+        let added = shelf.install(source);
+        self.problem = "";
+        if let Err(error) = &added {
+            tracing::warn!("a mod was not installed: {error}");
+            self.problem = mods::problem(error.code());
+        }
+        if self.name() == Some("mods") {
+            self.fill(play);
+        } else if !self.show(play, "mods") {
+            return false;
+        }
+        if let Ok(id) = added
+            && mods::is_stranger(shelf, &id)
+        {
+            let with = Data::from([("mod".to_owned(), Value::Text(id))]);
+            self.show_with(play, "mod_ask", &with);
+        }
+        true
+    }
+
     /// The name of the screen that is seen.
     pub fn name(&self) -> Option<&str> {
         self.open.last().map(|open| &*open.name)
@@ -324,11 +363,12 @@ impl Menus {
             let word = data.get(&format!("word_{name}")).cloned();
             word.unwrap_or(text(""))
         };
-        let slots = slots::values(&self.slots, values, word);
+        let slots = slots::values(play, &self.slots, values, word);
         data.extend(values.clone());
         data.extend(slots);
         data.extend(history::values(play, values));
         data.extend(goals::values(play));
+        data.extend(mods::values(play, values));
         let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
         let known = [
             ("has_title", Value::Bool(find(play, "title").is_some())),
@@ -457,6 +497,37 @@ impl Menus {
                 }
                 self.close_then = close;
                 return Some(Wish::Save(slot.to_owned()));
+            }
+            "mod_on" => {
+                let (id, ask) = (with("mod"), with("ask"));
+                let on = action.with.get("value") != Some(&Value::Bool(false));
+                let shelf = play.shelf()?;
+                if on && !ask.is_empty() && mods::is_stranger(shelf, id) {
+                    self.show_with(play, ask, &action.with);
+                    return None;
+                }
+                shelf.set_on(id, on);
+                return self.did(play, close);
+            }
+            "mod_trust" => {
+                play.shelf()?.trust(with("mod"));
+                return self.did(play, close);
+            }
+            "mod_move" => {
+                let by = match action.with.get("by") {
+                    Some(Value::Int(by)) => *by,
+                    _ => 1,
+                };
+                play.shelf()?.shift(with("mod"), by);
+                return self.did(play, close);
+            }
+            "mod_remove" => {
+                let done = play.shelf()?.remove(with("mod"));
+                if let Err(error) = &done {
+                    tracing::warn!("{error}");
+                    self.problem = "mod_not_removed";
+                }
+                return self.did(play, close && done.is_ok());
             }
             "reset" => {
                 let known = settings::known(&Data::new());

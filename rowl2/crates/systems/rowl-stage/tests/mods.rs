@@ -7,9 +7,13 @@ use std::fs;
 use std::sync::Arc;
 
 use common::{Folder, id, line, object, project, scene, start};
-use rowl_game::Files;
+use rowl_audio::Silence;
+use rowl_game::{Files, Shelf, ShelfRules};
+use rowl_platform::{MemoryStorage, RandomRead, RelPath, Storage};
 use rowl_schema::Value;
-use rowl_stage::Play;
+use rowl_stage::{Menus, Play, Setup, Wish};
+use rowl_ui::Way;
+use rowl_vfs::{Content, SigningKey, write_package};
 use serde_json::{Value as Json, json};
 
 fn variable(name: &str, scope: &str) -> Json {
@@ -204,11 +208,32 @@ fn every_mod_has_scripts_of_its_own() {
     assert_eq!(value(&play, "ever"), Some(Value::Int(5)));
     let problems = play.problems();
     // The one that wants everything tries it again with the first line.
-    let wanted = ["ada.hog", "persistent_vars", "ada.hog"];
+    let wanted = ["not enough memory", "persistent_vars", "not enough memory"];
     assert_eq!(problems.len(), 3, "{problems:?}");
     for (problem, wanted) in problems.iter().zip(wanted) {
         assert!(problem.contains(wanted), "{problems:?}");
     }
+}
+
+#[test]
+fn a_mod_has_the_scripts_that_it_names() {
+    let folder = game("shared", &["ada.lib", "ada.own", "ada.uses"]);
+    let add_up = |by: i32| {
+        format!("function on_enter() rowl.var_set('gold', rowl.var_get('gold') * 10 + {by}) end")
+    };
+    add(&folder, "ada.lib", json!({}));
+    let lib = "scripts/lib.luau";
+    text(&folder, &format!("mods/ada.lib/assets/{lib}"), &add_up(5));
+    text(&folder, &format!("assets/{lib}"), &add_up(1));
+    for (id, more) in [
+        ("ada.own", json!([])),
+        ("ada.uses", json!([{"id": "ada.lib", "version": "^1"}])),
+    ] {
+        add(&folder, id, json!({"script": lib, "depends": more}));
+    }
+    let play = start(&folder, &Arc::default(), None).unwrap();
+    assert!(play.problems().is_empty(), "{:?}", play.problems());
+    assert_eq!(value(&play, "gold"), Some(Value::Int(15)));
 }
 
 #[test]
@@ -276,4 +301,154 @@ fn a_mod_brings_a_plugin() {
     }
     // What went wrong later takes back what it did before.
     assert_eq!(value(&play, "gold"), Some(Value::Int(0)));
+}
+
+fn file(id: &str, more: Json) -> Box<dyn RandomRead> {
+    let mut all = json!({"id": id, "version": "1.2.0", "rowl_api": "^1", "author": "Ada",
+        "name": {"en": "Night", "tr": "Gece"}, "about": {"en": "Dark."}});
+    all.as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    let mut out = Vec::new();
+    let paths = vec![RelPath::new("mod.rowl.json").unwrap()];
+    write_package(&mut out, &SigningKey::from_bytes(&[7; 32]), paths, |_| {
+        let data = all.to_string().into_bytes();
+        Ok(Content { data, zstd: None })
+    })
+    .unwrap();
+    Box::new(out)
+}
+
+fn with_shelf(folder: &Folder, saves: &Arc<MemoryStorage>, language: &str) -> Play {
+    let files = Files::open(&folder.0).unwrap();
+    let saves = Arc::clone(saves) as Arc<dyn Storage>;
+    let shelf = Shelf::open(Arc::clone(&saves), &files, ShelfRules::default()).unwrap();
+    Play::open(Setup {
+        languages: vec![language.to_owned()],
+        files,
+        saves,
+        store: None,
+        mods: Some(Arc::new(shelf)),
+        device: id("device"),
+        scene: None,
+        speaker: Box::new(|_| Box::new(Silence)),
+    })
+    .unwrap()
+}
+
+/// What can be read on the screen.
+fn seen(menus: &mut Menus) -> String {
+    menus.view().unwrap().texts().join("|")
+}
+
+fn press(menus: &mut Menus, play: &mut Play, name: &str, id: &str) -> Option<Wish> {
+    for _ in 0..40 {
+        menus.go(Way::Next);
+        let action = menus.view().unwrap().choose().unwrap();
+        let meant = action.with.get("mod");
+        if action.name == name && (id.is_empty() || meant == Some(&Value::Text(id.to_owned()))) {
+            return menus.press(play);
+        }
+    }
+    panic!("no button does {name} with {id}");
+}
+
+#[test]
+fn the_player_adds_a_mod() {
+    let folder = game("shelf", &["ada.sky"]);
+    let path = folder.0.join("project.rowl.json");
+    let mut info: Json = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    info["languages"] = json!(["en", "tr"]);
+    folder.write("project.rowl.json", info);
+    folder.write(
+        "locales/tr.json",
+        json!({"format": "rowl.locale/1", "locale": "tr", "entries": {}}),
+    );
+    add(&folder, "ada.sky", json!({}));
+    text(&folder, "mods/ada.sky/assets/images/sky.png", "night");
+    let saves = Arc::default();
+    let mut play = with_shelf(&folder, &saves, "tr");
+    let mut menus = Menus::at_title(&mut play);
+    let texts = seen(&mut menus);
+    assert!(texts.contains("Modlar"), "{texts}");
+    press(&mut menus, &mut play, "open", "");
+    menus.show(&play, "mods");
+    let texts = seen(&mut menus);
+    assert!(
+        texts.contains("ada.sky|Oyunla geldi · 1.2.0|Açık"),
+        "{texts}"
+    );
+
+    // One of a stranger comes with a question.
+    let wants = json!({"permissions": ["persistent_vars"]});
+    assert!(menus.add_mod(&play, file("eve.night", wants)));
+    assert_eq!(menus.name(), Some("mod_ask"));
+    let texts = seen(&mut menus);
+    assert!(texts.contains("Bu mod açılsın mı?|Gece|Ada|"), "{texts}");
+    assert!(texts.contains("Yapanın anahtarı: "), "{texts}");
+    assert!(texts.contains("Bütün oyunlarda"), "{texts}");
+    press(&mut menus, &mut play, "close", "");
+    let texts = seen(&mut menus);
+    assert!(texts.contains("Gece|Ada · 1.2.0|Dark.|Kapalı"), "{texts}");
+    // The button asks as well.
+    press(&mut menus, &mut play, "mod_on", "eve.night");
+    assert_eq!(menus.name(), Some("mod_ask"));
+    press(&mut menus, &mut play, "mod_trust", "eve.night");
+    assert_eq!(menus.name(), Some("mods"));
+    assert!(seen(&mut menus).contains("Gece|Ada · 1.2.0|Dark.|Açık"));
+    let shelf = Arc::clone(play.shelf().unwrap());
+    assert!(shelf.changed());
+    press(&mut menus, &mut play, "mod_move", "eve.night");
+    let first = |shelf: &Shelf| shelf.list()[0].manifest.id.clone();
+    assert_eq!(first(&shelf), "eve.night");
+    press(&mut menus, &mut play, "mod_on", "ada.sky");
+    assert!(seen(&mut menus).contains("Oyunla geldi · 1.2.0|Kapalı"));
+
+    // What cannot be added says why.
+    assert!(menus.add_mod(&play, file("ada.sky", json!({}))));
+    assert_eq!(menus.name(), Some("mods"));
+    assert!(seen(&mut menus).contains("Bu mod oyunla geliyor"));
+
+    // The game with it, and a save that knows.
+    let mut play = with_shelf(&folder, &saves, "en");
+    let ids: Vec<_> = play.files().mods().saved();
+    assert_eq!(ids.len(), 1);
+    assert_eq!(ids[0].id, "eve.night");
+    let mut menus = Menus::at_title(&mut play);
+    press(&mut menus, &mut play, "start", "");
+    assert!(play.save_now("1", None));
+    play.shelf().unwrap().settle();
+    menus.show(&play, "mods");
+    press(&mut menus, &mut play, "open", "eve.night");
+    assert_eq!(menus.name(), Some("mod_remove"));
+    assert!(seen(&mut menus).contains("Delete this mod?|Night"));
+    press(&mut menus, &mut play, "mod_remove", "eve.night");
+    assert_eq!(menus.name(), Some("mods"));
+    assert!(!seen(&mut menus).contains("Night"));
+
+    let mut play = with_shelf(&folder, &saves, "en");
+    let mut menus = Menus::at_title(&mut play);
+    menus.show(&play, "saves");
+    let texts = seen(&mut menus);
+    assert!(texts.contains("Missing mods: eve.night"), "{texts}");
+}
+
+#[test]
+fn a_mod_says_why_it_is_off() {
+    let folder = game("why", &["ada.sky"]);
+    let needs = json!({"depends": [{"id": "ada.more", "version": "^2"}]});
+    add(&folder, "ada.sky", needs);
+    let saves: Arc<MemoryStorage> = Arc::default();
+    let trying = RelPath::new("mods/trying").unwrap();
+    saves.write(&trying, b"1").unwrap();
+    let mut play = with_shelf(&folder, &saves, "en");
+    assert_eq!(play.problems().len(), 1, "{:?}", play.problems());
+    let mut menus = Menus::at_title(&mut play);
+    menus.show(&play, "mods");
+    let texts = seen(&mut menus);
+    assert!(texts.contains("It also needs: ada.more ^2"), "{texts}");
+    assert!(
+        texts.contains("The game did not start with the mods last time"),
+        "{texts}"
+    );
 }

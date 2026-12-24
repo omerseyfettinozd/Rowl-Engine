@@ -252,6 +252,20 @@ public sealed partial class ScreensViewModel
             ["target"] = 10,
             ["has_icon"] = false,
         };
+        JsonObject Mod(int number) => new()
+        {
+            ["mod"] = $"mod.{number}",
+            ["name"] = Words.Get("Usual.Mod", number),
+            ["about"] = Words.Get("Usual.ModText"),
+            ["version"] = "1.0.0",
+            ["from"] = Words.Get("Usual.ModFrom"),
+            ["on"] = number != 2,
+            ["works"] = number == 1,
+            ["own"] = number == 1,
+            ["mod_problem"] = number == 3 ? Words.Get("Usual.ModProblem") : "",
+            ["first"] = number == 1,
+            ["last"] = number == 3,
+        };
         return new JsonObject
         {
             ["can_continue"] = true,
@@ -263,6 +277,13 @@ public sealed partial class ScreensViewModel
             ["achievements"] = new JsonArray([.. Enumerable.Range(1, 4).Select(Achieved)]),
             ["achievements_done"] = 2,
             ["achievements_all"] = 4,
+            ["has_mods"] = true,
+            ["fell"] = false,
+            ["lasting"] = true,
+            ["from"] = Words.Get("Usual.ModFrom"),
+            ["key"] = "0123456789abcdef",
+            ["mods_how"] = Words.Get("Usual.ModHow"),
+            ["mods"] = new JsonArray([.. Enumerable.Range(1, 3).Select(Mod)]),
             ["name"] = Words.Get("Usual.Achievement", 1),
             ["has_line"] = true,
             ["text"] = Words.Get("Usual.Line"),

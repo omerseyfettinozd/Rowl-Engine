@@ -149,6 +149,7 @@ pub fn start_with(
         files: Files::open(&folder.0)?.with_own_mods()?,
         saves,
         store: None,
+        mods: None,
         device: Id::new_v7(),
         scene,
         speaker: Box::new(|_| speaker),

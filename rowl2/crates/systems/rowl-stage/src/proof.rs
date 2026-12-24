@@ -121,6 +121,7 @@ pub fn proofread(files: &Files) -> Result<Vec<TextProblem>, GameError> {
         files: files.clone(),
         saves: Arc::new(MemoryStorage::default()),
         store: None,
+        mods: None,
         device: Id::new_v7(),
         scene: None,
         languages: Vec::new(),

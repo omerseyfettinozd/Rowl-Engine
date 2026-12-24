@@ -147,6 +147,17 @@ impl Storage for DirStorage {
         sync_dir(parent).map_err(|e| fail.io(e))
     }
 
+    fn rename(&self, from: &RelPath, to: &RelPath) -> Result<(), FileError> {
+        let fail = Fail(to.as_str());
+        let (from, target) = (self.resolve(from)?, self.resolve(to)?);
+        let Some(parent) = target.parent() else {
+            return Err(fail.kind(FileErrorKind::Other));
+        };
+        fs::create_dir_all(parent).map_err(|e| fail.io(e))?;
+        fs::rename(&from, &target).map_err(|e| fail.io(e))?;
+        sync_dir(parent).map_err(|e| fail.io(e))
+    }
+
     fn append(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError> {
         let fail = Fail(path.as_str());
         let target = self.resolve(path)?;

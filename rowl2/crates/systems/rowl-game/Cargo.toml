@@ -19,3 +19,6 @@ rowl-story.workspace = true
 rowl-util.workspace = true
 rowl-vfs.workspace = true
 rowl-wasm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

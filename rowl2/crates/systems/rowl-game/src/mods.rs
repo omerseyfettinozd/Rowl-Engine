@@ -1,15 +1,15 @@
 use std::collections::BTreeMap;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use rowl_mods::{MANIFEST, Manifest, Mistake, Permission, Resolution, resolve};
 use rowl_platform::{RandomRead, RelPath};
-use rowl_schema::ModInfo;
+use rowl_schema::{ModInfo, SavedMod};
 use rowl_util::Id;
 use rowl_vfs::{LayerSource, Package, PackageError, PublicKey, Trust, Vfs, VfsError};
 use rowl_wasm::{Limits, Plugin};
 
-use crate::{GameError, story};
+use crate::{GameError, is_script, story};
 
 type Plugged = Result<Plugin, String>;
 
@@ -61,7 +61,9 @@ pub struct ModFiles {
     /// Read when it is loaded.
     story: Arc<BTreeMap<String, Vec<u8>>>,
     info: Arc<ModInfo>,
-    /// The same.
+    /// Whether anything in it runs, once somebody asked.
+    code: Arc<OnceLock<bool>>,
+    /// Read when it is loaded.
     plugin: Option<Arc<Plugged>>,
 }
 
@@ -86,6 +88,7 @@ impl ModFiles {
             signer: None,
             story: Arc::default(),
             info: Arc::new(info),
+            code: Arc::default(),
             plugin: None,
         })
     }
@@ -125,6 +128,31 @@ impl ModFiles {
         self.plugin.clone()
     }
 
+    /// Whether anything in it runs: scripts, also those in scenes, or a plugin. What cannot be
+    /// read counts as such.
+    pub(crate) fn has_code(&self) -> bool {
+        fn has_script(value: &serde_json::Value) -> bool {
+            match value {
+                serde_json::Value::Object(all) => {
+                    let kind = all.get("type").and_then(serde_json::Value::as_str);
+                    kind == Some("rowl.script") || all.values().any(has_script)
+                }
+                serde_json::Value::Array(all) => all.iter().any(has_script),
+                _ => false,
+            }
+        }
+        let named = self.manifest.script.is_some() || self.manifest.plugin.is_some();
+        let inside = || {
+            story(&self.vfs, &self.folder).map_or(true, |story| {
+                story.iter().any(|(path, file)| {
+                    is_script(path)
+                        || serde_json::from_slice(file).is_ok_and(|all| has_script(&all))
+                })
+            })
+        };
+        named || *self.code.get_or_init(inside)
+    }
+
     fn read_plugin(&self) -> Option<Plugged> {
         let path = self.manifest.plugin.as_ref()?;
         let path = RelPath::new(&format!("{}assets/{path}", self.folder));
@@ -160,12 +188,25 @@ impl Mods {
         let resolution = resolve(&manifests, wanted, game);
         let mut loaded = Vec::new();
         for id in &resolution.order {
-            if let Some(one) = there.iter().find(|one| one.manifest.id == *id) {
-                loaded.push(ModFiles {
-                    story: Arc::new(story(&one.vfs, &one.folder)?),
+            let Some(at) = there.iter().position(|one| one.manifest.id == *id) else {
+                continue;
+            };
+            let one = &there[at];
+            match story(&one.vfs, &one.folder) {
+                Ok(story) => loaded.push(ModFiles {
+                    story: Arc::new(story),
                     plugin: one.read_plugin().map(Arc::new),
                     ..one.clone()
-                });
+                }),
+                // The game goes on without a damaged one, and without those that need it.
+                Err(GameError::Files(error)) => {
+                    let mut there = there;
+                    there.remove(at);
+                    let mut mods = Self::choose(there, wanted, game)?;
+                    mods.add_broken(vec![(id.clone(), ModError::Files(error))]);
+                    return Ok(mods);
+                }
+                Err(error) => return Err(error),
             }
         }
         Ok(Self {
@@ -175,8 +216,25 @@ impl Mods {
         })
     }
 
-    pub(crate) fn set_broken(&mut self, broken: Vec<BrokenMod>) {
-        self.broken = Arc::new(broken);
+    pub(crate) fn add_broken(&mut self, mut broken: Vec<BrokenMod>) {
+        if let Some(known) = Arc::get_mut(&mut self.broken) {
+            known.append(&mut broken);
+        }
+    }
+
+    /// Those that are loaded, as a save notes them.
+    pub fn saved(&self) -> Vec<SavedMod> {
+        let one = |one: &ModFiles| SavedMod {
+            id: one.manifest.id.clone(),
+            version: one.manifest.version.to_string(),
+            extra: BTreeMap::new(),
+        };
+        self.iter().map(one).collect()
+    }
+
+    /// Those that cannot be used, by id or by the name of their folder.
+    pub fn broken(&self) -> &[BrokenMod] {
+        &self.broken
     }
 
     /// What is wrong with those that are wanted, a line each for the author.

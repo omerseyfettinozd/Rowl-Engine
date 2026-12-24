@@ -71,6 +71,11 @@ pub trait Storage: Send + Sync {
     fn claim(&self, _path: &RelPath) -> Result<Option<Claim>, FileError> {
         Ok(Some(Claim { _file: None }))
     }
+    /// Gives a file another name; one that has it already is replaced.
+    fn rename(&self, from: &RelPath, to: &RelPath) -> Result<(), FileError> {
+        self.write(to, &self.read(from, u64::MAX)?)?;
+        self.remove(from)
+    }
     /// Removes a regular file or a symbolic link.
     fn remove(&self, path: &RelPath) -> Result<(), FileError>;
     /// Lists direct children, or the root's children when `path` is `None`.
@@ -103,6 +108,10 @@ impl<S: Storage + ?Sized> Storage for std::sync::Arc<S> {
 
     fn claim(&self, path: &RelPath) -> Result<Option<Claim>, FileError> {
         (**self).claim(path)
+    }
+
+    fn rename(&self, from: &RelPath, to: &RelPath) -> Result<(), FileError> {
+        (**self).rename(from, to)
     }
 
     fn remove(&self, path: &RelPath) -> Result<(), FileError> {

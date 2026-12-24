@@ -8,7 +8,7 @@ mod trial;
 mod update;
 mod watched;
 
-pub use home::{device, saves};
+pub use home::{device, mods, saves};
 pub use record::Records;
 pub use report::{Report, about};
 pub use rowl_stage::{Player, Reopen};

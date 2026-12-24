@@ -551,6 +551,40 @@ fn achievements_look_as_they_did() {
     compare("own-unlocked", &picture);
 }
 
+#[test]
+fn mods_look_as_they_did() {
+    let play = start(&game(), &Arc::default(), Some(id("a"))).unwrap();
+    let mut studio = Studio::open().unwrap();
+    let one = |id: &str, name: &str, more: Json| {
+        let mut all = json!({"mod": id, "name": name, "version": "1.2.0", "from": "Ada",
+            "about": "", "mod_problem": "", "on": true, "works": true, "own": false,
+            "first": false, "last": false});
+        let more = more.as_object().unwrap().clone();
+        all.as_object_mut().unwrap().extend(more);
+        all
+    };
+    let about = "Bütün gece sahnelerini yeniden boyar; yağmur sesi de ekler.";
+    let about_long = "Oyunun sonundan sonra geçen yeni bir bölüm: iki yeni karakter, beş sahne ve \
+        kendi müziği.";
+    let with = values(json!({"mods": [
+            one("a", "Gece paketi", json!({"first": true, "about": about})),
+            one("b", "Ek bölüm", json!({"about": about_long, "from": "Oyunla geldi", "own": true})),
+            one("c", "Eski mod", json!({"works": false, "on": false})),
+            one("d", "Yeni son", json!({"last": true, "works": false,
+                "mod_problem": "Şu mod da gerekli: ada.more ^2"}))],
+        "has_mods": true, "fell": true, "mods_how": "Eklemek için dosyayı bırak.",
+        "name": "Gece paketi", "from": "Ada", "key": "8a88e3dd7409f195", "lasting": true}));
+    for name in ["mods", "mod_ask", "mod_remove"] {
+        let screen = ready_screens().find(|(own, _)| *own == name).unwrap().1;
+        let screen = Screen::from_json(screen.as_bytes()).unwrap();
+        let (mut view, complaints, _) = preview(&play, &screen, &Data::new(), &with);
+        assert!(complaints.is_empty(), "{complaints:?}");
+        view.go(Way::Next);
+        let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
+        compare(&format!("own-{name}"), &picture);
+    }
+}
+
 /// Somebody looks at any moment of two games in turn, and neither leaves anything in the other.
 #[test]
 fn any_moment_is_its_own() {

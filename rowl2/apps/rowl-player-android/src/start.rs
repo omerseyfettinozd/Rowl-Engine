@@ -1,14 +1,14 @@
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rowl_audio::{Audio, Read, Speaker};
 use rowl_game::Files;
-use rowl_platform::android::{AndroidApp, packed_file, share};
+use rowl_platform::android::{AndroidApp, opened_with, packed_file, share};
 use rowl_platform::window::{WindowSettings, run_android};
 use rowl_platform::{MemoryStorage, Storage};
-use rowl_player::{Player, Records, Report, Trial, Watched, about, device, saves};
+use rowl_player::{Player, Records, Report, Trial, Watched, about, device, mods, saves};
 use rowl_render::GpuWish;
 use rowl_stage::{Play, Setup};
 use tracing_subscriber::filter::{LevelFilter, Targets};
@@ -30,12 +30,14 @@ fn play(
         true => Arc::new(MemoryStorage::default()),
         false => saves(&home, &files)?,
     };
+    let shelf = mods(&saves, &files)?;
     let device = device(Some(home));
     let setup = move || Setup {
         languages: sys_locale::get_locales().collect(),
         saves: Arc::clone(&saves),
         files: files.clone(),
         store: None,
+        mods: Some(Arc::clone(&shelf)),
         device,
         scene: None,
         speaker: Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),
@@ -47,6 +49,11 @@ fn play(
     } else {
         Player::with_title(Box::new(move || Play::open(setup())), wish)?
     };
+    match opened_with(&android) {
+        Ok(Some(file)) => player.add_mod(file, Duration::ZERO),
+        Ok(None) => {}
+        Err(error) => tracing::warn!("the file cannot be opened: {error}"),
+    }
     if let Some(last) = last {
         let android = android.clone();
         player.stopped(Box::new(move || {
@@ -103,7 +110,7 @@ fn android_main(android: AndroidApp) {
     };
     let (layer, _records) = records.unzip();
     let files = packed_file(&android, GAME).map_err(Box::<dyn Error>::from);
-    let files = files.and_then(|file| Ok(Files::package(file)?.with_own_mods()?));
+    let files = files.and_then(|file| Ok(Files::package(file)?));
     let home = android.internal_data_path();
     let opened = home.filter(|_| !cfg!(feature = "trial"));
     let about = about(files.as_ref().ok());

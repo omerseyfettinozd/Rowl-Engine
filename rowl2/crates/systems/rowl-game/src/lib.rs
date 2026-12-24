@@ -5,6 +5,7 @@
 #![deny(unsafe_code)]
 
 mod mods;
+mod shelf;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -15,12 +16,13 @@ use rowl_module::{ModuleKind, ModuleManifest, RegisterErrorKind};
 use rowl_platform::{DirStorage, FileError, PathError, RandomRead, RelPath};
 use rowl_runtime::{BuildError, DataModule, RuntimeBuilder};
 use rowl_save::{SaveModule, SaveSetup};
-use rowl_schema::{Project, ProjectFile, ProjectSet, SavedMod, kind_of_path};
+use rowl_schema::{Project, ProjectFile, ProjectSet, kind_of_path};
 use rowl_script::{Limits, LuauScripts, ScriptModule};
 use rowl_story::StoryModule;
-use rowl_vfs::{LayerSource, Package, PackageError, Trust, Vfs, VfsError};
+use rowl_vfs::{LayerSource, Package, PackageError, PublicKey, Trust, Vfs, VfsError};
 
 pub use mods::{BrokenMod, ModError, ModFiles, Mods};
+pub use shelf::{NotInstalled, Shelf, ShelfMod, ShelfRules};
 
 /// No project file comes near this.
 const MAX_FILE: u64 = 64 << 20;
@@ -96,6 +98,7 @@ impl std::error::Error for AssetError {}
 #[derive(Clone, Debug)]
 pub struct Files {
     vfs: Arc<Vfs>,
+    signer: Option<PublicKey>,
     mods: Mods,
     /// The languages of the player, the best first.
     spoken: Arc<RwLock<Vec<String>>>,
@@ -105,6 +108,7 @@ impl Files {
     fn of(vfs: Vfs) -> Self {
         Self {
             vfs: Arc::new(vfs),
+            signer: None,
             mods: Mods::default(),
             spoken: Arc::default(),
         }
@@ -128,9 +132,18 @@ impl Files {
     /// its program, too.
     pub fn package(source: impl RandomRead + 'static) -> Result<Self, GameError> {
         let package = Package::open(source, &Trust::AnySigner).map_err(GameError::Package)?;
+        let signer = Some(*package.signer());
         let mut vfs = Vfs::new();
         vfs.push("project", LayerSource::Package(package));
-        Ok(Self::of(vfs))
+        Ok(Self {
+            signer,
+            ..Self::of(vfs)
+        })
+    }
+
+    /// Who signed the package; `None` for a folder.
+    pub fn signer(&self) -> Option<&PublicKey> {
+        self.signer.as_ref()
     }
 
     /// The files of a project folder or of a `.rowlpkg` file.
@@ -191,7 +204,7 @@ impl Files {
         }
         broken.retain(|(folder, _)| wanted.contains(folder));
         let mut files = self.with_mods(good, &wanted)?;
-        files.mods.set_broken(broken);
+        files.mods.add_broken(broken);
         Ok(files)
     }
 
@@ -299,16 +312,23 @@ impl Game {
         }
         let layers = mods.iter().map(|one| (one.info(), documents(one.story())));
         let project = ProjectSet::load_with_mods(documents(files), layers.collect());
-        let mut texts = vec![texts(files)];
-        let mut scripts = scripts(texts.clone(), limits)?;
+        let base = texts(files);
+        let mut scripts = scripts(vec![Arc::clone(&base)], limits)?;
         for one in mods.iter() {
             let limits = Limits {
                 memory: limits.memory.min(MOD_MEMORY),
                 ..limits
             };
-            // Its own first, then what lies below it.
-            texts.insert(0, self::texts(one.story()));
-            let mut own = self::scripts(texts.clone(), limits)?;
+            // Its own first, then those of the mods that it names. No other one can put anything
+            // into it, because all that runs there may do what this mod may do.
+            let needed = mods.iter().filter(|other| {
+                let mut depends = one.manifest().depends.iter();
+                depends.any(|need| need.id == other.manifest().id)
+            });
+            let all = [one].into_iter().chain(needed);
+            let mut all: Vec<_> = all.map(|one| self::texts(one.story())).collect();
+            all.push(Arc::clone(&base));
+            let mut own = self::scripts(all, limits)?;
             if let Some(plugin) = one.plugin() {
                 own.plug_in(move |name, all| match &*plugin {
                     Ok(plugin) => plugin.call(name, all).map_err(|why| why.to_string()),
@@ -344,12 +364,7 @@ impl Game {
         let own = DataModule::new(manifest("game.project")?, own.collect(), Vec::new());
         let story = StoryModule::new(Arc::clone(&self.project)).map_err(GameError::Module)?;
         let save = SaveModule::new(Arc::clone(&self.project), saves).map_err(GameError::Module)?;
-        let mods = self.mods.iter().map(|one| SavedMod {
-            id: one.manifest().id.clone(),
-            version: one.manifest().version.to_string(),
-            extra: BTreeMap::new(),
-        });
-        let save = save.with_mods(mods.collect());
+        let save = save.with_mods(self.mods.saved());
         let script = ScriptModule::new(Arc::clone(&self.scripts)).map_err(GameError::Module)?;
         Ok(RuntimeBuilder::new()
             .module(script)

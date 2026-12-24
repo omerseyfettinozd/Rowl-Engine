@@ -7,7 +7,7 @@
     <application android:label="Rowl Player" android:icon="@mipmap/app" android:hasCode="false" android:extractNativeLibs="false"
         android:allowBackup="true" android:enableOnBackInvokedCallback="false" android:isGame="true" android:appCategory="game">
         <activity android:name="android.app.NativeActivity" android:exported="true"
-            android:launchMode="singleTask"
+            android:launchMode="standard"
             android:configChanges="colorMode|density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
             android:screenOrientation="sensorLandscape"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
@@ -16,6 +16,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- A mod (.rowlmod). The system knows no name for this kind of file. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
     </application>

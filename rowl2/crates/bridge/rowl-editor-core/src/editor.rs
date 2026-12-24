@@ -806,6 +806,7 @@ impl Editor {
             files: files.clone(),
             saves: Arc::new(MemoryStorage::default()),
             store: None,
+            mods: None,
             device: Id::new_v7(),
             scene,
             speaker: Box::new(|_| speaker),

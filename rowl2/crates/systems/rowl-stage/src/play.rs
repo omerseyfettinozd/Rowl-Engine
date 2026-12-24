@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use rowl_anim::{AnimModule, Motions};
 use rowl_audio::{AudioModule, Mouth, Read, Silence, Speaker};
-use rowl_game::{Files, Game, GameError};
+use rowl_game::{Files, Game, GameError, Shelf};
 use rowl_l10n::{Catalog, Languages};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{AchievementSink, MemoryStorage, Storage};
@@ -36,6 +36,8 @@ pub struct Setup {
     pub files: Files,
     /// Where the saves of this game go.
     pub saves: Arc<dyn Storage>,
+    /// The mods of the player; without them the game has those that `files` have.
+    pub mods: Option<Arc<Shelf>>,
     /// The store the game came from, if it keeps achievements.
     pub store: Option<Arc<dyn AchievementSink>>,
     /// This computer, for saves that come from several.
@@ -77,6 +79,7 @@ pub struct Play {
     wanted: Vec<String>,
     catalog: Catalog,
     files: Files,
+    shelf: Option<Arc<Shelf>>,
     runtime: Runtime,
     title: String,
     size: [u32; 2],
@@ -290,7 +293,10 @@ impl Play {
     }
 
     fn ready(story: &BTreeMap<String, Vec<u8>>, setup: Setup) -> Result<Self, GameError> {
-        let files = setup.files;
+        let files = match &setup.mods {
+            Some(shelf) => shelf.apply(&setup.files)?,
+            None => setup.files,
+        };
         let game = Game::new(story, files.mods(), Limits::default())?;
         let lines = Arc::default();
         let loads = Arc::default();
@@ -325,6 +331,7 @@ impl Play {
             wanted: setup.languages,
             fonts: Fonts::default(),
             files,
+            shelf: setup.mods,
             runtime: builder
                 .sink(listener)
                 .sink(TelemetryEvents)
@@ -590,6 +597,16 @@ impl Play {
     /// What went wrong last in the story, its scripts and its saves, for the author.
     pub fn problems(&self) -> Vec<String> {
         locked(&self.problems).iter().cloned().collect()
+    }
+
+    /// The languages the device is set to, the best first.
+    pub(crate) fn languages_wanted(&self) -> &[String] {
+        &self.wanted
+    }
+
+    /// The mods of the player, if they can have any.
+    pub fn shelf(&self) -> Option<&Arc<Shelf>> {
+        self.shelf.as_ref()
     }
 
     /// The value of a variable of the story, as text.

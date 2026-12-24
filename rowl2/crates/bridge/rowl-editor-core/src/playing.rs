@@ -345,6 +345,7 @@ impl Source {
             files: self.files.with_own_mods()?,
             saves: Arc::clone(&self.saves) as Arc<_>,
             store: None,
+            mods: None,
             device: self.device,
             scene: None,
             languages: self.language.iter().cloned().collect(),

@@ -1,0 +1,172 @@
+{
+  "format": "rowl.screen/1",
+  "id": "7b84bec5-1075-5cda-96b5-81d70da02d94",
+  "name": "mod_ask",
+  "height": 1080,
+  "root": {
+    "id": "4abde913-df04-5440-91ff-e4ba85381c96",
+    "type": "box",
+    "layout": {
+      "align": "center",
+      "justify": "center"
+    },
+    "look": {
+      "background": "#020617d9"
+    },
+    "children": [
+      {
+        "id": "c520c622-203f-5a42-9a63-a9e986b483af",
+        "type": "box",
+        "layout": {
+          "padding": 48,
+          "gap": 32,
+          "width": "50%",
+          "min_width": 480,
+          "align": "center",
+          "max_width": "94%"
+        },
+        "look": {
+          "background": "#0f172a",
+          "radius": 20,
+          "border": "#ffffff26",
+          "border_width": 1
+        },
+        "children": [
+          {
+            "id": "5a864436-2522-553e-beee-e0944c91b628",
+            "type": "text",
+            "text": "{word_ask_mod}",
+            "look": {
+              "size": 36,
+              "align": "center"
+            }
+          },
+          {
+            "id": "1ca1660f-6343-5b18-a726-a17f2984cd84",
+            "type": "text",
+            "text": "{name}",
+            "look": {
+              "size": 28,
+              "align": "center",
+              "color": "#7dd3fc"
+            }
+          },
+          {
+            "id": "5d2dc0ff-aefb-565e-bdb4-b641cbcaf3aa",
+            "type": "text",
+            "text": "{from}",
+            "look": {
+              "size": 22,
+              "align": "center",
+              "opacity": 0.8
+            },
+            "when": "from ~= \"\""
+          },
+          {
+            "id": "ba544676-d82e-5284-be95-4b394e2bfa6f",
+            "type": "text",
+            "text": "{word_ask_mod_about}",
+            "look": {
+              "size": 22,
+              "align": "center",
+              "opacity": 0.8,
+              "line_height": 1.3
+            }
+          },
+          {
+            "id": "93f708e4-1637-5272-a906-24b2d629c298",
+            "type": "text",
+            "text": "{word_mod_persistent}",
+            "look": {
+              "size": 22,
+              "align": "center",
+              "color": "#fde68a",
+              "line_height": 1.3
+            },
+            "when": "lasting"
+          },
+          {
+            "id": "85052b93-18dc-5e56-ada3-69a963524f6f",
+            "type": "text",
+            "text": "{word_mod_key}: {key}",
+            "look": {
+              "size": 18,
+              "align": "center",
+              "opacity": 0.5
+            }
+          },
+          {
+            "id": "1026431f-55ea-5043-a821-7702ce574786",
+            "type": "box",
+            "layout": {
+              "direction": "row",
+              "gap": 20,
+              "justify": "center",
+              "wrap": true
+            },
+            "children": [
+              {
+                "id": "fa80970f-0c26-5b1f-95ab-91c8adf31173",
+                "type": "button",
+                "do": "close",
+                "text": "{word_no}",
+                "layout": {
+                  "padding": [
+                    28,
+                    14
+                  ]
+                },
+                "look": {
+                  "background": "#1e293bcc",
+                  "border": "#ffffff26",
+                  "border_width": 1,
+                  "radius": 12,
+                  "size": 28,
+                  "hover": {
+                    "background": "#38bdf8",
+                    "color": "#082f49",
+                    "border": "#38bdf8"
+                  },
+                  "disabled": {
+                    "color": "#ffffff59"
+                  }
+                }
+              },
+              {
+                "id": "3a914eb2-2c86-56a7-a5b2-300d61e689bf",
+                "type": "button",
+                "do": "mod_trust",
+                "text": "{word_yes}",
+                "layout": {
+                  "padding": [
+                    28,
+                    14
+                  ]
+                },
+                "look": {
+                  "background": "#1e293bcc",
+                  "border": "#ffffff26",
+                  "border_width": 1,
+                  "radius": 12,
+                  "size": 28,
+                  "hover": {
+                    "background": "#38bdf8",
+                    "color": "#082f49",
+                    "border": "#38bdf8"
+                  },
+                  "disabled": {
+                    "color": "#ffffff59"
+                  }
+                },
+                "with": {
+                  "mod": "{mod}",
+                  "close": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use rowl_audio::{Audio, Read, Speaker};
 use rowl_game::Files;
 use rowl_platform::window::{WindowSettings, run};
-use rowl_player::{Player, Report, Watched, about, device, saves};
+use rowl_player::{Player, Report, Watched, about, device, mods, saves};
 use rowl_render::GpuWish;
 use rowl_stage::{Play, Setup};
 use tracing_subscriber::filter::{LevelFilter, Targets};
@@ -16,7 +16,7 @@ const GAME: &str = "game.rowlpkg";
 
 fn game() -> Result<Files, Box<dyn Error>> {
     let game = std::env::current_exe()?.with_file_name(GAME);
-    Ok(Files::open_any(&game)?.with_own_mods()?)
+    Ok(Files::open_any(&game)?)
 }
 
 /// Where the phone keeps what must not get lost. It makes no such folder by itself.
@@ -29,12 +29,14 @@ fn home() -> Option<PathBuf> {
 fn play(files: Files, home: Option<&Path>, report: Option<Report>) -> Result<(), Box<dyn Error>> {
     let home = home.ok_or("the system gives no folder for saves")?;
     let saves = saves(home, &files)?;
+    let shelf = mods(&saves, &files)?;
     let device = device(Some(home.to_path_buf()));
     let setup = move || Setup {
         languages: sys_locale::get_locales().collect(),
         saves: Arc::clone(&saves),
         files: files.clone(),
         store: None,
+        mods: Some(Arc::clone(&shelf)),
         device,
         scene: None,
         speaker: Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),

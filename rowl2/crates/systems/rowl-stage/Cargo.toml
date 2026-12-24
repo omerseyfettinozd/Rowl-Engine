@@ -14,6 +14,7 @@ rowl-audio.workspace = true
 rowl-frame.workspace = true
 rowl-game.workspace = true
 rowl-l10n.workspace = true
+rowl-mods.workspace = true
 rowl-module.workspace = true
 rowl-platform.workspace = true
 rowl-render.workspace = true
@@ -32,6 +33,7 @@ web-time.workspace = true
 wat.workspace = true
 image.workspace = true
 rowl-basis.workspace = true
+rowl-vfs.workspace = true
 serde_json.workspace = true
 
 [lints]

@@ -186,3 +186,25 @@ fn only_a_plugin_is_read() {
     assert!(matches!(fail.call("go", &[]), Err(PluginError::Stopped(_))));
     assert_eq!(new(&vec![0; (8 << 20) + 1]), Err(PluginError::TooLarge));
 }
+
+#[test]
+fn it_cannot_get_more_by_a_trick() {
+    // There is no room for the arguments.
+    let none = text(r#"(func (export "go") (param i32 i32) (result i64) i64.const 0)"#);
+    let none = none.replace("i32.const 1024", "i32.const 0");
+    let none = Plugin::new(&wat::parse_str(none).unwrap(), FEW).unwrap();
+    assert_eq!(none.call("go", &[]), Err(PluginError::TooMuchMemory));
+    // Several memories would each have the limit of one.
+    let two = Plugin::new(&wat::parse_str(text("(memory 1)")).unwrap(), FEW);
+    assert!(matches!(two, Err(PluginError::Broken(_))));
+    // A reason that is as long as the memory.
+    let long = plugin(
+        r#"(func (export "go") (param i32 i32) (result i64)
+            (memory.fill (i32.const 0) (i32.const 0x61) (i32.const 65536))
+            (call $fail (i32.const 0) (i32.const 65536)) i64.const 0)"#,
+    );
+    let Err(PluginError::Failed(why)) = long.call("go", &[]) else {
+        panic!("it does not fail");
+    };
+    assert!(why.starts_with("aaa") && why.len() < 1100, "{}", why.len());
+}

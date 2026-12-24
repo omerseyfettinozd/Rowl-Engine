@@ -1,9 +1,11 @@
 //! What only Android has.
 #![allow(unsafe_code)]
 
+use std::error::Error;
 use std::ffi::{CString, c_void};
 use std::fs::File;
-use std::io;
+use std::io::{self, Read};
+use std::os::fd::{FromRawFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use winit::platform::android::activity::AndroidApp;
@@ -12,7 +14,10 @@ use winit::platform::android::activity::ndk_sys::ANativeActivity;
 use jni::objects::{JObject, JValue};
 use jni::{Env, JavaVM, jni_sig, jni_str};
 
-use crate::FileSource;
+use crate::{FileSource, RandomRead};
+
+/// More does not fit into the memory of a phone.
+const MAX_SENT: u64 = 256 << 20;
 
 /// A file that was put into the program (`assets/` of the APK), read where it lies. It must not be
 /// compressed there.
@@ -74,6 +79,99 @@ pub fn share(app: &AndroidApp, text: &str) -> Result<(), jni::errors::Error> {
         )?;
         Ok(())
     })
+}
+
+/// The file that the player opened with this program, if that is how it was started.
+pub fn opened_with(app: &AndroidApp) -> Result<Option<Box<dyn RandomRead>>, Box<dyn Error>> {
+    // The system starts the program with the same file again when somebody comes back to it.
+    const FROM_HISTORY: i32 = 0x0010_0000;
+    // SAFETY: as in `share`.
+    let machine = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
+    let activity = app.activity_as_ptr();
+    let file = machine.attach_current_thread(|env: &mut Env<'_>| {
+        // SAFETY: as in `share`.
+        let activity = unsafe { JObject::from_raw(env, activity.cast()) };
+        let activity = std::mem::ManuallyDrop::new(activity);
+        let intent = env.call_method(
+            &*activity,
+            jni_str!("getIntent"),
+            jni_sig!("()Landroid/content/Intent;"),
+            &[],
+        )?;
+        let intent = intent.l()?;
+        if intent.is_null() {
+            return Ok(None);
+        }
+        let flags = env.call_method(&intent, jni_str!("getFlags"), jni_sig!("()I"), &[])?;
+        let place = env.call_method(
+            &intent,
+            jni_str!("getData"),
+            jni_sig!("()Landroid/net/Uri;"),
+            &[],
+        )?;
+        let place = place.l()?;
+        if flags.i()? & FROM_HISTORY != 0 || place.is_null() {
+            return Ok(None);
+        }
+        // Anything else would be a file of this program itself, or nothing that a player chose.
+        let scheme = env.call_method(
+            &place,
+            jni_str!("getScheme"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?;
+        let scheme = scheme.l()?;
+        let content = env.new_string("content")?;
+        let is_content = env.call_method(
+            &content,
+            jni_str!("equals"),
+            jni_sig!("(Ljava/lang/Object;)Z"),
+            &[JValue::Object(&scheme)],
+        )?;
+        if !is_content.z()? {
+            return Ok(None);
+        }
+        let files = env.call_method(
+            &*activity,
+            jni_str!("getContentResolver"),
+            jni_sig!("()Landroid/content/ContentResolver;"),
+            &[],
+        )?;
+        let files = files.l()?;
+        let reading = env.new_string("r")?;
+        let file = env.call_method(
+            &files,
+            jni_str!("openFileDescriptor"),
+            jni_sig!("(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;"),
+            &[JValue::Object(&place), JValue::Object(&reading)],
+        )?;
+        let file = file.l()?;
+        if file.is_null() {
+            return Ok(None);
+        }
+        let file = env.call_method(&file, jni_str!("detachFd"), jni_sig!("()I"), &[])?;
+        Ok::<_, jni::errors::Error>(Some(file.i()?))
+    })?;
+    let Some(file) = file else {
+        return Ok(None);
+    };
+    if file < 0 {
+        return Err(io::Error::from(io::ErrorKind::NotFound).into());
+    }
+    // SAFETY: `detachFd` gives the open file away; nobody else closes it.
+    let mut file = File::from(unsafe { OwnedFd::from_raw_fd(file) });
+    let about = file.metadata()?;
+    if about.is_file() {
+        return Ok(Some(Box::new(FileSource::part(file, 0, about.len()))));
+    }
+    // Some programs send the content piece by piece.
+    let mut all = Vec::new();
+    let mut sent = Read::by_ref(&mut file).take(MAX_SENT + 1);
+    sent.read_to_end(&mut all)?;
+    if all.len() as u64 > MAX_SENT {
+        return Err(io::Error::from(io::ErrorKind::FileTooLarge).into());
+    }
+    Ok(Some(Box::new(all)))
 }
 
 /// What Android calls when it makes the activity: the manifest names it in

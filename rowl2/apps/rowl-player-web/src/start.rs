@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use js_sys::{Array, Function};
 use rowl_audio::{Audio, Read, Speaker};
-use rowl_game::Files;
+use rowl_game::{Files, Shelf, ShelfRules};
 use rowl_platform::Storage;
 use rowl_platform::window::{WindowSettings, run};
 use rowl_render::GpuWish;
@@ -48,7 +48,7 @@ impl Game {
     /// Reads a package.
     #[wasm_bindgen(constructor)]
     pub fn new(package: Vec<u8>) -> Result<Game, JsError> {
-        let files = Files::package(package).and_then(|files| files.with_own_mods());
+        let files = Files::package(package);
         let files = files.map_err(told)?;
         let project = files.project().map_err(told)?;
         let (id, name) = (project.id.to_string(), project.name);
@@ -82,11 +82,15 @@ impl Game {
         let (saves, device) = Kept::open(kept, keep);
         let saves: Arc<dyn Storage> = Arc::new(saves);
         let files = self.files;
+        // Only those that came with the game: a page gets no others.
+        let shelf = Shelf::open(Arc::clone(&saves), &files, ShelfRules::default());
+        let shelf = Arc::new(shelf.map_err(told)?);
         let setup = move || Setup {
             languages: languages.clone(),
             files: files.clone(),
             saves: Arc::clone(&saves),
             store: None,
+            mods: Some(Arc::clone(&shelf)),
             device,
             scene: None,
             speaker: Box::new(|read: Read| Box::new(Audio::open(read)) as Box<dyn Speaker>),

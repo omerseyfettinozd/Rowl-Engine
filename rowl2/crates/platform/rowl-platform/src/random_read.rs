@@ -15,6 +15,27 @@ pub trait RandomRead: Send + Sync {
     }
 }
 
+impl RandomRead for Box<dyn RandomRead> {
+    fn len(&self) -> u64 {
+        (**self).len()
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
+        (**self).read_at(offset, buf)
+    }
+}
+
+/// Several may read one source.
+impl<R: RandomRead + ?Sized> RandomRead for std::sync::Arc<R> {
+    fn len(&self) -> u64 {
+        (**self).len()
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
+        (**self).read_at(offset, buf)
+    }
+}
+
 impl RandomRead for Vec<u8> {
     fn len(&self) -> u64 {
         self.as_slice().len() as u64
@@ -45,6 +66,13 @@ pub struct FileSource {
 impl FileSource {
     pub(crate) fn new(file: File, len: u64) -> Self {
         Self::part(file, 0, len)
+    }
+
+    /// A whole file, wherever it is: one that the player chose.
+    pub fn open(path: &std::path::Path) -> io::Result<Self> {
+        let file = File::open(path)?;
+        let len = file.metadata()?.len();
+        Ok(Self::new(file, len))
     }
 
     /// A file inside of another one, such as a game inside of the program of a phone.

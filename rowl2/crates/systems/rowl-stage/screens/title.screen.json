@@ -163,6 +163,38 @@
             "when": "has_achievements"
           },
           {
+            "id": "32e80b62-115b-59f2-b25b-5925a03ffc7b",
+            "type": "button",
+            "do": "open",
+            "text": "{word_mods}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "mods"
+            },
+            "when": "has_mods"
+          },
+          {
             "id": "af8ff1a1-4da6-51dd-ba9e-8d42bffefe29",
             "type": "button",
             "do": "open",

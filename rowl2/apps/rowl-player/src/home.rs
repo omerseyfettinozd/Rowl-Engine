@@ -4,7 +4,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rowl_game::Files;
+use rowl_game::{Files, GameError, Shelf, ShelfRules};
 use rowl_platform::{DirStorage, FileErrorKind, RelPath, Storage};
 use rowl_util::Id;
 
@@ -39,4 +39,14 @@ pub fn saves(folder: &Path, files: &Files) -> Result<Arc<dyn Storage>, Box<dyn E
     let data = folder.join("saves").join(id.to_string());
     std::fs::create_dir_all(&data)?;
     Ok(Arc::new(DirStorage::open(&data)?))
+}
+
+/// The mods of the player, beside the saves of the game.
+pub fn mods(saves: &Arc<dyn Storage>, files: &Files) -> Result<Arc<Shelf>, GameError> {
+    let rules = ShelfRules {
+        // Apple lets no program bring code along later.
+        no_code: cfg!(target_os = "ios"),
+        ..ShelfRules::default()
+    };
+    Shelf::open(Arc::clone(saves), files, rules).map(Arc::new)
 }

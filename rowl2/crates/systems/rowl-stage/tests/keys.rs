@@ -9,13 +9,14 @@ use std::time::Duration;
 
 use common::{Folder, id, line, object, project, scene};
 use rowl_audio::Silence;
-use rowl_game::Files;
+use rowl_game::{Files, Shelf, ShelfRules};
 use rowl_platform::input::{Button, Pointer, PointerKind, Raw};
 use rowl_platform::window::{Key, WindowInput};
-use rowl_platform::{MemoryStorage, Storage};
+use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_render::{Gpu, GpuWish, RenderError};
 use rowl_schema::Value;
 use rowl_stage::{Canvas, Play, Player, Setup, Sheet, Surface};
+use rowl_vfs::{Content, SigningKey, write_package};
 use serde_json::{Value as Json, json};
 
 #[derive(Default)]
@@ -60,12 +61,15 @@ impl Seat {
     fn new(folder: &Folder, saves: &Arc<MemoryStorage>) -> Self {
         let files = Files::open(&folder.0).unwrap();
         let saves = Arc::clone(saves);
+        let shelf = Shelf::open(Arc::clone(&saves) as _, &files, ShelfRules::default());
+        let shelf = Arc::new(shelf.unwrap());
         let reopen = move || {
             Play::open(Setup {
                 languages: vec!["en".to_owned()],
                 files: files.clone(),
                 saves: Arc::clone(&saves) as Arc<dyn Storage>,
                 store: None,
+                mods: Some(Arc::clone(&shelf)),
                 device: id("device"),
                 scene: None,
                 speaker: Box::new(|_| Box::new(Silence)),
@@ -357,4 +361,54 @@ fn a_new_achievement_is_shown_for_a_while() {
         seat.go(120);
     }
     assert!(same(&seats), "the card is still there");
+}
+
+#[test]
+fn a_mod_is_dropped_on_the_window() {
+    let folder = game();
+    let file = folder.0.join("night.rowlmod");
+    let mut out = Vec::new();
+    let paths = vec![RelPath::new("mod.rowl.json").unwrap()];
+    let about = json!({"id": "ada.night", "version": "1.0.0", "rowl_api": "^1"}).to_string();
+    let load = |_: &RelPath| {
+        Ok(Content {
+            data: about.clone().into_bytes(),
+            zstd: None,
+        })
+    };
+    write_package(&mut out, &SigningKey::from_bytes(&[7; 32]), paths, load).unwrap();
+    std::fs::write(&file, out).unwrap();
+
+    let saves: Arc<MemoryStorage> = Arc::default();
+    let mut seat = Seat::new(&folder, &saves);
+    let drop = |seat: &mut Seat, file: std::path::PathBuf| {
+        let input = WindowInput::Dropped(file);
+        seat.player.input(&seat.wall, seat.now, input);
+        seat.go(1);
+    };
+    let loaded = |seat: &Seat| seat.player.play().files().mods().saved().len();
+    // A file that is not there is nothing to talk about.
+    drop(&mut seat, folder.0.join("nothing.rowlmod"));
+    assert_eq!(seat.player.screen(), Some("title"));
+
+    seat.press("Enter");
+    assert_eq!(seat.press("Enter"), None);
+    seat.go(40);
+    drop(&mut seat, file);
+    assert_eq!(seat.player.screen(), Some("mod_ask"));
+    // The first key finds the first button, and the second one says yes.
+    seat.press("ArrowRight");
+    seat.press("ArrowRight");
+    assert_eq!(seat.press("Enter"), Some("mods"));
+    // The story does not go away below the screen.
+    seat.go(5);
+    assert_eq!(seat.player.screen(), Some("mods"));
+    assert_eq!(loaded(&seat), 0);
+    seat.press("Escape");
+    assert_eq!(seat.player.screen(), Some("title"));
+    assert_eq!(loaded(&seat), 1);
+    let trying = RelPath::new("mods/trying").unwrap();
+    assert!(saves.read(&trying, 16).is_ok());
+    seat.go(70);
+    assert!(saves.read(&trying, 16).is_err());
 }

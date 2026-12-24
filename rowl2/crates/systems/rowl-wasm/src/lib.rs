@@ -7,7 +7,7 @@
 //! What crosses the border is JSON as UTF-8. A plugin exports
 //!
 //! - its `memory`,
-//! - `rowl_alloc(size: i32) -> i32`, which gives room for the arguments, and
+//! - `rowl_alloc(size: i32) -> i32`, which gives room for the arguments (0: there is none), and
 //! - its functions, as `name(at: i32, size: i32) -> i64`: they find a list of the arguments there,
 //!   and return where the answer lies, `at << 32 | size`. No answer is `0`.
 //!
@@ -116,7 +116,9 @@ fn cut(text: &str) -> String {
 /// Tells the author what is wrong, from inside of the plugin.
 fn fail(mut caller: Caller<'_, Call>, at: i32, size: i32) -> Result<(), Error> {
     let memory = caller.get_export("memory").and_then(Extern::into_memory);
-    let text = memory.and_then(|memory| part(memory.data(&caller), at, size).map(<[u8]>::to_vec));
+    // Nobody reads more, and making room for it would cost the plugin nothing.
+    let some = |text: &[u8]| text[..text.len().min(4 * MAX_ERROR)].to_vec();
+    let text = memory.and_then(|memory| part(memory.data(&caller), at, size).map(some));
     let text = cut(&String::from_utf8_lossy(&text.unwrap_or_default()));
     caller.data_mut().failed = Some(if text.is_empty() {
         "the plugin failed without a text".to_owned()
@@ -141,6 +143,8 @@ impl Plugin {
         let mut config = Config::default();
         config
             .consume_fuel(true)
+            // The limit is one for each of them.
+            .wasm_multi_memory(false)
             // All of it is checked now, and the first call takes no longer than the next.
             .compilation_mode(CompilationMode::Eager)
             .enforced_limits(EnforcedLimits::strict())
@@ -219,6 +223,9 @@ impl Plugin {
             begin.call(&mut *store, ())?;
         }
         let at = alloc.call(&mut *store, size)?;
+        if at == 0 {
+            return Ok(Err(PluginError::TooMuchMemory));
+        }
         memory.write(&mut *store, at.cast_unsigned() as usize, text)?;
         let answer = function.call(&mut *store, (at, size))?.cast_unsigned();
         #[allow(clippy::cast_possible_truncation, reason = "both halves")]

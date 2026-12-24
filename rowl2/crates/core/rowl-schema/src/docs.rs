@@ -53,6 +53,8 @@ object! {
         screens "screens": BTreeMap<String, Option<Id>> = omit_map,
         /// Signs saves, so that edited ones can be told apart. They still load.
         save_signing "save_signing": bool = omit(false),
+        /// Players may add only mods that the author of the game signed.
+        only_own_mods "only_own_mods": bool = omit(false),
         /// Raised by the editor after every completed save.
         revision "revision": u64 = required,
     }
@@ -78,6 +80,7 @@ impl Project {
             settings: BTreeMap::new(),
             screens: BTreeMap::new(),
             save_signing: false,
+            only_own_mods: false,
             revision: 0,
             extra: BTreeMap::new(),
         }

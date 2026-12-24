@@ -753,6 +753,96 @@
       ]
     },
     {
+      "name": "mod_on",
+      "fields": [
+        {
+          "name": "mod",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "value",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "ask",
+          "type": "screen",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "close",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "mod_trust",
+      "fields": [
+        {
+          "name": "mod",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "close",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "mod_move",
+      "fields": [
+        {
+          "name": "mod",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "by",
+          "type": "int",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "mod_remove",
+      "fields": [
+        {
+          "name": "mod",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "close",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
       "name": "reset",
       "fields": []
     },

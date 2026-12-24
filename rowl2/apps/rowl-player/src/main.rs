@@ -7,16 +7,16 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rowl_audio::{Audio, Read, Silence, Speaker};
 use rowl_game::Files;
 use rowl_platform::menu::{Shelf, into_menu, name_for_systems, out_of_menu};
 use rowl_platform::window::{WindowSettings, run};
-use rowl_platform::{MemoryStorage, folders};
+use rowl_platform::{FileSource, MemoryStorage, folders};
 use rowl_player::{
-    NoUpdate, Player, Records, Report, Trial, Watched, about, device, is_update, renew, saves,
-    updates,
+    NoUpdate, Player, Records, Report, Trial, Watched, about, device, is_update, mods, renew,
+    saves, updates,
 };
 use rowl_render::GpuWish;
 use rowl_schema::ProjectSet;
@@ -38,6 +38,8 @@ there make it newer first; one can also be given instead of the project.
   --slot <name>      begin with this save: 1, 2 and so on, auto or quick
   --gpu <which>      low, high, or a part of the name of a graphics card
   --window           do not fill the screen
+  --mod <file>       add a mod (.rowlmod); a file of this kind alone does the same
+  --no-mods          play without any mods this time
   --install          put the game into the menu of this computer (Linux), and end
   --uninstall        take it out of the menu again, and end
   --trial <file>     play by itself, write how fast it was to a file and end
@@ -51,6 +53,10 @@ struct Options {
     scene: Option<Id>,
     gpu: GpuWish,
     window: bool,
+    /// Mods to add.
+    mods: Vec<PathBuf>,
+    /// Play without any.
+    no_mods: bool,
     shot: Option<PathBuf>,
     trial: Option<PathBuf>,
     slot: Option<String>,
@@ -70,6 +76,8 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         scene: None,
         gpu: GpuWish::default(),
         window: false,
+        mods: Vec::new(),
+        no_mods: false,
         shot: None,
         trial: None,
         slot: None,
@@ -88,6 +96,8 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             }
             "--gpu" => options.gpu = GpuWish::parse(&value()?),
             "--window" => options.window = true,
+            "--mod" => options.mods.push(value()?.into()),
+            "--no-mods" => options.no_mods = true,
             "--install" => options.menu = Some(true),
             "--uninstall" => options.menu = Some(false),
             "--slot" => options.slot = Some(value()?),
@@ -95,6 +105,8 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             "--shot" => options.shot = Some(value()?.into()),
             "--trial" => options.trial = Some(value()?.into()),
             name if name.starts_with("--") => return Err(format!("{name} is not known")),
+            // What the system does when somebody opens one with the game.
+            file if is_mod(Path::new(file)) => options.mods.push(arg.into()),
             _ if folder.is_some() || options.update.is_some() => {
                 return Err("only one project can be played".to_owned());
             }
@@ -106,12 +118,23 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
     if options.slot.is_some() && elsewhere {
         return Err("--slot does not go together with --scene, --shot or --trial".to_owned());
     }
+    if options.no_mods && !options.mods.is_empty() {
+        return Err("--no-mods does not go together with a mod".to_owned());
+    }
+    if elsewhere && !options.mods.is_empty() {
+        return Err("a mod is not added together with --scene, --shot or --trial".to_owned());
+    }
     options.alone = folder.is_none();
     if options.menu.is_some() && !(options.alone && cfg!(target_os = "linux")) {
         return Err("only a game for Linux can put itself into the menu".to_owned());
     }
     options.project = folder.or_else(beside).ok_or("which project?")?;
     Ok(options)
+}
+
+fn is_mod(file: &Path) -> bool {
+    let ending = file.extension();
+    ending.is_some_and(|ending| ending.eq_ignore_ascii_case("rowlmod")) && file.is_file()
 }
 
 /// The game that came together with this program.
@@ -261,12 +284,16 @@ fn start(
     let id = files.project()?.id.to_string();
     let device = device(folders::user_state().map(|folder| folder.join("rowl")));
     let quiet = options.shot.is_some();
+    let shelf = (!options.no_mods)
+        .then(|| mods(&saves, &files))
+        .transpose()?;
     let scene = options.scene;
     let setup = move || Setup {
         languages: sys_locale::get_locales().collect(),
         files: files.clone(),
         saves: Arc::clone(&saves),
         store: None,
+        mods: shelf.clone(),
         device,
         scene,
         speaker: match quiet {
@@ -290,6 +317,11 @@ fn start(
         && !player.go_on_from(slot)
     {
         return Err(format!("the save {slot} cannot be loaded").into());
+    }
+    for file in &options.mods {
+        let source = FileSource::open(file);
+        let source = source.map_err(|error| format!("{}: {error}", file.display()))?;
+        player.add_mod(Box::new(source), Duration::ZERO);
     }
     if let Some(last) = last {
         player.stopped(Box::new(move || show(&last)));
@@ -367,7 +399,7 @@ fn main() -> ExitCode {
     if options.alone {
         newer(&options);
     }
-    let files = Files::open_any(&options.project).and_then(|files| files.with_own_mods());
+    let files = Files::open_any(&options.project);
     let files = match files {
         Ok(files) => files,
         Err(error) => {

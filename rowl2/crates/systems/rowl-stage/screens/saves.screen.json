@@ -206,6 +206,18 @@
                     }
                   },
                   {
+                    "id": "5095e50a-f2d6-5b28-8073-109ad916dadb",
+                    "type": "text",
+                    "text": "{word_gone_mods}: {gone_mods}",
+                    "when": "gone_mods ~= \"\"",
+                    "look": {
+                      "align": "left",
+                      "size": 18,
+                      "color": "#fde68a",
+                      "line_height": 1.2
+                    }
+                  },
+                  {
                     "id": "e586bd45-548b-5f20-ac64-ebab8fbafca8",
                     "type": "text",
                     "text": "{number}. {word_empty}",
@@ -302,6 +314,18 @@
                       "align": "left",
                       "size": 20,
                       "opacity": 0.7,
+                      "line_height": 1.2
+                    }
+                  },
+                  {
+                    "id": "0398488d-70b6-51ed-9284-bbf3a7c3fa19",
+                    "type": "text",
+                    "text": "{word_gone_mods}: {gone_mods}",
+                    "when": "gone_mods ~= \"\"",
+                    "look": {
+                      "align": "left",
+                      "size": 18,
+                      "color": "#fde68a",
                       "line_height": 1.2
                     }
                   },

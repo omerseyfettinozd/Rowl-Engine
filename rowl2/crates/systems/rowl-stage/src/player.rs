@@ -5,6 +5,7 @@ use std::time::Duration;
 use rowl_frame::{DrawList, Viewport};
 use rowl_platform::input::{Button, Gesture, Gestures, PointerKind, Settings};
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
+use rowl_platform::{FileSource, RandomRead};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Shown};
 
 use rowl_game::GameError;
@@ -40,6 +41,8 @@ const STRIDE: Duration = Duration::from_millis(50);
 
 /// Whether the program may wait for the graphics card. A browser cannot.
 const WAITS: bool = !cfg!(target_arch = "wasm32");
+/// A game that ran so long does not stop because of how it begins.
+const SETTLED: Duration = Duration::from_secs(3);
 /// How soon to ask again for a picture that is on its way.
 const SOON: Duration = Duration::from_millis(30);
 
@@ -108,6 +111,10 @@ pub struct Player {
     swipe: Option<[[f32; 2]; 2]>,
     /// When the game was last told the time.
     told: Duration,
+    /// The game could not be opened anew.
+    stays_shut: bool,
+    /// When the game was opened.
+    opened: Duration,
     /// The game went on, and what it shows was not looked at yet.
     changed: bool,
     /// Images of the next scenes that are still to be loaded.
@@ -160,6 +167,9 @@ impl Player {
         new.talk.refresh(&new.play, Duration::ZERO);
         // Without a title there is nothing to come back to.
         new.reopen = new.menus.name().is_some().then_some(reopen);
+        if new.reopen.is_some() && new.play.shelf().is_some_and(|shelf| shelf.fell()) {
+            new.menus.show(&new.play, "mods");
+        }
         Ok(new)
     }
 
@@ -224,6 +234,8 @@ impl Player {
             wheel: 0.0,
             swipe: None,
             told: Duration::ZERO,
+            stays_shut: false,
+            opened: Duration::ZERO,
             changed: false,
             ahead: Vec::new(),
             shown: None,
@@ -436,6 +448,25 @@ impl Player {
         self.play.save_for_later(picture.as_deref());
     }
 
+    /// The game runs, so its mods do not break it.
+    fn settle_mods(&self) {
+        if self.stays_shut {
+            return;
+        }
+        if let Some(shelf) = self.play.shelf() {
+            shelf.settle();
+        }
+    }
+
+    /// Installs a mod and shows what came of it.
+    pub fn add_mod(&mut self, source: Box<dyn RandomRead>, now: Duration) {
+        if self.menus.add_mod(&self.play, source) {
+            self.held = None;
+            self.paused.get_or_insert(now);
+            self.changed = true;
+        }
+    }
+
     /// Leaves the story for the title.
     fn leave(&mut self, now: Duration) {
         self.save_for_later();
@@ -446,6 +477,7 @@ impl Player {
         match reopen() {
             Ok(play) => {
                 self.play = play;
+                self.opened = now;
                 self.paused = None;
                 self.menus = Menus::at_title(&mut self.play);
                 if let Some(eyes) = &mut self.eyes {
@@ -461,6 +493,7 @@ impl Player {
             }
             Err(error) => {
                 tracing::error!("{error}");
+                self.stays_shut = true;
                 self.over = true;
             }
         }
@@ -1032,6 +1065,7 @@ impl Player {
 
     /// What was drawn on is gone.
     pub fn closed(&mut self) {
+        self.settle_mods();
         self.play.rest(true);
         // On a phone the program may never come back.
         self.save_for_later();
@@ -1061,6 +1095,10 @@ impl Player {
                 self.hidden = false;
             }
             WindowInput::Close => self.over = true,
+            WindowInput::Dropped(file) => match FileSource::open(&file) {
+                Ok(source) => self.add_mod(Box::new(source), now),
+                Err(error) => tracing::warn!("{}: {error}", file.display()),
+            },
             WindowInput::MouseLeft => self.talk.hover(None),
             // The key that is held is let go elsewhere.
             WindowInput::Focused(false) => {
@@ -1080,7 +1118,20 @@ impl Player {
     /// Lets the game go on. Tells how long nothing happens now.
     pub fn update(&mut self, window: &dyn Surface, now: Duration) -> Next {
         if self.over {
+            self.settle_mods();
             return Next::End;
+        }
+        // Long enough for all that happens once.
+        if self.pictures > 0 && now.saturating_sub(self.opened) > SETTLED {
+            self.settle_mods();
+        }
+        // The game goes on with other mods as soon as the player is done with them.
+        let done = match self.menus.depth() {
+            0 => true,
+            depth => depth == 1 && self.menus.name() == Some("title"),
+        };
+        if done && self.reopen.is_some() && self.play.shelf().is_some_and(|shelf| shelf.changed()) {
+            self.leave(now);
         }
         self.fit_letters(window, now);
         if self.pictures == 0 {

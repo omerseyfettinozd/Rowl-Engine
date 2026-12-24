@@ -68,6 +68,7 @@
 
 - **Hız:** 1000 mod, rastgele bağımlılık, 5000 üstüne yazma: 9 ms (PC, 1,7 GHz sınırlı).
 - Sıra belirlenimci: aynı girdi her zaman aynı sırayı verir.
+- Bir modun betiği yalnız kendi dosyalarını, `depends` içinde saydığı modlarınkini ve oyununkini çağırır. Başka bir mod onun içine betik koyamaz; koysaydı onun izinleriyle çalışırdı.
 
 ## 4. Kayıt dosyası uyumu
 - Kayıt, etkin modların listesini ve sürümlerini tutar.
@@ -81,7 +82,8 @@
 - **Dosya:**
   - `.rowlmod` = `.rowlpkg` v2 biçimi (K34), mod yazarının anahtarıyla imzalı.
   - Karıştırma yok.
-  - Oyuncu ilk kurulumda yazar anahtarının kimliğini onaylar; güncellemeler aynı anahtarla gelmek zorunda.
+  - Oyuncu ilk kurulumda yazar anahtarının kimliğini onaylar; güncellemeler aynı anahtarla gelmek zorunda. Oyunun kendi anahtarıyla imzalı olan sorulmadan açılır.
+  - Dosyalar oyunun kayıt klasöründe `mods/` altındadır; açık/kapalı, sıra ve onaylar `mods/choice.json` içinde.
 - **Mağaza atölyesi (ileride, K48):** Aynı dosya + mağaza ikinci imzası. Atölye yalnız kopyalama ve güncelleme yapar; motor tarafı değişmez.
 - **Platforma göre:**
   - **iOS:** betikli mod yok, yalnız içerik modu (K25).

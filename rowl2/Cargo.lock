@@ -3468,6 +3468,9 @@ dependencies = [
  "rowl-util",
  "rowl-vfs",
  "rowl-wasm",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -3750,6 +3753,7 @@ dependencies = [
  "rowl-frame",
  "rowl-game",
  "rowl-l10n",
+ "rowl-mods",
  "rowl-module",
  "rowl-platform",
  "rowl-render",
@@ -3761,6 +3765,7 @@ dependencies = [
  "rowl-text",
  "rowl-ui",
  "rowl-util",
+ "rowl-vfs",
  "serde_json",
  "tracing",
  "wat",
