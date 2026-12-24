@@ -36,7 +36,7 @@ public sealed class CharactersView : UserControl
     private readonly InlineName writing;
     private readonly TextBlock notice = new() { Classes = { "mistake" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4) };
     private readonly StackPanel empty;
-    private readonly TextBlock noLayers = Hint("Character.NoLayers");
+    private readonly StackPanel noLayers;
     private readonly TextBlock seen = new() { Classes = { "quiet" }, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<CastMode, Button> modes = [];
     private readonly Button expressionsTab;
@@ -89,6 +89,14 @@ public sealed class CharactersView : UserControl
         var modeBar = new ScrollViewer { Content = bar, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
         DockPanel.SetDock(modeBar, Dock.Right);
         var head = new DockPanel { Margin = new Thickness(12, 6, 8, 6), HorizontalSpacing = 8, Children = { modeBar, seen } };
+        var noLayersTold = Hint("Character.NoLayers");
+        noLayersTold.IsVisible = true;
+        noLayers = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            IsVisible = false,
+            Children = { noLayersTold, Carried.Picker("Assets.Pick", Carried.Images, paths => model.ImportAsync(paths, CastList.Layers)) },
+        };
         var board = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(8, 0), Background = Checkers(), Child = new Panel { Children = { stage, noLayers } } };
         AutomationProperties.SetName(board, Words.Get("Character.Preview"));
 
@@ -123,7 +131,7 @@ public sealed class CharactersView : UserControl
         first.Click += (_, _) => _ = model.AddCharacterAsync();
         var told = Hint("Character.Empty");
         told.IsVisible = true;
-        empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { told, first } };
+        empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 8, Children = { told, first, Carried.Picker("Assets.Pick", Carried.Images, paths => model.ImportAsync(paths, CastList.Characters)) } };
         DockPanel.SetDock(notice, Dock.Bottom);
         DockPanel.SetDock(castBox, Dock.Top);
         var all = new DockPanel { Background = Brushes.Transparent, Children = { notice, castBox, right } };

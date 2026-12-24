@@ -33,13 +33,17 @@ public sealed partial class MainView : UserControl
     private readonly DispatcherTimer saving = new() { Interval = TimeSpan.FromSeconds(1) };
     private DeskView? desk;
     private GameRoom? game;
+    private bool wasOn;
+    private string? cameFrom;
     private ApartWindows? apart;
     private TopLevel? window;
     private bool narrow;
     private bool picking;
 
-    /// <summary>Below this there is only room for one panel at a time.</summary>
-    private const double Narrow = 600;
+    /// <summary>
+    /// There is only room for one panel at a time: a phone, also one that lies, or a small window.
+    /// </summary>
+    private static bool IsNarrow(Size size) => size.Width < 600 || (size.Width < 1000 && size.Height < 480);
 
     public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look, LanguageFolder languages)
     {
@@ -80,6 +84,10 @@ public sealed partial class MainView : UserControl
     /// <summary>Where not everything fits beside each other, the workspaces have a row of their own below the rest.</summary>
     private void FitTools()
     {
+        if (narrow)
+        {
+            return;
+        }
         var rest = Tools.Children.Where(one => one != Workspaces && one != Notice && one.IsVisible).Sum(one => one.DesiredSize.Width + Tools.ItemSpacing);
         var fits = rest + Workspaces.DesiredSize.Width <= Tools.Bounds.Width;
         var last = Tools.Children.IndexOf(Notice) - 1;
@@ -89,6 +97,38 @@ public sealed partial class MainView : UserControl
         {
             Tools.Children.Move(now, wanted);
         }
+    }
+
+    /// <summary>A phone shows only what is used all the time; the rest is in a list.</summary>
+    private void ShowTools()
+    {
+        var (open, wide) = (shell.Panels is not null, !narrow);
+        (Export.IsVisible, Workspaces.IsVisible, AddPanel.IsVisible) = (open && wide, open && wide, open && wide);
+        // What is needed most is where the thumb is.
+        Tools.FarFrom = narrow ? Play : null;
+        // Without a project there is nothing else in the row.
+        (Settings.IsVisible, Search.IsVisible, More.IsVisible) = (wide || !open, wide || !open, open && narrow);
+        Mistakes.IsVisible = wide && shell.MistakeCount > 0;
+        Places.IsUpright = Bounds.Width < Bounds.Height;
+        ShowPlaces();
+        DockPanel.SetDock(Places, Places.IsUpright ? Dock.Bottom : Dock.Left);
+        Dispatcher.UIThread.Post(FitTools);
+    }
+
+    /// <summary>Who writes on the screen needs the room between the keyboard and the panel.</summary>
+    private void ShowPlaces() => Places.IsVisible = shell.Panels is not null && narrow && desk?.IsBare != true && !(Places.IsUpright && Everything.Margin.Bottom > 0);
+
+    private void OnMore(object? sender, RoutedEventArgs what)
+    {
+        var menu = new MenuFlyout();
+        if (shell.MistakeCount > 0)
+        {
+            menu.Items.Add(DeskView.Item("Warn", Words.Get("Issues.Count", shell.MistakeCount), "", () => OnMistakes(null, what)));
+        }
+        menu.Items.Add(DeskView.Item("Search", Words.Get("Action.palette"), "", () => OnAsked("palette")));
+        menu.Items.Add(DeskView.Item("Popout", Words.Get("Action.export"), "", () => OnExport(null, what)));
+        menu.Items.Add(DeskView.Item("Settings", Words.Get("App.Settings"), "", () => OnAsked("settings")));
+        menu.ShowAt(More);
     }
 
     /// <summary>Not so large that a phone could not show a whole row any more.</summary>
@@ -105,9 +145,6 @@ public sealed partial class MainView : UserControl
     /// <summary>Plays where the author is, or ends the game.</summary>
     private void OnPlay(object? sender, RoutedEventArgs what) => shell.Actions.Find(game?.IsOn == true ? "play-stop" : "play").TryRun();
 
-    /// <summary>A phone has no room for it in its row; there it is among the panels.</summary>
-    private void ShowExport() => Export.IsVisible = shell.Panels is not null && !narrow;
-
     private void OnExport(object? sender, RoutedEventArgs what) => shell.Actions.Find("export").TryRun();
 
     private void OnGame(object? sender, PropertyChangedEventArgs? what)
@@ -117,6 +154,63 @@ public sealed partial class MainView : UserControl
         var name = Words.Get(isOn ? "Action.play-stop" : "Game.FromHere");
         ToolTip.SetTip(Play, name);
         AutomationProperties.SetName(Play, name);
+        // On a phone the game covers what was being written; afterwards the author is there again.
+        if (narrow && !isOn && wasOn && shell.Desk.Now is { Focus: BuiltInPanels.Game } now
+            && (cameFrom is not null && now.Panels.Contains(cameFrom) ? cameFrom : BuiltInPanels.MainOf(now)) is { } panel)
+        {
+            shell.Arrange(desk => desk.FocusOn(panel));
+        }
+        wasOn = isOn;
+        Bare();
+    }
+
+    /// <summary>On a phone a game has the whole screen while it is played.</summary>
+    private void Bare()
+    {
+        var focus = shell.Desk.Now.Focus;
+        cameFrom = focus == BuiltInPanels.Game ? cameFrom : focus;
+        var bare = narrow && game?.IsOn == true && focus == BuiltInPanels.Game;
+        if (desk is not null && desk.IsBare != bare)
+        {
+            desk.IsBare = bare;
+        }
+        // Without a project there is no desk, but the row is needed.
+        if (Tools.IsVisible == bare)
+        {
+            Tools.IsVisible = !bare;
+            ShowPlaces();
+        }
+    }
+
+    /// <summary>The button of phones that leads back: out of what is open, step by step.</summary>
+    private void OnBack(object? sender, RoutedEventArgs what)
+    {
+        if (what.Handled)
+        {
+            return;
+        }
+        what.Handled = true;
+        if (Front.Child is PaletteView list)
+        {
+            list.Quit();
+        }
+        else if (Front.Child is not null)
+        {
+            CloseFront();
+        }
+        else if (game?.IsOn == true)
+        {
+            game.Stop();
+        }
+        else if (narrow && shell.Panels is not null && BuiltInPanels.MainOf(shell.Desk.Now) is { } main && shell.Desk.Now.Focus != main)
+        {
+            shell.Arrange(desk => desk.FocusOn(main));
+        }
+        else
+        {
+            // The system goes to where the author came from; everything is saved.
+            what.Handled = false;
+        }
     }
 
     /// <summary>Another project has another game.</summary>
@@ -126,7 +220,8 @@ public sealed partial class MainView : UserControl
         {
             game.PropertyChanged -= OnGame;
         }
-        game = shell.Services?.Game;
+        // While a project closes, what belongs to it is still there for a moment.
+        game = shell.Panels is null ? null : shell.Services?.Game;
         if (game is not null)
         {
             game.PropertyChanged += OnGame;
@@ -139,7 +234,8 @@ public sealed partial class MainView : UserControl
     /// <summary>Only seen while there are any.</summary>
     private void ShowMistakes()
     {
-        Mistakes.IsVisible = shell.MistakeCount > 0;
+        Mistakes.IsVisible = shell.MistakeCount > 0 && !narrow;
+        More.Classes.Set("mistaken", shell.MistakeCount > 0);
         var name = Words.Get("Issues.Count", shell.MistakeCount);
         ToolTip.SetTip(Mistakes, name);
         AutomationProperties.SetName(Mistakes, name);
@@ -196,7 +292,7 @@ public sealed partial class MainView : UserControl
             return;
         }
         // Half a code counts when somebody leaves its box.
-        (returnTo ?? Settings).Focus();
+        (returnTo ?? (Control)(Settings.IsVisible ? Settings : More)).Focus();
         Front.Child = null;
         (view.DataContext as IDisposable)?.Dispose();
         // Where they were may be gone.
@@ -208,7 +304,7 @@ public sealed partial class MainView : UserControl
             }
             else
             {
-                Settings.Focus();
+                (Settings.IsVisible ? Settings : More).Focus();
             }
         }
         returnTo = null;
@@ -220,13 +316,14 @@ public sealed partial class MainView : UserControl
         {
             case nameof(shell.Panels):
                 ShowPanels();
-                ShowExport();
+                ShowTools();
                 break;
             case nameof(shell.MistakeCount):
                 ShowMistakes();
                 break;
             case nameof(shell.Desk):
                 ShowDesk();
+                Bare();
                 // Moving something changes this many times in a second.
                 saving.Stop();
                 saving.Start();
@@ -259,6 +356,7 @@ public sealed partial class MainView : UserControl
     private void ShowDesk()
     {
         Workspaces.Show(shell);
+        Places.Show(shell);
         // A panel that got its own window must be let go of first, and the other way round.
         apart?.Leave(shell.Desk);
         desk?.Show(shell.Desk);
@@ -314,15 +412,16 @@ public sealed partial class MainView : UserControl
     {
         base.OnSizeChanged(e);
         FitScale();
-        if (narrow != e.NewSize.Width < Narrow)
+        if (narrow != IsNarrow(e.NewSize))
         {
             narrow = !narrow;
             if (desk is not null)
             {
                 desk.Narrow = narrow;
             }
-            ShowExport();
         }
+        Bare();
+        ShowTools();
         Dispatcher.UIThread.Post(FitKeyboard);
     }
 
@@ -336,9 +435,10 @@ public sealed partial class MainView : UserControl
         window = TopLevel.GetTopLevel(this);
         // Here and not at this view: nobody has the keyboard after what had it went away.
         window?.AddHandler(KeyDownEvent, OnKeyFirst, RoutingStrategies.Tunnel);
+        window?.BackRequested += OnBack;
         ShowPanels();
         ShowMistakes();
-        ShowExport();
+        ShowTools();
         window?.Classes.Set("touch", platform.IsTouch);
         FlowDirection = Words.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         look.Changed += Fit;
@@ -366,6 +466,7 @@ public sealed partial class MainView : UserControl
             edges.SafeAreaChanged -= OnEdges;
         }
         window?.RemoveHandler(KeyDownEvent, OnKeyFirst);
+        window?.BackRequested -= OnBack;
         shell.PropertyChanged -= OnShell;
         look.Changed -= Fit;
         CloseFront();
@@ -404,6 +505,7 @@ public sealed partial class MainView : UserControl
         }
         var opened = covered > Everything.Margin.Bottom;
         Everything.Margin = new Thickness(0, 0, 0, covered);
+        ShowPlaces();
         if (opened)
         {
             Dispatcher.UIThread.Post(

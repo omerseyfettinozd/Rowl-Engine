@@ -16,6 +16,9 @@ public sealed class ExportTests : IDisposable
 {
     private readonly string place = Directory.CreateTempSubdirectory("rowl-export-").FullName;
 
+    private bool isOpen = true;
+    private Func<Task> prepare = () => Task.CompletedTask;
+
     /// <summary>Eight by eight points. Real pictures take seconds each to pack.</summary>
     private static readonly byte[] Small = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAEklEQVR42mMwTpv5Hx9mGBkKAANgjEFZddhTAAAAAElFTkSuQmCC");
@@ -48,7 +51,7 @@ public sealed class ExportTests : IDisposable
     {
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
-        var places = new ExportPlaces(Path.Combine(place, "players"), Path.Combine(place, "keys", "author.key"), Path.Combine(place, "out"));
+        var places = new ExportPlaces(Path.Combine(place, "players"), Path.Combine(place, "keys", "author.key"), Path.Combine(place, "out")) { IsOpen = isOpen, Prepare = prepare };
         using var shell = new ShellViewModel(registry, new NoStore()) { Places = places };
         var project = ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", place);
         foreach (var picture in Directory.GetFiles(Path.Combine(project, "assets", "images")))
@@ -231,4 +234,89 @@ public sealed class ExportTests : IDisposable
         Assert.StartsWith("Windows: Dosya yazılamadı", panel.Notice, StringComparison.Ordinal);
         Assert.Empty(panel.Made);
     });
+
+    [Fact]
+    public void The_key_of_another_device_is_taken_once_and_never_replaced() => With(async (shell, panel) =>
+    {
+        var mine = Enumerable.Range(0, 32).Select(one => (byte)one).ToArray();
+        await panel.TakeKeyAsync(new MemoryStream(mine[..31]));
+        Assert.Equal("Bu dosya bir anahtar değil", panel.Notice);
+        await panel.TakeKeyAsync(new MemoryStream([.. mine, 1]));
+        Assert.False(panel.HasKey);
+        await panel.TakeKeyAsync(new MemoryStream(mine));
+        Assert.Null(panel.Notice);
+        Assert.True(panel.HasKey);
+        Assert.Equal(mine, File.ReadAllBytes(panel.KeyFile));
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(panel.KeyFile)!));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(panel.KeyFile));
+        }
+        await panel.TakeKeyAsync(new MemoryStream(new byte[32]));
+        Assert.Equal(mine, File.ReadAllBytes(panel.KeyFile));
+
+        // The engine makes games with it.
+        panel.Start();
+        await Until(() => !panel.IsBusy, "the game");
+        Assert.Null(panel.Notice);
+        Assert.Equal(mine, File.ReadAllBytes(panel.KeyFile));
+    });
+
+    [Fact]
+    public void Who_begins_again_while_players_are_laid_out_gets_the_game()
+    {
+        var gate = new TaskCompletionSource();
+        gate.SetResult();
+        prepare = () => gate.Task;
+        With(async (shell, panel) =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(panel.KeyFile)!);
+            File.WriteAllText($"{panel.KeyFile}.part", "left behind");
+            await panel.TakeKeyAsync(new MemoryStream(new byte[32]));
+            Assert.Equal([panel.KeyFile], Directory.GetFiles(Path.GetDirectoryName(panel.KeyFile)!));
+
+            var room = shell.Services!.Exports;
+            gate = new TaskCompletionSource();
+            room.Start([For(panel, "linux")], checks: false);
+            Assert.True(room.IsBusy);
+            room.Stop();
+            Assert.False(room.IsBusy);
+            room.Start([For(panel, "windows")], checks: false);
+            gate.SetResult();
+            await Until(() => !room.IsBusy, "the game");
+            Assert.Null(room.Notice);
+            Assert.Equal("windows", Assert.Single(room.Made).Target.Id);
+        });
+    }
+
+    [Fact]
+    public void Players_are_laid_out_before_anybody_asks_for_them()
+    {
+        var (players, packed) = (Path.Combine(place, "players"), Path.Combine(place, "packed"));
+        Directory.Move(players, packed);
+        var isFull = true;
+        isOpen = false;
+        prepare = async () =>
+        {
+            await Task.Yield();
+            if (isFull)
+            {
+                throw new IOException("no room");
+            }
+            if (Directory.Exists(packed))
+            {
+                Directory.Move(packed, players);
+            }
+        };
+        With(async (shell, panel) =>
+        {
+            Assert.False(panel.IsOpen);
+            Assert.Equal("Dosya yazılamadı: no room", panel.Notice);
+            Assert.All(panel.Targets, one => Assert.False(one.IsThere));
+            isFull = false;
+            await panel.RenameAsync("Fener 2");
+            await Until(() => For(panel, "windows").IsThere, "another look");
+            Assert.Null(panel.Notice);
+        });
+    }
 }

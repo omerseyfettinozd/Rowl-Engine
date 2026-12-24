@@ -247,4 +247,34 @@ public sealed class DeskTests
             }
         }
     }
+
+    [Fact]
+    public void Columns_without_room_become_tabs_of_the_main_one()
+    {
+        var right = new SplitLayout(true, 0.5, new TabsLayout("d"), new TabsLayout("e"));
+        var inner = new SplitLayout(false, 0.6, new TabsLayout("m", "n"), right);
+        var all = new SplitLayout(false, 0.25, new TabsLayout("a", "b"), inner);
+        string Seen(PanelLayout? tiles, double width, string? focus = null, string? main = "m") => string.Join(" | ", Fold.Of(tiles, main, Room with { Width = width })
+            .Boxes(Room with { Width = width }, focus).Select(one => $"{string.Join(' ', one.Box.Tabs)} ({one.Box.Front})"));
+
+        // 0.75 * 0.6 of 800 is less than what is needed, of 850 it is enough.
+        Assert.Equal("a b (a) | m n (m) | d (d) | e (e)", Seen(all, 900));
+        Assert.Equal("a b m n (m) | d (d) | e (e)", Seen(all, 800));
+        Assert.Equal("a b m n (b) | d (d) | e (e)", Seen(all, 800, "b"));
+        Assert.Equal("a b m n (m) | d (d) | e (e)", Seen(all, 800, "d"));
+        Assert.Equal(inner, Fold.Of(all, "m", Room with { Width = 800 }).Rest);
+        // On the other side, and from both.
+        var mirrored = new SplitLayout(false, 0.75, new SplitLayout(false, 0.4, new TabsLayout("d"), new TabsLayout("m")), new TabsLayout("a"));
+        Assert.Equal("d (d) | m a (m)", Seen(mirrored, 800));
+        var many = new SplitLayout(false, 0.2, new TabsLayout("x"), all);
+        Assert.Equal("x a b m n (m) | d (d) | e (e)", Seen(many, 640));
+        // Two columns stay, and so does everything where there is room, or nothing that it is there for.
+        Assert.Equal("m (m) | d (d)", Seen(new SplitLayout(false, 0.3, new TabsLayout("m"), new TabsLayout("d")), 640));
+        Assert.Equal(4, Seen(many, 1000).Split('|').Length - 1);
+        Assert.Equal("a b (a) | m n (m) | d (d) | e (e)", Seen(all, 640, main: null));
+        Assert.Equal("a b (a) | m n (m) | d (d) | e (e)", Seen(all, 0));
+        Assert.Equal("", Seen(null, 640));
+        Assert.True(Fold.Of(all, "m", Room with { Width = 700 }).IsLike(Fold.Of(all, "m", Room with { Width = 800 })));
+        Assert.False(Fold.Of(all, "m", Room with { Width = 700 }).IsLike(Fold.Of(all, "m", Room with { Width = 900 })));
+    }
 }

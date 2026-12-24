@@ -370,7 +370,7 @@ public sealed class EditorTests : IDisposable
         var made = new List<string>();
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
-        registry.Add(new PanelDescriptor("author.own", "Own", "Puzzle", PhonePanelBehavior.ModeOnly, services =>
+        registry.Add(new PanelDescriptor("author.own", "Own", "Puzzle", services =>
         {
             made.Add("own");
             return new IssuesViewModel(services);
@@ -406,6 +406,8 @@ public sealed class EditorTests : IDisposable
         bool Do(string action) => shell.Actions.Find(action).TryRun();
         Assert.DoesNotContain(shell.Actions.All, action => action.Id is not ("palette" or "open" or "settings") && action.CanRun());
         await shell.OpenAsync(game.Folder);
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
+        Assert.True(Do("focus-left"));
         Assert.Equal(BuiltInPanels.Scenes, shell.Desk.Now.Focus);
         Assert.False(Do("focus-left"));
         Assert.True(Do("focus-right"));

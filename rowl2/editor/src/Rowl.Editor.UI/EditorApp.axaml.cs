@@ -39,6 +39,10 @@ public interface IPlatform
     /// <summary>The folder with the players for finished games (<c>players.sh</c>).</summary>
     string Players { get; }
 
+    /// <summary>Sees to it that they are there. Asked before a game is made for the first time.</summary>
+    /// <exception cref="IOException">There is no room for them.</exception>
+    Task PreparePlayersAsync() => Task.CompletedTask;
+
     /// <summary>How the controls look that only this platform has.</summary>
     IEnumerable<IStyle> Styles { get; }
 }
@@ -87,8 +91,16 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         BuiltInViews.AddTo(views, platform.LongText);
         var shelf = new ProjectShelf(platform.Projects.Home, platform.Own) { Draw = Pictures.Save };
         _ = Task.Run(shelf.CleanUp);
+        // Where only the editor gets to, games wait until the author puts them somewhere.
+        var waiting = Path.Combine(platform.Own, "games");
+        string Games() => platform.Projects.IsOpen ? Settings.Now.Games ?? Path.Combine(platform.Projects.Home, Words.Get("Export.Games")) : waiting;
+        ExportPlaces.Clear(platform.Projects.IsOpen ? null : waiting);
         var places = new ExportPlaces(
-            platform.Players, Path.Combine(platform.Own, "keys", "author.key"), Settings.Now.Games ?? Path.Combine(platform.Projects.Home, Words.Get("Export.Games")));
+            platform.Players, Path.Combine(platform.Own, "keys", "author.key"), Games())
+        {
+            IsOpen = platform.Projects.IsOpen,
+            Prepare = platform.PreparePlayersAsync,
+        };
         places.Moved += folder => Settings.Change(now => now with { Games = folder });
         Shell = new ShellViewModel(registry, platform.Layouts) { Shelf = shelf, Places = places };
         Shell.Actions.Chosen = Settings.Now.Keys;

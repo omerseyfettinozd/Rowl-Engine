@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using Rowl.Editor.Core;
 using Rowl.Editor.Core.ViewModels;
 
 namespace Rowl.Editor.UI.Panels;
@@ -75,6 +78,37 @@ internal static class Carried
             }
         });
     }
+
+    /// <summary>A button that asks for files. With fingers nothing can be dropped from other programs.</summary>
+    public static Button Picker(string word, FilePickerFileType kind, Func<IReadOnlyList<string>, Task> use)
+    {
+        var button = new Button { Content = Words.Get(word), HorizontalAlignment = HorizontalAlignment.Center };
+        button.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(button)?.StorageProvider is not { CanOpen: true } storage)
+            {
+                return;
+            }
+            try
+            {
+                var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Words.Get(word), AllowMultiple = true, FileTypeFilter = [kind] });
+                if (files.Count > 0)
+                {
+                    await WithPathsAsync(files, use);
+                }
+            }
+            // What gives the files on phones is another program, which can fail with anything.
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                (button.FindAncestorOfType<MainView>()?.DataContext as ShellViewModel)?.Tell(error.Message);
+            }
+        };
+        return button;
+    }
+
+    public static FilePickerFileType Images => new(Words.Get("Assets.Kind.image")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"], MimeTypes = ["image/*"] };
+
+    public static FilePickerFileType Audio => new(Words.Get("Assets.Kind.audio")) { Patterns = ["*.ogg", "*.opus", "*.mp3", "*.wav", "*.flac"], MimeTypes = ["audio/*", "application/ogg"] };
 
     /// <summary>Phones give files that have no path, so those are copied for as long as they are needed.</summary>
     public static async Task WithPathsAsync(IEnumerable<IStorageItem> items, Func<IReadOnlyList<string>, Task> use)

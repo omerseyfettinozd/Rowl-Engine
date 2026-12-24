@@ -130,6 +130,9 @@ internal sealed class BoxView : Border
         VerticalContentAlignment = VerticalAlignment.Stretch,
     };
 
+    private readonly Button add = Small("Plus", "Panel.Add");
+    private readonly Icon chosenIcon = new() { Size = 16 };
+    private readonly TextBlock chosenName = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Button restore = Small("Restore", "Action.full");
     private readonly Button close = Small("Close", "Action.close-panel");
     private TabsLayout tabs = new("");
@@ -137,18 +140,30 @@ internal sealed class BoxView : Border
     public BoxView(PanelViews views, IPanelRegistry registry, BoxMenus menus)
     {
         (this.views, this.registry) = (views, registry);
-        var (add, more) = (Small("Plus", "Panel.Add"), Small("More", "Panel.More"));
+        var more = Small("More", "Panel.More");
         add.Click += (_, _) => menus.Add(add, Front);
         more.Click += (_, _) => menus.More(more, Front);
         restore.Click += (_, _) => menus.Full(Front);
         close.Click += (_, _) => menus.Close(Front);
         close.Classes.Replace(["close"]);
         More = more;
+        Chooser = new Button
+        {
+            Classes = { "tab", "front" },
+            IsVisible = false,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children = { chosenIcon, chosenName, new Icon { Kind = "Down", Size = 12 } },
+            },
+        };
+        Chooser.Click += (_, _) => menus.Choose(Chooser, Front);
         var end = new StackPanel { Orientation = Orientation.Horizontal, Children = { restore, more, close } };
         Head = new Border
         {
             Classes = { "head" },
-            Child = new DockPanel { Children = { Docked(end, Dock.Right), Docked(strip, Dock.Left), Docked(add, Dock.Left), new Panel() } },
+            Child = new DockPanel { Children = { Docked(end, Dock.Right), Docked(Chooser, Dock.Left), Docked(strip, Dock.Left), Docked(add, Dock.Left), new Panel() } },
         };
         Child = new DockPanel { Children = { Docked(Head, Dock.Top), body } };
         Classes.Add("box");
@@ -161,10 +176,24 @@ internal sealed class BoxView : Border
 
     public Button More { get; }
 
+    /// <summary>On a phone one button stands for all tabs: a list with names is easier than a row of pictures.</summary>
+    public Button Chooser { get; }
+
+    public bool IsPhone
+    {
+        get => Chooser.IsVisible;
+        set => (Chooser.IsVisible, strip.IsVisible, add.IsVisible) = (value, !value, !value);
+    }
+
+    /// <summary>What has the keyboard when nothing in the panel does.</summary>
+    public Control Handle => IsPhone ? Chooser : Tabs.First(tab => tab.IsFront);
+
     public string Front => tabs.Front;
 
+    public IReadOnlyList<string> All => tabs.Tabs;
+
     /// <summary>The panels whose tabs may be out of sight.</summary>
-    public IReadOnlyList<string> Behind => strip.IsCut ? [.. tabs.Tabs.Where(tab => tab != Front)] : [];
+    public IReadOnlyList<string> Behind => strip.IsCut && !IsPhone ? [.. tabs.Tabs.Where(tab => tab != Front)] : [];
 
     /// <summary>The control of the panel in front.</summary>
     public Control? Shown => body.Content as Control;
@@ -214,6 +243,9 @@ internal sealed class BoxView : Border
             tab.IsFront = tab.Panel == next.Front;
         }
         strip.InvalidateMeasure();
+        var front = registry.Find(next.Front);
+        (chosenIcon.Kind, chosenName.Text) = (front?.Icon ?? "Puzzle", front is null ? next.Front : Words.Get(front.TitleKey));
+        AutomationProperties.SetName(Chooser, Words.Get("Panel.Choose", chosenName.Text));
         restore.IsVisible = full;
         close.IsVisible = IsLoose;
         Classes.Set("focused", focused);
@@ -256,7 +288,7 @@ internal sealed class BoxView : Border
 }
 
 /// <summary>What the buttons of a box do.</summary>
-internal sealed record BoxMenus(Action<Control, string> Add, Action<Control, string> More, Action<string> Full, Action<string> Close);
+internal sealed record BoxMenus(Action<Control, string> Add, Action<Control, string> Choose, Action<Control, string> More, Action<string> Full, Action<string> Close);
 
 /// <summary>The line between two boxes; it can be taken and moved.</summary>
 internal sealed class EdgeView : Border

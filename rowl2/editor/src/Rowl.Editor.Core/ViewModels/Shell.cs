@@ -130,7 +130,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>In the box of whatever this workspace is for: there is room, and it is out of the way afterwards.</summary>
     private void ShowExport() => Arrange(desk =>
     {
-        var main = BuiltInPanels.Main.FirstOrDefault(desk.Now.Has);
+        var main = BuiltInPanels.MainOf(desk.Now);
         return main is null || desk.Now.Has(BuiltInPanels.Export) ? desk.Open(BuiltInPanels.Export, Room) : desk.OpenIn(BuiltInPanels.Export, main);
     });
 
@@ -404,15 +404,25 @@ public static class BuiltInPanels
     public const string Game = "rowl.game";
     public const string Export = "rowl.export";
 
+    /// <summary>The panel that a workspace is there for.</summary>
+    public static string? MainOf(Workspace one) => Main.FirstOrDefault(one.Has);
+
     /// <summary>What workspaces are for, the largest first.</summary>
     internal static IReadOnlyList<string> Main { get; } = [Script, Flow, Characters, Sounds, Motion, Screens, Translations, Scene];
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
-        new Workspace("write", WriteLayout), new Workspace("flow", FlowLayout), new Workspace("scene", DefaultLayout),
-        new Workspace("cast", CastLayout), new Workspace("sound", SoundLayout),
-        new Workspace("motion", MotionLayout), new Workspace("screens", ScreensLayout),
-        new Workspace("translate", TranslateLayout));
+        For("write", WriteLayout), For("flow", FlowLayout), For("scene", DefaultLayout),
+        For("cast", CastLayout), For("sound", SoundLayout),
+        For("motion", MotionLayout), For("screens", ScreensLayout),
+        For("translate", TranslateLayout));
+
+    /// <summary>The author begins in the panel that the workspace is there for.</summary>
+    private static Workspace For(string id, PanelLayout tiles)
+    {
+        var one = new Workspace(id, tiles);
+        return one with { Focus = MainOf(one) ?? one.Focus };
+    }
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
@@ -442,44 +452,44 @@ public static class BuiltInPanels
     public static void AddTo(IPanelRegistry registry)
     {
         registry.Add(new PanelDescriptor(
-            Scenes, "Panel.Scenes", "Folder", PhonePanelBehavior.PrimaryTab, services => new ScenesViewModel(services)));
+            Scenes, "Panel.Scenes", "Folder", services => new ScenesViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Objects, "Panel.Objects", "Layers", PhonePanelBehavior.BottomSheet, services => new ObjectsViewModel(services)));
+            Objects, "Panel.Objects", "Layers", services => new ObjectsViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Assets, "Panel.Assets", "Bag", PhonePanelBehavior.PrimaryTab, services => new AssetsViewModel(services)));
+            Assets, "Panel.Assets", "Bag", services => new AssetsViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Characters, "Panel.Characters", "Person", PhonePanelBehavior.PrimaryTab, services => new CharactersViewModel(services)));
+            Characters, "Panel.Characters", "Person", services => new CharactersViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Sounds, "Panel.Sound", "Sound", PhonePanelBehavior.PrimaryTab, services => new SoundsViewModel(services)));
+            Sounds, "Panel.Sound", "Sound", services => new SoundsViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Motion, "Panel.Motion", "Speed", PhonePanelBehavior.PrimaryTab, services => new MotionViewModel(services)));
+            Motion, "Panel.Motion", "Speed", services => new MotionViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Screens, "Panel.Screens", "UiPanel", PhonePanelBehavior.PrimaryTab, services => new ScreensViewModel(services)));
+            Screens, "Panel.Screens", "UiPanel", services => new ScreensViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Styles, "Panel.Styles", "Sliders", PhonePanelBehavior.PrimaryTab, services => new StylesViewModel(services)));
+            Styles, "Panel.Styles", "Sliders", services => new StylesViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Variables, "Panel.Variables", "Var", PhonePanelBehavior.PrimaryTab, services => new VariablesViewModel(services)));
+            Variables, "Panel.Variables", "Var", services => new VariablesViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Translations, "Panel.Translations", "Translate", PhonePanelBehavior.PrimaryTab, services => new TranslationsViewModel(services)));
+            Translations, "Panel.Translations", "Translate", services => new TranslationsViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Code, "Panel.Code", "Code", PhonePanelBehavior.PrimaryTab, services => new CodeViewModel(services)));
+            Code, "Panel.Code", "Code", services => new CodeViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
+            Script, "Panel.Script", "Book", services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Flow, "Panel.Flow", "Branch", PhonePanelBehavior.PrimaryTab, services => new FlowViewModel(services)));
+            Flow, "Panel.Flow", "Branch", services => new FlowViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Scene, "Panel.Scene", "Image", PhonePanelBehavior.PrimaryTab, services => new SceneViewModel(services)));
+            Scene, "Panel.Scene", "Image", services => new SceneViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Game, "Panel.Game", "Play", PhonePanelBehavior.PrimaryTab, services => new GameViewModel(services)));
+            Game, "Panel.Game", "Play", services => new GameViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Inspector, "Panel.Inspector", "Sliders", PhonePanelBehavior.BottomSheet, services => new InspectorViewModel(services)));
+            Inspector, "Panel.Inspector", "Sliders", services => new InspectorViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Issues, "Panel.Issues", "Warn", PhonePanelBehavior.ModeOnly, services => new IssuesViewModel(services)));
+            Issues, "Panel.Issues", "Warn", services => new IssuesViewModel(services)));
         registry.Add(new PanelDescriptor(
-            History, "Panel.History", "History", PhonePanelBehavior.ModeOnly, services => new HistoryViewModel(services)));
+            History, "Panel.History", "History", services => new HistoryViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Export, "Panel.Export", "Popout", PhonePanelBehavior.ModeOnly, services => new ExportViewModel(services)));
+            Export, "Panel.Export", "Popout", services => new ExportViewModel(services)));
         registry.Add(new PanelDescriptor(
-            Log, "Panel.Log", "Terminal", PhonePanelBehavior.ModeOnly, services => new LogViewModel(services)));
+            Log, "Panel.Log", "Terminal", services => new LogViewModel(services)));
     }
 }

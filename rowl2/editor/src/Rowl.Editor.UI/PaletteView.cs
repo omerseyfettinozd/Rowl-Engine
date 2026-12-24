@@ -127,7 +127,7 @@ public sealed class PaletteView : Panel
         }
     }
 
-    private void Quit()
+    internal void Quit()
     {
         close();
         model.Leave();

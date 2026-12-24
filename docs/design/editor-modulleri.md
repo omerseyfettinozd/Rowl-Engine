@@ -156,7 +156,7 @@ public interface IPanelDescriptor
     DockZone DefaultZone { get; }     // Center | Left | Right | Bottom
     bool CanClose { get; }
     bool AllowMultiple { get; }       // Örn. birden çok Sahne Görünümü (ADR 0008)
-    PhonePanelBehavior PhoneBehavior { get; } // K12 telefon davranışı
+    PhonePanelBehavior PhoneBehavior { get; } // K12; iş 101'de kaldırıldı: telefonda her panel ekranı kaplar
     IPanelViewModel CreateViewModel(IEditorServices services);
 }
 
@@ -242,7 +242,7 @@ K27 kararı gereği yeni editör, **eski editörün bugünkü görünümünü** 
 | 2 | Komut yürütme ve `.rowl/history/` deposunun tek sahibi C# `Core` mu Rust `rowl-editor-core` mu? | K36 ADR'sinde kesinleştirilir; tek gerçek kaynak için geçmiş deposu ve sahne mutasyonunun Rust'ta, editör oturum orkestrasyonunun C# `Core`'da olması önerilir | K36 |
 | 3 | `Dock.Avalonia` NativeAOT kırpma ayarları ve `Newtonsoft.Json` bağımlılığı (ADR 0006 notu) | K9 denemesinde ölçümle ve lisans kontrolüyle kesinleştirilir; K28 için masaüstünde ReadyToRun alternatifi açık | K9, K28, K41 |
 | 4 | Android'de yerel `EditText` odak/erişilebilirlik düzeltmeleri (`DescendantFocusability`) ve iOS `UITextView` + `CAMetalLayer` | Platform katmanına (`Rowl.Editor.Android` / `iOS`) izole edilir; gerçek cihaz kanıtı Faz 3/4 | K12, K24, K41 |
-| 5 | Telefon sade kipinde (Karar 3) hangi paneller gizlenir, hangileri sekme / alttan sayfa olur? | K12 araştırma taslaklarıyla `PhonePanelBehavior` değerleri kesinleştirilir | K12, K9 |
+| 5 | Telefon sade kipinde (Karar 3) hangi paneller gizlenir, hangileri sekme / alttan sayfa olur? | İş 101'de kapandı: hiçbiri gizlenmez; her panel ekranı kaplar, panel adının yanındaki listeden seçilir | K12, K9 |
 | 6 | Yapay zekâ sağlayıcı anahtar deposu (`ISecureStorage`) ve MCP sunucusunun bağlantı noktası | `ISecureStorage` arayüzü `Core`'da, uygulaması katman 4'te durur; MCP sunucusunun C# komut yoluna bağlanması K45 tasarımında belirlenir | K45, K36 |
 | 7 | Görsel (blok) betik düzenleyicisinin Luau üretimi nerede yaşar? | Soyut blok ağacı ve Luau üretiminin test edilebilirlik için Rust'ta (`rowl-script` / `rowl-editor-core`), görsel düğüm/blok arayüzünün editörde durması değerlendirilir | K43, K7 |
 | 8 | Oyna modu ayrı süreçte çalışırsa editör arayüzü sahne görüntüsünü nasıl alır? | `ISceneView` arayüzü değişmez; süreç kararını K23/K28/K36 ölçümü verir | K23, K24, K36 |

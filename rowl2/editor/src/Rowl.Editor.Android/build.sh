@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Makes the APK of the editor:
-#   src/Rowl.Editor.Android/build.sh <editor.apk> [arm64-v8a|x86_64]
+#   src/Rowl.Editor.Android/build.sh <editor.apk> [arm64-v8a|x86_64] [folder of players.sh]
+# Without players the editor cannot make games.
 # x86_64 is for emulators. Signs with a debug key, so it is only for tests.
 # Needs .NET 10 with the Android workload (DOTNET, or ~/.dotnet) and JDK 21 (JAVA_HOME_21, or
 # ~/.local/share/jdk-21).
 set -euo pipefail
 # In Turkish the capital of i is another letter.
 export LC_ALL=C DOTNET_CLI_TELEMETRY_OPTOUT=1
-out=$(realpath -m "$1") abi=${2:-arm64-v8a}
+out=$(realpath -m "$1") abi=${2:-arm64-v8a} players=${3:+$(realpath "$3")}
 here=$(cd "$(dirname "$0")" && pwd)
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 ndk=${ANDROID_NDK_HOME:-$sdk/ndk/28.2.13676358}
@@ -38,6 +39,7 @@ mkdir -p "$libraries/$abi"
 # The locks in the repository are for computers; what phones need besides would be added to them.
 DOTNET_ROOT=$(dirname "$dotnet") "$dotnet" build "$here" -c Release -p:RuntimeIdentifier="$rid" \
   -p:AndroidSdkDirectory="$sdk" -p:JavaSdkDirectory="$jdk" -p:EngineLibraries="$libraries/" \
+  -p:Players="$players" \
   -p:NuGetLockFilePath=obj/android.lock.json
 cp "$here/bin/Release/net10.0-android/$rid/com.rowl.editor-Signed.apk" "$out"
 ls -la "$out"

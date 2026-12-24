@@ -86,6 +86,25 @@ public sealed partial class ExportViewModel : PanelViewModel
 
     public string Folder => Services.Places.Out;
 
+    /// <summary>Whether the author can go to that folder.</summary>
+    public bool IsOpen => Services.Places.IsOpen;
+
+    /// <summary>Another computer or phone of the author may have made games already.</summary>
+    public async Task TakeKeyAsync(Stream copy)
+    {
+        Refusal = await Services.Places.TakeKeyAsync(copy) ? null : Words.Get("Export.NoKey");
+        Everything();
+    }
+
+    /// <summary>Something did not work outside of the engine.</summary>
+    public void Tell(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        Activity.Note(error);
+        Refusal = Words.Get("Export.Error.write", error.Message);
+        Everything();
+    }
+
     public string KeyFile => Services.Places.Key;
 
     public string? IconFile => Icon is { } asset ? AssetEntry.FileOf(Services.Project.Folder, asset) : null;
@@ -275,6 +294,18 @@ public sealed partial class ExportViewModel : PanelViewModel
             }
             project = outline.Project?.Id;
             var written = project is null ? null : await Services.Project.WrittenAsync(project);
+            try
+            {
+                await Services.Places.Prepare();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Tell(error);
+            }
+            if (IsClosed || own != turn)
+            {
+                return;
+            }
             var about = await Services.Project.ExportAsync(new JsonObject { ["export"] = "about", ["players"] = Services.Places.Players });
             if (IsClosed || own != turn)
             {
@@ -288,7 +319,7 @@ public sealed partial class ExportViewModel : PanelViewModel
             {
                 Targets = targets;
             }
-            if (isFirst && targets.Find(one => one.IsThere) is { } first)
+            if (isFirst && (targets.Find(one => one is { IsThere: true, Id: "android" } && !IsOpen) ?? targets.Find(one => one.IsThere)) is { } first)
             {
                 chosen.Add(first.Id);
             }

@@ -73,7 +73,7 @@ internal sealed class DeskDrag
             what.Handled = true;
             return;
         }
-        if (box is null || view.Narrow)
+        if (box is null || view.Narrow || view.IsFolded)
         {
             return;
         }

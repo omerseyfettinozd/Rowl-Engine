@@ -20,6 +20,63 @@ public sealed class ExportPlaces(string players, string key, string outside)
 
     public string Out { get; private set; } = outside;
 
+    /// <summary>Whether other programs can see that folder. Otherwise games and the key are given out one by one.</summary>
+    public bool IsOpen { get; init; } = true;
+
+    /// <summary>Lays out the players if that is still to be done.</summary>
+    public Func<Task> Prepare { get; init; } = () => Task.CompletedTask;
+
+    /// <summary>What nobody took last time, nobody will.</summary>
+    public static void Clear(string? folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Activity.Note(error);
+        }
+    }
+
+    /// <summary>Takes a copy of the key back that the author kept. One that is there already is never replaced.</summary>
+    /// <returns>Whether it was a key.</returns>
+    public async Task<bool> TakeKeyAsync(Stream copy)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        const int Length = 32;
+        var read = new byte[Length + 1];
+        if (await copy.ReadAtLeastAsync(read, read.Length, throwOnEndOfStream: false) != Length || File.Exists(Key))
+        {
+            return false;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Key)!);
+        var half = $"{Key}.part";
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+        // One that was left behind may be readable for others.
+        File.Delete(half);
+        try
+        {
+            await using (var file = new FileStream(half, options))
+            {
+                await file.WriteAsync(read.AsMemory(0, Length));
+            }
+            File.Move(half, Key, overwrite: false);
+        }
+        finally
+        {
+            File.Delete(half);
+        }
+        return true;
+    }
+
     /// <summary>Somebody chose another folder for games.</summary>
     public event Action<string>? Moved;
 
@@ -158,7 +215,10 @@ public sealed partial class ExportRoom : ObservableObject, IDisposable
     {
         try
         {
-            while (waiting.TryDequeue(out var target))
+            // Laying out the players takes a while the first time, and that is part of it.
+            Now = waiting.TryPeek(out var first) ? first : null;
+            await places.Prepare();
+            while (own == turn && waiting.TryDequeue(out var target))
             {
                 (Progress, Step, Now) = (null, "", target);
                 var state = await project.ExportAsync(new JsonObject
@@ -190,14 +250,23 @@ public sealed partial class ExportRoom : ObservableObject, IDisposable
                 var size = (long?)state["size"] ?? 0;
                 Made = [new ExportedGame(target, file, size), .. Made.Where(one => one.File != file)];
             }
-            End(null);
+            // Stopped while the players were laid out: what is shown belongs to whoever came after.
+            if (own == turn)
+            {
+                End(null);
+            }
         }
-        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException or IOException or UnauthorizedAccessException)
         {
             if (own == turn)
             {
                 turn++;
-                End(error is BridgeException told ? ViewModels.Mistakes.InWords(told) : null);
+                End(error switch
+                {
+                    BridgeException told => ViewModels.Mistakes.InWords(told),
+                    ObjectDisposedException => null,
+                    _ => Words.Get("Export.Error.write", error.Message),
+                });
             }
         }
     }

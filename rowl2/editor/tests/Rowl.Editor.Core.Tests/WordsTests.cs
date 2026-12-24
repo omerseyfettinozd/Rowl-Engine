@@ -252,6 +252,7 @@ public sealed class WordsTests : IDisposable
         Assert.Equal(GameFolder.Scene, services.Selection.Scene);
         // The left one is on the right now.
         shell.Room = new Area(0, 0, 1200, 800);
+        shell.Arrange(desk => desk.FocusOn(BuiltInPanels.Scenes));
         Assert.False(shell.Actions.Find("focus-right").CanRun());
         Assert.True(shell.Actions.Find("focus-left").TryRun());
         Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);

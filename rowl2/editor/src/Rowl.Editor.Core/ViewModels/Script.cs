@@ -121,6 +121,7 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
         set
         {
             field = value;
+            OnPropertyChanged();
             // The picture shows what is written now.
             switch (value?.Kind)
             {

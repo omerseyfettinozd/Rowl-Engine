@@ -145,8 +145,9 @@ public sealed partial class GameRoom : ObservableObject, IDisposable
             {
                 return;
             }
-            IsStarting = false;
+            // In this order: there is never a moment in which no game seems to be on.
             Take(answer);
+            IsStarting = false;
             // What came while it began.
             if (size != sent)
             {

@@ -38,6 +38,7 @@ public sealed class ExportView : UserControl
     private readonly StackPanel mistakes = new() { Name = "ExportMistakes", Spacing = 2 };
     private readonly StackPanel made = new() { Name = "ExportMade", Spacing = 6 };
     private readonly StackPanel key;
+    private readonly Button noKey;
 
     public ExportView(ExportViewModel model)
     {
@@ -55,7 +56,7 @@ public sealed class ExportView : UserControl
         AutomationProperties.SetName(icon, about);
         icon.Click += (_, _) => model.PickIcon();
         DockPanel.SetDock(icon, Dock.Left);
-        var texts = new Grid { ColumnDefinitions = new ColumnDefinitions("*,96"), ColumnSpacing = 8, RowDefinitions = new RowDefinitions("Auto,Auto"), RowSpacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
+        var texts = new Grid { ColumnDefinitions = new ColumnDefinitions("*,80"), ColumnSpacing = 8, RowDefinitions = new RowDefinitions("Auto,Auto"), RowSpacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
         Put(texts, Label("Export.Name"), 0, 0);
         Put(texts, Label("Export.Version"), 0, 1);
         Put(texts, name, 1, 0);
@@ -64,7 +65,6 @@ public sealed class ExportView : UserControl
 
         var change = Rows.Small("Edit", Words.Get("Export.Change"), ChangeFolder);
         var open = Rows.Small("Folder", Words.Get("Export.Open"), () => _ = OpenAsync(model.Folder));
-        open.IsVisible = change.IsVisible = !OperatingSystem.IsAndroid();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Children = { change, open } };
         DockPanel.SetDock(buttons, Dock.Right);
         var place = new Border { Classes = { "field" }, Child = new DockPanel { Children = { buttons, folder } } };
@@ -89,9 +89,11 @@ public sealed class ExportView : UserControl
         };
 
         var secret = new TextBlock { Text = Words.Get("Export.Key"), Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap };
-        var reveal = new Button { Content = Words.Get("Export.KeyShow"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = !OperatingSystem.IsAndroid() };
-        reveal.Click += (_, _) => _ = OpenAsync(Path.GetDirectoryName(model.KeyFile));
+        var reveal = new Button { Content = Words.Get(model.IsOpen ? "Export.KeyShow" : "Export.KeySave"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };
+        reveal.Click += (_, _) => _ = model.IsOpen ? OpenAsync(Path.GetDirectoryName(model.KeyFile)) : SaveAsync(model.KeyFile, "Export.KeySave");
         key = new StackPanel { Spacing = 4, Children = { secret, reveal } };
+        noKey = new Button { Name = "ExportTakeKey", Content = Words.Get("Export.KeyTake"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };
+        noKey.Click += (_, _) => _ = TakeKeyAsync();
 
         Content = new ScrollViewer
         {
@@ -106,8 +108,8 @@ public sealed class ExportView : UserControl
                     identity,
                     new StackPanel { Spacing = 6, Children = { Label("Export.Targets"), targets } },
                     phone,
-                    new StackPanel { Spacing = 4, Children = { Label("Export.Folder"), place } },
-                    known, run, notice, mistakes, made, key,
+                    new StackPanel { Spacing = 4, IsVisible = model.IsOpen, Children = { Label("Export.Folder"), place } },
+                    known, run, notice, mistakes, made, key, noKey,
                 },
             },
         };
@@ -175,7 +177,7 @@ public sealed class ExportView : UserControl
         (notice.Text, notice.IsVisible) = (model.Notice, model.Notice is not null);
         ShowMistakes();
         ShowMade();
-        key.IsVisible = model.HasKey;
+        (key.IsVisible, noKey.IsVisible) = (model.HasKey, !model.HasKey && !model.IsBusy);
     }
 
     private void ShowTargets()
@@ -275,8 +277,9 @@ public sealed class ExportView : UserControl
             var picture = new Icon { Kind = "Check", Size = 14, VerticalAlignment = VerticalAlignment.Center };
             picture[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("Rowl.Success");
             DockPanel.SetDock(picture, Dock.Left);
-            var open = Rows.Small("Folder", Words.Get("Export.Open"), () => _ = OpenAsync(Path.GetDirectoryName(game.File)));
-            open.IsVisible = !OperatingSystem.IsAndroid();
+            var open = model.IsOpen
+                ? Rows.Small("Folder", Words.Get("Export.Open"), () => _ = OpenAsync(Path.GetDirectoryName(game.File)))
+                : Saving(game);
             DockPanel.SetDock(open, Dock.Right);
             var row = new DockPanel
             {
@@ -309,6 +312,75 @@ public sealed class ExportView : UserControl
         if (chosen?.Path is { IsAbsoluteUri: true, IsFile: true } path)
         {
             model.MoveTo(path.LocalPath);
+        }
+    }
+
+    /// <summary>Where nobody can look into the folder, the author says where the game goes.</summary>
+    private Button Saving(ExportedGame game)
+    {
+        var save = new Button { Classes = { "primary" }, Content = Words.Get("Export.Save") };
+        AutomationProperties.SetName(save, Words.Get("Export.SaveThis", game.Name));
+        save.Click += (_, _) => _ = SaveAsync(game.File, "Export.Save");
+        return save;
+    }
+
+    private async Task SaveAsync(string from, string title)
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { CanSave: true } storage)
+            {
+                return;
+            }
+            var end = Path.GetExtension(from);
+            var kind = new FilePickerFileType(end)
+            {
+                Patterns = [$"*{end}"],
+                MimeTypes = [end switch { ".apk" => "application/vnd.android.package-archive", ".zip" => "application/zip", _ => "application/octet-stream" }],
+            };
+            using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = Words.Get(title),
+                // With a DefaultExtension as well, phones would write it twice.
+                SuggestedFileName = Path.GetFileName(from),
+                FileTypeChoices = [kind],
+            });
+            if (file is null)
+            {
+                return;
+            }
+            await using var game = File.OpenRead(from);
+            await using var into = await file.OpenWriteAsync();
+            if (into.CanSeek)
+            {
+                into.SetLength(0);
+            }
+            await game.CopyToAsync(into);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // The program that keeps the files fails in its own ways.
+            model.Tell(error);
+        }
+    }
+
+    private async Task TakeKeyAsync()
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is { CanOpen: true } storage
+                && await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = Words.Get("Export.KeyTake") }) is [var file, ..])
+            {
+                using (file)
+                {
+                    await using var copy = await file.OpenReadAsync();
+                    await model.TakeKeyAsync(copy);
+                }
+            }
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            model.Tell(error);
         }
     }
 

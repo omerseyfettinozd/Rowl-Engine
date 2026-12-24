@@ -148,6 +148,23 @@ public sealed class EditorTests : IDisposable
         window.MouseUp(middle, MouseButton.Left);
     }
 
+    private static MenuFlyoutPresenter? lastMenu;
+
+    /// <summary>Opens the menu of a button and takes what has this name.</summary>
+    private void Pick(Button from, string name)
+    {
+        using var seen = Control.LoadedEvent.AddClassHandler<MenuFlyoutPresenter>((menu, _) => lastMenu = menu);
+        lastMenu = null;
+        Click(from);
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(lastMenu);
+        var item = lastMenu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == name);
+        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        lastMenu.Close();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+    }
+
     /// <summary>What is seen at the place of the scene.</summary>
     private byte[] Seen()
     {
@@ -262,20 +279,117 @@ public sealed class EditorTests : IDisposable
         window.Width = 360;
         Dispatcher.UIThread.RunJobs();
 
+        // What the workspace is there for comes first, and one button leads to the others.
+        Assert.Single(All<CopySceneView>());
+        Assert.Empty(All<TreePanel>());
+        Assert.DoesNotContain(All<PanelTab>(), tab => tab.IsEffectivelyVisible);
+        Look("phone-tabs");
+        Pick(Assert.Single(All<BoxView>()).Chooser, Words.Get("Panel.Scenes"));
         Assert.Single(All<TreePanel>());
         Assert.Empty(All<CopySceneView>());
-        Look("phone-tabs");
-        Click(Tab(BuiltInPanels.Scene));
-        window.UpdateLayout();
-        Assert.Empty(All<TreePanel>());
-        Assert.Single(All<CopySceneView>());
         Assert.Equal(before, shell.Desk.Now.Tiles);
+
+        // Who takes a scene there wants to see it.
+        Click(All<TreePanel>().Single().GetVisualDescendants().OfType<ListBoxItem>().Last());
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Single(All<CopySceneView>());
+
+        // One row above, and nothing beyond the edges.
+        var tools = Named<ToolRow>("Tools");
+        Assert.Equal(tools.Bounds.Width, Named<Button>("More").Bounds.Right, 1);
+        Assert.InRange(tools.Bounds.Height, 0, 48);
+        Assert.All(tools.Children.Where(one => one.IsVisible), one => Assert.InRange(one.Bounds.Right, 0, tools.Bounds.Width + 1));
+        Assert.False(Named<WorkspaceBar>("Workspaces").IsVisible);
+        Assert.False(Named<Button>("Settings").IsVisible);
+
+        // The workspaces are below; those without a place of their own are in a list.
+        var places = Named<PhoneBar>("Places");
+        Assert.True(places.TranslatePoint(default, window)!.Value.Y > window.Height - 80);
+        var buttons = All<Button>().Where(one => one.Classes.Contains("place")).ToList();
+        Assert.Equal(4, buttons.Count);
+        Click(buttons[0]);
+        Assert.Equal("write", shell.Desk.Current);
+        Assert.Contains("front", buttons[0].Classes);
+        Pick(buttons[3], Words.Get("Workspace.sound"));
+        Assert.Equal("sound", shell.Desk.Current);
+        Assert.Contains("front", buttons[3].Classes);
+        Assert.Equal(Words.Get("Workspace.sound"), Avalonia.Automation.AutomationProperties.GetName(buttons[3]));
+        Look("phone-places");
+        var count = shell.Desk.Workspaces.Count;
+        Pick(buttons[3], Words.Get("Workspace.New"));
+        Assert.Equal(count + 1, shell.Desk.Workspaces.Count);
+        Pick(buttons[3], Words.Get("Workspace.RemoveThis", WorkspaceBar.NameOf(shell.Desk.Now)));
+        Assert.Equal(count, shell.Desk.Workspaces.Count);
+
+        // A phone that lies has them beside the panels.
+        (window.Width, window.Height) = (800, 380);
+        Dispatcher.UIThread.RunJobs();
+        Click(buttons[2]);
+        Assert.Single(All<BoxView>());
+        Assert.InRange(places.Bounds.Right, 1, 110);
+        Look("phone-lying");
+        (window.Width, window.Height) = (1200, 800);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(places.IsVisible);
 
         window.Width = 1200;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(2, All<TreePanel>().Count());
         Assert.Single(All<CopySceneView>());
         Assert.Equal(before, shell.Desk.Now.Tiles);
+    }
+
+    [AvaloniaFact]
+    public async Task A_tablet_has_room_for_fingers()
+    {
+        window.Classes.Add("touch");
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        foreach (var (width, height, name) in new[] { (820, 1180, "upright"), (1180, 820, "lying") })
+        {
+            (window.Width, window.Height) = (width, height);
+            foreach (var workspace in new[] { "write", "scene" })
+            {
+                shell.Arrange(desk => desk.GoTo(workspace));
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(300);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Look($"tablet-{name}-{workspace}");
+                Assert.False(Named<PhoneBar>("Places").IsVisible);
+                // What the workspace is there for is never narrower than a phone.
+                Assert.InRange(All<BoxView>().Single(box => box.Front == BuiltInPanels.MainOf(shell.Desk.Now)).Bounds.Width, 370, width);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Files_can_be_chosen_where_nothing_can_be_dropped()
+    {
+        window.Classes.Add("touch");
+        (window.Width, window.Height) = (360, 760);
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Fener", shelf.Home)));
+        foreach (var panel in new[] { BuiltInPanels.Sounds, BuiltInPanels.Characters })
+        {
+            shell.Arrange(desk => desk.Open(panel, shell.Room));
+            await Until(() =>
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                return All<Button>().Any(one => one.IsEffectivelyVisible && one.Content as string == Core.Words.Get("Assets.Pick"));
+            }, panel);
+            Look($"choose-{panel}");
+        }
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Export, shell.Room));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var targets = All<ToggleButton>().Where(one => one.Classes.Contains("option") && one.IsEffectivelyVisible).ToList();
+        Assert.NotEmpty(targets);
+        // All that is said about them can be read.
+        Assert.All(targets, one => Assert.All(one.GetVisualDescendants().OfType<TextBlock>(), text =>
+            Assert.InRange(text.TranslatePoint(new Point(0, text.Bounds.Height), one)!.Value.Y, 0, one.Bounds.Height)));
+        Look("export-touch");
     }
 
     [AvaloniaFact]
@@ -551,8 +665,7 @@ public sealed class EditorTests : IDisposable
         }
         TextBox Here() => (TextBox)window.FocusManager!.GetFocusedElement()!;
 
-        // From the panel of the scenes to the one for writing, and into the name of a new scene.
-        Press(PhysicalKey.ArrowRight, RawInputModifiers.Alt);
+        // Who opens a project can write at once: into the name of a new scene.
         Press(PhysicalKey.N, RawInputModifiers.Control);
         await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { SelectedText: "Yeni sahne" }, "the name");
         Type("Fırtına Gecesi");
@@ -632,7 +745,19 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Click(Tab(BuiltInPanels.Script));
         window.UpdateLayout();
+        // What can be done with a row lies below, and not on the words.
+        var bar = Assert.Single(All<RowBar>());
+        var line = All<TextBox>().First(one => one.Classes.Contains("story") && (one.Text ?? "").StartsWith("Fırtına yaklaşıyor", StringComparison.Ordinal));
+        Click(line);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(bar.IsEffectivelyVisible);
+        Assert.DoesNotContain(All<StackPanel>(), one => one.Classes.Contains("tools") && one.IsEffectivelyVisible);
         Look("write-phone");
+        var rows = Panel<ScriptViewModel>(BuiltInPanels.Script).Rows.Count;
+        Click(bar.GetVisualDescendants().OfType<Button>().Single(one => one.Classes.Contains("danger")));
+        await Until(() => Panel<ScriptViewModel>(BuiltInPanels.Script).Rows.Count == rows - 1, "one row less");
+        Assert.True(shell.UndoCommand.CanExecute(null));
     }
 
     [AvaloniaFact]
@@ -1412,6 +1537,45 @@ public sealed class EditorTests : IDisposable
         shell.Arrange(desk => desk.LeaveFull().GoTo("flow"));
         window.UpdateLayout();
         Look("game-over");
+
+        // On a phone the game has the whole screen, and the button that leads back ends it.
+        void Back() => window.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(TopLevel.BackRequestedEvent));
+        shell.Services.Selection.SelectScene(outline.Project!.StartScene);
+        await Until(() => script.Rows.Any(one => one.Part.Key == lines[1].Part.Key), "the first scene");
+        script.ToggleStop(script.Rows.First(one => one.Part.Key == lines[1].Part.Key));
+        (window.Width, window.Height) = (390, 780);
+        shell.Arrange(desk => desk.GoTo("write").FocusOn(BuiltInPanels.Inspector));
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Equal(BuiltInPanels.Inspector, shell.Desk.Now.Focus);
+        Click(Named<Button>("Play"));
+        await Until(() => game.State.Running, "the game on a phone");
+        await Until(() => Drawn() && All<GameSurface>().Any(one => one.HasPicture), "its picture there");
+        window.UpdateLayout();
+        Assert.False(Named<ToolRow>("Tools").IsVisible);
+        Assert.False(Named<PhoneBar>("Places").IsVisible);
+        Assert.False(Named<BoxView>().Head.IsVisible);
+        Look("game-phone");
+        Back();
+        await Until(() => !game.Room.IsOn, "no game");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        // The author is where they were, and next where the workspace is for.
+        Assert.Equal(BuiltInPanels.Inspector, shell.Desk.Now.Focus);
+        Assert.True(Named<ToolRow>("Tools").IsVisible && Named<PhoneBar>("Places").IsVisible && Named<BoxView>().Head.IsVisible);
+        Back();
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
+        shell.Actions.Find("palette").TryRun();
+        Assert.Single(All<PaletteView>());
+        Back();
+        Assert.Empty(All<PaletteView>());
+        // A project that is closed in the middle of a game does not take the buttons with it.
+        Click(Named<Button>("Play"));
+        await Until(() => !Named<ToolRow>("Tools").IsVisible, "the whole screen");
+        shell.Leave();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<ToolRow>("Tools").IsVisible);
 
         static bool Drawn()
         {

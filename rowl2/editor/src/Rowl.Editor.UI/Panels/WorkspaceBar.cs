@@ -46,7 +46,7 @@ public sealed class WorkspaceBar : Border
             var add = new Button { Classes = { "icon", "small" }, Content = new Icon { Kind = "Plus", Size = 14 } };
             ToolTip.SetTip(add, Words.Get("Workspace.New"));
             AutomationProperties.SetName(add, Words.Get("Workspace.New"));
-            add.Click += (_, _) => model.Arrange(now => now.AddWorkspace(Unused(now)));
+            add.Click += (_, _) => model.Arrange(WithOneMore);
             all.Children.Add(add);
         }
         foreach (var button in all.Children.OfType<Button>())
@@ -77,6 +77,8 @@ public sealed class WorkspaceBar : Border
     private static WorkspaceBar? Of(Visual from) =>
         from.FindAncestorOfType<MainView>()?.GetVisualDescendants().OfType<WorkspaceBar>().FirstOrDefault();
 
+    internal static Desk WithOneMore(Desk desk) => desk.AddWorkspace(Unused(desk));
+
     /// <summary>A number that no workspace has in its name.</summary>
     private static string Unused(Desk desk) => Enumerable.Range(desk.Workspaces.Count + 1, 100)
         .Select(number => Words.Get("Workspace.Own", number))
@@ -86,19 +88,31 @@ public sealed class WorkspaceBar : Border
     {
         var button = new Button { Classes = { "tab" }, Tag = one.Id, Content = NameOf(one) };
         button.Click += (_, _) => shell!.Arrange(desk => desk.GoTo(one.Id));
-        button.DoubleTapped += (_, _) => Rename(button, one);
-        var menu = new MenuFlyout();
-        menu.Items.Add(DeskView.Item("Edit", Words.Get("Workspace.Rename"), "", () => Rename(button, one)));
-        var remove = DeskView.Item("Trash", Words.Get("Workspace.Remove"), "", () => shell!.Arrange(desk => desk.RemoveWorkspace(one.Id)));
-        remove.Classes.Add("danger");
-        menu.Items.Add(remove);
-        menu.Opening += (_, _) => remove.IsEnabled = shell!.Desk.Workspaces.Count > 1;
-        button.ContextFlyout = menu;
+        button.DoubleTapped += (_, _) => Rename(button, one, shell!);
+        button.ContextFlyout = MenuOf(button, one, shell!);
         return button;
     }
 
+    /// <summary>What can be done with a workspace.</summary>
+    internal static MenuFlyout MenuOf(Button button, Workspace one, ShellViewModel shell)
+    {
+        var menu = new MenuFlyout();
+        menu.Items.Add(DeskView.Item("Edit", Words.Get("Workspace.Rename"), "", () => Rename(button, one, shell)));
+        var remove = Removal(one, shell, Words.Get("Workspace.Remove"));
+        menu.Items.Add(remove);
+        menu.Opening += (_, _) => remove.IsEnabled = shell.Desk.Workspaces.Count > 1;
+        return menu;
+    }
+
+    internal static MenuItem Removal(Workspace one, ShellViewModel shell, string text)
+    {
+        var remove = DeskView.Item("Trash", text, "", () => shell.Arrange(desk => desk.RemoveWorkspace(one.Id)));
+        remove.Classes.Add("danger");
+        return remove;
+    }
+
     /// <summary>What was written counts however the box is left, only not with Escape.</summary>
-    private void Rename(Button button, Workspace one)
+    internal static void Rename(Button button, Workspace one, ShellViewModel shell)
     {
         var box = new TextBox { Text = NameOf(one), Width = 200, MaxLength = 40 };
         AutomationProperties.SetName(box, Words.Get("Workspace.Rename"));
@@ -121,7 +135,7 @@ public sealed class WorkspaceBar : Border
         {
             if (keep && box.Text != NameOf(one))
             {
-                shell!.Arrange(desk => desk.Rename(one.Id, box.Text ?? ""));
+                shell.Arrange(desk => desk.Rename(one.Id, box.Text ?? ""));
             }
         };
         FlyoutBase.SetAttachedFlyout(button, flyout);

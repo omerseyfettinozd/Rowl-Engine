@@ -77,7 +77,9 @@ internal sealed class AndroidPlatform : IPlatform
 
     public string Own => DeviceProjects.Private;
 
-    public string Players { get; } = Path.Combine(DeviceProjects.Private, "players");
+    public string Players => OwnPlayers.Folder;
+
+    public Task PreparePlayersAsync() => OwnPlayers.PrepareAsync();
 
     public LanguageFolder Languages { get; } = new(Path.Combine(DeviceProjects.Private, "languages"));
 

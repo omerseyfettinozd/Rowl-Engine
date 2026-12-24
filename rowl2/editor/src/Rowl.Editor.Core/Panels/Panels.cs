@@ -19,18 +19,7 @@ public interface IPanelDescriptor
     /// <summary>The name of its picture.</summary>
     string Icon { get; }
 
-    PhonePanelBehavior PhoneBehavior { get; }
-
     IPanelViewModel CreateViewModel(IEditorServices services);
-}
-
-/// <summary>What becomes of a panel where there is only room for one.</summary>
-public enum PhonePanelBehavior
-{
-    PrimaryTab,
-    BottomSheet,
-    ModeOnly,
-    DesktopTabletOnly,
 }
 
 /// <summary>What a panel shows. Disposing of it ends all it listens to.</summary>
@@ -98,7 +87,7 @@ public sealed record EditorServices(
 }
 
 public sealed record PanelDescriptor(
-    string Id, string TitleKey, string Icon, PhonePanelBehavior PhoneBehavior, Func<IEditorServices, IPanelViewModel> Create)
+    string Id, string TitleKey, string Icon, Func<IEditorServices, IPanelViewModel> Create)
     : IPanelDescriptor
 {
     public IPanelViewModel CreateViewModel(IEditorServices services) => Create(services);

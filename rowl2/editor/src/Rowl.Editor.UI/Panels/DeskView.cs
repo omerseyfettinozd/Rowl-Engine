@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Panels;
@@ -34,12 +35,14 @@ public sealed class DeskView : Panel
     private readonly BoxMenus menus;
     private Desk? shown;
     private bool narrow;
+    private Fold fold = new(null, null, [], []);
 
     public DeskView(ShellViewModel shell, PanelViews views, bool canSetApart)
     {
         (this.shell, this.views, this.canSetApart) = (shell, views, canSetApart);
         menus = new BoxMenus(
             (from, panel) => PanelMenu(from, id => shell.Arrange(desk => desk.OpenIn(id, panel))),
+            ChooseMenu,
             MoreMenu,
             panel => shell.Arrange(desk => desk.ToggleFull(panel)),
             panel => shell.Arrange(desk => desk.Close(panel)));
@@ -52,6 +55,7 @@ public sealed class DeskView : Panel
         (mark.ZIndex, hint.ZIndex) = (3, 4);
         Background = Brushes.Transparent;
         _ = new DeskDrag(this, shell);
+        AddHandler(TappedEvent, OnTapped);
         AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
@@ -68,6 +72,22 @@ public sealed class DeskView : Panel
             }
         }
     }
+
+    /// <summary>On a phone nothing takes room from a game that is played.</summary>
+    public bool IsBare
+    {
+        get;
+        set
+        {
+            field = value;
+            boxes.ForEach(box => box.Head.IsVisible = !value);
+        }
+    }
+
+    /// <summary>Some panels are not where the author put them; things cannot be carried around then.</summary>
+    internal bool IsFolded => fold.Main is not null;
+
+    private static Fold FoldOf(Workspace now, Area room) => Fold.Of(now.Tiles, BuiltInPanels.MainOf(now), room);
 
     internal IEnumerable<BoxView> Boxes => boxes;
 
@@ -94,12 +114,13 @@ public sealed class DeskView : Panel
         var before = shown;
         shown = desk;
         var now = desk.Now;
+        fold = FoldOf(now, Room);
         List<(TabsLayout Tabs, bool Loose)> wanted = narrow
-            ? now.Panels.ToList() is { Count: > 0 } all ? [(new TabsLayout(all, now.Focus ?? all[0]), false)] : []
+            ? now.Panels.ToList() is { Count: > 0 } all ? [(new TabsLayout(all, now.Focus ?? BuiltInPanels.MainOf(now) ?? all[0]), false)] : []
             : now.Full is { } full
                 ? [(now.Tiles?.BoxOf(full) is { } around ? around with { Front = full } : new TabsLayout(full), false)]
                 : [
-                    .. now.Tiles?.Boxes(Room).Select(one => (one.Box, false)) ?? [],
+                    .. fold.Boxes(Room, now.Focus).Select(one => (one.Box, false)),
                     .. now.Loose.Select(one => (new TabsLayout(one.Panel), true)),
                 ];
 
@@ -136,7 +157,7 @@ public sealed class DeskView : Panel
                 Children.Add(box);
             }
             var (tabs, loose) = wanted[i];
-            box.IsLoose = loose;
+            (box.IsLoose, box.IsPhone, box.Head.IsVisible) = (loose, narrow, !IsBare);
             // Those above lie in the order in which they were used.
             box.ZIndex = loose ? 2 : 0;
             box.Show(tabs, desk.Now.Focus is { } focus && focus == tabs.Front && wanted.Count > 1, now.Full is not null && !narrow);
@@ -150,7 +171,7 @@ public sealed class DeskView : Panel
                 Children.Move(at, Children.Count - 1);
             }
         }
-        ShowEdges(narrow || now.Full is not null ? null : now.Tiles as SplitLayout);
+        ShowEdges(narrow || now.Full is not null ? null : fold.Rest as SplitLayout);
         ShowEmpty(boxes.Count == 0);
         // Who drags an edge does not wait until everything is drawn.
         Place(Room);
@@ -188,6 +209,10 @@ public sealed class DeskView : Panel
     {
         var room = new Area(0, 0, finalSize.Width, finalSize.Height);
         shell.Room = room;
+        if (!narrow && shown is { } desk && !fold.IsLike(FoldOf(desk.Now, room)))
+        {
+            Dispatcher.UIThread.Post(() => Show(shell.Desk));
+        }
         Place(room);
         foreach (var child in Children)
         {
@@ -246,7 +271,7 @@ public sealed class DeskView : Panel
             boxes.ForEach(box => places[box] = room);
             return;
         }
-        var tiles = now.Tiles?.Boxes(room).ToList() ?? [];
+        var tiles = fold.Boxes(room, now.Focus).ToList();
         foreach (var box in boxes)
         {
             if (box.IsLoose)
@@ -260,7 +285,7 @@ public sealed class DeskView : Panel
             var (right, bottom) = (area.Right < room.Right - 1 ? Gap / 2 : 0, area.Bottom < room.Bottom - 1 ? Gap / 2 : 0);
             places[box] = new Area(area.X + left, area.Y + top, Math.Max(area.Width - left - right, 0), Math.Max(area.Height - top - bottom, 0));
         }
-        if (now.Tiles is SplitLayout split)
+        if (fold.Rest is SplitLayout split)
         {
             foreach (var (edge, (between, area)) in edges.Zip(split.Edges(room)))
             {
@@ -304,6 +329,23 @@ public sealed class DeskView : Panel
         {
             Children.Add(nothing);
         }
+    }
+
+    /// <summary>The panels of this workspace, and a way to all others.</summary>
+    private void ChooseMenu(Control from, string front)
+    {
+        var menu = new MenuFlyout();
+        foreach (var id in boxes.Find(box => box.Front == front)?.All ?? [])
+        {
+            var panel = shell.Registry.Find(id);
+            var item = Item(panel?.Icon ?? "Puzzle", panel is null ? id : Words.Get(panel.TitleKey), "", () => shell.Arrange(desk => desk.FocusOn(id)));
+            item.Classes.Set("there", id == front);
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        // The first list has to be gone before there can be another at the same place.
+        menu.Items.Add(Item("Plus", Words.Get("Panel.Another"), "", () => Dispatcher.UIThread.Post(() => menus.Add(from, front))));
+        menu.ShowAt(from);
     }
 
     private void MoreMenu(Control from, string panel)
@@ -368,6 +410,18 @@ public sealed class DeskView : Panel
         Children = { new Icon { Kind = icon }, new TextBlock { Text = text } },
     };
 
+    /// <summary>On a phone the list of scenes covers what is done with them; who took one wants to see it.</summary>
+    private void OnTapped(object? sender, TappedEventArgs what)
+    {
+        if ((narrow || IsFolded) && what.Source is Visual on && on.FindAncestorOfType<Button>(includeSelf: true) is null && on.FindAncestorOfType<TextBox>(includeSelf: true) is null
+            && on.FindAncestorOfType<TreePanel>() is { DataContext: ScenesViewModel }
+            && on.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is TreeRow row && row.Id == shell.Services?.Selection.Scene
+            && BuiltInPanels.MainOf(shell.Desk.Now) is { } main)
+        {
+            shell.Arrange(desk => desk.FocusOn(main));
+        }
+    }
+
     /// <summary>Whoever does something in a panel wants to go on there.</summary>
     private void OnFocus(object? sender, RoutedEventArgs what)
     {
@@ -380,7 +434,7 @@ public sealed class DeskView : Panel
             focused[box.Front] = new WeakReference<Control>(control);
         }
         // A tab only gets its panel when it is clicked.
-        if (control is not PanelTab && shell.Desk.Now.Has(box.Front))
+        if (control is not PanelTab && control != box.Chooser && shell.Desk.Now.Has(box.Front))
         {
             shell.Arrange(desk => desk.FocusOn(box.Front));
         }
@@ -401,7 +455,7 @@ public sealed class DeskView : Panel
         var last = focused.TryGetValue(panel, out var known) && known.TryGetTarget(out var control) && box.IsVisualAncestorOf(control) ? control : null;
         if (last?.Focus() != true)
         {
-            box.Tabs.First(tab => tab.IsFront).Focus();
+            box.Handle.Focus();
         }
     }
 }

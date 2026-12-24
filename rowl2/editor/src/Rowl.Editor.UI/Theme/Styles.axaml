@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:Rowl.Editor.UI.Panels"
         xmlns:t="using:Rowl.Editor.UI.Theme">
   <!--
     How the controls look. Colors only come from the palette (Rowl.*); sizes stand on a grid of 4.
@@ -305,6 +306,50 @@
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Padding" Value="2" />
   </Style>
+  <!-- The workspaces of a phone, where the thumb is -->
+  <Style Selector="Border.places">
+    <Setter Property="Padding" Value="8,2,8,6" />
+  </Style>
+  <Style Selector="Button.place">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="MinHeight" Value="48" />
+    <Setter Property="MinWidth" Value="64" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="FontSize" Value="12" />
+    <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.TextSecond}" />
+    </Style>
+    <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.LineThin}" />
+    </Style>
+    <Style Selector="^.front /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
+    </Style>
+  </Style>
+  <Style Selector="Button.place.low">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+  <Style Selector="Button.place.danger /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Rowl.Danger}" />
+  </Style>
+  <Style Selector="Border.rowbar">
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineThin}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="p|ScriptView.narrow StackPanel.tools">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <!-- Something behind it is wrong -->
+  <Style Selector="Button.mistaken /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Rowl.Error}" />
+  </Style>
   <Style Selector="Border.edge">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="CornerRadius" Value="3" />
@@ -532,6 +577,9 @@
     <Setter Property="Height" Value="40" />
     <Setter Property="MinHeight" Value="40" />
     <Setter Property="MinWidth" Value="44" />
+  </Style>
+  <Style Selector=":is(TopLevel).touch ToggleButton.option">
+    <Setter Property="Height" Value="NaN" />
   </Style>
   <Style Selector=":is(TopLevel).touch t|ColorLine">
     <Setter Property="MinHeight" Value="32" />

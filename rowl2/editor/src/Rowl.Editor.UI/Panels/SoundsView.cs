@@ -68,10 +68,17 @@ public sealed class SoundsView : UserControl
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Polite);
 
         // The files
-        var query = new TextBox { PlaceholderText = Words.Get("Sound.Search"), Margin = new Thickness(8, 8, 8, 4) };
+        var query = new TextBox { PlaceholderText = Words.Get("Sound.Search") };
         AutomationProperties.SetName(query, Words.Get("Sound.Search"));
         query.TextChanged += (_, _) => model.Query = query.Text ?? "";
-        DockPanel.SetDock(query, Dock.Top);
+        var add = Carried.Picker("Assets.Import", Carried.Audio, model.ImportAsync);
+        add.Classes.Add("icon");
+        add.Content = new Icon { Kind = "Plus", Size = 14 };
+        AutomationProperties.SetName(add, Words.Get("Assets.Import"));
+        ToolTip.SetTip(add, Words.Get("Assets.Import"));
+        DockPanel.SetDock(add, Dock.Right);
+        var search = new DockPanel { HorizontalSpacing = 4, Margin = new Thickness(8, 8, 8, 4), Children = { add, query } };
+        DockPanel.SetDock(search, Dock.Top);
         AutomationProperties.SetName(files, Words.Get("Sound.Files"));
         ScrollViewer.SetHorizontalScrollBarVisibility(files, ScrollBarVisibility.Disabled);
         files.ItemTemplate = new FuncDataTemplate<SoundTile>((tile, _) => tile is null ? new Panel() : Row(tile));
@@ -92,7 +99,7 @@ public sealed class SoundsView : UserControl
                 model.Toggle();
             }
         }, RoutingStrategies.Tunnel);
-        left = new DockPanel { Children = { query, files } };
+        left = new DockPanel { Children = { search, files } };
 
         // The one that is chosen
         hear = new HearButton(() => model.Current is { } file ? (model.Room, file.Asset) : null);
@@ -146,15 +153,16 @@ public sealed class SoundsView : UserControl
         all = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*"), Children = { player, tabs, left, mixer } };
         Grid.SetRow(tabs, 1);
         Grid.SetRow(mixer, 2);
-        empty = new TextBlock
+        empty = new StackPanel
         {
-            Text = Words.Get("Sound.Empty"),
-            Classes = { "quiet" },
-            TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
             Margin = new Thickness(16),
+            Spacing = 12,
             VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false,
+            Children =
+            {
+                new TextBlock { Text = Words.Get("Sound.Empty"), Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+                Carried.Picker("Assets.Pick", Carried.Audio, model.ImportAsync),
+            },
         };
         left.Children.Insert(1, empty);
         DockPanel.SetDock(empty, Dock.Top);

@@ -9,7 +9,8 @@
   <LayoutTransformControl x:Name="Scaled">
     <Panel>
       <DockPanel x:Name="Everything">
-        <WrapPanel x:Name="Tools" DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="12,8">
+        <p:PhoneBar x:Name="Places" DockPanel.Dock="Bottom" IsVisible="False" />
+        <p:ToolRow x:Name="Tools" DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="12,8">
           <Button x:Name="Home" Classes="icon" Click="OnHome" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
                   ToolTip.Tip="{ui:Word Action.home}" AutomationProperties.Name="{ui:Word Action.home}">
             <t:Icon Kind="Folder" />
@@ -29,8 +30,8 @@
                   ToolTip.Tip="{ui:Word Action.export}" AutomationProperties.Name="{ui:Word Action.export}">
             <t:Icon Kind="Popout" />
           </Button>
-          <p:WorkspaceBar x:Name="Workspaces" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <Button x:Name="AddPanel" Classes="icon" Click="OnPanels" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
+          <p:WorkspaceBar x:Name="Workspaces" />
+          <Button x:Name="AddPanel" Classes="icon" Click="OnPanels"
                   ToolTip.Tip="{ui:Word Panel.All}" AutomationProperties.Name="{ui:Word Panel.All}">
             <t:Icon Kind="Layout" />
           </Button>
@@ -48,9 +49,13 @@
                   ToolTip.Tip="{ui:Word Action.palette}" AutomationProperties.Name="{ui:Word Action.palette}">
             <t:Icon Kind="Search" />
           </Button>
-          <TextBlock x:Name="Notice" Text="{Binding Notice}" Classes="second" VerticalAlignment="Center" Margin="8,0"
+          <Button x:Name="More" Classes="icon" Click="OnMore" IsVisible="False"
+                  ToolTip.Tip="{ui:Word App.More}" AutomationProperties.Name="{ui:Word App.More}">
+            <t:Icon Kind="More" />
+          </Button>
+          <TextBlock x:Name="Notice" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Classes="second" VerticalAlignment="Center" Margin="8,0"
                      TextWrapping="Wrap" />
-        </WrapPanel>
+        </p:ToolRow>
         <Decorator x:Name="Place" Margin="8,0,8,8" />
       </DockPanel>
       <Decorator x:Name="Front" />

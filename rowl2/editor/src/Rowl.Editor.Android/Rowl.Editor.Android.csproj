@@ -20,5 +20,7 @@
     <ProjectReference Include="../Rowl.Editor.UI/Rowl.Editor.UI.csproj" />
     <AndroidNativeLibrary Include="$(EngineLibraries)arm64-v8a/*.so" Abi="arm64-v8a" />
     <AndroidNativeLibrary Include="$(EngineLibraries)x86_64/*.so" Abi="x86_64" />
+    <!-- What games are made of (players.sh); without them the editor cannot make any. -->
+    <AndroidAsset Include="$(Players)/**/*" Link="Assets/players/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(Players)' != ''" />
   </ItemGroup>
 </Project>

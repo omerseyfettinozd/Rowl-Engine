@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
@@ -28,6 +29,7 @@ public sealed class ScriptView : UserControl
     private readonly ScriptViewModel model;
     private readonly ItemsControl list;
     private readonly StackPanel nothing;
+    private readonly RowBar bar;
     private readonly TextBlock notice = new() { Classes = { "mistake" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 6) };
 
     public ScriptView(ScriptViewModel model)
@@ -52,7 +54,9 @@ public sealed class ScriptView : UserControl
         };
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Assertive);
         DockPanel.SetDock(notice, Dock.Top);
-        Content = new DockPanel { Children = { notice, new Panel { Children = { new ScrollViewer { Content = list }, nothing } } } };
+        bar = new RowBar(model);
+        DockPanel.SetDock(bar, Dock.Bottom);
+        Content = new DockPanel { Children = { notice, bar, new Panel { Children = { new ScrollViewer { Content = list }, nothing } } } };
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -60,6 +64,7 @@ public sealed class ScriptView : UserControl
         base.OnAttachedToVisualTree(e);
         model.PropertyChanged += OnModel;
         model.Went += Go;
+        model.Filled += bar.Show;
         OnModel(null, null);
     }
 
@@ -67,11 +72,22 @@ public sealed class ScriptView : UserControl
     {
         model.PropertyChanged -= OnModel;
         model.Went -= Go;
+        model.Filled -= bar.Show;
         base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>On a phone the buttons of a row would lie on what is written; there they are below, for the row the author is in.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        const double Narrow = 520;
+        bar.IsWanted = e.NewSize.Width < Narrow;
+        Classes.Set("narrow", bar.IsWanted);
     }
 
     private void OnModel(object? sender, PropertyChangedEventArgs? what)
     {
+        bar.Show();
         nothing.IsVisible = model.Scene is null;
         (notice.Text, notice.IsVisible) = (model.Notice, model.Notice is not null);
     }
@@ -96,6 +112,79 @@ public sealed class ScriptView : UserControl
                 view.BringIntoView();
             }
         }
+    }
+}
+
+/// <summary>What can be done with the row that the author is in, where the thumb is.</summary>
+internal sealed class RowBar : Border
+{
+    private readonly ScriptViewModel script;
+    private readonly Button who;
+    private readonly Button face;
+    private readonly UniformGrid all = new() { Rows = 1 };
+    private bool isWanted;
+
+    public RowBar(ScriptViewModel script)
+    {
+        this.script = script;
+        Classes.Add("rowbar");
+        AutomationProperties.SetName(this, Words.Get("Script.More"));
+        who = Add("Person", "Script.Speaker", script.OfferTellers);
+        face = Add("UserEdit", "Script.Expression", script.OfferExpressions);
+        Add("Plus", "Script.Insert", row => script.Offer(row, slash: true));
+        Add("Trash", "Script.RemoveShort", script.Remove).Classes.Add("danger");
+        Child = all;
+        IsVisible = false;
+    }
+
+    protected override Type StyleKeyOverride => typeof(Border);
+
+    public bool IsWanted
+    {
+        get => isWanted;
+        set
+        {
+            isWanted = value;
+            Show();
+        }
+    }
+
+    public void Show()
+    {
+        var row = script.Current is { Kind: PartKind.Line or PartKind.Prompt or PartKind.Option or PartKind.Exit } now ? now : null;
+        IsVisible = isWanted && row is not null;
+        who.IsVisible = row?.Kind == PartKind.Line;
+        face.IsVisible = who.IsVisible && script.Characters.Any(one => one.Id == row!.Part.Who.Character && one.Expressions.Count > 0);
+        all.Columns = all.Children.Count(one => one.IsVisible);
+    }
+
+    private Button Add(string icon, string word, Action<ScriptRow> run)
+    {
+        // The keyboard stays where the author writes.
+        var button = new Button
+        {
+            Classes = { "place", "low" },
+            Focusable = false,
+            Content = new StackPanel
+            {
+                Spacing = 1,
+                Children =
+                {
+                    new Icon { Kind = icon, Size = 16, HorizontalAlignment = HorizontalAlignment.Center },
+                    new TextBlock { Text = Words.Get(word), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+                },
+            },
+        };
+        AutomationProperties.SetName(button, Words.Get(word));
+        button.Click += (_, _) =>
+        {
+            if (script.Current is { } row)
+            {
+                run(row);
+            }
+        };
+        all.Children.Add(button);
+        return button;
     }
 }
 
