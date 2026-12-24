@@ -51,6 +51,7 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 | 111 | `adf1da8` | Aşağıda |
 | 112 | `885ee74` | Aşağıda |
 | 113 | `767b584` | Aşağıda |
+| 114 | `391d21f` | Aşağıda |
 
 ### Çökme raporu (iş 106)
 

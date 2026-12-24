@@ -545,6 +545,9 @@ public sealed class EditorTests : IDisposable
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         window.UpdateLayout();
         Assert.Null(Now().Full);
+        // Avalonia takes Alt+Left for a way back, too. Right after Escape only the press of Alt itself, which every
+        // keyboard sends, tells it from the button of a phone.
+        window.KeyPressQwerty(PhysicalKey.AltLeft, RawInputModifiers.Alt);
         window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Alt);
         Assert.Equal(BuiltInPanels.Scene, Now().Focus);
         Assert.False(editor.IsKeyboardFocusWithin);
