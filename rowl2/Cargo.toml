@@ -47,7 +47,9 @@ rowl-scene = { path = "crates/core/rowl-scene" }
 rowl-schema = { path = "crates/core/rowl-schema" }
 rowl-script = { path = "crates/systems/rowl-script" }
 rowl-render = { path = "crates/systems/rowl-render" }
+rowl-mods = { path = "crates/core/rowl-mods" }
 rowl-runtime = { path = "crates/systems/rowl-runtime" }
+semver = "1.0.28"
 rowl-vfs = { path = "crates/core/rowl-vfs" }
 rowl-ui = { path = "crates/systems/rowl-ui" }
 rowl-util = { path = "crates/core/rowl-util" }

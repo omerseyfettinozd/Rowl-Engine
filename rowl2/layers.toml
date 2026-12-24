@@ -50,6 +50,11 @@ layer = 1
 engine_names = ["src/kinds.rs"]
 internal = ["rowl-util", "rowl-telemetry"]
 
+[crates.rowl-mods]
+layer = 1
+engine_names = []
+internal = ["rowl-util", "rowl-schema"]
+
 [crates.rowl-frame]
 layer = 1
 internal = ["rowl-util"]

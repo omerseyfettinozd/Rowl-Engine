@@ -1,0 +1,18 @@
+[package]
+name = "rowl-mods"
+description = "What mods say about themselves, and which of them go together."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rowl-schema.workspace = true
+rowl-util.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
