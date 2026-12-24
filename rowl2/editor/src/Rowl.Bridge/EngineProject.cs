@@ -99,6 +99,52 @@ public sealed unsafe class EngineProject : IDisposable
         return Engine.Read(NativeMethods.rowl_answer);
     }
 
+    /// <summary>
+    /// Plays the game: <c>{"play": "start", "size": [1280, 720]}</c>. The answer is how it stands after
+    /// that, as JSON. It never waits for the other calls.
+    /// </summary>
+    public byte[] Play(string order)
+    {
+        var json = Given(order);
+        fixed (byte* start = json)
+        {
+            Engine.Check(NativeMethods.rowl_play(handle, start, (nuint)Encoding.UTF8.GetByteCount(order)));
+        }
+        return Engine.Read(NativeMethods.rowl_answer);
+    }
+
+    /// <summary>Takes the newest picture of the game that is played.</summary>
+    /// <param name="number">That of the last picture that was taken; it becomes that of this one.</param>
+    /// <param name="pixels">Four bytes for each pixel, row by row; another array if this one is too small.</param>
+    /// <returns>Whether there was a newer one.</returns>
+    public bool Frame(ref ulong number, ref byte[] pixels, out int width, out int height)
+    {
+        ArgumentNullException.ThrowIfNull(pixels);
+        var about = stackalloc ulong[3];
+        while (true)
+        {
+            nuint needed = 0;
+            RowlStatus status;
+            fixed (byte* target = pixels)
+            {
+                status = NativeMethods.rowl_play_frame(handle, number, about, target, (nuint)pixels.Length, &needed);
+            }
+            if (status == RowlStatus.BufferTooSmall && needed > (nuint)pixels.Length)
+            {
+                pixels = new byte[checked((int)needed)];
+                continue;
+            }
+            if (status == RowlStatus.Nothing)
+            {
+                (width, height) = (0, 0);
+                return false;
+            }
+            Engine.Check(status);
+            (number, width, height) = (about[0], (int)about[1], (int)about[2]);
+            return true;
+        }
+    }
+
     /// <summary>The project with its chapters and scenes.</summary>
     public byte[] Outline() => Ask("""{"ask": "outline"}""");
 

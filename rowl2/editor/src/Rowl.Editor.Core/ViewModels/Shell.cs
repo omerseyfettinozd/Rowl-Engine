@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Rowl.Bridge;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Services;
 
 namespace Rowl.Editor.Core.ViewModels;
@@ -105,6 +106,13 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             IDoes? Here() => Desk.Now.Focus is { } focus && Desk.Now.Has(focus) ? Panels?.Get(focus) as IDoes : null;
             Actions.Add(id, keys, () => Here()?.Do(id), () => Here()?.Can(id) == true);
         }
+        GameRoom? Game() => services?.Game;
+        Actions.Add("play", "F5", PlayOrPause, () => session is not null);
+        Actions.Add("play-start", "Ctrl+F5", () => GameViewModel.PlayFrom(services!, null, null), () => session is not null);
+        Actions.Add("play-stop", "Shift+F5", () => Game()?.Stop(), () => Game()?.IsOn == true);
+        Actions.Add("play-step", "F10", () => Game()?.Step(), () => Game()?.State.Running == true);
+        Actions.Add("play-back", "Shift+F10", () => Game()?.Back(), () => Game()?.State.Running == true);
+        Actions.Add("play-mark", "F9", () => GameViewModel.Mark(services!), () => services?.Selection.Scene is not null);
         // Everything is on the disk already, so what others call saving is to give this moment a name.
         Actions.Add("point", "Ctrl+S", () =>
         {
@@ -112,6 +120,22 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             services.Events.Publish(new PanelAsked(BuiltInPanels.History));
         }, () => session is not null);
         DeskActions.AddTo(Actions, this);
+    }
+
+    /// <summary>Begins where the author is; a game that runs stands still or goes on.</summary>
+    private void PlayOrPause()
+    {
+        if (services!.Game.IsStarting)
+        {
+            return;
+        }
+        if (services.Game.State.Running)
+        {
+            services.Game.TogglePause();
+            return;
+        }
+        services.Events.Publish(new PanelAsked(BuiltInPanels.Game, Here: true));
+        _ = GameViewModel.PlayHereAsync(services);
     }
 
     public IPanelRegistry Registry { get; }
@@ -171,9 +195,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         events.Subscribe<PanelAsked>(what => Arrange(desk =>
         {
             // Rather to the workspace that is made for it than into this one.
-            var there = desk.Now.Has(what.Panel) ? null : desk.Workspaces.FirstOrDefault(one => one.Has(what.Panel));
+            var there = what.Here || desk.Now.Has(what.Panel) ? null : desk.Workspaces.FirstOrDefault(one => one.Has(what.Panel));
             return (there is null ? desk : desk.GoTo(there.Id)).Open(what.Panel, Room);
         }));
+        events.Subscribe<RoomAsked>(what => Arrange(desk => what.All == (desk.Now.Full == what.Panel) ? desk : desk.ToggleFull(what.Panel)));
         events.Subscribe<PickAsked>(what =>
         {
             if (Picking is { } show)
@@ -363,6 +388,7 @@ public static class BuiltInPanels
     public const string Code = "rowl.code";
     public const string Log = "rowl.log";
     public const string History = "rowl.history";
+    public const string Game = "rowl.game";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
@@ -373,15 +399,15 @@ public static class BuiltInPanels
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
-        new SplitLayout(false, 0.66, new TabsLayout(Script, Code), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues, History, Log))));
+        new SplitLayout(false, 0.66, new TabsLayout(Script, Code), new SplitLayout(true, 0.4, new TabsLayout(Scene, Game), new TabsLayout(Inspector, Issues, History, Log))));
 
     private static PanelLayout FlowLayout { get; } = new SplitLayout(
         false, 0.18, new TabsLayout(Scenes),
-        new SplitLayout(false, 0.7, new TabsLayout(Flow), new SplitLayout(true, 0.4, new TabsLayout(Scene, Variables), new TabsLayout(Inspector, Issues))));
+        new SplitLayout(false, 0.7, new TabsLayout(Flow), new SplitLayout(true, 0.4, new TabsLayout(Scene, Game, Variables), new TabsLayout(Inspector, Issues))));
 
     private static PanelLayout DefaultLayout { get; } = new SplitLayout(
         false, 0.22, new SplitLayout(true, 0.45, new TabsLayout(Scenes), new TabsLayout(Objects)),
-        new SplitLayout(false, 0.64, new SplitLayout(true, 0.66, new TabsLayout(Scene), new TabsLayout(Assets)), new TabsLayout(Inspector, Issues)));
+        new SplitLayout(false, 0.64, new SplitLayout(true, 0.66, new TabsLayout(Scene, Game), new TabsLayout(Assets)), new TabsLayout(Inspector, Issues)));
 
     private static PanelLayout CastLayout { get; } = new SplitLayout(false, 0.72, new TabsLayout(Characters), new TabsLayout(Inspector, Assets));
 
@@ -426,6 +452,8 @@ public static class BuiltInPanels
             Flow, "Panel.Flow", "Branch", PhonePanelBehavior.PrimaryTab, services => new FlowViewModel(services)));
         registry.Add(new PanelDescriptor(
             Scene, "Panel.Scene", "Image", PhonePanelBehavior.PrimaryTab, services => new SceneViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Game, "Panel.Game", "Play", PhonePanelBehavior.PrimaryTab, services => new GameViewModel(services)));
         registry.Add(new PanelDescriptor(
             Inspector, "Panel.Inspector", "Sliders", PhonePanelBehavior.BottomSheet, services => new InspectorViewModel(services)));
         registry.Add(new PanelDescriptor(

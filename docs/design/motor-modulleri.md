@@ -75,7 +75,7 @@ Temel, `kod-duzeni.md` §3–§4'tür. K32 buna iki yeni crate önerir (bkz. §1
 | 3 | `rowl-runtime` | Modül listesi, kayıt ve dondurma, aşama çalıştırıcı, oyun döngüsü, hizmet bağlama | 0–2 | 4, 5 |
 | 3 | `rowl-game` | Proje klasörünü ya da imzalı paketi oyun olarak açar (Faz 1'de eklendi) | 0–2, `rowl-runtime` | 4, 5 |
 | 3 | `rowl-stage` | Penceresiz oynanan oyun ve resmi; oyuncu ile editör önizlemesi bunu paylaşır (Faz 1'de eklendi) | 0–2, `rowl-runtime`, `rowl-game` | 4, 5 |
-| 4 | `rowl-ffi` | C ABI; editör köprüsü; panik yakalama (K3) | 0–3 | Diğer katman 4 crate'leri |
+| 4 | `rowl-ffi` | C ABI; editör köprüsü; panik yakalama (K3). Oyunu editörün içinde oynatır (`rowl_play`, `rowl_play_frame`); ses dinletir (`rowl_hear`) | 0–3 | Diğer katman 4 crate'leri |
 | 4 | `rowl-convert` | Eski proje ve kayıt dönüştürücü | 0–3 | Diğer katman 4 crate'leri |
 | 4 | `rowl-pack` | Paketleme; dışa aktarma adımlarını çalıştırır | 0–3 | Diğer katman 4 crate'leri |
 | 4 | `rowl-telemetry-cli` | Yerel sorgu + MCP sunucusu | 0–3 | Diğer katman 4 crate'leri |

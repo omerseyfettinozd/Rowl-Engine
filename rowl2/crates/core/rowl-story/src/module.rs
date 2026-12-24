@@ -122,7 +122,13 @@ impl Module for StoryModule {
             ("loop", FieldType::Any),
             ("filter", FieldType::Text),
         ];
-        let start = [scene.clone(), seed.clone()];
+        // `line` is that to begin with, `values` are those of variables by their names.
+        let start = [
+            scene.clone(),
+            seed.clone(),
+            ("line", FieldType::Id),
+            ("values", FieldType::Any),
+        ];
         let scene = [scene];
         let flow = Flow {
             project: Arc::clone(&self.project),
@@ -232,7 +238,12 @@ impl System for Flow {
                     // The last bytes of such an id are random.
                     story.shake(u128::from_be_bytes(Id::new_v7().to_bytes()) as u64);
                 }
-                story.start_at(scene);
+                let line = read_id(&event.data, "line");
+                let values = match event.data.get("values") {
+                    Some(Value::Map(values)) => values.clone(),
+                    _ => BTreeMap::new(),
+                };
+                story.start_at(scene, line, &values);
             } else {
                 refused = Some(SystemError {
                     code: ErrorCode::new("story.no_start"),

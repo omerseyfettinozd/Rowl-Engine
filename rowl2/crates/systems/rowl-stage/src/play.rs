@@ -46,6 +46,17 @@ pub struct Setup {
     pub speaker: Box<dyn FnOnce(Read) -> Box<dyn Speaker>>,
 }
 
+/// Where an author begins to play.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Start {
+    /// `None` for the first scene of the game.
+    pub scene: Option<Id>,
+    /// The line of the scene to begin with, or the component that asks.
+    pub line: Option<Id>,
+    /// What variables have instead of their defaults, by name.
+    pub values: BTreeMap<String, Value>,
+}
+
 /// The sound of a letter that appears.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Blip {
@@ -230,9 +241,29 @@ impl Play {
 
     /// Starts the story, or starts it again.
     pub fn begin(&mut self, scene: Option<Id>) {
-        let scene = scene.map(|scene| ("scene", scene.to_string()));
-        self.send("rowl.story.start", scene);
+        self.begin_at(Start {
+            scene,
+            ..Start::default()
+        });
+    }
+
+    /// The same at any place and with other values.
+    pub fn begin_at(&mut self, start: Start) {
+        let id = |name, id: Option<Id>| Some((name, Value::Text(id?.to_string())));
+        let place = [id("scene", start.scene), id("line", start.line)];
+        let values = ("values", Value::Map(start.values));
+        self.emit(
+            "rowl.story.start",
+            place.into_iter().flatten().chain([values]),
+        );
         self.step(0.0);
+    }
+
+    /// Gives a variable of the story another value. `false` when there is none with this name or
+    /// the value does not fit.
+    pub fn set_variable(&mut self, name: &str, value: &Value) -> bool {
+        let story = self.runtime.resource_mut::<Story>();
+        story.is_some_and(|story| story.set_variable(name, value))
     }
 
     /// Whether the story has started.

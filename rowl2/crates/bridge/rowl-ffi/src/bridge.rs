@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use rowl_convert::ConvertError;
-use rowl_editor_core::{Ear, EditError, Editor, Hear};
-use rowl_stage::{Area, Placed};
+use rowl_editor_core::{Ear, EditError, Editor, Hear, Playing};
+use rowl_stage::{Area, Frame, Placed};
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
 use serde_json::error::Category;
@@ -109,8 +109,9 @@ struct About {
 }
 
 pub(crate) struct Project {
-    editor: Mutex<Editor>,
+    editor: Arc<Mutex<Editor>>,
     ear: Ear,
+    playing: Playing,
     pub(crate) listeners: Listeners<Listener>,
     /// What could not be shown in the last picture, and where the objects are in it.
     about: Mutex<About>,
@@ -222,9 +223,13 @@ pub(crate) fn open(folder: &str) -> Outcome<u64> {
     let begin = Instant::now();
     let editor = Editor::open(Path::new(folder))?;
     tracing::info!(name: "project.open", ms = ms(begin));
+    let (ear, files) = (editor.ear(), editor.files().clone());
+    let editor = Arc::new(Mutex::new(editor));
+    let known = Arc::clone(&editor);
     let project = Project {
-        ear: editor.ear(),
-        editor: Mutex::new(editor),
+        ear,
+        editor,
+        playing: Playing::new(files, move || lock(&known).texts().clone()),
         listeners: Listeners::new(),
         about: Mutex::default(),
     };
@@ -308,6 +313,7 @@ impl Project {
         let done = lock(&self.editor).run(from(command)?);
         tracing::info!(name: "editor.action", action = name, ms = ms(begin), ok = done.is_ok());
         let done = done?;
+        self.playing.changed();
         // A value is told by its id. Anything else may have changed everywhere.
         let about = done["about"].as_str().unwrap_or_default();
         match about.split_once('/') {
@@ -332,8 +338,36 @@ impl Project {
         Ok(self.ear.hear(wanted, sounds)?.to_string())
     }
 
+    pub(crate) fn play(&self, order: &str) -> Outcome<String> {
+        let order: Json = read(order)?;
+        let name = named(&order, "play");
+        let begin = Instant::now();
+        let state = self.playing.order(from(order)?);
+        // Every move of the mouse is one of these.
+        if !matches!(name.as_str(), "now" | "input") {
+            tracing::info!(name: "editor.play", order = name, ms = ms(begin), ok = state.is_ok());
+        }
+        Ok(state?.to_string())
+    }
+
+    /// The newest picture of the game goes to `take` unless it is the one with the number `after`.
+    pub(crate) fn frame<T>(
+        &self,
+        after: u64,
+        take: impl FnOnce(&Frame) -> Outcome<T>,
+    ) -> Outcome<T> {
+        self.playing.look(|frame| {
+            if frame.rgba.is_empty() || frame.number == after {
+                return Err(EditError::Nothing.into());
+            }
+            take(frame)
+        })
+    }
+
     pub(crate) fn refresh(&self) -> Outcome<bool> {
         let changed = lock(&self.editor).refresh()?;
+        // Pictures and sounds may be other ones too, and nobody looked for that.
+        self.playing.changed();
         if changed {
             self.tell(Event::Refreshed, "");
         }

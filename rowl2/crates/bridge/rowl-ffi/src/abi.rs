@@ -249,8 +249,55 @@ pub unsafe extern "C" fn rowl_hear(project: u64, wanted: *const u8, length: usiz
     })
 }
 
-/// What the last `rowl_run`, `rowl_ask`, `rowl_hear` or `rowl_watched` of this thread that worked had to say, as JSON. It can
-/// be read as often as wanted until the next one.
+/// Plays the game. `order` is JSON such as `{"play": "start", "size": [1280, 720]}`; see `PlayOrder`
+/// in `rowl-editor-core` for all of them. How the game stands after that is in `rowl_answer`. It
+/// never waits for the other functions, and they do not wait for it.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_play(project: u64, order: *const u8, length: usize) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let order = unsafe { text(order, length)? };
+        keep(self::project(project)?.play(order)?);
+        Ok(())
+    })
+}
+
+/// The newest picture of the game that is played: row by row from the top, four bytes for each pixel.
+/// `about` has three numbers: that of the picture, its width and its height. `Nothing` means that
+/// there is none after the one with the number `after`.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_play_frame(
+    project: u64,
+    after: u64,
+    about: *mut u64,
+    buffer: *mut u8,
+    size: usize,
+    needed: *mut usize,
+) -> RowlStatus {
+    guarded(|| {
+        if about.is_null() {
+            return Err(bad("about is null"));
+        }
+        self::project(project)?.frame(after, |frame| {
+            let [width, height] = frame.size.map(u64::from);
+            for (at, one) in [frame.number, width, height].into_iter().enumerate() {
+                // SAFETY: the caller promises room for three numbers.
+                unsafe { about.add(at).write(one) };
+            }
+            // SAFETY: passed on.
+            unsafe { answer(&frame.rgba, buffer, size, needed) }
+        })
+    })
+}
+
+/// What the last `rowl_run`, `rowl_ask`, `rowl_hear`, `rowl_play` or `rowl_watched` of this thread
+/// that worked had to say, as JSON. It can be read as often as wanted until the next one.
 ///
 /// # Safety
 /// See the promise of the caller in the description of the library.
@@ -583,6 +630,27 @@ mod tests {
             assert_eq!(rowl_hear(project, null(), 1), RowlStatus::InvalidArgument);
             let now = br#"{"hear": "now"}"#;
             assert_eq!(rowl_hear(project, now.as_ptr(), now.len()), RowlStatus::Ok);
+            assert_eq!(rowl_play(project, null(), 1), RowlStatus::InvalidArgument);
+            let mut about = [0_u64; 3];
+            let (seen, none) = (about.as_mut_ptr(), null_mut());
+            let picture = |after, about, needed| {
+                rowl_play_frame(project, after, about, null_mut(), 0, needed)
+            };
+            assert_eq!(picture(0, seen, none), RowlStatus::Nothing);
+            assert_eq!(picture(0, none.cast(), none), RowlStatus::InvalidArgument);
+            let play = br#"{"play": "start", "size": [32, 18], "muted": true}"#;
+            assert_eq!(
+                rowl_play(project, play.as_ptr(), play.len()),
+                RowlStatus::Ok
+            );
+            let mut needed = 0;
+            let begin = std::time::Instant::now();
+            while picture(0, seen, &mut needed) == RowlStatus::Nothing {
+                assert!(begin.elapsed().as_secs() < 20, "no picture");
+                std::thread::yield_now();
+            }
+            assert_eq!(picture(0, seen, &mut needed), RowlStatus::BufferTooSmall);
+            assert_eq!((needed, about[1], about[2]), (32 * 18 * 4, 32, 18));
             assert_eq!(ask(project, r#"{"ask": "outline"}"#), RowlStatus::Ok);
             assert_eq!(
                 rowl_answer(null_mut(), 0, null_mut()),

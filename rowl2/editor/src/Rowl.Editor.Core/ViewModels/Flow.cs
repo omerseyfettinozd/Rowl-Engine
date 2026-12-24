@@ -8,6 +8,7 @@ using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 
@@ -44,6 +45,7 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
     public FlowViewModel(IEditorServices services)
         : base(services)
     {
+        On<GameMoved>(_ => Changed?.Invoke());
         On<ProjectChanged>(_ => Later());
         On<SelectionChanged>(_ => Follow());
         stale = true;
@@ -78,6 +80,12 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
     }
 
     public IReadOnlySet<string> Selected => selected;
+
+    /// <summary>Whether the game stands still when it comes to this scene.</summary>
+    public bool Stops(FlowCard card) => Services.Game.StopsAt(card.Id);
+
+    /// <summary>Whether the game is in this scene now.</summary>
+    public bool IsPlayed(FlowCard card) => Services.Game.IsAt(card.Id);
 
     /// <summary>The way that somebody clicked.</summary>
     public (string Scene, string Way)? Wire { get; private set; }
@@ -799,6 +807,7 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
         {
             case FlowHit.OnCard { Card: var card }:
                 all.Add(new Offer("Book", Words.Get("Flow.Write"), "follow", () => Open(card)));
+                all.AddRange(GameViewModel.OffersFor(Services, card.Id));
                 all.Add(Same("Edit", "rename"));
                 all.Add(new Offer("Jump", Words.Get("Flow.Connect"), "", () => Connect(card)));
                 all.Add(Colors(card.Color, Paint));

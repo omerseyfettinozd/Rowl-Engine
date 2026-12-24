@@ -362,12 +362,12 @@ public sealed class EditorTests : IDisposable
         Look("desk");
         // Beside another one, into the box of another one, and to the outermost edge.
         Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.45, 0.95));
-        Assert.Equal("scenes objects scene assets issues inspector", Order());
+        Assert.Equal("scenes objects scene game assets issues inspector", Order());
         Assert.Equal(BuiltInPanels.Issues, Now().Focus);
         Drag(Middle(Tab(BuiltInPanels.Issues)), Middle(Tab(BuiltInPanels.Scenes)) - new Point(30, 0));
         Assert.Equal([BuiltInPanels.Issues, BuiltInPanels.Scenes], Now().Tiles!.BoxOf(BuiltInPanels.Scenes)!.Tabs);
         Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.5, 0.999));
-        Assert.Equal("scenes objects scene assets inspector issues", Order());
+        Assert.Equal("scenes objects scene game assets inspector issues", Order());
         Assert.True(((SplitLayout)Now().Tiles!).Stacked);
 
         // With Shift above the others, where it is moved, made larger, and brought back.
@@ -1275,6 +1275,95 @@ public sealed class EditorTests : IDisposable
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         Look("issues-phone");
+    }
+
+    [AvaloniaFact]
+    public async Task The_game_is_played_in_the_editor()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        var outline = await shell.Services!.Project.OutlineAsync();
+        shell.Services.Selection.SelectScene(outline.Project!.StartScene);
+        await shell.Services.Commands.DispatchAsync(new Core.Commands.EngineCommand(new System.Text.Json.Nodes.JsonObject { ["do"] = "add_variable", ["name"] = "altin", ["type"] = "int" }));
+        Assert.True(shell.Actions.Find("workspace-1").TryRun());
+        var script = Panel<ScriptViewModel>(BuiltInPanels.Script);
+        await Until(() => script.Rows.Any(row => row.Kind == Core.Script.PartKind.Option), "the scene");
+        var first = script.Rows.First(one => one.Kind == Core.Script.PartKind.Line);
+        script.Enter(first, first.Text.Length, first.Text.Length);
+        script.Rows[script.Rows.IndexOf(first) + 1].Text = "Uzaktan bir ses geldi.";
+        script.Rows[script.Rows.IndexOf(first) + 1].Leave();
+        await Until(() => script.IsSettled, "the second line");
+        window.UpdateLayout();
+        var lines = script.Rows.Where(row => row.Kind == Core.Script.PartKind.Line).ToList();
+
+        // A click beside a line marks it.
+        var row = All<ScriptRowView>().Single(one => one.DataContext == lines[1]);
+        var mark = row.GetVisualDescendants().OfType<Border>().Single(one => one.Classes.Contains("mark"));
+        Click(mark);
+        Assert.True(script.Stops(lines[1]));
+        shell.Services.Selection.SelectLine(lines[0].Part.Key);
+
+        window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+        var game = Panel<GameViewModel>(BuiltInPanels.Game);
+        await Until(() => game.State.Running, "the game");
+        window.UpdateLayout();
+        var surface = Named<GameSurface>();
+        await Until(() => Drawn() && surface.HasPicture, "its picture");
+        await Until(() => Drawn() && game.Room.State.Line == lines[0].Part.Key, "the first line");
+        Look("game");
+
+        // The player clicks until the mark holds the game.
+        for (var turn = 0; turn < 40 && game.State.Stopped is null; turn++)
+        {
+            Click(surface);
+            await Task.Delay(100);
+        }
+        Assert.Equal(lines[1].Part.Key, game.State.Stopped);
+        await Until(() => shell.Services.Selection.Line == lines[1].Part.Key, "the line is shown");
+        shell.Arrange(desk => desk.ToggleFull(BuiltInPanels.Game));
+        window.UpdateLayout();
+        await Task.Delay(100);
+        Drawn();
+        Look("game-stopped");
+
+        // What is written into the box of a variable is its value.
+        var box = Named<GameView>().GetVisualDescendants().OfType<TextBox>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == "altin");
+        box.Focus();
+        box.SelectAll();
+        window.KeyTextInput("12");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await Until(() => game.Variables.Single(one => one.Name == "altin").Text == "12", "the value");
+
+        // The same key goes on; then the keyboard belongs to the game.
+        window.KeyPress(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
+        await Until(() => !game.State.IsStill, "it goes on");
+        surface.Focus();
+        for (var turn = 0; turn < 60 && game.Options.Count == 0; turn++)
+        {
+            window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            await Task.Delay(100);
+        }
+        Assert.NotEmpty(game.Options);
+        await Until(() => Drawn(), "drawn");
+        Look("game-options");
+        var next = script.Rows.First(one => one.Kind == Core.Script.PartKind.Option);
+        Click(Named<GameView>().GetVisualDescendants().OfType<Button>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == next.Text));
+        await Until(() => game.State.Scene == next.Part.To, "the next scene");
+
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.KeyPress(Key.F5, RawInputModifiers.Shift, PhysicalKey.F5, null);
+        Assert.False(game.State.Running);
+        await Until(() => Drawn() && !surface.HasPicture, "it is over");
+        shell.Arrange(desk => desk.LeaveFull().GoTo("flow"));
+        window.UpdateLayout();
+        Look("game-over");
+
+        static bool Drawn()
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            return true;
+        }
     }
 
     [AvaloniaFact]

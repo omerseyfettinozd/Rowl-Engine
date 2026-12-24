@@ -3038,6 +3038,7 @@ dependencies = [
  "rowl-history",
  "rowl-l10n",
  "rowl-platform",
+ "rowl-render",
  "rowl-schema",
  "rowl-script",
  "rowl-stage",
@@ -3146,16 +3147,12 @@ dependencies = [
 name = "rowl-player"
 version = "0.1.0"
 dependencies = [
- "pollster",
  "rowl-audio",
- "rowl-frame",
  "rowl-game",
  "rowl-platform",
  "rowl-render",
  "rowl-stage",
- "rowl-story",
  "rowl-telemetry",
- "rowl-ui",
  "rowl-util",
  "sys-locale",
  "tracing",

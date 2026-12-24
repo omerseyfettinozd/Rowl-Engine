@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.ComponentModel;
 using Rowl.Editor.Core.Commands;
+using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Sound;
 
@@ -48,6 +49,9 @@ public interface IEditorServices
     /// <summary>What the author hears now.</summary>
     SoundRoom Sounds { get; }
 
+    /// <summary>The game while the author plays it.</summary>
+    GameRoom Game { get; }
+
     /// <summary>What is not right in the project.</summary>
     IssueWatch Issues { get; }
 
@@ -60,6 +64,10 @@ public sealed record EditorServices(
 {
     public SoundRoom Sounds { get; } = new(Project);
 
+    private GameRoom? game;
+
+    public GameRoom Game => game ??= new(Project, Events, Sounds);
+
     private IssueWatch? issues;
 
     /// <summary>Nobody looks before somebody wants to know.</summary>
@@ -70,6 +78,7 @@ public sealed record EditorServices(
     public void Dispose()
     {
         issues?.Dispose();
+        game?.Dispose();
         Sounds.Dispose();
     }
 }

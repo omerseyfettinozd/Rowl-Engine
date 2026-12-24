@@ -134,8 +134,30 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_hear(ulong project, byte* wanted, nuint length);
 
         /// <summary>
-        ///  What the last `rowl_run`, `rowl_ask`, `rowl_hear` or `rowl_watched` of this thread that worked had to say, as JSON. It can
-        ///  be read as often as wanted until the next one.
+        ///  Plays the game. `order` is JSON such as `{"play": "start", "size": [1280, 720]}`; see `PlayOrder`
+        ///  in `rowl-editor-core` for all of them. How the game stands after that is in `rowl_answer`. It
+        ///  never waits for the other functions, and they do not wait for it.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_play", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_play(ulong project, byte* order, nuint length);
+
+        /// <summary>
+        ///  The newest picture of the game that is played: row by row from the top, four bytes for each pixel.
+        ///  `about` has three numbers: that of the picture, its width and its height. `Nothing` means that
+        ///  there is none after the one with the number `after`.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_play_frame", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_play_frame(ulong project, ulong after, ulong* about, byte* buffer, nuint size, nuint* needed);
+
+        /// <summary>
+        ///  What the last `rowl_run`, `rowl_ask`, `rowl_hear`, `rowl_play` or `rowl_watched` of this thread
+        ///  that worked had to say, as JSON. It can be read as often as wanted until the next one.
         ///
         ///  # Safety
         ///  See the promise of the caller in the description of the library.

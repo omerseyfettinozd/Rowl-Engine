@@ -73,7 +73,7 @@ public sealed class FlowCanvas : Control
     private enum Ink
     {
         Node, Dots, Text, TextSecond, TextQuiet, TextFaint, LineThin, Line, LineStrong, Accent, AccentInk, AccentSoft, Warning, WarningSoft, Canvas, Raised,
-        Sky, Island, Sand, Earth, Danger, Lavender, Rose,
+        Sky, Island, Sand, Earth, Danger, Lavender, Rose, Success, Error,
     }
 
     private enum Way
@@ -524,6 +524,14 @@ public sealed class FlowCanvas : Control
             context.DrawRectangle(Brush(Ink.AccentSoft), null, new Rect(x, y - 25, begin.Width + 32, 20), 5, 5);
             Icon.Draw(context, "Flag", Brush(Ink.Accent), new Point(x + 7, y - 21), 12);
             begin.Draw(context, new Point(x + 23, y - 22));
+        }
+        if (model.IsPlayed(card))
+        {
+            context.DrawRectangle(null, new Pen(Brush(Ink.Success), 2), frame.Inflate(2), 9, 9);
+        }
+        if (model.Stops(card))
+        {
+            context.DrawEllipse(Brush(Ink.Error), null, new Point(x, y), 6, 6);
         }
         Icon.Draw(context, card.IsReached ? "Image" : "Warn", Brush(card.IsReached ? Ink.TextQuiet : Ink.Warning), new Point(x + Left, y + 9), 12);
         Text(card.IsReached ? card.Chapter : Words.Get("Flow.Unreached"), card.IsReached ? Ink.TextQuiet : Ink.Warning, 11, Room - 34)

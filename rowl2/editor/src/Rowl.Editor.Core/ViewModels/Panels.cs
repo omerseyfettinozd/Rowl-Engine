@@ -23,7 +23,11 @@ public interface IDoes
 public sealed record Offer(string Icon, string Name, string Action, Action? Run, IReadOnlyList<Offer>? Inside = null, bool IsDanger = false, string? Color = null);
 
 /// <summary>Another panel is wanted; what it shows is selected already.</summary>
-public sealed record PanelAsked(string Panel);
+/// <param name="Here">In this workspace, also when another one is made for it.</param>
+public sealed record PanelAsked(string Panel, bool Here = false);
+
+/// <summary>A panel wants all the room there is, or does not need it any more.</summary>
+public sealed record RoomAsked(string Panel, bool All);
 
 /// <summary>A panel that listens until it is closed.</summary>
 public abstract class PanelViewModel(IEditorServices services) : ObservableObject, IPanelViewModel

@@ -803,8 +803,16 @@ fn everything_with_an_id_goes_back_by_it() {
     }
     let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
     all.push((project.as_str().unwrap().to_owned(), "/name"));
+    let kinds = [
+        "chapter",
+        "scene",
+        "character",
+        "style",
+        "screen",
+        "project",
+    ];
     let point = book.try_run(json!({"do": "point", "name": "a"})).unwrap()["moment"].clone();
-    for (id, path) in all {
+    for ((id, path), kind) in all.into_iter().zip(kinds) {
         let before = book.at(&id);
         book.run(json!({"do": "set", "target": id, "path": path, "value": "Başka"}));
         let since = book.ask(json!({"ask": "compare", "moment": point}));
@@ -812,9 +820,56 @@ fn everything_with_an_id_goes_back_by_it() {
             (&since[0]["id"], &since[0]["name"]),
             (&json!(id), &json!("Başka"))
         );
+        assert_eq!(since[0]["kind"], kind);
         book.run(json!({"do": "back_to", "moment": point, "id": id}));
         assert_eq!(book.at(&id), before);
     }
+    // These have none.
+    book.run(json!({"do": "add_variable", "name": "altin", "type": "int"}));
+    book.run(json!({"do": "add_language", "language": "de"}));
+    let any = told(&mut book, "de").values().next().unwrap()["id"].clone();
+    let texts = json!([{"id": any, "text": "Hallo."}]);
+    book.run(json!({"do": "translate", "language": "de", "texts": texts}));
+    let since = book.ask(json!({"ask": "compare", "moment": point}));
+    let since = since.as_array().unwrap().iter();
+    let found: Vec<_> = since.map(|own| [&own["kind"], &own["name"]]).collect();
+    assert!(
+        found.contains(&[&json!("variables"), &json!("")]),
+        "{found:?}"
+    );
+    assert!(
+        found.contains(&[&json!("locale"), &json!("de")]),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn what_is_there_now_keeps_its_place() {
+    let (mut book, chapter, one, _) = story();
+    let before = book.at(&one);
+    let point = book.try_run(json!({"do": "point", "name": "a"})).unwrap()["moment"].clone();
+    let places = |book: &Book| {
+        let files = book.files();
+        let mut all: Vec<_> = files
+            .keys()
+            .filter(|path| path.ends_with(".scene.json"))
+            .cloned()
+            .collect();
+        all.sort();
+        all
+    };
+    let old = places(&book);
+    book.run(json!({"do": "remove", "ids": [one]}));
+    let new = book.run(json!({"do": "add_scene", "title": "Bahçe", "chapter": chapter}));
+    assert_eq!(places(&book), old);
+    let there = book.at(&new);
+    book.run(json!({"do": "back_to", "moment": point, "id": one}));
+    assert_eq!((book.at(&one), book.at(&new)), (before, there));
+    let now = places(&book);
+    assert_eq!(now.len(), old.len() + 1);
+    let own = now.iter().find(|path| !old.contains(path)).unwrap();
+    let taken = old.iter().find(|path| path.contains("bahce")).unwrap();
+    assert_eq!(*own, taken.replace(".scene.json", "-2.scene.json"));
 }
 
 #[test]

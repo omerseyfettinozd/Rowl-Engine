@@ -83,6 +83,14 @@ public interface IProject
     /// <summary>Plays something, or tells how loud it is; see <see cref="Sound.SoundRoom"/>.</summary>
     Task<JsonNode?> HearAsync(JsonObject wanted);
 
+    /// <summary>Plays the game, and tells how it stands; see <see cref="Playing.GameRoom"/>.</summary>
+    Task<JsonNode?> PlayAsync(JsonObject order);
+
+    /// <summary>Takes the newest picture of the game at once.</summary>
+    /// <param name="number">That of the last one; it becomes that of this one.</param>
+    /// <returns>Whether there was a newer one.</returns>
+    bool Frame(ref ulong number, ref byte[] pixels, out int width, out int height);
+
     /// <summary>What happened, the newest first.</summary>
     /// <param name="before">Only what was before this moment.</param>
     /// <param name="scene">Only what changed this scene.</param>
@@ -113,6 +121,9 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     /// <summary>A picture that takes long does not keep anybody from hearing something.</summary>
     private readonly WorkQueue ears = new("ears");
+
+    /// <summary>A game takes its time to begin, and nobody else waits for that.</summary>
+    private readonly WorkQueue game = new("game");
     private volatile EngineProject engine = null!;
     private IDisposable listening = null!;
 
@@ -138,6 +149,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         {
             session.queue.Dispose();
             session.ears.Dispose();
+            session.game.Dispose();
             throw;
         }
         return session;
@@ -251,6 +263,19 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         return ears.Run(() => JsonNode.Parse(engine.Hear(json)));
     }
 
+    public Task<JsonNode?> PlayAsync(JsonObject order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        if (IsSilent && (string?)order["play"] == "start")
+        {
+            order["muted"] = true;
+        }
+        var json = order.ToJsonString();
+        return game.Run(() => JsonNode.Parse(engine.Play(json)));
+    }
+
+    public bool Frame(ref ulong number, ref byte[] pixels, out int width, out int height) => engine.Frame(ref number, ref pixels, out width, out height);
+
     public Task RefreshAsync() => Ask(project => project.Refresh());
 
     public Task DispatchAsync(IEditorCommand command) => Change(project => command.Run(new Writer(project)));
@@ -274,6 +299,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         });
         queue.Dispose();
         ears.Dispose();
+        game.Dispose();
     }
 
     private static T Read<T>(byte[] json, JsonTypeInfo<T> type) =>

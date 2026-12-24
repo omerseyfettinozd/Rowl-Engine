@@ -22,6 +22,9 @@
                   ToolTip.Tip="{ui:Word App.Redo}" AutomationProperties.Name="{ui:Word App.Redo}">
             <t:Icon Kind="Redo" />
           </Button>
+          <Button x:Name="Play" Classes="icon" Click="OnPlay" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <t:Icon x:Name="PlayIcon" Kind="Play" />
+          </Button>
           <p:WorkspaceBar x:Name="Workspaces" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Button x:Name="AddPanel" Classes="icon" Click="OnPanels" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
                   ToolTip.Tip="{ui:Word Panel.All}" AutomationProperties.Name="{ui:Word Panel.All}">

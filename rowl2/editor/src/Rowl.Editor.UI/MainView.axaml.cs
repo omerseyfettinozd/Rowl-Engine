@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
@@ -31,6 +32,7 @@ public sealed partial class MainView : UserControl
     private Control? returnTo;
     private readonly DispatcherTimer saving = new() { Interval = TimeSpan.FromSeconds(1) };
     private DeskView? desk;
+    private GameRoom? game;
     private ApartWindows? apart;
     private TopLevel? window;
     private bool narrow;
@@ -98,6 +100,33 @@ public sealed partial class MainView : UserControl
         {
             Scaled.LayoutTransform = new ScaleTransform(scale, scale);
         }
+    }
+
+    /// <summary>Plays where the author is, or ends the game.</summary>
+    private void OnPlay(object? sender, RoutedEventArgs what) => shell.Actions.Find(game?.IsOn == true ? "play-stop" : "play").TryRun();
+
+    private void OnGame(object? sender, PropertyChangedEventArgs? what)
+    {
+        var isOn = game?.IsOn == true;
+        PlayIcon.Kind = isOn ? "Stop" : "Play";
+        var name = Words.Get(isOn ? "Action.play-stop" : "Game.FromHere");
+        ToolTip.SetTip(Play, name);
+        AutomationProperties.SetName(Play, name);
+    }
+
+    /// <summary>Another project has another game.</summary>
+    private void FollowGame()
+    {
+        if (game is not null)
+        {
+            game.PropertyChanged -= OnGame;
+        }
+        game = shell.Services?.Game;
+        if (game is not null)
+        {
+            game.PropertyChanged += OnGame;
+        }
+        OnGame(null, null);
     }
 
     private void OnMistakes(object? sender, RoutedEventArgs what) => shell.Services?.Events.Publish(new PanelAsked(BuiltInPanels.Issues));
@@ -202,6 +231,7 @@ public sealed partial class MainView : UserControl
     private void ShowPanels()
     {
         CloseWindows();
+        FollowGame();
         var panels = shell.Panels is { } open ? new PanelViews(views, open) : null;
         desk = panels is null ? null : new DeskView(shell, panels, CanSetApart) { Narrow = narrow };
         apart = panels is not null && CanSetApart ? new ApartWindows(shell, panels, look) : null;
@@ -265,7 +295,7 @@ public sealed partial class MainView : UserControl
     /// <summary>Boxes to write in also want this key, though most often for nothing.</summary>
     private void OnEscape(object? sender, KeyEventArgs what)
     {
-        if (what is { Key: Key.Escape, KeyModifiers: KeyModifiers.None } && Front.Child is null && shell.Desk.Now.Full is not null)
+        if (what is { Key: Key.Escape, KeyModifiers: KeyModifiers.None } && Front.Child is null && shell.Desk.Now.Full is not null && !(what.Source is GameSurface && game?.State.Running == true))
         {
             shell.Arrange(now => now.LeaveFull());
             what.Handled = true;

@@ -758,6 +758,16 @@ impl Editor {
         })
     }
 
+    /// The files of the project.
+    pub fn files(&self) -> &Files {
+        &self.files
+    }
+
+    /// Its texts as they are now, by their paths.
+    pub fn texts(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.model.texts
+    }
+
     /// Hears the files of the project, apart from everything else.
     pub fn ear(&self) -> Ear {
         Ear::new(self.files.clone())

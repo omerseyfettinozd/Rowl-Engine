@@ -153,7 +153,7 @@ public sealed class ScenesViewModel : TreeViewModel
             .Select(one => new Offer("Folder", one.Title, "", () => Run(new JsonObject { ["do"] = "move", ["id"] = row.Id, ["into"] = one.Id }))).ToList();
         return
         [
-            new Offer("Book", Words.Get("Flow.Write"), "follow", () => Do("follow")), Same("Edit", "rename"), start,
+            new Offer("Book", Words.Get("Flow.Write"), "follow", () => Do("follow")), .. GameViewModel.OffersFor(Services, row.Id), Same("Edit", "rename"), start,
             .. into.Count > 0 ? [new Offer("Folder", Words.Get("Scenes.MoveTo"), "", null, into)] : Array.Empty<Offer>(),
             .. New(), Same("Plus", "duplicate"), Same("Save", "copy"), Same("Close", "cut"), Same("Save", "paste"), Same("Trash", "remove", isDanger: true),
         ];

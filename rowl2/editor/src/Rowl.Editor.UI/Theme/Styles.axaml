@@ -402,6 +402,23 @@
       <Setter Property="Foreground" Value="{DynamicResource Rowl.TextSecond}" />
     </Style>
   </Style>
+  <!-- Where the game stops: beside a line, seen once it is set or while somebody points there -->
+  <Style Selector="Border.mark">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Style Selector="^ Ellipse">
+      <Setter Property="Fill" Value="{DynamicResource Rowl.Error}" />
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="^:pointerover Ellipse">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="^.on Ellipse">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </Style>
   <Style Selector="Border.row">
     <Setter Property="MaxWidth" Value="656" />
     <Setter Property="Padding" Value="16,8" />
@@ -429,6 +446,9 @@
     </Style>
     <Style Selector="^.off">
       <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="^.played">
+      <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
     </Style>
   </Style>
   <Style Selector="Button.chip">

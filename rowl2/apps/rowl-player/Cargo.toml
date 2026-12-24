@@ -8,16 +8,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-pollster.workspace = true
 rowl-audio.workspace = true
-rowl-frame.workspace = true
 rowl-game.workspace = true
 rowl-platform.workspace = true
 rowl-render.workspace = true
 rowl-stage.workspace = true
-rowl-story.workspace = true
 rowl-telemetry.workspace = true
-rowl-ui.workspace = true
 rowl-util.workspace = true
 sys-locale.workspace = true
 tracing.workspace = true

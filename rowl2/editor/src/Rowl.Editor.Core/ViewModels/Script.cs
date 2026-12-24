@@ -6,6 +6,7 @@ using Rowl.Bridge;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 
@@ -144,6 +145,7 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
     {
         On<SelectionChanged>(_ => Follow());
         On<HistoryTurned>(_ => joins = null);
+        On<GameMoved>(_ => Filled?.Invoke());
         On<SubjectBrought>(_ => Arrive());
         On<ProjectChanged>(what =>
         {
@@ -169,6 +171,29 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
 
     /// <summary>What a person is called at a line.</summary>
     public string NameOf(Teller who) => who.Name.Length > 0 ? who.Name : ColorOf(who, one => one.Name) ?? "";
+
+    /// <summary>What the game would stop at here: a line, the component that asks, or the scene.</summary>
+    private string? PlaceOf(ScriptRow row) => row.Kind switch
+    {
+        PartKind.Title => Scene,
+        PartKind.Line => Guid.TryParse(row.Part.Key, out _) && draft?.Key != row.Part.Key ? row.Part.Key : null,
+        PartKind.Prompt => row.Part.Key.Split('/')[0],
+        _ => null,
+    };
+
+    /// <summary>Whether the game stands still when it comes here.</summary>
+    public bool Stops(ScriptRow row) => Services.Game.StopsAt(PlaceOf(row));
+
+    /// <summary>Whether the game is here now.</summary>
+    public bool IsPlayed(ScriptRow row) => row.Kind != PartKind.Title && Services.Game.IsAt(PlaceOf(row));
+
+    public void ToggleStop(ScriptRow row)
+    {
+        if (PlaceOf(row) is { } place)
+        {
+            Services.Game.ToggleStop(place);
+        }
+    }
 
     /// <summary>The color of a character, if it has one.</summary>
     public string? ColorOf(Teller who) => ColorOf(who, one => one.Color);
@@ -930,6 +955,15 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
             {
                 Add("Cond", "Script.RemoveCondition", row.Part.When, () => SetCondition(row, null));
             }
+        }
+        if (Scene is { } scene && PlaceOf(row) is { } place)
+        {
+            items.AddRange(GameViewModel.OffersFor(Services, scene, place == scene ? null : place)
+                .Select(one => Item(one.Icon, one.Name, "", () =>
+                {
+                    Go(row.Part.Key, -1);
+                    one.Run?.Invoke();
+                })));
         }
         Add("Choice", "Script.Choice", Words.Get("Script.ChoiceAbout"), AddChoice);
         Add("Jump", "Script.Exit", Words.Get("Script.ExitAbout"), Leave);

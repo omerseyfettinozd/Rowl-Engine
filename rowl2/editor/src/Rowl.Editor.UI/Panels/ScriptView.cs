@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -106,6 +107,7 @@ internal sealed class ScriptRowView : UserControl
     private readonly TextBox? box;
     private readonly Control focus;
     private readonly Border frame = new() { Classes = { "row" } };
+    private readonly Border mark;
     private Action refresh = () => { };
     private Action catchWhen = () => { };
     private string shown = "";
@@ -113,7 +115,14 @@ internal sealed class ScriptRowView : UserControl
     public ScriptRowView(ScriptRow row, ScriptViewModel script)
     {
         (this.row, this.script) = (row, script);
-        Content = frame;
+        mark = new Border { Classes = { "mark" }, Child = new Ellipse { Width = 9, Height = 9 }, IsVisible = row.Kind is PartKind.Title or PartKind.Line or PartKind.Prompt };
+        mark.PointerPressed += (_, what) =>
+        {
+            what.Handled = true;
+            script.ToggleStop(row);
+        };
+        ToolTip.SetTip(mark, Words.Get("Action.play-mark"));
+        Content = new Panel { MaxWidth = 672, Children = { frame, mark } };
         switch (row.Kind)
         {
             case PartKind.Title:
@@ -227,6 +236,8 @@ internal sealed class ScriptRowView : UserControl
     private void Refresh()
     {
         frame.Classes.Set("off", row.Part.IsOff);
+        frame.Classes.Set("played", script.IsPlayed(row));
+        mark.Classes.Set("on", script.Stops(row));
         if (box is not null && (box.Text ?? "") != row.Text)
         {
             // The letters before the place where somebody writes may have become something else.

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 
-use crate::window::Player;
+use rowl_stage::Player;
 
 /// How often something is pressed.
 const PRESSES: usize = 80;

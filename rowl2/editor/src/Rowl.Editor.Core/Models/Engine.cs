@@ -248,6 +248,41 @@ public sealed record PastChange(string Object, string Type, string At, string St
 /// <param name="Trial">The moment at which somebody began to try something, if that is not over.</param>
 public sealed record PastSteps(int Undo, int Redo, ulong? Trial);
 
+/// <summary>How a game stands that is played in the editor.</summary>
+/// <param name="Error">Why it could not begin or go on.</param>
+/// <param name="Paused">Everything stands still, whoever wanted that.</param>
+/// <param name="Stopped">What it was stopped by: a scene, a line, or a component that asks.</param>
+/// <param name="Fullscreen">The player wants all the room there is.</param>
+/// <param name="Screen">The screen that is open, such as the title.</param>
+/// <param name="Component">What says the line, or asks.</param>
+/// <param name="Index">The place of the line among the others.</param>
+/// <param name="Over">The story has come to its end.</param>
+/// <param name="Stale">Why it does not show the last changes.</param>
+public sealed record GameState(
+    bool Running, string? Error = null, bool Paused = false, string? Stopped = null, double Speed = 1, bool Fullscreen = false,
+    string? Screen = null, string? Scene = null, string? Component = null, string? Line = null, int? Index = null, bool Over = false,
+    string? Stale = null)
+{
+    public static readonly GameState None = new(false);
+
+    /// <summary>What can be chosen now. A game that does not run has none of these lists.</summary>
+    public IReadOnlyList<GameOption> Options { get => field ?? []; init; }
+
+    public IReadOnlyList<GameVariable> Variables { get => field ?? []; init; }
+
+    /// <summary>What the player had to do without.</summary>
+    public IReadOnlyList<string> Problems { get => field ?? []; init; }
+
+    /// <summary>It stands still, by the author or at a mark.</summary>
+    public bool IsStill => Running && (Paused || Stopped is not null);
+}
+
+/// <param name="Open">It can be chosen.</param>
+/// <param name="Hidden">Players do not see it.</param>
+public sealed record GameOption(string Id, bool Open, bool Hidden);
+
+public sealed record GameVariable(string Name, JsonNode? Value);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(ProjectOutline))]
 [JsonSerializable(typeof(SceneContent))]
@@ -272,6 +307,7 @@ public sealed record PastSteps(int Undo, int Redo, ulong? Trial);
 [JsonSerializable(typeof(IReadOnlyList<PastMoment>))]
 [JsonSerializable(typeof(IReadOnlyList<PastFile>))]
 [JsonSerializable(typeof(PastSteps))]
+[JsonSerializable(typeof(GameState))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(Dictionary<string, IReadOnlyList<string>>))]
 [JsonSerializable(typeof(IReadOnlyList<TranslationRow>))]

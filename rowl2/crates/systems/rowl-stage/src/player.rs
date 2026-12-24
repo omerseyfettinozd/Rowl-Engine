@@ -1,17 +1,22 @@
+//! A game as its player sees and plays it, in a window or in a place of the editor.
 use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rowl_frame::{DrawList, Viewport};
 use rowl_platform::input::{Button, Gesture, Gestures, Settings};
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
-use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
+use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Shown};
 
 use rowl_game::GameError;
-use rowl_stage::{
-    Menus, Motion, Pace, Play, Spot, Talk, Wish, compose, keep_before, overlay, small_picture,
-};
 use rowl_story::Story;
 use rowl_ui::{Action, Way};
+
+use crate::menus::{Menus, Wish};
+use crate::motion::Motion;
+use crate::play::Play;
+use crate::shot::{compose, keep_before, overlay, small_picture};
+use crate::surface::{Canvas, Surface};
+use crate::talk::{Pace, Spot, Talk};
 
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
@@ -40,18 +45,17 @@ struct Eyes {
     painter: Painter,
     images: Images,
     /// `None` while the system has taken the window away.
-    screen: Option<Screen>,
+    canvas: Option<Canvas>,
 }
 
 impl Eyes {
-    fn open(window: &Window, wish: &GpuWish) -> Result<Self, RenderError> {
-        let opening = Gpu::for_window(window.handle(), window.size(), wish);
-        let (gpu, screen) = pollster::block_on(opening)?;
+    fn open(window: &dyn Surface, wish: &GpuWish) -> Result<Self, RenderError> {
+        let (gpu, canvas) = window.open(wish)?;
         tracing::info!("drawing with {}", gpu.name);
         Ok(Self {
             painter: Painter::new(&gpu)?,
             images: Images::new(IMAGE_BUDGET),
-            screen: Some(screen),
+            canvas: Some(canvas),
             gpu,
         })
     }
@@ -77,6 +81,8 @@ pub struct Player {
     wish: GpuWish,
     eyes: Option<Eyes>,
     gestures: Gestures,
+    /// Somebody outside of the game holds it.
+    still: bool,
     /// While the key that skips is held: how the story went before.
     held: Option<Pace>,
     /// The knob of a slider is held.
@@ -167,6 +173,7 @@ impl Player {
             eyes: None,
             gestures: Gestures::new(Settings::default()),
             held: None,
+            still: false,
             sliding: false,
             shift: false,
             wheel: 0.0,
@@ -187,24 +194,124 @@ impl Player {
         }
     }
 
+    /// The running game.
+    pub fn play(&self) -> &Play {
+        &self.play
+    }
+
+    /// The same, to change it. [`Player::look_again`] shows what came of that.
+    pub fn play_mut(&mut self) -> &mut Play {
+        &mut self.play
+    }
+
+    /// The name of the screen that is open.
+    pub fn screen(&self) -> Option<&str> {
+        self.menus.name()
+    }
+
+    /// The game is not what it was, whatever the reason.
+    pub fn look_again(&mut self, now: Duration) {
+        self.play.step(0.0);
+        self.talk.refresh(&self.play, now);
+        self.changed = true;
+    }
+
+    /// The files of the pictures changed.
+    pub fn forget_images(&mut self) {
+        if let Some(eyes) = &mut self.eyes {
+            eyes.images.clear(&mut eyes.painter);
+        }
+        self.changed = true;
+    }
+
+    /// Everything stands still, or goes on; what is held in the game is let go of.
+    pub fn hold(&mut self, window: &dyn Surface, on: bool, now: Duration) {
+        self.still = on;
+        self.play.rest(on);
+        if on {
+            self.input(window, now, WindowInput::Focused(false));
+        }
+    }
+
+    /// Whether it ended because nothing could be drawn any more.
+    pub fn gave_up(&self) -> bool {
+        self.failed >= TRIES
+    }
+
+    /// All of the line is there at once, and everything stands where it goes.
+    pub fn finish_line(&mut self, now: Duration) {
+        self.talk.finish(now);
+        self.motion.finish();
+    }
+
+    /// Goes on in the same place of a game that was made anew because its files changed. What is
+    /// on the screen stays there. `false`, and no change, if there is no such place any more. Both
+    /// games need the same saves.
+    pub fn renew(&mut self, mut new: Play, now: Duration) -> bool {
+        const HERE: &str = "here";
+        let story = |play: &Play| {
+            let story = play.story()?;
+            Some((story.menu().is_some(), story.is_over()))
+        };
+        let (asked, over) = story(&self.play).unwrap_or_default();
+        if self.play.playing() {
+            if over || !self.play.save_now(HERE, None) {
+                return false;
+            }
+            let done = new.resume(HERE);
+            new.delete(HERE);
+            if !done {
+                return false;
+            }
+            if asked && story(&new).is_some_and(|(asks, _)| !asks) {
+                new.advance();
+                new.step(0.0);
+            }
+        }
+        let clock = self.paused.unwrap_or(now);
+        let (typing, pace) = (self.talk.typing(clock), self.talk.pace());
+        self.sliding = false;
+        self.held = None;
+        self.wheel = 0.0;
+        let screen = self.menus.name().map(str::to_owned);
+        self.play = new;
+        self.play.rest(self.still);
+        self.talk = Talk::default();
+        self.motion = Motion::default();
+        self.menus = Menus::default();
+        self.ahead.clear();
+        self.forget_images();
+        self.look_again(now);
+        self.talk.set_pace(pace, now);
+        if !typing {
+            self.talk.finish(now);
+        }
+        match screen {
+            Some(title) if title == "title" => self.menus = Menus::at_title(&mut self.play),
+            Some(screen) if self.menus.show(&self.play, &screen) => {}
+            _ => self.go_on(now),
+        }
+        true
+    }
+
     /// How many pictures were shown so far.
-    pub(crate) fn pictures(&self) -> u64 {
+    pub fn pictures(&self) -> u64 {
         self.pictures
     }
 
     /// The graphics card in use.
-    pub(crate) fn graphics(&self) -> &str {
+    pub fn graphics(&self) -> &str {
         self.eyes.as_ref().map_or("", |eyes| &eyes.gpu.name)
     }
 
     /// Whether the window shows everything there is and nothing is left to do.
-    pub(crate) fn idle(&self) -> bool {
+    pub fn idle(&self) -> bool {
         let done = self.shown.as_ref() == Some(&self.list) && self.ahead.is_empty();
         done && !self.changed && !self.broken && self.busy.is_none() && self.rest.is_none()
     }
 
     /// Marks an option if there are any.
-    pub(crate) fn choose_any(&mut self) {
+    pub fn choose_any(&mut self) {
         self.talk.select_next(false);
     }
 
@@ -300,13 +407,13 @@ impl Player {
     }
 
     /// Does what the chosen button of a screen is for.
-    fn press(&mut self, window: &Window, now: Duration) {
+    fn press(&mut self, window: &dyn Surface, now: Duration) {
         let wish = self.menus.press(&mut self.play);
         self.grant(window, now, wish);
     }
 
     /// Does what a button outside of the menus is for.
-    fn act(&mut self, window: &Window, now: Duration, action: &Action) {
+    fn act(&mut self, window: &dyn Surface, now: Duration, action: &Action) {
         let wish = self.menus.act(&mut self.play, action);
         if self.menus.name().is_some() {
             self.held = None;
@@ -315,7 +422,7 @@ impl Player {
         self.grant(window, now, wish);
     }
 
-    fn grant(&mut self, window: &Window, now: Duration, wish: Option<Wish>) {
+    fn grant(&mut self, window: &dyn Surface, now: Duration, wish: Option<Wish>) {
         self.go_on(now);
         match wish {
             Some(Wish::Title) => return self.leave(now),
@@ -379,7 +486,7 @@ impl Player {
     }
 
     /// A pointer while a screen is open.
-    fn point(&mut self, window: &Window, now: Duration, gesture: Gesture) {
+    fn point(&mut self, window: &dyn Surface, now: Duration, gesture: Gesture) {
         // A mouse tells of many places between two pictures, and a held knob needs only its track.
         if self.sliding && matches!(gesture, Gesture::Drag { .. }) {
             self.lay_out();
@@ -456,7 +563,7 @@ impl Player {
     }
 
     /// A key while a screen is open.
-    fn menu_key(&mut self, window: &Window, now: Duration, key: &Key) {
+    fn menu_key(&mut self, window: &dyn Surface, now: Duration, key: &Key) {
         self.settle();
         let way = match key.code.as_str() {
             "ArrowLeft" => Way::Left,
@@ -510,13 +617,13 @@ impl Player {
     }
 
     /// What there is at a place of the window.
-    fn spot(&mut self, window: &Window, at: [f32; 2]) -> Spot {
+    fn spot(&mut self, window: &dyn Surface, at: [f32; 2]) -> Spot {
         let place = self.place(window, at);
         place.map_or(Spot::Empty, |place| self.talk.spot(place))
     }
 
     /// A place of the window in the picture, once everything in it has its place.
-    fn place(&mut self, window: &Window, at: [f32; 2]) -> Option<[f32; 2]> {
+    fn place(&mut self, window: &dyn Surface, at: [f32; 2]) -> Option<[f32; 2]> {
         // How large its pictures are decides where the buttons are.
         if std::mem::take(&mut self.changed) {
             self.look();
@@ -530,7 +637,7 @@ impl Player {
         view.map(|view| view.to_picture(at))
     }
 
-    fn gesture(&mut self, window: &Window, now: Duration, gesture: Gesture) {
+    fn gesture(&mut self, window: &dyn Surface, now: Duration, gesture: Gesture) {
         if matches!(gesture, Gesture::DragEnd { .. } | Gesture::DragCancel) {
             self.sliding = false;
         }
@@ -591,7 +698,7 @@ impl Player {
         }
     }
 
-    fn key(&mut self, window: &Window, now: Duration, key: &Key) {
+    fn key(&mut self, window: &dyn Surface, now: Duration, key: &Key) {
         let hold = matches!(key.code.as_str(), "ControlLeft" | "ControlRight");
         if hold && !key.down {
             self.let_go(now);
@@ -685,7 +792,7 @@ impl Player {
             let skips = self.talk.pace().skips();
             let eyes = self.eyes.as_mut().filter(|_| !skips);
             let kept = eyes.is_some_and(|eyes| {
-                let Some(size) = eyes.screen.as_ref().map(Screen::size) else {
+                let Some(size) = eyes.canvas.as_ref().map(Canvas::size) else {
                     return false;
                 };
                 let kept = keep_before(&eyes.gpu, &mut eyes.painter, &before, size);
@@ -706,24 +813,30 @@ impl Player {
     }
 }
 
-impl WindowApp for Player {
-    fn opened(&mut self, window: &Window) {
+impl Player {
+    /// Nothing is held down.
+    fn let_all_go(&mut self, window: &dyn Surface) {
         let slop = Settings::default().slop * window.scale() as f32;
         self.gestures = Gestures::new(Settings {
             slop,
             ..Settings::default()
         });
-        self.play.rest(false);
+    }
+
+    /// There is something to draw on, for the first time or again.
+    pub fn opened(&mut self, window: &dyn Surface) {
+        self.let_all_go(window);
+        self.play.rest(self.still);
         self.shown = None;
         self.hidden = false;
         (self.broken, self.busy, self.rest) = (false, None, None);
         if let Some(eyes) = &mut self.eyes {
             // A window has one surface at a time.
-            eyes.screen = None;
-            match eyes.gpu.screen(window.handle(), window.size()) {
-                Ok(screen) => {
+            eyes.canvas = None;
+            match window.again(&eyes.gpu) {
+                Ok(canvas) => {
                     tracing::info!("the window is back");
-                    eyes.screen = Some(screen);
+                    eyes.canvas = Some(canvas);
                 }
                 Err(error) => {
                     tracing::warn!("{error}; starting anew");
@@ -750,16 +863,18 @@ impl WindowApp for Player {
         self.look();
     }
 
-    fn closed(&mut self) {
+    /// What was drawn on is gone.
+    pub fn closed(&mut self) {
         self.play.rest(true);
         // On a phone the program may never come back.
         self.save_for_later();
         if let Some(eyes) = &mut self.eyes {
-            eyes.screen = None;
+            eyes.canvas = None;
         }
     }
 
-    fn input(&mut self, window: &Window, now: Duration, input: WindowInput) {
+    /// The player did something.
+    pub fn input(&mut self, window: &dyn Surface, now: Duration, input: WindowInput) {
         match input {
             WindowInput::Pointer(raw) => {
                 let mut gestures = Vec::new();
@@ -770,12 +885,10 @@ impl WindowApp for Player {
             }
             WindowInput::Key(key) => self.key(window, now, &key),
             WindowInput::Resized => {
-                let screen = self.eyes.as_mut().and_then(|eyes| {
-                    let screen = eyes.screen.as_mut()?;
-                    Some((&eyes.gpu, screen))
-                });
-                if let Some((gpu, screen)) = screen {
-                    screen.resize(gpu, window.size());
+                if let Some(eyes) = &mut self.eyes
+                    && let Some(canvas) = &mut eyes.canvas
+                {
+                    canvas.resize(&eyes.gpu, window.size());
                 }
                 self.shown = None;
                 self.hidden = false;
@@ -784,6 +897,10 @@ impl WindowApp for Player {
             WindowInput::MouseLeft => self.talk.hover(None),
             // The key that is held is let go elsewhere.
             WindowInput::Focused(false) => {
+                self.let_all_go(window);
+                if let Some(view) = self.menus.view() {
+                    view.drop(0.0);
+                }
                 self.shift = false;
                 self.sliding = false;
                 self.let_go(now);
@@ -793,7 +910,8 @@ impl WindowApp for Player {
         }
     }
 
-    fn update(&mut self, window: &Window, now: Duration) -> Next {
+    /// Lets the game go on. Tells how long nothing happens now.
+    pub fn update(&mut self, window: &dyn Surface, now: Duration) -> Next {
         if self.over {
             return Next::End;
         }
@@ -803,7 +921,7 @@ impl WindowApp for Player {
         }
         // What nobody could see yet is not over.
         let seen = self.shown.as_ref() == Some(&self.list) && !self.hidden;
-        let paused = self.menus.name().is_some();
+        let paused = self.still || self.menus.name().is_some();
         self.talk.listen(self.play.speaks(), now);
         if seen && !paused && self.talk.is_due(now) {
             self.play.advance();
@@ -888,15 +1006,16 @@ impl WindowApp for Player {
         }
     }
 
-    fn draw(&mut self, window: &Window) {
+    /// Draws what there is to see.
+    pub fn draw(&mut self, window: &dyn Surface) {
         let Some(eyes) = &mut self.eyes else {
             return;
         };
-        let Some(screen) = &mut eyes.screen else {
+        let Some(canvas) = &mut eyes.canvas else {
             return;
         };
         let before = || window.before_show();
-        let done = eyes.painter.show(&eyes.gpu, screen, &self.list, before);
+        let done = canvas.show(&eyes.gpu, &mut eyes.painter, &self.list, before);
         match done {
             _ if eyes.gpu.lost() => {
                 self.eyes = None;
@@ -918,9 +1037,31 @@ impl WindowApp for Player {
             Ok(Shown::Later) => self.busy = Some(BUSY),
             Err(error) => {
                 tracing::warn!("{error}");
-                eyes.screen = None;
+                eyes.canvas = None;
                 self.try_again();
             }
         }
+    }
+}
+
+impl WindowApp for Player {
+    fn opened(&mut self, window: &Window) {
+        self.opened(window);
+    }
+
+    fn closed(&mut self) {
+        self.closed();
+    }
+
+    fn input(&mut self, window: &Window, now: Duration, input: WindowInput) {
+        self.input(window, now, input);
+    }
+
+    fn update(&mut self, window: &Window, now: Duration) -> Next {
+        self.update(window, now)
+    }
+
+    fn draw(&mut self, window: &Window) {
+        self.draw(window);
     }
 }

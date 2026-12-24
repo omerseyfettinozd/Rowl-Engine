@@ -864,3 +864,42 @@ fn dice_go_on_from_where_the_past_left_them() {
     story.start();
     assert_ne!(gold(&story), first.0);
 }
+
+#[test]
+fn an_author_begins_anywhere_with_any_values() {
+    let options = json!({"options": [option("left", "b", "")]});
+    let mut story = story(vec![
+        scene(
+            "a",
+            &[
+                set("s", "gold", "add", json!(5)),
+                lines("d", &["one", "two"]),
+                component("rowl.choice", "menu", options),
+            ],
+            &[],
+        ),
+        scene("b", &[lines("e", &["three"])], &[]),
+    ]);
+    let none = BTreeMap::new();
+    assert!(!story.start_at(id("gone"), None, &none));
+    assert!(story.start_at(id("a"), Some(id("two")), &none));
+    assert_eq!(log(&mut story), "+a two");
+    assert_eq!(gold(&story), Value::Int(5));
+
+    // The values are there before anything happens. Those that do not fit are left out.
+    let values = [
+        ("gold", Value::Int(37)),
+        ("nothing", Value::Int(1)),
+        ("met", Value::Text("a".into())),
+    ];
+    let values = values.map(|(name, value)| (name.to_owned(), value));
+    assert!(story.start_at(id("a"), Some(id("menu")), &values.into()));
+    assert_eq!(log(&mut story), "-*a +a ?");
+    assert_eq!(gold(&story), Value::Int(42));
+    // Only the first scene is one that begins elsewhere.
+    assert!(story.choose(id("left")));
+    assert_eq!(log(&mut story), "!left -!a +b three");
+    assert!(story.start_at(id("a"), Some(id("gone")), &none));
+    assert_eq!(log(&mut story), "-*b +a one");
+    assert_eq!(gold(&story), Value::Int(5));
+}

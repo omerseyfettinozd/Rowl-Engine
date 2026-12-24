@@ -384,17 +384,28 @@ impl Story {
     /// Starts a new game. `false` when the project has no start scene.
     pub fn start(&mut self) -> bool {
         let start = self.book.start();
-        start.is_some_and(|scene| self.start_at(scene))
+        start.is_some_and(|scene| self.start_at(scene, None, &BTreeMap::new()))
     }
 
-    /// Starts a new game in some scene, as the editor does. `false` when it does not exist.
-    pub fn start_at(&mut self, scene: Id) -> bool {
+    /// Starts a new game in some scene, as the editor does. `false` when it does not exist. With a
+    /// `line` the scene begins with that one, or with its menu when it is the id of what asks;
+    /// scripts of the lines before do not run. `values` are what variables begin with instead of
+    /// their defaults, by name.
+    pub fn start_at(
+        &mut self,
+        scene: Id,
+        line: Option<Id>,
+        values: &BTreeMap<String, Value>,
+    ) -> bool {
         if self.book.scene(scene).is_none() {
             return false;
         }
         self.fill(Scope::Game, &BTreeMap::new());
+        for (name, value) in values {
+            self.set_variable(name, value);
+        }
         self.clear_past();
-        self.enter(scene, None);
+        self.enter(scene, None, line);
         true
     }
 
@@ -465,7 +476,7 @@ impl Story {
         let orders = self.run_scripts(scene, ScriptMoment::Choice(number, option));
         self.events.extend(orders);
         match to {
-            Some(to) => self.enter(to, Some(option)),
+            Some(to) => self.enter(to, Some(option), None),
             None => self.leave(scene),
         }
         true
@@ -681,7 +692,7 @@ impl Story {
 
     fn leave(&mut self, scene: &StoryScene) {
         match self.way_on(scene) {
-            Some((next, by)) => self.enter(next, Some(by)),
+            Some((next, by)) => self.enter(next, Some(by), None),
             None => self.end(scene.id),
         }
     }
@@ -691,7 +702,7 @@ impl Story {
         self.events.push(StoryEvent::End(scene));
     }
 
-    fn enter(&mut self, mut next: Id, mut by: Option<Id>) {
+    fn enter(&mut self, mut next: Id, mut by: Option<Id>, mut line: Option<Id>) {
         let book = Arc::clone(&self.book);
         for passed in 0.. {
             // Every link was checked when the book was made.
@@ -714,8 +725,16 @@ impl Story {
             let orders = self.run_scripts(scene, ScriptMoment::Enter);
             self.events.push(StoryEvent::Enter(next));
             self.events.extend(orders);
-            if !scene.lines.is_empty() {
-                return self.show(scene, 0, false);
+            let first = line.take();
+            let asks = first.is_some_and(|line| {
+                let choice = scene.choice.as_ref();
+                choice.is_some_and(|choice| choice.component == line)
+            });
+            if !scene.lines.is_empty() && !asks {
+                let lines = scene.lines.iter();
+                let at =
+                    first.and_then(|first| lines.clone().position(|own| own.id == Some(first)));
+                return self.show(scene, at.unwrap_or(0), false);
             }
             match self.ask(scene) {
                 Asked::Open => return,
