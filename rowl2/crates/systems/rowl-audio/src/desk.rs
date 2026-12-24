@@ -10,7 +10,7 @@ use rtrb::{Consumer, Producer, RingBuffer};
 
 use crate::decode::{Decoder, File};
 use crate::mixer::{Command, Feed, Mixer, Numbers, Ramp, SOFT, Tone, VOICES, Voice};
-use crate::order::{Bed, Change, Channel, Filter, Music, Order, Sound};
+use crate::order::{Bed, Change, Channel, Duck, Filter, Music, Order, Sound};
 
 /// Seconds that are unpacked ahead: for music, and for sounds.
 const AHEAD: [f32; 2] = [0.5, 0.25];
@@ -186,6 +186,7 @@ pub(crate) struct Desk {
     place: Shared,
     speeches: Speeches,
     volumes: Vec<(Option<Channel>, f32)>,
+    duck: Duck,
     files: VecDeque<(String, File)>,
 }
 
@@ -202,6 +203,7 @@ impl Desk {
             place,
             speeches,
             volumes: Vec::new(),
+            duck: Duck::default(),
             files: VecDeque::new(),
         }
     }
@@ -219,6 +221,7 @@ impl Desk {
         for (of, to) in self.volumes.clone() {
             self.send(Command::Volume { of, to });
         }
+        self.send(Command::Duck(self.duck));
         if let Some((_, music)) = self.music.take() {
             self.begin(music, Change::Cut);
         }
@@ -315,6 +318,20 @@ impl Desk {
                 self.volumes.retain(|(known, _)| *known != of);
                 self.volumes.push((of, to));
                 self.send(Command::Volume { of, to });
+            }
+            Order::Duck(duck) => {
+                let usual = Duck::default();
+                let time = |seconds: f32, usual| match seconds.is_finite() {
+                    true => seconds.clamp(0.0, 10.0),
+                    false => usual,
+                };
+                let duck = Duck {
+                    to: level(duck.to),
+                    down: time(duck.down, usual.down),
+                    up: time(duck.up, usual.up),
+                };
+                self.duck = duck;
+                self.send(Command::Duck(duck));
             }
             // It concerns the speakers only.
             Order::Suspend(_) => {}

@@ -187,7 +187,23 @@ pub unsafe extern "C" fn rowl_ask(project: u64, question: *const u8, length: usi
     })
 }
 
-/// What the last `rowl_run` or `rowl_ask` of this thread that worked had to say, as JSON. It can
+/// Lets the author hear a file or a scene. `wanted` is JSON such as
+/// `{"hear": "file", "asset": "asset:audio/rain.ogg"}`; see `Hear` in `rowl-editor-core` for all of
+/// it. The answer is in `rowl_answer`. It never waits for the other functions, except for `scene`.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_hear(project: u64, wanted: *const u8, length: usize) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let wanted = unsafe { text(wanted, length)? };
+        keep(self::project(project)?.hear(wanted)?);
+        Ok(())
+    })
+}
+
+/// What the last `rowl_run`, `rowl_ask` or `rowl_hear` of this thread that worked had to say, as JSON. It can
 /// be read as often as wanted until the next one.
 ///
 /// # Safety
@@ -513,6 +529,9 @@ mod tests {
                 RowlStatus::InvalidArgument
             );
             assert_eq!(rowl_ask(project, null(), 1), RowlStatus::InvalidArgument);
+            assert_eq!(rowl_hear(project, null(), 1), RowlStatus::InvalidArgument);
+            let now = br#"{"hear": "now"}"#;
+            assert_eq!(rowl_hear(project, now.as_ptr(), now.len()), RowlStatus::Ok);
             assert_eq!(ask(project, r#"{"ask": "outline"}"#), RowlStatus::Ok);
             assert_eq!(
                 rowl_answer(null_mut(), 0, null_mut()),

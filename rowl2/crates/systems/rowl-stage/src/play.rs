@@ -352,19 +352,30 @@ impl Play {
         settings.map(|settings| &settings.0)
     }
 
-    /// What the player has set.
+    /// What the player has set, and what the author has set for those who did not.
     pub fn settings(&self) -> Settings {
-        self.set_values().map(Settings::of).unwrap_or_default()
+        Settings::of(&self.all_settings())
     }
 
     /// A setting as it was set, one of the game's own among them.
     pub fn setting(&self, name: &str) -> Option<&Value> {
-        self.set_values()?.get(name)
+        let own = self.set_values().and_then(|set| set.get(name));
+        own.or_else(|| self.project.project()?.settings.get(name))
     }
 
-    /// Everything that the player has set, by name.
+    /// Whether the player has set this.
+    pub(crate) fn is_set(&self, name: &str) -> bool {
+        self.set_values().is_some_and(|set| set.contains_key(name))
+    }
+
+    /// Everything that was set, by name.
     pub(crate) fn all_settings(&self) -> BTreeMap<String, Value> {
-        self.set_values().cloned().unwrap_or_default()
+        let info = self.project.project();
+        let mut all = info.map_or_else(BTreeMap::new, |info| info.settings.clone());
+        for (name, value) in self.set_values().into_iter().flatten() {
+            all.insert(name.clone(), value.clone());
+        }
+        all
     }
 
     /// Changes a setting, see [`Settings`]; `None` makes it as usual. `volume` is for everything
@@ -372,7 +383,7 @@ impl Play {
     /// `volume_ui` for some of it, each from 0 to 1. `language` is one of [`Play::languages`]. A
     /// game may use other names for its own.
     pub fn set(&mut self, name: &str, value: Option<Value>) {
-        let before = self.set_values().cloned().unwrap_or_default();
+        let before = self.all_settings();
         let data = [
             ("name", Value::Text(name.to_owned())),
             ("value", value.unwrap_or(Value::Null)),
@@ -388,7 +399,13 @@ impl Play {
 
     /// Orders the volumes that are not as they were.
     fn set_volumes(&mut self, before: &BTreeMap<String, Value>) {
-        let now = self.set_values().cloned().unwrap_or_default();
+        let now = self.all_settings();
+        let duck = Settings::of(&now).duck;
+        if duck != Settings::of(before).duck {
+            let data = [("to", duck.to), ("down", duck.down), ("up", duck.up)];
+            let data = data.map(|(name, value)| (name, Value::Float(value.into())));
+            self.emit("rowl.audio.duck", data);
+        }
         for (new, old) in volumes(&now).zip(volumes(before)) {
             if new != old {
                 let (channel, value) = new;

@@ -193,7 +193,7 @@ public sealed class CharactersView : UserControl
         list.GotFocus += (_, _) => (model.List, held) = (which, list);
         list.AddHandler(KeyDownEvent, (_, pressed) =>
         {
-            if (pressed is { Key: Key.Delete, KeyModifiers: KeyModifiers.None } && pressed.Source is not TextBox)
+            if (pressed is { Key: Key.Delete, KeyModifiers: KeyModifiers.None } && pressed.Source is ListBoxItem or ListBox)
             {
                 pressed.Handled = true;
                 model.Do("remove");
@@ -346,6 +346,11 @@ public sealed class CharactersView : UserControl
         // Beside each other they are only headings.
         expressionsTab.Classes.Set("front", !beside && !isLayers);
         layersTab.Classes.Set("front", !beside && isLayers);
+        foreach (var tab in new[] { expressionsTab, layersTab })
+        {
+            (tab.Focusable, tab.IsHitTestVisible) = (!beside, !beside);
+            AutomationProperties.SetItemStatus(tab, tab.Classes.Contains("front") ? Words.Get("Panel.Front") : null);
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -473,6 +478,8 @@ public sealed class CharactersView : UserControl
             OfferMenu.Show(this, model.Offers(), model.KeysOf, PlaceOfChosen()?.Center ?? new Point(12, 12));
             return;
         }
+        // Whatever was being written is done, so that this is what is written now.
+        writing.Finish();
         if (what != "rename" || model.NameToWrite is not { } name || model.Renaming() is not { } rename)
         {
             return;

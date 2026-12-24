@@ -227,15 +227,32 @@ public sealed class FieldView : UserControl
 
     private static void Bind(TextBox box, FieldViewModel field, string property, Func<string> get, Action<string> set)
     {
+        var shown = get();
+        box.Text = shown;
+        // A box tells a little later what was written in it; nothing may take its place before that.
+        void Catch()
+        {
+            var now = box.Text ?? "";
+            if (now != shown)
+            {
+                shown = now;
+                set(now);
+            }
+        }
         Follow(field, property, () =>
         {
-            if (box.Text != get())
+            if (shown != get())
             {
-                box.Text = get();
+                box.Text = shown = get();
             }
         });
-        box.TextChanged += (_, _) => set(box.Text ?? "");
-        box.LostFocus += (_, _) => field.Leave();
+        field.Changing += Catch;
+        box.TextChanged += (_, _) => Catch();
+        box.LostFocus += (_, _) =>
+        {
+            Catch();
+            field.Leave();
+        };
     }
 
     private static Control Editor(FieldViewModel field, ILongTextHost longText)
@@ -344,6 +361,13 @@ public sealed class FieldView : UserControl
                 DockPanel.SetDock(thumb, Dock.Left);
                 row.Children.Add(thumb);
                 Follow(field, nameof(field.Text), () => (thumb.IsVisible, thumb.File) = (field.Picture is not null, field.Picture));
+            }
+            if (kind == "audio")
+            {
+                var hear = new HearButton(() => field.Sound);
+                DockPanel.SetDock(hear, Dock.Left);
+                row.Children.Add(hear);
+                Follow(field, nameof(field.Text), hear.Refresh);
             }
             Carried.Accept(row, _ => true, tiles => tiles is [var one] && one.Kind == kind, (_, tiles) => field.Take(tiles[0].Asset), _ => paths => field.TakeFileAsync(paths[0]));
         }

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Rowl.Bridge;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Models;
+using Rowl.Editor.Core.Sound;
 
 namespace Rowl.Editor.Core.ViewModels;
 
@@ -275,6 +276,8 @@ internal interface IFieldHost
 {
     ICommandBus Commands { get; }
 
+    SoundRoom Sounds { get; }
+
     FieldReader Reader { get; }
 
     /// <summary>Lets somebody choose what this one has; <paramref name="take"/> is told.</summary>
@@ -393,8 +396,15 @@ public sealed partial class FieldViewModel : ObservableObject
     internal bool Fits(FieldValue value) => value.Path == path && value.Label == Label && value.Name == Name
         && value.Kind == Kind && value.Depth == Depth && value.List == now.List && value.Schema.Type == schema.Type;
 
+    /// <summary>
+    /// The project has something for this field. A box tells a little later what was written in it, and nobody
+    /// may take its place before that.
+    /// </summary>
+    public event Action? Changing;
+
     internal void Take(FieldValue value)
     {
+        Changing?.Invoke();
         now = value;
         IsOpen = value.IsOpen;
         CanReset = value is { Value: { } own, List: "", Kind: not (FieldKind.Heading or FieldKind.LongText or FieldKind.Pick) }
@@ -449,6 +459,9 @@ public sealed partial class FieldViewModel : ObservableObject
 
     /// <summary>The kind of assets that can be put here; null if none can.</summary>
     public string? Takes() => Kind == FieldKind.Pick && schema.Type.StartsWith("asset:", StringComparison.Ordinal) ? schema.Type["asset:".Length..] : null;
+
+    /// <summary>The sound that is chosen here, and where it is heard.</summary>
+    public (SoundRoom Room, string Asset)? Sound => Takes() == "audio" && Text.StartsWith("asset:", StringComparison.Ordinal) ? (host.Sounds, Text) : null;
 
     /// <summary>The image that is chosen here, as a file.</summary>
     public string? Picture => Takes() == "image" && Text.StartsWith("asset:", StringComparison.Ordinal) ? host.FileOf(Text) : null;

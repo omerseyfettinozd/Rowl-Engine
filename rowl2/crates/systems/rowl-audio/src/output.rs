@@ -1,8 +1,9 @@
 //! The speakers, and the thread that serves them.
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread::Builder;
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -142,11 +143,80 @@ fn build<T: SizedSample + FromSample<f32>>(
     device.build_output_stream::<T, _, _>(config, fill, failed, None)
 }
 
+/// Speakers of a device, or none that only take as long as real ones would.
+enum Stream {
+    Real(cpal::Stream),
+    Pretended(Pretended),
+}
+
+impl Stream {
+    fn rest(&self, rest: bool) -> Result<(), cpal::Error> {
+        match self {
+            Self::Real(stream) if rest => stream.pause(),
+            Self::Real(stream) => stream.play(),
+            Self::Pretended(it) => {
+                it.rests.store(rest, Ordering::Relaxed);
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Everything is mixed and measured in time, and nobody hears it. Tests need no speakers this way,
+/// and nobody is woken up by them.
+struct Pretended {
+    rests: Arc<AtomicBool>,
+    /// Gone with this; then the thread ends.
+    _alive: Sender<()>,
+}
+
+impl Pretended {
+    const RATE: u32 = 48_000;
+
+    fn new(mut mixer: Mixer) -> Result<Self, String> {
+        let rests = Arc::<AtomicBool>::default();
+        let (alive, gone) = channel();
+        let resting = Arc::clone(&rests);
+        let work = move || {
+            let mut block = [0.0; BUFFER as usize * 2];
+            let pause = Duration::from_secs(1) * BUFFER / Self::RATE;
+            let mut next = Instant::now();
+            while let Err(RecvTimeoutError::Timeout) =
+                gone.recv_timeout(next.saturating_duration_since(Instant::now()))
+            {
+                // After a long sleep nothing is made up for.
+                next = (next + pause).max(Instant::now());
+                if !resting.load(Ordering::Relaxed) {
+                    mixer.render(&mut block, 2);
+                }
+            }
+        };
+        let thread = Builder::new().name("rowl-no-speakers".to_owned());
+        thread.spawn(work).map_err(|error| error.to_string())?;
+        Ok(Self {
+            rests,
+            _alive: alive,
+        })
+    }
+}
+
+fn pretend(desk: &mut Desk, report: &Report) -> Result<Stream, String> {
+    let mixer = desk.connect(Pretended::RATE, Arc::clone(&report.numbers));
+    let stream = Pretended::new(mixer)?;
+    report.set(Some(Speakers {
+        name: String::new(),
+        rate: Pretended::RATE,
+        latency: Duration::ZERO,
+        bluetooth: Some(false),
+    }));
+    Ok(Stream::Pretended(stream))
+}
+
 fn open(
     desk: &mut Desk,
     report: &Arc<Report>,
     lost: (&Sender<Message>, u64),
-) -> Result<cpal::Stream, String> {
+) -> Result<Stream, String> {
     let device = cpal::default_host().default_output_device();
     let device = device.ok_or("there are no speakers")?;
     let usual = device.default_output_config();
@@ -192,7 +262,7 @@ fn open(
                 };
                 tracing::debug!("{speakers:?}");
                 report.set(Some(speakers));
-                return Ok(stream);
+                return Ok(Stream::Real(stream));
             }
             Err(error) => why = error.to_string(),
         }
@@ -207,6 +277,7 @@ pub(crate) fn serve(
     messages: &Receiver<Message>,
     lost: &Sender<Message>,
     report: &Arc<Report>,
+    real: bool,
 ) {
     let mut stream = None;
     let mut opened = 0;
@@ -222,7 +293,11 @@ pub(crate) fn serve(
         {
             look = None;
             opened += 1;
-            match open(&mut desk, report, (lost, opened)) {
+            let found = match real {
+                true => open(&mut desk, report, (lost, opened)),
+                false => pretend(&mut desk, report),
+            };
+            match found {
                 Ok(new) => {
                     stream = Some(new);
                     resting = false;
@@ -253,8 +328,7 @@ pub(crate) fn serve(
             let rest = rest || suspended;
             if rest != resting {
                 resting = rest;
-                let done = if rest { stream.pause() } else { stream.play() };
-                if let Err(error) = done {
+                if let Err(error) = stream.rest(rest) {
                     tracing::debug!("sound: {error}");
                 }
                 continue;

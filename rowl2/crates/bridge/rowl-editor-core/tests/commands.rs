@@ -1550,3 +1550,26 @@ fn a_layer_of_an_expression_can_have_every_value() {
     );
     book.check_steps();
 }
+
+#[test]
+fn others_keep_their_expressions_and_layers_their_own_values() {
+    let (mut book, who, one) = actress();
+    let other = book.run(json!({"do": "add_file", "kind": "character", "name": "Ada"}));
+    book.run(
+        json!({"do": "add_object", "scene": one, "name": "Ada", "components": [
+        {"type": "rowl.character", "data": {"definition": other, "expression": "mutlu"}}]}),
+    );
+    book.run(json!({"do": "rename_expression", "character": who, "from": "mutlu", "to": "neşeli"}));
+    assert_eq!(
+        asked(&mut book, &one),
+        ["kışlık, neşeli", "neşeli", "neşeli", "mutlu", "mutlu"]
+    );
+    // Only what an expression changes about a layer has to be opened first.
+    book.run(json!({"do": "set", "target": who, "path": "/layers/0/flipbook", "value": {}}));
+    book.run(json!({"do": "set", "target": who, "path": "/layers/0/flipbook/columns", "value": 2}));
+    let layer = &book.at(&who)["layers"][0];
+    assert_eq!(
+        layer,
+        &json!({"name": "gövde", "image": "asset:images/a.png", "flipbook": {"columns": 2}})
+    );
+}

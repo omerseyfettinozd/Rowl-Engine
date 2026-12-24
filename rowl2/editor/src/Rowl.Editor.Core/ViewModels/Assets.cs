@@ -461,6 +461,17 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
         new Offer("Folder", Words.Get("Assets.ImportFolder"), "", () => Asked?.Invoke("import-folder")),
     ];
 
+    /// <summary>Plays a sound, or ends it.</summary>
+    /// <returns>False if it is none.</returns>
+    public bool Hear(AssetTile tile)
+    {
+        if (tile.Kind == "audio")
+        {
+            Services.Sounds.Toggle(tile.Asset);
+        }
+        return tile.Kind == "audio";
+    }
+
     /// <summary>What can be done with the selected tiles.</summary>
     public IReadOnlyList<Offer> Offers()
     {
@@ -472,6 +483,11 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
         var offers = new List<Offer>();
         if (Current is { } tile)
         {
+            if (tile.Kind == "audio")
+            {
+                var plays = Services.Sounds.IsPlaying && Services.Sounds.Asset == tile.Asset;
+                offers.Add(new Offer(plays ? "Pause" : "Play", Words.Get(plays ? "Sound.Pause" : "Sound.Play"), "", () => Services.Sounds.Toggle(tile.Asset)));
+            }
             if (Services.Selection.Scene is not null && EntryOf(tile) is { } entry)
             {
                 if (tile.Kind == "image")

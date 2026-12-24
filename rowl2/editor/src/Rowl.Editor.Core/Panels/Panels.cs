@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.Sound;
 
 namespace Rowl.Editor.Core.Panels;
 
@@ -44,14 +45,21 @@ public interface IEditorServices
 
     ISelectionService Selection { get; }
 
+    /// <summary>What the author hears now.</summary>
+    SoundRoom Sounds { get; }
+
     /// <summary>The keys that an action has now, by its id; people can choose others.</summary>
     Func<string, string> KeysOf { get; }
 }
 
 public sealed record EditorServices(
-    IProject Project, ICommandBus Commands, IEventBus Events, ISelectionService Selection) : IEditorServices
+    IProject Project, ICommandBus Commands, IEventBus Events, ISelectionService Selection) : IEditorServices, IDisposable
 {
+    public SoundRoom Sounds { get; } = new(Project);
+
     public Func<string, string> KeysOf { get; init; } = _ => "";
+
+    public void Dispose() => Sounds.Dispose();
 }
 
 public sealed record PanelDescriptor(

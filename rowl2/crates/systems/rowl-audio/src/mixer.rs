@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use rtrb::{Consumer, Producer};
 
-use crate::order::{Channel, Filter};
+use crate::meter::{Levels, Meter};
+use crate::order::{Channel, Duck, Filter};
 
 /// So many sounds can be heard at once.
 pub(crate) const VOICES: usize = 64;
@@ -15,11 +16,6 @@ pub(crate) const VOICES: usize = 64;
 const BLOCK: usize = 256;
 /// Seconds of a change that nobody should hear as a click.
 pub(crate) const SOFT: f32 = 0.005;
-/// Seconds until the music is down when somebody speaks, and until it is up again.
-const DUCK_DOWN: f32 = 0.15;
-const DUCK_UP: f32 = 0.5;
-/// How loud the music is while somebody speaks.
-const DUCKED: f32 = 0.5;
 /// Louder than this is pressed together, so that it never goes beyond 1.
 const KNEE: f32 = 0.8;
 /// Seconds until the echo of a cave comes back, and how much of it.
@@ -227,6 +223,7 @@ pub(crate) enum Command {
         of: Option<Channel>,
         to: f32,
     },
+    Duck(Duck),
 }
 
 /// Numbers that others may look at.
@@ -236,6 +233,18 @@ pub(crate) struct Numbers {
     pub gaps: AtomicU64,
     /// Frames given to the speakers.
     pub frames: AtomicU64,
+    all: Meter,
+    channels: [Meter; Channel::ALL.len()],
+}
+
+impl Numbers {
+    /// How loud it was since the last time.
+    pub(crate) fn levels(&self) -> Levels {
+        Levels {
+            all: self.all.take(),
+            channels: self.channels.each_ref().map(Meter::take),
+        }
+    }
 }
 
 pub(crate) struct Mixer {
@@ -248,6 +257,7 @@ pub(crate) struct Mixer {
     master: Ramp,
     volumes: [Ramp; Channel::ALL.len()],
     duck: Ramp,
+    ducking: Duck,
     speaking: bool,
 }
 
@@ -279,6 +289,7 @@ impl Mixer {
             master: Ramp::new(1.0),
             volumes: [Ramp::new(1.0); Channel::ALL.len()],
             duck: Ramp::new(1.0),
+            ducking: Duck::default(),
             speaking: false,
         }
     }
@@ -329,6 +340,12 @@ impl Mixer {
                         voice.leaves = true;
                     }
                 }
+                Command::Duck(duck) => {
+                    self.ducking = duck;
+                    if self.speaking {
+                        self.duck.go(duck.to, soft * 4);
+                    }
+                }
                 Command::Volume { of: None, to } => self.master.go(to, soft * 4),
                 Command::Volume { of: Some(of), to } => self.volumes[of as usize].go(to, soft * 4),
             }
@@ -370,9 +387,9 @@ impl Mixer {
         if speaking != self.speaking {
             self.speaking = speaking;
             let (to, seconds) = if speaking {
-                (DUCKED, DUCK_DOWN)
+                (self.ducking.to, self.ducking.down)
             } else {
-                (1.0, DUCK_UP)
+                (1.0, self.ducking.up)
             };
             self.duck.go(to, (seconds * self.rate) as u32);
         }
@@ -394,14 +411,20 @@ impl Mixer {
         }
         for (frame, out) in mix.as_chunks_mut::<2>().0.iter_mut().enumerate() {
             let (master, duck) = (self.master.next(), self.duck.next());
-            for (channel, bus) in Channel::ALL.iter().zip(&buses) {
+            for (channel, bus) in Channel::ALL.iter().zip(&mut buses) {
                 let mut volume = self.volumes[*channel as usize].next() * master;
                 if *channel == Channel::Music {
                     volume *= duck;
                 }
-                out[0] += bus[frame * 2] * volume;
-                out[1] += bus[frame * 2 + 1] * volume;
+                for side in 0..2 {
+                    bus[frame * 2 + side] *= volume;
+                    out[side] += bus[frame * 2 + side];
+                }
             }
+        }
+        self.numbers.all.add(mix);
+        for (meter, bus) in self.numbers.channels.iter().zip(&buses) {
+            meter.add(&bus[..mix.len()]);
         }
         gap
     }

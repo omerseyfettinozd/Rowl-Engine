@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use rowl_audio::Channel;
+use rowl_audio::{Channel, Duck};
 use rowl_schema::Value;
 
 /// What one player prefers, in every save of a game.
@@ -24,6 +24,9 @@ pub struct Settings {
     pub text_scale: f32,
     /// `high_contrast`: black and white letters on full colors, and nothing shines through.
     pub high_contrast: bool,
+    /// `duck`: how loud the music is while somebody speaks, from 0 to 1. `duck_down` and `duck_up`:
+    /// the seconds until it is that quiet, and until it is as before.
+    pub duck: Duck,
 }
 
 impl Default for Settings {
@@ -36,15 +39,16 @@ impl Default for Settings {
             reduced_motion: false,
             text_scale: 1.0,
             high_contrast: false,
+            duck: Duck::default(),
         }
     }
 }
 
-fn number(value: Option<&Value>, [least, most]: [f64; 2]) -> f32 {
+fn number(value: Option<&Value>, usual: f32, [least, most]: [f64; 2]) -> f32 {
     let number = match value {
         Some(Value::Float(number)) if number.is_finite() => *number,
         Some(Value::Int(number)) => *number as f64,
-        _ => 1.0,
+        _ => usual.into(),
     };
     number.clamp(least, most) as f32
 }
@@ -52,7 +56,14 @@ fn number(value: Option<&Value>, [least, most]: [f64; 2]) -> f32 {
 impl Settings {
     /// The settings by name. What is missing or makes no sense is as usual.
     pub fn of(values: &BTreeMap<String, Value>) -> Self {
-        let number = |name: &str, range| number(values.get(name), range);
+        let usual = Duck::default();
+        let time = |name: &str, usual| number(values.get(name), usual, [0.0, 10.0]);
+        let duck = Duck {
+            to: number(values.get("duck"), usual.to, [0.0, 1.0]),
+            down: time("duck_down", usual.down),
+            up: time("duck_up", usual.up),
+        };
+        let number = |name: &str, range| number(values.get(name), 1.0, range);
         let yes = |name: &str| values.get(name) == Some(&Value::Bool(true));
         Self {
             text_speed: number("text_speed", [0.25, 8.0]),
@@ -62,6 +73,7 @@ impl Settings {
             reduced_motion: yes("reduced_motion"),
             text_scale: number("text_scale", [0.75, 2.0]),
             high_contrast: yes("high_contrast"),
+            duck,
         }
     }
 }
@@ -76,6 +88,7 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         reduced_motion,
         text_scale,
         high_contrast,
+        duck: Duck { to, down, up },
     } = Settings::of(values);
     let mut known = BTreeMap::from([
         ("text_speed".to_owned(), Value::Float(text_speed.into())),
@@ -85,6 +98,9 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         ("reduced_motion".to_owned(), Value::Bool(reduced_motion)),
         ("text_scale".to_owned(), Value::Float(text_scale.into())),
         ("high_contrast".to_owned(), Value::Bool(high_contrast)),
+        ("duck".to_owned(), Value::Float(to.into())),
+        ("duck_down".to_owned(), Value::Float(down.into())),
+        ("duck_up".to_owned(), Value::Float(up.into())),
     ]);
     known.extend(volumes(values).map(|(channel, value)| {
         let end = if channel.is_empty() { "" } else { "_" };
@@ -105,6 +121,6 @@ pub(crate) fn volumes(
         } else {
             values.get(&format!("volume_{channel}"))
         };
-        (channel, number(value, [0.0, 1.0]))
+        (channel, number(value, 1.0, [0.0, 1.0]))
     })
 }

@@ -185,6 +185,7 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
             }
             return;
         }
+        Changing?.Invoke();
         Scene = scene;
         (draft, joins, Current) = (null, null, null);
         Notice = null;
@@ -230,6 +231,7 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
         {
             return;
         }
+        Changing?.Invoke();
         if (scene != Scene || stale || working || resting)
         {
             stale = true;
@@ -307,9 +309,16 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
     /// <summary>Names and colors may be others now.</summary>
     public event Action? Filled;
 
+    /// <summary>
+    /// Something is about to change. A box tells a little later what was written in it, and nobody may take
+    /// its place before that.
+    /// </summary>
+    public event Action? Changing;
+
     /// <summary>Changes the scene here at once, and in the project when it is its turn.</summary>
     private void Edit(string label, Action<SceneScript> edit)
     {
+        Changing?.Invoke();
         if (Scene is not { } scene)
         {
             return;
@@ -515,6 +524,7 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
     /// <param name="after">Null is the end, and "" the beginning.</param>
     public void Begin(string? after, Teller? who = null)
     {
+        Changing?.Invoke();
         if (Scene is null)
         {
             return;

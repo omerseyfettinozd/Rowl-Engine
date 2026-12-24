@@ -85,6 +85,20 @@ public sealed unsafe class EngineProject : IDisposable
         return Engine.Read(NativeMethods.rowl_answer);
     }
 
+    /// <summary>
+    /// Plays something, or tells how loud it is, such as <c>{"hear": "now"}</c>. It does not wait for the
+    /// other calls, except for a scene.
+    /// </summary>
+    public byte[] Hear(string wanted)
+    {
+        var json = Given(wanted);
+        fixed (byte* start = json)
+        {
+            Engine.Check(NativeMethods.rowl_hear(handle, start, (nuint)Encoding.UTF8.GetByteCount(wanted)));
+        }
+        return Engine.Read(NativeMethods.rowl_answer);
+    }
+
     /// <summary>The project with its chapters and scenes.</summary>
     public byte[] Outline() => Ask("""{"ask": "outline"}""");
 

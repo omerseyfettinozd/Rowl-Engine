@@ -47,6 +47,9 @@ public interface IProject
     /// <summary>Draws a scene into <paramref name="pixels"/> and tells what could not be shown.</summary>
     Task<PictureAbout> DrawAsync(PictureView view, int width, int height, Memory<byte> pixels);
 
+    /// <summary>Plays something, or tells how loud it is; see <see cref="Sound.SoundRoom"/>.</summary>
+    Task<JsonNode?> HearAsync(JsonObject wanted);
+
     /// <summary>Looks for changes of other programs.</summary>
     Task RefreshAsync();
 }
@@ -60,7 +63,10 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     private readonly IEventBus events;
     private readonly SynchronizationContext? home = SynchronizationContext.Current;
     private readonly WorkQueue queue = new("engine");
-    private EngineProject engine = null!;
+
+    /// <summary>A picture that takes long does not keep anybody from hearing something.</summary>
+    private readonly WorkQueue ears = new("ears");
+    private volatile EngineProject engine = null!;
     private IDisposable listening = null!;
 
     private ProjectSession(string folder, IEventBus events)
@@ -68,6 +74,9 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         Folder = folder;
         this.events = events;
     }
+
+    /// <summary>Whatever is played takes its time, but nobody hears it. For tests.</summary>
+    public static bool IsSilent { get; set; }
 
     public string Folder { get; }
 
@@ -81,6 +90,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         catch
         {
             session.queue.Dispose();
+            session.ears.Dispose();
             throw;
         }
         return session;
@@ -131,6 +141,12 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
             return Read(project.SnapshotAbout(), EngineJson.Default.PictureAbout);
         });
 
+    public Task<JsonNode?> HearAsync(JsonObject wanted)
+    {
+        var json = wanted.ToJsonString();
+        return ears.Run(() => JsonNode.Parse(engine.Hear(json)));
+    }
+
     public Task RefreshAsync() => Ask(project => project.Refresh());
 
     public Task DispatchAsync(IEditorCommand command) => Change(project => command.Run(new Writer(project)));
@@ -153,6 +169,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
             Stop();
         });
         queue.Dispose();
+        ears.Dispose();
     }
 
     private static T Read<T>(byte[] json, JsonTypeInfo<T> type) =>
@@ -165,6 +182,10 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         {
             listening = opened.Subscribe(what =>
                 Tell(new ProjectChanged(what.Kind == EngineEventKind.Changed ? what.Id : null)));
+            if (IsSilent)
+            {
+                opened.Hear("""{"hear": "mute"}""");
+            }
         }
         catch
         {

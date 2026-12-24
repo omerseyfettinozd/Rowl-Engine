@@ -93,7 +93,18 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_ask(ulong project, byte* question, nuint length);
 
         /// <summary>
-        ///  What the last `rowl_run` or `rowl_ask` of this thread that worked had to say, as JSON. It can
+        ///  Lets the author hear a file or a scene. `wanted` is JSON such as
+        ///  `{"hear": "file", "asset": "asset:audio/rain.ogg"}`; see `Hear` in `rowl-editor-core` for all of
+        ///  it. The answer is in `rowl_answer`. It never waits for the other functions, except for `scene`.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_hear", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_hear(ulong project, byte* wanted, nuint length);
+
+        /// <summary>
+        ///  What the last `rowl_run`, `rowl_ask` or `rowl_hear` of this thread that worked had to say, as JSON. It can
         ///  be read as often as wanted until the next one.
         ///
         ///  # Safety

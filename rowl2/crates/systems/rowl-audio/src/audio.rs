@@ -5,6 +5,7 @@ use std::sync::{Arc, PoisonError};
 use std::thread::{Builder, JoinHandle};
 
 use crate::desk::{Desk, Playhead, Read, Shared, Speeches, playhead};
+use crate::meter::Levels;
 use crate::order::Order;
 use crate::output::{Message, Report, Speakers, serve};
 
@@ -18,6 +19,11 @@ pub trait Speaker: Send + Sync + 'static {
 
     /// What is known about the speakers; `None` when there are none.
     fn speakers(&self) -> Option<Speakers> {
+        None
+    }
+
+    /// How loud it was since this was asked the last time; `None` without speakers.
+    fn levels(&self) -> Option<Levels> {
         None
     }
 
@@ -38,6 +44,10 @@ impl Speaker for Box<dyn Speaker> {
 
     fn speakers(&self) -> Option<Speakers> {
         (**self).speakers()
+    }
+
+    fn levels(&self) -> Option<Levels> {
+        (**self).levels()
     }
 
     fn speaks(&self) -> bool {
@@ -79,13 +89,22 @@ impl Audio {
     /// Takes the speakers that the system uses for everything. `read` gets the files of the game;
     /// it is called on a thread of its own.
     pub fn open(read: Read) -> Self {
+        Self::start(read, true)
+    }
+
+    /// Takes as long as real speakers and measures the same, but nobody hears anything.
+    pub fn pretend(read: Read) -> Self {
+        Self::start(read, false)
+    }
+
+    fn start(read: Read, real: bool) -> Self {
         let (messages, inbox) = channel();
         let place = Shared::default();
         let report = Arc::<Report>::default();
         let speeches = Speeches::default();
         let desk = Desk::new(read, Arc::clone(&place), Arc::clone(&speeches));
         let (lost, told) = (messages.clone(), Arc::clone(&report));
-        let work = move || serve(desk, &inbox, &lost, &told);
+        let work = move || serve(desk, &inbox, &lost, &told, real);
         let thread = Builder::new().name("rowl-audio".to_owned()).spawn(work);
         let thread = thread.inspect_err(|error| tracing::warn!("no sound: {error}"));
         Self {
@@ -125,6 +144,11 @@ impl Speaker for Audio {
 
     fn speakers(&self) -> Option<Speakers> {
         self.report.speakers()
+    }
+
+    fn levels(&self) -> Option<Levels> {
+        let levels = self.report.numbers.levels();
+        self.report.speakers().map(|_| levels)
     }
 
     fn speaks(&self) -> bool {

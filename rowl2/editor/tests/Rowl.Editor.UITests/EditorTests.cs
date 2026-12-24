@@ -81,6 +81,7 @@ public sealed class EditorTests : IDisposable
 
     public EditorTests()
     {
+        ProjectSession.IsSilent = true;
         var registry = new PanelRegistry();
         BuiltInPanels.AddTo(registry);
         shelf = new ProjectShelf(Path.Combine(place, "Rowl"), Path.Combine(place, "own")) { Draw = Pictures.Save };
@@ -491,6 +492,32 @@ public sealed class EditorTests : IDisposable
         Look("home-phone");
     }
 
+    /// <summary>A box tells later what was written in it. On a busy computer the next key is there before that.</summary>
+    [AvaloniaFact]
+    public async Task The_last_letters_are_kept_when_somebody_is_faster_than_the_box()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All[0], "Fener", shelf.Home)));
+        window.UpdateLayout();
+        var script = Panel<ScriptViewModel>(BuiltInPanels.Script);
+        await Until(() => script is { Rows.Count: > 0, IsSettled: true }, "the scene");
+        TextBox Here() => (TextBox)window.FocusManager!.GetFocusedElement()!;
+        string[] Lines() => [.. script.Rows.Where(row => row.Kind == Core.Script.PartKind.Line).Select(row => row.Text)];
+        script.Begin(null);
+        Here().Text = "Kapı çalındı.";
+        Here().CaretIndex = Here().Text!.Length;
+        Here().RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+        Assert.Equal(["Kapı çalındı.", ""], Lines()[^2..]);
+        Here().Text = "Kimse yoktu.";
+        // Now something else changes the scene.
+        script.Begin(null);
+        Assert.Equal(["Kapı çalındı.", "Kimse yoktu.", ""], Lines()[^3..]);
+        Here().Text = "Yalnız rüzgâr.";
+        script.Do("scene-new");
+        await Until(() => script.IsSettled, "another scene");
+        Assert.Contains(Directory.EnumerateFiles(shell.Folder!, "*.scene.json", SearchOption.AllDirectories), file =>
+            File.ReadAllText(file) is var text && text.Contains("Kimse yoktu.", StringComparison.Ordinal) && text.Contains("Yalnız rüzgâr.", StringComparison.Ordinal));
+    }
+
     /// <summary>A whole chapter without the mouse: scenes, people, a choice, and the ways between them.</summary>
     [AvaloniaFact]
     public async Task A_chapter_is_written_with_the_keyboard_alone()
@@ -542,9 +569,13 @@ public sealed class EditorTests : IDisposable
         await Choose("nereye");
         await Choose("Lamba Odası");
         Line("Limana in, haber al");
+        Assert.Equal("Limana in, haber al", Here().Text);
         window.UpdateLayout();
         Look("write");
         await Until(() => script.IsSettled, "rest");
+        // Whoever loses a word has to say so here, and not when the files are read.
+        Assert.Null(script.Notice);
+        Assert.Equal("Limana in, haber al", Here().Text);
         // Up over the lines, and one of them somewhere else.
         Press(PhysicalKey.ArrowUp);
         Press(PhysicalKey.ArrowUp);
@@ -574,7 +605,7 @@ public sealed class EditorTests : IDisposable
         var night = texts.Single(text => text.Contains("Fırtına Gecesi", StringComparison.Ordinal));
         foreach (var part in new[] { "Rüzgâr pencereleri", "Fırtına yaklaşıyor evlat", "Kuleye çık, lambaya bak", "Limana in, haber al" })
         {
-            Assert.Contains(part, night, StringComparison.Ordinal);
+            Assert.True(night.Contains(part, StringComparison.Ordinal), $"{part} is not in {night}");
         }
         Assert.Contains(texts, text => text.Contains("Lamba Odası", StringComparison.Ordinal));
         Assert.Single(Directory.EnumerateFiles(folder, "*.character.json", SearchOption.AllDirectories));
@@ -843,6 +874,76 @@ public sealed class EditorTests : IDisposable
         await Task.Delay(100);
         Look("assets-list");
         Click(shape);
+    }
+
+    [AvaloniaFact]
+    public async Task Sounds_are_heard_and_mixed()
+    {
+        game.Sound("yağmur.wav", 30, 0.25);
+        game.Sound("çok yüksek bir gök gürültüsü.wav", 2, 0.98);
+        Assert.True(await shell.OpenAsync(game.Folder));
+        shell.Services!.Selection.SelectScene(GameFolder.Scene);
+        Assert.True(shell.Actions.Find("workspace-5").TryRun());
+        window.UpdateLayout();
+        var sounds = Panel<SoundsViewModel>(BuiltInPanels.Sounds);
+        await Until(() => sounds is { IsSettled: true, Wave: not null }, "the sounds");
+        sounds.Choose("asset:audio/yağmur.wav");
+        await Until(() => sounds.Wave is { Seconds: 30 }, "what it looks like");
+        await shell.Services.Commands.DispatchAsync(new Core.Commands.EngineCommand(new System.Text.Json.Nodes.JsonObject
+        {
+            ["do"] = "add_component",
+            ["object"] = GameFolder.Object,
+            ["component"] = System.Text.Json.Nodes.JsonNode.Parse("""{"type": "rowl.music", "data": {"track": "asset:audio/yağmur.wav", "gain": 0.8}}"""),
+        }));
+        await Until(() => sounds.IsSettled, "the music in the scene");
+        window.UpdateLayout();
+        var view = Named<SoundsView>();
+        T In<T>(string name)
+            where T : Control => view.GetVisualDescendants().OfType<T>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == name);
+        void Click(Visual on)
+        {
+            window.MouseDown(Middle(on), MouseButton.Left);
+            window.MouseUp(Middle(on), MouseButton.Left);
+        }
+
+        // A click on the wave goes there, and its button ends it.
+        var wave = view.GetVisualDescendants().OfType<WaveView>().Single();
+        Click(wave);
+        Assert.True(sounds.Room.IsPlaying);
+        await Until(() => sounds.Room.Seconds > 15.05 && sounds.Room.File.Peak > 0.2, "the middle of it");
+        Click(view.GetVisualDescendants().OfType<HearButton>().Single());
+        Assert.False(sounds.Room.IsPlaying);
+        Assert.InRange(wave.At, 0.5, 0.6);
+
+        // The scene, as loud as the mixer says.
+        Click(In<Button>(Words.Get("Sound.PlayScene")));
+        await Until(() => sounds.Room.Of("music").Peak > 0.19 && sounds.Room.Of("all").Mean > 0.1, "the scene");
+        await Task.Delay(100);
+        Look("sounds");
+        var fader = In<Slider>(Words.Get("Sound.Channel.music"));
+        Assert.Equal(1, fader.Value);
+        fader.Focus();
+        window.KeyPress(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null);
+        Assert.Equal(0.9, fader.Value, 3);
+        window.KeyRelease(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null);
+        await Until(() => sounds.IsSettled && sounds.Strips[0].Volume.IsOwn, "it is written");
+        Assert.True(shell.UndoCommand.CanExecute(null));
+        Click(In<ToggleButton>($"{Words.Get("Sound.Channel.music")}: {Words.Get("Sound.Mute")}"));
+        await Until(() => sounds.Room.Of("music").Peak < 0.001, "nobody hears the music");
+        Click(In<Button>(Words.Get("Sound.StopScene")));
+        Assert.Null(sounds.Room.Scene);
+        await Until(() => view.GetVisualDescendants().OfType<MeterView>().All(one => one.IsStill), "the bars fall down");
+
+        // In a phone the files and the mixer take turns.
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        view = Named<SoundsView>();
+        Look("sounds-phone");
+        Click(view.GetVisualDescendants().OfType<Button>().Single(one => one.Content is string text && text == Words.Get("Sound.Mixer")));
+        window.UpdateLayout();
+        Look("sounds-phone-mixer");
     }
 
     [AvaloniaFact]
@@ -1470,24 +1571,24 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Assert.Equal("own-1", shell.Desk.Current);
         Assert.Empty(All<BoxView>());
-        var made = Choice("Alan 5");
+        var made = Choice("Alan 6");
         var menu = (MenuFlyout)made.ContextFlyout!;
         menu.ShowAt(made);
         ((MenuItem)menu.Items[0]!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         var naming = (Flyout)FlyoutBase.GetAttachedFlyout(made)!;
         await Until(() => naming.IsOpen, "the box for the name");
-        ((TextBox)naming.Content!).Text = "Ses";
+        ((TextBox)naming.Content!).Text = "Kayıt";
         // Nobody pressed Enter, and it still counts.
         Click(Choice("Yaz"));
         window.UpdateLayout();
         Click(Choice("Yaz"));
         window.UpdateLayout();
-        Assert.NotNull(Choice("Ses"));
+        Assert.NotNull(Choice("Kayıt"));
         Assert.Equal("write", shell.Desk.Current);
         Look("workspaces");
         shell.Arrange(desk => desk.RemoveWorkspace("own-1"));
-        Assert.Equal(4, shell.Desk.Workspaces.Count);
+        Assert.Equal(5, shell.Desk.Workspaces.Count);
     }
 
     private T Named<T>(string name)

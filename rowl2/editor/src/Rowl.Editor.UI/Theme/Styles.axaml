@@ -168,6 +168,10 @@
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="0" />
   </Style>
+  <Style Selector="ToggleButton.icon:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.icon:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
+    <Setter Property="Foreground" Value="{DynamicResource Rowl.AccentText}" />
+  </Style>
   <Style Selector="Button.icon /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource Rowl.TextSecond}" />
   </Style>

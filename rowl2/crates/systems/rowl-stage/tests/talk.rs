@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::{Folder, Notes, id, line, object, project, scene, start, start_with};
-use rowl_audio::{Channel, Order};
+use rowl_audio::{Channel, Duck, Order};
 use rowl_frame::{Quad, TextureId};
 use rowl_schema::Value;
 use rowl_stage::{Pace, Play, Settings, Spot, Talk};
@@ -660,6 +660,43 @@ fn the_player_sets_how_loud_it_is() {
     assert_eq!(notes.take()[..2], [Order::Volume(None, 0.5), music]);
     play.set("volume", None);
     assert_eq!(volumes(&notes), [Order::Volume(None, 1.0)]);
+}
+
+#[test]
+fn the_author_sets_how_it_is_at_first() {
+    let folder = long_game("defaults");
+    let file = folder.0.join("project.rowl.json");
+    let mut info: Json = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    info["settings"] = json!({"volume_music": 0.4, "text_speed": 2, "duck": 0.25, "own": "yes"});
+    std::fs::write(&file, info.to_string()).unwrap();
+    let saves = Arc::default();
+    let begin = || {
+        let notes = Notes::default();
+        let play = start_with(&folder, &saves, None, Box::new(notes.clone())).unwrap();
+        (notes, play)
+    };
+    let duck = |to| {
+        Order::Duck(Duck {
+            to,
+            ..Duck::default()
+        })
+    };
+    let music = |to| Order::Volume(Some(Channel::Music), to);
+    let (notes, mut play) = begin();
+    let first = notes.take();
+    assert!(first[..2].contains(&duck(0.25)) && first[..2].contains(&music(0.4)));
+    assert_eq!(play.settings().text_speed, 2.0);
+    assert_eq!(play.setting("own"), Some(&Value::Text("yes".to_owned())));
+    // Whoever sets it knows better, now and the next time, until it is as the author wants again.
+    play.set("volume_music", Some(Value::Float(0.9)));
+    play.set("duck", Some(Value::Float(1.0)));
+    assert_eq!(notes.take(), [music(0.9), duck(1.0)]);
+    play.flush();
+    drop(play);
+    let (notes, mut play) = begin();
+    assert!(notes.take()[..2].contains(&music(0.9)));
+    play.set("volume_music", None);
+    assert_eq!(notes.take(), [music(0.4)]);
 }
 
 #[test]

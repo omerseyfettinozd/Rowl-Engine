@@ -39,6 +39,9 @@ object! {
         font "font": Option<String> = omit(None),
         /// A script file that runs in every scene, before the scripts of the scene.
         script "script": Option<String> = omit(None),
+        /// The settings of a player who has not changed them: `volume_music`, `text_speed` and all
+        /// others, those of the game itself among them. What is not here is as usual.
+        settings "settings": BTreeMap<String, Value> = omit_map,
         /// The screens the player opens by itself, by what they are for, such as `title` and
         /// `pause`. `None` means that there is none. Without an entry it is the screen of that
         /// name, or else the engine's own.
@@ -65,6 +68,7 @@ impl Project {
             rollback_steps: 50,
             font: None,
             script: None,
+            settings: BTreeMap::new(),
             screens: BTreeMap::new(),
             save_signing: false,
             revision: 0,

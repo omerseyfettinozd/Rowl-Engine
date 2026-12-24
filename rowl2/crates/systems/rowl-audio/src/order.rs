@@ -80,6 +80,27 @@ pub enum Change {
     Cross(f32),
 }
 
+/// How the music gives way while somebody speaks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Duck {
+    /// How loud it is then, from 0 to 1; 1 leaves it as it is.
+    pub to: f32,
+    /// Seconds until it is that quiet.
+    pub down: f32,
+    /// Seconds until it is as before.
+    pub up: f32,
+}
+
+impl Default for Duck {
+    fn default() -> Self {
+        Self {
+            to: 0.5,
+            down: 0.15,
+            up: 0.5,
+        }
+    }
+}
+
 /// A music.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Music {
@@ -152,6 +173,8 @@ pub enum Order {
     DropWaiting,
     /// How loud a channel is, or everything, from 0 to 1.
     Volume(Option<Channel>, f32),
+    /// How the music gives way while somebody speaks.
+    Duck(Duck),
     /// Nothing is heard, and nothing goes on, until `Suspend(false)`.
     Suspend(bool),
 }

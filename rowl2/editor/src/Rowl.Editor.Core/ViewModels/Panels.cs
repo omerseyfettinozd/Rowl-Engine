@@ -34,7 +34,7 @@ public abstract class PanelViewModel(IEditorServices services) : ObservableObjec
 
     protected IEditorServices Services { get; } = services;
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         IsClosed = true;
         listening.ForEach(one => one.Dispose());

@@ -398,7 +398,10 @@ public sealed class AssetsView : UserControl
         else
         {
             model.Choose([tile]);
-            model.ShowUses();
+            if (!model.Hear(tile))
+            {
+                model.ShowUses();
+            }
         }
     }
 
@@ -445,6 +448,7 @@ public sealed class AssetsView : UserControl
     /// <summary>Lets somebody write the name right where it stands.</summary>
     private void Write(AssetTile tile)
     {
+        writing.Finish();
         if (AreaOf(tile) is not { } area)
         {
             return;

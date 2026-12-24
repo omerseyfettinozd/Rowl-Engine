@@ -26,7 +26,7 @@ pub(crate) fn kind_of_name(name: &str) -> &'static str {
     let ending = name.rsplit_once('.').map(|(_, ending)| ending);
     match ending.unwrap_or_default().to_ascii_lowercase().as_str() {
         "png" | "jpg" | "jpeg" | "webp" => "image",
-        "ogg" | "mp3" | "wav" | "flac" => "audio",
+        "ogg" | "opus" | "mp3" | "wav" | "flac" => "audio",
         "ttf" | "otf" | "ttc" => "font",
         "luau" | "lua" => "script",
         _ => "other",
@@ -42,7 +42,7 @@ fn kind_of_bytes(name: &str, bytes: &[u8]) -> Option<(&'static str, &'static [&'
         () if starts(&[b"\x89PNG\r\n\x1a\n"]) => ("images", &["png"]),
         () if starts(&[b"\xff\xd8\xff"]) => ("images", &["jpg", "jpeg"]),
         () if riff(b"WEBP") => ("images", &["webp"]),
-        () if starts(&[b"OggS"]) => ("audio", &["ogg"]),
+        () if starts(&[b"OggS"]) => ("audio", &["ogg", "opus"]),
         () if riff(b"WAVE") => ("audio", &["wav"]),
         () if starts(&[b"fLaC"]) => ("audio", &["flac"]),
         () if starts(&[b"ID3", b"\xff\xfb", b"\xff\xfa", b"\xff\xf3", b"\xff\xf2"]) => {

@@ -12,7 +12,7 @@ use rowl_story::{Story, start_scene};
 use rowl_util::Id;
 
 use crate::audio::Speaker;
-use crate::order::{Bed, Change, Channel, Filter, Music, Order, Sound};
+use crate::order::{Bed, Change, Channel, Duck, Filter, Music, Order, Sound};
 
 /// The channel of the music in saves.
 const MUSIC: &str = "music";
@@ -134,6 +134,14 @@ impl Module for AudioModule {
         let stop = event("rowl.audio.stop", &stop, true, &[])?;
         // How loud it is belongs to the player, not to the story.
         let volume = event("rowl.audio.volume", &volume, false, &[])?;
+        // How the music gives way while somebody speaks.
+        let usual = Duck::default();
+        let duck = [
+            number("to", usual.to.into()),
+            number("down", usual.down.into()),
+            number("up", usual.up.into()),
+        ];
+        let duck = event("rowl.audio.duck", &duck, false, &[])?;
         // For the settings, which tell the player why sounds come late.
         let about = [
             ("name", FieldType::Text, None),
@@ -160,6 +168,7 @@ impl Module for AudioModule {
             play,
             stop,
             volume,
+            duck,
             start: registrar.lookup_event("rowl.story.start")?,
             enter: registrar.lookup_event("rowl.scene.enter")?,
             exit: registrar.lookup_event("rowl.scene.exit")?,
@@ -174,7 +183,7 @@ impl Module for AudioModule {
             .writes_res::<Mouth>()
             .writes_res::<NowPlaying>();
         for kind in [
-            c.play, c.stop, c.volume, c.asked, c.start, c.enter, c.exit, c.resume, c.line,
+            c.play, c.stop, c.volume, c.duck, c.asked, c.start, c.enter, c.exit, c.resume, c.line,
         ] {
             access = access.listens(kind);
         }
@@ -298,6 +307,7 @@ struct Conductor {
     play: EventTypeId,
     stop: EventTypeId,
     volume: EventTypeId,
+    duck: EventTypeId,
     start: EventTypeId,
     enter: EventTypeId,
     exit: EventTypeId,
@@ -593,6 +603,14 @@ impl Conductor {
                 let value = data.number("value", 1.0) as f32;
                 score.orders.push(Order::Volume(known, value));
             }
+        } else if kind == self.duck {
+            let usual = Duck::default();
+            let number = |name, usual: f32| data.number(name, usual.into()) as f32;
+            score.orders.push(Order::Duck(Duck {
+                to: number("to", usual.to),
+                down: number("down", usual.down),
+                up: number("up", usual.up),
+            }));
         }
     }
 

@@ -188,6 +188,42 @@ public sealed class CharacterTests : IDisposable
     });
 
     [Fact]
+    public void Fast_keys_and_slow_files_reach_what_was_meant() => With(async (shell, cast) =>
+    {
+        await cast.ImportAsync([Image("Ada.png", 1), Image("Lale.png", 2)], CastList.Characters);
+        await cast.ImportAsync([Image("a.png", 3), Image("b.png", 4), Image("c.png", 5)], CastList.Layers);
+        Assert.Equal("Ada", cast.Current!.Name);
+        cast.ChooseLayer(0);
+        cast.Do("move-up");
+        cast.Do("move-up");
+        await Until(() => cast.IsSettled && cast.Layer == 2 && Seen(cast) == "c:Same|Gövde:Same|b:Same|a:Same", "it went up twice");
+        cast.Do("remove");
+        cast.Do("remove");
+        await Until(() => cast.IsSettled && cast.Layers.Count == 3, "only one is gone");
+        await cast.ImportAsync([], CastList.Layers);
+        Assert.Equal((3, (int?)null), (cast.Layers.Count, cast.Layer));
+
+        // Somebody goes on to another character while the files are on their way.
+        var (ada, lale) = (cast.Current.Id, cast.Characters.Single(one => one.Name == "Lale").Id);
+        var coming = cast.ImportAsync([Image("mutlu.png", 6)], CastList.Expressions);
+        cast.ChooseCharacter(lale);
+        Assert.True(cast.IsBusy);
+        await coming;
+        await Until(() => cast.IsSettled, "all of it");
+        Assert.Equal(("Lale", "", false), (cast.Current.Name, Names(cast), cast.IsBusy));
+        cast.ChooseCharacter(ada);
+        Assert.Equal("mutlu", Names(cast));
+        cast.ChooseLayer(-1);
+        Assert.Null(cast.Layer);
+
+        // The scene that was selected all the time is what somebody wants to see again.
+        cast.Tell();
+        Assert.NotNull(shell.Services!.Selection.Subject);
+        shell.Services.Selection.SelectScene(GameFolder.Scene);
+        Assert.Null(shell.Services.Selection.Subject);
+    });
+
+    [Fact]
     public void Pictures_follow_each_other_as_in_the_game()
     {
         Assert.Equal("asset:a/yuru0010.png", Book.FileOf("asset:a/yuru0009.png", 1));

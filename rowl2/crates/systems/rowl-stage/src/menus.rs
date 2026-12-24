@@ -352,7 +352,7 @@ impl Menus {
             "reset" => {
                 let known = settings::known(&Data::new());
                 for name in known.into_keys() {
-                    if play.setting(&name).is_some() {
+                    if play.is_set(&name) {
                         play.set(&name, None);
                     }
                 }

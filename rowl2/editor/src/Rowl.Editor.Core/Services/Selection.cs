@@ -53,6 +53,10 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
             (Line, Subject) = (line, null);
             events.Publish(new LineChanged(line));
         }
+        else if (line is not null)
+        {
+            SelectSubject(null);
+        }
     }
 
     public void SelectScene(string? scene)
@@ -61,6 +65,10 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
         {
             (Scene, Object, Line, Subject) = (scene, null, null, null);
             events.Publish(new SelectionChanged(Scene, Object));
+        }
+        else if (scene is not null)
+        {
+            SelectSubject(null);
         }
     }
 

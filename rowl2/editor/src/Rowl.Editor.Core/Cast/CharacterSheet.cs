@@ -96,7 +96,7 @@ public sealed record Look(
     }
 
     private static Book? BookOf(JsonNode? value) => value is not JsonObject book ? null
-        : new Book(Whole(book["columns"], 1), Whole(book["rows"], 1), Whole(book["count"], 0), Json.Number(book["fps"], 12), Json.Text(book["repeat"]), Whole(book["start"], 0));
+        : new Book(Whole(book["columns"], 1), Whole(book["rows"], 1), Whole(book["count"], 0), Math.Clamp(Json.Number(book["fps"], 12), 0, 240), Json.Text(book["repeat"]), Whole(book["start"], 0));
 
     private static int Whole(JsonNode? value, int other) => (int)Math.Clamp(Json.Number(value, other), 0, 100_000);
 }

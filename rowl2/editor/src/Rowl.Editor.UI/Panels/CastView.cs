@@ -26,6 +26,7 @@ internal sealed class CastView : Control
     private Dictionary<string, Picture> pictures = [];
     private IReadOnlyList<Look> looks = [];
     private int turn;
+    private bool isLoading;
 
     public CastView(Func<string, string> fileOf, bool isLarge)
     {
@@ -58,7 +59,7 @@ internal sealed class CastView : Control
     public async void Refresh()
     {
         var own = ++turn;
-        IsReady = false;
+        (IsReady, isLoading) = (false, true);
         var wanted = looks.SelectMany(ImagesOf).Distinct().ToList();
         // Many of them have to be smaller, or they would not fit into a phone.
         var width = !isLarge ? Thumbs.Small : wanted.Count > 24 ? 320 : 1000;
@@ -72,7 +73,7 @@ internal sealed class CastView : Control
         }
         if (own == turn)
         {
-            (pictures, IsReady) = (next, true);
+            (pictures, IsReady, isLoading) = (next, true, false);
             InvalidateVisual();
         }
     }
@@ -92,7 +93,7 @@ internal sealed class CastView : Control
     {
         base.OnAttachedToVisualTree(e);
         Run();
-        if (!IsReady && looks.Count > 0)
+        if (!IsReady && !isLoading && looks.Count > 0)
         {
             Refresh();
         }
@@ -102,7 +103,7 @@ internal sealed class CastView : Control
     {
         base.OnDetachedFromVisualTree(e);
         timer.Stop();
-        turn++;
+        (turn, isLoading) = (turn + 1, false);
     }
 
     private void Run()

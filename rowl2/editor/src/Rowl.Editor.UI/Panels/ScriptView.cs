@@ -107,6 +107,7 @@ internal sealed class ScriptRowView : UserControl
     private readonly Control focus;
     private readonly Border frame = new() { Classes = { "row" } };
     private Action refresh = () => { };
+    private Action catchWhen = () => { };
     private string shown = "";
 
     public ScriptRowView(ScriptRow row, ScriptViewModel script)
@@ -196,6 +197,7 @@ internal sealed class ScriptRowView : UserControl
         base.OnAttachedToVisualTree(e);
         row.PropertyChanged += OnRow;
         script.Filled += Refresh;
+        script.Changing += Catch;
         Refresh();
     }
 
@@ -203,10 +205,24 @@ internal sealed class ScriptRowView : UserControl
     {
         row.PropertyChanged -= OnRow;
         script.Filled -= Refresh;
+        script.Changing -= Catch;
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnRow(object? sender, PropertyChangedEventArgs what) => Refresh();
+
+    /// <summary>
+    /// A box tells a little later what was written in it. Whatever comes before that, such as Enter, has to
+    /// know it, or the last letters would be lost.
+    /// </summary>
+    private void Catch()
+    {
+        if (box is not null)
+        {
+            Changed(box);
+        }
+        catchWhen();
+    }
 
     private void Refresh()
     {
@@ -258,7 +274,11 @@ internal sealed class ScriptRowView : UserControl
             _ => "Script.Line",
         }));
         text.TextChanged += (_, _) => Changed(text);
-        text.LostFocus += (_, _) => row.Leave();
+        text.LostFocus += (_, _) =>
+        {
+            Catch();
+            row.Leave();
+        };
         text.AddHandler(TextInputEvent, OnInput, RoutingStrategies.Tunnel);
         text.AddHandler(TextBox.PastingFromClipboardEvent, OnPaste);
         return text;
@@ -285,6 +305,7 @@ internal sealed class ScriptRowView : UserControl
     /// <summary>Keyboards on a screen send a new line as a letter.</summary>
     private void OnInput(object? sender, TextInputEventArgs what)
     {
+        Catch();
         if (box is not null && what.Text is { } text && text.IndexOfAny(['\n', '\r']) >= 0)
         {
             what.Handled = true;
@@ -344,6 +365,7 @@ internal sealed class ScriptRowView : UserControl
 
     private void OnKeys(object? sender, KeyEventArgs what)
     {
+        Catch();
         var held = what.KeyModifiers;
         if (box is null || !box.IsFocused)
         {
@@ -574,8 +596,20 @@ internal sealed class ScriptRowView : UserControl
     {
         var when = new TextBox { PlaceholderText = Words.Get("Script.WhenHint"), IsUndoEnabled = false, Text = row.When, FontFamily = FontFamily.Parse("monospace") };
         AutomationProperties.SetName(when, Words.Get("Script.When"));
-        when.TextChanged += (_, _) => row.When = when.Text ?? "";
-        when.LostFocus += (_, _) => row.Leave();
+        var known = row.When;
+        catchWhen = () =>
+        {
+            if ((when.Text ?? "") is var now && now != known)
+            {
+                row.When = known = now;
+            }
+        };
+        when.TextChanged += (_, _) => catchWhen();
+        when.LostFocus += (_, _) =>
+        {
+            catchWhen();
+            row.Leave();
+        };
         var label = Label("Cond", Words.Get("Script.When"));
         label.Margin = new Thickness(0, 0, 8, 0);
         DockPanel.SetDock(label, Dock.Left);
@@ -587,7 +621,7 @@ internal sealed class ScriptRowView : UserControl
             line.IsVisible = row.Part.When is not null;
             if ((when.Text ?? "") != row.When)
             {
-                when.Text = row.When;
+                when.Text = known = row.When;
             }
         };
         return line;

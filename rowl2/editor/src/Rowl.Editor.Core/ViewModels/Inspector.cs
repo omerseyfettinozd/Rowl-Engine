@@ -92,6 +92,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
 
     ICommandBus IFieldHost.Commands => Services.Commands;
 
+    Sound.SoundRoom IFieldHost.Sounds => Services.Sounds;
+
     FieldReader IFieldHost.Reader => Reader;
 
     internal FieldReader Reader { get; private set; }

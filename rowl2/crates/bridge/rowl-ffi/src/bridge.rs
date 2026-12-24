@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rowl_convert::ConvertError;
-use rowl_editor_core::{EditError, Editor};
+use rowl_editor_core::{Ear, EditError, Editor, Hear};
 use rowl_stage::Placed;
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
@@ -99,6 +99,7 @@ pub(crate) struct Listener {
 
 pub(crate) struct Project {
     editor: Mutex<Editor>,
+    ear: Ear,
     pub(crate) listeners: Listeners<Listener>,
     /// What could not be shown in the last picture, and where the objects are in it.
     about: Mutex<(Vec<String>, Vec<Placed>)>,
@@ -202,8 +203,10 @@ pub(crate) fn shut_down() {
 }
 
 pub(crate) fn open(folder: &str) -> Outcome<u64> {
+    let editor = Editor::open(Path::new(folder))?;
     let project = Project {
-        editor: Mutex::new(Editor::open(Path::new(folder))?),
+        ear: editor.ear(),
+        editor: Mutex::new(editor),
         listeners: Listeners::new(),
         about: Mutex::default(),
     };
@@ -277,6 +280,12 @@ impl Project {
     pub(crate) fn ask(&self, question: &str) -> Outcome<String> {
         let question = read(question)?;
         Ok(lock(&self.editor).ask(question)?.to_string())
+    }
+
+    pub(crate) fn hear(&self, wanted: &str) -> Outcome<String> {
+        let wanted: Hear = read(wanted)?;
+        let sounds = |scene| lock(&self.editor).sounds(scene);
+        Ok(self.ear.hear(wanted, sounds)?.to_string())
     }
 
     pub(crate) fn refresh(&self) -> Outcome<bool> {

@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rowl_audio::Silence;
+use rowl_audio::{Order, Silence, Speaker};
 use rowl_game::{Files, is_story};
 use rowl_history::{Act, Found, History, HistoryError, Turned, Writes};
 use rowl_platform::{DirStorage, FileErrorKind, MemoryStorage, RelPath, Storage};
@@ -16,6 +16,7 @@ use serde_json::{Value as Json, json};
 
 use crate::ask::{Ask, label, moment};
 use crate::command::{Command, Done};
+use crate::ear::{Ear, Notes};
 use crate::error::EditError;
 use crate::find::Spot;
 use crate::model::{Model, steps};
@@ -422,7 +423,8 @@ impl Editor {
             place.way.extend(steps(&trial.path)?);
             work.set(&place, &trial.value)
         });
-        let play = tried.and_then(|()| Self::play(work.model, &self.files, view));
+        let play =
+            tried.and_then(|()| Self::play(work.model, &self.files, view, Box::new(Silence)));
         // It was only to be seen.
         work.drop_all();
         let play = play?;
@@ -437,8 +439,26 @@ impl Editor {
         studio.shot(&play, size).map_err(|error| failed(&error))
     }
 
+    /// Hears the files of the project, apart from everything else.
+    pub fn ear(&self) -> Ear {
+        Ear::new(self.files.clone())
+    }
+
+    /// What is heard when a scene begins, with the volumes that the author has set.
+    pub fn sounds(&self, scene: Id) -> Result<Vec<Order>, EditError> {
+        let notes = Notes::default();
+        let speaker = Box::new(notes.clone());
+        Self::play(&self.model, &self.files, &View::of(scene), speaker)?;
+        Ok(notes.take())
+    }
+
     /// A game that is where somebody wants to see it.
-    fn play(model: &Model, files: &Files, view: &View) -> Result<Play, EditError> {
+    fn play(
+        model: &Model,
+        files: &Files,
+        view: &View,
+        speaker: Box<dyn Speaker>,
+    ) -> Result<Play, EditError> {
         let scene = view.scene;
         let place = model.place(scene)?;
         let Some(ProjectFile::Scene(shown)) = model.read.get(&place.file) else {
@@ -461,7 +481,7 @@ impl Editor {
                 saves: Arc::new(MemoryStorage::default()),
                 device: Id::new_v7(),
                 scene: Some(scene),
-                speaker: Box::new(|_| Box::new(Silence)),
+                speaker: Box::new(|_| speaker),
             },
         );
         let mut play = play.map_err(|error| EditError::Picture(error.to_string()))?;

@@ -51,6 +51,8 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
     private IReadOnlyList<CharacterEntry> entries = [];
     private string? wanted;
     private bool reading;
+    private int imports;
+    private Task running = Task.CompletedTask;
     private bool stale;
 
     /// <summary>The character that is seen.</summary>
@@ -81,7 +83,8 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         maker = new NewObjects(services, told => Notice = told, command => _ = PutAsync(command), () => IsClosed);
         On<ProjectChanged>(what =>
         {
-            if (what.Id is not { } id || sheets.ContainsKey(id) || !IsKnownElsewhere(id))
+            // One value of something else, such as an object of a scene, changes nobody here.
+            if (what.Id is not { } id || sheets.ContainsKey(id))
             {
                 Read();
             }
@@ -129,8 +132,6 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
 
     public string FileOf(string asset) => AssetEntry.FileOf(Services.Project.Folder, asset);
 
-    private static bool IsKnownElsewhere(string id) => Guid.TryParse(id, out _);
-
     // --- What is there ---
 
     private async void Read()
@@ -141,6 +142,22 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
             return;
         }
         reading = true;
+        try
+        {
+            await ReadAllAsync();
+        }
+        finally
+        {
+            (reading, wanted) = (false, null);
+        }
+        if (!IsClosed)
+        {
+            Changed?.Invoke();
+        }
+    }
+
+    private async Task ReadAllAsync()
+    {
         while (stale && !IsClosed)
         {
             stale = false;
@@ -167,8 +184,6 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
                 break;
             }
         }
-        reading = false;
-        Changed?.Invoke();
     }
 
     private async Task<JsonObject?> WrittenAsync(string id)
@@ -210,7 +225,7 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
     }
 
     private static CastTile Tile(string id, string name, string detail, IReadOnlyList<Look> looks, string color = "") =>
-        new(id, name, detail, string.Join('\n', looks.Select(look => $"{look} {look.Book}")), looks, color);
+        new(id, name, detail, string.Join('\n', looks.Select(look => $"{look} {string.Join('|', look.Talk)} {string.Join('|', look.Blink)}")), looks, color);
 
     private void FillCurrent()
     {
@@ -250,7 +265,7 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
     {
         if (Current?.Id != id && sheets.TryGetValue(id, out var sheet))
         {
-            (Current, Expression, Layer, Notice) = (sheet, "", null, null);
+            (Current, Expression, Layer, Notice, wanted) = (sheet, "", null, null, null);
             FillCurrent();
         }
         Tell();
@@ -268,7 +283,7 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
 
     public void ChooseLayer(int? at)
     {
-        if (at is null || at < Current?.LayerNames.Count)
+        if (at is null || (at >= 0 && at < Current?.LayerNames.Count))
         {
             Layer = at;
             Changed?.Invoke();
@@ -330,7 +345,10 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         if (await RunAsync(new JsonObject { ["do"] = "add_file", ["kind"] = "character", ["name"] = name }) is { Made: [var id, ..] })
         {
             await SeeAsync(id);
-            Asked?.Invoke("rename");
+            if (Current?.Id == id)
+            {
+                Asked?.Invoke("rename");
+            }
         }
     }
 
@@ -361,9 +379,12 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         if (await RunAsync(SetTo(sheet.Id, $"/expressions/{Json.Step(name)}", new JsonObject())) is not null)
         {
             await WaitAsync();
-            List = CastList.Expressions;
-            ChooseExpression(name);
-            Asked?.Invoke("rename");
+            if (Current?.Id == sheet.Id)
+            {
+                List = CastList.Expressions;
+                ChooseExpression(name);
+                Asked?.Invoke("rename");
+            }
         }
     }
 
@@ -377,37 +398,50 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         if (await RunAsync(new JsonObject { ["do"] = "insert", ["target"] = sheet.Id, ["path"] = "/layers", ["value"] = new JsonObject { ["name"] = name } }) is not null)
         {
             await WaitAsync();
-            List = CastList.Layers;
-            ChooseLayer(Current?.LayerNames.Count - 1);
-            Asked?.Invoke("rename");
+            if (Current?.Id == sheet.Id)
+            {
+                List = CastList.Layers;
+                ChooseLayer(Current.LayerNames.Count - 1);
+                Asked?.Invoke("rename");
+            }
         }
     }
 
     /// <summary>Takes images into the project and uses them where they were dropped.</summary>
     public async Task ImportAsync(IReadOnlyList<string> paths, CastList where)
     {
+        // They go where they were dropped, whatever is selected by the time they are there.
+        var (sheet, layer) = (where == CastList.Characters ? null : Current, Layer);
+        imports++;
         IsBusy = true;
         try
         {
             var done = await AssetImport.RunAsync(Services.Commands, paths, "");
             var told = AssetsViewModel.InWords(done);
             var images = (await Services.Project.AssetsAsync()).Where(one => one.Kind == "image").ToDictionary(one => one.Asset);
-            await UseAsync([.. done.Assets.Where(images.ContainsKey)], where, done.Names);
+            await UseAsync([.. done.Assets.Where(images.ContainsKey)], where, done.Names, sheet, layer);
             Notice ??= told;
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
             Notice = error is BridgeException told ? Mistakes.InWords(told) : null;
         }
-        IsBusy = false;
+        finally
+        {
+            imports--;
+            IsBusy = imports > 0;
+        }
     }
 
     /// <summary>
     /// Every image becomes a character, a layer of this one, or an expression in which the selected layer
     /// (without one the front layer) is this image.
     /// </summary>
+    public Task UseAsync(IReadOnlyList<string> images, CastList where) =>
+        UseAsync(images, where, new Dictionary<string, string>(), where == CastList.Characters ? null : Current, Layer);
+
     /// <param name="called">The names of those that just came from outside.</param>
-    public async Task UseAsync(IReadOnlyList<string> images, CastList where, IReadOnlyDictionary<string, string>? called = null)
+    private async Task UseAsync(IReadOnlyList<string> images, CastList where, IReadOnlyDictionary<string, string> called, CharacterSheet? sheet, int? layerAt)
     {
         if (images.Count == 0 || IsClosed)
         {
@@ -415,10 +449,15 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         }
         string NameOf(string image)
         {
-            var name = (called?.GetValueOrDefault(image) ?? Path.GetFileNameWithoutExtension(image[(image.LastIndexOfAny(['/', ':']) + 1)..])).Replace(',', ' ').Replace('-', ' ').Replace('_', ' ').Trim();
+            var name = (called.GetValueOrDefault(image) ?? Path.GetFileNameWithoutExtension(image[(image.LastIndexOfAny(['/', ':']) + 1)..])).Replace(',', ' ').Replace('-', ' ').Replace('_', ' ').Trim();
             return name.Length > 0 ? name : image;
         }
-        if (Current is not { } sheet || where == CastList.Characters)
+        if (sheet is not null && !sheets.TryGetValue(sheet.Id, out sheet))
+        {
+            // The character is gone. The images are in the project all the same.
+            return;
+        }
+        if (sheet is null)
         {
             var names = entries.Select(one => one.Name).ToList();
             var made = new List<JsonObject>();
@@ -451,12 +490,15 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
             if (await RunAsync("add_layer", commands))
             {
                 await WaitAsync();
-                (List, Layer) = (CastList.Layers, null);
-                ChooseLayer(Current?.LayerNames.Count - 1);
+                if (Current?.Id == sheet.Id)
+                {
+                    List = CastList.Layers;
+                    ChooseLayer(Current.LayerNames.Count - 1);
+                }
             }
             return;
         }
-        var layer = sheet.LayerNames.Count == 0 ? Words.Get("Character.Body") : sheet.LayerNames[Layer ?? sheet.LayerNames.Count - 1];
+        var layer = sheet.LayerNames.Count == 0 ? Words.Get("Character.Body") : sheet.LayerNames[Math.Min(layerAt ?? int.MaxValue, sheet.LayerNames.Count - 1)];
         if (sheet.LayerNames.Count == 0)
         {
             commands.Add(new JsonObject { ["do"] = "insert", ["target"] = sheet.Id, ["path"] = "/layers", ["value"] = Asset(layer, images[0]) });
@@ -470,8 +512,11 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         if (await RunAsync("add_expression", commands))
         {
             await WaitAsync();
-            List = CastList.Expressions;
-            ChooseExpression(taken[sheet.Expressions.Count]);
+            if (Current?.Id == sheet.Id)
+            {
+                List = CastList.Expressions;
+                ChooseExpression(taken[sheet.Expressions.Count]);
+            }
         }
     }
 
@@ -526,9 +571,9 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
             {
                 ChooseExpression(name);
             }
-            else
+            else if (Current?.Id == sheet.Id)
             {
-                Tell();
+                Retell();
             }
         };
     }
@@ -536,27 +581,62 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
     private static JsonObject Rename(CharacterSheet sheet, string from, string? to) =>
         new() { ["do"] = "rename_expression", ["character"] = sheet.Id, ["from"] = from, ["to"] = to };
 
-    private async void Remove()
+    /// <summary>
+    /// One after the other, so that keys that are pressed fast do not mean what was there before.
+    /// </summary>
+    private async void InTurn(Func<Task> work)
     {
-        if (Current is not { } sheet)
+        var (before, done) = (running, new TaskCompletionSource());
+        running = done.Task;
+        try
         {
-            return;
+            await before;
+            if (!IsClosed)
+            {
+                await work();
+            }
         }
-        switch (List)
+        finally
         {
-            case CastList.Characters:
-                await RunAsync(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(sheet.Id) });
-                break;
-            case CastList.Expressions when Expression.Length > 0:
-                await RunAsync(Rename(sheet, Expression, null));
-                break;
-            case CastList.Layers when Layer is { } at:
-                Layer = null;
-                await RunAsync(new JsonObject { ["do"] = "rename_layer", ["character"] = sheet.Id, ["at"] = at });
-                break;
+            done.SetResult();
         }
-        await WaitAsync();
-        Tell();
+    }
+
+    /// <summary>The inspector goes on with what is selected here, unless it shows something else by now.</summary>
+    private void Retell()
+    {
+        if (Services.Selection.Subject is not null)
+        {
+            Tell();
+        }
+    }
+
+    private void Remove()
+    {
+        var (list, id, name) = (List, Current?.Id, NameToWrite);
+        InTurn(async () =>
+        {
+            // Pressed twice, it takes away one only.
+            if (Current is not { } sheet || (List, sheet.Id, NameToWrite) != (list, id, name))
+            {
+                return;
+            }
+            switch (list)
+            {
+                case CastList.Characters:
+                    await RunAsync(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(sheet.Id) });
+                    break;
+                case CastList.Expressions when Expression.Length > 0:
+                    await RunAsync(Rename(sheet, Expression, null));
+                    break;
+                case CastList.Layers when Layer is { } at
+                    && await RunAsync(new JsonObject { ["do"] = "rename_layer", ["character"] = sheet.Id, ["at"] = at }) is not null && Current?.Id == sheet.Id:
+                    Layer = null;
+                    break;
+            }
+            await WaitAsync();
+            Retell();
+        });
     }
 
     private async void Duplicate()
@@ -575,20 +655,30 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
             if (await RunAsync(SetTo(sheet.Id, $"/expressions/{Json.Step(name)}", sheet.WrittenOf(Expression)?.DeepClone() ?? new JsonObject())) is not null)
             {
                 await WaitAsync();
-                ChooseExpression(name);
+                if (Current?.Id == sheet.Id)
+                {
+                    ChooseExpression(name);
+                }
             }
         }
     }
 
     /// <summary>Takes the selected layer nearer to the front or to the back.</summary>
-    private async void MoveLayer(int by)
+    private void MoveLayer(int by)
     {
-        if (Current is { } sheet && Layer is { } at
-            && await RunAsync(new JsonObject { ["do"] = "reorder", ["target"] = sheet.Id, ["path"] = "/layers", ["from"] = at, ["to"] = at + by }) is not null)
+        var id = Current?.Id;
+        InTurn(async () =>
         {
-            await WaitAsync();
-            ChooseLayer(at + by);
-        }
+            if (Current is { } sheet && sheet.Id == id && Layer is { } at && at + by >= 0 && at + by < sheet.LayerNames.Count
+                && await RunAsync(new JsonObject { ["do"] = "reorder", ["target"] = sheet.Id, ["path"] = "/layers", ["from"] = at, ["to"] = at + by }) is not null)
+            {
+                await WaitAsync();
+                if (Current?.Id == id)
+                {
+                    ChooseLayer(at + by);
+                }
+            }
+        });
     }
 
     /// <summary>Another image for the selected layer, in this expression or for all of them.</summary>

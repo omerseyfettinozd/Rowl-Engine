@@ -307,6 +307,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         Panels?.Dispose();
         Panels = null;
+        services?.Dispose();
         session?.Dispose();
         (session, services, name) = (null, null, null);
         (CanUndo, CanRedo) = (false, false);
@@ -325,11 +326,12 @@ public static class BuiltInPanels
     public const string Issues = "rowl.issues";
     public const string Assets = "rowl.assets";
     public const string Characters = "rowl.characters";
+    public const string Sounds = "rowl.sound";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
         new Workspace("write", WriteLayout), new Workspace("flow", FlowLayout), new Workspace("scene", DefaultLayout),
-        new Workspace("cast", CastLayout));
+        new Workspace("cast", CastLayout), new Workspace("sound", SoundLayout));
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
@@ -345,6 +347,9 @@ public static class BuiltInPanels
 
     private static PanelLayout CastLayout { get; } = new SplitLayout(false, 0.72, new TabsLayout(Characters), new TabsLayout(Inspector, Assets));
 
+    private static PanelLayout SoundLayout { get; } = new SplitLayout(
+        false, 0.68, new TabsLayout(Sounds), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Assets)));
+
     public static void AddTo(IPanelRegistry registry)
     {
         registry.Add(new PanelDescriptor(
@@ -355,6 +360,8 @@ public static class BuiltInPanels
             Assets, "Panel.Assets", "Bag", PhonePanelBehavior.PrimaryTab, services => new AssetsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Characters, "Panel.Characters", "Person", PhonePanelBehavior.PrimaryTab, services => new CharactersViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Sounds, "Panel.Sound", "Sound", PhonePanelBehavior.PrimaryTab, services => new SoundsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(

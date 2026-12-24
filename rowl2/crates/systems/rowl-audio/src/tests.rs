@@ -7,7 +7,8 @@ use rowl_platform::RandomRead;
 
 use crate::desk::{Desk, Shared, Speeches, playhead};
 use crate::mixer::{Mixer, Numbers, VOICES};
-use crate::order::{Bed, Change, Channel, Filter, Music, Order, Sound};
+use crate::order::{Bed, Change, Channel, Duck, Filter, Music, Order, Sound};
+use crate::wave::wave;
 
 const RATE: u32 = 48_000;
 /// Frames that the speakers ask for at a time.
@@ -470,6 +471,88 @@ fn filters_change_the_music_softly() {
     });
     room.hear(0.2);
     assert!(near(*room.hear(0.05).last().unwrap(), 0.25));
+}
+
+#[test]
+fn the_music_gives_way_as_much_as_the_author_wants() {
+    let mut room = Room::new();
+    let duck = |to, down, up| Order::Duck(Duck { to, down, up });
+    room.desk.order(duck(0.2, 0.05, 0.1));
+    room.desk
+        .order(Order::Music(Some(music("flat")), Change::Cut));
+    let voice = |gain| Sound {
+        channel: Channel::Voice,
+        speaks: true,
+        gain,
+        ..sound("count")
+    };
+    room.desk.order(Order::Play(voice(0.0)));
+    let heard = room.hear(0.5);
+    assert!(near(heard[2400], 0.1) && step(&heard) < 0.001);
+    // While somebody speaks as well, and with other speakers.
+    room.desk.order(duck(0.6, f32::NAN, 0.1));
+    room.hear(0.1);
+    assert!(near(room.hear(0.05)[0], 0.3));
+    room.hear(0.6);
+    assert!(near(room.hear(0.05)[0], 0.5));
+    room.mixer = room.desk.connect(RATE, Arc::clone(&room.numbers));
+    room.desk.order(Order::Play(voice(0.0)));
+    room.hear(0.3);
+    assert!(near(room.hear(0.05)[0], 0.3));
+}
+
+#[test]
+fn it_is_known_how_loud_it_is() {
+    let mut room = Room::new();
+    room.hear(0.1);
+    assert_eq!(room.numbers.levels(), Default::default());
+    room.desk
+        .order(Order::Music(Some(music("low")), Change::Cut));
+    room.desk.order(Order::Play(sound("flat")));
+    room.desk.order(Order::Volume(Some(Channel::Sound), 0.5));
+    room.hear(0.1);
+    room.numbers.levels();
+    room.hear(0.5);
+    let levels = room.numbers.levels();
+    let [music, sound, voice, ..] = levels.channels;
+    // A tone, with the loudness that its size has.
+    assert!(near(music.peak[0], 0.4) && near(music.mean[1], 0.4 / 2.0_f32.sqrt()));
+    assert!(near(sound.peak[0], 0.25) && near(sound.peak[1], 0.125));
+    assert!(near(sound.mean[0], 0.25) && near(sound.mean[1], 0.125));
+    assert_eq!(voice, Default::default());
+    assert!(near(levels.all.peak[0], 0.65));
+    // Whoever looked has seen it.
+    assert_eq!(room.numbers.levels(), Default::default());
+    // Too much is seen, although nobody hears it.
+    for _ in 0..4 {
+        room.desk.order(Order::Play(self::sound("loud")));
+    }
+    room.desk.order(Order::Volume(None, 1.0));
+    room.hear(0.2);
+    assert!(room.numbers.levels().all.peak[0] > 1.5);
+}
+
+#[test]
+fn a_file_is_seen_from_its_beginning_to_its_end() {
+    let found = |name, parts| wave(open(name).unwrap(), parts).unwrap();
+    let count = found("count", 10);
+    assert!((count.seconds - 1.0).abs() < 0.001 && near(count.peak, 1.0));
+    assert!(near(count.mean, 1.0 / 3.0_f32.sqrt()));
+    assert_eq!(count.parts.len(), 10);
+    for (at, part) in count.parts.iter().enumerate() {
+        assert!((part - (at + 1) as f32 / 10.0).abs() < 0.01, "{at}: {part}");
+    }
+    // Less than one part, nothing at all, and more parts than anybody can see.
+    assert_eq!(found("tiny", 10).parts.len(), 1);
+    let none = found("none", 10);
+    assert_eq!((none.seconds, none.peak, none.parts.len()), (0.0, 0.0, 0));
+    assert_eq!(found("count", 0).parts.len(), 1);
+    // So long that parts were put together on the way.
+    let long = wav((0..3_000_000).map(|at| [at as f32 / 3_000_000.0, 0.0]));
+    let long = wave(Box::new(long), 100).unwrap();
+    assert!((long.seconds - 62.5).abs() < 0.001 && long.parts.len() == 100);
+    assert!((long.parts[49] - 0.5).abs() < 0.01);
+    assert!(wave(Box::new(b"no sound".to_vec()), 10).is_err());
 }
 
 #[test]
