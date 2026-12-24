@@ -120,6 +120,16 @@ impl Player {
         Ok(new)
     }
 
+    /// Goes on from a save instead of the title. Tells whether it could be read.
+    pub fn go_on_from(&mut self, slot: &str) -> bool {
+        let done = self.play.resume(slot);
+        if done {
+            self.menus = Menus::default();
+            self.talk.refresh(&self.play, Duration::ZERO);
+        }
+        done
+    }
+
     /// The name of the game.
     pub fn title(&self) -> &str {
         self.play.title()
@@ -687,6 +697,7 @@ impl WindowApp for Player {
             slop,
             ..Settings::default()
         });
+        self.play.rest(false);
         self.shown = None;
         self.hidden = false;
         (self.broken, self.busy, self.rest) = (false, None, None);
@@ -726,6 +737,7 @@ impl WindowApp for Player {
     fn closed(&mut self) {
         // On a phone the program may never come back.
         self.save_for_later();
+        self.play.rest(true);
         if let Some(eyes) = &mut self.eyes {
             eyes.screen = None;
         }

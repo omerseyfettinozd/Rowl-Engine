@@ -2,9 +2,11 @@
 #![deny(unsafe_code)]
 
 mod home;
+mod record;
 mod trial;
 mod window;
 
 pub use home::{device, saves};
+pub use record::Records;
 pub use trial::Trial;
 pub use window::{Player, Reopen};

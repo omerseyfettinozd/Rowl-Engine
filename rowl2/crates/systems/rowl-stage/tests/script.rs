@@ -451,3 +451,13 @@ fn what_is_stopped_begins_anew() {
         "{orders:?}"
     );
 }
+
+#[test]
+fn a_game_that_nobody_sees_is_not_heard() {
+    let a = [say("a", 1)];
+    let mut stage = Stage::new(game("rest", vec![scene("a", &a, &[])]));
+    stage.heard();
+    stage.play.rest(true);
+    stage.play.rest(false);
+    assert_eq!(stage.heard(), [Order::Suspend(true), Order::Suspend(false)]);
+}

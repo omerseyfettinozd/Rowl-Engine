@@ -12,7 +12,7 @@ use rowl_l10n::{Catalog, Languages};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
-use rowl_runtime::{Runtime, RuntimeBuilder};
+use rowl_runtime::{Runtime, RuntimeBuilder, TelemetryEvents};
 use rowl_save::{PlayerSettings, ReadLines, SaveFiles, SaveSetup, Slot};
 use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
@@ -261,7 +261,11 @@ impl Play {
             wanted: setup.languages,
             fonts: Fonts::default(),
             files,
-            runtime: builder.sink(listener).build().map_err(GameError::Build)?,
+            runtime: builder
+                .sink(listener)
+                .sink(TelemetryEvents)
+                .build()
+                .map_err(GameError::Build)?,
             title: String::new(),
             size,
             project: Arc::clone(game.project()),
@@ -327,6 +331,14 @@ impl Play {
         ];
         self.emit("rowl.audio.play", data);
         self.step(0.0);
+    }
+
+    /// Nothing is heard, and the music waits, as long as `rest` was asked for last; for when the
+    /// game cannot be seen.
+    pub fn rest(&mut self, rest: bool) {
+        if let Some(mouth) = self.runtime.resource_mut::<Mouth>() {
+            mouth.rest(rest);
+        }
     }
 
     /// Whether the line is still being spoken.

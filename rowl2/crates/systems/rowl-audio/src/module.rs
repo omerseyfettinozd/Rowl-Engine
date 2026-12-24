@@ -62,6 +62,11 @@ pub struct Mouth {
 }
 
 impl Mouth {
+    /// Whether nothing shall be heard, and nothing go on, for now.
+    pub fn rest(&mut self, rest: bool) {
+        self.speaker.order(Order::Suspend(rest));
+    }
+
     /// Whether a line is still being spoken.
     pub fn speaks(&self) -> bool {
         self.speaker.speaks()

@@ -6,7 +6,7 @@ pub struct TelemetryEvents;
 
 impl EventSink for TelemetryEvents {
     fn accept(&mut self, desc: &EventTypeDesc, event: &EventRecord) {
-        if !desc.policy.telemetry {
+        if !desc.policy.telemetry || !tracing::enabled!(tracing::Level::INFO) {
             return;
         }
         let mut data = event.data.clone();

@@ -16,11 +16,12 @@ rowl-platform.workspace = true
 rowl-render.workspace = true
 rowl-stage.workspace = true
 rowl-story.workspace = true
+rowl-telemetry.workspace = true
 rowl-ui.workspace = true
 rowl-util.workspace = true
 sys-locale.workspace = true
 tracing.workspace = true
-tracing-subscriber = { workspace = true, features = ["fmt"] }
+tracing-subscriber = { workspace = true, features = ["fmt", "registry"] }
 
 [lints]
 workspace = true

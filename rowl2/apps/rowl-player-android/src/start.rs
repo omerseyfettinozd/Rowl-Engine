@@ -7,9 +7,11 @@ use rowl_game::Files;
 use rowl_platform::android::{AndroidApp, packed_file};
 use rowl_platform::window::{WindowSettings, run_android};
 use rowl_platform::{MemoryStorage, Storage};
-use rowl_player::{Player, Trial, device, saves};
+use rowl_player::{Player, Records, Trial, device, saves};
 use rowl_render::GpuWish;
 use rowl_stage::{Play, Setup};
+use tracing_subscriber::filter::{LevelFilter, Targets};
+use tracing_subscriber::prelude::*;
 
 /// The game inside of the program.
 const GAME: &str = "game.rowlpkg";
@@ -60,9 +62,18 @@ fn play(android: AndroidApp, started: Instant) -> Result<(), Box<dyn Error>> {
 fn android_main(android: AndroidApp) {
     let started = Instant::now();
     // What is written here appears in the log of the phone, which has its own times.
-    let log = tracing_subscriber::fmt().with_writer(std::io::stderr);
-    let log = log.with_ansi(false).without_time();
-    log.with_max_level(tracing::Level::INFO).init();
+    let told = Targets::new()
+        .with_default(tracing::Level::INFO)
+        .with_target("rowl_runtime::telemetry", LevelFilter::OFF);
+    let log = tracing_subscriber::fmt::layer().with_writer(std::io::stderr);
+    let log = log.with_ansi(false).without_time().with_filter(told);
+    // A trial writes down everything, where a computer can fetch it.
+    let folder = android.external_data_path();
+    let folder = folder.filter(|_| cfg!(feature = "trial"));
+    let records = folder.and_then(|folder| Records::open(&folder.join("telemetry")).ok());
+    let (layer, _records) = records.unzip();
+    let all = tracing_subscriber::registry().with(log);
+    all.with(layer.with_filter(LevelFilter::INFO)).init();
     if let Err(error) = play(android, started) {
         tracing::error!("{error}");
     }
