@@ -1278,6 +1278,62 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_scene_goes_back_with_the_mouse()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        var outline = await shell.Services!.Project.OutlineAsync();
+        var (scene, title) = (outline.Scenes[0].Id, outline.Scenes[0].Title);
+        shell.Services.Selection.SelectScene(scene);
+
+        // What others call saving asks for a name.
+        window.KeyPress(Key.S, RawInputModifiers.Control, PhysicalKey.S, null);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        var name = Named<TextBox>("MomentName");
+        Assert.True(name.IsKeyboardFocusWithin);
+        window.KeyTextInput("Bölüm 1 bitti");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        var history = Panel<HistoryViewModel>(BuiltInPanels.History);
+        await Until(() => history is { IsSettled: true, Rows.Count: > 0 } && history.Rows[0].IsNamed, "the name");
+        Assert.False(name.IsVisible);
+
+        Task Do(string command) => shell.Services.Commands.DispatchAsync(new Core.Commands.EngineCommand((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(command)!));
+        var content = await shell.Services.Project.SceneAsync(scene);
+        var talk = content.Objects.SelectMany(one => one.Components).First(one => one.Type == "rowl.dialogue").Id;
+        await Do($$"""{"do": "set", "target": "{{talk}}", "path": "/data/lines/0/text", "value": "Bu akşam deniz çok sakin."}""");
+        await Do($$"""{"do": "set", "target": "{{scene}}", "path": "/title", "value": "Liman"}""");
+        await Do("""{"do": "add_variable", "name": "altin", "type": "int"}""");
+        await Do("""{"do": "trial"}""");
+        await Until(() => history is { IsSettled: true, IsTrying: true, Rows.Count: >= 5 }, "the changes");
+        window.UpdateLayout();
+        Look("history");
+        var list = Named<ListBox>("MomentList");
+        Click(list.ContainerFromIndex(history.Rows.ToList().FindIndex(one => one.IsNamed))!);
+        await Until(() => history is { IsSettled: true, Open: not null } && Named<HistoryView>().GetVisualDescendants().OfType<Image>().Any(one => one is { IsVisible: true, Source: not null }), "what is different");
+        window.UpdateLayout();
+        Look("history-since");
+        shell.Arrange(desk => desk.ToggleFull(BuiltInPanels.History));
+        window.UpdateLayout();
+        Look("history-wide");
+        Click(Named<HistoryView>().GetVisualDescendants().OfType<Button>().First(one => Avalonia.Automation.AutomationProperties.GetName(one) == Words.Get("History.OnlyThis", "Liman")));
+        await Until(() => history.Notice is not null, "the way back");
+        outline = await shell.Services.Project.OutlineAsync();
+        Assert.Equal(title, outline.Scenes.Single(one => one.Id == scene).Title);
+        Assert.Contains(outline.Variables, one => one.Name == "altin");
+
+        // Everything since the trial is dropped.
+        Click(Named<Button>("DropTrial"));
+        await Until(() => !history.IsTrying, "the end of the trial");
+        Assert.Equal("Liman", (await shell.Services.Project.OutlineAsync()).Scenes.Single(one => one.Id == scene).Title);
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        await Until(() => history.IsSettled, "in a phone");
+        window.UpdateLayout();
+        Look("history-phone");
+    }
+
+    [AvaloniaFact]
     public async Task What_the_editor_does_is_seen_in_the_log()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));

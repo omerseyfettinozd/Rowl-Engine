@@ -256,11 +256,13 @@ pub enum Command {
     Point {
         name: String,
     },
-    /// Makes the project, or only one file of it, what it was right after a moment of the
-    /// history. This can be taken back too.
+    /// Makes the project what it was right after a moment of the history, or only one file of it,
+    /// or only the scene or another thing with this `id`, wherever its file was then. This can be
+    /// taken back too.
     BackTo {
         moment: u64,
         file: Option<String>,
+        id: Option<Id>,
     },
     /// From here on the author tries something out. It is over with `keep_trial` or `drop_trial`.
     Trial,

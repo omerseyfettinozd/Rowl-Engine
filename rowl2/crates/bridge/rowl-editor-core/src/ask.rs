@@ -70,14 +70,22 @@ pub enum Ask {
     Copy { ids: Vec<Id> },
     /// How many steps can be taken back and done again, and since when something is tried out.
     Steps,
-    /// What happened, the newest first: `count` moments before the moment `before`.
+    /// What happened, the newest first: `count` moments before the moment `before`. Those that are
+    /// one step are one moment, and its `first` is where the next answer goes on. It can be only
+    /// what changed a scene, or only the moments that the author gave a name.
     History {
         before: Option<u64>,
         #[serde(default = "hundred")]
         count: usize,
+        scene: Option<Id>,
+        #[serde(default)]
+        named: bool,
     },
-    /// The texts of the files that were not as they are now right after a moment.
-    Moment { moment: u64 },
+    /// What is different now from what it was right after a moment, file by file.
+    Compare { moment: u64 },
+    /// The texts of the files that were not as they are now right after a moment, or only that of
+    /// one file.
+    Moment { moment: u64, file: Option<String> },
 }
 
 fn hundred() -> usize {
@@ -93,7 +101,7 @@ pub(crate) fn label(command: &str, name: &str) -> String {
     format!("{command}\t{name}")
 }
 
-pub(crate) fn moment(moment: Moment) -> Json {
+pub(crate) fn moment(moment: &Moment) -> Json {
     let (command, name) = moment.label.split_once('\t').unwrap_or((&moment.label, ""));
     let kind = match moment.kind {
         Kind::Change | Kind::Failed => "change",
@@ -103,7 +111,7 @@ pub(crate) fn moment(moment: Moment) -> Json {
         Kind::Point => "point",
         Kind::Thinned => "thinned",
     };
-    json!({"moment": moment.number, "at": moment.at, "kind": kind, "command": command,
+    json!({"moment": moment.number, "first": moment.number, "at": moment.at, "kind": kind, "command": command,
         "name": name, "about": moment.about, "files": moment.files})
 }
 

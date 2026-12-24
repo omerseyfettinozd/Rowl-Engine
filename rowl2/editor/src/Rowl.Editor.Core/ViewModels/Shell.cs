@@ -105,6 +105,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             IDoes? Here() => Desk.Now.Focus is { } focus && Desk.Now.Has(focus) ? Panels?.Get(focus) as IDoes : null;
             Actions.Add(id, keys, () => Here()?.Do(id), () => Here()?.Can(id) == true);
         }
+        // Everything is on the disk already, so what others call saving is to give this moment a name.
+        Actions.Add("point", "Ctrl+S", () =>
+        {
+            services!.Selection.Bring(new Subject("point"), BuiltInPanels.History);
+            services.Events.Publish(new PanelAsked(BuiltInPanels.History));
+        }, () => session is not null);
         DeskActions.AddTo(Actions, this);
     }
 
@@ -356,6 +362,7 @@ public static class BuiltInPanels
     public const string Translations = "rowl.translations";
     public const string Code = "rowl.code";
     public const string Log = "rowl.log";
+    public const string History = "rowl.history";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
@@ -366,7 +373,7 @@ public static class BuiltInPanels
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
-        new SplitLayout(false, 0.66, new TabsLayout(Script, Code), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues, Log))));
+        new SplitLayout(false, 0.66, new TabsLayout(Script, Code), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Issues, History, Log))));
 
     private static PanelLayout FlowLayout { get; } = new SplitLayout(
         false, 0.18, new TabsLayout(Scenes),
@@ -423,6 +430,8 @@ public static class BuiltInPanels
             Inspector, "Panel.Inspector", "Sliders", PhonePanelBehavior.BottomSheet, services => new InspectorViewModel(services)));
         registry.Add(new PanelDescriptor(
             Issues, "Panel.Issues", "Warn", PhonePanelBehavior.ModeOnly, services => new IssuesViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            History, "Panel.History", "History", PhonePanelBehavior.ModeOnly, services => new HistoryViewModel(services)));
         registry.Add(new PanelDescriptor(
             Log, "Panel.Log", "Terminal", PhonePanelBehavior.ModeOnly, services => new LogViewModel(services)));
     }

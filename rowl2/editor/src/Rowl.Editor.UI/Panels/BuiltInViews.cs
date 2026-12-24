@@ -23,6 +23,7 @@ public static class BuiltInViews
         views.Add(BuiltInPanels.Flow, model => new FlowView((FlowViewModel)model));
         views.Add(BuiltInPanels.Inspector, model => new InspectorView((InspectorViewModel)model, longText));
         views.Add(BuiltInPanels.Issues, model => new IssuesView((IssuesViewModel)model));
+        views.Add(BuiltInPanels.History, model => new HistoryView((HistoryViewModel)model));
         views.Add(BuiltInPanels.Log, model => new LogView((LogViewModel)model));
         views.Add(BuiltInPanels.Scene, model =>
         {

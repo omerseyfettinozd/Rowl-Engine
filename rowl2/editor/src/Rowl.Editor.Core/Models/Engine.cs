@@ -226,6 +226,28 @@ public sealed record Issue(
     }
 }
 
+/// <summary>Something that happened to the project; it can become again what it was right after it.</summary>
+/// <param name="First">Several letters are one moment; this is the first of them.</param>
+/// <param name="At">Milliseconds since 1970.</param>
+/// <param name="Kind"><c>change</c>, <c>outside</c>, <c>undo</c>, <c>redo</c>, <c>point</c> or <c>thinned</c>.</param>
+/// <param name="Command">What was done, and <paramref name="Name"/> what it was done with.</param>
+public sealed record PastMoment(ulong Moment, ulong First, long At, string Kind, string Command, string Name, string About, IReadOnlyList<string> Files);
+
+/// <summary>A file that is not as it was at a moment.</summary>
+/// <param name="ThenFile">Where it was then; null if it was not there.</param>
+/// <param name="State"><c>changed</c>, <c>moved</c>, <c>new</c> since then, or <c>gone</c>.</param>
+/// <param name="Count">There can be more than are in <paramref name="Changes"/>.</param>
+public sealed record PastFile(string File, string? ThenFile, string Kind, string? Id, string Name, string State, IReadOnlyList<PastChange> Changes, int Count);
+
+/// <summary>A value in a file that is not as it was.</summary>
+/// <param name="Object">The name of the object that it is in, if it is in one.</param>
+/// <param name="Type">The type of the component that it is in.</param>
+/// <param name="State"><c>changed</c>, <c>new</c>, <c>gone</c>, or <c>order</c> if only that is different.</param>
+public sealed record PastChange(string Object, string Type, string At, string State, JsonElement? Then, JsonElement? Now);
+
+/// <param name="Trial">The moment at which somebody began to try something, if that is not over.</param>
+public sealed record PastSteps(int Undo, int Redo, ulong? Trial);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(ProjectOutline))]
 [JsonSerializable(typeof(SceneContent))]
@@ -247,6 +269,10 @@ public sealed record Issue(
 [JsonSerializable(typeof(IReadOnlyList<ScriptEntry>))]
 [JsonSerializable(typeof(IReadOnlyList<ScriptMistake>))]
 [JsonSerializable(typeof(ScriptText))]
+[JsonSerializable(typeof(IReadOnlyList<PastMoment>))]
+[JsonSerializable(typeof(IReadOnlyList<PastFile>))]
+[JsonSerializable(typeof(PastSteps))]
+[JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(Dictionary<string, IReadOnlyList<string>>))]
 [JsonSerializable(typeof(IReadOnlyList<TranslationRow>))]
 public sealed partial class EngineJson : JsonSerializerContext;

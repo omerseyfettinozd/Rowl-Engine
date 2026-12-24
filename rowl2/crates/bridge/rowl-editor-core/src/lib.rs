@@ -14,6 +14,7 @@ mod find;
 mod json_edit;
 mod links;
 mod model;
+mod past;
 mod translate;
 mod variables;
 mod work;

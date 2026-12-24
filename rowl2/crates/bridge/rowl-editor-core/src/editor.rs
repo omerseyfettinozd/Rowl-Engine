@@ -15,7 +15,7 @@ use rowl_util::Id;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
-use crate::ask::{Ask, as_json, label, moment};
+use crate::ask::{Ask, as_json, label};
 use crate::command::{Command, Done};
 use crate::ear::{Ear, Notes};
 use crate::error::EditError;
@@ -179,8 +179,8 @@ impl View {
 pub struct Editor {
     storage: Arc<DirStorage>,
     files: Files,
-    model: Model,
-    history: History,
+    pub(crate) model: Model,
+    pub(crate) history: History,
     found: Found,
     /// Opened with the first picture.
     studio: Option<Studio>,
@@ -278,7 +278,12 @@ impl Editor {
                 let moment = self.history.point(&label("point", &name))?;
                 return Ok(json!({"made": [], "about": "", "moment": moment}));
             }
-            Command::BackTo { moment, file } => {
+            Command::BackTo {
+                moment,
+                id: Some(id),
+                ..
+            } => return self.thing_back(moment, id),
+            Command::BackTo { moment, file, .. } => {
                 return self.back_to("back_to", moment, file.as_deref());
             }
             Command::Trial | Command::KeepTrial | Command::DropTrial => {
@@ -326,8 +331,18 @@ impl Editor {
 
     fn attempt(&mut self, command: Command) -> Result<Done, EditError> {
         let (name, join) = (command.label().to_owned(), command.joins());
+        self.change(&name, join, |work| work.run(command))
+    }
+
+    /// Does something as one step, or nothing of it.
+    pub(crate) fn change(
+        &mut self,
+        name: &str,
+        join: bool,
+        make: impl FnOnce(&mut Work<'_>) -> Result<Done, EditError>,
+    ) -> Result<Done, EditError> {
         let mut work = Work::new(&mut self.model);
-        let done = work.run(command);
+        let done = make(&mut work);
         let done = match done.and_then(|done| work.no_doubles().map(|()| done)) {
             Ok(done) => done,
             Err(error) => {
@@ -336,7 +351,7 @@ impl Editor {
             }
         };
         let changed = work.changed();
-        let label = label(&name, &done.name);
+        let label = label(name, &done.name);
         let act = Act {
             label: &label,
             about: &done.about,
@@ -515,14 +530,17 @@ impl Editor {
                 let [undo, redo] = self.steps();
                 json!({"undo": undo, "redo": redo, "trial": self.trial()})
             }
-            Ask::History { before, count } => {
-                let moments = self.history.moments();
-                let older = moments
-                    .skip_while(|moment| before.is_some_and(|before| moment.number >= before));
-                Json::Array(older.take(count).map(moment).collect())
-            }
-            Ask::Moment { moment } => {
-                let then = self.history.texts_at(moment)?;
+            Ask::History {
+                before,
+                count,
+                scene,
+                named,
+            } => self.happened(before, count, scene, named)?,
+            Ask::Compare { moment } => self.compare(moment)?,
+            Ask::Moment { moment, file } => {
+                let is_asked = |path: &str| file.as_deref().is_none_or(|file| file == path);
+                let mut then = self.history.texts_at(moment)?;
+                then.retain(|path, _| is_asked(path));
                 let now = &self.model.texts;
                 let text = |bytes: &Vec<u8>| String::from_utf8_lossy(bytes).into_owned();
                 let mut files = serde_json::Map::new();
@@ -531,7 +549,8 @@ impl Editor {
                         files.insert(path.clone(), text(bytes).into());
                     }
                 }
-                for path in now.keys().filter(|path| !then.contains_key(*path)) {
+                let new = now.keys().filter(|path| !then.contains_key(*path));
+                for path in new.filter(|path| is_asked(path)) {
                     files.insert(path.clone(), Json::Null);
                 }
                 Json::Object(files)

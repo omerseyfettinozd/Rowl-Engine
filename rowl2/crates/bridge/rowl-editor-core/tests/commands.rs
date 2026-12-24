@@ -607,9 +607,9 @@ fn the_history_can_be_read_and_gone_back_to() {
         .iter()
         .map(|own| &own["command"])
         .collect();
-    assert_eq!(kinds, ["add_scene", "set", "set", "point"]);
-    assert_eq!(moments[3]["name"], "ilk");
-    assert_eq!(moments[2]["name"], "Bahçe");
+    assert_eq!(kinds, ["add_scene", "set", "point", "add_object"]);
+    assert_eq!(moments[2]["name"], "ilk");
+    assert_eq!(moments[1]["name"], "Bahçe");
     let older = book.ask(json!({"ask": "history", "before": point, "count": 1}));
     assert_eq!(older[0]["command"], "add_object");
 
@@ -618,6 +618,8 @@ fn the_history_can_be_read_and_gone_back_to() {
     assert_eq!(then["chapters/bolum-1/yeni.scene.json"], Json::Null);
     let file = "chapters/bolum-1/bahce.scene.json";
     assert!(then[file].as_str().unwrap().contains("\"Bahçe\""));
+    let only = book.ask(json!({"ask": "moment", "moment": point, "file": file}));
+    assert_eq!(only, json!({ file: then[file] }));
     book.try_run(json!({"do": "back_to", "moment": point, "file": file}))
         .unwrap();
     assert_eq!(title(&mut book, &one), "Bahçe");
@@ -645,6 +647,255 @@ fn the_history_can_be_read_and_gone_back_to() {
     book.editor = Editor::open(&book.folder).unwrap();
     assert_eq!(book.editor.steps(), steps);
     book.check();
+}
+
+#[test]
+fn the_history_of_a_scene_is_its_own() {
+    let (mut book, _, one, two) = story();
+    let moments = |book: &mut Book, ask: Json| -> Vec<(String, String)> {
+        let all = book.ask(ask);
+        let all = all.as_array().unwrap().iter();
+        let text = |value: &Json| value.as_str().unwrap().to_owned();
+        all.map(|own| (text(&own["command"]), text(&own["name"])))
+            .collect()
+    };
+    let pair = |command: &str, name: &str| (command.to_owned(), name.to_owned());
+    let rename = |id: &str, name: &str| {
+        json!({"do": "set", "target": id, "path": "/title",
+        "value": name, "join": true})
+    };
+    for name in ["K", "Kö", "Köy"] {
+        book.run(rename(&one, name));
+    }
+    book.try_run(json!({"do": "point", "name": "ilk hâli"}))
+        .unwrap();
+    book.run(rename(&two, "Sokak"));
+    let own = moments(
+        &mut book,
+        json!({"ask": "history", "scene": one, "count": 2}),
+    );
+    assert_eq!(own, [pair("set", "Bahçe"), pair("add_object", "Kutu")]);
+    let named = moments(&mut book, json!({"ask": "history", "named": true}));
+    assert_eq!(named, [pair("point", "ilk hâli")]);
+
+    // The letters are one moment, and the next answer goes on before the first of them.
+    let all = book.ask(json!({"ask": "history", "count": 3}));
+    assert_eq!(all[2]["command"], "set");
+    let numbers = [&all[2]["moment"], &all[2]["first"]].map(|own| own.as_u64().unwrap());
+    assert_eq!(numbers[0] - numbers[1], 2);
+    let older = book.ask(json!({"ask": "history", "count": 1, "before": numbers[1]}));
+    assert_eq!(older[0]["moment"], numbers[1] - 1);
+
+    // Its file goes to another folder, and what happened before is still known.
+    let far = book.run(json!({"do": "add_chapter", "title": "Uzak"}));
+    let before = moments(&mut book, json!({"ask": "history", "scene": one}));
+    book.run(json!({"do": "move", "id": one, "into": far}));
+    let after = moments(&mut book, json!({"ask": "history", "scene": one}));
+    assert_eq!(after[0].0, "move");
+    assert_eq!(after[1..], before);
+    let nobody = Id::new_v7().to_string();
+    let wrong: rowl_editor_core::Ask =
+        serde_json::from_value(json!({"ask": "history", "scene": nobody})).unwrap();
+    assert!(book.editor.ask(wrong).is_err());
+}
+
+/// What a comparison says about the things with these names.
+fn differing(book: &mut Book, moment: &Json) -> Vec<[String; 3]> {
+    let all = book.ask(json!({"ask": "compare", "moment": moment}));
+    let all = all.as_array().unwrap().iter();
+    let mut all: Vec<[String; 3]> = all
+        .map(|own| ["kind", "name", "state"].map(|name| own[name].as_str().unwrap().to_owned()))
+        .collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn a_moment_is_compared_with_now() {
+    let (mut book, chapter, one, two) = story();
+    book.put_asset("images/a.png", &[0, 255, 1]);
+    let point = book.try_run(json!({"do": "point", "name": "a"})).unwrap()["moment"].clone();
+    assert_eq!(differing(&mut book, &point), Vec::<[String; 3]>::new());
+
+    let says = book.component(&one, 0, "rowl.dialogue");
+    let long = "ş".repeat(400);
+    book.run(json!({"do": "set", "target": says, "path": "/data/lines/0/text", "value": long}));
+    book.run(
+        json!({"do": "insert", "target": says, "path": "/data/lines", "at": 0,
+        "value": {"text": "Önce"}}),
+    );
+    let changes = |book: &mut Book| -> Vec<Json> {
+        let all = book.ask(json!({"ask": "compare", "moment": point}));
+        let all = all.as_array().unwrap();
+        let own = all.iter().find(|own| own["id"] == *one).unwrap();
+        assert_eq!(own["count"], own["changes"].as_array().unwrap().len());
+        own["changes"].as_array().unwrap().clone()
+    };
+    let part = |at: &str, state: &str, then: Json, now: Json| {
+        json!({"object": "Kutu", "type": "rowl.dialogue", "at": at, "state": state,
+            "then": then, "now": now})
+    };
+    let parts = book.at(&one)["objects"][0]["components"].clone();
+    let at = parts.as_array().unwrap().iter();
+    let at = at.clone().position(|own| own["id"] == *says).unwrap();
+    let lines = format!("/objects/0/components/{at}/data/lines");
+    let short = format!("{}…", "ş".repeat(300));
+    let new = part(&format!("{lines}/0"), "new", Json::Null, json!("Önce"));
+    let other = part(
+        &format!("{lines}/1/text"),
+        "changed",
+        json!("Selam."),
+        json!(short),
+    );
+    assert_eq!(changes(&mut book), [new, other]);
+
+    // The order of things, what is gone, and a value that is a list.
+    let line = book.at(&says)["data"]["lines"][1]["content_id"].clone();
+    book.run(json!({"do": "reorder", "target": says, "path": "/data/lines", "from": 0, "to": 1}));
+    let found = changes(&mut book);
+    assert!(
+        found.iter().all(|own| own["state"] != "order"),
+        "only one was there"
+    );
+    assert_eq!(book.at(&says)["data"]["lines"][0]["content_id"], line);
+    let second = book.try_run(json!({"do": "point", "name": "b"})).unwrap()["moment"].clone();
+    book.run(json!({"do": "reorder", "target": says, "path": "/data/lines", "from": 0, "to": 1}));
+    let all = book.ask(json!({"ask": "compare", "moment": second}));
+    assert_eq!(
+        all[0]["changes"],
+        json!([part(&lines, "order", Json::Null, Json::Null)])
+    );
+    book.run(json!({"do": "remove", "ids": [says]}));
+    let found = changes(&mut book);
+    assert_eq!(
+        (&found[0]["state"], &found[0]["then"]),
+        (&json!("gone"), &json!("rowl.dialogue"))
+    );
+
+    // Files that came, went, and are somewhere else.
+    let far = book.run(json!({"do": "add_chapter", "title": "Uzak"}));
+    book.run(json!({"do": "move", "id": two, "into": far}));
+    book.run(json!({"do": "remove", "ids": [one]}));
+    book.try_run(json!({"do": "remove_assets", "assets": ["asset:images/a.png"]}))
+        .unwrap();
+    let street = title(&mut book, &two);
+    let found = differing(&mut book, &point);
+    let is = |kind: &str, name: &str, state: &str| {
+        assert!(
+            found.contains(&[kind, name, state].map(str::to_owned)),
+            "{kind} {name}: {found:?}"
+        );
+    };
+    is("asset", "a.png", "gone");
+    is("chapter", "Uzak", "new");
+    is("scene", "Bahçe", "gone");
+    is("scene", street.as_str().unwrap(), "moved");
+    assert!(book.at(&chapter).is_object());
+}
+
+#[test]
+fn everything_with_an_id_goes_back_by_it() {
+    let (mut book, chapter, one, _) = story();
+    let mut all = vec![(chapter, "/title"), (one, "/title")];
+    for kind in ["character", "style", "screen"] {
+        let new = book.run(json!({"do": "add_file", "kind": kind, "name": "A"}));
+        all.push((new, "/name"));
+    }
+    let project = book.ask(json!({"ask": "outline"}))["project"]["id"].clone();
+    all.push((project.as_str().unwrap().to_owned(), "/name"));
+    let point = book.try_run(json!({"do": "point", "name": "a"})).unwrap()["moment"].clone();
+    for (id, path) in all {
+        let before = book.at(&id);
+        book.run(json!({"do": "set", "target": id, "path": path, "value": "Başka"}));
+        let since = book.ask(json!({"ask": "compare", "moment": point}));
+        assert_eq!(
+            (&since[0]["id"], &since[0]["name"]),
+            (&json!(id), &json!("Başka"))
+        );
+        book.run(json!({"do": "back_to", "moment": point, "id": id}));
+        assert_eq!(book.at(&id), before);
+    }
+}
+
+#[test]
+fn only_one_scene_goes_back() {
+    let (mut book, chapter, one, two) = story();
+    let before = book.at(&one);
+    let point = book.try_run(json!({"do": "point", "name": "a"})).unwrap()["moment"].clone();
+    let back = |id: &str| json!({"do": "back_to", "moment": point, "id": id});
+    let rename = |id: &str, name: &str| {
+        json!({"do": "set", "target": id, "path": "/title",
+        "value": name})
+    };
+    // There is nothing to do yet.
+    let steps = book.editor.steps();
+    book.run(back(&one));
+    assert_eq!(book.editor.steps(), steps);
+
+    book.run(rename(&one, "Köy"));
+    book.run(rename(&two, "Sokak"));
+    let answer = book.try_run(back(&one)).unwrap();
+    assert_eq!(answer["about"], one);
+    assert_eq!(title(&mut book, &one), "Bahçe");
+    assert_eq!(title(&mut book, &two), "Sokak");
+    let last = book.ask(json!({"ask": "history", "count": 1}));
+    assert_eq!(
+        [&last[0]["command"], &last[0]["name"]],
+        ["back_to", "Bahçe"]
+    );
+    book.try_run(json!({"do": "undo"})).unwrap();
+    assert_eq!(title(&mut book, &one), "Köy");
+
+    // Its file went to another folder.
+    let far = book.run(json!({"do": "add_chapter", "title": "Uzak"}));
+    book.run(json!({"do": "move", "id": one, "into": far}));
+    book.run(back(&one));
+    assert_eq!(book.at(&one), before);
+    assert_eq!(
+        book.files()
+            .values()
+            .filter(|text| text.contains("\"Bahçe\""))
+            .count(),
+        1
+    );
+    book.check();
+
+    // It is gone with its chapter, and another scene has its place.
+    book.run(json!({"do": "remove", "ids": [chapter]}));
+    assert!(book.files().keys().all(|path| !path.contains("bahce")));
+    let same = book.run(json!({"do": "add_chapter", "title": "Bölüm 1"}));
+    let other = book.run(json!({"do": "add_scene", "title": "Bahçe", "chapter": same}));
+    book.run(back(&one));
+    assert_eq!(book.at(&one), before);
+    assert_eq!(title(&mut book, &other), "Bahçe");
+    assert_eq!(book.at(&chapter)["id"], *chapter);
+    // The next one comes to it.
+    book.run(back(&two));
+    let files = book.files();
+    let ends = ["/chapter.json", "/ev.scene.json"];
+    let own = files
+        .keys()
+        .filter(|path| ends.iter().any(|end| path.ends_with(end)));
+    let own: Vec<&String> = own.collect();
+    assert_eq!(
+        own,
+        [
+            "chapters/bolum-1-2/chapter.json",
+            "chapters/bolum-1-2/ev.scene.json",
+            "chapters/bolum-1/chapter.json",
+            "chapters/uzak/chapter.json",
+        ]
+    );
+    book.check();
+
+    // What was not there then cannot go back to it.
+    let new = book.try_run(back(&other));
+    assert!(matches!(new, Err(EditError::NotFound(_))));
+    let nobody = Id::new_v7().to_string();
+    assert!(matches!(
+        book.try_run(back(&nobody)),
+        Err(EditError::NotFound(_))
+    ));
 }
 
 #[test]

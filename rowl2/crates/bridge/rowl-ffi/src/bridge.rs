@@ -394,3 +394,22 @@ impl Project {
         told.to_string()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn what_is_done_is_told_by_its_name() {
+        let name = |what: Json| named(&what, "do");
+        assert_eq!(name(json!({"do": "set", "value": "secret"})), "set");
+        assert_eq!(name(json!({"do": "set", "label": "a"})), "set");
+        assert_eq!(name(json!({"do": "many", "label": "order"})), "many: order");
+        assert_eq!(name(json!({"do": "many"})), "many");
+        assert_eq!(name(json!([1])), "");
+        let long = ms(Instant::now() - Duration::from_secs(2));
+        assert!((2_000.0..60_000.0).contains(&long), "{long}");
+    }
+}

@@ -132,6 +132,22 @@ pub struct Moment {
     pub about: String,
     /// The files that changed.
     pub files: Vec<String>,
+    /// Those of them that were not there before.
+    pub came: Vec<String>,
+    /// Those of them that were not there afterwards.
+    pub went: Vec<String>,
+    /// Moments that are taken back together have the same.
+    pub step: u64,
+}
+
+/// What a file was at a moment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Past {
+    /// It was not there.
+    Nothing,
+    Text(Vec<u8>),
+    /// A picture or something else that is no text.
+    Other,
 }
 
 /// What was found when a history was opened.
@@ -753,14 +769,20 @@ impl History {
             !std::mem::replace(&mut hidden, failed) && !failed
         });
         entries.map(|entry| {
-            let files = entry.changes.iter().map(|change| change.path.clone());
+            let only = |which: fn(&Change) -> bool| {
+                let changes = entry.changes.iter().filter(|change| which(change));
+                changes.map(|change| change.path.clone()).collect()
+            };
             Moment {
                 number: entry.number,
                 at: entry.at,
                 kind: entry.kind,
                 label: entry.label.clone(),
                 about: entry.about.clone(),
-                files: files.collect(),
+                files: only(|_| true),
+                came: only(|change| matches!(change.edit, Edit::Whole { old: None, .. })),
+                went: only(|change| matches!(change.edit, Edit::Whole { new: None, .. })),
+                step: entry.step,
             }
         })
     }
@@ -783,6 +805,38 @@ impl History {
         }
         files.retain(|path, content| self.now.get(path) != content.as_ref());
         Ok(files)
+    }
+
+    /// What a file was until a moment that took it away.
+    pub fn text_before(&self, number: u64, path: &str) -> Option<&str> {
+        let entry = self.entries.iter().find(|entry| entry.number == number)?;
+        let change = entry.changes.iter().find(|change| change.path == path)?;
+        match &change.edit {
+            Edit::Whole {
+                old: Some(Content::Text(text)),
+                ..
+            } => Some(text),
+            _ => None,
+        }
+    }
+
+    /// Whether a file is there now, as far as it was ever changed.
+    pub fn has(&self, path: &str) -> bool {
+        self.now.contains_key(path)
+    }
+
+    /// The files that are not now as they were right after a moment, with what they were.
+    pub fn files_at(&self, number: u64) -> Result<BTreeMap<String, Past>, HistoryError> {
+        let files = self.state_at(number)?.into_iter();
+        let files = files.map(|(path, content)| {
+            let was = match content {
+                None => Past::Nothing,
+                Some(Content::Text(text)) => Past::Text(text.into_bytes()),
+                Some(Content::Blob(_)) => Past::Other,
+            };
+            (path, was)
+        });
+        Ok(files.collect())
     }
 
     /// The texts of the project right after a moment.

@@ -11,4 +11,4 @@ mod change;
 mod history;
 mod store;
 
-pub use history::{Act, Found, History, HistoryError, Kind, Moment, Texts, Turned, Writes};
+pub use history::{Act, Found, History, HistoryError, Kind, Moment, Past, Texts, Turned, Writes};

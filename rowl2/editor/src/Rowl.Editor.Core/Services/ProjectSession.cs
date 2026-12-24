@@ -83,6 +83,20 @@ public interface IProject
     /// <summary>Plays something, or tells how loud it is; see <see cref="Sound.SoundRoom"/>.</summary>
     Task<JsonNode?> HearAsync(JsonObject wanted);
 
+    /// <summary>What happened, the newest first.</summary>
+    /// <param name="before">Only what was before this moment.</param>
+    /// <param name="scene">Only what changed this scene.</param>
+    /// <param name="named">Only what the author gave a name.</param>
+    Task<IReadOnlyList<PastMoment>> HistoryAsync(int count, ulong? before = null, string? scene = null, bool named = false);
+
+    /// <summary>What is different now from what it was right after a moment.</summary>
+    Task<IReadOnlyList<PastFile>> CompareAsync(ulong moment);
+
+    /// <summary>What was in a file right after a moment; null if that is what is in it now, or if it was not there.</summary>
+    Task<string?> TextAtAsync(ulong moment, string file);
+
+    Task<PastSteps> StepsAsync();
+
     /// <summary>Looks for changes of other programs.</summary>
     Task RefreshAsync();
 }
@@ -217,6 +231,19 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<IReadOnlyList<TranslationRow>> TranslationsAsync(string language) => Ask(
         project => Read(project.Ask(new JsonObject { ["ask"] = "translations", ["language"] = language }.ToJsonString()), EngineJson.Default.IReadOnlyListTranslationRow));
+
+    public Task<IReadOnlyList<PastMoment>> HistoryAsync(int count, ulong? before = null, string? scene = null, bool named = false) => Ask(project => Read(
+        project.Ask(new JsonObject { ["ask"] = "history", ["count"] = count, ["before"] = before, ["scene"] = scene, ["named"] = named }.ToJsonString()),
+        EngineJson.Default.IReadOnlyListPastMoment));
+
+    public Task<IReadOnlyList<PastFile>> CompareAsync(ulong moment) => Ask(
+        project => Read(project.Ask(new JsonObject { ["ask"] = "compare", ["moment"] = moment }.ToJsonString()), EngineJson.Default.IReadOnlyListPastFile));
+
+    public Task<string?> TextAtAsync(ulong moment, string file) => Ask(project => Read(
+        project.Ask(new JsonObject { ["ask"] = "moment", ["moment"] = moment, ["file"] = file }.ToJsonString()),
+        EngineJson.Default.DictionaryStringString).GetValueOrDefault(file));
+
+    public Task<PastSteps> StepsAsync() => Ask(project => Read(project.Ask("""{"ask": "steps"}"""), EngineJson.Default.PastSteps));
 
     public Task<JsonNode?> HearAsync(JsonObject wanted)
     {
