@@ -701,7 +701,8 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
             var done = await AssetImport.RunAsync(Services.Commands, paths, "");
             Notice = AssetsViewModel.InWords(done);
             if (done.Assets is [var only] && !IsClosed && scene is not null && scene == Services.Selection.Scene
-                && (await Services.Project.AssetsAsync()).FirstOrDefault(one => one.Asset == only) is { Kind: "image" } image)
+                && (await Services.Project.AssetsAsync()).FirstOrDefault(one => one.Asset == only) is { Kind: "image" } image
+                && !IsClosed && scene == Services.Selection.Scene)
             {
                 AddImage(image, at);
             }

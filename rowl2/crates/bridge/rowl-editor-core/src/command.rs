@@ -174,6 +174,20 @@ pub enum Command {
         assets: Vec<String>,
         to: Option<String>,
     },
+    /// Gives an expression of a character another name, or takes it away without `to`. Lines and
+    /// objects that ask for it follow.
+    RenameExpression {
+        character: Id,
+        from: String,
+        to: Option<String>,
+    },
+    /// Gives a layer of a character another name, or takes it away without `to`. The expressions
+    /// follow.
+    RenameLayer {
+        character: Id,
+        at: usize,
+        to: Option<String>,
+    },
     /// Writes a script such as `asset:scripts/shop.luau`, a new one too.
     WriteScript {
         asset: String,
@@ -244,6 +258,8 @@ impl Command {
             Self::ReplaceAsset { .. } => "replace_asset",
             Self::MoveAsset { .. } => "move_asset",
             Self::RemoveAssets { .. } => "remove_assets",
+            Self::RenameExpression { .. } => "rename_expression",
+            Self::RenameLayer { .. } => "rename_layer",
             Self::WriteScript { .. } => "write_script",
             Self::Many { label, .. } => label,
             Self::Undo => "undo",
@@ -380,6 +396,7 @@ impl Work<'_> {
                 ..
             } => {
                 let (place, from) = value_at(self, &target, &path, true)?;
+                self.open_look(&place)?;
                 self.complete(&place, &mut value, false);
                 let name = self.name_of(&from);
                 self.set(&place, &value)?;
@@ -408,6 +425,7 @@ impl Work<'_> {
                 at,
             } => {
                 let (place, from) = value_at(self, &target, &path, true)?;
+                self.open_look(&place)?;
                 self.complete(&place, &mut value, true);
                 let at = match (at, self.json(&place)?) {
                     (Some(at), _) => at,
@@ -558,6 +576,26 @@ impl Work<'_> {
             Command::ReplaceAsset { asset, from } => {
                 self.replace_asset(&asset, &from)?;
                 about_asset(asset)
+            }
+            Command::RenameExpression {
+                character,
+                from,
+                to,
+            } => {
+                self.rename_expression(character, &from, to.as_deref())?;
+                Done {
+                    about: character.to_string(),
+                    name: to.unwrap_or(from),
+                    ..Done::default()
+                }
+            }
+            Command::RenameLayer { character, at, to } => {
+                self.rename_layer(character, at, to.as_deref())?;
+                Done {
+                    about: character.to_string(),
+                    name: to.unwrap_or_default(),
+                    ..Done::default()
+                }
             }
             Command::MoveAsset { from, to } => {
                 self.move_asset(&from, &to)?;

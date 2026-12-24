@@ -1370,3 +1370,183 @@ fn what_can_be_chosen_is_in_the_outline() {
     assert_eq!(book.ask(json!({"ask": "problems"})), json!([]));
     book.check();
 }
+
+/// A character with two layers and two expressions, who stands in a scene and speaks there.
+fn actress() -> (Book, String, String) {
+    let (mut book, _, one, _) = story();
+    let who = book.run(json!({"do": "add_file", "kind": "character", "name": "Lale", "data": {
+        "layers": [{"name": "gövde", "image": "asset:images/a.png"}, {"name": "yüz/ağız"}],
+        "expressions": {"mutlu": {"yüz/ağız": "asset:images/b.png"}, "kışlık": {"gövde": {"opacity": 0.5}, "yüz/ağız": null}}}}));
+    book.run(
+        json!({"do": "add_object", "scene": one, "name": "Lale", "components": [
+        {"type": "rowl.character", "data": {"definition": who, "expression": "kışlık,mutlu"}}]}),
+    );
+    let lines = |own: Json| {
+        let mut data = json!({"lines": [{"text": "A", "expression": "mutlu"}, {"text": "B"}, {"text": "C", "expression": "mutluluk"}]});
+        data.as_object_mut()
+            .unwrap()
+            .extend(own.as_object().unwrap().clone());
+        json!({"do": "add_object", "scene": one, "name": "Konuşma", "components": [{"type": "rowl.dialogue", "data": data}]})
+    };
+    book.run(lines(json!({"speaker_character": who})));
+    book.run(lines(json!({"speaker": "Lale"})));
+    book.run(lines(json!({"speaker": "Başkası"})));
+    (book, who, one)
+}
+
+fn asked(book: &mut Book, scene: &str) -> Vec<Json> {
+    let scene = book.at(scene);
+    let objects = scene["objects"].as_array().unwrap()[1..].iter();
+    let of = |object: &Json| {
+        let mut own = object["components"].as_array().unwrap().iter();
+        let own = own.find(|own| own["type"] == "rowl.character" || own["type"] == "rowl.dialogue");
+        let data = &own.unwrap()["data"];
+        match data.get("lines") {
+            Some(lines) => lines[0]["expression"].clone(),
+            None => data["expression"].clone(),
+        }
+    };
+    objects.map(of).collect()
+}
+
+#[test]
+fn an_expression_has_the_same_name_everywhere() {
+    let (mut book, who, one) = actress();
+    let uses = |book: &mut Book, name: &str| {
+        book.ask(json!({"ask": "uses", "what": who, "expression": name}))
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(
+        (
+            uses(&mut book, "mutlu"),
+            uses(&mut book, "kışlık"),
+            uses(&mut book, "yok")
+        ),
+        (3, 1, 0)
+    );
+    let command = |from: &str, to: Json| json!({"do": "rename_expression", "character": who, "from": from, "to": to});
+    for (from, to) in [
+        ("yok", "a"),
+        ("mutlu", "kışlık"),
+        ("mutlu", " "),
+        ("mutlu", "a, b"),
+    ] {
+        assert!(
+            book.try_run(command(from, to.into())).is_err(),
+            "{from} {to}"
+        );
+    }
+    book.run(command("mutlu", " 1 ".into()));
+    assert_eq!(asked(&mut book, &one), ["kışlık, 1", "1", "1", "mutlu"]);
+    let all = book.at(&who)["expressions"].clone();
+    assert_eq!(all["1"], json!({"yüz/ağız": "asset:images/b.png"}));
+    assert_eq!(all.as_object().unwrap().len(), 2);
+    // Another one that only begins like it is not the same.
+    assert_eq!(uses(&mut book, "1"), 3);
+
+    book.run(command("1", Json::Null));
+    assert_eq!(asked(&mut book, &one), ["kışlık", "", "", "mutlu"]);
+    assert_eq!(book.at(&who)["expressions"].as_object().unwrap().len(), 1);
+    assert!(
+        book.try_run(json!({"do": "rename_expression", "character": one, "from": "a"}))
+            .is_err()
+    );
+    book.check_steps();
+}
+
+#[test]
+fn a_layer_has_the_same_name_in_every_expression() {
+    let (mut book, who, _) = actress();
+    let command =
+        |at: usize, to: Json| json!({"do": "rename_layer", "character": who, "at": at, "to": to});
+    assert!(book.try_run(command(1, "gövde".into())).is_err());
+    assert!(book.try_run(command(1, "".into())).is_err());
+    assert!(book.try_run(command(2, "x".into())).is_err());
+    book.run(command(1, "yüz".into()));
+    let now = book.at(&who);
+    assert_eq!(now["layers"][1], json!({"name": "yüz"}));
+    assert_eq!(
+        now["expressions"],
+        json!({"mutlu": {"yüz": "asset:images/b.png"}, "kışlık": {"gövde": {"opacity": 0.5}, "yüz": null}})
+    );
+    book.run(command(1, Json::Null));
+    let now = book.at(&who);
+    assert_eq!(now["layers"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        now["expressions"],
+        json!({"mutlu": {}, "kışlık": {"gövde": {"opacity": 0.5}}})
+    );
+    // Two of the same name are told apart only by their place.
+    book.run(json!({"do": "insert", "target": who, "path": "/layers", "value": {"name": "gövde"}}));
+    book.run(command(0, "alt".into()));
+    assert_eq!(
+        book.at(&who)["expressions"]["kışlık"],
+        json!({"gövde": {"opacity": 0.5}})
+    );
+    book.check_steps();
+}
+
+#[test]
+fn values_of_a_character_that_are_not_there_yet_are_made() {
+    let (mut book, who, _) = actress();
+    for (path, value) in [
+        ("/speaking/scale", json!(1.1)),
+        ("/layers/0/flipbook/fps", json!(8)),
+        ("/expressions/yeni/yüz~1ağız", json!("asset:images/a.png")),
+        ("/expressions/7", json!({})),
+    ] {
+        book.run(json!({"do": "set", "target": who, "path": path, "value": value}));
+    }
+    let now = book.at(&who);
+    assert_eq!(now["speaking"]["scale"], 1.1);
+    assert_eq!(now["layers"][0]["flipbook"]["fps"], 8);
+    assert_eq!(now["expressions"]["yeni"]["yüz/ağız"], "asset:images/a.png");
+    assert_eq!(now["expressions"]["7"], json!({}));
+    book.check_steps();
+}
+
+#[test]
+fn a_layer_of_an_expression_can_have_every_value() {
+    let (mut book, who, _) = actress();
+    let mut set = |path: &str, value: Json| {
+        book.run(json!({"do": "set", "target": who, "path": path, "value": value}));
+        book.at(&who)["expressions"].clone()
+    };
+    // It was only an image.
+    let now = set("/expressions/mutlu/yüz~1ağız/opacity", json!(0.5));
+    assert_eq!(
+        now["mutlu"]["yüz/ağız"],
+        json!({"image": "asset:images/b.png", "opacity": 0.5})
+    );
+    // It was as always.
+    let now = set("/expressions/mutlu/gövde/shift", json!([1, 2]));
+    assert_eq!(
+        now["mutlu"]["gövde"],
+        json!({"image": "asset:images/a.png", "shift": [1, 2]})
+    );
+    // It was not seen at all.
+    let now = set(
+        "/expressions/kışlık/yüz~1ağız/image",
+        json!("asset:images/a.png"),
+    );
+    assert_eq!(
+        now["kışlık"]["yüz/ağız"],
+        json!({"image": "asset:images/a.png"})
+    );
+    let now = set("/expressions/kışlık/gövde/flipbook/fps", json!(3));
+    assert_eq!(
+        now["kışlık"]["gövde"],
+        json!({"opacity": 0.5, "flipbook": {"fps": 3}})
+    );
+    // All of it at once is only what it is.
+    let now = set("/expressions/mutlu/gövde", json!("asset:images/b.png"));
+    assert_eq!(now["mutlu"]["gövde"], "asset:images/b.png");
+    book.run(json!({"do": "insert", "target": who, "path": "/expressions/mutlu/gövde/talk", "value": "asset:images/a.png"}));
+    assert_eq!(
+        book.at(&who)["expressions"]["mutlu"]["gövde"],
+        json!({"image": "asset:images/b.png", "talk": ["asset:images/a.png"]})
+    );
+    book.check_steps();
+}

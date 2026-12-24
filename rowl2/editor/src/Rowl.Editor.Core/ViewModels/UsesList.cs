@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using Rowl.Editor.Core.Models;
+using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Services;
+
+namespace Rowl.Editor.Core.ViewModels;
+
+/// <summary>Lists the places where something is used, to go there.</summary>
+internal static class UsesList
+{
+    /// <param name="what">An id or an asset.</param>
+    /// <param name="expression">Only where this expression of the character is asked for.</param>
+    public static async Task ShowAsync(IEditorServices services, string what, string name, Func<bool> isClosed, string? expression = null)
+    {
+        var places = await services.Project.UsesAsync(what, expression);
+        var outline = await services.Project.OutlineAsync();
+        var scenes = new Dictionary<string, SceneContent>();
+        foreach (var scene in places.Select(place => place.Scene).OfType<string>().Distinct())
+        {
+            scenes[scene] = await services.Project.SceneAsync(scene);
+        }
+        if (isClosed())
+        {
+            return;
+        }
+        var items = places.Select(place =>
+        {
+            var scene = place.Scene is { } id ? scenes[id] : null;
+            var item = scene?.Objects.FirstOrDefault(one => one.Id == place.About || one.Components.Any(part => part.Id == place.About));
+            var who = outline.Characters.FirstOrDefault(one => one.Path == place.File)?.Name;
+            return new PaletteItem(scene is null ? "Person" : "Image", scene?.Title ?? who ?? place.File, item?.Name ?? "", "", () =>
+            {
+                if (scene is not null)
+                {
+                    services.Selection.SelectScene(scene.Id);
+                    services.Selection.SelectObject(item?.Id);
+                    services.Events.Publish(new PanelAsked(BuiltInPanels.Scene));
+                }
+            });
+        }).ToList();
+        services.Events.Publish(new PickAsked(new ChoiceList(
+            items.Count > 0 ? Words.Get("Assets.UsedAt", name) : Words.Get("Assets.UsedNowhere", name),
+            query => items.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase)),
+            () => { })));
+    }
+
+    /// <summary>Lets somebody choose an image of the project.</summary>
+    public static async Task PickImageAsync(IEditorServices services, Func<bool> isClosed, Action<string> tell, Action<AssetEntry> take)
+    {
+        var images = (await services.Project.AssetsAsync()).Where(one => one.Kind == "image").ToList();
+        if (isClosed())
+        {
+            return;
+        }
+        if (images.Count == 0)
+        {
+            tell(Words.Get("Scene.NoImages"));
+            return;
+        }
+        services.Events.Publish(new PickAsked(new ChoiceList(
+            Words.Get("Scene.PickImage"),
+            query => images.Where(one => one.Asset.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                .Select(one => new PaletteItem("Image", one.Name, one.Folder, "", () => take(one)) { Picture = AssetEntry.FileOf(services.Project.Folder, one.Asset) }),
+            () => { })));
+    }
+}

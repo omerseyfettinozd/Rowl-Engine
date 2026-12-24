@@ -11,12 +11,21 @@ public interface ISelectionService
     /// <summary>The line that somebody is at, or the component with the options.</summary>
     string? Line { get; }
 
+    /// <summary>A file of its own that somebody works on, such as a character; objects and lines take its place.</summary>
+    Subject? Subject { get; }
+
+    void SelectSubject(Subject? subject);
+
     void SelectLine(string? line);
 
     void SelectScene(string? scene);
 
     void SelectObject(string? item);
 }
+
+/// <param name="Id">The id of the file.</param>
+/// <param name="Part">The way to a part of it, such as <c>/layers/0</c>; empty for all of it.</param>
+public sealed record Subject(string Id, string Part = "");
 
 public sealed class SelectionService(IEventBus events) : ISelectionService
 {
@@ -26,11 +35,22 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
 
     public string? Line { get; private set; }
 
+    public Subject? Subject { get; private set; }
+
+    public void SelectSubject(Subject? subject)
+    {
+        if (subject != Subject)
+        {
+            Subject = subject;
+            events.Publish(new SelectionChanged(Scene, Object));
+        }
+    }
+
     public void SelectLine(string? line)
     {
         if (line != Line)
         {
-            Line = line;
+            (Line, Subject) = (line, null);
             events.Publish(new LineChanged(line));
         }
     }
@@ -39,16 +59,16 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
     {
         if (scene != Scene)
         {
-            (Scene, Object, Line) = (scene, null, null);
+            (Scene, Object, Line, Subject) = (scene, null, null, null);
             events.Publish(new SelectionChanged(Scene, Object));
         }
     }
 
     public void SelectObject(string? item)
     {
-        if (item != Object)
+        if (item != Object || Subject is not null)
         {
-            Object = item;
+            (Object, Subject) = (item, null);
             events.Publish(new SelectionChanged(Scene, Object));
         }
     }

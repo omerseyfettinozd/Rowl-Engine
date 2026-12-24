@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Rowl.Editor.Core.ViewModels;
 
 namespace Rowl.Editor.UI.Panels;
@@ -23,11 +24,14 @@ internal static class Carried
     /// <summary>Lets something be dropped on a control. Whatever it does not want goes on to what is around it.</summary>
     /// <param name="isPlace">Whether anything can be dropped there.</param>
     /// <param name="wants">Whether these assets can be.</param>
-    /// <param name="files">Gets the paths of files and folders from other programs, which are only there until it is done.</param>
+    /// <param name="files">
+    /// Asked at once where something was dropped; what it answers gets the paths of files and folders from
+    /// other programs, which are only there until it is done.
+    /// </param>
     /// <param name="over">Told when something that can be dropped comes and goes.</param>
     public static void Accept(
         Interactive on, Func<DragEventArgs, bool> isPlace, Func<IReadOnlyList<AssetTile>, bool> wants,
-        Action<Point, IReadOnlyList<AssetTile>> assets, Func<Point, IReadOnlyList<string>, Task> files, Action<bool>? over = null)
+        Action<Point, IReadOnlyList<AssetTile>> assets, Func<Point, Func<IReadOnlyList<string>, Task>> files, Action<bool>? over = null)
     {
         bool Fits(DragEventArgs what) => !what.Handled && isPlace(what)
             && (what.DataTransfer.TryGetValue(Tiles) is { } tiles ? wants(tiles) : what.DataTransfer.Contains(DataFormat.File));
@@ -43,9 +47,9 @@ internal static class Carried
         DragDrop.AddDragLeaveHandler(on, (_, _) => over?.Invoke(false));
         DragDrop.AddDropHandler(on, async (_, what) =>
         {
-            over?.Invoke(false);
             if (!Fits(what))
             {
+                over?.Invoke(false);
                 return;
             }
             what.Handled = true;
@@ -53,10 +57,21 @@ internal static class Carried
             if (what.DataTransfer.TryGetValue(Tiles) is { } tiles)
             {
                 assets(at, tiles);
+                over?.Invoke(false);
             }
-            else if (what.DataTransfer.TryGetFiles() is { } items)
+            else
             {
-                await WithPathsAsync(items, paths => files(at, paths));
+                var use = files(at);
+                over?.Invoke(false);
+                try
+                {
+                    await WithPathsAsync(what.DataTransfer.TryGetFiles() ?? [], use);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // They could not be copied: no room is left, or nobody may read them.
+                    ((on as Visual)?.FindAncestorOfType<MainView>(includeSelf: true)?.DataContext as ShellViewModel)?.Tell(error.Message);
+                }
             }
         });
     }
@@ -101,7 +116,14 @@ internal static class Carried
         {
             if (copies.Length > 0)
             {
-                Directory.Delete(copies, recursive: true);
+                try
+                {
+                    Directory.Delete(copies, recursive: true);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // The system clears its folder for such things.
+                }
             }
         }
     }

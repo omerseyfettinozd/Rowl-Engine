@@ -267,7 +267,11 @@ internal sealed class ScenePanel : UserControl
             _ => model.Title is not null,
             tiles => tiles is [{ Kind: "image" }],
             (at, tiles) => model.AddImage(new(tiles[0].Asset, tiles[0].Kind, tiles[0].Size, tiles[0].Count), stage.InGame(at)),
-            async (at, paths) => await model.DropAsync(paths, stage.InGame(at)),
+            at =>
+            {
+                var place = stage.InGame(at);
+                return paths => model.DropAsync(paths, place);
+            },
             isOver =>
             {
                 drop.IsVisible = isOver;

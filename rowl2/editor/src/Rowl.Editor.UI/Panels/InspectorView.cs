@@ -81,6 +81,7 @@ internal sealed class ComponentCard : Border
     public ComponentCard(ComponentViewModel component, InspectorViewModel model, ILongTextHost longText)
     {
         var chevron = new Icon { Kind = "Down", Size = 12 };
+        var title = new TextBlock { FontWeight = FontWeight.SemiBold };
         var off = new TextBlock { Classes = { "quiet" }, Text = Words.Get("Inspector.Off"), VerticalAlignment = VerticalAlignment.Center };
         var head = new Button
         {
@@ -89,10 +90,9 @@ internal sealed class ComponentCard : Border
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { chevron, new Icon { Kind = component.Icon, Size = 14 }, new TextBlock { Text = component.Title, FontWeight = FontWeight.SemiBold }, off },
+                Children = { chevron, new Icon { Kind = component.Icon, Size = 14 }, title, off },
             },
         };
-        AutomationProperties.SetName(head, component.Title);
         head.Click += (_, _) => component.Toggle();
         var bar = new DockPanel();
         if (component.IsPart)
@@ -107,6 +107,8 @@ internal sealed class ComponentCard : Border
         Rows.Follow(component.Fields, fields, field => new FieldView(field, model, longText));
         void Show()
         {
+            title.Text = component.Title;
+            AutomationProperties.SetName(head, component.Title);
             chevron.Kind = component.IsOpen ? "Down" : "Chev";
             AutomationProperties.SetItemStatus(head, Words.Get(component.IsOpen ? "Panel.Opened" : "Panel.Closed"));
             (fields.IsVisible, off.IsVisible) = (component.IsOpen, !component.IsEnabled);
@@ -343,7 +345,7 @@ public sealed class FieldView : UserControl
                 row.Children.Add(thumb);
                 Follow(field, nameof(field.Text), () => (thumb.IsVisible, thumb.File) = (field.Picture is not null, field.Picture));
             }
-            Carried.Accept(row, _ => true, tiles => tiles is [var one] && one.Kind == kind, (_, tiles) => field.Take(tiles[0].Asset), async (_, paths) => await field.TakeFileAsync(paths[0]));
+            Carried.Accept(row, _ => true, tiles => tiles is [var one] && one.Kind == kind, (_, tiles) => field.Take(tiles[0].Asset), _ => paths => field.TakeFileAsync(paths[0]));
         }
         row.Children.Add(pick);
         return row;

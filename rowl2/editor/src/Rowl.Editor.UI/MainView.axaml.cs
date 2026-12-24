@@ -47,8 +47,10 @@ public sealed partial class MainView : UserControl
         DataContext = shell;
         InitializeComponent();
         // What nobody else wants goes into the project.
-        Carried.Accept(this, _ => shell.Panels is not null && Front.Child is null, _ => false, (_, _) => { }, async (_, paths) => await shell.ImportAsync(paths));
+        Carried.Accept(this, _ => shell.Panels is not null && Front.Child is null, _ => false, (_, _) => { }, _ => shell.ImportAsync);
         AddHandler(KeyDownEvent, OnEscape, RoutingStrategies.Bubble, handledEventsToo: true);
+        Tools.SizeChanged += (_, _) => FitTools();
+        Workspaces.SizeChanged += (_, _) => FitTools();
         saving.Tick += (_, _) =>
         {
             Save();
@@ -70,6 +72,20 @@ public sealed partial class MainView : UserControl
         // The device may have another theme now.
         (Front.Child?.DataContext as SettingsViewModel)?.Refresh();
         saving.Start();
+    }
+
+    /// <summary>Where not everything fits beside each other, the workspaces have a row of their own below the rest.</summary>
+    private void FitTools()
+    {
+        var rest = Tools.Children.Where(one => one != Workspaces && one != Notice && one.IsVisible).Sum(one => one.DesiredSize.Width + Tools.ItemSpacing);
+        var fits = rest + Workspaces.DesiredSize.Width <= Tools.Bounds.Width;
+        var last = Tools.Children.IndexOf(Notice) - 1;
+        var (now, wanted) = (Tools.Children.IndexOf(Workspaces), fits ? Tools.Children.IndexOf(Redo) + 1 : last);
+        // Behind Redo it counts itself, unless it is there already.
+        if (now != wanted && Tools.Bounds.Width > 0)
+        {
+            Tools.Children.Move(now, wanted);
+        }
     }
 
     /// <summary>Not so large that a phone could not show a whole row any more.</summary>

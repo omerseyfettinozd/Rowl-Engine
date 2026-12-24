@@ -324,10 +324,12 @@ public static class BuiltInPanels
     public const string Inspector = "rowl.inspector";
     public const string Issues = "rowl.issues";
     public const string Assets = "rowl.assets";
+    public const string Characters = "rowl.characters";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
-        new Workspace("write", WriteLayout), new Workspace("flow", FlowLayout), new Workspace("scene", DefaultLayout));
+        new Workspace("write", WriteLayout), new Workspace("flow", FlowLayout), new Workspace("scene", DefaultLayout),
+        new Workspace("cast", CastLayout));
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
@@ -341,6 +343,8 @@ public static class BuiltInPanels
         false, 0.22, new SplitLayout(true, 0.45, new TabsLayout(Scenes), new TabsLayout(Objects)),
         new SplitLayout(false, 0.64, new SplitLayout(true, 0.66, new TabsLayout(Scene), new TabsLayout(Assets)), new TabsLayout(Inspector, Issues)));
 
+    private static PanelLayout CastLayout { get; } = new SplitLayout(false, 0.72, new TabsLayout(Characters), new TabsLayout(Inspector, Assets));
+
     public static void AddTo(IPanelRegistry registry)
     {
         registry.Add(new PanelDescriptor(
@@ -349,6 +353,8 @@ public static class BuiltInPanels
             Objects, "Panel.Objects", "Layers", PhonePanelBehavior.BottomSheet, services => new ObjectsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Assets, "Panel.Assets", "Bag", PhonePanelBehavior.PrimaryTab, services => new AssetsViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Characters, "Panel.Characters", "Person", PhonePanelBehavior.PrimaryTab, services => new CharactersViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(

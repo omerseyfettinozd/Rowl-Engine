@@ -68,30 +68,14 @@ internal sealed class NewObjects(IEditorServices services, Action<string> tell, 
         {
             return;
         }
-        IReadOnlyList<AssetEntry> assets;
         try
         {
-            assets = await services.Project.AssetsAsync();
+            await UsesList.PickImageAsync(services, () => IsOver(here), tell, image => AddImage(image));
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
-            return;
+            // Nothing is to be chosen then.
         }
-        if (IsOver(here))
-        {
-            return;
-        }
-        var images = assets.Where(one => one.Kind == "image").ToList();
-        if (images.Count == 0)
-        {
-            tell(Words.Get("Scene.NoImages"));
-            return;
-        }
-        services.Events.Publish(new PickAsked(new ChoiceList(
-            Words.Get("Scene.PickImage"),
-            query => images.Where(one => one.Asset.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                .Select(one => new PaletteItem("Image", one.Name, one.Folder, "", () => AddImage(one)) { Picture = AssetEntry.FileOf(services.Project.Folder, one.Asset) }),
-            () => { })));
     }
 
     /// <summary>Puts an image into the middle of the picture; one that is too large is made smaller.</summary>

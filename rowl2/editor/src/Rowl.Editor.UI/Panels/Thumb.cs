@@ -48,7 +48,7 @@ internal sealed class Thumb : Panel
             var picture = await Thumbs.LoadAsync(file, () => own == turn);
             if (own == turn)
             {
-                Take(picture);
+                Take(picture?.Bitmap);
             }
         }
     }
@@ -76,27 +76,36 @@ internal sealed class Thumb : Panel
     }
 }
 
-/// <summary>Small pictures that were made already. They are made beside the interface, a few at a time.</summary>
+/// <param name="Size">How large the image itself is, in pixels.</param>
+internal sealed record Picture(Bitmap Bitmap, PixelSize Size);
+
+/// <summary>Pictures that were made already. They are made beside the interface, a few at a time.</summary>
 internal static class Thumbs
 {
-    private const int Width = 224;
-    private const int Most = 800;
+    public const int Small = 224;
 
-    private sealed record Made(Bitmap? Picture, DateTime Time, long Size, long Turn);
+    /// <summary>As much as all of them may take together, in pixels.</summary>
+    private const long Most = 40_000_000;
 
-    private static readonly ConcurrentDictionary<string, Made> All = new();
+    private sealed record Made(Picture? Picture, DateTime Time, long Length, long Turn)
+    {
+        public long Pixels => Picture is null ? 1 : (long)Picture.Bitmap.PixelSize.Width * Picture.Bitmap.PixelSize.Height;
+    }
+
+    private static readonly ConcurrentDictionary<(string File, int Width), Made> All = new();
     private static readonly SemaphoreSlim Workers = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
     private static long turns;
 
-    public static Bitmap? Known(string? file) => file is not null && All.TryGetValue(file, out var made) ? made.Picture : null;
+    public static Bitmap? Known(string? file) => file is not null && All.TryGetValue((file, Small), out var made) ? made.Picture?.Bitmap : null;
 
     /// <param name="isWanted">Somebody who scrolls fast does not need most of them.</param>
-    public static async Task<Bitmap?> LoadAsync(string file, Func<bool> isWanted)
+    /// <param name="width">Larger images are made as small as this.</param>
+    public static async Task<Picture?> LoadAsync(string file, Func<bool> isWanted, int width = Small)
     {
         await Workers.WaitAsync();
         try
         {
-            return isWanted() ? await Task.Run(() => Load(file)) : null;
+            return isWanted() ? await Task.Run(() => Load(file, width)) : null;
         }
         finally
         {
@@ -105,38 +114,61 @@ internal static class Thumbs
     }
 
     [SuppressMessage("Design", "CA1031", Justification = "Whatever is wrong with a file, it only has no picture.")]
-    private static Bitmap? Load(string file)
+    private static Picture? Load(string file, int width)
     {
-        var about = new FileInfo(file);
-        if (!about.Exists)
-        {
-            All.TryRemove(file, out _);
-            return null;
-        }
-        var (time, size) = (about.LastWriteTimeUtc, about.Length);
-        if (All.TryGetValue(file, out var made) && made.Time == time && made.Size == size)
-        {
-            All[file] = made with { Turn = Interlocked.Increment(ref turns) };
-            return made.Picture;
-        }
-        Bitmap? picture = null;
+        var key = (file, width);
+        var (time, length) = (default(DateTime), 0L);
         try
         {
-            using var stream = about.OpenRead();
-            picture = Bitmap.DecodeToWidth(stream, Width, BitmapInterpolationMode.MediumQuality);
+            var about = new FileInfo(file);
+            (time, length) = (about.LastWriteTimeUtc, about.Length);
+        }
+        catch (Exception)
+        {
+            // It is not there, or was taken away right now.
+            All.TryRemove(key, out _);
+            return null;
+        }
+        if (All.TryGetValue(key, out var made) && made.Time == time && made.Length == length)
+        {
+            All[key] = made with { Turn = Interlocked.Increment(ref turns) };
+            return made.Picture;
+        }
+        Picture? picture = null;
+        try
+        {
+            picture = Read(file, width);
         }
         catch (Exception)
         {
         }
-        All[file] = new Made(picture, time, size, Interlocked.Increment(ref turns));
-        if (All.Count > Most)
+        All[key] = new Made(picture, time, length, Interlocked.Increment(ref turns));
+        var all = All.Sum(one => one.Value.Pixels);
+        foreach (var old in all > Most ? All.OrderBy(one => one.Value.Turn).ToList() : [])
         {
             // Those that are still seen somewhere stay alive there.
-            foreach (var old in All.OrderBy(one => one.Value.Turn).Take(Most / 4).ToList())
+            if (all <= Most * 3 / 4 || old.Key == key)
             {
-                All.TryRemove(old.Key, out _);
+                break;
             }
+            all -= old.Value.Pixels;
+            All.TryRemove(old.Key, out _);
         }
         return picture;
+    }
+
+    private static Picture Read(string file, int width)
+    {
+        var whole = new Bitmap(file);
+        var size = whole.PixelSize;
+        if (size.Width <= width)
+        {
+            return new Picture(whole, size);
+        }
+        using (whole)
+        {
+            var height = Math.Max(1, (int)((long)size.Height * width / size.Width));
+            return new Picture(whole.CreateScaledBitmap(new PixelSize(width, height), BitmapInterpolationMode.MediumQuality), size);
+        }
     }
 }

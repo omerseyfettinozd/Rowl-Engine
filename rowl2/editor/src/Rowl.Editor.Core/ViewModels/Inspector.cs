@@ -41,6 +41,9 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         {
         }
 
+        /// <summary>What it is called, if that is not said by its kind.</summary>
+        public string? Title { get; init; }
+
         public string Id => Content.Id;
 
         public string Type => Content.Type;
@@ -105,8 +108,13 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         {
             var done = await AssetImport.RunAsync(Services.Commands, [path], "");
             Notice = AssetsViewModel.InWords(done);
-            return done.Assets is [var asset] && !IsClosed
-                && (await Services.Project.AssetsAsync()).Any(one => one.Asset == asset && $"asset:{one.Kind}" == type) ? asset : null;
+            if (done.Assets is not [var asset] || IsClosed)
+            {
+                return null;
+            }
+            var fits = (await Services.Project.AssetsAsync()).Any(one => one.Asset == asset && $"asset:{one.Kind}" == type);
+            Notice = fits ? Notice : Words.Get("Inspector.OtherKind");
+            return fits ? asset : null;
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
@@ -126,7 +134,9 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         while (old && !IsClosed)
         {
             old = false;
-            var (scene, item, line) = (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line);
+            (string?, string?, string?, Subject?) Now() => (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line, Services.Selection.Subject);
+            var asked = Now();
+            var (scene, item, line, subject) = asked;
             try
             {
                 if (stale)
@@ -135,8 +145,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                     outline = await Services.Project.OutlineAsync();
                     kinds = await Services.Project.TypesAsync();
                 }
-                var all = scene is null ? [] : await ReadAsync(scene, item, line);
-                if ((scene, item, line) == (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line) && !IsClosed)
+                var all = subject is not null ? await ReadAsync(subject) : scene is null ? [] : await ReadAsync(scene, item, line);
+                if (asked == Now() && !IsClosed)
                 {
                     contents = all;
                     HasObject = all.Any(one => one.Type == Object);
@@ -146,7 +156,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             }
             catch (BridgeException error) when (error.Code == BridgeError.NotFound)
             {
-                if ((scene, item, line) != (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line) || IsClosed)
+                if (asked != Now() || IsClosed)
                 {
                     continue;
                 }
@@ -162,6 +172,9 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         }
         reading = false;
     }
+
+    private async Task<IReadOnlyList<Card>> ReadAsync(Subject subject) =>
+        await Services.Project.WrittenAsync(subject.Id) is JsonObject written ? CharacterCards.Of(subject.Id, written, subject.Part, kinds) : [];
 
     private async Task<IReadOnlyList<Card>> ReadAsync(string scene, string? item, string? line)
     {
@@ -312,7 +325,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         Scene => "Image",
         "rowl.transform" => "Move",
         "rowl.sprite" => "Image",
-        "rowl.character" => "Person",
+        "rowl.character" or CharacterCards.Whole => "Person",
+        CharacterCards.Layer => "Layers",
         "rowl.choice" => "Choice",
         "rowl.music" => "Music",
         "rowl.sound" or "rowl.ambience" => "Sound",
@@ -324,7 +338,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         _ => "Puzzle",
     };
 
-    internal static bool IsPart(string type) => type is not (Line or Object or Scene);
+    internal static bool IsPart(string type) => type is not (Line or Object or Scene) && !type.StartsWith("file.", StringComparison.Ordinal);
 
     internal void Enable(string component, bool on) =>
         Run(new JsonObject { ["do"] = "set", ["target"] = component, ["path"] = "/enabled", ["value"] = on });
@@ -411,14 +425,14 @@ public sealed partial class ComponentViewModel : ObservableObject
         var content = card.Content;
         way = card.Way;
         (Id, this.panel, Icon) = (content.Id, panel, icon);
-        Title = content.Label is { } label ? Words.Get(label) : Words.Get("Inspector.UnknownType", content.Type);
         IsPart = InspectorViewModel.IsPart(content.Type);
         Take(card, rows, isOpen);
     }
 
     public string Id { get; }
 
-    public string Title { get; }
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "";
 
     public string Icon { get; }
 
@@ -453,6 +467,7 @@ public sealed partial class ComponentViewModel : ObservableObject
     internal void Take(InspectorViewModel.Card card, IReadOnlyList<FieldValue> rows, bool isOpen)
     {
         (IsOpen, IsEnabled) = (isOpen, card.Content.Enabled);
+        Title = card.Title ?? (card.Content.Label is { } label ? Words.Get(label) : Words.Get("Inspector.UnknownType", card.Type));
         if (way != card.Way)
         {
             // It has another place now, and another one is where it was.

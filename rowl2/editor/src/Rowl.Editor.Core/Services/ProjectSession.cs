@@ -38,7 +38,8 @@ public interface IProject
     Task<IReadOnlyList<AssetEntry>> AssetsAsync();
 
     /// <summary>Every place that uses something: an id, or <c>asset:</c> and a path.</summary>
-    Task<IReadOnlyList<Place>> UsesAsync(string what);
+    /// <param name="expression">Only where this expression of the character <paramref name="what"/> is asked for.</param>
+    Task<IReadOnlyList<Place>> UsesAsync(string what, string? expression = null);
 
     /// <summary>The kinds of components, those of the project itself too.</summary>
     Task<IReadOnlyList<ComponentKind>> TypesAsync();
@@ -117,8 +118,8 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     public Task<IReadOnlyList<ComponentKind>> TypesAsync() =>
         Ask(project => Read(project.Ask("""{"ask": "types"}"""), EngineJson.Default.IReadOnlyListComponentKind));
 
-    public Task<IReadOnlyList<Place>> UsesAsync(string what) =>
-        Ask(project => Read(project.Ask(new JsonObject { ["ask"] = "uses", ["what"] = what }.ToJsonString()), EngineJson.Default.IReadOnlyListPlace));
+    public Task<IReadOnlyList<Place>> UsesAsync(string what, string? expression = null) =>
+        Ask(project => Read(project.Ask(new JsonObject { ["ask"] = "uses", ["what"] = what, ["expression"] = expression }.ToJsonString()), EngineJson.Default.IReadOnlyListPlace));
 
     public Task<IReadOnlyList<AssetEntry>> AssetsAsync() =>
         Ask(project => Read(project.Ask("""{"ask": "assets"}"""), EngineJson.Default.IReadOnlyListAssetEntry));

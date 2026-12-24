@@ -183,6 +183,10 @@ internal sealed class TilePanel : VirtualizingPanel
         {
             return null;
         }
+        if (at < 0)
+        {
+            return ScrollIntoView(direction == NavigationDirection.Last ? Items.Count - 1 : 0);
+        }
         var to = direction switch
         {
             NavigationDirection.First => 0,

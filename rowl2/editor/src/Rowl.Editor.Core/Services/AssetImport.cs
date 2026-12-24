@@ -7,7 +7,11 @@ namespace Rowl.Editor.Core.Services;
 
 /// <param name="Assets">What they are called in the project.</param>
 /// <param name="Refused">The names of files that nobody can use here.</param>
-public sealed record ImportAnswer(IReadOnlyList<string> Assets, IReadOnlyList<string> Refused);
+public sealed record ImportAnswer(IReadOnlyList<string> Assets, IReadOnlyList<string> Refused)
+{
+    /// <summary>What the file of each asset was called outside, where names may have any letter.</summary>
+    public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+}
 
 /// <summary>Takes files from anywhere on the device into the project.</summary>
 public static class AssetImport
@@ -21,13 +25,14 @@ public static class AssetImport
     public static async Task<ImportAnswer> RunAsync(ICommandBus commands, IReadOnlyList<string> paths, string folder)
     {
         var files = await Task.Run(() => paths.SelectMany(path => Find(path, folder)).ToList());
+        var names = new Dictionary<string, string>();
         if (files.Count == 0)
         {
             return new([], []);
         }
         try
         {
-            return new(await RunAsync(commands, files), []);
+            return new(await RunAsync(commands, files, names), []) { Names = names };
         }
         catch (BridgeException error) when (error.Code != BridgeError.Panic && files.Count > 1)
         {
@@ -43,7 +48,7 @@ public static class AssetImport
         {
             try
             {
-                assets.AddRange(await RunAsync(commands, files.GetRange(from, count)));
+                assets.AddRange(await RunAsync(commands, files.GetRange(from, count), names));
             }
             catch (BridgeException error) when (error.Code != BridgeError.Panic)
             {
@@ -58,10 +63,11 @@ public static class AssetImport
         }
         await Try(0, files.Count / 2);
         await Try(files.Count / 2, files.Count - (files.Count / 2));
-        return new(assets, refused);
+        return new(assets, refused) { Names = names };
     }
 
-    private static async Task<IReadOnlyList<string>> RunAsync(ICommandBus commands, IReadOnlyList<(string Path, string Folder)> files)
+    private static async Task<IReadOnlyList<string>> RunAsync(
+        ICommandBus commands, IReadOnlyList<(string Path, string Folder)> files, Dictionary<string, string> names)
     {
         var all = files.Select(file => (JsonNode)new JsonObject
         {
@@ -71,6 +77,10 @@ public static class AssetImport
         });
         var command = new EngineCommand(new JsonObject { ["do"] = "many", ["label"] = "import", ["commands"] = new JsonArray([.. all]) });
         await commands.DispatchAsync(command);
+        foreach (var (asset, file) in command.Assets.Zip(files))
+        {
+            names[asset] = Path.GetFileNameWithoutExtension(file.Path).Normalize();
+        }
         return command.Assets;
     }
 

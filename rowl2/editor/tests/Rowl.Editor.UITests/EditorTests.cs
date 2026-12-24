@@ -846,6 +846,134 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_character_is_made_from_images()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-4").TryRun());
+        window.UpdateLayout();
+        var cast = Panel<CharactersViewModel>(BuiltInPanels.Characters);
+        await Until(() => cast.IsSettled, "the characters");
+        foreach (var known in cast.Characters.Select(one => one.Id).ToList())
+        {
+            cast.ChooseCharacter(known);
+            cast.List = CastList.Characters;
+            cast.Do("remove");
+            await Until(() => cast.IsSettled && cast.Characters.All(one => one.Id != known), "only our own");
+        }
+        window.UpdateLayout();
+        Look("cast-empty");
+
+        var outside = Directory.CreateDirectory(Path.Combine(place, "outside")).FullName;
+        async Task<DataTransfer> Drawn(params (string Name, Action<DrawingContext> Draw)[] images)
+        {
+            var all = new DataTransfer();
+            foreach (var (name, draw) in images)
+            {
+                var path = Path.Combine(outside, name + ".png");
+                using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(300, 400));
+                using (var context = bitmap.CreateDrawingContext())
+                {
+                    draw(context);
+                }
+                bitmap.Save(path, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+                all.Add(DataTransferItem.CreateFile((await window.StorageProvider.TryGetFileFromPathAsync(path))!));
+            }
+            return all;
+        }
+        void Drop(IDataTransfer what, Visual at)
+        {
+            foreach (var step in new[] { Avalonia.Input.Raw.RawDragEventType.DragEnter, Avalonia.Input.Raw.RawDragEventType.DragOver, Avalonia.Input.Raw.RawDragEventType.Drop })
+            {
+                window.DragDrop(Middle(at), step, what, DragDropEffects.Copy | DragDropEffects.Move);
+            }
+        }
+        async Task Settled(Func<bool> reached, string what)
+        {
+            await Until(() => cast is { IsSettled: true, IsBusy: false } && reached(), what);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        void Body(DrawingContext context)
+        {
+            context.DrawEllipse(Brushes.SteelBlue, null, new Point(150, 390), 110, 150);
+            context.DrawEllipse(Brushes.PeachPuff, null, new Point(150, 150), 80, 95);
+        }
+        Action<DrawingContext> Face(double smile) => context =>
+        {
+            context.DrawEllipse(Brushes.Black, null, new Point(120, 140), 8, 12);
+            context.DrawEllipse(Brushes.Black, null, new Point(180, 140), 8, 12);
+            context.DrawGeometry(null, new Pen(Brushes.Firebrick, 6), Geometry.Parse(FormattableString.Invariant($"M115,195 Q150,{195 + smile} 185,195")));
+        };
+        void Hair(DrawingContext context) => context.DrawGeometry(Brushes.SaddleBrown, null, Geometry.Parse("M60,190 Q50,40 150,40 Q250,40 240,190 Q225,95 150,95 Q75,95 60,190Z"));
+
+        var view = Named<CharactersView>();
+        ListBox List(CastList which) => view.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == which.ToString());
+        ListBoxItem Of(CastList which, string name) => List(which).GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.IsVisible
+            && item.DataContext switch { CastTile tile => tile.Name, LayerTile layer => layer.Name, _ => "" } == name);
+        var stage = view.GetVisualDescendants().OfType<CastView>().Single(one => one.Name == "Stage");
+
+        Drop(await Drawn(("Lale", Body)), view);
+        await Settled(() => cast.Current?.Name == "Lale", "a character");
+        Drop(await Drawn(("Yüz", Face(10)), ("Saç", Hair)), List(CastList.Layers));
+        await Settled(() => cast.Layers.Count == 3, "its layers");
+        Click(Of(CastList.Layers, "Yüz"));
+        Assert.Equal(1, cast.Layer);
+        Drop(await Drawn(("mutlu", Face(50)), ("üzgün", Face(-40)), ("şaşkın", Face(0))), List(CastList.Expressions));
+        await Settled(() => cast.Expressions.Count == 4 && cast.Expression == "mutlu", "its expressions");
+        await Until(() => stage.IsReady, "the pictures");
+        Look("cast");
+
+        // What is seen is what the game shows: another mouth on the same face.
+        var inspector = Panel<InspectorViewModel>(BuiltInPanels.Inspector);
+        await Until(() => inspector.Components is [{ Title: "mutlu · Yüz" }, ..], "its values");
+        Click(Of(CastList.Expressions, "üzgün"));
+        Assert.Equal("üzgün", cast.Expression);
+        window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "Rename" }, "the box");
+        window.KeyTextInput("kırgın");
+        Look("cast-name");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Settled(() => cast.Expression == "kırgın" && cast.Expressions.Any(one => one.Name == "kırgın"), "the new name");
+        Assert.True(Of(CastList.Expressions, "kırgın").IsFocused);
+
+        // The keys take a layer behind another one, and the focus stays with it.
+        Click(Of(CastList.Layers, "Saç"));
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Control | RawInputModifiers.Shift);
+        await Settled(() => cast.Layers[1].Name == "Saç" && cast.Layer == 1, "the hair is behind the face");
+        Assert.True(Of(CastList.Layers, "Saç").IsFocused);
+
+        Click(view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == Words.Get("Character.Speaking")));
+        Assert.True(stage.Speaks);
+
+        // As many expressions as anybody likes, and only those that are seen exist.
+        cast.List = CastList.Expressions;
+        var commands = new System.Text.Json.Nodes.JsonArray([.. Enumerable.Range(1, 500).Select(number => System.Text.Json.Nodes.JsonNode.Parse(
+            $"{{\"do\": \"set\", \"target\": \"{cast.Current!.Id}\", \"path\": \"/expressions/ifade {number}\", \"value\": {{}}}}"))]);
+        await shell.Services!.Commands.DispatchAsync(new Rowl.Editor.Core.Commands.EngineCommand(new System.Text.Json.Nodes.JsonObject { ["do"] = "many", ["label"] = "set", ["commands"] = commands }));
+        await Settled(() => cast.Expressions.Count == 504, "all of them");
+        Assert.InRange(List(CastList.Expressions).GetVisualDescendants().OfType<ListBoxItem>().Count(), 4, 80);
+        await shell.UndoCommand.ExecuteAsync(null);
+        await Settled(() => cast.Expressions.Count == 4, "the first ones");
+
+        // On a phone the same is above each other.
+        (window.MinWidth, window.Width) = (0, 390);
+        window.Classes.Add("touch");
+        window.UpdateLayout();
+        shell.Services.Events.Publish(new PanelAsked(BuiltInPanels.Characters));
+        window.UpdateLayout();
+        await Task.Delay(100);
+        Look("cast-phone");
+        // The buttons are in one row, and the workspaces in one below them.
+        Assert.InRange(Named<WorkspaceBar>().TranslatePoint(default, window)!.Value.Y, 40, 70);
+        view = Named<CharactersView>();
+        Assert.False(List(CastList.Layers).IsEffectivelyVisible);
+        Click(view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == Words.Get("Character.Layers")));
+        window.UpdateLayout();
+        Assert.True(List(CastList.Layers).IsEffectivelyVisible);
+        Look("cast-phone-layers");
+    }
+
+    [AvaloniaFact]
     public async Task Trees_are_changed_with_mouse_fingers_and_keys()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
@@ -1342,7 +1470,7 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Assert.Equal("own-1", shell.Desk.Current);
         Assert.Empty(All<BoxView>());
-        var made = Choice("Alan 4");
+        var made = Choice("Alan 5");
         var menu = (MenuFlyout)made.ContextFlyout!;
         menu.ShowAt(made);
         ((MenuItem)menu.Items[0]!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
@@ -1359,7 +1487,7 @@ public sealed class EditorTests : IDisposable
         Assert.Equal("write", shell.Desk.Current);
         Look("workspaces");
         shell.Arrange(desk => desk.RemoveWorkspace("own-1"));
-        Assert.Equal(3, shell.Desk.Workspaces.Count);
+        Assert.Equal(4, shell.Desk.Workspaces.Count);
     }
 
     private T Named<T>(string name)

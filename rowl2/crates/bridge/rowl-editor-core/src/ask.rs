@@ -34,7 +34,11 @@ pub enum Ask {
         count: usize,
     },
     /// Every place that uses something: an id, or an asset such as `asset:images/a.png`.
-    Uses { what: String },
+    /// With `expression` only where this expression of the character `what` is asked for.
+    Uses {
+        what: String,
+        expression: Option<String>,
+    },
     /// The files in `assets/` with what they are, their size and how often they are used.
     Assets,
     /// The kinds of components that an object can have.

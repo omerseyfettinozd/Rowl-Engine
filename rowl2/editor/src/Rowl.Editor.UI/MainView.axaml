@@ -9,7 +9,7 @@
   <LayoutTransformControl x:Name="Scaled">
     <Panel>
       <DockPanel x:Name="Everything">
-        <WrapPanel DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="12,8">
+        <WrapPanel x:Name="Tools" DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="12,8">
           <Button x:Name="Home" Classes="icon" Click="OnHome" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
                   ToolTip.Tip="{ui:Word Action.home}" AutomationProperties.Name="{ui:Word Action.home}">
             <t:Icon Kind="Folder" />

@@ -49,8 +49,7 @@ public sealed class AssetsView : UserControl
     private readonly Border drop = new() { Classes = { "drop" }, IsVisible = false, IsHitTestVisible = false };
     private readonly Button filter;
     private readonly Button shape;
-    private TextBox? writing;
-    private Action? finish;
+    private readonly InlineName writing;
     private (PointerPressedEventArgs What, Point At, AssetTile Tile, bool WasChosen)? press;
     private ListBoxItem? target;
     /// <summary>The folder that something is dragged over, as the project calls it.</summary>
@@ -61,6 +60,7 @@ public sealed class AssetsView : UserControl
     public AssetsView(AssetsViewModel model)
     {
         (DataContext, this.model) = (model, model);
+        writing = new InlineName(above);
         AutomationProperties.SetName(list, Words.Get("Panel.Assets"));
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Polite);
         list.ItemTemplate = new FuncDataTemplate<AssetTile>((tile, _) => tile is null ? new Panel() : asList ? Row(tile) : Tile(tile));
@@ -77,7 +77,7 @@ public sealed class AssetsView : UserControl
 
         search.TextChanged += (_, _) => model.Query = search.Text ?? "";
         search.GotFocus += (_, _) => model.IsWriting = true;
-        search.LostFocus += (_, _) => model.IsWriting = writing is not null;
+        search.LostFocus += (_, _) => model.IsWriting = writing.IsOpen;
         search.KeyDown += (_, pressed) =>
         {
             if (pressed.Key is Key.Escape or Key.Down or Key.Enter)
@@ -110,7 +110,7 @@ public sealed class AssetsView : UserControl
         list.AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Tunnel);
         list.AddHandler(PointerReleasedEvent, OnReleased, RoutingStrategies.Tunnel);
         list.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
-        list.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => finish?.Invoke());
+        list.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => writing.Finish());
         list.GotFocus += (_, _) => hadFocus = true;
         list.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => hadFocus = hadFocus && (IsNowhere || list.IsKeyboardFocusWithin));
         list.DoubleTapped += (_, what) =>
@@ -123,7 +123,7 @@ public sealed class AssetsView : UserControl
         };
         ContextRequested += (_, what) =>
         {
-            if (writing is null && what.Source is not TextBox)
+            if (!writing.IsOpen && what.Source is not TextBox)
             {
                 what.Handled = true;
                 if (TileOf(what.Source) is { } tile && !model.Chosen.Contains(tile))
@@ -143,7 +143,11 @@ public sealed class AssetsView : UserControl
             },
             tiles => goal is { } way && tiles.Any(tile => tile.Asset != way),
             (_, tiles) => model.Move(tiles, FolderOf(goal)),
-            (_, paths) => model.ImportAsync(paths, goal is null ? model.Folder : FolderOf(goal)),
+            _ =>
+            {
+                var folder = goal is null ? model.Folder : FolderOf(goal);
+                return paths => model.ImportAsync(paths, folder);
+            },
             isOver =>
             {
                 drop.IsVisible = isOver && target is null;
@@ -175,7 +179,7 @@ public sealed class AssetsView : UserControl
         model.PicturesChanged -= OnPictures;
         model.PropertyChanged -= OnModel;
         model.Tiles.CollectionChanged -= OnTiles;
-        finish?.Invoke();
+        writing.Finish();
         press = null;
     }
 
@@ -186,7 +190,7 @@ public sealed class AssetsView : UserControl
     private void OnTiles(object? sender, NotifyCollectionChangedEventArgs what)
     {
         Dispatcher.UIThread.Post(KeepFocus);
-        empty.IsVisible = model.Tiles.Count == 0;
+        empty.IsVisible = model.IsSettled && model.Tiles.Count == 0;
     }
 
     private void OnPictures()
@@ -251,12 +255,14 @@ public sealed class AssetsView : UserControl
         var chosen = model.Chosen;
         if (!chosen.ToHashSet().SetEquals(list.SelectedItems!.OfType<AssetTile>()))
         {
+            var before = list.SelectedItems!.OfType<AssetTile>().Select(tile => tile.Asset).ToHashSet();
             list.SelectedItems!.Clear();
             foreach (var tile in chosen)
             {
                 list.SelectedItems.Add(tile);
             }
-            if (chosen is [var one])
+            // One that is only used more often now does not call anybody back to it.
+            if (chosen is [var one] && !before.Contains(one.Asset))
             {
                 list.ScrollIntoView(one);
             }
@@ -272,7 +278,7 @@ public sealed class AssetsView : UserControl
         var name = Words.Get(asList ? "Assets.AsGrid" : "Assets.AsList");
         ToolTip.SetTip(shape, name);
         AutomationProperties.SetName(shape, name);
-        finish?.Invoke();
+        writing.Finish();
         // Every tile is another one now.
         if (list.ItemsPanelRoot is TilePanel panel)
         {
@@ -280,6 +286,7 @@ public sealed class AssetsView : UserControl
             showing = true;
             (list.ItemsSource, list.ItemsSource) = (null, model.Tiles);
             showing = false;
+            list.UpdateLayout();
             ShowChosen();
         }
     }
@@ -338,7 +345,7 @@ public sealed class AssetsView : UserControl
     /// <summary>A tile that changed is another control now, and the keys would go nowhere.</summary>
     private void KeepFocus()
     {
-        if (hadFocus && writing is null && IsNowhere && TopLevel.GetTopLevel(this) is not null)
+        if (hadFocus && !writing.IsOpen && IsNowhere && TopLevel.GetTopLevel(this) is not null)
         {
             FocusTile();
         }
@@ -438,53 +445,21 @@ public sealed class AssetsView : UserControl
     /// <summary>Lets somebody write the name right where it stands.</summary>
     private void Write(AssetTile tile)
     {
-        finish?.Invoke();
         if (AreaOf(tile) is not { } area)
         {
             return;
         }
-        var box = new TextBox { Text = AssetsViewModel.NameToWrite(tile), Name = "Rename" };
-        AutomationProperties.SetName(box, Words.Get("Action.rename"));
-        writing = box;
         model.IsWriting = true;
-        void End(bool keep)
+        var width = asList ? Math.Max(area.Width - 60, 80) : Math.Max(area.Width, 180);
+        var place = asList ? new Rect(area.X + 52, area.Y, width, area.Height) : new Rect(area.Center.X - (width / 2), area.Bottom - 28, width, 28);
+        writing.Open(place, width, AssetsViewModel.NameToWrite(tile), name => model.Rename(tile, name), isHere =>
         {
-            if (writing != box)
-            {
-                return;
-            }
-            (writing, finish) = (null, null);
             model.IsWriting = false;
-            var isHere = box.IsKeyboardFocusWithin;
-            above.Children.Remove(box);
-            if (keep)
-            {
-                model.Rename(tile, box.Text ?? "");
-            }
             if (isHere)
             {
                 FocusTile();
             }
-        }
-        box.LostFocus += (_, _) => End(keep: true);
-        box.KeyDown += (_, pressed) =>
-        {
-            if (pressed.Key is Key.Escape or Key.Enter)
-            {
-                pressed.Handled = true;
-                End(keep: pressed.Key != Key.Escape);
-            }
-        };
-        // A name is often longer than a tile is wide.
-        var width = asList ? Math.Max(area.Width - 60, 80) : Math.Min(Math.Max(area.Width, 180), Math.Max(above.Bounds.Width - 8, 80));
-        above.Children.Add(box);
-        (box.Width, box.MinHeight) = (width, 28);
-        box.UpdateLayout();
-        Canvas.SetLeft(box, asList ? area.X + 52 : Math.Clamp(area.Center.X - (width / 2), 0, Math.Max(0, above.Bounds.Width - width)));
-        Canvas.SetTop(box, asList ? area.Y + ((area.Height - box.Bounds.Height) / 2) : Math.Max(0, Math.Min(area.Bottom, above.Bounds.Height) - box.Bounds.Height));
-        box.Focus();
-        box.SelectAll();
-        finish = () => End(keep: true);
+        });
     }
 
     // --- Dragging ---

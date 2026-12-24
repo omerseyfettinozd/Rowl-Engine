@@ -370,7 +370,17 @@ impl Editor {
                 self.model.problems(assets.as_ref())
             }
             Ask::Search { text, field, count } => self.model.search(&text, field.as_deref(), count),
-            Ask::Uses { what } => self.model.uses(&what)?.iter().map(Spot::json).collect(),
+            Ask::Uses { what, expression } => {
+                let spots = match expression {
+                    Some(name) => {
+                        let id = what.parse();
+                        let id = id.map_err(|_| EditError::NotFound(format!("{what:?}")))?;
+                        self.model.uses_of_expression(id, &name)?
+                    }
+                    None => self.model.uses(&what)?,
+                };
+                spots.iter().map(Spot::json).collect()
+            }
             Ask::Assets => self.model.asset_list()?,
             Ask::Types => self.model.types()?,
             Ask::File { target } => self.model.written(&target)?,

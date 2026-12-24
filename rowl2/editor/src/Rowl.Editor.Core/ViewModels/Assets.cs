@@ -215,7 +215,7 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
     private void Put(List<AssetTile> tiles)
     {
         var there = tiles.Select(tile => tile.Asset).ToHashSet();
-        if (Tiles.Count == 0 || tiles.Count - Tiles.Count(tile => there.Contains(tile.Asset)) > 200 || !Tiles.Any(tile => there.Contains(tile.Asset)))
+        if (Tiles.Count == 0 || Math.Max(tiles.Count, Tiles.Count) - Tiles.Count(tile => there.Contains(tile.Asset)) > 200 || !Tiles.Any(tile => there.Contains(tile.Asset)))
         {
             Tiles.Clear();
             foreach (var tile in tiles)
@@ -365,7 +365,8 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
         var parent = way[..(way.LastIndexOfAny(['/', ':']) + 1)];
         var to = parent + name + (tile.IsFolder ? "/" : System.IO.Path.GetExtension(tile.Name));
         wanted = to;
-        _ = RunAsync(new JsonObject { ["do"] = "move_asset", ["from"] = tile.Asset, ["to"] = to });
+        _ = RunAsync(new JsonObject { ["do"] = "move_asset", ["from"] = tile.Asset, ["to"] = to }).ContinueWith(
+            done => wanted = done.Result || wanted != to ? wanted : null, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>The part of a name that people choose.</summary>
@@ -424,36 +425,7 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
         }
         try
         {
-            var places = await Services.Project.UsesAsync(tile.Asset);
-            var outline = await Services.Project.OutlineAsync();
-            var scenes = new Dictionary<string, SceneContent>();
-            foreach (var scene in places.Select(place => place.Scene).OfType<string>().Distinct())
-            {
-                scenes[scene] = await Services.Project.SceneAsync(scene);
-            }
-            if (IsClosed)
-            {
-                return;
-            }
-            var items = places.Select(place =>
-            {
-                var scene = place.Scene is { } id ? scenes[id] : null;
-                var item = scene?.Objects.FirstOrDefault(one => one.Id == place.About || one.Components.Any(part => part.Id == place.About));
-                var who = outline.Characters.FirstOrDefault(one => one.Path == place.File)?.Name;
-                return new PaletteItem(scene is null ? "Person" : "Image", scene?.Title ?? who ?? place.File, item?.Name ?? "", "", () =>
-                {
-                    if (scene is not null)
-                    {
-                        Services.Selection.SelectScene(scene.Id);
-                        Services.Selection.SelectObject(item?.Id);
-                        Services.Events.Publish(new PanelAsked(BuiltInPanels.Scene));
-                    }
-                });
-            }).ToList();
-            Services.Events.Publish(new PickAsked(new ChoiceList(
-                items.Count > 0 ? Words.Get("Assets.UsedAt", tile.Name) : Words.Get("Assets.UsedNowhere", tile.Name),
-                query => items.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase)),
-                () => { })));
+            await UsesList.ShowAsync(Services, tile.Asset, tile.Name, () => IsClosed);
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
