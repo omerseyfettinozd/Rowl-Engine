@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -256,6 +257,7 @@ public sealed class EditorTests : IDisposable
 
         Assert.Single(All<TreePanel>());
         Assert.Empty(All<CopySceneView>());
+        Look("phone-tabs");
         Click(Tab(BuiltInPanels.Scene));
         window.UpdateLayout();
         Assert.Empty(All<TreePanel>());
@@ -357,12 +359,12 @@ public sealed class EditorTests : IDisposable
         Look("desk");
         // Beside another one, into the box of another one, and to the outermost edge.
         Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.45, 0.95));
-        Assert.Equal("scenes objects scene issues inspector", Order());
+        Assert.Equal("scenes objects scene assets issues inspector", Order());
         Assert.Equal(BuiltInPanels.Issues, Now().Focus);
         Drag(Middle(Tab(BuiltInPanels.Issues)), Middle(Tab(BuiltInPanels.Scenes)) - new Point(30, 0));
         Assert.Equal([BuiltInPanels.Issues, BuiltInPanels.Scenes], Now().Tiles!.BoxOf(BuiltInPanels.Scenes)!.Tabs);
         Drag(Middle(Tab(BuiltInPanels.Issues)), In(0.5, 0.999));
-        Assert.Equal("scenes objects scene inspector issues", Order());
+        Assert.Equal("scenes objects scene assets inspector issues", Order());
         Assert.True(((SplitLayout)Now().Tiles!).Stacked);
 
         // With Shift above the others, where it is moved, made larger, and brought back.
@@ -713,6 +715,137 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Files_are_dropped_into_the_project_and_from_there_everywhere()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-3").TryRun());
+        window.UpdateLayout();
+        var assets = Panel<AssetsViewModel>(BuiltInPanels.Assets);
+        await Until(() => assets.IsSettled, "the assets");
+        window.UpdateLayout();
+        Look("assets-empty");
+
+        // Pictures that can be told from each other, and more than fit on any screen.
+        var outside = Directory.CreateDirectory(Path.Combine(place, "outside")).FullName;
+        string Image(string name, int number)
+        {
+            var path = Path.Combine(outside, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var pixels = new byte[64 * 48 * 4];
+            for (var at = 0; at < pixels.Length; at += 4)
+            {
+                (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = ((byte)(number * 37), (byte)(number / 7), (byte)(at / 48), 255);
+            }
+            Pictures.Save(path, 64, 48, pixels);
+            return path;
+        }
+        var many = Enumerable.Range(1, 400).Select(number => Image($"yuruyus/{number}.png", number)).ToList();
+        var bird = Image("Kuş.png", 5);
+        async Task<DataTransfer> Files(params string[] paths)
+        {
+            var all = new DataTransfer();
+            foreach (var path in paths)
+            {
+                IStorageItem item = Directory.Exists(path)
+                    ? (await window.StorageProvider.TryGetFolderFromPathAsync(path))! : (await window.StorageProvider.TryGetFileFromPathAsync(path))!;
+                all.Add(DataTransferItem.CreateFile(item));
+            }
+            return all;
+        }
+        void Drop(IDataTransfer what, Point at)
+        {
+            foreach (var step in new[] { Avalonia.Input.Raw.RawDragEventType.DragEnter, Avalonia.Input.Raw.RawDragEventType.DragOver, Avalonia.Input.Raw.RawDragEventType.Drop })
+            {
+                window.DragDrop(at, step, what, DragDropEffects.Copy | DragDropEffects.Move);
+            }
+        }
+        var view = Named<AssetsView>();
+        ListBoxItem Of(string name) => view.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.IsVisible && item.DataContext is AssetTile tile && tile.Name == name);
+        async Task There(string name)
+        {
+            await Until(() => assets.IsSettled && assets.Tiles.Any(tile => tile.Name == name), name);
+            window.UpdateLayout();
+        }
+
+        Drop(await Files(Path.Combine(outside, "yuruyus"), bird), Middle(view));
+        await Until(() => !assets.IsBusy && assets.Tiles.Count > 0, "all of them");
+        assets.Go("");
+        await There("yuruyus");
+        Click(Of("yuruyus"));
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await There("400.png");
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        // Only what is seen exists, and the keys go through all of them.
+        Assert.InRange(view.GetVisualDescendants().OfType<ListBoxItem>().Count(), 4, 80);
+        await Until(() => view.GetVisualDescendants().OfType<Image>().Count(image => image.Source is not null) > 3, "small pictures");
+        Look("assets");
+        window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
+        Assert.Equal("1.png", assets.Current?.Name);
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        Assert.Equal("2.png", assets.Current?.Name);
+        window.KeyPressQwerty(PhysicalKey.End, RawInputModifiers.None);
+        window.UpdateLayout();
+        Assert.Equal("400.png", assets.Current?.Name);
+        Assert.True(Of("400.png").IsFocused);
+        Look("assets-end");
+        window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+        Assert.Equal(("", "yuruyus"), (assets.Folder, assets.Current?.Name));
+
+        // An image goes into a folder, onto the scene and into a value.
+        assets.Go("images");
+        await There("kus.png");
+        AssetTile Tile(string name) => assets.Tiles.Single(tile => tile.Name == name);
+        var stage = Named<SceneStage>();
+        var scene = Panel<SceneViewModel>(BuiltInPanels.Scene);
+        await Until(() => scene.Things.Count > 1, "the scene");
+        var count = scene.Things.Count;
+        Drop(Carried.Of([Tile("kus.png")]), stage.TranslatePoint(stage.Picture.TopLeft + new Point(stage.Picture.Width / 4, stage.Picture.Height / 4), window)!.Value);
+        await Until(() => scene.Things.Count == count + 1 && scene.Selected is not null, "the bird");
+        var area = scene.Selected!.Area;
+        Assert.InRange(area.X + (area.Width / 2), scene.Game.Width * 0.24, scene.Game.Width * 0.26);
+        await Until(() => assets.Tiles.Any(tile => tile is { Name: "kus.png", Count: 1 }), "its use");
+        await Until(() => All<FieldView>().Any(view => view.Field.Takes() == "image"), "the value");
+        window.UpdateLayout();
+        FieldViewModel Value() => All<FieldView>().Select(one => one.Field).First(field => field.Takes() == "image");
+        var other = Image("Balık.png", 90);
+        Drop(await Files(other), Middle(All<FieldView>().First(one => one.Field == Value()).GetVisualDescendants().OfType<Button>().Last()));
+        await Until(() => Value().Text == "asset:images/balik.png", "the other image");
+        await There("balik.png");
+        Look("assets-used");
+
+        // Written where it stands, taken away and brought back.
+        view.GetVisualDescendants().OfType<ListBox>().Single().ScrollIntoView(Tile("kus.png"));
+        window.UpdateLayout();
+        Click(Of("kus.png"));
+        Assert.Equal("kus.png", assets.Current?.Name);
+        window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "Rename" }, "the box");
+        window.KeyTextInput("serçe");
+        Look("assets-name");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await There("serçe.png");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("serçe.png", assets.Current?.Name);
+        window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        await Until(() => assets.Tiles.All(tile => tile.Name != "serçe.png"), "it is gone");
+        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
+        await There("serçe.png");
+
+        // What is dropped where nothing wants it goes into the project all the same.
+        Drop(await Files(Image("başka.png", 120)), Middle(Named<WorkspaceBar>()));
+        await There("baska.png");
+        Assert.Equal(Words.Get("Assets.Taken", 1), shell.Notice);
+
+        var shape = view.GetVisualDescendants().OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == Words.Get("Assets.AsList"));
+        Click(shape);
+        window.UpdateLayout();
+        await Task.Delay(100);
+        Look("assets-list");
+        Click(shape);
+    }
+
+    [AvaloniaFact]
     public async Task Trees_are_changed_with_mouse_fingers_and_keys()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
@@ -881,6 +1014,8 @@ public sealed class EditorTests : IDisposable
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
         Assert.True(shell.Actions.Find("workspace-3").TryRun());
         window.UpdateLayout();
+        // The picture needs the room.
+        shell.Arrange(desk => desk.Close(BuiltInPanels.Assets));
         var scene = Panel<SceneViewModel>(BuiltInPanels.Scene);
         await Until(() => scene.Things.Count == 3 && scene.IsSettled, "the picture");
         window.UpdateLayout();
@@ -1083,10 +1218,19 @@ public sealed class EditorTests : IDisposable
             }
             return watch.Elapsed / Letters;
         }
-        script.Begin(null, Core.Script.Teller.Nobody);
+        void Paste(int from, int count)
+        {
+            script.Begin(null, Core.Script.Teller.Nobody);
+            script.Paste(script.Current!, 0, 0, string.Join('\n', Enumerable.Range(from, count).Select(number => $"Satır {number} burada duruyor.")));
+        }
+        // As many as are seen at once, so that only those that are not seen make the difference.
+        Paste(1, 60);
+        await Until(() => script.IsSettled && script.Rows.Count > 60, "a screen full of lines");
+        window.UpdateLayout();
+        Letter();
         var few = Letter();
-        script.Begin(null, Core.Script.Teller.Nobody);
-        script.Paste(script.Current!, 0, 0, string.Join('\n', Enumerable.Range(1, 2000).Select(number => $"Satır {number} burada duruyor.")));
+        await Until(() => script.IsSettled, "rest before");
+        Paste(61, 1940);
         var pasted = Stopwatch.StartNew();
         await Until(() => script.IsSettled && script.Rows.Count > 2000, "the lines");
         window.UpdateLayout();

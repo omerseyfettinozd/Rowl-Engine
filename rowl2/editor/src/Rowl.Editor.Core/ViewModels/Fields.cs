@@ -57,6 +57,9 @@ internal sealed record FieldValue(string Path, string Label, string Name, FieldS
 
     public int Count { get; init; }
 
+    /// <summary>There are more items than are shown.</summary>
+    public bool HasMore { get; init; }
+
     public IReadOnlyList<FieldChoice> Choices { get; init; } = [];
 }
 
@@ -101,13 +104,14 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
         {
             var items = value is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray().ToArray() : [];
             var open = isOpen(path, items.Length is > 0 and <= 3);
+            var most = isOpen($"{path}/*", false) ? items.Length : MostItems;
             yield return new FieldValue(path, label, name, field, value, depth, FieldKind.Heading)
             {
                 IsOpen = open,
                 Count = items.Length,
                 Summary = items.Length.ToString(CultureInfo.CurrentCulture),
+                HasMore = open && items.Length > most,
             };
-            var most = isOpen($"{path}/*", false) ? items.Length : MostItems;
             for (var at = 0; open && at < Math.Min(items.Length, most); at++)
             {
                 foreach (var one in Item(field, type, items[at], path, at, items.Length, depth + 1))
@@ -247,9 +251,6 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
         };
     }
 
-    /// <summary>Whether all items of a list are wanted, however many there are.</summary>
-    public bool IsAll(string path) => isOpen($"{path}/*", false);
-
     /// <summary>What an author calls something that is chosen.</summary>
     public string NameOf(string type, string value)
     {
@@ -278,6 +279,12 @@ internal interface IFieldHost
 
     /// <summary>Lets somebody choose what this one has; <paramref name="take"/> is told.</summary>
     void Pick(FieldViewModel field, Action<string> take);
+
+    /// <summary>Takes a file into the project; what it is called there, if it is of the kind of <paramref name="type"/>.</summary>
+    Task<string?> ImportAsync(string path, string type);
+
+    /// <summary>Where an asset is on the disk.</summary>
+    string FileOf(string asset);
 
     /// <summary>Opens or closes the rows below a heading.</summary>
     void Open(string owner, string path, bool open);
@@ -365,7 +372,7 @@ public sealed partial class FieldViewModel : ObservableObject
     public bool IsItem => now.List.Length > 0;
 
     /// <summary>Not all items of the list are seen.</summary>
-    public bool HasMore => IsList && IsOpen && now.Count > FieldReader.MostItems && !host.Reader.IsAll(path);
+    public bool HasMore => now.HasMore;
 
     public double? Min => schema.Inspector?.Min;
 
@@ -428,6 +435,32 @@ public sealed partial class FieldViewModel : ObservableObject
 
     /// <summary>What was not sent yet is not sent any more.</summary>
     internal void Cancel() => waiting = null;
+
+    /// <summary>Another item comes to its place: what is written here belongs to the one before.</summary>
+    internal void Forget()
+    {
+        (waiting, wrong, Error) = (null, false, null);
+    }
+
+    internal bool IsIn(string target, string list) => target == this.target && path.StartsWith(list + "/", StringComparison.Ordinal);
+
+    /// <summary>Puts an asset here that was dragged to it.</summary>
+    public void Take(string asset) => Send(Quoted(asset), asset);
+
+    /// <summary>The kind of assets that can be put here; null if none can.</summary>
+    public string? Takes() => Kind == FieldKind.Pick && schema.Type.StartsWith("asset:", StringComparison.Ordinal) ? schema.Type["asset:".Length..] : null;
+
+    /// <summary>The image that is chosen here, as a file.</summary>
+    public string? Picture => Takes() == "image" && Text.StartsWith("asset:", StringComparison.Ordinal) ? host.FileOf(Text) : null;
+
+    /// <summary>Takes a file into the project and puts it here.</summary>
+    public async Task TakeFileAsync(string file)
+    {
+        if (await host.ImportAsync(file, schema.Type) is { } asset)
+        {
+            Take(asset);
+        }
+    }
 
     // --- What its buttons do ---
 
@@ -581,7 +614,7 @@ public sealed partial class FieldViewModel : ObservableObject
     {
         try
         {
-            return JsonNode.Parse(text)?.ToJsonString();
+            return JsonNode.Parse(text)?.ToJsonString() ?? "null";
         }
         catch (JsonException)
         {
@@ -621,13 +654,16 @@ public sealed partial class FieldViewModel : ObservableObject
             try
             {
                 unset = next.Json is null;
-                await host.Commands.DispatchAsync(new SetFieldCommand(target, path, next.Json, joins && !unset));
+                var step = new SetFieldCommand(target, path, next.Json, joins && !unset);
+                // Somebody may leave the field while this is on its way, and that counts.
                 joins = Kind is not (FieldKind.Switch or FieldKind.Choice or FieldKind.Pick) && !unset;
+                await host.Commands.DispatchAsync(step);
                 taken = next.Text;
                 Error = wrong ? Error : null;
             }
             catch (BridgeException error)
             {
+                joins = false;
                 Error = wrong ? Error : Mistakes.InWords(error);
             }
             catch (ObjectDisposedException)

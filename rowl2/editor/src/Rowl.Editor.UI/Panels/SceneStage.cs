@@ -67,7 +67,7 @@ public sealed class SceneStage : Control
 
     private Point OnScreen(Spot at) => new((at.X * Scale) + Picture.X, (at.Y * Scale) + Picture.Y);
 
-    private Spot InGame(Point at) => Picture.Width > 0 ? new((at.X - Picture.X) / Scale, (at.Y - Picture.Y) / Scale) : default;
+    internal Spot InGame(Point at) => Picture.Width > 0 ? new((at.X - Picture.X) / Scale, (at.Y - Picture.Y) / Scale) : default;
 
     /// <summary>Something else is to be seen.</summary>
     internal void Update()

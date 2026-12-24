@@ -354,6 +354,19 @@
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
+  <Style Selector="ListBox.tiles ListBoxItem">
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.tiles ListBoxItem:selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
+  </Style>
+  <Style Selector="ListBox.tiles ListBoxItem.target">
+    <Setter Property="Background" Value="{DynamicResource Rowl.AccentDrop}" />
+  </Style>
   <Style Selector="GridSplitter">
     <Setter Property="Background" Value="Transparent" />
   </Style>

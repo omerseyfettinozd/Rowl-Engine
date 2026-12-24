@@ -46,6 +46,8 @@ public sealed partial class MainView : UserControl
         this.views = views;
         DataContext = shell;
         InitializeComponent();
+        // What nobody else wants goes into the project.
+        Carried.Accept(this, _ => shell.Panels is not null && Front.Child is null, _ => false, (_, _) => { }, async (_, paths) => await shell.ImportAsync(paths));
         AddHandler(KeyDownEvent, OnEscape, RoutingStrategies.Bubble, handledEventsToo: true);
         saving.Tick += (_, _) =>
         {

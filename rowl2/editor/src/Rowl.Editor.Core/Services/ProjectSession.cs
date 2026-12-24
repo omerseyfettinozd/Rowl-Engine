@@ -37,6 +37,9 @@ public interface IProject
     /// <summary>All images, sounds and other files of the project.</summary>
     Task<IReadOnlyList<AssetEntry>> AssetsAsync();
 
+    /// <summary>Every place that uses something: an id, or <c>asset:</c> and a path.</summary>
+    Task<IReadOnlyList<Place>> UsesAsync(string what);
+
     /// <summary>The kinds of components, those of the project itself too.</summary>
     Task<IReadOnlyList<ComponentKind>> TypesAsync();
 
@@ -113,6 +116,9 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<IReadOnlyList<ComponentKind>> TypesAsync() =>
         Ask(project => Read(project.Ask("""{"ask": "types"}"""), EngineJson.Default.IReadOnlyListComponentKind));
+
+    public Task<IReadOnlyList<Place>> UsesAsync(string what) =>
+        Ask(project => Read(project.Ask(new JsonObject { ["ask"] = "uses", ["what"] = what }.ToJsonString()), EngineJson.Default.IReadOnlyListPlace));
 
     public Task<IReadOnlyList<AssetEntry>> AssetsAsync() =>
         Ask(project => Read(project.Ask("""{"ask": "assets"}"""), EngineJson.Default.IReadOnlyListAssetEntry));
@@ -223,8 +229,12 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     {
         public void Set(string id, string path, string? json, bool join) => project.Set(id, path, json, join);
 
-        public IReadOnlyList<string> Run(JsonObject command) =>
-            [.. (JsonNode.Parse(project.Run(command.ToJsonString()))?["made"] as JsonArray)?.Select(id => (string?)id).OfType<string>() ?? []];
+        public CommandAnswer Run(JsonObject command)
+        {
+            var answer = JsonNode.Parse(project.Run(command.ToJsonString()));
+            string[] All(string name) => [.. (answer?[name] as JsonArray)?.Select(one => (string?)one).OfType<string>() ?? []];
+            return new CommandAnswer(All("made"), All("assets"));
+        }
 
         public JsonNode? Written(string target) => ProjectSession.Written(project, target);
     }

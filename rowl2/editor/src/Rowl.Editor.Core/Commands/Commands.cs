@@ -21,15 +21,18 @@ public interface IEditorCommand
     void Run(IProjectWriter project);
 }
 
+/// <param name="Made">The ids of what is new.</param>
+/// <param name="Assets">The names of files that were taken in, in the order of the commands.</param>
+public sealed record CommandAnswer(IReadOnlyList<string> Made, IReadOnlyList<string> Assets);
+
 /// <summary>What a command can do to a project. The engine keeps the way back.</summary>
 public interface IProjectWriter
 {
     void Set(string id, string path, string? json, bool join);
 
     /// <summary>Everything else that the engine can do, such as <c>{"do": "link", …}</c>.</summary>
-    /// <returns>The ids of what is new.</returns>
     /// <exception cref="Bridge.BridgeException">It was refused; nothing has changed.</exception>
-    IReadOnlyList<string> Run(JsonObject command);
+    CommandAnswer Run(JsonObject command);
 
     /// <summary>What is written there now; null if there is nothing.</summary>
     JsonNode? Written(string target);
@@ -41,7 +44,10 @@ public sealed record EngineCommand(JsonObject Command) : IEditorCommand
     /// <summary>The ids of what is new, once it is done.</summary>
     public IReadOnlyList<string> Made { get; private set; } = [];
 
-    public void Run(IProjectWriter project) => Made = project.Run(Command);
+    /// <summary>The names of files that were taken in, once it is done.</summary>
+    public IReadOnlyList<string> Assets { get; private set; } = [];
+
+    public void Run(IProjectWriter project) => (Made, Assets) = project.Run(Command);
 }
 
 /// <summary>Changes one value.</summary>

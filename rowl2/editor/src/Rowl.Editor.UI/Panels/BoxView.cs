@@ -54,7 +54,16 @@ internal sealed class PanelTab : Button
         get => name.IsVisible;
         set
         {
+            if (name.IsVisible == value)
+            {
+                return;
+            }
             name.IsVisible = value;
+            // The strip asks for the new width at once, before the layout has told everybody.
+            for (Visual? at = name; at is Layoutable part; at = at == this ? null : at.GetVisualParent())
+            {
+                part.InvalidateMeasure();
+            }
             ToolTip.SetTip(this, value ? null : Title);
         }
     }

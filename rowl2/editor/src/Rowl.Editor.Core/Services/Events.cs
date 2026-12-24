@@ -59,6 +59,9 @@ public sealed record ProjectChanged(string? Id);
 /// <summary>Somebody takes a step back or does it again now; what is written after that is a step of its own.</summary>
 public sealed record HistoryTurned;
 
+/// <summary>The author has come back from other programs, which may have changed images and sounds.</summary>
+public sealed record Returned;
+
 /// <summary>How many steps can be taken back or done again.</summary>
 public sealed record HistoryChanged(int Undo, int Redo);
 

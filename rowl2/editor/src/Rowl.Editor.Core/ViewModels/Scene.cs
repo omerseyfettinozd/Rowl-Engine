@@ -692,7 +692,27 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     public IReadOnlyList<Offer> New() => maker.Offers(outline, Objects.Any(item => PartOf(item, Talk) is not null));
 
     /// <summary>Puts an image into the middle of the picture; one that is too large is made smaller.</summary>
-    public void AddImage(AssetEntry image) => maker.AddImage(image);
+    /// <summary>Takes files into the project; a single image also comes into the scene.</summary>
+    public async Task DropAsync(IReadOnlyList<string> paths, Spot at)
+    {
+        try
+        {
+            var scene = Services.Selection.Scene;
+            var done = await AssetImport.RunAsync(Services.Commands, paths, "");
+            Notice = AssetsViewModel.InWords(done);
+            if (done.Assets is [var only] && !IsClosed && scene is not null && scene == Services.Selection.Scene
+                && (await Services.Project.AssetsAsync()).FirstOrDefault(one => one.Asset == only) is { Kind: "image" } image)
+            {
+                AddImage(image, at);
+            }
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            Notice = error is BridgeException told ? Mistakes.InWords(told) : null;
+        }
+    }
+
+    public void AddImage(AssetEntry image, Spot? middle = null) => maker.AddImage(image, middle);
 
     /// <summary>Lets a character stand in the middle of the picture.</summary>
     public void AddCharacter(CharacterEntry who) => maker.AddCharacter(who);

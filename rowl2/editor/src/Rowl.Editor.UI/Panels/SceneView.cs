@@ -260,6 +260,21 @@ internal sealed class ScenePanel : UserControl
                 new Panel { ClipToBounds = true, FlowDirection = FlowDirection.LeftToRight, Children = { view.Control, stage, empty, over } },
             },
         };
+        var drop = new Border { Classes = { "drop" }, IsVisible = false, IsHitTestVisible = false };
+        over.Children.Add(drop);
+        Carried.Accept(
+            stage,
+            _ => model.Title is not null,
+            tiles => tiles is [{ Kind: "image" }],
+            (at, tiles) => model.AddImage(new(tiles[0].Asset, tiles[0].Kind, tiles[0].Size, tiles[0].Count), stage.InGame(at)),
+            async (at, paths) => await model.DropAsync(paths, stage.InGame(at)),
+            isOver =>
+            {
+                drop.IsVisible = isOver;
+                Canvas.SetLeft(drop, stage.Picture.X);
+                Canvas.SetTop(drop, stage.Picture.Y);
+                (drop.Width, drop.Height) = (stage.Picture.Width, stage.Picture.Height);
+            });
         stage.Offered += (offers, at) => OfferMenu.Show(stage, offers, model.KeysOf, at);
         view.Control.SizeChanged += (_, _) => Place();
         tools.SizeChanged += (_, _) => Place();

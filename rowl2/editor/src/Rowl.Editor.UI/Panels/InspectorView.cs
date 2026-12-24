@@ -129,8 +129,11 @@ public sealed class FieldView : UserControl
     /// <summary>How wide a panel has to be for names beside their values.</summary>
     private const double Wide = 260;
 
+    internal FieldViewModel Field { get; }
+
     public FieldView(FieldViewModel field, InspectorViewModel model, ILongTextHost longText)
     {
+        Field = field;
         Margin = new Thickness(6 + (field.Depth * Indent), 3, 6, 3);
         if (field.IsHeading)
         {
@@ -285,16 +288,20 @@ public sealed class FieldView : UserControl
                 return Picker(field);
             case FieldKind.Number when field is { Min: { } least, Max: { } most }:
                 var (slider, number) = (new Slider { Minimum = least, Maximum = most, SmallChange = (most - least) / 100, LargeChange = (most - least) / 10 }, Box(field));
+                var showing = false;
                 Follow(field, nameof(field.Text), () =>
                 {
-                    if (double.TryParse(field.Text.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture, out var now) && Math.Abs(now - slider.Value) > (most - least) / 1000)
+                    if (double.TryParse(field.Text.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture, out var now) && double.IsFinite(now) && Math.Abs(now - slider.Value) > (most - least) / 1000)
                     {
+                        // Only what somebody does with it is written.
+                        showing = true;
                         slider.Value = now;
+                        showing = false;
                     }
                 });
                 slider.PropertyChanged += (_, what) =>
                 {
-                    if (what.Property == Slider.ValueProperty && slider.IsKeyboardFocusWithin)
+                    if (what.Property == Slider.ValueProperty && !showing && slider.IsKeyboardFocusWithin)
                     {
                         field.Text = Math.Round(slider.Value, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
                     }
@@ -326,7 +333,20 @@ public sealed class FieldView : UserControl
             AutomationProperties.SetName(pick, $"{field.Name}: {text.Text}");
             ToolTip.SetTip(pick, isEmpty ? null : field.Text);
         });
-        return new DockPanel { Children = { clear, pick } };
+        var row = new DockPanel { HorizontalSpacing = 6, Children = { clear } };
+        if (field.Takes() is { } kind)
+        {
+            if (kind == "image")
+            {
+                var thumb = new Thumb(null, "Image") { Width = 40, Height = 30 };
+                DockPanel.SetDock(thumb, Dock.Left);
+                row.Children.Add(thumb);
+                Follow(field, nameof(field.Text), () => (thumb.IsVisible, thumb.File) = (field.Picture is not null, field.Picture));
+            }
+            Carried.Accept(row, _ => true, tiles => tiles is [var one] && one.Kind == kind, (_, tiles) => field.Take(tiles[0].Asset), async (_, paths) => await field.TakeFileAsync(paths[0]));
+        }
+        row.Children.Add(pick);
+        return row;
     }
 
     /// <summary>Now and whenever it changes. The model does not live longer than its view.</summary>

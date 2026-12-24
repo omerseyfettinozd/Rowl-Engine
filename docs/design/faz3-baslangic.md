@@ -68,7 +68,8 @@ Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünüm
 | 85 | `d0aaa12` | Yaz: bölüm yalnız klavyeyle yazılır. |
 | 86 | `c2c328d` | Akış: sahneler kart, yollar kablo; fare, dokunma ve klavyeyle çizilir. |
 | 87 | `d30fd56` | Sahne: seç, sürükle, boyutla, döndür, hizala; satır şeridi, ifade, nesne ekleme. Yakınlaştırma ve çoklu seçim yok. |
-| 88 | bu commit | Denetçi: 13 bileşenin 111 alanı düzenlenir, listeler, seçiciler, bileşen ekle/sil; Sahneler ve Nesneler ağaçları: sürükle, ad ver, gizle, kilitle. |
+| 88 | `845d0e8` | Denetçi: 13 bileşenin 111 alanı düzenlenir, listeler, seçiciler, bileşen ekle/sil; Sahneler ve Nesneler ağaçları: sürükle, ad ver, gizle, kilitle. |
+| 89 | bu commit | Varlıklar: ızgara/liste, küçük resimler, klasörler, arama, tür süzgeci; pencereye bırakılan dosya projeye girer, görsel sahneye ve Denetçi alanına sürüklenir; ad, taşıma, değiştirme, silme, nerede kullanıldığı. |
 
 Açık kalanlar: döşeme ve ayarlar Android emülatöründe denenmedi (APK iş 81'de derlendi); ayrı pencere gerçek
 masaüstünde denenmedi, yalnız ekransız sınandı; sorun iletileri İngilizce (iş 97).

@@ -50,6 +50,10 @@ public sealed record AssetEntry(string Asset, string? Kind, long Size, int Uses)
 {
     public string Name => Asset[(Asset.LastIndexOfAny(['/', ':']) + 1)..];
 
+    /// <summary>Where the file is in the folder of a project.</summary>
+    public static string FileOf(string folder, string asset) =>
+        Path.Combine(folder, "assets", asset["asset:".Length..].Replace('/', Path.DirectorySeparatorChar));
+
     /// <summary>Where it is among the others.</summary>
     public string Folder => Asset.LastIndexOf('/') is > 0 and var end ? Asset["asset:".Length..end] : "";
 }
@@ -109,6 +113,7 @@ public sealed record Issue(
 [JsonSerializable(typeof(IReadOnlyList<Issue>))]
 [JsonSerializable(typeof(SearchAnswer))]
 [JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(IReadOnlyList<Place>))]
 [JsonSerializable(typeof(IReadOnlyList<ComponentKind>))]
 [JsonSerializable(typeof(PictureView))]
 [JsonSerializable(typeof(IReadOnlyList<AssetEntry>))]

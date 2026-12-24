@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.ViewModels;
+using Rowl.Editor.UI.Panels;
 using Rowl.Editor.UI.Theme;
 
 namespace Rowl.Editor.UI;
@@ -144,7 +145,8 @@ public sealed class PaletteView : Panel
 
     private static DockPanel Row(PaletteItem item)
     {
-        var icon = new Icon { Kind = item.Icon, Margin = new Thickness(0, 0, 10, 0) };
+        Control icon = item.Picture is null ? new Icon { Kind = item.Icon } : new Thumb(item.Picture, item.Icon) { Width = 34, Height = 26 };
+        icon.Margin = new Thickness(0, 0, 10, 0);
         var keys = new TextBlock { Text = Keyboard.InWords(item.Keys), Classes = { "quiet" }, VerticalAlignment = VerticalAlignment.Center };
         var detail = new TextBlock { Text = item.Detail, Classes = { "quiet" }, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(icon, Dock.Left);

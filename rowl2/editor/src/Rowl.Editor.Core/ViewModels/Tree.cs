@@ -134,6 +134,12 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
         {
             Reveal(wanted!);
         }
+        if (isWanted && words.Length > 0 && !Words.Fold(all.First(row => row.Id == wanted).Name).Contains(words, StringComparison.Ordinal))
+        {
+            // Nobody could see what they have just made. This comes here again.
+            Query = "";
+            return;
+        }
         var rows = new List<TreeRow>();
         if (words.Length > 0)
         {

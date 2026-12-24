@@ -8,7 +8,11 @@ namespace Rowl.Editor.Core.ViewModels;
 
 /// <summary>Something that can be chosen from the list.</summary>
 /// <param name="Detail">What kind of thing it is, or where.</param>
-public sealed record PaletteItem(string Icon, string Name, string Detail, string Keys, Action Run);
+public sealed record PaletteItem(string Icon, string Name, string Detail, string Keys, Action Run)
+{
+    /// <summary>An image that is seen instead of the icon: its file.</summary>
+    public string? Picture { get; init; }
+}
 
 /// <summary>A list to choose from and a box that makes it shorter.</summary>
 public abstract partial class PickList : ObservableObject

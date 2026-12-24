@@ -97,6 +97,24 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
 
     void IFieldHost.Read() => Reload();
 
+    string IFieldHost.FileOf(string asset) => AssetEntry.FileOf(Services.Project.Folder, asset);
+
+    async Task<string?> IFieldHost.ImportAsync(string path, string type)
+    {
+        try
+        {
+            var done = await AssetImport.RunAsync(Services.Commands, [path], "");
+            Notice = AssetsViewModel.InWords(done);
+            return done.Assets is [var asset] && !IsClosed
+                && (await Services.Project.AssetsAsync()).Any(one => one.Asset == asset && $"asset:{one.Kind}" == type) ? asset : null;
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            Notice = error is BridgeException told ? Mistakes.InWords(told) : null;
+            return null;
+        }
+    }
+
     private async void Reload()
     {
         old = true;
@@ -128,6 +146,10 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             }
             catch (BridgeException error) when (error.Code == BridgeError.NotFound)
             {
+                if ((scene, item, line) != (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line) || IsClosed)
+                {
+                    continue;
+                }
                 // It was taken away while this asked.
                 contents = [];
                 (HasObject, Notice) = (false, Words.Get("Inspector.Empty"));
@@ -259,9 +281,11 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     void IFieldHost.Run(JsonObject command)
     {
         // There are other rows afterwards, so what still waits could end up in the wrong one.
-        foreach (var field in Components.SelectMany(component => component.Fields))
+        var (target, path) = ((string)command["target"]!, (string)command["path"]!);
+        var list = (string)command["do"]! == "unset" ? path[..path.LastIndexOf('/')] : path;
+        foreach (var field in Components.SelectMany(component => component.Fields).Where(field => field.IsIn(target, list)))
         {
-            field.Cancel();
+            field.Forget();
         }
         Run(command);
     }
@@ -350,14 +374,26 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             return;
         }
         var list = all.ToList();
-        if (IsClosed)
+        // Another field may be in its place by now.
+        bool IsThere() => !IsClosed && Components.Any(component => component.Fields.Contains(field));
+        if (!IsThere())
         {
             return;
+        }
+        void Take(string value)
+        {
+            if (IsThere())
+            {
+                take(value);
+            }
         }
         Services.Events.Publish(new PickAsked(new ChoiceList(
             list.Count > 0 ? field.Name : Words.Get("Inspector.NothingToPick"),
             query => list.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                .Select(one => new PaletteItem(one.Icon, one.Name, one.Detail, "", () => take(one.Value))),
+                .Select(one => new PaletteItem(one.Icon, one.Name, one.Detail, "", () => Take(one.Value))
+                {
+                    Picture = field.Type == "asset:image" ? AssetEntry.FileOf(Services.Project.Folder, one.Value) : null,
+                }),
             () => { })));
     }
 

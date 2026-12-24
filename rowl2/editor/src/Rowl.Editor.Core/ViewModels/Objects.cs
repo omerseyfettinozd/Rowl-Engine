@@ -152,7 +152,9 @@ public sealed class ObjectsViewModel : TreeViewModel
                 return false;
             }
         }
-        return Object(row.Id) is not null && Object(on.Id) is not null && !(place == DropPlace.Inside && row.Parent == on.Id);
+        return Object(row.Id) is { } own && Object(on.Id) is { } other && !(place == DropPlace.Inside && row.Parent == on.Id)
+            // One without a place in the picture has no layer that could change.
+            && (place == DropPlace.Inside || (own.Layer ?? 0) == (other.Layer ?? 0) || Has(own, Place));
     }
 
     public override void Drop(TreeRow row, TreeRow on, DropPlace place)

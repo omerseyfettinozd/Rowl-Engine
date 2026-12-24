@@ -235,12 +235,31 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Files that were dropped where nothing else wants them go to the folders of their kinds.</summary>
+    public async Task ImportAsync(IReadOnlyList<string> paths)
+    {
+        if (services is not { } open)
+        {
+            return;
+        }
+        try
+        {
+            var done = await AssetImport.RunAsync(open.Commands, paths, "");
+            Notice = AssetsViewModel.InWords(done) ?? Words.Get("Assets.Taken", done.Assets.Count);
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            Notice = error is BridgeException told ? Mistakes.InWords(told) : null;
+        }
+    }
+
     /// <summary>The author has come back from another program that may have changed files.</summary>
     public async Task ReturnAsync()
     {
         try
         {
             await (session?.RefreshAsync() ?? Task.CompletedTask);
+            services?.Events.Publish(new Returned());
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
@@ -304,6 +323,7 @@ public static class BuiltInPanels
     public const string Scene = "rowl.scene";
     public const string Inspector = "rowl.inspector";
     public const string Issues = "rowl.issues";
+    public const string Assets = "rowl.assets";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
@@ -319,7 +339,7 @@ public static class BuiltInPanels
 
     private static PanelLayout DefaultLayout { get; } = new SplitLayout(
         false, 0.22, new SplitLayout(true, 0.45, new TabsLayout(Scenes), new TabsLayout(Objects)),
-        new SplitLayout(false, 0.64, new TabsLayout(Scene), new TabsLayout(Inspector, Issues)));
+        new SplitLayout(false, 0.64, new SplitLayout(true, 0.66, new TabsLayout(Scene), new TabsLayout(Assets)), new TabsLayout(Inspector, Issues)));
 
     public static void AddTo(IPanelRegistry registry)
     {
@@ -327,6 +347,8 @@ public static class BuiltInPanels
             Scenes, "Panel.Scenes", "Folder", PhonePanelBehavior.PrimaryTab, services => new ScenesViewModel(services)));
         registry.Add(new PanelDescriptor(
             Objects, "Panel.Objects", "Layers", PhonePanelBehavior.BottomSheet, services => new ObjectsViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Assets, "Panel.Assets", "Bag", PhonePanelBehavior.PrimaryTab, services => new AssetsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(

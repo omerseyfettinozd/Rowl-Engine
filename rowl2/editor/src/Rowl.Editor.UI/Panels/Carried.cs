@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Rowl.Editor.Core.ViewModels;
+
+namespace Rowl.Editor.UI.Panels;
+
+/// <summary>What is dragged from one panel to another, or into the editor from other programs.</summary>
+internal static class Carried
+{
+    /// <summary>Assets of the project; other programs do not see them.</summary>
+    public static readonly DataFormat<IReadOnlyList<AssetTile>> Tiles = DataFormat.CreateInProcessFormat<IReadOnlyList<AssetTile>>("rowl-assets");
+
+    public static IDataTransfer Of(IReadOnlyList<AssetTile> tiles)
+    {
+        var all = new DataTransfer();
+        all.Add(DataTransferItem.Create(Tiles, tiles));
+        return all;
+    }
+
+    /// <summary>Lets something be dropped on a control. Whatever it does not want goes on to what is around it.</summary>
+    /// <param name="isPlace">Whether anything can be dropped there.</param>
+    /// <param name="wants">Whether these assets can be.</param>
+    /// <param name="files">Gets the paths of files and folders from other programs, which are only there until it is done.</param>
+    /// <param name="over">Told when something that can be dropped comes and goes.</param>
+    public static void Accept(
+        Interactive on, Func<DragEventArgs, bool> isPlace, Func<IReadOnlyList<AssetTile>, bool> wants,
+        Action<Point, IReadOnlyList<AssetTile>> assets, Func<Point, IReadOnlyList<string>, Task> files, Action<bool>? over = null)
+    {
+        bool Fits(DragEventArgs what) => !what.Handled && isPlace(what)
+            && (what.DataTransfer.TryGetValue(Tiles) is { } tiles ? wants(tiles) : what.DataTransfer.Contains(DataFormat.File));
+        DragDrop.SetAllowDrop(on, true);
+        DragDrop.AddDragOverHandler(on, (_, what) =>
+        {
+            var fits = Fits(what);
+            over?.Invoke(fits);
+            // Whoever is asked last decides that nobody wants it.
+            what.DragEffects = fits ? DragDropEffects.Copy : DragDropEffects.None;
+            what.Handled = fits;
+        });
+        DragDrop.AddDragLeaveHandler(on, (_, _) => over?.Invoke(false));
+        DragDrop.AddDropHandler(on, async (_, what) =>
+        {
+            over?.Invoke(false);
+            if (!Fits(what))
+            {
+                return;
+            }
+            what.Handled = true;
+            var at = what.GetPosition(on);
+            if (what.DataTransfer.TryGetValue(Tiles) is { } tiles)
+            {
+                assets(at, tiles);
+            }
+            else if (what.DataTransfer.TryGetFiles() is { } items)
+            {
+                await WithPathsAsync(items, paths => files(at, paths));
+            }
+        });
+    }
+
+    /// <summary>Phones give files that have no path, so those are copied for as long as they are needed.</summary>
+    public static async Task WithPathsAsync(IEnumerable<IStorageItem> items, Func<IReadOnlyList<string>, Task> use)
+    {
+        var (paths, copies) = (new List<string>(), "");
+        try
+        {
+            foreach (var item in items)
+            {
+                using (item)
+                {
+                    if (item.TryGetLocalPath() is { } path)
+                    {
+                        paths.Add(path);
+                        continue;
+                    }
+                    copies = copies.Length > 0 ? copies : Directory.CreateTempSubdirectory("rowl-import-").FullName;
+                    if (item is IStorageFolder folder)
+                    {
+                        paths.Add(await FolderCopy.TakeAsync(folder, copies));
+                    }
+                    else if (item is IStorageFile file && Path.GetFileName(file.Name) is { Length: > 0 } name)
+                    {
+                        // Each in a folder of its own: two of them may have the same name.
+                        var to = Path.Combine(Directory.CreateDirectory(Path.Combine(copies, $"{paths.Count}")).FullName, name);
+                        await using var from = await file.OpenReadAsync();
+                        await using var into = File.Create(to);
+                        await from.CopyToAsync(into);
+                        paths.Add(to);
+                    }
+                }
+            }
+            if (paths.Count > 0)
+            {
+                await use(paths);
+            }
+        }
+        finally
+        {
+            if (copies.Length > 0)
+            {
+                Directory.Delete(copies, recursive: true);
+            }
+        }
+    }
+}

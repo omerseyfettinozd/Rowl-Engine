@@ -90,13 +90,19 @@ internal sealed class NewObjects(IEditorServices services, Action<string> tell, 
         services.Events.Publish(new PickAsked(new ChoiceList(
             Words.Get("Scene.PickImage"),
             query => images.Where(one => one.Asset.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                .Select(one => new PaletteItem("Image", one.Name, one.Folder, "", () => AddImage(one))),
+                .Select(one => new PaletteItem("Image", one.Name, one.Folder, "", () => AddImage(one)) { Picture = AssetEntry.FileOf(services.Project.Folder, one.Asset) }),
             () => { })));
     }
 
     /// <summary>Puts an image into the middle of the picture; one that is too large is made smaller.</summary>
-    public void AddImage(AssetEntry image) =>
-        AddSeen(Path.GetFileNameWithoutExtension(image.Name), [Part(Sprite, ("image", image.Asset), ("fit", "contain"))], stands: false);
+    /// <param name="middle">Where its middle is, in the pixels of the game; without it in the middle of the picture.</param>
+    public void AddImage(AssetEntry image, Spot? middle = null) =>
+        AddSeen(Path.GetFileNameWithoutExtension(image.Name), [Part(Sprite, ("image", image.Asset), ("fit", "contain"))], stands: false, middle);
+
+    /// <summary>A sound has no place, so it is only an object with the component that plays it.</summary>
+    /// <param name="type">Such as <c>rowl.music</c>.</param>
+    public void AddSound(AssetEntry sound, string type) =>
+        Add(Path.GetFileNameWithoutExtension(sound.Name), [Part(type, ("track", sound.Asset))], null);
 
     /// <summary>Lets a character stand in the middle of the picture.</summary>
     public void AddCharacter(CharacterEntry who) =>
@@ -106,7 +112,7 @@ internal sealed class NewObjects(IEditorServices services, Action<string> tell, 
         [ground.Width * 0.05, ground.Height * 0.76, ground.Width * 0.9, ground.Height * 0.19]);
 
     /// <summary>How large it is only the engine knows, so that is asked first.</summary>
-    private async void AddSeen(string name, IReadOnlyList<JsonObject> parts, bool stands)
+    private async void AddSeen(string name, IReadOnlyList<JsonObject> parts, bool stands, Spot? middle = null)
     {
         if (await LookAsync() is not { } ground)
         {
@@ -142,7 +148,8 @@ internal sealed class NewObjects(IEditorServices services, Action<string> tell, 
         var (wide, high) = area is { Width: > 0, Height: > 0 } ? (area.Width, area.Height) : (ground.Width / 3, ground.Height / 2);
         var part = Math.Min(1, Math.Min(ground.Width / wide, ground.Height * (stands ? 0.9 : 1) / high));
         (wide, high) = (wide * part, high * part);
-        Add(ground, name, parts, [(ground.Width - wide) / 2, stands ? ground.Height - high : (ground.Height - high) / 2, wide, high]);
+        var (left, top) = middle is { } at ? (at.X - (wide / 2), at.Y - (high / 2)) : ((ground.Width - wide) / 2, stands ? ground.Height - high : (ground.Height - high) / 2);
+        Add(ground, name, parts, [left, top, wide, high]);
     }
 
     private async void Add(string name, IReadOnlyList<JsonObject> parts, Func<Ground, double[]>? area)

@@ -16,6 +16,7 @@ public static class BuiltInViews
     {
         views.Add(BuiltInPanels.Scenes, model => new TreePanel((TreeViewModel)model));
         views.Add(BuiltInPanels.Objects, model => new TreePanel((TreeViewModel)model));
+        views.Add(BuiltInPanels.Assets, model => new AssetsView((AssetsViewModel)model));
         views.Add(BuiltInPanels.Script, model => new ScriptView((ScriptViewModel)model));
         views.Add(BuiltInPanels.Flow, model => new FlowView((FlowViewModel)model));
         views.Add(BuiltInPanels.Inspector, model => new InspectorView((InspectorViewModel)model, longText));

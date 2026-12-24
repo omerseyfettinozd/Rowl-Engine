@@ -146,7 +146,7 @@ public sealed class TreePanel : UserControl
         list.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => finish?.Invoke());
         list.DoubleTapped += (_, what) =>
         {
-            if (RowOf(what.Source) is { } row)
+            if (!IsOnButton(what.Source) && RowOf(what.Source) is { } row)
             {
                 what.Handled = true;
                 if (row.Inside > 0)
@@ -252,6 +252,8 @@ public sealed class TreePanel : UserControl
         button.Classes.Set("special", isSpecial);
         return button;
     }
+
+    private static bool IsOnButton(object? source) => (source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null;
 
     private static TreeRow? RowOf(object? source) =>
         (source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as TreeRow;
@@ -379,7 +381,7 @@ public sealed class TreePanel : UserControl
             End();
             return;
         }
-        if (e.KeyModifiers != KeyModifiers.None || model.Selected is not { } row)
+        if (e.KeyModifiers != KeyModifiers.None || IsOnButton(e.Source) || model.Selected is not { } row)
         {
             return;
         }
@@ -414,7 +416,7 @@ public sealed class TreePanel : UserControl
     {
         End();
         var isTouch = e.Pointer.Type == PointerType.Touch;
-        if ((!isTouch && !e.GetCurrentPoint(list).Properties.IsLeftButtonPressed) || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null
+        if ((!isTouch && !e.GetCurrentPoint(list).Properties.IsLeftButtonPressed) || IsOnButton(e.Source)
             || RowOf(e.Source) is not { } row)
         {
             return;
@@ -441,6 +443,12 @@ public sealed class TreePanel : UserControl
     {
         if (press is not { } now || now.Pointer != e.Pointer)
         {
+            return;
+        }
+        if (!now.IsTouch && !e.GetCurrentPoint(list).Properties.IsLeftButtonPressed)
+        {
+            // It was let go of where nobody could tell.
+            End();
             return;
         }
         now.Now = e.GetPosition(above);
@@ -496,7 +504,7 @@ public sealed class TreePanel : UserControl
 
     private void OnLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (press is { IsDragged: true } now && now.Pointer == e.Pointer && e.Pointer.Captured != list)
+        if (press is { } now && now.Pointer == e.Pointer && e.Pointer.Captured != list)
         {
             End();
         }
