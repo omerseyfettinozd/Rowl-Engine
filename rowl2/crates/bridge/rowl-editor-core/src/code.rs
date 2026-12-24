@@ -212,7 +212,7 @@ fn wrong_in(code: &str, variables: &BTreeSet<&str>) -> Vec<Wrong> {
         }
         if piece.of == "rowl" && matches!(piece.kind, Kind::Word { .. }) {
             let name = piece.text;
-            if !rowl_script::ROWL.contains(&name) {
+            if !rowl_script::ROWL.iter().any(|(own, _)| *own == name) {
                 let message = format!("there is no rowl.{name}");
                 tell("editor.unknown_function", message, &format!("rowl.{name}"));
             }

@@ -81,7 +81,8 @@ fn every_name_is_there() {
     assert!(!all[""].iter().any(|name| name == "_G"));
     let mut code = String::from("local count = 0\nfor _ in rowl do count += 1 end\n");
     code += &format!("assert(count == {}, 'rowl has more')\n", all["rowl"].len());
-    let lists = ["moments", "channels", "sound"];
+    let lists = ["moments", "channels", "sound", "signatures"];
+    assert_eq!(all["rowl"].len(), all["signatures"].len());
     for (library, inside) in all.iter().filter(|(name, _)| !lists.contains(&&***name)) {
         for name in inside {
             let place = [library.as_str(), name].join(if library.is_empty() { "" } else { "." });

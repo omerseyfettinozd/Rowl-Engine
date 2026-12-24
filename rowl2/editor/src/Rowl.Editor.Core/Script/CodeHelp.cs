@@ -16,7 +16,7 @@ public sealed record CodeWords(int Start, IReadOnlyList<CodeWord> Words);
 public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<string>> names, IReadOnlyList<CodeWord> variables, IReadOnlyList<string> sounds)
 {
     /// <summary>These are no libraries, but what texts in brackets can be.</summary>
-    private static readonly string[] Lists = ["moments", "channels", "sound"];
+    private static readonly string[] Lists = ["moments", "channels", "sound", "signatures"];
 
     /// <summary>The functions of the engine with everything that has to be in the brackets, to write one into a script.</summary>
     public static IReadOnlyList<CodeWord> Beginnings { get; } =
@@ -60,7 +60,7 @@ public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<s
             }
             var library = text[from..end];
             return Lists.Contains(library) || library.Length == 0 || !names.TryGetValue(library, out var functions) ? null
-                : Fitting(text, start, caret, functions.Select(name => new CodeWord(name, library == "rowl" ? AboutOf(name) : "")), isAsked: true);
+                : Fitting(text, start, caret, functions.Select(name => new CodeWord(name, library == "rowl" ? $"{SignatureOf(name)}{AboutOf(name)}" : "")), isAsked: true);
         }
         if ((start == caret && !isAsked) || (start < caret && char.IsAsciiDigit(text[start])))
         {
@@ -71,6 +71,14 @@ public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<s
         var own = WordsOf(text, start).Select(name => new CodeWord(name, ""));
         var all = libraries.Concat(functionsAlone).Concat(LuauText.Keywords.Select(name => new CodeWord(name, ""))).Concat(own).DistinctBy(one => one.Text);
         return Fitting(text, start, caret, all, isAsked);
+    }
+
+    /// <summary>What has to be in the brackets, as the engine says it: <c>(sound: string, more: Sound?)</c>.</summary>
+    private string SignatureOf(string name)
+    {
+        var (functions, signatures) = (names.GetValueOrDefault("rowl", []), names.GetValueOrDefault("signatures", []));
+        var at = functions.ToList().IndexOf(name);
+        return at >= 0 && at < signatures.Count && signatures[at].StartsWith('(') ? signatures[at].Replace(" -> ()", "", StringComparison.Ordinal) + "\n" : "";
     }
 
     private static string AboutOf(string name) => Core.Words.Get($"Code.Do.{name}");

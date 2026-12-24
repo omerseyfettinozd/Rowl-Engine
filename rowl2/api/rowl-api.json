@@ -1,0 +1,1357 @@
+{
+  "components": {
+    "rowl.ambience": {
+      "fields": {
+        "bed": {
+          "type": "string"
+        },
+        "dsp_filter": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "float"
+        },
+        "gain": {
+          "type": "float"
+        },
+        "track": {
+          "type": "asset:audio"
+        }
+      },
+      "version": 1
+    },
+    "rowl.animation": {
+      "fields": {
+        "delay": {
+          "type": "float"
+        },
+        "repeat": {
+          "type": "enum",
+          "values": [
+            "once",
+            "again",
+            "back_and_forth"
+          ]
+        },
+        "speed": {
+          "type": "float"
+        },
+        "tracks": {
+          "fields": {
+            "channel": {
+              "type": "enum",
+              "values": [
+                "x",
+                "y",
+                "scale",
+                "rotation",
+                "opacity"
+              ]
+            },
+            "keys": {
+              "fields": {
+                "at": {
+                  "type": "float"
+                },
+                "easing": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "float"
+                }
+              },
+              "type": "list<struct>"
+            }
+          },
+          "type": "list<struct>"
+        }
+      },
+      "version": 1
+    },
+    "rowl.camera": {
+      "fields": {
+        "easing": {
+          "type": "string"
+        },
+        "pan_duration": {
+          "type": "float"
+        },
+        "position": {
+          "type": "vec2"
+        },
+        "rotation": {
+          "type": "float"
+        },
+        "shake": {
+          "fields": {
+            "beats": {
+              "type": "bool"
+            },
+            "damping": {
+              "type": "float"
+            },
+            "direction": {
+              "type": "vec2"
+            },
+            "duration": {
+              "type": "float"
+            },
+            "frequency": {
+              "type": "float"
+            },
+            "intensity": {
+              "type": "float"
+            }
+          },
+          "type": "struct"
+        },
+        "zoom": {
+          "type": "float"
+        },
+        "zoom_duration": {
+          "type": "float"
+        }
+      },
+      "version": 1
+    },
+    "rowl.character": {
+      "fields": {
+        "definition": {
+          "type": "ref:character"
+        },
+        "expression": {
+          "type": "string"
+        },
+        "visible": {
+          "type": "bool"
+        }
+      },
+      "version": 1
+    },
+    "rowl.choice": {
+      "fields": {
+        "box_style": {
+          "type": "ref:style"
+        },
+        "options": {
+          "fields": {
+            "always": {
+              "type": "bool"
+            },
+            "content_id": {
+              "type": "id"
+            },
+            "id": {
+              "type": "id"
+            },
+            "if_false": {
+              "type": "enum",
+              "values": [
+                "default",
+                "hidden",
+                "locked"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "locked_hint": {
+              "type": "text"
+            },
+            "locked_hint_content_id": {
+              "type": "id"
+            },
+            "text": {
+              "type": "text"
+            },
+            "to": {
+              "type": "ref:scene"
+            },
+            "when": {
+              "type": "string"
+            }
+          },
+          "type": "list<struct>"
+        },
+        "prompt": {
+          "type": "text"
+        },
+        "prompt_content_id": {
+          "type": "id"
+        }
+      },
+      "version": 1
+    },
+    "rowl.dialogue": {
+      "fields": {
+        "auto_advance": {
+          "type": "bool"
+        },
+        "auto_advance_delay": {
+          "type": "float"
+        },
+        "box_style": {
+          "type": "ref:style"
+        },
+        "lines": {
+          "fields": {
+            "content_id": {
+              "type": "id"
+            },
+            "expression": {
+              "type": "string"
+            },
+            "speaker": {
+              "type": "string"
+            },
+            "speaker_character": {
+              "type": "ref:character"
+            },
+            "text": {
+              "type": "text"
+            },
+            "voice": {
+              "type": "asset:audio"
+            }
+          },
+          "type": "list<struct>"
+        },
+        "speaker": {
+          "type": "string"
+        },
+        "speaker_character": {
+          "type": "ref:character"
+        },
+        "text_speed": {
+          "type": "float"
+        },
+        "typewriter_enabled": {
+          "type": "bool"
+        },
+        "typewriter_sound": {
+          "type": "asset:audio"
+        },
+        "voice_blip": {
+          "fields": {
+            "cadence": {
+              "type": "int"
+            },
+            "gain": {
+              "type": "float"
+            },
+            "pitch": {
+              "type": "float"
+            },
+            "skip_punctuation": {
+              "type": "bool"
+            },
+            "sound": {
+              "type": "asset:audio"
+            },
+            "variance": {
+              "type": "float"
+            }
+          },
+          "type": "struct"
+        }
+      },
+      "version": 1
+    },
+    "rowl.music": {
+      "fields": {
+        "dsp_filter": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "float"
+        },
+        "gain": {
+          "type": "float"
+        },
+        "loop": {
+          "type": "bool"
+        },
+        "track": {
+          "type": "asset:audio"
+        },
+        "transition": {
+          "type": "enum",
+          "values": [
+            "default",
+            "none",
+            "fade",
+            "crossfade"
+          ]
+        }
+      },
+      "version": 1
+    },
+    "rowl.script": {
+      "fields": {
+        "code": {
+          "type": "string"
+        },
+        "file": {
+          "type": "asset:script"
+        },
+        "on_enter": {
+          "type": "string"
+        },
+        "on_exit": {
+          "type": "string"
+        },
+        "on_line": {
+          "type": "string"
+        }
+      },
+      "version": 1
+    },
+    "rowl.set_variables": {
+      "fields": {
+        "ops": {
+          "fields": {
+            "key": {
+              "type": "string"
+            },
+            "op": {
+              "type": "enum",
+              "values": [
+                "set",
+                "add",
+                "sub",
+                "toggle",
+                "push",
+                "remove",
+                "set_key"
+              ]
+            },
+            "value": {
+              "type": "any"
+            },
+            "var": {
+              "type": "ref:variable"
+            }
+          },
+          "type": "list<struct>"
+        }
+      },
+      "version": 1
+    },
+    "rowl.sound": {
+      "fields": {
+        "channel": {
+          "type": "int"
+        },
+        "delay": {
+          "type": "float"
+        },
+        "gain": {
+          "type": "float"
+        },
+        "track": {
+          "type": "asset:audio"
+        }
+      },
+      "version": 1
+    },
+    "rowl.sprite": {
+      "fields": {
+        "fit": {
+          "type": "enum",
+          "values": [
+            "cover",
+            "contain",
+            "stretch"
+          ]
+        },
+        "flipbook": {
+          "fields": {
+            "columns": {
+              "type": "int"
+            },
+            "count": {
+              "type": "int"
+            },
+            "fps": {
+              "type": "float"
+            },
+            "repeat": {
+              "type": "enum",
+              "values": [
+                "once",
+                "again",
+                "back_and_forth"
+              ]
+            },
+            "rows": {
+              "type": "int"
+            },
+            "start": {
+              "type": "int"
+            }
+          },
+          "type": "struct"
+        },
+        "image": {
+          "type": "asset:image"
+        },
+        "opacity": {
+          "type": "float"
+        },
+        "parallax": {
+          "type": "vec2"
+        },
+        "tint": {
+          "type": "color"
+        }
+      },
+      "version": 1
+    },
+    "rowl.transform": {
+      "fields": {
+        "enter": {
+          "fields": {
+            "direction": {
+              "type": "enum",
+              "values": [
+                "left",
+                "right",
+                "up",
+                "down"
+              ]
+            },
+            "duration": {
+              "type": "float"
+            },
+            "easing": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "enum",
+              "values": [
+                "none",
+                "fade",
+                "dissolve",
+                "wipe",
+                "iris",
+                "slide",
+                "push",
+                "flash",
+                "uncover",
+                "blocks",
+                "shrink"
+              ]
+            }
+          },
+          "type": "struct"
+        },
+        "exit": {
+          "fields": {
+            "direction": {
+              "type": "enum",
+              "values": [
+                "left",
+                "right",
+                "up",
+                "down"
+              ]
+            },
+            "duration": {
+              "type": "float"
+            },
+            "easing": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "enum",
+              "values": [
+                "none",
+                "fade",
+                "dissolve",
+                "wipe",
+                "iris",
+                "slide",
+                "push",
+                "flash",
+                "uncover",
+                "blocks",
+                "shrink"
+              ]
+            }
+          },
+          "type": "struct"
+        },
+        "layer": {
+          "type": "int"
+        },
+        "position": {
+          "type": "vec2"
+        },
+        "rotation": {
+          "type": "float"
+        },
+        "scale": {
+          "type": "float"
+        },
+        "size": {
+          "type": "vec2"
+        }
+      },
+      "version": 1
+    },
+    "rowl.transition": {
+      "fields": {
+        "color": {
+          "type": "color"
+        },
+        "direction": {
+          "type": "enum",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        },
+        "duration": {
+          "type": "float"
+        },
+        "easing": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "enum",
+          "values": [
+            "fade",
+            "dissolve",
+            "wipe",
+            "iris",
+            "slide",
+            "push",
+            "flash",
+            "uncover",
+            "blocks",
+            "shrink"
+          ]
+        },
+        "flash": {
+          "fields": {
+            "color": {
+              "type": "color"
+            },
+            "duration": {
+              "type": "float"
+            },
+            "intensity": {
+              "type": "float"
+            }
+          },
+          "type": "struct"
+        },
+        "tint": {
+          "fields": {
+            "color": {
+              "type": "color"
+            },
+            "opacity": {
+              "type": "float"
+            }
+          },
+          "type": "struct"
+        },
+        "vignette": {
+          "fields": {
+            "color": {
+              "type": "color"
+            },
+            "intensity": {
+              "type": "float"
+            },
+            "radius": {
+              "type": "float"
+            }
+          },
+          "type": "struct"
+        }
+      },
+      "version": 1
+    }
+  },
+  "files": {
+    "achievements": 1,
+    "chapter": 1,
+    "character": 1,
+    "component-schema": 1,
+    "editor-layout": 1,
+    "gallery": 1,
+    "locale": 1,
+    "music-room": 1,
+    "player-profile": 1,
+    "project": 1,
+    "redirects": 1,
+    "save": 1,
+    "scene": 1,
+    "screen": 1,
+    "style": 1,
+    "theme": 1,
+    "variables": 1
+  },
+  "permissions": [
+    "persistent_vars"
+  ],
+  "screens": {
+    "actions": {
+      "auto": {},
+      "back": {},
+      "change": {
+        "close": {
+          "type": "bool"
+        },
+        "from": {
+          "type": "loose"
+        },
+        "name": {
+          "type": "string"
+        },
+        "step": {
+          "type": "loose"
+        },
+        "to": {
+          "type": "loose"
+        },
+        "value": {
+          "type": "loose"
+        }
+      },
+      "choose": {
+        "option": {
+          "type": "loose"
+        }
+      },
+      "close": {},
+      "continue": {},
+      "delete": {
+        "close": {
+          "type": "bool"
+        },
+        "slot": {
+          "type": "loose"
+        }
+      },
+      "fullscreen": {},
+      "load": {
+        "slot": {
+          "type": "loose"
+        }
+      },
+      "mod_move": {
+        "by": {
+          "type": "int"
+        },
+        "mod": {
+          "type": "loose"
+        }
+      },
+      "mod_on": {
+        "ask": {
+          "type": "screen"
+        },
+        "close": {
+          "type": "bool"
+        },
+        "mod": {
+          "type": "loose"
+        },
+        "value": {
+          "type": "bool"
+        }
+      },
+      "mod_remove": {
+        "close": {
+          "type": "bool"
+        },
+        "mod": {
+          "type": "loose"
+        }
+      },
+      "mod_trust": {
+        "close": {
+          "type": "bool"
+        },
+        "mod": {
+          "type": "loose"
+        }
+      },
+      "open": {
+        "screen": {
+          "type": "screen"
+        }
+      },
+      "quit": {},
+      "report": {},
+      "reset": {},
+      "save": {
+        "ask": {
+          "type": "screen"
+        },
+        "close": {
+          "type": "bool"
+        },
+        "slot": {
+          "type": "loose"
+        }
+      },
+      "set": {
+        "close": {
+          "type": "bool"
+        },
+        "from": {
+          "type": "loose"
+        },
+        "name": {
+          "type": "string"
+        },
+        "step": {
+          "type": "loose"
+        },
+        "to": {
+          "type": "loose"
+        },
+        "value": {
+          "type": "loose"
+        }
+      },
+      "skip": {},
+      "start": {},
+      "title": {},
+      "turn": {
+        "by": {
+          "type": "int"
+        }
+      }
+    },
+    "parts": {
+      "disabled": {
+        "background": {
+          "type": "color"
+        },
+        "border": {
+          "type": "color"
+        },
+        "border_width": {
+          "type": "float"
+        },
+        "color": {
+          "type": "color"
+        },
+        "fill": {
+          "type": "color"
+        },
+        "image": {
+          "type": "asset:image"
+        },
+        "knob": {
+          "type": "color"
+        },
+        "opacity": {
+          "type": "float"
+        },
+        "radius": {
+          "type": "float"
+        },
+        "tint": {
+          "type": "color"
+        },
+        "track": {
+          "type": "color"
+        }
+      },
+      "free": {
+        "bottom": {
+          "type": "size"
+        },
+        "left": {
+          "type": "size"
+        },
+        "right": {
+          "type": "size"
+        },
+        "top": {
+          "type": "size"
+        }
+      },
+      "ground": {
+        "background": {
+          "type": "color"
+        },
+        "border": {
+          "type": "color"
+        },
+        "border_width": {
+          "type": "float"
+        },
+        "opacity": {
+          "type": "float"
+        },
+        "radius": {
+          "type": "float"
+        }
+      },
+      "hover": {
+        "background": {
+          "type": "color"
+        },
+        "border": {
+          "type": "color"
+        },
+        "border_width": {
+          "type": "float"
+        },
+        "color": {
+          "type": "color"
+        },
+        "fill": {
+          "type": "color"
+        },
+        "image": {
+          "type": "asset:image"
+        },
+        "knob": {
+          "type": "color"
+        },
+        "opacity": {
+          "type": "float"
+        },
+        "radius": {
+          "type": "float"
+        },
+        "tint": {
+          "type": "color"
+        },
+        "track": {
+          "type": "color"
+        }
+      },
+      "inside": {
+        "align": {
+          "type": "enum",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ]
+        },
+        "direction": {
+          "type": "enum",
+          "values": [
+            "column",
+            "row"
+          ]
+        },
+        "gap": {
+          "type": "size"
+        },
+        "justify": {
+          "type": "enum",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "between",
+            "around",
+            "evenly"
+          ]
+        },
+        "padding": {
+          "type": "sides"
+        },
+        "scroll": {
+          "type": "enum",
+          "values": [
+            "start",
+            "end"
+          ]
+        },
+        "wrap": {
+          "type": "bool"
+        }
+      },
+      "letters": {
+        "align": {
+          "type": "enum",
+          "values": [
+            "start",
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "color": {
+          "type": "color"
+        },
+        "font": {
+          "type": "font"
+        },
+        "line_height": {
+          "type": "float"
+        },
+        "size": {
+          "type": "float"
+        },
+        "typed": {
+          "type": "bool"
+        },
+        "vertical": {
+          "type": "enum",
+          "values": [
+            "start",
+            "center",
+            "end"
+          ]
+        }
+      },
+      "picture": {
+        "fit": {
+          "type": "enum",
+          "values": [
+            "cover",
+            "contain",
+            "stretch"
+          ]
+        },
+        "image": {
+          "type": "asset:image"
+        },
+        "tint": {
+          "type": "color"
+        }
+      },
+      "place": {
+        "align_self": {
+          "type": "enum",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ]
+        },
+        "grow": {
+          "type": "float"
+        },
+        "height": {
+          "type": "size"
+        },
+        "max_height": {
+          "type": "size"
+        },
+        "max_width": {
+          "type": "size"
+        },
+        "min_height": {
+          "type": "size"
+        },
+        "min_width": {
+          "type": "size"
+        },
+        "shrink": {
+          "type": "float"
+        },
+        "width": {
+          "type": "size"
+        }
+      },
+      "slides": {
+        "fill": {
+          "type": "color"
+        },
+        "knob": {
+          "type": "color"
+        },
+        "thickness": {
+          "type": "float"
+        },
+        "track": {
+          "type": "color"
+        }
+      },
+      "waiting": {
+        "waits": {
+          "type": "bool"
+        }
+      }
+    },
+    "styles": {
+      "box": {
+        "border_color": {
+          "type": "color"
+        },
+        "border_thickness": {
+          "type": "float"
+        },
+        "box_color": {
+          "type": "color"
+        },
+        "box_opacity": {
+          "type": "float"
+        },
+        "corner_radius": {
+          "type": "float"
+        },
+        "custom_box_texture": {
+          "type": "asset:image"
+        }
+      },
+      "letters": {
+        "font_family": {
+          "type": "font"
+        },
+        "font_size": {
+          "type": "float"
+        },
+        "text_alignment": {
+          "type": "enum",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "text_color": {
+          "type": "color"
+        }
+      },
+      "option_ground": {
+        "background_color": {
+          "type": "color"
+        },
+        "background_image": {
+          "type": "asset:image"
+        },
+        "border_color": {
+          "type": "color"
+        },
+        "border_thickness": {
+          "type": "float"
+        },
+        "corner_radius": {
+          "type": "float"
+        },
+        "disabled_color": {
+          "type": "color"
+        },
+        "hover_color": {
+          "type": "color"
+        },
+        "opacity": {
+          "type": "float"
+        }
+      },
+      "option_letters": {
+        "font_family": {
+          "type": "font"
+        },
+        "font_size": {
+          "type": "float"
+        },
+        "text_alignment": {
+          "type": "enum",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "text_color": {
+          "type": "color"
+        }
+      },
+      "option_place": {
+        "gap": {
+          "type": "float"
+        },
+        "height": {
+          "type": "float"
+        },
+        "width": {
+          "type": "float"
+        },
+        "x": {
+          "type": "float"
+        },
+        "y": {
+          "type": "float"
+        }
+      },
+      "options": {
+        "buttons": {
+          "fields": {
+            "background_color": {
+              "type": "color"
+            },
+            "background_image": {
+              "type": "asset:image"
+            },
+            "border_color": {
+              "type": "color"
+            },
+            "border_thickness": {
+              "type": "float"
+            },
+            "corner_radius": {
+              "type": "float"
+            },
+            "disabled_color": {
+              "type": "color"
+            },
+            "font_family": {
+              "type": "font"
+            },
+            "font_size": {
+              "type": "float"
+            },
+            "height": {
+              "type": "float"
+            },
+            "hover_color": {
+              "type": "color"
+            },
+            "opacity": {
+              "type": "float"
+            },
+            "text_alignment": {
+              "type": "enum",
+              "values": [
+                "left",
+                "center",
+                "right",
+                "justify"
+              ]
+            },
+            "text_color": {
+              "type": "color"
+            },
+            "width": {
+              "type": "float"
+            },
+            "x": {
+              "type": "float"
+            },
+            "y": {
+              "type": "float"
+            }
+          },
+          "type": "list<struct>"
+        }
+      },
+      "speaker": {
+        "speaker_color": {
+          "type": "color"
+        },
+        "speaker_font_family": {
+          "type": "font"
+        },
+        "speaker_font_size": {
+          "type": "float"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "alone": {
+      "has": "(all: any, one: any) -> boolean"
+    },
+    "channels": [
+      "sound",
+      "music",
+      "ambience",
+      "voice",
+      "ui"
+    ],
+    "handlers": {
+      "on_choice": "(option: number, id: string) -> ()",
+      "on_enter": "(line: number) -> ()",
+      "on_exit": "(line: number) -> ()",
+      "on_line": "(line: number) -> ()"
+    },
+    "luau": {
+      "": [
+        "assert",
+        "error",
+        "getmetatable",
+        "has",
+        "ipairs",
+        "next",
+        "pairs",
+        "pcall",
+        "print",
+        "rawequal",
+        "rawget",
+        "rawlen",
+        "rawset",
+        "select",
+        "setmetatable",
+        "tonumber",
+        "tostring",
+        "type",
+        "typeof",
+        "unpack",
+        "xpcall"
+      ],
+      "bit32": [
+        "arshift",
+        "band",
+        "bnot",
+        "bor",
+        "btest",
+        "bxor",
+        "byteswap",
+        "countlz",
+        "countrz",
+        "extract",
+        "lrotate",
+        "lshift",
+        "replace",
+        "rrotate",
+        "rshift"
+      ],
+      "coroutine": [
+        "close",
+        "create",
+        "isyieldable",
+        "resume",
+        "running",
+        "status",
+        "wrap",
+        "yield"
+      ],
+      "math": [
+        "abs",
+        "acos",
+        "asin",
+        "atan",
+        "atan2",
+        "ceil",
+        "clamp",
+        "cos",
+        "cosh",
+        "deg",
+        "e",
+        "exp",
+        "floor",
+        "fmod",
+        "frexp",
+        "huge",
+        "isfinite",
+        "isinf",
+        "isnan",
+        "ldexp",
+        "lerp",
+        "log",
+        "log10",
+        "map",
+        "max",
+        "min",
+        "modf",
+        "nan",
+        "noise",
+        "phi",
+        "pi",
+        "pow",
+        "rad",
+        "random",
+        "round",
+        "sign",
+        "sin",
+        "sinh",
+        "sqrt",
+        "sqrt2",
+        "tan",
+        "tanh",
+        "tau"
+      ],
+      "string": [
+        "byte",
+        "char",
+        "find",
+        "format",
+        "gmatch",
+        "gsub",
+        "len",
+        "lower",
+        "match",
+        "pack",
+        "packsize",
+        "rep",
+        "reverse",
+        "split",
+        "sub",
+        "unpack",
+        "upper"
+      ],
+      "table": [
+        "clear",
+        "clone",
+        "concat",
+        "create",
+        "find",
+        "foreach",
+        "foreachi",
+        "freeze",
+        "getn",
+        "insert",
+        "isfrozen",
+        "maxn",
+        "move",
+        "pack",
+        "remove",
+        "sort",
+        "unpack"
+      ],
+      "utf8": [
+        "char",
+        "charpattern",
+        "codepoint",
+        "codes",
+        "len",
+        "offset"
+      ]
+    },
+    "moments": [
+      "enter",
+      "line",
+      "choice",
+      "exit"
+    ],
+    "rowl": {
+      "call": "(name: string, ...any) -> any",
+      "get": "(object: string, field: string) -> any",
+      "on": "(moment: Moment, handler: (event: Event) -> ()) -> ()",
+      "play": "(sound: string, more: Sound?) -> ()",
+      "scene": "string",
+      "set": "(object: string, field: string, value: any, seconds: number?, easing: string?) -> ()",
+      "stop": "(channel: Channel, more: Stop?) -> ()",
+      "var_get": "(name: string) -> any",
+      "var_set": "(name: string, value: any) -> ()"
+    },
+    "sound": [
+      "channel",
+      "bed",
+      "filter",
+      "gain",
+      "pitch",
+      "delay",
+      "seconds",
+      "slot",
+      "loop"
+    ],
+    "variables": [
+      "installed_mods"
+    ]
+  },
+  "version": "1.0.0"
+}

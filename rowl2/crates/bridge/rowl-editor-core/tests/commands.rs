@@ -2759,6 +2759,8 @@ fn scripts_are_looked_at_before_they_run() {
     );
     let names = book.ask(json!({"ask": "script_names"}));
     assert_eq!(names["moments"], json!(["enter", "line", "choice", "exit"]));
+    assert_eq!(names["rowl"][0], "var_get");
+    assert_eq!(names["signatures"][0], "(name: string) -> any");
 }
 
 /// What is told of the problems with a code: about, at, what and line.

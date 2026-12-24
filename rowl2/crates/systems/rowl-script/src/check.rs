@@ -1,15 +1,89 @@
 //! What can be said about a script before it runs.
 use std::collections::BTreeMap;
+use std::fmt::Write;
 
 use mlua::chunk::Compiler;
 use mlua::{Error, Table};
 
-use crate::luau::{CHANNELS, LuauScripts, MOMENTS, SOUND, tell};
+use crate::luau::{CHANNELS, Kind, LuauScripts, MOMENTS, SOUND, tell};
 
-/// What is in `rowl` for scripts of scenes.
-pub const ROWL: [&str; 9] = [
-    "var_get", "var_set", "get", "set", "play", "stop", "on", "call", "scene",
+/// What is in `rowl` for scripts, each with its Luau type. `Sound`, `Stop` and `Event` are in
+/// [`definitions`]. Whoever changes one also changes `api/rowl-api.json`.
+pub const ROWL: [(&str, &str); 9] = [
+    ("var_get", "(name: string) -> any"),
+    ("var_set", "(name: string, value: any) -> ()"),
+    ("get", "(object: string, field: string) -> any"),
+    (
+        "set",
+        "(object: string, field: string, value: any, seconds: number?, easing: string?) -> ()",
+    ),
+    ("play", "(sound: string, more: Sound?) -> ()"),
+    ("stop", "(channel: Channel, more: Stop?) -> ()"),
+    (
+        "on",
+        "(moment: Moment, handler: (event: Event) -> ()) -> ()",
+    ),
+    ("call", "(name: string, ...any) -> any"),
+    ("scene", "string"),
 ];
+
+/// Functions that a script may have; the engine calls them by themselves.
+pub const HANDLERS: [(&str, &str); 4] = [
+    ("on_enter", "(line: number) -> ()"),
+    ("on_line", "(line: number) -> ()"),
+    ("on_choice", "(option: number, id: string) -> ()"),
+    ("on_exit", "(line: number) -> ()"),
+];
+
+/// Functions of the engine that stand alone.
+pub const ALONE: [(&str, &str); 1] = [("has", "(all: any, one: any) -> boolean")];
+
+fn type_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Text => "string",
+        Kind::Number | Kind::Whole => "number",
+        Kind::Truth => "boolean",
+    }
+}
+
+/// The types of everything that the engine gives to scripts, as `luau-lsp` reads them.
+pub fn definitions() -> String {
+    let either = |names: &[&str]| {
+        let names: Vec<_> = names.iter().map(|name| format!("\"{name}\"")).collect();
+        names.join(" | ")
+    };
+    let mut text = String::from(
+        "--!strict\n-- Written by the engine: ROWL_BLESS=1 cargo test -p rowl-stage --test api\n",
+    );
+    // Writing to a string cannot fail.
+    let _ = writeln!(text, "type Moment = {}", either(&MOMENTS));
+    let _ = writeln!(text, "type Channel = {}", either(&CHANNELS));
+    let _ = writeln!(text, "type Sound = {{");
+    for (name, kind) in SOUND {
+        let kind = if name == "channel" {
+            "Channel"
+        } else {
+            type_name(kind)
+        };
+        let _ = writeln!(text, "    {name}: {kind}?,");
+    }
+    text += "}\ntype Stop = { seconds: number?, bed: string? }\n";
+    text += "type Event = { name: Moment, line: number, option: number?, id: string? }\n\n";
+    text += "declare rowl: {\n";
+    for (name, kind) in ROWL {
+        let _ = writeln!(text, "    {name}: {kind},");
+    }
+    text += "}\n\n";
+    for (name, kind) in ALONE {
+        // A function that is declared has a colon where a type has an arrow.
+        let _ = writeln!(
+            text,
+            "declare function {name}{}",
+            kind.replace(" -> ", ": ")
+        );
+    }
+    text
+}
 
 /// Why a text is no script.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,12 +121,16 @@ pub fn check_condition(source: &str) -> Option<Mistake> {
 }
 
 /// Everything that has a name for scripts: the functions of `rowl`, the `moments` that `rowl.on`
-/// knows, the `channels` and the `sound` fields of `rowl.play`, and what Luau brings, with the
-/// functions that stand alone under an empty name.
+/// knows, the `channels` and the `sound` fields of `rowl.play`, the `signatures` of `rowl` in
+/// the same order, and what Luau brings, with the functions that stand alone under an empty name.
 pub fn names() -> Result<BTreeMap<String, Vec<String>>, String> {
     let own = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
     let mut all: BTreeMap<String, Vec<String>> = BTreeMap::from([
-        ("rowl".to_owned(), own(&ROWL)),
+        ("rowl".to_owned(), own(&ROWL.map(|(name, _)| name))),
+        (
+            "signatures".to_owned(),
+            ROWL.iter().map(|(_, kind)| (*kind).to_owned()).collect(),
+        ),
         ("moments".to_owned(), own(&MOMENTS)),
         ("channels".to_owned(), own(&CHANNELS)),
         ("sound".to_owned(), own(&SOUND.map(|(name, _)| name))),

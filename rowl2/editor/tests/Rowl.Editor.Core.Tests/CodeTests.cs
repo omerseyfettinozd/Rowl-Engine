@@ -117,6 +117,20 @@ public sealed class CodeTests : IDisposable
         Assert.Equal(first, words?.Words[0].Text);
     }
 
+    [Fact]
+    public void A_function_tells_what_belongs_in_its_brackets()
+    {
+        var help = new CodeHelp(new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["rowl"] = ["play", "scene", "stop"],
+            ["signatures"] = ["(sound: string) -> ()", "string"],
+        }, [], []);
+        string About(string name) => help.At("rowl.", 5)!.Words.Single(one => one.Text == name).About;
+        Assert.StartsWith("(sound: string)\n", About("play"), StringComparison.Ordinal);
+        Assert.DoesNotContain("string", About("scene"), StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", About("stop"), StringComparison.Ordinal);
+    }
+
     // --- The panel ---
 
     [Fact]

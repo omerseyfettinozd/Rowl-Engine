@@ -49,8 +49,8 @@
   3. Sonra ana sürümde kalkar.
 - Motor bir önceki ana sürümü **uyum katmanıyla** desteklemeye çalışır. Bu bir zorunluluk değildir, sürüm notunda yazılır.
 - API yüzeyi `rowl2/api/rowl-api.json` dosyasında makinece okunur tutulur. Buradan iki şey üretilir:
-  - luau-lsp türleri (ADR 0007),
-  - API farkı denetimi (CI: ana sürüm artmadan kaldırma yapılırsa kırmızı).
+  - luau-lsp türleri: `rowl2/api/rowl.d.luau` (ADR 0007). Editörün işlev yardımı aynı imzaları gösterir,
+  - API farkı denetimi: motor değişip dosya değişmezse kapı kırmızıdır. İlk yayımdan sonra `released.json` ile karşılaştırılır; ana sürüm artmadan kaldırma, küçük sürüm artmadan ekleme yapılamaz (`rowl-stage/tests/api.rs`).
 
 ## 3. Çözüm: sıra, bağımlılık, çakışma
 Çözücü bütün sorunları birlikte toplar; ilk hatada durmaz. Mod ekranı listenin tamamını gösterir. Denemedeki 15 senaryo şunlar:
