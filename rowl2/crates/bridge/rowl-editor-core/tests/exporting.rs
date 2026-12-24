@@ -37,11 +37,13 @@ impl Desk {
         let _ = fs::remove_dir_all(&folder);
         let templates = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../templates");
         copy(&templates.join(template), &folder.join("game"));
-        for system in ["linux", "windows"] {
-            let ending = if system == "windows" { ".exe" } else { "" };
+        // The least that Windows takes for a program: a game writes its name into it.
+        let program = include_bytes!("windows-program");
+        for (system, ending, player) in [("linux", "", &b"linux"[..]), ("windows", ".exe", program)]
+        {
             let place = folder.join(format!("players/{system}-x86_64"));
             fs::create_dir_all(&place).unwrap();
-            fs::write(place.join(format!("rowl-player{ending}")), system).unwrap();
+            fs::write(place.join(format!("rowl-player{ending}")), player).unwrap();
         }
         let exporting = Exporting::new(folder.join("game"));
         Self { folder, exporting }
