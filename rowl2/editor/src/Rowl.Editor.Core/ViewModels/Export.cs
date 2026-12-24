@@ -200,6 +200,9 @@ public sealed partial class ExportViewModel : PanelViewModel
     /// <summary>The author does not want it any more.</summary>
     public void Stop() => Room.Stop();
 
+    /// <summary>Where a browser on this device finds a game that was made for browsers.</summary>
+    public Uri Show(ExportedGame game) => Room.Show(game);
+
     public void ShowMistakes() => Services.Events.Publish(new PanelAsked(BuiltInPanels.Issues));
 
     public void Go(ExportMistake mistake)
@@ -313,7 +316,7 @@ public sealed partial class ExportViewModel : PanelViewModel
             }
             var there = (about?["targets"] as JsonArray ?? []).Select(one => (string?)one).ToHashSet();
             var isFirst = Targets.Count == 0;
-            var targets = new[] { ("windows", "Desktop"), ("linux", "Terminal"), ("android", "Phone") }
+            var targets = new[] { ("windows", "Desktop"), ("linux", "Terminal"), ("android", "Phone"), ("web", "Globe") }
                 .Select(one => new ExportTarget(one.Item1, one.Item2, there.Contains(one.Item1))).ToList();
             if (!Targets.SequenceEqual(targets))
             {

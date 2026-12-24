@@ -44,31 +44,31 @@ impl Picture {
         Ok(Self { texture, view })
     }
 
-    pub(crate) fn size(&self) -> [u32; 2] {
+    /// Width and height.
+    pub fn size(&self) -> [u32; 2] {
         [self.texture.width(), self.texture.height()]
     }
 
     /// The picture as a PNG file; see [`read`](Self::read).
     pub fn png(&self, gpu: &Gpu) -> Result<Vec<u8>, RenderError> {
-        let [width, height] = self.size();
-        let pixels = self.read(gpu)?;
-        let mut file = std::io::Cursor::new(Vec::new());
-        let color = image::ExtendedColorType::Rgba8;
-        image::write_buffer_with_format(
-            &mut file,
-            &pixels,
-            width,
-            height,
-            color,
-            image::ImageFormat::Png,
-        )
-        .map_err(|error| RenderError::Read(error.to_string()))?;
-        Ok(file.into_inner())
+        png(self.size(), &self.read(gpu)?)
     }
 
     /// The pixels, row by row, four bytes each. It waits for the graphics card, so not for
-    /// browsers, which cannot wait.
+    /// browsers, which cannot wait; see [`read_later`](Self::read_later).
     pub fn read(&self, gpu: &Gpu) -> Result<Vec<u8>, RenderError> {
+        let failed = |error: &dyn std::fmt::Display| RenderError::Read(error.to_string());
+        let reading = self.read_later(gpu)?;
+        gpu.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|error| failed(&error))?;
+        // Another thread may still be about to tell it.
+        let answer = reading.answer.recv().map_err(|error| failed(&error))?;
+        reading.take(answer)
+    }
+
+    /// Begins to read the pixels, and does not wait for them.
+    pub fn read_later(&self, gpu: &Gpu) -> Result<Reading, RenderError> {
         let failed = |error: &dyn std::fmt::Display| RenderError::Read(error.to_string());
         let size = self.texture.size();
         let row = size.width * 4;
@@ -99,25 +99,53 @@ impl Picture {
             size,
         );
         gpu.queue.submit([encoder.finish()]);
-        let (sender, receiver) = mpsc::channel();
+        let (sender, answer) = mpsc::channel();
         buffer.map_async(wgpu::MapMode::Read, .., move |result| {
-            // Nobody waits any more when the wait below failed.
+            // Nobody waits any more when the reading was given up.
             let _ = sender.send(result);
         });
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|error| failed(&error))?;
-        receiver
-            .recv()
-            .map_err(|error| failed(&error))?
-            .map_err(|error| failed(&error))?;
-        let bytes = buffer
-            .get_mapped_range(..)
-            .map_err(|error| failed(&error))?;
-        let rows = bytes.chunks_exact(padded as usize);
-        Ok(rows
-            .flat_map(|padded| &padded[..row as usize])
-            .copied()
-            .collect())
+        Ok(Reading {
+            buffer,
+            answer,
+            row: [row, padded].map(|bytes| bytes as usize),
+        })
     }
+}
+
+/// Pixels that are on their way; see [`Picture::read_later`].
+pub struct Reading {
+    buffer: wgpu::Buffer,
+    answer: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>,
+    /// Bytes of a row, and with what comes behind them.
+    row: [usize; 2],
+}
+
+impl Reading {
+    /// The pixels as from [`Picture::read`], once, when they are there.
+    pub fn done(&self, gpu: &Gpu) -> Option<Result<Vec<u8>, RenderError>> {
+        if let Err(error) = gpu.device.poll(wgpu::PollType::Poll) {
+            return Some(Err(RenderError::Read(error.to_string())));
+        }
+        Some(self.take(self.answer.try_recv().ok()?))
+    }
+
+    fn take(&self, answer: Result<(), wgpu::BufferAsyncError>) -> Result<Vec<u8>, RenderError> {
+        let failed = |error: &dyn std::fmt::Display| RenderError::Read(error.to_string());
+        answer.map_err(|error| failed(&error))?;
+        let bytes = self.buffer.get_mapped_range(..);
+        let bytes = bytes.map_err(|error| failed(&error))?;
+        let [row, padded] = self.row;
+        let rows = bytes.chunks_exact(padded);
+        Ok(rows.flat_map(|padded| &padded[..row]).copied().collect())
+    }
+}
+
+/// Pixels as [`Picture::read`] gives them as a PNG file.
+pub fn png([width, height]: [u32; 2], pixels: &[u8]) -> Result<Vec<u8>, RenderError> {
+    let mut file = std::io::Cursor::new(Vec::new());
+    let color = image::ExtendedColorType::Rgba8;
+    let kind = image::ImageFormat::Png;
+    image::write_buffer_with_format(&mut file, pixels, width, height, color, kind)
+        .map_err(|error| RenderError::Read(error.to_string()))?;
+    Ok(file.into_inner())
 }

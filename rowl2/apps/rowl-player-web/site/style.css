@@ -1,0 +1,91 @@
+/* How the page looks while the game loads, and when it is over. */
+:root {
+  --back: #000;
+  --front: #e8e8e8;
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--back);
+  color: var(--front);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#cover {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  background: var(--back);
+  text-align: center;
+}
+
+#cover[hidden],
+#cover [hidden] {
+  display: none;
+}
+
+#text {
+  margin: 0;
+  max-width: 34em;
+}
+
+#bar {
+  appearance: none;
+  width: min(280px, 60vw);
+  height: 3px;
+  border: 0;
+  background: color-mix(in srgb, var(--front) 20%, transparent);
+}
+
+#bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+#bar::-webkit-progress-value {
+  background: var(--front);
+}
+
+#bar::-moz-progress-bar {
+  background: var(--front);
+}
+
+#again {
+  min-height: 44px;
+  padding: 0 24px;
+  border: 1px solid color-mix(in srgb, var(--front) 40%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#again:hover {
+  background: color-mix(in srgb, var(--front) 12%, transparent);
+}
+
+#again:focus-visible {
+  outline: 2px solid var(--front);
+  outline-offset: 2px;
+}

@@ -166,3 +166,5 @@ layer = 5
 
 [crates.rowl-player-web]
 layer = 5
+# unsafe: one memory and one start for Rust and C++
+unsafe_modules = ["src/native.rs"]

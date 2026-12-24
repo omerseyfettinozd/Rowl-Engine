@@ -106,6 +106,11 @@ public sealed record ExportedGame(ExportTarget Target, string File, long Size)
 {
     public string Name => Path.GetFileName(File);
 
+    /// <summary>Players wait for all of it before a game in a browser begins.</summary>
+    public bool IsLong => IsWeb && Size > 100L << 20;
+
+    public bool IsWeb => Target.Id == "web";
+
     public string InWords => Words.Get("Export.Size", Math.Max(0.1, Size / 1024.0 / 1024).ToString("0.0", CultureInfo.CurrentCulture));
 }
 
@@ -122,6 +127,7 @@ public sealed partial class ExportRoom : ObservableObject, IDisposable
     private readonly IDisposable listening;
     private readonly Queue<ExportTarget> waiting = new();
     private int turn;
+    private WebShow? show;
 
     public ExportRoom(IProject project, IEventBus events, ExportPlaces places)
     {
@@ -181,6 +187,22 @@ public sealed partial class ExportRoom : ObservableObject, IDisposable
     /// <summary>What was told about the last try is of no use any more.</summary>
     public void Forget() => (Notice, Mistakes) = (null, []);
 
+    /// <summary>Lets a browser on this device play a game that was made for browsers.</summary>
+    /// <returns>Where.</returns>
+    public Uri Show(ExportedGame game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        if (show is null)
+        {
+            show = WebShow.Of(game.File);
+        }
+        else
+        {
+            show.Show(game.File);
+        }
+        return show.Address;
+    }
+
     /// <summary>The author does not want it any more.</summary>
     public async void Stop()
     {
@@ -202,6 +224,7 @@ public sealed partial class ExportRoom : ObservableObject, IDisposable
     public void Dispose()
     {
         turn++;
+        show?.Dispose();
         listening.Dispose();
     }
 

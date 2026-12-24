@@ -11,6 +11,7 @@ mod key;
 mod manifest;
 mod names;
 mod sign;
+mod web;
 
 use std::fmt;
 use std::io::{self, Write};
@@ -93,7 +94,11 @@ pub fn pack(
     vfs.push("project", LayerSource::Dir(Box::new(Arc::clone(project))));
     let files = vfs.files().map_err(PackError::Files)?;
     let paths = files.into_iter().map(|file| file.path);
-    let hidden = |path: &RelPath| path.as_str().split('/').any(|part| part.starts_with('.'));
+    // The page around a game in a browser is no part of the game.
+    let is_page = |path: &RelPath| path.as_str().split('/').next() == Some(web::OWN);
+    let hidden = |path: &RelPath| {
+        is_page(path) || path.as_str().split('/').any(|part| part.starts_with('.'))
+    };
     let paths: Vec<_> = paths.filter(|path| !hidden(path)).collect();
     let mut packed = Packed {
         files: paths.len(),

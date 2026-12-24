@@ -7,6 +7,7 @@
 //! linux-x86_64/rowl-player
 //! windows-x86_64/rowl-player.exe
 //! android/player.apk
+//! web/index.html and what belongs to it
 //! NOTICES.txt
 //! ```
 
@@ -25,11 +26,12 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::manifest::{Manifest, manifest};
 use crate::names::{app_id, file_name, is_app_id, version_number};
+use crate::web::web;
 use crate::{AuthorKey, GoesOn, MAX_FILE, Making, PackError, icon, pack, sign};
 
 /// The game beside or inside of its player.
 pub const GAME: &str = "game.rowlpkg";
-const NOTICES: &str = "NOTICES.txt";
+pub(crate) const NOTICES: &str = "NOTICES.txt";
 
 /// Where a game shall run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,18 +42,21 @@ pub enum Target {
     Windows,
     /// A phone or tablet with Android; an APK.
     Android,
+    /// A browser; a zip file with a page.
+    Web,
 }
 
 impl Target {
     /// All of them.
-    pub const ALL: [Self; 3] = [Self::Linux, Self::Windows, Self::Android];
+    pub const ALL: [Self; 4] = [Self::Linux, Self::Windows, Self::Android, Self::Web];
 
-    /// `linux`, `windows` or `android`.
+    /// `linux`, `windows`, `android` or `web`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Linux => "linux",
             Self::Windows => "windows",
             Self::Android => "android",
+            Self::Web => "web",
         }
     }
 
@@ -60,11 +65,12 @@ impl Target {
         Self::ALL.into_iter().find(|target| target.name() == name)
     }
 
-    fn player(self) -> &'static str {
+    pub(crate) fn player(self) -> &'static str {
         match self {
             Self::Linux => "linux-x86_64/rowl-player",
             Self::Windows => "windows-x86_64/rowl-player.exe",
             Self::Android => "android/player.apk",
+            Self::Web => "web/index.html",
         }
     }
 
@@ -87,6 +93,8 @@ pub enum ExportError {
     BadPlayer(Target),
     /// Phones do not take this name for a program.
     AppId(String),
+    /// The page that the author made says nowhere where the game is.
+    Page,
     /// The icon is no picture; why.
     Icon(String),
     /// The game cannot be written.
@@ -103,6 +111,7 @@ impl fmt::Display for ExportError {
             Self::NoPlayer(target) => write!(f, "there is no player for {}", target.name()),
             Self::BadPlayer(target) => write!(f, "the player for {} is damaged", target.name()),
             Self::AppId(id) => write!(f, "`{id}` is no name such as com.example.game"),
+            Self::Page => write!(f, "web/index.html has no {{{{engine}}}} or no {{{{game}}}}"),
             Self::Icon(why) => write!(f, "the icon cannot be used: {why}"),
             Self::Write(error) => write!(f, "{error}"),
             Self::Stopped => write!(f, "stopped"),
@@ -149,7 +158,11 @@ impl Drop for Half {
 }
 
 /// Copies everything, but not for somebody who does not want to wait.
-fn copy(from: &mut impl Read, to: &mut impl Write, goes_on: GoesOn<'_>) -> Result<(), ExportError> {
+pub(crate) fn copy(
+    from: &mut impl Read,
+    to: &mut impl Write,
+    goes_on: GoesOn<'_>,
+) -> Result<(), ExportError> {
     let mut part = vec![0; 1 << 20];
     loop {
         if !goes_on() {
@@ -203,6 +216,7 @@ pub fn export(
         Target::Linux => "-linux.zip",
         Target::Windows => "-windows.zip",
         Target::Android => ".apk",
+        Target::Web => "-web.zip",
     };
     fs::create_dir_all(out)?;
     let target = out.join(format!("{name}-{version}{ending}"));
@@ -233,7 +247,10 @@ pub fn export(
             sign::sign_apk(&mut file, &key.phone())?;
             file
         }
-        _ => computer(to, player, packed, &notices, &name, file, goes_on)?,
+        Target::Web => web(players, packed, &notices, &about, project, file, goes_on)?,
+        Target::Linux | Target::Windows => {
+            computer(to, player, packed, &notices, &name, file, goes_on)?
+        }
     };
     file.sync_all()?;
     if !goes_on() {
@@ -244,14 +261,30 @@ pub fn export(
     Ok(target)
 }
 
-fn plain() -> SimpleFileOptions {
+/// The icon of the game as a PNG file, if it has one.
+pub(crate) fn icon_of(
+    about: &Project,
+    project: &Arc<dyn Storage>,
+) -> Result<Option<Vec<u8>>, ExportError> {
+    let Some(name) = &about.icon else {
+        return Ok(None);
+    };
+    let path = name.strip_prefix("asset:").unwrap_or(name);
+    let path = RelPath::new(&format!("assets/{path}"));
+    let path = path.map_err(|error| ExportError::Icon(error.to_string()))?;
+    let file = project.read(&path, MAX_FILE);
+    let file = file.map_err(|error| ExportError::Icon(error.to_string()))?;
+    icon::icon(&file).map(Some).map_err(ExportError::Icon)
+}
+
+pub(crate) fn plain() -> SimpleFileOptions {
     // The same project gives the same file, whatever the time.
     SimpleFileOptions::default()
         .compression_method(CompressionMethod::Stored)
         .last_modified_time(zip::DateTime::default())
 }
 
-fn failed(error: zip::result::ZipError) -> ExportError {
+pub(crate) fn failed(error: zip::result::ZipError) -> ExportError {
     ExportError::Write(error.into())
 }
 
@@ -315,17 +348,7 @@ fn phone(
         number: version_number(&about.version),
         upright: about.resolution[1] > about.resolution[0],
     };
-    let icon = match &about.icon {
-        None => None,
-        Some(name) => {
-            let path = name.strip_prefix("asset:").unwrap_or(name);
-            let path = RelPath::new(&format!("assets/{path}"));
-            let path = path.map_err(|error| ExportError::Icon(error.to_string()))?;
-            let file = project.read(&path, MAX_FILE);
-            let file = file.map_err(|error| ExportError::Icon(error.to_string()))?;
-            Some(icon::icon(&file).map_err(ExportError::Icon)?)
-        }
-    };
+    let icon = icon_of(about, project)?;
     let mut zip = ZipWriter::new(BufWriter::new(file));
     let small = plain().compression_method(CompressionMethod::Deflated);
     for index in 0..base.len() {

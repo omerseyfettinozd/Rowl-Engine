@@ -2,12 +2,13 @@ use std::fmt;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, PoisonError};
+#[cfg(not(target_arch = "wasm32"))]
 use std::thread::{Builder, JoinHandle};
 
 use crate::desk::{Desk, Playhead, Read, Shared, Speeches, playhead};
 use crate::meter::Levels;
 use crate::order::Order;
-use crate::output::{Message, Report, Speakers, serve};
+use crate::output::{Message, Report, Service, Speakers, serve};
 
 /// Whoever does what [`Order`]s say: the real speakers, or something that only writes them down.
 pub trait Speaker: Send + Sync + 'static {
@@ -74,6 +75,7 @@ pub struct Audio {
     place: Shared,
     speeches: Speeches,
     report: Arc<Report>,
+    #[cfg(not(target_arch = "wasm32"))]
     thread: Option<JoinHandle<()>>,
 }
 
@@ -104,14 +106,20 @@ impl Audio {
         let speeches = Speeches::default();
         let desk = Desk::new(read, Arc::clone(&place), Arc::clone(&speeches));
         let (lost, told) = (messages.clone(), Arc::clone(&report));
-        let work = move || serve(desk, &inbox, &lost, &told, real);
-        let thread = Builder::new().name("rowl-audio".to_owned()).spawn(work);
-        let thread = thread.inspect_err(|error| tracing::warn!("no sound: {error}"));
+        #[cfg(not(target_arch = "wasm32"))]
+        let thread = {
+            let work = move || serve(Service::new(desk, lost, told, real), &inbox);
+            let thread = Builder::new().name("rowl-audio".to_owned()).spawn(work);
+            thread.inspect_err(|error| tracing::warn!("no sound: {error}"))
+        };
+        #[cfg(target_arch = "wasm32")]
+        wasm_bindgen_futures::spawn_local(serve(Service::new(desk, lost, told, real), inbox));
         Self {
             messages,
             place,
             speeches,
             report,
+            #[cfg(not(target_arch = "wasm32"))]
             thread: thread.ok(),
         }
     }
@@ -153,6 +161,9 @@ impl Speaker for Audio {
 
     fn speaks(&self) -> bool {
         // Without its thread nothing would ever be over.
+        #[cfg(target_arch = "wasm32")]
+        let works = true;
+        #[cfg(not(target_arch = "wasm32"))]
         let works = self.thread.as_ref().is_some_and(|it| !it.is_finished());
         works && self.speeches.load(Ordering::Relaxed) > 0
     }
@@ -161,6 +172,7 @@ impl Speaker for Audio {
 impl Drop for Audio {
     fn drop(&mut self) {
         let _ = self.messages.send(Message::End);
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

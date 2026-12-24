@@ -3,12 +3,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use mlua::chunk::ChunkMode;
 use mlua::{Error, Function, Lua, LuaOptions, MultiValue, StdLib, Table, VmState};
 use rowl_schema::Value;
 use rowl_story::{Pace, SceneScript, ScriptHost, ScriptMoment, StoryScripts};
+use web_time::Instant;
 
 /// Longer scripts are refused: the compiler does not count against [`Limits`].
 const MAX_SOURCE: usize = 1 << 20;
@@ -202,12 +203,14 @@ impl Read {
             mlua::Value::Nil => Value::Null,
             mlua::Value::Boolean(value) => Value::Bool(*value),
             // Luau has one kind of numbers; `mlua` gives whole ones as either.
-            mlua::Value::Integer(number) => Value::Int(*number),
+            #[allow(clippy::useless_conversion, reason = "it is short in browsers")]
+            mlua::Value::Integer(number) => Value::Int((*number).into()),
             mlua::Value::Number(number) if !number.is_finite() => {
                 return Err("the number is not finite");
             }
+            // The same numbers count as whole everywhere, however long an integer is there.
             mlua::Value::Number(number)
-                if number.fract() == 0.0 && number.abs() <= 2f64.powi(53) =>
+                if number.fract() == 0.0 && (-(2f64.powi(63))..2f64.powi(63)).contains(number) =>
             {
                 Value::Int(*number as i64)
             }

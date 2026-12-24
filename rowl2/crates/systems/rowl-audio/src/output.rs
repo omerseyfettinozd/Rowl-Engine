@@ -4,20 +4,20 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::Builder;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{
-    BufferSize, Device, DeviceDescription, ErrorKind, FromSample, InterfaceType, SampleFormat,
-    SizedSample, StreamConfig, SupportedBufferSize,
-};
+use web_time::Instant;
 
 use crate::desk::Desk;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::device;
 use crate::mixer::{Mixer, Numbers};
 use crate::order::Order;
+#[cfg(target_arch = "wasm32")]
+use crate::web as device;
 
 /// Frames that are asked for at a time: a tenth of what an ear notices, and few enough wake-ups.
-const BUFFER: u32 = 256;
+pub(crate) const BUFFER: u32 = 256;
 /// The speakers rest when nothing was heard for so long.
 const REST: Duration = Duration::from_secs(5);
 /// From here on a click and its sound do not belong together any more.
@@ -50,7 +50,7 @@ impl Speakers {
 #[derive(Debug, Default)]
 pub(crate) struct Report {
     speakers: Mutex<Option<Speakers>>,
-    latency_ns: AtomicU64,
+    pub(crate) latency_ns: AtomicU64,
     pub numbers: Arc<Numbers>,
     /// Times that the system itself had no sound in time.
     pub late: AtomicU64,
@@ -67,7 +67,7 @@ impl Report {
         Some(speakers)
     }
 
-    fn set(&self, speakers: Option<Speakers>) {
+    pub(crate) fn set(&self, speakers: Option<Speakers>) {
         self.latency_ns.store(0, Ordering::Relaxed);
         *self.speakers.lock().unwrap_or_else(PoisonError::into_inner) = speakers;
     }
@@ -76,84 +76,21 @@ impl Report {
 pub(crate) enum Message {
     Order(Order),
     /// The speakers that were opened as the n-th do not work any more.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Lost(u64),
     End,
 }
 
-/// Whether it is a Bluetooth device. Names such as `default` hide what is behind them.
-fn is_bluetooth(about: &DeviceDescription) -> Option<bool> {
-    match about.interface_type() {
-        InterfaceType::Bluetooth => return Some(true),
-        InterfaceType::Unknown | InterfaceType::Virtual => {}
-        _ => return Some(false),
-    }
-    let mut words = about.name().to_lowercase();
-    let generic = ["", "pipewire", "pulse"].contains(&words.trim());
-    let generic = generic || words.starts_with("default");
-    for more in about.driver().into_iter().chain(about.extended()) {
-        words.push(' ');
-        words.push_str(&more.to_lowercase());
-    }
-    let known = ["bluetooth", "bluez", "a2dp"];
-    match known.iter().any(|word| words.contains(word)) {
-        true => Some(true),
-        false if generic => None,
-        false => Some(false),
-    }
-}
-
-fn build<T: SizedSample + FromSample<f32>>(
-    device: &Device,
-    config: StreamConfig,
-    mut mixer: Mixer,
-    report: &Arc<Report>,
-    lost: (&Sender<Message>, u64),
-) -> Result<cpal::Stream, cpal::Error> {
-    let channels = usize::from(config.channels);
-    // Made here, since the thread of the sound must not ask for memory.
-    let mut scratch = vec![0.0; 1024 * channels];
-    let (told, errors) = (Arc::clone(report), Arc::clone(report));
-    let (lost, number) = (lost.0.clone(), lost.1);
-    let fill = move |out: &mut [T], info: &cpal::OutputCallbackInfo| {
-        let time = info.timestamp();
-        let latency = time.playback.saturating_duration_since(time.callback);
-        told.latency_ns
-            .store(latency.as_nanos() as u64, Ordering::Relaxed);
-        for out in out.chunks_mut(scratch.len()) {
-            let sound = &mut scratch[..out.len()];
-            mixer.render(sound, channels);
-            for (out, one) in out.iter_mut().zip(sound) {
-                *out = T::from_sample_(*one);
-            }
-        }
-    };
-    let failed = move |error: cpal::Error| match error.kind() {
-        ErrorKind::Xrun => {
-            errors.late.fetch_add(1, Ordering::Relaxed);
-        }
-        ErrorKind::RealtimeDenied | ErrorKind::DeviceChanged => tracing::debug!("sound: {error}"),
-        ErrorKind::DeviceNotAvailable
-        | ErrorKind::StreamInvalidated
-        | ErrorKind::HostUnavailable => {
-            tracing::info!("the speakers are gone: {error}");
-            let _ = lost.send(Message::Lost(number));
-        }
-        _ => tracing::warn!("sound: {error}"),
-    };
-    device.build_output_stream::<T, _, _>(config, fill, failed, None)
-}
-
 /// Speakers of a device, or none that only take as long as real ones would.
 enum Stream {
-    Real(cpal::Stream),
+    Real(device::Stream),
     Pretended(Pretended),
 }
 
 impl Stream {
-    fn rest(&self, rest: bool) -> Result<(), cpal::Error> {
+    fn rest(&self, rest: bool) -> Result<(), String> {
         match self {
-            Self::Real(stream) if rest => stream.pause(),
-            Self::Real(stream) => stream.play(),
+            Self::Real(stream) => stream.rest(rest),
             Self::Pretended(it) => {
                 it.rests.store(rest, Ordering::Relaxed);
                 Ok(())
@@ -212,141 +149,139 @@ fn pretend(desk: &mut Desk, report: &Report) -> Result<Stream, String> {
     Ok(Stream::Pretended(stream))
 }
 
-fn open(
-    desk: &mut Desk,
-    report: &Arc<Report>,
-    lost: (&Sender<Message>, u64),
-) -> Result<Stream, String> {
-    let device = cpal::default_host().default_output_device();
-    let device = device.ok_or("there are no speakers")?;
-    let usual = device.default_output_config();
-    let usual = usual.map_err(|error| error.to_string())?;
-    if usual.channels() == 0 || usual.sample_rate() == 0 {
-        return Err("the speakers do not say how they work".to_owned());
-    }
-    let buffer = match usual.buffer_size() {
-        // Android's own size is the fast one.
-        _ if cfg!(target_os = "android") => BufferSize::Default,
-        SupportedBufferSize::Range { min, max } => {
-            BufferSize::Fixed(BUFFER.clamp(*min, (*max).max(*min)))
-        }
-        SupportedBufferSize::Unknown => BufferSize::Default,
-    };
-    let sizes = [buffer, BufferSize::Default];
-    let mut why = String::new();
-    for size in &sizes[usize::from(matches!(buffer, BufferSize::Default))..] {
-        let mut config = usual.config();
-        config.buffer_size = *size;
-        let rate = config.sample_rate;
-        let mixer = desk.connect(rate, Arc::clone(&report.numbers));
-        let stream = match usual.sample_format() {
-            SampleFormat::I16 => build::<i16>(&device, config, mixer, report, lost),
-            SampleFormat::I32 => build::<i32>(&device, config, mixer, report, lost),
-            SampleFormat::I24 => build::<cpal::I24>(&device, config, mixer, report, lost),
-            SampleFormat::U16 => build::<u16>(&device, config, mixer, report, lost),
-            SampleFormat::F64 => build::<f64>(&device, config, mixer, report, lost),
-            SampleFormat::U8 => build::<u8>(&device, config, mixer, report, lost),
-            _ => build::<f32>(&device, config, mixer, report, lost),
-        };
-        match stream.and_then(|stream| stream.play().map(|()| stream)) {
-            Ok(stream) => {
-                let about = device.description().ok();
-                let frames = stream.buffer_size().unwrap_or(BUFFER);
-                let speakers = Speakers {
-                    name: about
-                        .as_ref()
-                        .map_or_else(String::new, |about| about.name().to_owned()),
-                    rate,
-                    latency: Duration::from_secs_f64(f64::from(frames) / f64::from(rate.max(1))),
-                    bluetooth: about.as_ref().and_then(is_bluetooth),
-                };
-                tracing::debug!("{speakers:?}");
-                report.set(Some(speakers));
-                return Ok(Stream::Real(stream));
-            }
-            Err(error) => why = error.to_string(),
-        }
-    }
-    desk.disconnect();
-    Err(why)
+/// Serves the speakers until the game ends.
+pub(crate) struct Service {
+    desk: Desk,
+    lost: Sender<Message>,
+    report: Arc<Report>,
+    real: bool,
+    stream: Option<Stream>,
+    opened: u64,
+    /// When to look for the speakers, and how long to wait after that.
+    look: Option<(Instant, Duration)>,
+    suspended: bool,
+    resting: bool,
+    quiet: Option<Instant>,
 }
 
-/// Serves the speakers until the game ends.
-pub(crate) fn serve(
-    mut desk: Desk,
-    messages: &Receiver<Message>,
-    lost: &Sender<Message>,
-    report: &Arc<Report>,
-    real: bool,
-) {
-    let mut stream = None;
-    let mut opened = 0;
-    // When to look for the speakers, and how long to wait after that.
-    let mut look = Some((Instant::now(), LOOK[0]));
-    let mut suspended = false;
-    let mut resting = false;
-    let mut quiet: Option<Instant> = None;
-    loop {
-        if let Some((at, pause)) = look
-            && !suspended
+/// What comes after a [`Service::turn`].
+pub(crate) enum Then {
+    /// The next turn is due after this time, or with the next message.
+    After(Duration),
+    /// Only a message brings something new.
+    Message,
+}
+
+impl Service {
+    pub(crate) fn new(desk: Desk, lost: Sender<Message>, report: Arc<Report>, real: bool) -> Self {
+        Self {
+            desk,
+            lost,
+            report,
+            real,
+            stream: None,
+            opened: 0,
+            look: Some((Instant::now(), LOOK[0])),
+            suspended: false,
+            resting: false,
+            quiet: None,
+        }
+    }
+
+    /// Does all that is due.
+    pub(crate) fn turn(&mut self) -> Then {
+        if let Some((at, pause)) = self.look
+            && !self.suspended
             && at <= Instant::now()
         {
-            look = None;
-            opened += 1;
-            let found = match real {
-                true => open(&mut desk, report, (lost, opened)),
-                false => pretend(&mut desk, report),
-            };
-            match found {
-                Ok(new) => {
-                    stream = Some(new);
-                    resting = false;
-                }
-                Err(why) => {
-                    if pause == LOOK[0] {
-                        tracing::warn!("the game stays silent: {why}");
-                    }
-                    let next = Instant::now() + pause;
-                    look = Some((next, (pause * 2).min(LOOK[1])));
-                }
-            }
+            self.look_for_speakers(pause);
         }
-        let refill = desk.work();
+        let refill = self.desk.work();
         let mut wait = refill;
-        if let Some(stream) = &stream {
-            let rest = if refill.is_some() || desk.has_news() {
-                quiet = None;
+        if let Some(stream) = &self.stream {
+            let rest = if refill.is_some() || self.desk.has_news() {
+                self.quiet = None;
                 false
             } else {
-                let since = *quiet.get_or_insert_with(Instant::now);
+                let since = *self.quiet.get_or_insert_with(Instant::now);
                 let left = REST.saturating_sub(since.elapsed());
-                if !resting && !suspended {
+                if !self.resting && !self.suspended {
                     wait = Some(left);
                 }
                 left.is_zero()
             };
-            let rest = rest || suspended;
-            if rest != resting {
-                resting = rest;
+            let rest = rest || self.suspended;
+            if rest != self.resting {
+                self.resting = rest;
                 if let Err(error) = stream.rest(rest) {
                     tracing::debug!("sound: {error}");
                 }
-                continue;
+                return Then::After(Duration::ZERO);
             }
             // Nothing is taken out of the rings now.
-            if suspended {
+            if self.suspended {
                 wait = None;
             }
-        } else if let Some((at, _)) = look
-            && !suspended
-            && desk.wants_speakers()
+        } else if let Some((at, _)) = self.look
+            && !self.suspended
+            && self.desk.wants_speakers()
         {
             // Without them the next sound is soon enough.
             wait = Some(at.saturating_duration_since(Instant::now()));
         }
-        let first = match wait {
-            Some(wait) => messages.recv_timeout(wait),
-            None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        wait.map_or(Then::Message, Then::After)
+    }
+
+    fn look_for_speakers(&mut self, pause: Duration) {
+        self.look = None;
+        self.opened += 1;
+        let found = match self.real {
+            true => {
+                let lost = (&self.lost, self.opened);
+                device::open(&mut self.desk, &self.report, lost).map(Stream::Real)
+            }
+            false => pretend(&mut self.desk, &self.report),
+        };
+        match found {
+            Ok(new) => {
+                self.stream = Some(new);
+                self.resting = false;
+            }
+            Err(why) => {
+                if pause == LOOK[0] {
+                    tracing::warn!("the game stays silent: {why}");
+                }
+                let next = Instant::now() + pause;
+                self.look = Some((next, (pause * 2).min(LOOK[1])));
+            }
+        }
+    }
+
+    /// Tells whether the game goes on.
+    pub(crate) fn take(&mut self, message: Message) -> bool {
+        match message {
+            Message::Order(Order::Suspend(now)) => self.suspended = now,
+            Message::Order(order) => self.desk.order(order),
+            Message::Lost(number) if number != self.opened => {}
+            Message::Lost(_) => {
+                self.stream = None;
+                self.report.set(None);
+                self.desk.disconnect();
+                self.look = Some((Instant::now(), LOOK[0]));
+            }
+            Message::End => return false,
+        }
+        true
+    }
+}
+
+/// Serves until the end, on a thread that has nothing else to do.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn serve(mut service: Service, messages: &Receiver<Message>) {
+    loop {
+        let first = match service.turn() {
+            Then::After(wait) => messages.recv_timeout(wait),
+            Then::Message => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         let mut next = match first {
             Ok(message) => Some(message),
@@ -354,19 +289,39 @@ pub(crate) fn serve(
             Err(RecvTimeoutError::Disconnected) => return,
         };
         while let Some(message) = next {
-            match message {
-                Message::Order(Order::Suspend(now)) => suspended = now,
-                Message::Order(order) => desk.order(order),
-                Message::Lost(number) if number != opened => {}
-                Message::Lost(_) => {
-                    stream = None;
-                    report.set(None);
-                    desk.disconnect();
-                    look = Some((Instant::now(), LOOK[0]));
-                }
-                Message::End => return,
+            if !service.take(message) {
+                return;
             }
             next = messages.try_recv().ok();
+        }
+    }
+}
+
+/// Serves until the end. A browser has one thread for everything, so this looks after the sound
+/// now and then, and often enough that none is missing.
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn serve(mut service: Service, messages: Receiver<Message>) {
+    const OFTEN: Duration = Duration::from_millis(16);
+    const SELDOM: Duration = Duration::from_millis(40);
+    use std::sync::mpsc::TryRecvError;
+    loop {
+        let wait = match service.turn() {
+            Then::After(wait) => wait.clamp(OFTEN, SELDOM),
+            Then::Message => SELDOM,
+        };
+        if crate::web::sleep(wait).await.is_err() {
+            return;
+        }
+        loop {
+            match messages.try_recv() {
+                Ok(message) => {
+                    if !service.take(message) {
+                        return;
+                    }
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return,
+            }
         }
     }
 }

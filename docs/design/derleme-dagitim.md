@@ -104,6 +104,12 @@ Eski Python (`export_game.py`, `package_assets.py`) betiklerinin yerini **Katman
 
 **Uygulanan (iş 100):** Oyuncular editörle birlikte hazır gelir (`players.sh <klasör> [linux] [windows] [android]`; editörün yanındaki `players/`, geliştirmede `ROWL_PLAYERS`); yazarın bilgisayarında SDK gerekmez. Her çıktının yanında `NOTICES.txt` durur (`cargo xtask notices`). APK, hazır `player.apk`'nın kimliği, adı, sürümü ve simgesi değiştirilip v2 imzasıyla imzalanarak yapılır. Paketin ve APK'nın anahtarı tek bir gizli dosyadan türer (`keys/author.key`, 0600); işletim sisteminin anahtar deposu, AAB, exe simgesi, web ve sürüm kanalları Faz 4'tedir.
 
+**Uygulanan (iş 104, 105 — web):** `players.sh <klasör> web` motoru `wasm32-unknown-unknown` için derler (`apps/rowl-player-web/build.sh`; C++ parçaları için wasi-sdk 34, `env.sh`). Ölçüm: `player.wasm` 18,4 MB, brotli 4,4 MB; 34 MB'lık örnek yerel sunucudan 0,4 sn'de açıldı. Çizim yalnız WebGL2 iledir. Ses `AudioWorklet` ile, HTTPS olmayan sayfada `ScriptProcessor` ile çalınır; gecikme 120–175 ms ölçüldü. Kayıtlar IndexedDB'de durur, sayfa kapanırken yazılanlar önce localStorage'a yazılıp sonraki açılışta taşınır.
+
+Çıktı bir zip'tir: `index.html`, `style.css`, `icon.png`, `engine-<özet>/`, `game-<özet>/0…` (en çok 24 MB'lık parçalar). Adlar içerikle değiştiği için tarayıcı eski motorla yeni oyunu karıştırmaz. Yazar projesindeki `web/` klasörüyle sayfayı değiştirir ya da dosya ekler; `web/index.html` içinde `{{engine}}` ve `{{game}}` zorunlu, `{{name}}` ve `{{language}}` isteğe bağlıdır. Editör oyunu yalnız bu cihazdan ulaşılan bir adreste gösterir ("Tarayıcıda dene").
+
+Denenen: Chrome 159, Firefox 162 (Linux). Denenmeyen: Safari, gerçek telefon tarayıcısı, itch.io'ya yükleme.
+
 ## 7. Veri modeli ve dosya biçimi etkisi
 
 - `project.rowl.json` (`K1` §3) `"format": "rowl.project/1"` yapısını bozmadan isteğe bağlı dışa aktarma ayarlarını taşır: `obfuscate_assets` (varsayılan `false`, `K46`), `channel` (`"stable" | "beta"`, `K39`), `publisher_key_id` (açık anahtar kimliği). Gizli imza anahtarları proje dosyasına **yazılmaz**.

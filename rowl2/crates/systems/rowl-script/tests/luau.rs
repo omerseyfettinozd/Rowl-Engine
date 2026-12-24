@@ -135,6 +135,9 @@ fn a_script_reads_and_writes_variables() {
     assert_eq!(set("rowl.var_get('f') * 4"), Value::Int(2));
     assert_eq!(set("-0.0"), Value::Int(0));
     assert_eq!(set("2 ^ 53"), Value::Int(1 << 53));
+    assert_eq!(set("2 ^ 40 + 1"), Value::Int((1 << 40) + 1));
+    assert_eq!(set("-(2 ^ 63)"), Value::Int(i64::MIN));
+    assert_eq!(set("2 ^ 63"), Value::Float(2f64.powi(63)));
     assert_eq!(set("1e300"), Value::Float(1e300));
     assert_eq!(set("not rowl.var_get('on')"), Value::Bool(false));
     assert_eq!(

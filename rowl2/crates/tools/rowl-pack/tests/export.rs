@@ -127,6 +127,9 @@ fn a_game_for_a_computer_is_one_folder() {
     desk.player("windows-x86_64/rowl-player.exe", b"runs on Windows");
     desk.player("NOTICES.txt", b"thanks");
     assert!(Target::Linux.is_there(&desk.0.join("players")));
+    let names = Target::ALL.map(Target::name);
+    assert_eq!(names, ["linux", "windows", "android", "web"]);
+    assert_eq!(names.map(Target::named), Target::ALL.map(Some));
 
     let made = desk.export(&game, Target::Linux).unwrap();
     assert_eq!(made.file_name().unwrap(), "Deniz_ Feneri-1.2.3-linux.zip");
@@ -456,4 +459,173 @@ fn a_game_has_a_name_everywhere() {
             2_999_000
         ]
     );
+}
+
+const WEB_PAGE: &str =
+    "<html lang='{{language}}'><title>{{name}}</title>{{game}}<script src='{{engine}}/start.js'>";
+
+fn names(zip: &ZipArchive<File>) -> Vec<String> {
+    let names = zip.file_names().map(|name| name.unwrap().into_owned());
+    names.collect()
+}
+
+#[test]
+fn a_game_for_browsers_is_a_page_with_all_that_it_needs() {
+    let desk = Desk::new("web");
+    let game = project(|game| {
+        game.name = "Deniz </title> & \"{{game}}\"".to_owned();
+        game.icon = Some("asset:images/icon.png".to_owned());
+        game.languages = vec!["tr".to_owned(), "en".to_owned()];
+    });
+    assert!(matches!(
+        desk.export(&game, Target::Web),
+        Err(ExportError::NoPlayer(Target::Web))
+    ));
+    desk.player("web/index.html", WEB_PAGE.as_bytes());
+    desk.player("web/style.css", b"plain");
+    desk.player("web/start.js", b"start");
+    desk.player("web/snippets/a/b.js", b"sound");
+    desk.player("NOTICES.txt", b"thanks");
+    let made = desk.export(&game, Target::Web).unwrap();
+    let mut zip = open(&made);
+    let all = names(&zip);
+    let find = |end: &str| {
+        let name = all.iter().find(|name| name.ends_with(end));
+        name.unwrap_or_else(|| panic!("{end} in {all:?}")).clone()
+    };
+    let (start, part) = (find("/start.js"), find("/0"));
+    let engine = start.strip_suffix("/start.js").unwrap().to_owned();
+    assert!(engine.starts_with("engine-") && part.starts_with("game-"));
+    let sound = format!("{engine}/snippets/a/b.js");
+    let mut right = vec![
+        "NOTICES.txt",
+        "icon.png",
+        "index.html",
+        "style.css",
+        &sound,
+        &start,
+        &part,
+    ];
+    let mut sorted: Vec<_> = all.iter().map(String::as_str).collect();
+    right.sort_unstable();
+    sorted.sort_unstable();
+    assert_eq!(sorted, right);
+
+    let package = read(&mut zip, &part);
+    let page = String::from_utf8(read(&mut zip, "index.html")).unwrap();
+    // The name of the game is a text, whatever is in it.
+    assert_eq!(
+        page,
+        format!(
+            "<html lang='tr'><title>Deniz &lt;/title&gt; &amp; &quot;{{{{game}}}}&quot;</title>\
+             {{ \"size\": {}, \"parts\": [\"{part}\"] }}<script src='{engine}/start.js'>",
+            package.len()
+        )
+    );
+    assert!(image::load_from_memory(&read(&mut zip, "icon.png")).is_ok());
+    let files = Files::package(package).unwrap();
+    assert_eq!(files.asset("asset:audio/sea.ogg").unwrap(), b"waves");
+}
+
+#[test]
+fn names_in_a_page_change_with_what_is_behind_them() {
+    let desk = Desk::new("web-names");
+    desk.player("web/index.html", WEB_PAGE.as_bytes());
+    desk.player("web/start.js", b"start");
+    let folders = |desk: &Desk, game: &Arc<dyn Storage>| {
+        let made = desk.export(game, Target::Web).unwrap();
+        let all = names(&open(&made));
+        let find = |begin: &str| {
+            let name = all.iter().find(|name| name.starts_with(begin)).unwrap();
+            name.split('/').next().unwrap().to_owned()
+        };
+        (find("engine-"), find("game-"))
+    };
+    let game = project(|_| {});
+    let first = folders(&desk, &game);
+    assert_eq!(folders(&desk, &game), first);
+    let sea = RelPath::new("assets/audio/sea.ogg").unwrap();
+    game.write(&sea, b"storm").unwrap();
+    let second = folders(&desk, &game);
+    assert!(second.0 == first.0 && second.1 != first.1);
+    desk.player("web/start.js", b"begin");
+    let third = folders(&desk, &game);
+    assert!(third.0 != second.0 && third.1 == second.1);
+}
+
+#[test]
+fn a_large_game_comes_in_parts() {
+    let desk = Desk::new("web-parts");
+    desk.player("web/index.html", WEB_PAGE.as_bytes());
+    let game = project(|_| {});
+    // Nothing that a package could make smaller.
+    let mut state = 1_u64;
+    let noise: Vec<u8> = std::iter::repeat_with(|| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) as u8
+    })
+    .take(25 << 20)
+    .collect();
+    let sea = RelPath::new("assets/audio/sea.ogg").unwrap();
+    game.write(&sea, &noise).unwrap();
+    let made = desk.export(&game, Target::Web).unwrap();
+    let mut zip = open(&made);
+    let mut parts: Vec<_> = names(&zip);
+    parts.retain(|name| name.starts_with("game-"));
+    assert_eq!(parts.len(), 2);
+    let whole: Vec<u8> = parts.iter().flat_map(|part| read(&mut zip, part)).collect();
+    assert_eq!(read(&mut zip, &parts[0]).len(), 24 << 20);
+    let page = String::from_utf8(read(&mut zip, "index.html")).unwrap();
+    let list = format!(
+        "{{ \"size\": {}, \"parts\": [\"{}\", \"{}\"] }}",
+        whole.len(),
+        parts[0],
+        parts[1]
+    );
+    assert!(page.contains(&list), "{page}");
+    let files = Files::package(whole).unwrap();
+    assert!(files.asset("asset:audio/sea.ogg").unwrap() == noise);
+}
+
+#[test]
+fn the_page_can_be_the_one_of_the_author() {
+    let desk = Desk::new("web-own");
+    desk.player("web/index.html", WEB_PAGE.as_bytes());
+    desk.player("web/style.css", b"plain");
+    desk.player("web/start.js", b"start");
+    let game = project(|_| {});
+    let write = |path: &str, data: &[u8]| {
+        game.write(&RelPath::new(path).unwrap(), data).unwrap();
+    };
+    write("web/style.css", b"pink");
+    write("web/art/back.png", b"sky");
+    write("web/.notes", b"not for players");
+    let made = desk.export(&game, Target::Web).unwrap();
+    let mut zip = open(&made);
+    assert_eq!(read(&mut zip, "style.css"), b"pink");
+    assert_eq!(read(&mut zip, "art/back.png"), b"sky");
+    let all = names(&zip);
+    assert!(!all.iter().any(|name| name.contains(".notes")));
+    assert_eq!(all.iter().filter(|name| *name == "style.css").count(), 1);
+    // It is no part of the game.
+    let part = all.iter().find(|name| name.starts_with("game-")).unwrap();
+    let files = Files::package(read(&mut zip, part)).unwrap();
+    assert!(
+        files
+            .story()
+            .unwrap()
+            .keys()
+            .all(|path| !path.starts_with("web"))
+    );
+
+    write("web/index.html", b"<p>{{name}} {{engine}} {{game}}");
+    let made = desk.export(&game, Target::Web).unwrap();
+    let page = read(&mut open(&made), "index.html");
+    assert!(page.starts_with(b"<p>Deniz: Feneri engine-"));
+    // A page without the game is a mistake that nobody should find out from players.
+    write("web/index.html", b"<p>{{name}}");
+    let failed = desk.export(&game, Target::Web);
+    assert!(matches!(failed, Err(ExportError::Page)), "{failed:?}");
 }

@@ -4,6 +4,8 @@
 mod audio;
 mod decode;
 mod desk;
+#[cfg(not(target_arch = "wasm32"))]
+mod device;
 mod meter;
 mod mixer;
 mod module;
@@ -12,6 +14,8 @@ mod order;
 mod output;
 mod resample;
 mod wave;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 pub use audio::{Audio, Silence, Speaker};
 pub use desk::{Playhead, Read};

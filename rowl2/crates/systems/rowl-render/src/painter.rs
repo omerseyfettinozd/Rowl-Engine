@@ -279,6 +279,9 @@ impl Painter {
                 pass.draw(batch.vertices.clone(), 0..1);
                 painted.calls += 1;
             }
+            // `wgpu` shows a picture in a browser with the last area that was drawn, and what is
+            // outside of it would be black.
+            pass.set_scissor_rect(0, 0, size[0], size[1]);
         }
         gpu.queue.submit([encoder.finish()]);
         painted

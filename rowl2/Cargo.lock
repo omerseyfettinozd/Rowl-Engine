@@ -1691,10 +1691,12 @@ dependencies = [
  "jiff-core",
  "jiff-static",
  "jiff-tzdb-platform",
+ "js-sys",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -3208,6 +3210,7 @@ name = "rowl-audio"
 version = "0.1.0"
 dependencies = [
  "cpal",
+ "js-sys",
  "opusic-sys",
  "rowl-module",
  "rowl-platform",
@@ -3219,6 +3222,9 @@ dependencies = [
  "rtrb",
  "symphonia",
  "tracing",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-time",
 ]
 
 [[package]]
@@ -3402,6 +3408,19 @@ version = "0.1.0"
 [[package]]
 name = "rowl-player-web"
 version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "rowl-audio",
+ "rowl-game",
+ "rowl-platform",
+ "rowl-render",
+ "rowl-stage",
+ "rowl-util",
+ "tracing",
+ "tracing-subscriber",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
 
 [[package]]
 name = "rowl-render"
@@ -3482,6 +3501,7 @@ dependencies = [
  "rowl-story",
  "rowl-util",
  "serde_json",
+ "web-time",
 ]
 
 [[package]]
@@ -3509,6 +3529,7 @@ dependencies = [
  "rowl-util",
  "serde_json",
  "tracing",
+ "web-time",
 ]
 
 [[package]]

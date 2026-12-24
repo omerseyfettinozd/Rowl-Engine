@@ -40,7 +40,7 @@ pub enum ExportOrder {
 /// See [`ExportOrder::Start`].
 #[derive(Clone, Debug, Deserialize)]
 pub struct ExportStart {
-    /// `linux`, `windows` or `android`
+    /// `linux`, `windows`, `android` or `web`
     #[serde(rename = "for")]
     pub to: String,
     /// The folder with the players.
@@ -110,6 +110,7 @@ fn code(error: &ExportError) -> &'static str {
         ExportError::NoPlayer(_) | ExportError::BadPlayer(_) => "player",
         ExportError::AppId(_) => "app_id",
         ExportError::Icon(_) => "icon",
+        ExportError::Page => "page",
         ExportError::Stopped => "stopped",
     }
 }

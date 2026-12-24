@@ -165,8 +165,14 @@ impl Gpu {
     }
 }
 
+/// WebGL2 is in every browser. WebGPU could not give back the small pictures of saves at once.
+#[cfg(target_arch = "wasm32")]
+async fn ways() -> Vec<wgpu::Backends> {
+    vec![wgpu::Backends::GL]
+}
+
 /// Ways to draw, one after the other. Elsewhere one try finds the best of all.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 async fn ways() -> Vec<wgpu::Backends> {
     // The second only where the card that was chosen does not work after all.
     vec![wgpu::Backends::all(), wgpu::Backends::GL]

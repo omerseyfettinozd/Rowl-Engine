@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Makes the players that exported games are made of (rowl-pack), for every system that this
 # computer can build for:
-#   ./players.sh <folder> [linux] [windows] [android]
-# Windows needs MinGW-w64 and `rustup target add x86_64-pc-windows-gnu`, Android the SDK and NDK.
+#   ./players.sh <folder> [linux] [windows] [android] [web]
+# Windows needs MinGW-w64 and `rustup target add x86_64-pc-windows-gnu`, Android the SDK and NDK,
+# and the web what `apps/rowl-player-web/env.sh` says.
 set -euo pipefail
 export LC_ALL=C
 folder=$(realpath -m "$1")
@@ -31,6 +32,7 @@ for system in "${@:-linux}"; do
         target/x86_64-pc-windows-gnu/release/rowl-player.exe
       ;;
     android) apps/rowl-player-android/build.sh "$folder/android/player.apk" arm64-v8a x86_64 ;;
+    web) apps/rowl-player-web/build.sh "$folder/web" ;;
     *) echo "unknown: $system" >&2; exit 2 ;;
   esac
 done

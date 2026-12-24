@@ -281,18 +281,22 @@ public sealed class ExportView : UserControl
                 ? Rows.Small("Folder", Words.Get("Export.Open"), () => _ = OpenAsync(Path.GetDirectoryName(game.File)))
                 : Saving(game);
             DockPanel.SetDock(open, Dock.Right);
+            var play = new Button { Name = "ExportPlay", Classes = { "tab" }, Content = Words.Get("Export.Play"), IsVisible = game.IsWeb, VerticalAlignment = VerticalAlignment.Center };
+            play.Click += (_, _) => _ = PlayAsync(game);
+            DockPanel.SetDock(play, Dock.Right);
             var row = new DockPanel
             {
                 HorizontalSpacing = 8,
                 Children =
                 {
-                    picture, open,
+                    picture, open, play,
                     new StackPanel
                     {
                         Children =
                         {
                             new TextBlock { Text = game.Name, TextTrimming = TextTrimming.CharacterEllipsis },
                             new TextBlock { Text = $"{game.Target.Name}, {game.InWords}", Classes = { "quiet" } },
+                            new TextBlock { Text = Words.Get("Export.Long"), Classes = { "warning" }, TextWrapping = TextWrapping.Wrap, IsVisible = game.IsLong },
                         },
                     },
                 },
@@ -380,6 +384,22 @@ public sealed class ExportView : UserControl
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            model.Tell(error);
+        }
+    }
+
+    private async Task PlayAsync(ExportedGame game)
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this) is { } window)
+            {
+                await window.Launcher.LaunchUriAsync(model.Show(game));
+            }
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            // Every system fails in its own way when it has no browser.
             model.Tell(error);
         }
     }

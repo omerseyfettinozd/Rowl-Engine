@@ -436,3 +436,28 @@ fn corners_are_rounded_and_rings_are_hollow() {
     let (_, half) = bench.draw([100, 50], vec![round]);
     assert!((0..100).all(|x| (0..50).all(|y| much(x, y) == half(x, y))));
 }
+
+#[test]
+fn a_picture_is_read_without_waiting_for_it() {
+    let mut bench = bench();
+    let picture = Picture::new(&bench.gpu, [30, 7]).unwrap();
+    let list = DrawList {
+        size: [30.0, 7.0],
+        quads: vec![Quad::plain(Rect::new(0.0, 0.0, 30.0, 7.0), RED)],
+    };
+    bench.painter.paint(&bench.gpu, &picture, &list);
+    let reading = picture.read_later(&bench.gpu).unwrap();
+    let start = std::time::Instant::now();
+    let pixels = loop {
+        if let Some(done) = reading.done(&bench.gpu) {
+            break done.unwrap();
+        }
+        assert!(start.elapsed().as_secs() < 20, "it never comes");
+        std::thread::yield_now();
+    };
+    assert_eq!(pixels, picture.read(&bench.gpu).unwrap());
+    // It is given only once.
+    assert!(reading.done(&bench.gpu).is_none());
+    let file = rowl_render::png(picture.size(), &pixels).unwrap();
+    assert_eq!(file, picture.png(&bench.gpu).unwrap());
+}

@@ -26,6 +26,7 @@ rowl-text.workspace = true
 rowl-ui.workspace = true
 rowl-util.workspace = true
 tracing.workspace = true
+web-time.workspace = true
 
 [dev-dependencies]
 image.workspace = true

@@ -14,7 +14,7 @@ use rowl_ui::{Action, Way};
 use crate::menus::{Menus, Wish};
 use crate::motion::Motion;
 use crate::play::Play;
-use crate::shot::{compose, keep_before, overlay, small_picture};
+use crate::shot::{SmallAhead, compose, keep_before, overlay, small_picture};
 use crate::surface::{Canvas, Surface};
 use crate::talk::{Pace, Spot, Talk};
 
@@ -36,6 +36,11 @@ const LONGEST: Duration = Duration::from_millis(100);
 /// beginning when the images took their time.
 const STRIDE: Duration = Duration::from_millis(50);
 
+/// Whether the program may wait for the graphics card. A browser cannot.
+const WAITS: bool = !cfg!(target_arch = "wasm32");
+/// How soon to ask again for a picture that is on its way.
+const SOON: Duration = Duration::from_millis(30);
+
 /// The slot of the quick save.
 const QUICK: &str = "quick";
 
@@ -46,6 +51,7 @@ struct Eyes {
     images: Images,
     /// `None` while the system has taken the window away.
     canvas: Option<Canvas>,
+    small: SmallAhead,
 }
 
 impl Eyes {
@@ -56,6 +62,7 @@ impl Eyes {
             painter: Painter::new(&gpu)?,
             images: Images::new(IMAGE_BUDGET),
             canvas: Some(canvas),
+            small: SmallAhead::default(),
             gpu,
         })
     }
@@ -226,11 +233,16 @@ impl Player {
 
     /// Everything stands still, or goes on; what is held in the game is let go of.
     pub fn hold(&mut self, window: &dyn Surface, on: bool, now: Duration) {
-        self.still = on;
-        self.play.rest(on);
+        self.rest(on);
         if on {
             self.input(window, now, WindowInput::Focused(false));
         }
+    }
+
+    /// Nothing moves and nothing is heard while nobody can see the game.
+    pub fn rest(&mut self, on: bool) {
+        self.still = on;
+        self.play.rest(on);
     }
 
     /// Whether it ended because nothing could be drawn any more.
@@ -362,6 +374,9 @@ impl Player {
             self.look();
         }
         let eyes = self.eyes.as_mut().filter(|_| self.play.playing())?;
+        if !WAITS {
+            return eyes.small.png();
+        }
         if let Some(part) = self.motion.new_parts() {
             let set = eyes.painter.set_part(&eyes.gpu, &part);
             set.inspect_err(|error| tracing::warn!("no vignette: {error}"))
@@ -374,7 +389,8 @@ impl Player {
             .ok()
     }
 
-    fn save_for_later(&mut self) {
+    /// Writes the save that the player goes on from the next time.
+    pub fn save_for_later(&mut self) {
         let picture = self.small_picture();
         self.play.save_for_later(picture.as_deref());
     }
@@ -391,6 +407,9 @@ impl Player {
                 self.play = play;
                 self.paused = None;
                 self.menus = Menus::at_title(&mut self.play);
+                if let Some(eyes) = &mut self.eyes {
+                    eyes.small = SmallAhead::default();
+                }
                 self.talk = Talk::default();
                 self.motion = Motion::default();
                 self.talk.refresh(&self.play, now);
@@ -992,12 +1011,24 @@ impl Player {
             self.load(Some(&name));
             return Next::After(Duration::ZERO);
         }
+        let mut coming = false;
+        if !WAITS
+            && self.play.playing()
+            && let Some(eyes) = &mut self.eyes
+        {
+            let scene = self.motion.still(|name| eyes.images.get(name));
+            coming = eyes.small.work(&eyes.gpu, &mut eyes.painter, scene);
+        }
         let wait = match self.menus.view() {
             Some(menu) => menu.moves().then_some(FRAME),
             None => {
                 let waits = [self.motion.wait(), self.talk.wait(now)];
                 waits.into_iter().flatten().min()
             }
+        };
+        let wait = match coming {
+            true => Some(wait.map_or(SOON, |wait| wait.min(SOON))),
+            false => wait,
         };
         match wait {
             // The system tells when the window can be seen again.

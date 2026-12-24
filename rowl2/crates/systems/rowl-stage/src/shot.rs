@@ -2,7 +2,7 @@ use std::fmt;
 use std::time::Duration;
 
 use rowl_frame::{DrawList, Viewport};
-use rowl_render::{Gpu, Images, Painter, Picture, RenderError};
+use rowl_render::{Gpu, Images, Painter, Picture, Reading, RenderError};
 
 use crate::motion::{Motion, Placed};
 use crate::play::Play;
@@ -48,11 +48,71 @@ pub fn small_picture(
     painter: &mut Painter,
     scene: &DrawList,
 ) -> Result<Vec<u8>, RenderError> {
+    paint_small(gpu, painter, scene)?.png(gpu)
+}
+
+fn paint_small(gpu: &Gpu, painter: &mut Painter, scene: &DrawList) -> Result<Picture, RenderError> {
     let [wide, high] = scene.size;
     let high = (SMALL as f32 * high / wide.max(1.0)).round();
     let picture = Picture::new(gpu, [SMALL, (high as u32).clamp(1, 4 * SMALL)])?;
     painter.paint(gpu, &picture, scene);
-    picture.png(gpu)
+    Ok(picture)
+}
+
+/// The small picture of a scene where nobody can wait for one, as in browsers: it is made while the
+/// player reads, and a save takes what is there.
+#[derive(Default)]
+pub(crate) struct SmallAhead {
+    /// The newest one with its scene and size.
+    ready: Option<(DrawList, [u32; 2], Vec<u8>)>,
+    coming: Option<(DrawList, [u32; 2], Reading)>,
+    /// A scene of which there will be none.
+    failed: Option<DrawList>,
+}
+
+impl SmallAhead {
+    /// Begins the picture of this scene or looks whether it is there. Tells whether one is still
+    /// to come.
+    pub(crate) fn work(&mut self, gpu: &Gpu, painter: &mut Painter, scene: DrawList) -> bool {
+        if let Some((scene, size, coming)) = self.coming.take() {
+            match coming.done(gpu) {
+                Some(Ok(pixels)) => self.ready = Some((scene, size, pixels)),
+                Some(Err(error)) => {
+                    tracing::warn!("no picture for the save: {error}");
+                    self.failed = Some(scene);
+                }
+                None => {
+                    self.coming = Some((scene, size, coming));
+                    return true;
+                }
+            }
+        }
+        let ready = self.ready.as_ref().map(|(scene, ..)| scene);
+        if [ready, self.failed.as_ref()].contains(&Some(&scene)) {
+            return false;
+        }
+        let begun = paint_small(gpu, painter, &scene)
+            .and_then(|picture| Ok((picture.size(), picture.read_later(gpu)?)));
+        match begun {
+            Ok((size, coming)) => {
+                self.coming = Some((scene, size, coming));
+                true
+            }
+            Err(error) => {
+                tracing::warn!("no picture for the save: {error}");
+                self.failed = Some(scene);
+                false
+            }
+        }
+    }
+
+    /// The newest picture as a PNG file.
+    pub(crate) fn png(&self) -> Option<Vec<u8>> {
+        let (_, size, pixels) = self.ready.as_ref()?;
+        rowl_render::png(*size, pixels)
+            .inspect_err(|error| tracing::warn!("no picture for the save: {error}"))
+            .ok()
+    }
 }
 
 /// Keeps the picture of the scene before, as large as it is seen in a window of `size`.
@@ -358,5 +418,52 @@ impl Studio {
         }
         let picture = &self.picture.insert((size, picture)).1;
         Ok((gpu, picture, problems, objects))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rowl_frame::{Quad, Rect};
+
+    use super::*;
+
+    fn scene(color: [f32; 4]) -> DrawList {
+        DrawList {
+            size: [160.0, 90.0],
+            quads: vec![Quad::plain(Rect::new(0.0, 0.0, 160.0, 90.0), color)],
+        }
+    }
+
+    /// Goes on until nothing is to come any more, and tells how many turns that took.
+    fn finish(small: &mut SmallAhead, gpu: &Gpu, painter: &mut Painter, scene: &DrawList) -> u32 {
+        let start = std::time::Instant::now();
+        let mut turns = 0;
+        while small.work(gpu, painter, scene.clone()) {
+            assert!(start.elapsed().as_secs() < 20, "the picture never comes");
+            turns += 1;
+            std::thread::yield_now();
+        }
+        turns
+    }
+
+    #[test]
+    fn the_small_picture_follows_the_scene_and_is_made_once() {
+        let gpu = pollster::block_on(Gpu::without_window()).unwrap();
+        let mut painter = Painter::new(&gpu).unwrap();
+        let mut small = SmallAhead::default();
+        assert!(small.png().is_none());
+        for color in [[1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0]] {
+            let scene = scene(color);
+            assert!(finish(&mut small, &gpu, &mut painter, &scene) > 0);
+            let right = small_picture(&gpu, &mut painter, &scene).unwrap();
+            assert_eq!(small.png(), Some(right));
+            assert_eq!(finish(&mut small, &gpu, &mut painter, &scene), 0);
+        }
+        // The scene changes while its picture is on the way: the save gets the newest one.
+        assert!(small.work(&gpu, &mut painter, scene([1.0; 4])));
+        let last = scene([0.0, 1.0, 0.0, 1.0]);
+        finish(&mut small, &gpu, &mut painter, &last);
+        let right = small_picture(&gpu, &mut painter, &last).unwrap();
+        assert_eq!(small.png(), Some(right));
     }
 }

@@ -7,7 +7,7 @@
 
 ## 1. Bugün ne var (iş 100, 101)
 
-Dışa aktarma ekranı; Linux, Windows ve Android çıktısı; imzalı paket ve APK; denetim botu; lisans dosyası; telefondan çıkarma. Web ve iOS uygulamaları boş iskelet.
+Dışa aktarma ekranı; Linux, Windows ve Android çıktısı; imzalı paket ve APK; denetim botu; lisans dosyası; telefondan çıkarma. iOS uygulaması boş iskelet (web, iş 104–105 ile yapıldı).
 
 ## 2. Bu bilgisayarda ne kanıtlanabilir
 
@@ -25,8 +25,8 @@ Kanıtlanamayan hiçbir şey "çalışıyor" diye yazılmaz.
 
 | İş | Ne | Bitti sayılır |
 |---|---|---|
-| 104 | Web oyuncusu | Örnek proje Chrome ve Firefox'ta baştan sona oynanır; ses, dokunma ve kayıt çalışır |
-| 105 | Web çıktısı | Editör tek klasör verir; herhangi bir sunucuda açılır |
+| 104 | Web oyuncusu | **Bitti.** Örnek proje Chrome ve Firefox'ta baştan sona oynanır; ses, dokunma ve kayıt çalışır |
+| 105 | Web çıktısı | **Bitti.** Editör tek zip verir; içindekiler herhangi bir sunucuda açılır |
 | 106 | Oyunun çökme kaydı ve sorun çıktısı | Çöken oyun yanında okunur bir dosya bırakır; oyuncu tek düğmeyle paylaşabilir |
 | 107 | Oyun kumandası, tam ekran ve komut satırı denetimi | Envanterdeki satırlar sınamalı |
 | 108 | Kurulum: Linux ve Windows | Linux'ta menü kaydı; Windows'ta kurucu Wine'da kurar ve kaldırır |

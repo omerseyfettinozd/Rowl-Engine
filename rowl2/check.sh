@@ -50,6 +50,12 @@ for t in wasm32-unknown-unknown x86_64-pc-windows-msvc aarch64-linux-android aar
   # Crates that build C code need an SDK of the target; they are checked on real devices instead.
   step "${t%%-unknown*}" cargo clippy --locked --target "$t" "${portable[@]}" -- -D warnings
 done
+# The whole engine for browsers, with its C++ parts.
+check_web() {
+  (source apps/rowl-player-web/env.sh &&
+    cargo clippy --locked --target wasm32-unknown-unknown -p rowl-player-web -- -D warnings)
+}
+step web    check_web
 step deny   cargo deny --locked check
 if ((${#failed[@]})); then
   echo "check: FAILED (${failed[*]})"

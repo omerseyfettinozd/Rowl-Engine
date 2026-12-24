@@ -23,7 +23,7 @@ rowl-pack <project folder> <folder> --key <file> --players <folder> --for <syste
   Makes a game that runs by itself and puts it into the folder.
 
   --players <folder>  the players that `players.sh` makes
-  --for <system>      linux, windows or android";
+  --for <system>      linux, windows, android or web";
 
 fn told(making: Making<'_>) {
     let _ = writeln!(io::stderr(), "{}", making.path);

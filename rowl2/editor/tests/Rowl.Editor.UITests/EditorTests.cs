@@ -1448,11 +1448,12 @@ public sealed class EditorTests : IDisposable
             var folder = Directory.CreateDirectory(Path.Combine(place, "players", $"{system}-x86_64")).FullName;
             File.WriteAllText(Path.Combine(folder, player), system);
         }
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(place, "players", "web")).FullName, "index.html"), "{{engine}} {{game}}");
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Fener", shelf.Home)));
         window.UpdateLayout();
         Click(All<Button>().Single(one => one.Name == "Export"));
         var model = Panel<ExportViewModel>(BuiltInPanels.Export);
-        await Until(() => model.Targets.Count == 3 && model.IsSettled, "the systems");
+        await Until(() => model.Targets.Count == 4 && model.IsSettled, "the systems");
         window.UpdateLayout();
         var view = Named<ExportView>();
         T Of<T>(string name)
@@ -1469,15 +1470,18 @@ public sealed class EditorTests : IDisposable
         await Until(() => model.Version == "1.0.0", "the version");
         Click(view.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == "Linux"));
         Assert.True(model.IsChosen(model.Targets.Single(one => one.Id == "linux")));
+        Click(view.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == "Web"));
         window.UpdateLayout();
 
         var start = Of<Button>("ExportStart");
         start.Focus();
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
-        await Until(() => model.Made.Count == 2 && !model.IsBusy, "the games");
+        await Until(() => model.Made.Count == 3 && !model.IsBusy, "the games");
         Assert.Contains(model.Made, one => one.Name == "Fener-1.0.0-linux.zip");
         window.UpdateLayout();
+        // Only one of them can be tried in a browser.
+        Assert.Single(view.GetVisualDescendants().OfType<Button>(), one => one is { Name: "ExportPlay", IsVisible: true });
         // The keyboard is where it was.
         Assert.True(start.IsFocused);
         await Task.Delay(100);

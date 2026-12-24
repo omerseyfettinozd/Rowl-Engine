@@ -99,6 +99,71 @@ public sealed class ExportTests : IDisposable
     });
 
     [Fact]
+    public void A_game_for_the_web_is_played_in_a_browser_of_this_device()
+    {
+        var web = Directory.CreateDirectory(Path.Combine(place, "players", "web")).FullName;
+        File.WriteAllText(Path.Combine(web, "index.html"), "<title>{{name}}</title>{{game}}<script src=\"{{engine}}/start.js\">");
+        File.WriteAllText(Path.Combine(web, "start.js"), "start");
+        With(async (shell, panel) =>
+        {
+            panel.Toggle(For(panel, "windows"));
+            panel.Toggle(For(panel, "web"));
+            panel.Start();
+            await Until(() => !panel.IsBusy, "the game");
+            Assert.Null(panel.Notice);
+            var game = Assert.Single(panel.Made);
+            Assert.EndsWith("-web.zip", game.Name, StringComparison.Ordinal);
+            Assert.True(game is { IsWeb: true, IsLong: false });
+            Assert.True((game with { Size = 200L << 20 }).IsLong);
+
+            var address = panel.Show(game);
+            Assert.True(address.IsLoopback);
+            using var browser = new HttpClient { BaseAddress = address };
+            using var page = await browser.GetAsync(new Uri("/", UriKind.Relative));
+            Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+            var text = await page.Content.ReadAsStringAsync();
+            Assert.StartsWith("<title>Fener</title>", text, StringComparison.Ordinal);
+            var script = text.Split('"')[^2];
+            using var start = await browser.GetAsync(new Uri(script, UriKind.Relative));
+            Assert.Equal("text/javascript", start.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("start", await start.Content.ReadAsStringAsync());
+            using var none = await browser.GetAsync(new Uri("/../author.key", UriKind.Relative));
+            Assert.Equal(System.Net.HttpStatusCode.NotFound, none.StatusCode);
+            using var nothing = new StringContent("");
+            using var written = await browser.PostAsync(new Uri("/", UriKind.Relative), nothing);
+            Assert.Equal(System.Net.HttpStatusCode.MethodNotAllowed, written.StatusCode);
+
+            // The next one is at the same address, and a missing file is told to the browser.
+            Assert.Equal(address, panel.Show(game with { File = Path.Combine(place, "none.zip") }));
+            using var gone = await browser.GetAsync(new Uri("/", UriKind.Relative));
+            Assert.Equal(System.Net.HttpStatusCode.InternalServerError, gone.StatusCode);
+        });
+    }
+
+    [Fact]
+    public void Two_editors_show_their_games_at_once()
+    {
+        using var one = WebShow.Of("one.zip");
+        using var other = WebShow.Of("other.zip");
+        Assert.NotEqual(one.Address, other.Address);
+    }
+
+    [Fact]
+    public void A_page_without_the_game_is_told_in_words()
+    {
+        var web = Directory.CreateDirectory(Path.Combine(place, "players", "web")).FullName;
+        File.WriteAllText(Path.Combine(web, "index.html"), "nothing");
+        With(async (shell, panel) =>
+        {
+            panel.Toggle(For(panel, "windows"));
+            panel.Toggle(For(panel, "web"));
+            panel.Start();
+            await Until(() => !panel.IsBusy, "the game");
+            Assert.Contains("{{engine}}", panel.Notice, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public void What_a_game_is_called_is_in_the_project() => With(async (shell, panel) =>
     {
         async Task<JsonNode> Written() => (await shell.Services!.Project.WrittenAsync((await shell.Services.Project.OutlineAsync()).Project!.Id))!;

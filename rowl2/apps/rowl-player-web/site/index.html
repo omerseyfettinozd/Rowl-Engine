@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{language}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{name}}</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<!-- Where the game is; filled in when it is exported. -->
+<script type="application/json" id="game">{{game}}</script>
+</head>
+<body>
+<div id="cover" role="status">
+  <progress id="bar" max="1" value="0"></progress>
+  <p id="text" hidden></p>
+  <button id="again" hidden></button>
+</div>
+<script src="{{engine}}/start.js"></script>
+</body>
+</html>

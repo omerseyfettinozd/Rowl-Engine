@@ -10,7 +10,7 @@ use std::time::Duration;
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle};
 use web_time::Instant;
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalSize, PhysicalPosition};
+use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopBuilder};
 use winit::keyboard::{KeyCode, NativeKeyCode, PhysicalKey};
@@ -157,6 +157,13 @@ impl Window {
 #[derive(Clone, Debug)]
 pub struct WindowHandle(Arc<winit::window::Window>);
 
+impl WindowHandle {
+    /// The same as [`Window::redraw`], for work that ends later.
+    pub fn redraw(&self) {
+        self.0.request_redraw();
+    }
+}
+
 impl HasWindowHandle for WindowHandle {
     fn window_handle(&self) -> Result<raw_window_handle::WindowHandle<'_>, HandleError> {
         self.0.window_handle()
@@ -170,7 +177,7 @@ impl HasDisplayHandle for WindowHandle {
 }
 
 /// Opens a window and runs the application until it ends. Only for the main thread, and only
-/// once in a program; in a browser it does not come back.
+/// once in a program; in a browser it comes back at once, and the application runs on.
 pub fn run(settings: WindowSettings, app: impl WindowApp + 'static) -> Result<(), WindowError> {
     run_with(EventLoop::builder(), settings, app)
 }
@@ -195,6 +202,7 @@ fn run_with(
 ) -> Result<(), WindowError> {
     let error = |error: winit::error::EventLoopError| WindowError(error.to_string());
     let events = events.build().map_err(error)?;
+    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut runner = Runner {
         settings,
         app,
@@ -203,8 +211,16 @@ fn run_with(
         inputs: Inputs::default(),
         failed: None,
     };
-    events.run_app(&mut runner).map_err(error)?;
-    runner.failed.map_or(Ok(()), Err)
+    #[cfg(target_arch = "wasm32")]
+    {
+        winit::platform::web::EventLoopExtWebSys::spawn_app(events, runner);
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        events.run_app(&mut runner).map_err(error)?;
+        runner.failed.map_or(Ok(()), Err)
+    }
 }
 
 struct Runner<A> {
@@ -232,18 +248,22 @@ impl<A: WindowApp> ApplicationHandler for Runner<A> {
         if self.window.is_some() {
             return;
         }
-        let [width, height] = self.settings.size;
         let attributes = winit::window::Window::default_attributes()
             .with_title(&self.settings.title)
-            .with_inner_size(LogicalSize::new(width, height))
             .with_fullscreen(
                 self.settings
                     .fullscreen
                     .then_some(Fullscreen::Borderless(None)),
             );
+        // The page says how large it is there.
         #[cfg(target_arch = "wasm32")]
         let attributes =
             winit::platform::web::WindowAttributesExtWebSys::with_append(attributes, true);
+        #[cfg(not(target_arch = "wasm32"))]
+        let attributes = {
+            let [width, height] = self.settings.size;
+            attributes.with_inner_size(winit::dpi::LogicalSize::new(width, height))
+        };
         match events.create_window(attributes) {
             Ok(window) => {
                 let window = self.window.insert(Window(Arc::new(window)));
