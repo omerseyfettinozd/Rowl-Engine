@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use rowl_anim::{AnimModule, Motions};
 use rowl_audio::{AudioModule, Mouth, Read, Silence, Speaker};
 use rowl_game::{Files, Game, GameError};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
@@ -63,6 +64,8 @@ pub struct Play {
     lines: Arc<AtomicU64>,
     /// How many saves were loaded.
     loads: Arc<AtomicU64>,
+    /// How often a scene began, and how often one was gone back to or loaded.
+    scenes: Arc<[AtomicU64; 2]>,
     /// The slot that was written last.
     written: Arc<Mutex<Option<String>>>,
     known: bool,
@@ -80,6 +83,7 @@ impl fmt::Debug for Play {
 struct Listener {
     lines: Arc<AtomicU64>,
     loads: Arc<AtomicU64>,
+    scenes: Arc<[AtomicU64; 2]>,
     /// The slot that was written last.
     saves: Arc<Mutex<Option<String>>>,
 }
@@ -96,6 +100,12 @@ impl EventSink for Listener {
             }
             "rowl.story.line_shown" => {
                 self.lines.fetch_add(1, Ordering::Relaxed);
+            }
+            "rowl.scene.enter" => {
+                self.scenes[0].fetch_add(1, Ordering::Relaxed);
+            }
+            "rowl.scene.resume" => {
+                self.scenes[1].fetch_add(1, Ordering::Relaxed);
             }
             "rowl.save.written" => {
                 *locked(&self.saves) = Some(text("slot").to_owned());
@@ -139,7 +149,9 @@ fn engine(
     let sounds = files.clone();
     let read = move |name: &str| sounds.asset(name).map_err(|error| error.to_string());
     let audio = AudioModule::new(speaker(Box::new(read))).map_err(GameError::Module)?;
-    Ok((game.runtime(saves)?.module(render).module(audio), size))
+    let anim = AnimModule::new().map_err(GameError::Module)?;
+    let builder = game.runtime(saves)?.module(render).module(anim);
+    Ok((builder.module(audio), size))
 }
 
 /// Every component type that objects of a project can have, those of the project among them.
@@ -204,10 +216,12 @@ impl Play {
         let game = Game::new(story, Limits::default())?;
         let lines = Arc::default();
         let loads = Arc::default();
+        let scenes = Arc::default();
         let written = Arc::default();
         let listener = Listener {
             lines: Arc::clone(&lines),
             loads: Arc::clone(&loads),
+            scenes: Arc::clone(&scenes),
             saves: Arc::clone(&written),
         };
         let saves = SaveSetup {
@@ -227,6 +241,7 @@ impl Play {
             project: Arc::clone(game.project()),
             lines,
             loads,
+            scenes,
             written,
             known: false,
         };
@@ -494,6 +509,16 @@ impl Play {
     /// What there is to see.
     pub fn view(&self) -> Option<&SceneView> {
         self.runtime.assembly().resources.get()
+    }
+
+    /// What moves in it.
+    pub fn motions(&self) -> Option<&Motions> {
+        self.runtime.assembly().resources.get()
+    }
+
+    /// How often a scene began, and how often one was gone back to or loaded.
+    pub(crate) fn scenes(&self) -> [u64; 2] {
+        [0, 1].map(|at| self.scenes[at].load(Ordering::Relaxed))
     }
 
     /// The images of the scenes that may come next, to have them ready.

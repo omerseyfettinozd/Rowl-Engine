@@ -2964,6 +2964,13 @@ version = "0.1.0"
 [[package]]
 name = "rowl-anim"
 version = "0.1.0"
+dependencies = [
+ "rowl-frame",
+ "rowl-module",
+ "rowl-scene",
+ "rowl-schema",
+ "rowl-util",
+]
 
 [[package]]
 name = "rowl-audio"
@@ -3136,6 +3143,7 @@ dependencies = [
  "rowl-module",
  "rowl-scene",
  "rowl-schema",
+ "rowl-util",
  "tracing",
  "wgpu",
 ]
@@ -3206,7 +3214,9 @@ dependencies = [
 name = "rowl-stage"
 version = "0.1.0"
 dependencies = [
+ "image",
  "pollster",
+ "rowl-anim",
  "rowl-audio",
  "rowl-basis",
  "rowl-frame",

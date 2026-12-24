@@ -147,7 +147,10 @@ impl System for Collect {
                 Some("stretch") => Fit::Stretch,
                 _ => Fit::Cover,
             };
-            let sprite = Sprite {
+            let layer = place.read(fields.layer).unwrap_or(0);
+            found.push(Sprite {
+                object: cx.scene.objects().id_of(object),
+                layer,
                 image: image.to_owned(),
                 position: pair(place.read(fields.position)),
                 size: pair(place.read(fields.size)),
@@ -156,11 +159,10 @@ impl System for Collect {
                 fit,
                 color,
                 parallax: pair(sprite.read(fields.parallax)),
-            };
-            found.push((place.read(fields.layer).unwrap_or(0), sprite));
+            });
         }
         // Within a layer, what was made later is in front.
-        found.sort_by_key(|(layer, _)| *layer);
+        found.sort_by_key(|sprite| sprite.layer);
         // Of several cameras the last one counts.
         let mut camera = Camera::default();
         if let Some(object) = cx.scene.query(cameras).last()
@@ -170,11 +172,12 @@ impl System for Collect {
                 position: pair(data.read(fields.looks_at)),
                 zoom: data.read(fields.zoom).unwrap_or(1.0) as f32,
                 rotation: data.read(fields.turned).unwrap_or(0.0) as f32,
+                shift: [0.0; 2],
             };
         }
         let view = cx.res.get_mut::<SceneView>()?;
         view.camera = camera;
-        view.sprites = found.into_iter().map(|(_, sprite)| sprite).collect();
+        view.sprites = found;
         Ok(())
     }
 }

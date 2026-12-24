@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 pollster.workspace = true
+rowl-anim.workspace = true
 rowl-audio.workspace = true
 rowl-frame.workspace = true
 rowl-game.workspace = true
@@ -26,6 +27,7 @@ rowl-util.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+image.workspace = true
 rowl-basis.workspace = true
 serde_json.workspace = true
 

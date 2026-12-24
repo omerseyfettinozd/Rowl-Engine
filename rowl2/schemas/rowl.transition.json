@@ -18,7 +18,10 @@
         "iris",
         "slide",
         "push",
-        "flash"
+        "flash",
+        "uncover",
+        "blocks",
+        "shrink"
       ]
     },
     {
@@ -41,6 +44,12 @@
         "up",
         "down"
       ]
+    },
+    {
+      "name": "easing",
+      "type": "string",
+      "label": "Schema.Transition.Easing",
+      "default": "linear"
     },
     {
       "name": "color",

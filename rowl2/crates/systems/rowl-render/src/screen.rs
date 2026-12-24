@@ -87,7 +87,8 @@ impl Screen {
         }
     }
 
-    pub(crate) fn size(&self) -> [u32; 2] {
+    /// Width and height in pixels.
+    pub fn size(&self) -> [u32; 2] {
         [self.config.width, self.config.height]
     }
 

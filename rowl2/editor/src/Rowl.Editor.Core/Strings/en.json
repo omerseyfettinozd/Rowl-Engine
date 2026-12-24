@@ -136,5 +136,19 @@
   "Schema.Transition.Vignette": "Vignette",
   "Schema.Transition.Vignette.Color": "Color",
   "Schema.Transition.Vignette.Intensity": "Intensity",
-  "Schema.Transition.Vignette.Radius": "Radius"
+  "Schema.Transition.Vignette.Radius": "Radius",
+  "Schema.Animation": "Animation",
+  "Schema.Animation.Tracks": "Tracks",
+  "Schema.Animation.Tracks.Channel": "What changes",
+  "Schema.Animation.Tracks.Keys": "Keys",
+  "Schema.Animation.Tracks.Keys.At": "Time (seconds)",
+  "Schema.Animation.Tracks.Keys.Value": "Value",
+  "Schema.Animation.Tracks.Keys.Easing": "Curve",
+  "Schema.Animation.Repeat": "Repeat",
+  "Schema.Animation.Delay": "Delay",
+  "Schema.Animation.Speed": "Speed",
+  "Schema.Transition.Easing": "Curve",
+  "Schema.Transform.Enter.Easing": "Curve",
+  "Schema.Transform.Exit.Easing": "Curve",
+  "Schema.Camera.Shake.Beats": "Heartbeat"
 }

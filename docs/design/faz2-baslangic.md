@@ -184,6 +184,19 @@
 - **Karar:** varsayılan kutu veri dosyası değil, stilden çizilir. Böylece eski projeler piksel piksel aynı görünür.
 - **Eksik:** yazarın ekranında uzun metin küçülmez; kutu metinle büyüsün ya da `scroll` kullanılsın.
 
+### İş 63–66: hareket, geçişler, kamera, renk (2026-12-24)
+
+- **Kural:** sahne yalnız her şeyin *varacağı* yeri bilir; hareket yalnız gösterimdir ve saatin saf fonksiyonudur. Kayıt hep hedefi yazar. Yükleme ve geri sarma sona atlar: geçiş, giriş ve sarsıntı yeniden oynamaz; sonsuz döngüler sürer.
+- **`rowl.animation` (yeni bileşen):** yazar sınırsız iz ve anahtar kare koyar. İz: `x`, `y`, `scale`, `rotation`, `opacity`; tekrar: `once`, `again`, `back_and_forth`; ayrıca gecikme ve hız.
+- **Eğriler:** `linear`, `ease_in`, `ease_out`, `ease_in_out`, `smooth_step`, `hold`, `back`, `elastic`, `bounce` ve yazarın kendi eğrisi `bezier(x1, y1, x2, y2)`. Kamera, geçiş, giriş/çıkış ve anahtar karelerde aynıdır.
+- **Geçişler:** `fade`, `dissolve`, `wipe`, `iris`, `slide`, `push`, `uncover`, `blocks`, `shrink`, `flash`; yön, renk, süre, eğri seçilir. Nesnelerin `enter`/`exit` etkileri de aynı listeden. Geçiş varsa nesneler ayrıca çıkmaz.
+- **Sıra:** sahne, ton, vinyet, geçiş, flaş, konuşma, menüler.
+- **Eski projeler:** adı değişenler dönüştürülür (`dissolve` → `blocks`, `push_*` → `uncover`, `iris_out` → `shrink`, `heartbeat` sarsıntısı → `beats`). **Fark:** eski `iris_in` dikdörtgen açılırdı, yenisi yuvarlaktır.
+- **`reduced_motion` ayarı:** sarsıntı, flaş, döngü ve kamera kayması yok; geçişler erimeye, giriş/çıkış solmaya döner; bir kerelik animasyon doğrudan sonunda durur. Ayarlar ekranındaki düğmesi iş 71'dedir.
+- Hareket yokken çizim yok. Menü açıkken sahne saati durur. Atlarken hareket hemen biter.
+- **Denetim:** `changes.png` her geçişi dört anda gösterir. `Studio::moment` herhangi bir anı çeker; editör önizlemesi bunu kullanacak.
+- **Ek iş (sonra):** yazarın kendi geçiş deseni, siyah-beyaz bir resimle maskeli geçiş.
+
 ### Yazarın yazı tipleri (2026-12-24)
 
 - Dosya `assets/fonts/` içine konur (`.ttf`, `.otf`, `.ttc`); sayısı sınırsızdır. **Dosyanın uzantısız adı yazı tipinin adıdır;** alt klasördeyse klasörüyle (`baslik/kalin`). Büyük-küçük harf önemlidir. Dosyadaki aile adı da kullanılabilir.

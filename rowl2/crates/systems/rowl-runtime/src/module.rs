@@ -70,10 +70,11 @@ impl DataModule {
 
 /// The built-in components that every game has, with or without a screen. What shows them, such
 /// as the module of the renderer, finds their fields here.
-const COMPONENTS: [&str; 7] = [
+const COMPONENTS: [&str; 8] = [
     include_str!("../../../../schemas/rowl.transform.json"),
     include_str!("../../../../schemas/rowl.sprite.json"),
     include_str!("../../../../schemas/rowl.character.json"),
+    include_str!("../../../../schemas/rowl.animation.json"),
     include_str!("../../../../schemas/rowl.camera.json"),
     include_str!("../../../../schemas/rowl.transition.json"),
     include_str!("../../../../schemas/rowl.music.json"),

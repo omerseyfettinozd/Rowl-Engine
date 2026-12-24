@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use rowl_frame::{Color, DrawList, Quad, Rect, TextureId, Transform};
+use rowl_util::Id;
 
 /// Farthest a camera goes in and out, as in the first engine.
 const ZOOM: std::ops::RangeInclusive<f32> = 0.1..=10.0;
@@ -25,6 +26,10 @@ pub enum Fit {
 /// One image of a scene.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sprite {
+    /// The object it belongs to.
+    pub object: Option<Id>,
+    /// What is in a higher layer is in front.
+    pub layer: i64,
     /// The path of its file, as in `asset:images/meadow.jpg`.
     pub image: String,
     /// Left upper corner of its box.
@@ -52,6 +57,8 @@ pub struct Camera {
     pub zoom: f32,
     /// In degrees; the picture turns the other way.
     pub rotation: f32,
+    /// Moves the whole picture by so many of its pixels, however near the camera is.
+    pub shift: [f32; 2],
 }
 
 impl Default for Camera {
@@ -60,6 +67,7 @@ impl Default for Camera {
             position: [0.0; 2],
             zoom: 1.0,
             rotation: 0.0,
+            shift: [0.0; 2],
         }
     }
 }
@@ -87,15 +95,25 @@ impl SceneView {
     pub fn draw_list(&self, image: impl Fn(&str) -> Option<(TextureId, [u32; 2])>) -> DrawList {
         let quads = self.sprites.iter().filter_map(|sprite| {
             let (texture, size) = image(&sprite.image)?;
-            Some(self.quad(sprite, texture, size.map(|side| side as f32)))
+            Some(self.camera.quad(self.size, sprite, texture, size))
         });
         DrawList {
             size: self.size,
             quads: quads.collect(),
         }
     }
+}
 
-    fn quad(&self, sprite: &Sprite, texture: TextureId, [w, h]: [f32; 2]) -> Quad {
+impl Camera {
+    /// What a sprite looks like on a picture of `size`, with an image of so many pixels.
+    pub fn quad(
+        &self,
+        size: [f32; 2],
+        sprite: &Sprite,
+        texture: TextureId,
+        image: [u32; 2],
+    ) -> Quad {
+        let (picture, [w, h]) = (size, image.map(|side| side as f32));
         let size = match sprite.size.map(|side| side.max(0.0)) {
             [0.0, 0.0] => [w, h],
             [0.0, high] => [high * w / h, high],
@@ -109,7 +127,7 @@ impl SceneView {
             .then(Transform::scale(sprite.scale, sprite.scale))
             .then(Transform::rotate(sprite.rotation))
             .then(Transform::translate(middle[0], middle[1]))
-            .then(self.seen(sprite.parallax));
+            .then(self.seen(picture, sprite.parallax));
         Quad {
             uv,
             color: sprite.color,
@@ -119,17 +137,16 @@ impl SceneView {
     }
 
     /// From the scene to the picture, for things that move so much with the camera.
-    fn seen(&self, parallax: [f32; 2]) -> Transform {
-        let camera = &self.camera;
-        let middle = self.size.map(|side| side / 2.0);
-        let looks = |axis: usize| {
-            middle[axis] + camera.position[axis] * parallax[axis].clamp(-PARALLAX, PARALLAX)
-        };
-        let zoom = camera.zoom.clamp(*ZOOM.start(), *ZOOM.end());
+    fn seen(&self, size: [f32; 2], parallax: [f32; 2]) -> Transform {
+        let middle = size.map(|side| side / 2.0);
+        let near = parallax.map(|part| part.clamp(-PARALLAX, PARALLAX));
+        let looks = |axis: usize| middle[axis] + self.position[axis] * near[axis];
+        let lands = |axis: usize| middle[axis] + self.shift[axis] * near[axis];
+        let zoom = self.zoom.clamp(*ZOOM.start(), *ZOOM.end());
         Transform::translate(-looks(0), -looks(1))
             .then(Transform::scale(zoom, zoom))
-            .then(Transform::rotate(-camera.rotation))
-            .then(Transform::translate(middle[0], middle[1]))
+            .then(Transform::rotate(-self.rotation))
+            .then(Transform::translate(lands(0), lands(1)))
     }
 }
 
@@ -160,6 +177,8 @@ mod tests {
 
     fn sprite() -> Sprite {
         Sprite {
+            object: None,
+            layer: 0,
             image: "a".to_owned(),
             position: [100.0, 200.0],
             size: [400.0, 200.0],
@@ -232,7 +251,7 @@ mod tests {
         let camera = Camera {
             position: [50.0, -20.0],
             zoom: 2.0,
-            rotation: 0.0,
+            ..Camera::default()
         };
         // The first engine: middle + (place - middle - camera * parallax) * zoom.
         near(corners(sprite(), camera), [[-400.0, 190.0], [400.0, 590.0]]);
@@ -240,7 +259,17 @@ mod tests {
             parallax: [0.5, 0.0],
             ..sprite()
         };
-        near(corners(sky, camera), [[-350.0, 150.0], [450.0, 550.0]]);
+        near(
+            corners(sky.clone(), camera),
+            [[-350.0, 150.0], [450.0, 550.0]],
+        );
+        // A shaking picture is not farther off when the camera is near.
+        let shaken = Camera {
+            shift: [10.0, -4.0],
+            ..camera
+        };
+        near(corners(sprite(), shaken), [[-390.0, 186.0], [410.0, 586.0]]);
+        near(corners(sky, shaken), [[-345.0, 150.0], [455.0, 550.0]]);
         let turned = Camera {
             rotation: 90.0,
             ..Camera::default()

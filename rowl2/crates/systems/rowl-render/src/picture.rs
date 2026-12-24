@@ -3,7 +3,8 @@ use std::sync::mpsc;
 use crate::error::RenderError;
 use crate::gpu::Gpu;
 
-/// A target that no window shows: for the small pictures of saves, and for tests.
+/// A target that no window shows: for the small pictures of saves, for
+/// a scene that has just gone, and for tests.
 pub struct Picture {
     texture: wgpu::Texture,
     pub(crate) view: wgpu::TextureView,
@@ -33,7 +34,9 @@ impl Picture {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: Self::FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
             texture_binding_view_dimension: None,
         });

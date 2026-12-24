@@ -52,6 +52,7 @@
       "default": {
         "direction": "left",
         "duration": 0,
+        "easing": "linear",
         "effect": "none"
       },
       "fields": [
@@ -68,7 +69,10 @@
             "iris",
             "slide",
             "push",
-            "flash"
+            "flash",
+            "uncover",
+            "blocks",
+            "shrink"
           ]
         },
         {
@@ -91,6 +95,12 @@
             "up",
             "down"
           ]
+        },
+        {
+          "name": "easing",
+          "type": "string",
+          "label": "Schema.Transform.Enter.Easing",
+          "default": "linear"
         }
       ]
     },
@@ -101,6 +111,7 @@
       "default": {
         "direction": "left",
         "duration": 0,
+        "easing": "linear",
         "effect": "none"
       },
       "fields": [
@@ -117,7 +128,10 @@
             "iris",
             "slide",
             "push",
-            "flash"
+            "flash",
+            "uncover",
+            "blocks",
+            "shrink"
           ]
         },
         {
@@ -140,6 +154,12 @@
             "up",
             "down"
           ]
+        },
+        {
+          "name": "easing",
+          "type": "string",
+          "label": "Schema.Transform.Exit.Easing",
+          "default": "linear"
         }
       ]
     }

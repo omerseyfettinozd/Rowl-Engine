@@ -114,7 +114,8 @@ pub enum Pace {
 }
 
 impl Pace {
-    fn skips(self) -> bool {
+    /// Whether lines rush by.
+    pub fn skips(self) -> bool {
         matches!(self, Self::Skip | Self::SkipAll)
     }
 }

@@ -1,0 +1,92 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.animation",
+  "version": 1,
+  "label": "Schema.Animation",
+  "icon": "animation",
+  "category": "scene",
+  "requires": [
+    "rowl.transform"
+  ],
+  "fields": [
+    {
+      "name": "tracks",
+      "type": "list<struct>",
+      "label": "Schema.Animation.Tracks",
+      "default": [],
+      "fields": [
+        {
+          "name": "channel",
+          "type": "enum",
+          "label": "Schema.Animation.Tracks.Channel",
+          "default": "y",
+          "values": [
+            "x",
+            "y",
+            "scale",
+            "rotation",
+            "opacity"
+          ]
+        },
+        {
+          "name": "keys",
+          "type": "list<struct>",
+          "label": "Schema.Animation.Tracks.Keys",
+          "default": [],
+          "fields": [
+            {
+              "name": "at",
+              "type": "float",
+              "label": "Schema.Animation.Tracks.Keys.At",
+              "default": 0,
+              "inspector": {
+                "min": 0
+              }
+            },
+            {
+              "name": "value",
+              "type": "float",
+              "label": "Schema.Animation.Tracks.Keys.Value",
+              "default": 0
+            },
+            {
+              "name": "easing",
+              "type": "string",
+              "label": "Schema.Animation.Tracks.Keys.Easing",
+              "default": "linear"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "repeat",
+      "type": "enum",
+      "label": "Schema.Animation.Repeat",
+      "default": "once",
+      "values": [
+        "once",
+        "again",
+        "back_and_forth"
+      ]
+    },
+    {
+      "name": "delay",
+      "type": "float",
+      "label": "Schema.Animation.Delay",
+      "default": 0,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "speed",
+      "type": "float",
+      "label": "Schema.Animation.Speed",
+      "default": 1,
+      "inspector": {
+        "min": 0
+      }
+    }
+  ]
+}

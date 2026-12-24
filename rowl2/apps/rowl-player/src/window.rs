@@ -6,7 +6,9 @@ use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Screen, Shown};
 
 use rowl_game::GameError;
-use rowl_stage::{Menus, Pace, Play, Spot, Talk, Wish, compose, overlay, small_picture};
+use rowl_stage::{
+    Menus, Motion, Pace, Play, Spot, Talk, Wish, compose, keep_before, overlay, small_picture,
+};
 use rowl_story::Story;
 use rowl_ui::{Action, Way};
 
@@ -23,6 +25,10 @@ const TRIES: u32 = 10;
 const AGAIN: Duration = Duration::from_millis(200);
 /// The longest time the game is told at once; nothing moves while the player only reads.
 const LONGEST: Duration = Duration::from_millis(100);
+
+/// Movement goes on by at most so much from one picture to the next, so that nobody misses the
+/// beginning when the images took their time.
+const STRIDE: Duration = Duration::from_millis(50);
 
 /// The slot of the quick save.
 const QUICK: &str = "quick";
@@ -62,6 +68,11 @@ pub struct Player {
     /// `None` when the game goes without a title.
     reopen: Option<Reopen>,
     talk: Talk,
+    motion: Motion,
+    /// The clock of what moves in the scene. It stands still while a screen is open.
+    film: Duration,
+    /// When that clock was last looked at.
+    filmed: Duration,
     wish: GpuWish,
     eyes: Option<Eyes>,
     gestures: Gestures,
@@ -124,6 +135,9 @@ impl Player {
             paused: None,
             reopen: None,
             talk,
+            motion: Motion::default(),
+            film: Duration::ZERO,
+            filmed: Duration::ZERO,
             wish,
             eyes: None,
             gestures: Gestures::new(Settings::default()),
@@ -215,7 +229,13 @@ impl Player {
             self.look();
         }
         let eyes = self.eyes.as_mut().filter(|_| self.play.playing())?;
-        let picture = small_picture(&eyes.gpu, &mut eyes.painter, &self.scene);
+        if let Some(part) = self.motion.new_parts() {
+            let set = eyes.painter.set_part(&eyes.gpu, &part);
+            set.inspect_err(|error| tracing::warn!("no vignette: {error}"))
+                .ok();
+        }
+        let scene = self.motion.still(|name| eyes.images.get(name));
+        let picture = small_picture(&eyes.gpu, &mut eyes.painter, &scene);
         picture
             .inspect_err(|error| tracing::warn!("no picture for the save: {error}"))
             .ok()
@@ -239,6 +259,7 @@ impl Player {
                 self.paused = None;
                 self.menus = Menus::at_title(&mut self.play);
                 self.talk = Talk::default();
+                self.motion = Motion::default();
                 self.talk.refresh(&self.play, now);
                 self.told = now;
                 self.wheel = 0.0;
@@ -454,6 +475,7 @@ impl Player {
     fn advance(&mut self, now: Duration) {
         if self.talk.typing(now) {
             self.talk.finish(now);
+            self.motion.finish();
         } else if self.play.story().is_none_or(Story::is_over) && self.reopen.is_some() {
             self.leave(now);
         } else {
@@ -610,6 +632,7 @@ impl Player {
         let read = self.play.images();
         let shown = self.play.view().into_iter().flat_map(|view| view.images());
         let shown = shown.chain(self.talk.images()).chain(more);
+        let shown = shown.chain(self.motion.images());
         let menu = self.menus.view();
         let shown = shown.chain(menu.iter().flat_map(|menu| menu.images()));
         let failed = eyes
@@ -622,14 +645,30 @@ impl Player {
 
     /// Loads what the scene needs and makes the list to draw.
     fn look(&mut self) {
-        self.load(None);
-        // A screen can be there without a scene.
-        self.scene = DrawList {
-            size: self.play.size().map(|side| side as f32),
-            quads: Vec::new(),
+        // The picture of the scene before is needed while its images are still there.
+        let before = match &self.eyes {
+            Some(eyes) => self
+                .motion
+                .refresh(&self.play, |name| eyes.images.get(name)),
+            None => self.motion.refresh(&self.play, |_| None),
         };
-        if let (Some(eyes), Some(view)) = (&self.eyes, self.play.view()) {
-            self.scene = view.draw_list(|name| eyes.images.get(name));
+        if let Some(before) = before {
+            let skips = self.talk.pace().skips();
+            let eyes = self.eyes.as_mut().filter(|_| !skips);
+            let kept = eyes.is_some_and(|eyes| {
+                let Some(size) = eyes.screen.as_ref().map(Screen::size) else {
+                    return false;
+                };
+                let kept = keep_before(&eyes.gpu, &mut eyes.painter, &before, size);
+                kept.inspect_err(|error| tracing::warn!("a scene changes at once: {error}"))
+                    .is_ok()
+            });
+            if !kept {
+                self.motion.finish();
+            }
+        }
+        self.load(None);
+        if let Some(eyes) = &self.eyes {
             let ahead = self.play.images_ahead().into_iter();
             let new = ahead.filter(|name| eyes.images.get(name).is_none());
             self.ahead = new.map(str::to_owned).collect();
@@ -666,6 +705,7 @@ impl WindowApp for Player {
                 Ok(eyes) => {
                     self.eyes = Some(eyes);
                     self.talk.forget();
+                    self.motion.forget();
                     self.menus.forget();
                     // Its textures are gone.
                     self.list = DrawList::default();
@@ -758,11 +798,24 @@ impl WindowApp for Player {
         if std::mem::take(&mut self.broken) {
             self.opened(window);
         }
+        let time = now.saturating_sub(self.filmed).min(STRIDE);
+        self.filmed = now;
+        if !paused {
+            self.film += time;
+        }
+        if self.talk.pace().skips() {
+            self.motion.finish();
+        }
         if let Some(eyes) = &mut self.eyes {
+            self.scene = self.motion.draw(self.film, |name| eyes.images.get(name));
+            if !self.motion.changes() {
+                eyes.painter.remove_image(Motion::BEFORE);
+            }
             let (scene, talk) = (&self.scene, &mut self.talk);
             let clock = self.paused.unwrap_or(now);
             self.list = compose(scene, talk, clock, window.size(), &eyes.images);
             let mut parts = self.talk.new_parts();
+            parts.extend(self.motion.new_parts());
             if let Some(menu) = self.menus.view() {
                 overlay(&mut self.list, menu, now, window.size(), &eyes.images);
                 parts.extend(menu.new_parts());
@@ -782,6 +835,7 @@ impl WindowApp for Player {
         }
         let wait = match self.menus.view() {
             Some(menu) => menu.moves().then_some(FRAME),
+            None if self.motion.moves() => Some(FRAME),
             None => self.talk.wait(now),
         };
         match wait {

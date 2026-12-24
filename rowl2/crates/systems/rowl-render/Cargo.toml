@@ -19,6 +19,7 @@ rowl-frame.workspace = true
 rowl-module.workspace = true
 rowl-scene.workspace = true
 rowl-schema.workspace = true
+rowl-util.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 

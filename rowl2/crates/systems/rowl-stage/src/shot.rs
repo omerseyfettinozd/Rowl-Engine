@@ -4,6 +4,7 @@ use std::time::Duration;
 use rowl_frame::{DrawList, Viewport};
 use rowl_render::{Gpu, Images, Painter, Picture, RenderError};
 
+use crate::motion::Motion;
 use crate::play::Play;
 use crate::screen::ScreenView;
 use crate::talk::Talk;
@@ -54,6 +55,21 @@ pub fn small_picture(
     picture.png(gpu)
 }
 
+/// Keeps the picture of the scene before, as large as it is seen in a window of `size`.
+pub fn keep_before(
+    gpu: &Gpu,
+    painter: &mut Painter,
+    before: &DrawList,
+    size: [u32; 2],
+) -> Result<(), RenderError> {
+    let view = Viewport::fit(before.size, size.map(|side| side as f32));
+    let area = view.map_or([1.0; 2], |view| [view.area.w, view.area.h]);
+    let picture = Picture::new(gpu, area.map(|side| (side.round() as u32).max(1)))?;
+    painter.paint(gpu, &picture, before);
+    painter.keep_picture(gpu, Motion::BEFORE, &picture);
+    Ok(())
+}
+
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
 
@@ -64,6 +80,8 @@ pub struct Studio {
     painter: Painter,
     images: Images,
     talk: Talk,
+    /// For [`Studio::moment`].
+    motion: Motion,
     picture: Option<([u32; 2], Picture)>,
 }
 
@@ -95,6 +113,7 @@ impl Studio {
             painter: Painter::new(&gpu)?,
             images: Images::new(IMAGE_BUDGET),
             talk: Talk::default(),
+            motion: Motion::default(),
             picture: None,
             gpu,
         })
@@ -110,9 +129,25 @@ impl Studio {
         self.images.clear(&mut self.painter);
     }
 
+    /// What a window of `size` shows at a moment, with everything that moves. The times come from
+    /// any clock that never goes back; what is new since the last call begins now.
+    pub fn moment(
+        &mut self,
+        play: &Play,
+        now: Duration,
+        size: [u32; 2],
+    ) -> Result<Shot, RenderError> {
+        let (gpu, picture, problems) = self.paint(play, None, size, Some(now))?;
+        Ok(Shot {
+            size,
+            rgba: picture.read(gpu)?,
+            problems,
+        })
+    }
+
     /// What a window of `size` would show now, with all that is said in the line.
     pub fn shot(&mut self, play: &Play, size: [u32; 2]) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, None, size)?;
+        let (gpu, picture, problems) = self.paint(play, None, size, None)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
@@ -127,7 +162,7 @@ impl Studio {
         screen: &mut ScreenView,
         size: [u32; 2],
     ) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, Some(screen), size)?;
+        let (gpu, picture, problems) = self.paint(play, Some(screen), size, None)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
@@ -143,7 +178,7 @@ impl Studio {
         screen: Option<&mut ScreenView>,
         size: [u32; 2],
     ) -> Result<Vec<u8>, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, screen, size)?;
+        let (gpu, picture, problems) = self.paint(play, screen, size, None)?;
         for problem in problems {
             tracing::warn!("{problem}");
         }
@@ -155,35 +190,50 @@ impl Studio {
         play: &Play,
         mut screen: Option<&mut ScreenView>,
         size: [u32; 2],
+        moment: Option<Duration>,
     ) -> Result<(&Gpu, &Picture, Vec<String>), RenderError> {
         let (gpu, painter) = (&self.gpu, &mut self.painter);
         let picture = match self.picture.take_if(|(was, _)| *was == size) {
             Some((_, picture)) => picture,
             None => Picture::new(gpu, size)?,
         };
-        self.talk.refresh(play, Duration::ZERO);
-        self.talk.finish(Duration::ZERO);
-        let mut problems = Vec::new();
-        // A screen can be there without a scene.
-        let mut scene = DrawList {
-            size: play.size().map(|side| side as f32),
-            quads: Vec::new(),
+        let now = moment.unwrap_or_default();
+        let mut still = Motion::default();
+        let motion = match moment {
+            Some(_) => &mut self.motion,
+            None => &mut still,
         };
+        let before = motion.refresh(play, |name| self.images.get(name));
+        self.talk.refresh(play, now);
+        if moment.is_none() {
+            motion.finish();
+            self.talk.finish(now);
+        } else if let Some(before) = before {
+            keep_before(gpu, painter, &before, size)?;
+        }
+        let mut problems = Vec::new();
         let read = play.images();
         let view = play.view();
         {
             let shown = view.into_iter().flat_map(|view| view.images());
-            let shown = shown.chain(self.talk.images());
+            let shown = shown.chain(self.talk.images()).chain(motion.images());
             let shown = shown.chain(screen.iter().flat_map(|screen| screen.images()));
             let failed = self.images.prepare(gpu, painter, shown, read);
             let failed = failed.into_iter();
             problems.extend(failed.map(|(name, why)| format!("{name} cannot be shown: {why}")));
         }
-        if let Some(view) = view {
-            scene = view.draw_list(|name| self.images.get(name));
+        let scene = motion.draw(now, |name| self.images.get(name));
+        if let Some(part) = motion.new_parts() {
+            painter.set_part(gpu, &part)?;
+        }
+        if moment.is_none() {
+            // There is one vignette for both.
+            self.motion.round = None;
+        } else if !motion.changes() {
+            painter.remove_image(Motion::BEFORE);
         }
         let (talk, images) = (&mut self.talk, &self.images);
-        let mut list = compose(&scene, talk, Duration::ZERO, size, images);
+        let mut list = compose(&scene, talk, now, size, images);
         for part in talk.new_parts() {
             painter.set_part(gpu, &part)?;
         }
@@ -191,7 +241,7 @@ impl Studio {
         if let Some(screen) = &mut screen {
             // Its letters may be somewhere else.
             screen.forget();
-            overlay(&mut list, screen, Duration::ZERO, size, images);
+            overlay(&mut list, screen, now, size, images);
             for part in screen.new_parts() {
                 painter.set_part(gpu, &part)?;
             }

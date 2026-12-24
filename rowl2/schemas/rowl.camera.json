@@ -51,22 +51,16 @@
     },
     {
       "name": "easing",
-      "type": "enum",
+      "type": "string",
       "label": "Schema.Camera.Easing",
-      "default": "ease_in_out",
-      "values": [
-        "linear",
-        "ease_in",
-        "ease_out",
-        "ease_in_out",
-        "smooth_step"
-      ]
+      "default": "ease_in_out"
     },
     {
       "name": "shake",
       "type": "struct",
       "label": "Schema.Camera.Shake",
       "default": {
+        "beats": false,
         "damping": 1,
         "direction": [
           1,
@@ -121,6 +115,12 @@
             1,
             1
           ]
+        },
+        {
+          "name": "beats",
+          "type": "bool",
+          "label": "Schema.Camera.Shake.Beats",
+          "default": false
         }
       ]
     }

@@ -335,6 +335,72 @@ fn an_own_talk_screen_looks_as_it_did() {
     }
 }
 
+/// A bright scene takes the place of another, seen when so much of the time is over.
+fn change(data: Json, times: &[f32]) -> Vec<Vec<u8>> {
+    let folder = game();
+    let doc = folder.0.join("chapters/c/b.scene.json");
+    let mut doc: Json = serde_json::from_slice(&fs::read(&doc).unwrap()).unwrap();
+    let objects = doc["objects"].as_array_mut().unwrap();
+    objects.push(object("b", "change", &[("transition", data)]));
+    folder.write("chapters/c/b.scene.json", doc);
+    let mut studio = Studio::open().unwrap();
+    let mut play = start(&folder, &Arc::new(MemoryStorage::default()), None).unwrap();
+    let small = [320, 180];
+    let ms = std::time::Duration::from_millis;
+    studio.moment(&play, ms(0), small).unwrap();
+    play.advance();
+    play.step(0.0);
+    studio.moment(&play, ms(1000), small).unwrap();
+    let times = times.iter().map(|part| {
+        let shot = studio.moment(&play, ms(1000 + (part * 1000.0) as u64), small);
+        shot.unwrap().rgba
+    });
+    times.collect()
+}
+
+/// Every way from one scene to the next, one below the other, from left to right in time.
+#[test]
+fn scenes_change_as_they_did() {
+    let kinds = [
+        json!({"effect": "fade"}),
+        json!({"effect": "fade", "color": "#ffffff"}),
+        json!({"effect": "dissolve"}),
+        json!({"effect": "wipe", "direction": "left"}),
+        json!({"effect": "wipe", "direction": "up"}),
+        json!({"effect": "iris"}),
+        json!({"effect": "slide", "direction": "right"}),
+        json!({"effect": "push", "direction": "left"}),
+        json!({"effect": "push", "direction": "down"}),
+        json!({"effect": "uncover", "direction": "up"}),
+        json!({"effect": "blocks"}),
+        json!({"effect": "shrink"}),
+        json!({"effect": "flash"}),
+        json!({"duration": 0, "tint": {"color": "#203080", "opacity": 0.4},
+            "vignette": {"intensity": 0.9, "radius": 0.5},
+            "flash": {"duration": 1, "intensity": 0.7}}),
+    ];
+    let times = [0.0, 0.25, 0.6, 0.9];
+    let (wide, high) = (320 * times.len(), 180 * kinds.len());
+    let mut all = vec![0; wide * high * 4];
+    for (row, kind) in kinds.into_iter().enumerate() {
+        let mut data = json!({"duration": 1});
+        data.as_object_mut()
+            .unwrap()
+            .extend(kind.as_object().unwrap().clone());
+        for (column, shot) in change(data, &times).iter().enumerate() {
+            for (line, pixels) in shot.as_chunks::<{ 320 * 4 }>().0.iter().enumerate() {
+                let start = ((row * 180 + line) * wide + column * 320) * 4;
+                all[start..start + pixels.len()].copy_from_slice(pixels);
+            }
+        }
+    }
+    let (wide, high) = (wide as u32, high as u32);
+    let mut png = std::io::Cursor::new(Vec::new());
+    let (kind, form) = (image::ExtendedColorType::Rgba8, image::ImageFormat::Png);
+    image::write_buffer_with_format(&mut png, &all, wide, high, kind, form).unwrap();
+    compare("changes", png.get_ref());
+}
+
 /// Halfway down: cut off above and below, with its bar, and under what comes after it.
 #[test]
 fn what_scrolls_looks_as_it_did() {

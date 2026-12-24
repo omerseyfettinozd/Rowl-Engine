@@ -17,6 +17,8 @@ pub struct Settings {
     pub auto_wait: f32,
     /// `skip_unread`: skipping does not stop at lines that were never read.
     pub skip_unread: bool,
+    /// `reduced_motion`: nothing shakes or flashes, and scenes only fade into each other.
+    pub reduced_motion: bool,
 }
 
 impl Default for Settings {
@@ -26,6 +28,7 @@ impl Default for Settings {
             text_at_once: false,
             auto_wait: 1.0,
             skip_unread: false,
+            reduced_motion: false,
         }
     }
 }
@@ -49,6 +52,7 @@ impl Settings {
             text_at_once: yes("text_at_once"),
             auto_wait: number("auto_wait", [0.25, 4.0]),
             skip_unread: yes("skip_unread"),
+            reduced_motion: yes("reduced_motion"),
         }
     }
 }
@@ -60,12 +64,14 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         text_at_once,
         auto_wait,
         skip_unread,
+        reduced_motion,
     } = Settings::of(values);
     let mut known = BTreeMap::from([
         ("text_speed".to_owned(), Value::Float(text_speed.into())),
         ("text_at_once".to_owned(), Value::Bool(text_at_once)),
         ("auto_wait".to_owned(), Value::Float(auto_wait.into())),
         ("skip_unread".to_owned(), Value::Bool(skip_unread)),
+        ("reduced_motion".to_owned(), Value::Bool(reduced_motion)),
     ]);
     known.extend(volumes(values).map(|(channel, value)| {
         let end = if channel.is_empty() { "" } else { "_" };

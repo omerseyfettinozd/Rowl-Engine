@@ -4,6 +4,7 @@
 mod fonts;
 mod history;
 mod menus;
+mod motion;
 mod panel;
 mod play;
 mod rich;
@@ -16,8 +17,9 @@ mod words;
 
 pub use fonts::Fonts;
 pub use menus::{Menus, Wish};
+pub use motion::Motion;
 pub use play::{Blip, Play, Setup, component_types};
 pub use screen::ScreenView;
 pub use settings::Settings;
-pub use shot::{Shot, Studio, compose, overlay, small_picture};
+pub use shot::{Shot, Studio, compose, keep_before, overlay, small_picture};
 pub use talk::{Pace, Spot, Talk};

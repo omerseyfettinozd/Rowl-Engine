@@ -136,5 +136,19 @@
   "Schema.Transition.Vignette": "Kenar karartma",
   "Schema.Transition.Vignette.Color": "Renk",
   "Schema.Transition.Vignette.Intensity": "Şiddet",
-  "Schema.Transition.Vignette.Radius": "Yarıçap"
+  "Schema.Transition.Vignette.Radius": "Yarıçap",
+  "Schema.Animation": "Animasyon",
+  "Schema.Animation.Tracks": "İzler",
+  "Schema.Animation.Tracks.Channel": "Değişen şey",
+  "Schema.Animation.Tracks.Keys": "Anahtar kareler",
+  "Schema.Animation.Tracks.Keys.At": "Zaman (saniye)",
+  "Schema.Animation.Tracks.Keys.Value": "Değer",
+  "Schema.Animation.Tracks.Keys.Easing": "Eğri",
+  "Schema.Animation.Repeat": "Tekrar",
+  "Schema.Animation.Delay": "Gecikme",
+  "Schema.Animation.Speed": "Hız",
+  "Schema.Transition.Easing": "Eğri",
+  "Schema.Transform.Enter.Easing": "Eğri",
+  "Schema.Transform.Exit.Easing": "Eğri",
+  "Schema.Camera.Shake.Beats": "Kalp atışı gibi"
 }

@@ -94,6 +94,7 @@ fn the_view_has_what_the_scene_says() {
         position: [5.0, 6.0],
         zoom: 2.0,
         rotation: 3.0,
+        shift: [0.0; 2],
     };
     assert_eq!(view.camera, camera);
     assert_eq!(view.sprites[1].fit, Fit::Cover);

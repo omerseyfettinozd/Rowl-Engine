@@ -316,6 +316,41 @@ fn audio_camera_transition_and_script() {
     );
 }
 
+/// Some effects had the names that others have now.
+#[test]
+fn effects_look_as_in_the_old_engine() {
+    for (kind, effect, direction) in [
+        ("crossfade", "dissolve", None),
+        ("fade", "dissolve", None),
+        ("dissolve", "blocks", None),
+        ("fade_black", "fade", None),
+        ("wipe_left", "wipe", Some("left")),
+        ("push", "uncover", Some("left")),
+        ("push_right", "uncover", Some("right")),
+        ("push_up", "uncover", Some("up")),
+        ("push_down", "uncover", Some("down")),
+        ("iris_in", "iris", None),
+        ("iris_out", "shrink", None),
+    ] {
+        let old = j!({"kind": kind, "duration": 1}).to_string();
+        let out = converted(&project(&node(1, &[("transition", &old)], "")));
+        assert_eq!(warnings(&out), Vec::<String>::new(), "{kind}");
+        let new = &data(&scene(&out, 1), "transition")[0];
+        assert_eq!(new["effect"], effect, "{kind}");
+        assert_eq!(new.get("direction").and_then(Value::as_str), direction);
+    }
+    for (preset, beats) in [
+        ("heartbeat", Some(true)),
+        ("Pulse", Some(true)),
+        ("explosion", None),
+    ] {
+        let old = j!({"shake_preset": preset}).to_string();
+        let out = converted(&project(&node(1, &[("camera", &old)], "")));
+        let new = &data(&scene(&out, 1), "camera")[0]["shake"];
+        assert_eq!(new.get("beats").and_then(Value::as_bool), beats, "{preset}");
+    }
+}
+
 /// The old engine made a variable when a script set it; now it has to be declared.
 #[test]
 fn variables_of_scripts_are_declared() {

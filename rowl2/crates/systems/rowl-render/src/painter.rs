@@ -162,6 +162,12 @@ impl Painter {
         texture::fill(gpu, &texture, part)
     }
 
+    /// Makes an image out of what was drawn on a picture.
+    pub fn keep_picture(&mut self, gpu: &Gpu, id: TextureId, picture: &Picture) {
+        self.hold(gpu, id, &picture.view, [1.0, 1.0]);
+        self.partial.remove(&id);
+    }
+
     /// Frees the memory of an image.
     pub fn remove_image(&mut self, id: TextureId) {
         self.images.remove(&id);

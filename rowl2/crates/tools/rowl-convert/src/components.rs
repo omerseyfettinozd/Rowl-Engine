@@ -975,6 +975,7 @@ fn camera(
             direction,
         )
     };
+    let mut beats = false;
     let shake = if named && intensity.is_some_and(|i| i > 0.0) {
         Some(custom(1.0, 0.5))
     } else if named {
@@ -986,6 +987,7 @@ fn camera(
             "shake_preset",
             format!("preset `{name}` written out as numbers"),
         );
+        beats = matches!(name.to_ascii_lowercase().as_str(), "heartbeat" | "pulse");
         Some((strength * multiplier, length, frequency, damping, direction))
     } else if intensity.is_some() && duration.is_some() {
         Some(custom(2.0, 0.0))
@@ -1000,7 +1002,7 @@ fn camera(
         None
     };
     if let Some((intensity, duration, frequency, damping, direction)) = shake {
-        let shake = map([
+        let mut shake = map([
             ("intensity", Value::Float(intensity)),
             ("duration", Value::Float(duration)),
             ("frequency", Value::Float(frequency)),
@@ -1010,6 +1012,9 @@ fn camera(
                 Value::List(direction.map(Value::Float).to_vec()),
             ),
         ]);
+        if beats {
+            shake.insert("beats".to_owned(), Value::Bool(true));
+        }
         out.insert("shake".to_owned(), Value::Map(shake));
     }
     builder.add(story, "camera", old.id, old.enabled, out);
@@ -1046,25 +1051,19 @@ fn transition(
     let base = color(data, report, "color", "#000000");
     let mapped = match kind.as_deref() {
         None | Some("none") => None,
-        Some("crossfade" | "fade" | "dissolve") => Some(("dissolve", None, None)),
+        Some("crossfade" | "fade") => Some(("dissolve", None, None)),
+        Some("dissolve") => Some(("blocks", None, None)),
         Some("fade_black" | "black") => Some(("fade", None, Some(text("#000000")))),
         Some("fade_white" | "white") => Some(("fade", None, Some(text("#ffffff")))),
         Some("fade_color" | "color") => Some(("fade", None, Some(base))),
         Some("wipe_left") => Some(("wipe", Some("left"), None)),
         Some("wipe_right") => Some(("wipe", Some("right"), None)),
-        Some("push" | "push_left") => Some(("push", Some("left"), None)),
-        Some("push_right") => Some(("push", Some("right"), None)),
-        Some("push_up") => Some(("push", Some("up"), None)),
-        Some("push_down") => Some(("push", Some("down"), None)),
+        Some("push" | "push_left") => Some(("uncover", Some("left"), None)),
+        Some("push_right") => Some(("uncover", Some("right"), None)),
+        Some("push_up") => Some(("uncover", Some("up"), None)),
+        Some("push_down") => Some(("uncover", Some("down"), None)),
         Some("iris" | "iris_in") => Some(("iris", None, None)),
-        Some("iris_out") => {
-            data.warn(
-                report,
-                "kind",
-                "closing and opening iris are one effect now",
-            );
-            Some(("iris", None, None))
-        }
+        Some("iris_out") => Some(("shrink", None, None)),
         Some(other) => {
             let message = format!("unknown kind `{other}`, the old engine showed nothing");
             data.warn(report, "kind", message);
