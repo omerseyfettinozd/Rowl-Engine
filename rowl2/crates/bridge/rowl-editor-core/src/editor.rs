@@ -63,9 +63,9 @@ impl Editor {
         let _ = history.thin();
         let types = component_types(&texts, &files).map_err(EditError::Project)?;
         Ok(Self {
+            model: Model::new(Arc::clone(&storage), texts, types),
             storage,
             files,
-            model: Model::new(texts, types),
             history,
             found,
             studio: None,
@@ -131,18 +131,41 @@ impl Editor {
             _ => {}
         }
         let first = self.attempt(command.clone());
+        if let Err(EditError::Changed(file)) = &first {
+            self.look_at(file)?;
+        }
         let old = match &first {
             Err(EditError::Changed(_)) => true,
             // What is not there now may be there on the disk.
             Err(EditError::NotFound(_) | EditError::Unclear(_) | EditError::Invalid(_)) => true,
             _ => false,
         };
-        let done = match old && self.refresh()? {
+        let old = old && (self.refresh()? || matches!(first, Err(EditError::Changed(_))));
+        let done = match old {
             true => self.attempt(command)?,
             false => first?,
         };
         let made = done.made.iter().map(Id::to_string);
-        Ok(json!({"made": made.collect::<Vec<String>>(), "about": done.about}))
+        Ok(
+            json!({"made": made.collect::<Vec<String>>(), "about": done.about,
+            "assets": done.assets}),
+        )
+    }
+
+    /// Pictures are not looked at all the time, so the history is told of a changed one only when
+    /// it matters.
+    fn look_at(&mut self, file: &str) -> Result<(), EditError> {
+        if is_story(file) {
+            return Ok(());
+        }
+        let path = RelPath::new(file).map_err(|_| EditError::NotFound(file.to_owned()))?;
+        let bytes = match self.storage.read(&path, u64::MAX) {
+            Ok(bytes) => Some(bytes),
+            Err(error) if error.kind() == FileErrorKind::NotFound => None,
+            Err(error) => return Err(EditError::File(error)),
+        };
+        let changed = Writes::from([(file.to_owned(), bytes)]);
+        Ok(self.history.outside(&changed)?)
     }
 
     fn attempt(&mut self, command: Command) -> Result<Done, EditError> {
@@ -167,7 +190,17 @@ impl Editor {
             work.drop_all();
             return Err(error.into());
         }
+        self.new_images(changed.keys());
         Ok(done)
+    }
+
+    /// Pictures are kept for the next scene until one of them changes.
+    fn new_images<'a>(&mut self, mut changed: impl Iterator<Item = &'a String>) {
+        if let Some(studio) = &mut self.studio
+            && changed.any(|file| !is_story(file))
+        {
+            studio.forget_images();
+        }
     }
 
     /// Changes one value; see [`Command::Set`] and [`Command::Unset`].
@@ -199,6 +232,7 @@ impl Editor {
         let turned = match turned {
             // The next step back is that change then.
             Err(HistoryError::Changed(path)) => {
+                self.look_at(&path)?;
                 self.refresh()?;
                 return Err(EditError::Changed(path));
             }
@@ -219,6 +253,7 @@ impl Editor {
 
     /// Takes over what the history wrote.
     fn read_again(&mut self, files: Vec<String>) -> Result<(), EditError> {
+        self.new_images(files.iter());
         let mut now = Writes::new();
         let mut failed = None;
         for file in files.into_iter().filter(|file| is_story(file)) {
@@ -289,11 +324,13 @@ impl Editor {
             Ask::Scene { id } => self.model.objects(id)?,
             Ask::Component { id } => self.model.component(id)?,
             Ask::Problems => {
-                let assets = self.files.assets().ok();
+                let assets = self.model.assets().ok();
+                let assets = assets.map(|assets| assets.into_keys().collect());
                 self.model.problems(assets.as_ref())
             }
             Ask::Search { text, field, count } => self.model.search(&text, field.as_deref(), count),
             Ask::Uses { what } => self.model.uses(&what)?.iter().map(Spot::json).collect(),
+            Ask::Assets => self.model.asset_list()?,
             Ask::Types => self.model.types()?,
             Ask::File { target } => self.model.written(&target)?,
             Ask::Copy { ids } => self.model.copy(&ids)?,

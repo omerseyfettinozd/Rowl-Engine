@@ -140,6 +140,36 @@ pub enum Command {
         into: Option<Id>,
         at: Option<usize>,
     },
+    /// Takes a file from anywhere on the device into the project. The answer has its name there in
+    /// `assets`. Without a `folder` it comes into the one for its kind, such as `images`.
+    Import {
+        from: String,
+        folder: Option<String>,
+        name: Option<String>,
+    },
+    /// Puts another file in the place of an asset.
+    ReplaceAsset {
+        asset: String,
+        from: String,
+    },
+    /// Gives an asset another name, or all of a folder when both names end with a slash.
+    /// Everything that uses it knows the new name.
+    MoveAsset {
+        from: String,
+        to: String,
+    },
+    /// What used these assets uses `to` then, or nothing.
+    RemoveAssets {
+        assets: Vec<String>,
+        to: Option<String>,
+    },
+    /// Writes a script such as `asset:scripts/shop.luau`, a new one too.
+    WriteScript {
+        asset: String,
+        text: String,
+        #[serde(default)]
+        join: bool,
+    },
     /// Several as one step called `label`. Either all of them are done or none.
     Many {
         label: String,
@@ -176,6 +206,8 @@ pub(crate) struct Done {
     pub about: String,
     /// What it is about in words, as it is called now.
     pub name: String,
+    /// The names of files that were taken in.
+    pub assets: Vec<String>,
 }
 
 impl Command {
@@ -196,6 +228,11 @@ impl Command {
             Self::Duplicate { .. } => "duplicate",
             Self::Paste { .. } => "paste",
             Self::Move { .. } => "move",
+            Self::Import { .. } => "import",
+            Self::ReplaceAsset { .. } => "replace_asset",
+            Self::MoveAsset { .. } => "move_asset",
+            Self::RemoveAssets { .. } => "remove_assets",
+            Self::WriteScript { .. } => "write_script",
             Self::Many { label, .. } => label,
             Self::Undo => "undo",
             Self::Redo => "redo",
@@ -208,7 +245,10 @@ impl Command {
     }
 
     pub(crate) fn joins(&self) -> bool {
-        matches!(self, Self::Set { join: true, .. })
+        matches!(
+            self,
+            Self::Set { join: true, .. } | Self::WriteScript { join: true, .. }
+        )
     }
 }
 
@@ -217,6 +257,14 @@ type Group = (Option<Id>, Vec<Id>);
 
 fn invalid<T>(why: impl Into<String>) -> Result<T, EditError> {
     Err(EditError::Invalid(why.into()))
+}
+
+fn about_asset(asset: String) -> Done {
+    Done {
+        name: asset.trim_start_matches("asset:").to_owned(),
+        about: asset,
+        ..Done::default()
+    }
 }
 
 fn below(place: &Place, way: &[Step]) -> Place {
@@ -269,6 +317,7 @@ impl Work<'_> {
             about: id_of(&made, None),
             made,
             name,
+            assets: Vec::new(),
         };
         Ok(match command {
             Command::Set {
@@ -285,6 +334,7 @@ impl Work<'_> {
                     made: Vec::new(),
                     about: format!("{target}{path}"),
                     name,
+                    ..Done::default()
                 }
             }
             Command::Unset { target, path } => {
@@ -295,6 +345,7 @@ impl Work<'_> {
                     made: Vec::new(),
                     about: format!("{target}{path}"),
                     name,
+                    ..Done::default()
                 }
             }
             Command::Insert {
@@ -315,6 +366,7 @@ impl Work<'_> {
                     made: Vec::new(),
                     about: format!("{target}{path}/{at}"),
                     name: self.name_of(&from),
+                    ..Done::default()
                 }
             }
             Command::Reorder {
@@ -329,6 +381,7 @@ impl Work<'_> {
                     made: Vec::new(),
                     about: format!("{target}{path}/{to}"),
                     name: self.name_of(&what),
+                    ..Done::default()
                 }
             }
             Command::AddChapter { title } => done(vec![self.add_chapter(&title)?], title),
@@ -374,6 +427,7 @@ impl Work<'_> {
                     made: vec![id],
                     about: from.to_string(),
                     name,
+                    ..Done::default()
                 }
             }
             Command::Remove { ids, to } => {
@@ -385,6 +439,7 @@ impl Work<'_> {
                     made: Vec::new(),
                     about,
                     name,
+                    ..Done::default()
                 }
             }
             Command::Duplicate { ids } => {
@@ -410,7 +465,31 @@ impl Work<'_> {
                     made: Vec::new(),
                     about: id.to_string(),
                     name,
+                    ..Done::default()
                 }
+            }
+            Command::Import { from, folder, name } => {
+                let asset = self.import(&from, folder.as_deref(), name.as_deref())?;
+                Done {
+                    assets: vec![asset.clone()],
+                    ..about_asset(asset)
+                }
+            }
+            Command::ReplaceAsset { asset, from } => {
+                self.replace_asset(&asset, &from)?;
+                about_asset(asset)
+            }
+            Command::MoveAsset { from, to } => {
+                self.move_asset(&from, &to)?;
+                about_asset(to)
+            }
+            Command::RemoveAssets { assets, to } => {
+                self.remove_assets(&assets, to.as_deref())?;
+                about_asset(assets.into_iter().next().unwrap_or_default())
+            }
+            Command::WriteScript { asset, text, .. } => {
+                self.write_script(&asset, text)?;
+                about_asset(asset)
             }
             Command::Many { commands, .. } => {
                 let mut all = Done::default();
@@ -420,6 +499,7 @@ impl Work<'_> {
                         (all.about, all.name) = (one.about, one.name);
                     }
                     all.made.extend(one.made);
+                    all.assets.extend(one.assets);
                 }
                 all
             }

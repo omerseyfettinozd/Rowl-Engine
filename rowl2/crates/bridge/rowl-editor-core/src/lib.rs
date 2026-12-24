@@ -2,6 +2,7 @@
 #![deny(unsafe_code)]
 
 mod ask;
+mod assets;
 mod check;
 mod command;
 mod editor;

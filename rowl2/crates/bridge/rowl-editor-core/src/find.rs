@@ -261,7 +261,7 @@ impl Model {
     }
 
     /// Goes through the texts of all files that have `part` in them.
-    fn texts_with(&self, part: &str, mut visit: impl FnMut(&str, &[Step], &str)) {
+    pub(crate) fn texts_with(&self, part: &str, mut visit: impl FnMut(&str, &[Step], &str)) {
         for file in self.read.keys() {
             let Some(bytes) = self.texts.get(file) else {
                 continue;

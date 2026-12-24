@@ -4,7 +4,7 @@
 //! player as well.
 #![deny(unsafe_code)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -152,15 +152,6 @@ impl Files {
             }
         }
         Ok(files)
-    }
-
-    /// The paths of all files in `assets/`, from there, as the project names them.
-    pub fn assets(&self) -> Result<BTreeSet<String>, GameError> {
-        let files = self.vfs.files().map_err(GameError::Files)?;
-        let assets = files
-            .iter()
-            .filter_map(|file| file.path.as_str().strip_prefix("assets/"));
-        Ok(assets.map(str::to_owned).collect())
     }
 
     /// The fonts that the project brings, by path. Their order does not change.

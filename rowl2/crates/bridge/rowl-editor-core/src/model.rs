@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use rowl_platform::DirStorage;
 use rowl_schema::{ProjectFile, Scene, SchemaRegistry, ScreenNode, kind_of_path};
 use rowl_util::Id;
 
@@ -16,6 +17,8 @@ pub(crate) struct Place {
 
 /// All that is written in a project, as it is and as it is understood.
 pub(crate) struct Model {
+    /// Where pictures and sounds are.
+    pub disk: Arc<DirStorage>,
     /// The content of the files, as [`rowl_game::Files::story`] gives it.
     pub texts: BTreeMap<String, Vec<u8>>,
     pub read: BTreeMap<String, ProjectFile>,
@@ -101,8 +104,13 @@ pub(crate) fn ids(file: &ProjectFile) -> Vec<(Id, Vec<Step>)> {
 }
 
 impl Model {
-    pub(crate) fn new(texts: BTreeMap<String, Vec<u8>>, types: Arc<SchemaRegistry>) -> Self {
+    pub(crate) fn new(
+        disk: Arc<DirStorage>,
+        texts: BTreeMap<String, Vec<u8>>,
+        types: Arc<SchemaRegistry>,
+    ) -> Self {
         let mut model = Self {
+            disk,
             texts: BTreeMap::new(),
             read: BTreeMap::new(),
             places: BTreeMap::new(),

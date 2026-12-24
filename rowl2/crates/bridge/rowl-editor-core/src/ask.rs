@@ -30,6 +30,8 @@ pub enum Ask {
     },
     /// Every place that uses something: an id, or an asset such as `asset:images/a.png`.
     Uses { what: String },
+    /// The files in `assets/` with what they are, their size and how often they are used.
+    Assets,
     /// The kinds of components that an object can have.
     Types,
     /// What is written in a file, or in the part of it that has an id.

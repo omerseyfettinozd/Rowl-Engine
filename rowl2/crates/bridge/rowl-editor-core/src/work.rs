@@ -37,7 +37,9 @@ impl Target {
 pub(crate) struct Work<'a> {
     pub model: &'a mut Model,
     /// What the changed files were.
-    before: Writes,
+    pub before: Writes,
+    /// What pictures and other files that nobody reads here become.
+    pub assets: Writes,
 }
 
 /// What a file is that the project does not have yet.
@@ -85,8 +87,11 @@ pub(crate) fn give_ids(fields: &[FieldSchema], data: &mut Map<String, Json>) {
 
 impl<'a> Work<'a> {
     pub(crate) fn new(model: &'a mut Model) -> Self {
-        let before = Writes::new();
-        Self { model, before }
+        Self {
+            model,
+            before: Writes::new(),
+            assets: Writes::new(),
+        }
     }
 
     /// Makes the project what it was.
@@ -103,6 +108,7 @@ impl<'a> Work<'a> {
         let changed = now.filter(|(_, before, now)| before.as_ref() != *now);
         changed
             .map(|(file, _, now)| (file.clone(), now.cloned()))
+            .chain(self.assets.clone())
             .collect()
     }
 

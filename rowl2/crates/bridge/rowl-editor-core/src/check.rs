@@ -104,10 +104,12 @@ impl Model {
             // To read all files anew takes far longer than to look at the names in them.
             let whole = String::from_utf8_lossy(bytes);
             let mut named = whole.split("\"asset:").skip(1);
-            let named = named.all(|name| {
-                let name = name.split('"').next().unwrap_or_default();
-                !name.contains('\\') && there(name)
-            });
+            // An escaped letter could be anything.
+            let named = !whole.contains('\\')
+                && named.all(|name| {
+                    let name = name.split('"').next().unwrap_or_default();
+                    there(name)
+                });
             if named {
                 continue;
             }
@@ -116,8 +118,18 @@ impl Model {
                     return;
                 };
                 let spot = self.spot(file, way);
-                let message = format!("there is no file assets/{asset}");
-                let code = "editor.missing_asset";
+                // It works on Windows, and then not on a phone.
+                let near = assets.iter().find(|path| path.eq_ignore_ascii_case(asset));
+                let (code, message) = match near {
+                    Some(near) => (
+                        "editor.asset_case",
+                        format!("the file is called assets/{near}, not assets/{asset}"),
+                    ),
+                    None => (
+                        "editor.missing_asset",
+                        format!("there is no file assets/{asset}"),
+                    ),
+                };
                 problems.push(problem(&spot, code, &message, Severity::Recoverable));
             });
         }
@@ -161,7 +173,11 @@ impl Model {
         if next.is_empty() {
             return;
         }
-        while let Some(scene) = next.pop().and_then(|id| book.scene(id)) {
+        while let Some(id) = next.pop() {
+            // One that is not there leads nowhere, but the others may.
+            let Some(scene) = book.scene(id) else {
+                continue;
+            };
             next.extend(ways_on(scene).filter(|to| seen.insert(*to)));
         }
         for scene in book.scenes().filter(|scene| !seen.contains(&scene.id)) {

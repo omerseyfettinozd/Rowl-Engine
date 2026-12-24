@@ -30,7 +30,9 @@ fn all_files(folder: &Path, files: &mut BTreeMap<String, String>, start: &Path) 
         match path.is_dir() {
             true => all_files(&path, files, start),
             false => {
-                files.insert(name.to_owned(), fs::read_to_string(&path).unwrap());
+                let bytes = fs::read(&path).unwrap();
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                files.insert(name.to_owned(), text);
             }
         }
     }
@@ -822,6 +824,11 @@ fn what_is_wrong_is_told_with_its_place() {
             .collect()
     };
     let lonely = book.run(json!({"do": "add_scene", "title": "Yalnız"}));
+    // A broken way does not hide the others.
+    let nowhere = json!({"id": Id::new_v7().to_string(), "to": Id::new_v7().to_string()});
+    book.run(json!({"do": "insert", "target": one, "path": "/flow/next", "value": nowhere}));
+    assert_eq!(codes(&mut book).len(), 2);
+    book.try_run(json!({"do": "undo"})).unwrap();
     let never = |id: &str| ["editor.never_seen", id, ""].map(str::to_owned);
     assert_eq!(codes(&mut book), [never(&lonely)]);
     book.run(json!({"do": "link", "from": two, "to": lonely, "when": "coin >"}));
@@ -849,6 +856,12 @@ fn what_is_wrong_is_told_with_its_place() {
         ["editor.missing_target", &asks, "/data/options/0/to"].map(str::to_owned),
         ["editor.missing_asset", &picture, "/data/image"].map(str::to_owned),
     ];
+    assert_eq!(codes(&mut book), expected);
+    // However it is written.
+    let file = book.folder.join("chapters/bolum-1/bahce.scene.json");
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, text.replace("asset:images", "\\u0061sset:images")).unwrap();
+    book.editor.refresh().unwrap();
     assert_eq!(codes(&mut book), expected);
     // It is enough that one language has it.
     let folder = book.folder.join("assets/locales/tr/images");
@@ -988,4 +1001,195 @@ fn a_chapter_always_begins_with_a_scene_of_its_own() {
     assert_eq!(start(&mut book, &first), Json::Null);
     assert_eq!(start(&mut book, &second), one);
     book.check();
+}
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+fn picture(more: &str) -> Vec<u8> {
+    [PNG, more.as_bytes()].concat()
+}
+
+/// A file somewhere on the device.
+fn outside(book: &Book, name: &str, bytes: &[u8]) -> String {
+    let folder = book.folder.with_extension("outside");
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join(name);
+    fs::write(&file, bytes).unwrap();
+    file.to_str().unwrap().to_owned()
+}
+
+impl Book {
+    #[track_caller]
+    fn import(&mut self, from: &str) -> String {
+        let done = self.try_run(json!({"do": "import", "from": from})).unwrap();
+        assert_eq!(done["about"], done["assets"][0]);
+        done["assets"][0].as_str().unwrap().to_owned()
+    }
+
+    fn put_asset(&mut self, name: &str, bytes: &[u8]) {
+        let file = self.folder.join("assets").join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, bytes).unwrap();
+        self.editor.refresh().unwrap();
+    }
+}
+
+#[test]
+fn files_come_into_the_project() {
+    let (mut book, ..) = story();
+    let garden = outside(&book, "Bahçe Resmi.JPG", &picture("1"));
+    let first = book.import(&garden);
+    // The ending says what it really is.
+    assert_eq!(first, "asset:images/bahce-resmi.png");
+    assert_eq!(book.import(&garden), first, "it is there already");
+    let steps = book.editor.steps();
+    fs::write(&garden, picture("2")).unwrap();
+    assert_eq!(book.import(&garden), "asset:images/bahce-resmi-2.png");
+    assert_eq!(book.editor.steps()[0], steps[0] + 1);
+    let voice = outside(&book, "a.ogg", b"OggS");
+    let into = json!({"do": "import", "from": voice, "folder": "sesler/ayşe", "name": "Selam!"});
+    let done = book.try_run(into).unwrap();
+    assert_eq!(done["assets"], json!(["asset:sesler/ayşe/selam.ogg"]));
+    let list = book.ask(json!({"ask": "assets"}));
+    let expected = json!({"asset": first, "kind": "image", "size": 9, "uses": 0});
+    let list = list.as_array().unwrap();
+    assert!(list.len() == 3 && list.contains(&expected), "{list:?}");
+    let movie = outside(&book, "a.png", b"GIF89a");
+    let missing = format!("{movie}x");
+    for (from, folder, not_found) in [
+        (&movie, "x", false),
+        (&missing, "x", true),
+        (&garden, "../x", true),
+    ] {
+        let done = book.try_run(json!({"do": "import", "from": from, "folder": folder}));
+        assert_eq!(
+            matches!(done, Err(EditError::NotFound(_))),
+            not_found,
+            "{from}: {done:?}"
+        );
+        assert!(done.is_err());
+    }
+    book.check();
+    fs::remove_dir_all(book.folder.with_extension("outside")).unwrap();
+}
+
+/// A scene with a picture, and scripts that show it too.
+fn painted() -> (Book, String, String) {
+    let (mut book, _, one, _) = story();
+    book.put_asset("images/a.png", &picture("a"));
+    book.put_asset("images/b.png", &picture("b"));
+    book.put_asset("locales/en/images/a.png", &picture("en"));
+    book.put_asset(
+        "scripts/s.luau",
+        b"show('images/a.png', \"asset:images/b.png\")",
+    );
+    let object = book.at(&one)["objects"][0]["id"].clone();
+    let sprite = json!({"type": "rowl.sprite", "data": {"image": "asset:images/a.png"}});
+    let sprite = book.run(json!({"do": "add_component", "object": object, "component": sprite}));
+    let script = json!({"type": "rowl.script", "data": {"code": "show(\"images/a.png\")"}});
+    let script = book.run(json!({"do": "add_component", "object": object, "component": script}));
+    (book, sprite, script)
+}
+
+#[test]
+fn a_new_name_is_known_wherever_the_old_one_was() {
+    let (mut book, sprite, script) = painted();
+    let moved = json!({"do": "move_asset", "from": "asset:images/a.png", "to": "asset:köy/ev.png"});
+    book.try_run(moved).unwrap();
+    assert_eq!(book.at(&sprite)["data"]["image"], "asset:köy/ev.png");
+    assert_eq!(book.at(&script)["data"]["code"], "show(\"köy/ev.png\")");
+    let files = book.files();
+    assert_eq!(
+        files["assets/scripts/s.luau"],
+        "show('köy/ev.png', \"asset:images/b.png\")"
+    );
+    assert!(files.contains_key("assets/locales/en/köy/ev.png"));
+    assert!(!files.contains_key("assets/images/a.png"));
+    book.check();
+    // All of a folder.
+    let moved = json!({"do": "move_asset", "from": "asset:köy/", "to": "asset:images/köy/"});
+    book.try_run(moved).unwrap();
+    assert_eq!(book.at(&sprite)["data"]["image"], "asset:images/köy/ev.png");
+    book.check();
+    for (from, to) in [
+        ("asset:images/b.png", "asset:images/köy/ev.png"),
+        ("asset:images/b.png", "asset:images/b.ogg"),
+        ("asset:images/b.png", "asset:images/"),
+        ("asset:images/none.png", "asset:images/c.png"),
+        ("images/b.png", "asset:images/c.png"),
+    ] {
+        let done = book.try_run(json!({"do": "move_asset", "from": from, "to": to}));
+        assert!(done.is_err(), "{from} {to}");
+    }
+    let itself = json!({"do": "move_asset", "from": "asset:images/", "to": "asset:images/"});
+    let steps = book.editor.steps();
+    book.try_run(itself).unwrap();
+    assert_eq!(book.editor.steps(), steps);
+}
+
+#[test]
+fn an_asset_goes_away_with_its_uses() {
+    let (mut book, sprite, _) = painted();
+    let instead = json!({"do": "remove_assets", "assets": ["asset:images/a.png"],
+        "to": "asset:images/b.png"});
+    book.try_run(instead).unwrap();
+    assert_eq!(book.at(&sprite)["data"]["image"], "asset:images/b.png");
+    assert!(!book.files().contains_key("assets/locales/en/images/a.png"));
+    let itself = json!({"do": "remove_assets", "assets": ["asset:images/b.png"],
+        "to": "asset:images/b.png"});
+    assert!(book.try_run(itself).is_err());
+    book.try_run(json!({"do": "remove_assets", "assets": ["asset:images/"]}))
+        .unwrap();
+    assert_eq!(book.at(&sprite)["data"]["image"], Json::Null);
+    book.check();
+}
+
+#[test]
+fn another_file_takes_the_place_of_an_asset() {
+    let (mut book, _, _) = painted();
+    let new = outside(&book, "new.png", &picture("new"));
+    let replace = json!({"do": "replace_asset", "asset": "asset:images/a.png", "from": new});
+    book.try_run(replace.clone()).unwrap();
+    assert_eq!(
+        fs::read(book.folder.join("assets/images/a.png")).unwrap(),
+        picture("new")
+    );
+    // Another program painted it over. That is a step like any other.
+    book.put_asset("images/a.png", &picture("outside"));
+    book.try_run(replace).unwrap();
+    book.check();
+    for expected in ["outside", "new", "a"] {
+        book.try_run(json!({"do": "undo"})).unwrap();
+        let now = fs::read(book.folder.join("assets/images/a.png")).unwrap();
+        assert_eq!(now, picture(expected));
+    }
+    let voice = outside(&book, "a.ogg", b"OggS");
+    let wrong = json!({"do": "replace_asset", "asset": "asset:images/a.png", "from": voice});
+    assert!(matches!(book.try_run(wrong), Err(EditError::Invalid(_))));
+    fs::remove_dir_all(book.folder.with_extension("outside")).unwrap();
+}
+
+#[test]
+fn scripts_are_written_like_everything_else() {
+    let mut book = Book::new();
+    let write = |asset: &str, text: &str| json!({"do": "write_script", "asset": asset, "text": text, "join": true});
+    for text in ["s", "sh", "show()"] {
+        book.try_run(write("asset:scripts/a.luau", text)).unwrap();
+    }
+    assert_eq!(book.editor.steps(), [1, 0]);
+    assert_eq!(book.files()["assets/scripts/a.luau"], "show()");
+    assert!(book.try_run(write("asset:scripts/a.png", "x")).is_err());
+    book.check();
+}
+
+#[test]
+fn a_name_that_only_works_on_windows_is_told() {
+    let (mut book, sprite, _) = painted();
+    book.run(json!({"do": "set", "target": sprite, "path": "/data/image",
+        "value": "asset:Images/A.png"}));
+    let wrong = book.ask(json!({"ask": "problems"}));
+    assert_eq!(
+        (&wrong[0]["code"], &wrong[1]),
+        (&json!("editor.asset_case"), &Json::Null)
+    );
 }
