@@ -135,26 +135,28 @@ public sealed unsafe class EngineProject : IDisposable
     }
 
     /// <summary>
-    /// Draws what the player would show first in a scene: row by row from the top, four bytes for each
-    /// pixel (red, green, blue, and how solid it is).
+    /// Draws what the player would show, such as <c>{"scene": id, "line": id}</c>: row by row from the
+    /// top, four bytes for each pixel (red, green, blue, and how solid it is). Without a line it is the
+    /// beginning of the scene; values in <c>set</c> are other ones only in this picture.
     /// </summary>
-    public void Snapshot(string scene, int width, int height, Span<byte> pixels)
+    public void Snapshot(string view, int width, int height, Span<byte> pixels)
     {
-        var name = Encoding.UTF8.GetBytes(scene);
+        var asked = Given(view);
         nuint needed = 0;
-        fixed (byte* start = name, target = pixels)
+        fixed (byte* start = asked, target = pixels)
         {
             Engine.Check(NativeMethods.rowl_view_snapshot(
-                handle, start, (nuint)name.Length, (uint)Math.Max(width, 0), (uint)Math.Max(height, 0),
+                handle, start, (nuint)Encoding.UTF8.GetByteCount(view), (uint)Math.Max(width, 0), (uint)Math.Max(height, 0),
                 target, (nuint)pixels.Length, &needed));
         }
     }
 
     /// <summary>
-    /// What could not be shown in the last picture, whoever asked for that one: a list of texts.
+    /// What there is to know about the last picture, whoever asked for that one: <c>problems</c> are texts
+    /// about what could not be shown, <c>objects</c> where each object is, from back to front.
     /// </summary>
-    public byte[] SnapshotProblems() =>
-        Engine.Read((buffer, size, needed) => NativeMethods.rowl_view_problems(handle, buffer, size, needed));
+    public byte[] SnapshotAbout() =>
+        Engine.Read((buffer, size, needed) => NativeMethods.rowl_view_about(handle, buffer, size, needed));
 
     /// <summary>
     /// Tells a listener what happens, on the thread that did it. After the answer has been disposed of

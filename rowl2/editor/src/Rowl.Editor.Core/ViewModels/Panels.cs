@@ -17,6 +17,11 @@ public interface IDoes
     void Do(string what);
 }
 
+/// <summary>Something that can be done with what is there, for a menu.</summary>
+/// <param name="Action">The action that does the same, for its keys; empty if there is none.</param>
+/// <param name="Color">One of <see cref="Flow.FlowMap.Colors"/> that is chosen with it.</param>
+public sealed record Offer(string Icon, string Name, string Action, Action? Run, IReadOnlyList<Offer>? Inside = null, bool IsDanger = false, string? Color = null);
+
 /// <summary>Another panel is wanted; what it shows is selected already.</summary>
 public sealed record PanelAsked(string Panel);
 
@@ -243,123 +248,5 @@ public sealed partial class ScenesViewModel : PanelViewModel
         rows.AddRange(objects.Where(item => !seen.Contains(item.Id))
             .Select(item => new ObjectRow(item.Id, item.Name, item.Active, 0)));
         return rows;
-    }
-}
-
-/// <summary>
-/// The picture of the selected scene. It is drawn when something has changed and not otherwise; what
-/// changes while it is drawn is drawn once afterwards, however much it was.
-/// </summary>
-public sealed partial class SceneViewModel : PanelViewModel
-{
-    private const int LongestSide = 4096;
-    private byte[] pixels = [];
-    private (int Width, int Height) size;
-    private bool drawing;
-    private bool old;
-
-    [ObservableProperty]
-    public partial string? Notice { get; private set; } = Words.Get("Scene.Empty");
-
-    public SceneViewModel(IEditorServices services)
-        : base(services)
-    {
-        var scene = services.Selection.Scene;
-        On<ProjectChanged>(_ => Redraw());
-        On<SelectionChanged>(selection =>
-        {
-            if (selection.Scene != scene)
-            {
-                scene = selection.Scene;
-                Redraw();
-            }
-        });
-        Show(project => project.OutlineAsync(), outline =>
-        {
-            if (outline?.Project?.Resolution is [> 0, > 0] shape)
-            {
-                Shape = (double)shape[0] / shape[1];
-                OnPropertyChanged(nameof(Shape));
-            }
-        });
-    }
-
-    /// <summary>How much wider than high the game is.</summary>
-    public double Shape { get; private set; } = 16.0 / 9;
-
-    /// <summary>How many pictures were drawn.</summary>
-    public int Drawn { get; private set; }
-
-    /// <summary>
-    /// A new picture: its size and its pixels, as <see cref="IProject.DrawAsync"/> gives them. They may be
-    /// used only until the listener returns; nothing at all when there is no picture.
-    /// </summary>
-    public event Action<int, int, ReadOnlyMemory<byte>>? PictureReady;
-
-    /// <summary>Tells how many pixels there is room for.</summary>
-    public void Resize(int width, int height)
-    {
-        var wanted = (Math.Clamp(width, 0, LongestSide), Math.Clamp(height, 0, LongestSide));
-        if (wanted != size)
-        {
-            size = wanted;
-            Redraw();
-        }
-    }
-
-    private async void Redraw()
-    {
-        old = true;
-        if (drawing)
-        {
-            return;
-        }
-        drawing = true;
-        while (old)
-        {
-            old = false;
-            await Draw();
-        }
-        drawing = false;
-    }
-
-    private async Task Draw()
-    {
-        var (width, height) = size;
-        if (Services.Selection.Scene is not { } scene)
-        {
-            Notice = Words.Get("Scene.Empty");
-            PictureReady?.Invoke(0, 0, default);
-            return;
-        }
-        if (width == 0 || height == 0)
-        {
-            return;
-        }
-        var bytes = width * height * 4;
-        if (pixels.Length < bytes)
-        {
-            pixels = new byte[bytes];
-        }
-        try
-        {
-            var problems = await Services.Project.DrawAsync(scene, width, height, pixels.AsMemory(0, bytes));
-            if (IsClosed)
-            {
-                return;
-            }
-            Notice = problems.Count == 0 ? null : string.Join('\n', problems);
-        }
-        catch (BridgeException error)
-        {
-            Notice = Mistakes.InWords(error);
-            return;
-        }
-        catch (ObjectDisposedException)
-        {
-            return;
-        }
-        Drawn++;
-        PictureReady?.Invoke(width, height, pixels.AsMemory(0, bytes));
     }
 }

@@ -17,7 +17,7 @@ const LONGEST: u32 = 16_384;
 /// Goes up when a function changes its meaning; new functions leave it as it is.
 #[unsafe(no_mangle)]
 pub extern "C" fn rowl_abi_version() -> u32 {
-    2
+    3
 }
 
 fn bad(what: &str) -> Failure {
@@ -215,16 +215,17 @@ pub unsafe extern "C" fn rowl_refresh(project: u64, changed: *mut u8) -> RowlSta
     })
 }
 
-/// What the player would show first in a scene: row by row from the top, four bytes for each
-/// pixel (red, green, blue, and how solid it is).
+/// What the player would show, such as `{"scene": id, "line": id}`: row by row from the top, four
+/// bytes for each pixel (red, green, blue, and how solid it is). Without a line it is the beginning
+/// of the scene. Values in `set` (`{"id", "path", "value"}`) are other ones only in this picture.
 ///
 /// # Safety
 /// See the promise of the caller in the description of the library.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rowl_view_snapshot(
     project: u64,
-    scene: *const u8,
-    scene_length: usize,
+    view: *const u8,
+    length: usize,
     width: u32,
     height: u32,
     buffer: *mut u8,
@@ -247,26 +248,29 @@ pub unsafe extern "C" fn rowl_view_snapshot(
             return Err(Failure::new(status, format!("{bytes} bytes are needed")));
         }
         // SAFETY: passed on.
-        let scene = unsafe { text(scene, scene_length)? };
-        let picture = self::project(project)?.picture(scene, [width, height])?;
+        let view = unsafe { text(view, length)? };
+        let picture = self::project(project)?.picture(view, [width, height])?;
         // SAFETY: passed on.
         unsafe { answer(&picture, buffer, size, needed) }
     })
 }
 
-/// What could not be shown in the last picture: a JSON list of texts.
+/// What there is to know about the last picture: `problems` are texts about what could not be shown,
+/// `objects` where each of them is, from back to front. `area` is the box of an object as it is
+/// written, `shown` leads from there to the picture and `camera` from a place in the scene; both
+/// are the six numbers of a transform, in the pixels of the game.
 ///
 /// # Safety
 /// See the promise of the caller in the description of the library.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rowl_view_problems(
+pub unsafe extern "C" fn rowl_view_about(
     project: u64,
     buffer: *mut u8,
     size: usize,
     needed: *mut usize,
 ) -> RowlStatus {
     guarded(|| {
-        let found = self::project(project)?.picture_problems();
+        let found = self::project(project)?.about_picture();
         // SAFETY: passed on.
         unsafe { answer(found.as_bytes(), buffer, size, needed) }
     })
@@ -437,7 +441,7 @@ mod tests {
     #[test]
     fn a_project_is_read_and_changed() {
         let game = game();
-        assert_eq!(rowl_abi_version(), 2);
+        assert_eq!(rowl_abi_version(), 3);
         assert_eq!(
             set(game.project, SCENE, "/title", Some("\"\u{130}ki\"")),
             RowlStatus::Ok
@@ -558,8 +562,9 @@ mod tests {
         };
         // SAFETY: `read` gives places that live through the call.
         let shown =
-            || read(|to, size, needed| unsafe { rowl_view_problems(project, to, size, needed) });
-        assert_eq!((problems().as_str(), shown().as_str()), ("[]", "[]"));
+            || read(|to, size, needed| unsafe { rowl_view_about(project, to, size, needed) });
+        let nothing = r#"{"objects":[],"problems":[]}"#;
+        assert_eq!((problems().as_str(), shown().as_str()), ("[]", nothing));
         fs::write(game.folder.join("chapters/c/a.scene.json"), "{").unwrap();
         let mut changed = 0;
         // SAFETY: it lives through the call.
@@ -568,7 +573,7 @@ mod tests {
         assert!(problems().contains("a.scene.json"));
         let open = crate::bridge::project(project).unwrap_or_else(|_| panic!("it is open"));
         open.leave_problem("a picture is missing");
-        assert_eq!(shown(), r#"["a picture is missing"]"#);
+        assert!(shown().contains(r#""problems":["a picture is missing"]"#));
     }
 
     #[test]

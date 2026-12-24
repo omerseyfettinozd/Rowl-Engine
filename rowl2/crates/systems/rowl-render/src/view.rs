@@ -115,21 +115,8 @@ impl Camera {
         texture: TextureId,
         image: [u32; 2],
     ) -> Quad {
-        let (picture, [w, h]) = (size, image.map(|side| side as f32));
-        let size = match sprite.size.map(|side| side.max(0.0)) {
-            [0.0, 0.0] => [w, h],
-            [0.0, high] => [high * w / h, high],
-            [wide, 0.0] => [wide, wide * h / w],
-            size => size,
-        };
-        let space = Rect::new(sprite.position[0], sprite.position[1], size[0], size[1]);
-        let (rect, uv) = fit(sprite.fit, space, [w, h]);
-        let middle = [space.x + space.w / 2.0, space.y + space.h / 2.0];
-        let transform = Transform::translate(-middle[0], -middle[1])
-            .then(Transform::scale(sprite.scale, sprite.scale))
-            .then(Transform::rotate(sprite.rotation))
-            .then(Transform::translate(middle[0], middle[1]))
-            .then(self.seen(picture, sprite.parallax));
+        let (space, transform) = self.place(size, sprite, image);
+        let (rect, uv) = fit(sprite.fit, space, image.map(|side| side as f32));
         Quad {
             uv,
             color: sprite.color,
@@ -138,8 +125,28 @@ impl Camera {
         }
     }
 
+    /// The box of a sprite as the author wrote it, and how it gets from there to a picture of
+    /// `size`.
+    pub fn place(&self, size: [f32; 2], sprite: &Sprite, image: [u32; 2]) -> (Rect, Transform) {
+        let (picture, [w, h]) = (size, image.map(|side| side as f32));
+        let size = match sprite.size.map(|side| side.max(0.0)) {
+            [0.0, 0.0] => [w, h],
+            [0.0, high] => [high * w / h, high],
+            [wide, 0.0] => [wide, wide * h / w],
+            size => size,
+        };
+        let space = Rect::new(sprite.position[0], sprite.position[1], size[0], size[1]);
+        let middle = [space.x + space.w / 2.0, space.y + space.h / 2.0];
+        let transform = Transform::translate(-middle[0], -middle[1])
+            .then(Transform::scale(sprite.scale, sprite.scale))
+            .then(Transform::rotate(sprite.rotation))
+            .then(Transform::translate(middle[0], middle[1]))
+            .then(self.seen(picture, sprite.parallax));
+        (space, transform)
+    }
+
     /// From the scene to the picture, for things that move so much with the camera.
-    fn seen(&self, size: [f32; 2], parallax: [f32; 2]) -> Transform {
+    pub fn seen(&self, size: [f32; 2], parallax: [f32; 2]) -> Transform {
         let middle = size.map(|side| side / 2.0);
         let near = parallax.map(|part| part.clamp(-PARALLAX, PARALLAX));
         let looks = |axis: usize| middle[axis] + self.position[axis] * near[axis];

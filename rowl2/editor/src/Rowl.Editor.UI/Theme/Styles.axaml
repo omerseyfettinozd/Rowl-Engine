@@ -391,6 +391,23 @@
   </Style>
 
   <!-- A few choices side by side: ListBox.choices -->
+  <!-- Small pictures beside each other. -->
+  <Style Selector="ListBox.strip">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,6" />
+    <Style Selector="^ ListBoxItem">
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Style Selector="^:selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
+      </Style>
+    </Style>
+  </Style>
+
   <Style Selector="ListBox.choices">
     <Setter Property="Background" Value="{DynamicResource Rowl.Window}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineThin}" />

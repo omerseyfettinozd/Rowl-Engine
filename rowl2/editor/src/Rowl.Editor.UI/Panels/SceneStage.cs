@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: FSL-1.1-MIT
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Rowl.Editor.Core;
+using Rowl.Editor.Core.Stage;
+using Rowl.Editor.Core.ViewModels;
+
+namespace Rowl.Editor.UI.Panels;
+
+/// <summary>
+/// What lies over the picture of a scene: the frame around the selected object and where it can be taken
+/// hold of. All that somebody does in the picture comes here first.
+/// </summary>
+public sealed class SceneStage : Control
+{
+    /// <summary>How far above an object it is turned.</summary>
+    private const double Above = 26;
+
+    private readonly SceneViewModel model;
+    private readonly ISceneView view;
+    private readonly Dictionary<IPointer, Point> touches = [];
+    private readonly DispatcherTimer hold = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private Press? press;
+    private (Point Middle, double Apart, double Angle)? pinch;
+    private string? hovered;
+
+    /// <summary>A button or a finger is down.</summary>
+    /// <param name="Grip">Null if nothing can be moved from there.</param>
+    /// <param name="Instead">What is selected if nothing is moved.</param>
+    private sealed record Press(IPointer Pointer, Point From, Grip? Grip, string? Instead)
+    {
+        public bool IsMoving { get; set; }
+    }
+
+    public SceneStage(SceneViewModel model, ISceneView view)
+    {
+        (this.model, this.view) = (model, view);
+        (Focusable, ClipToBounds, FlowDirection) = (true, true, FlowDirection.LeftToRight);
+        AutomationProperties.SetControlTypeOverride(this, Avalonia.Automation.Peers.AutomationControlType.Custom);
+        hold.Tick += (_, _) =>
+        {
+            hold.Stop();
+            if (press is { IsMoving: false } waiting)
+            {
+                press = null;
+                OpenMenu(waiting.From);
+            }
+        };
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        ResourcesChanged += (_, _) => InvalidateVisual();
+        GotFocus += (_, _) => InvalidateVisual();
+        LostFocus += (_, _) => InvalidateVisual();
+    }
+
+    public event Action<IReadOnlyList<Offer>, Point>? Offered;
+
+    /// <summary>Where the picture is on this control.</summary>
+    public Rect Picture => view.Picture.Translate(view.Control.Bounds.Position - Bounds.Position);
+
+    private double Scale => Picture.Width / model.Game.Width;
+
+    private Point OnScreen(Spot at) => new((at.X * Scale) + Picture.X, (at.Y * Scale) + Picture.Y);
+
+    private Spot InGame(Point at) => Picture.Width > 0 ? new((at.X - Picture.X) / Scale, (at.Y - Picture.Y) / Scale) : default;
+
+    /// <summary>Something else is to be seen.</summary>
+    internal void Update()
+    {
+        var name = model.Title ?? Words.Get("Panel.Scene");
+        if (model.Moment is >= 0 and var at)
+        {
+            name += $", {Words.Get("Scene.Line", at + 1, model.Moments.Count)}: {model.InWords(model.Moments[at])}";
+        }
+        if (model.Selected is { } thing)
+        {
+            name += $", {Words.Get("Scene.Selected", model.NameOf(thing.Id))}";
+        }
+        AutomationProperties.SetName(this, name);
+        InvalidateVisual();
+    }
+
+    /// <summary>The frame around the selected object on the screen.</summary>
+    internal Rect? Frame()
+    {
+        if (model.Selected is not { } thing || Picture.Width <= 0)
+        {
+            return null;
+        }
+        return new Rect(OnScreen(new(thing.Left, thing.Top)), OnScreen(new(thing.Right, thing.Bottom)));
+    }
+
+    /// <summary>Where a grip of the selected object is.</summary>
+    internal Point PlaceOf(Thing thing, Grip grip)
+    {
+        Point[] corners = [.. thing.Corners.Select(OnScreen)];
+        var middle = (corners[0] + corners[2]) / 2;
+        var (across, down) = ((corners[1] - corners[0]) / 2, (corners[3] - corners[0]) / 2);
+        if (grip.Kind != GripKind.Turn)
+        {
+            return middle + (across * grip.X) + (down * grip.Y);
+        }
+        var length = Math.Sqrt((down.X * down.X) + (down.Y * down.Y));
+        var up = length > 0 ? down / length : new Point(0, 1);
+        var place = middle - down - (up * Above);
+        // Above the top of the panel nobody could reach it, so it goes inside of the object.
+        return new Rect(Bounds.Size).Deflate(6).Contains(place) ? place : middle - down + (up * Above);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        IBrush Brush(string name) => this.TryFindResource($"Rowl.{name}", ActualThemeVariant, out var found) && found is IBrush brush ? brush : Brushes.Gray;
+        // Everything here can be pressed.
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        if (Picture.Width <= 0)
+        {
+            return;
+        }
+        var accent = Brush("Accent");
+        if (IsKeyboardFocusWithin && model.Selected is null)
+        {
+            context.DrawRectangle(new Pen(accent), Picture.Inflate(2));
+        }
+        if (hovered is { } id && press is null && id != model.Selected?.Id && model.Things.LastOrDefault(one => one.Id == id) is { } under)
+        {
+            Outline(context, under, new Pen(accent, 1));
+        }
+        foreach (var guide in model.Guides)
+        {
+            var at = OnScreen(new(guide.At, guide.At));
+            context.DrawLine(
+                new Pen(Brush("Rose")),
+                guide.IsUpright ? new(at.X, Picture.Top) : new(Picture.Left, at.Y),
+                guide.IsUpright ? new(at.X, Picture.Bottom) : new(Picture.Right, at.Y));
+        }
+        if (model.Selected is not { } thing)
+        {
+            return;
+        }
+        Outline(context, thing, new Pen(accent, 1.5, thing.IsVisible ? null : DashStyle.Dash));
+        if (model.IsHeld)
+        {
+            return;
+        }
+        var (fill, edge) = (Brush("Canvas"), new Pen(accent, 1.5));
+        foreach (var grip in model.Grips)
+        {
+            var at = PlaceOf(thing, grip);
+            if (grip.Kind == GripKind.Turn)
+            {
+                context.DrawLine(new Pen(accent), PlaceOf(thing, new Grip(GripKind.Size, 0, -1)), at);
+                context.DrawEllipse(fill, edge, at, 5.5, 5.5);
+            }
+            else
+            {
+                var half = grip.IsCorner ? 5 : 3.5;
+                context.DrawRectangle(fill, edge, new Rect(at.X - half, at.Y - half, half * 2, half * 2), 2, 2);
+            }
+        }
+    }
+
+    private void Outline(DrawingContext context, Thing thing, Pen pen)
+    {
+        for (var corner = 0; corner < 4; corner++)
+        {
+            context.DrawLine(pen, OnScreen(thing.Corners[corner]), OnScreen(thing.Corners[(corner + 1) % 4]));
+        }
+    }
+
+    // --- Hands ---
+
+    private Grip? GripAt(Point at, PointerType type)
+    {
+        if (model.Selected is not { } thing)
+        {
+            return null;
+        }
+        var reach = type == PointerType.Touch ? 22 : 9;
+        var frame = Frame()!.Value;
+        // On a small object nothing would be left to move it with.
+        reach = (int)Math.Min(reach, Math.Max(7, Math.Min(frame.Width, frame.Height) / 3));
+        var near = model.Grips
+            .Select(grip => (Grip: grip, Far: Far(PlaceOf(thing, grip), at)))
+            .Where(one => one.Far <= (one.Grip.Kind == GripKind.Turn && type == PointerType.Touch ? 22 : reach))
+            // Where two of them meet, corners are wanted more often.
+            .OrderBy(one => one.Far + (one.Grip.IsCorner ? 0 : 3)).ToList();
+        return near.Count > 0 ? near[0].Grip : null;
+    }
+
+    private static double Far(Point one, Point other) => Math.Sqrt(((one.X - other.X) * (one.X - other.X)) + ((one.Y - other.Y) * (one.Y - other.Y)));
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        Focus(e.Pointer.Type == PointerType.Mouse ? NavigationMethod.Pointer : NavigationMethod.Unspecified);
+        var (at, button) = (e.GetPosition(this), e.GetCurrentPoint(this).Properties);
+        e.Handled = true;
+        e.Pointer.Capture(this);
+        if (e.Pointer.Type == PointerType.Touch)
+        {
+            touches[e.Pointer] = at;
+            if (touches.Count == 2)
+            {
+                BeginPinch();
+                return;
+            }
+        }
+        if (press is not null || touches.Count > 1)
+        {
+            return;
+        }
+        if (button.IsRightButtonPressed)
+        {
+            press = new Press(e.Pointer, at, null, null);
+            return;
+        }
+        if (!button.IsLeftButtonPressed)
+        {
+            return;
+        }
+        press = PressAt(at, e);
+        if (e.ClickCount == 2 && press.Grip == Grip.Move && model.Selected is { } twice && model.Write(twice.Id))
+        {
+            press = null;
+            return;
+        }
+        if (e.Pointer.Type == PointerType.Touch)
+        {
+            hold.Start();
+        }
+        InvalidateVisual();
+    }
+
+    private Press PressAt(Point at, PointerPressedEventArgs what)
+    {
+        if (GripAt(at, what.Pointer.Type) is { } grip)
+        {
+            return new Press(what.Pointer, at, grip, null);
+        }
+        var (place, now) = (InGame(at), model.Selected);
+        var under = model.At(place).ToList();
+        var front = under.FirstOrDefault();
+        if (what.KeyModifiers.HasFlag(KeyModifiers.Alt) && under.Count > 0)
+        {
+            // What is behind the selected one.
+            model.Select(under[(under.FindIndex(one => one.Id == now?.Id) + 1) % under.Count].Id);
+            return new Press(what.Pointer, at, Grip.Move, null);
+        }
+        if (now is not null && now.Has(place) && (front?.Id == now.Id || !IsBackground(now)))
+        {
+            // Maybe it is moved, and only if not, what is in front of it is selected.
+            return new Press(what.Pointer, at, Grip.Move, front?.Id);
+        }
+        model.Select(front?.Id);
+        // Nobody wants to pull the background away by accident.
+        return new Press(what.Pointer, at, front is not null && !IsBackground(front) ? Grip.Move : null, null);
+    }
+
+    private bool IsBackground(Thing thing) => thing.Covers(model.Game.Width, model.Game.Height);
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var at = e.GetPosition(this);
+        if (touches.ContainsKey(e.Pointer))
+        {
+            touches[e.Pointer] = at;
+        }
+        if (pinch is var (middle, apart, angle))
+        {
+            if (Fingers() is var (now, nowApart, nowAngle))
+            {
+                var way = InGame(now) - InGame(middle);
+                model.Pinch(way, apart > 1 ? nowApart / apart : 1, nowAngle - angle);
+            }
+            return;
+        }
+        if (press is not { } held)
+        {
+            Hover(at, e.Pointer.Type);
+            return;
+        }
+        if (held.Pointer != e.Pointer || held.Grip is not { } grip)
+        {
+            return;
+        }
+        if (!held.IsMoving)
+        {
+            if (Far(held.From, at) < (e.Pointer.Type == PointerType.Touch ? 8 : 4) || !model.Begin(grip, InGame(held.From)))
+            {
+                return;
+            }
+            held.IsMoving = true;
+            hold.Stop();
+        }
+        var reach = e.KeyModifiers.HasFlag(Keyboard.Command) ? 0 : 6 / Scale;
+        model.Drag(InGame(at), reach, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        hold.Stop();
+        touches.Remove(e.Pointer);
+        if (pinch is not null)
+        {
+            pinch = null;
+            model.End();
+            return;
+        }
+        if (press is not { } done || done.Pointer != e.Pointer)
+        {
+            return;
+        }
+        press = null;
+        if (done.IsMoving)
+        {
+            model.End();
+        }
+        else if (e.InitialPressMouseButton == MouseButton.Right)
+        {
+            OpenMenu(done.From);
+        }
+        else if (done.Instead is { } other)
+        {
+            model.Select(other);
+        }
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        touches.Remove(e.Pointer);
+        if (press?.Pointer == e.Pointer || pinch is not null)
+        {
+            Leave();
+        }
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        hovered = null;
+        InvalidateVisual();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        touches.Clear();
+        Leave();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>What was begun is not done.</summary>
+    private void Leave()
+    {
+        hold.Stop();
+        (press, pinch) = (null, null);
+        model.Cancel();
+        InvalidateVisual();
+    }
+
+    private void Hover(Point at, PointerType type)
+    {
+        if (type == PointerType.Touch)
+        {
+            return;
+        }
+        var grip = GripAt(at, type);
+        var place = InGame(at);
+        var next = grip is null ? model.At(place).FirstOrDefault()?.Id : null;
+        Cursor = grip is { } here ? CursorOf(here) : model.Selected?.Has(place) == true ? new Cursor(StandardCursorType.SizeAll) : null;
+        if (next != hovered)
+        {
+            hovered = next;
+            InvalidateVisual();
+        }
+    }
+
+    private Cursor CursorOf(Grip grip)
+    {
+        if (grip.Kind == GripKind.Turn || model.Selected is not { } thing)
+        {
+            return new Cursor(StandardCursorType.Hand);
+        }
+        var way = PlaceOf(thing, grip) - OnScreen(thing.Middle);
+        // An arrow is the same from both sides.
+        var angle = ((Math.Atan2(way.Y, way.X) * 180 / Math.PI) + 360) % 180;
+        return new Cursor(angle switch
+        {
+            < 22.5 or >= 157.5 => StandardCursorType.SizeWestEast,
+            < 67.5 => StandardCursorType.TopLeftCorner,
+            < 112.5 => StandardCursorType.SizeNorthSouth,
+            _ => StandardCursorType.TopRightCorner,
+        });
+    }
+
+    private (Point Middle, double Apart, double Angle)? Fingers()
+    {
+        if (touches.Count != 2)
+        {
+            return null;
+        }
+        var (one, other) = (touches.Values.First(), touches.Values.Last());
+        var way = other - one;
+        return ((one + other) / 2, Far(one, other), Math.Atan2(way.Y, way.X) * 180 / Math.PI);
+    }
+
+    private void BeginPinch()
+    {
+        hold.Stop();
+        press = null;
+        model.Cancel();
+        var fingers = Fingers()!.Value;
+        if (model.Selected is null)
+        {
+            model.Select(model.At(InGame(fingers.Middle)).FirstOrDefault()?.Id);
+        }
+        pinch = model.Begin(Grip.Move, InGame(fingers.Middle)) ? fingers : null;
+    }
+
+    // --- Keys ---
+
+    internal void OpenMenu() => OpenMenu(null);
+
+    private void OpenMenu(Point? at)
+    {
+        if (at is { } place)
+        {
+            var spot = InGame(place);
+            if (model.Selected?.Has(spot) != true)
+            {
+                model.Select(model.At(spot).FirstOrDefault()?.Id);
+            }
+            Offered?.Invoke(model.Offers(spot), place);
+        }
+        else
+        {
+            Offered?.Invoke(model.Offers(null), Frame() is { } frame ? new Rect(Bounds.Size).Deflate(8).Intersect(frame).Center : Bounds.Center - Bounds.Position);
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || (model.IsHeld && e.Key != Key.Escape))
+        {
+            return;
+        }
+        var far = e.KeyModifiers == KeyModifiers.Shift ? 10 : 1;
+        var isPlain = e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift;
+        var isArrow = e.Key is Key.Left or Key.Right or Key.Up or Key.Down;
+        e.Handled = true;
+        switch (e.Key)
+        {
+            case Key.Escape when model.IsHeld:
+                Leave();
+                break;
+            case Key.Escape when model.Selected is not null:
+                model.Select(null);
+                break;
+            case var _ when isPlain && isArrow && model.Selected is null:
+                model.Step(e.Key is Key.Right or Key.Down ? 1 : -1);
+                break;
+            case var _ when isPlain && isArrow:
+                model.Nudge(e.Key == Key.Left ? -far : e.Key == Key.Right ? far : 0, e.Key == Key.Up ? -far : e.Key == Key.Down ? far : 0);
+                break;
+            // Escape lets go of the objects, and then it leads out of here again.
+            case Key.Tab when isPlain && model.Selected is not null:
+                model.Step(far == 1 ? 1 : -1);
+                break;
+            case Key.PageDown when isPlain:
+                model.GoTo(model.Moment + 1);
+                break;
+            case Key.PageUp when isPlain:
+                model.GoTo(model.Moment - 1);
+                break;
+            case Key.Delete or Key.Back when isPlain:
+                model.Do("remove");
+                break;
+            case Key.Enter when isPlain && model.Selected is { } thing:
+                if (!model.Write(thing.Id))
+                {
+                    OpenMenu(null);
+                }
+                break;
+            case Key.Apps:
+                OpenMenu(null);
+                break;
+            default:
+                e.Handled = false;
+                break;
+        }
+    }
+}

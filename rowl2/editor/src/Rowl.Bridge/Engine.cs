@@ -7,7 +7,7 @@ namespace Rowl.Bridge;
 public static unsafe class Engine
 {
     /// <summary>The version of the C interface this code was written for.</summary>
-    private const uint AbiVersion = 2;
+    private const uint AbiVersion = 3;
 
     private static readonly Lazy<bool> Fits = new(() => NativeMethods.rowl_abi_version() == AbiVersion);
 

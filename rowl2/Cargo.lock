@@ -3051,6 +3051,7 @@ version = "0.1.0"
 dependencies = [
  "rowl-convert",
  "rowl-editor-core",
+ "rowl-stage",
  "rowl-util",
  "serde",
  "serde_json",

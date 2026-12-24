@@ -66,3 +66,6 @@ public sealed record HistoryChanged(int Undo, int Redo);
 public sealed record EngineRestarted(string Reason);
 
 public sealed record SelectionChanged(string? Scene, string? Object);
+
+/// <summary>Somebody is at another line of the scene.</summary>
+public sealed record LineChanged(string? Line);

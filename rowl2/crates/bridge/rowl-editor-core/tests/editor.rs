@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use rowl_editor_core::{Command, EditError, Editor};
+use rowl_editor_core::{Command, EditError, Editor, Trial, View};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
@@ -362,10 +362,10 @@ fn a_picture_shows_the_last_change() {
     let folder = project("picture");
     let mut editor = folder.open();
     let size = [640, 360];
-    let first = editor.picture(id(SCENE), size).unwrap();
+    let first = editor.picture(&View::of(id(SCENE)), size).unwrap();
     assert_eq!((first.size, first.rgba.len()), (size, 640 * 360 * 4));
     assert_eq!(first.problems, Vec::<String>::new());
-    assert_eq!(editor.picture(id(SCENE), size).unwrap(), first);
+    assert_eq!(editor.picture(&View::of(id(SCENE)), size).unwrap(), first);
     editor
         .set(
             id(SAYS),
@@ -374,7 +374,7 @@ fn a_picture_shows_the_last_change() {
             false,
         )
         .unwrap();
-    let second = editor.picture(id(SCENE), size).unwrap();
+    let second = editor.picture(&View::of(id(SCENE)), size).unwrap();
     // Only in the box of the line.
     let apart = |row: usize| {
         let row = row * 640 * 4..(row + 1) * 640 * 4;
@@ -383,11 +383,62 @@ fn a_picture_shows_the_last_change() {
     assert!((0..240).all(|row| !apart(row)));
     assert!((250..340).any(apart));
     undo(&mut editor).unwrap();
-    assert_eq!(editor.picture(id(SCENE), size).unwrap(), first);
+    assert_eq!(editor.picture(&View::of(id(SCENE)), size).unwrap(), first);
     assert!(matches!(
-        editor.picture(id(OBJECT), size),
+        editor.picture(&View::of(id(OBJECT)), size),
         Err(EditError::NotFound(_) | EditError::Picture(_))
     ));
+}
+
+#[test]
+fn a_picture_shows_the_line_that_is_asked_for() {
+    let folder = project("line");
+    let mut editor = folder.open();
+    let size = [640, 360];
+    let mut view = View::of(id(SCENE));
+    let first = editor.picture(&view, size).unwrap();
+    view.line = Some(id("00000000-0000-7000-8000-0000000000c1"));
+    assert_eq!(editor.picture(&view, size).unwrap(), first);
+    view.line = Some(id("00000000-0000-7000-8000-0000000000c2"));
+    let second = editor.picture(&view, size).unwrap();
+    assert_ne!(second.rgba, first.rgba);
+    // One that is not in this scene: it stays where it can be.
+    view.line = Some(id(OTHER));
+    assert!(editor.picture(&view, size).is_ok());
+}
+
+#[test]
+fn a_picture_tells_where_the_objects_are_and_tries_other_places() {
+    let folder = project("place");
+    let mut editor = folder.open();
+    let size = [640, 360];
+    let mut view = View::of(id(SCENE));
+    let first = editor.picture(&view, size).unwrap();
+    let [box_of] = &*first.objects else {
+        panic!("{:?}", first.objects);
+    };
+    assert_eq!((box_of.object, box_of.sized), (id(OBJECT), true));
+    let corners = |shot: &rowl_stage::Shot| {
+        let one = shot.objects[0];
+        let far = [one.area.x + one.area.w, one.area.y + one.area.h];
+        [[one.area.x, one.area.y], far].map(|at| one.shown.apply(at))
+    };
+    assert_eq!(corners(&first), [[80.0, 500.0], [1180.0, 680.0]]);
+    let trial = |path: &str, value| Trial {
+        id: id(PLACE),
+        path: path.to_owned(),
+        value,
+    };
+    view.set = vec![trial("/data/position", json!([80, 100]))];
+    let moved = editor.picture(&view, size).unwrap();
+    assert_eq!(corners(&moved), [[80.0, 100.0], [1180.0, 280.0]]);
+    assert_ne!(moved.rgba, first.rgba);
+    // Nothing of it stays, not even when it is refused half way.
+    assert_eq!(folder.scene(), TEXT);
+    view.set.push(trial("/data/nowhere/3", json!(1)));
+    assert!(editor.picture(&view, size).is_err());
+    assert_eq!(editor.picture(&View::of(id(SCENE)), size).unwrap(), first);
+    assert_eq!(folder.scene(), TEXT);
 }
 
 #[test]

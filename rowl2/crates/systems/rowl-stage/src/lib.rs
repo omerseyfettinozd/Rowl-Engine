@@ -19,7 +19,7 @@ mod words;
 
 pub use fonts::Fonts;
 pub use menus::{Menus, Wish};
-pub use motion::Motion;
+pub use motion::{Motion, Placed};
 pub use play::{Blip, Play, Setup, component_types};
 pub use proof::{Mistake, TextProblem, proofread};
 pub use screen::{ScreenPart, ScreenView};

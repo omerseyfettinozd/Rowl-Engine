@@ -114,7 +114,25 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
     public partial IReadOnlyList<ScenePart> Around { get; private set; } = [];
 
     /// <summary>Where the author is.</summary>
-    public ScriptRow? Current { get; set; }
+    public ScriptRow? Current
+    {
+        get;
+        set
+        {
+            field = value;
+            // The picture shows what is written now.
+            switch (value?.Kind)
+            {
+                case PartKind.Line:
+                    Services.Selection.SelectLine(value.Part.Key);
+                    break;
+                case PartKind.Prompt or PartKind.Option or PartKind.AddOption
+                    when Rows.Take(Rows.IndexOf(value) + 1).LastOrDefault(row => row.Kind == PartKind.Prompt) is { } prompt:
+                    Services.Selection.SelectLine(prompt.Part.Key.Split('/')[0]);
+                    break;
+            }
+        }
+    }
 
     /// <summary>The author goes on in this row, at this letter; behind the last one with -1.</summary>
     public event Action<ScriptRow, int>? Went;

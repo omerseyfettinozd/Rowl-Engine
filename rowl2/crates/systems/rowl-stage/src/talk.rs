@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId};
+use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId, Transform};
 use rowl_schema::{ProjectFile, ProjectSet, Screen, Value};
 use rowl_story::{Line, Shown, Story, StoryScene};
 use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
@@ -13,6 +13,7 @@ use rowl_util::Id;
 
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
+use crate::motion::Placed;
 use crate::panel::{Fields, Panel, Read, align, fields, image, teller};
 use crate::play::{Blip, Play};
 use crate::rich::rich;
@@ -854,6 +855,45 @@ impl Talk {
     /// The marked option.
     pub fn selected(&self) -> Option<usize> {
         self.selected
+    }
+
+    /// The box of what is said, if an object of the scene says where it is.
+    pub(crate) fn placed(&self, play: &Play) -> Option<Placed> {
+        let speech = self.content.speech.as_ref()?;
+        if self.screen.is_some() {
+            return None;
+        }
+        let story = play.story()?;
+        let (scene, line) = (story.scene()?, story.line()?);
+        let (_, area) = component(scene, line.component)?;
+        let holds = |object: &&rowl_schema::Object| {
+            object
+                .components
+                .iter()
+                .any(|part| part.id == line.component)
+        };
+        let object = scene.doc().objects.iter().find(holds)?;
+        let sized = area.w > 0.0 && area.h > 0.0;
+        let mut parts = object.components.iter();
+        let place = parts.find(|part| part.type_name.as_str() == "rowl.transform");
+        let place = Read(place.map(|place| &place.data));
+        let ([x, y], [w, h]) = (place.pair("position"), place.pair("size"));
+        let own = Rect::new(x, y, w, h);
+        let (from, to) = (
+            if sized { own } else { speech.panel.area },
+            speech.panel.area,
+        );
+        let shown = Transform::translate(-from.x, -from.y)
+            .then(Transform::scale(to.w / from.w, to.h / from.h))
+            .then(Transform::translate(to.x, to.y));
+        Some(Placed {
+            object: object.id,
+            area: from,
+            shown,
+            camera: Transform::IDENTITY,
+            visible: true,
+            sized,
+        })
     }
 
     /// The images of the boxes.

@@ -4,7 +4,7 @@ use std::time::Duration;
 use rowl_frame::{DrawList, Viewport};
 use rowl_render::{Gpu, Images, Painter, Picture, RenderError};
 
-use crate::motion::Motion;
+use crate::motion::{Motion, Placed};
 use crate::play::Play;
 use crate::screen::ScreenView;
 use crate::talk::Talk;
@@ -86,7 +86,7 @@ pub struct Studio {
 }
 
 /// A picture that a [`Studio`] made.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Shot {
     /// Width and height.
     pub size: [u32; 2],
@@ -94,6 +94,8 @@ pub struct Shot {
     pub rgba: Vec<u8>,
     /// What cannot be seen as it should, in words.
     pub problems: Vec<String>,
+    /// Where the objects are, from back to front.
+    pub objects: Vec<Placed>,
 }
 
 impl fmt::Debug for Studio {
@@ -137,21 +139,23 @@ impl Studio {
         now: Duration,
         size: [u32; 2],
     ) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, None, size, Some(now))?;
+        let (gpu, picture, problems, objects) = self.paint(play, None, size, Some(now))?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
             problems,
+            objects,
         })
     }
 
     /// What a window of `size` would show now, with all that is said in the line.
     pub fn shot(&mut self, play: &Play, size: [u32; 2]) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, None, size, None)?;
+        let (gpu, picture, problems, objects) = self.paint(play, None, size, None)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
             problems,
+            objects,
         })
     }
 
@@ -162,11 +166,12 @@ impl Studio {
         screen: &mut ScreenView,
         size: [u32; 2],
     ) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, Some(screen), size, None)?;
+        let (gpu, picture, problems, objects) = self.paint(play, Some(screen), size, None)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
             problems,
+            objects,
         })
     }
 
@@ -178,20 +183,21 @@ impl Studio {
         screen: Option<&mut ScreenView>,
         size: [u32; 2],
     ) -> Result<Vec<u8>, RenderError> {
-        let (gpu, picture, problems) = self.paint(play, screen, size, None)?;
+        let (gpu, picture, problems, _) = self.paint(play, screen, size, None)?;
         for problem in problems {
             tracing::warn!("{problem}");
         }
         picture.png(gpu)
     }
 
+    #[allow(clippy::type_complexity)]
     fn paint(
         &mut self,
         play: &Play,
         mut screen: Option<&mut ScreenView>,
         size: [u32; 2],
         moment: Option<Duration>,
-    ) -> Result<(&Gpu, &Picture, Vec<String>), RenderError> {
+    ) -> Result<(&Gpu, &Picture, Vec<String>, Vec<Placed>), RenderError> {
         let (gpu, painter) = (&self.gpu, &mut self.painter);
         let picture = match self.picture.take_if(|(was, _)| *was == size) {
             Some((_, picture)) => picture,
@@ -228,6 +234,8 @@ impl Studio {
             problems.extend(failed.map(|(name, why)| format!("{name} cannot be shown: {why}")));
         }
         let scene = motion.draw(now, |name| self.images.get(name));
+        let mut objects = motion.placed(|name| self.images.get(name));
+        objects.extend(self.talk.placed(play));
         if let Some(part) = motion.new_parts() {
             painter.set_part(gpu, &part)?;
         }
@@ -258,6 +266,7 @@ impl Studio {
         if !missing.is_empty() {
             problems.push(format!("no font has {missing:?}"));
         }
-        Ok((gpu, &self.picture.insert((size, picture)).1, problems))
+        let picture = &self.picture.insert((size, picture)).1;
+        Ok((gpu, picture, problems, objects))
     }
 }

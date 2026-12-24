@@ -37,6 +37,41 @@ public sealed record SceneObject(
 
 public sealed record ObjectComponent(string Id, string Type, bool Enabled);
 
+/// <param name="Asset">What it is called in the project, such as <c>asset:images/garden.png</c>.</param>
+/// <param name="Kind">Such as <c>image</c>; null if nobody knows it.</param>
+/// <param name="Uses">At how many places it is used.</param>
+public sealed record AssetEntry(string Asset, string? Kind, long Size, int Uses)
+{
+    public string Name => Asset[(Asset.LastIndexOfAny(['/', ':']) + 1)..];
+
+    /// <summary>Where it is among the others.</summary>
+    public string Folder => Asset.LastIndexOf('/') is > 0 and var end ? Asset["asset:".Length..end] : "";
+}
+
+/// <summary>What is to be seen of a scene.</summary>
+/// <param name="Line">The id of a line or of the component with the options; without one it is the beginning.</param>
+/// <param name="Set">Values that are other ones only in this picture, such as while something is dragged.</param>
+public sealed record PictureView(string Scene, string? Line, IReadOnlyList<PictureTrial> Set)
+{
+    /// <summary>The beginning of a scene.</summary>
+    public static PictureView Of(string scene) => new(scene, null, []);
+}
+
+public sealed record PictureTrial(string Id, string Path, JsonNode? Value);
+
+/// <param name="Problems">What could not be shown.</param>
+/// <param name="Objects">From back to front.</param>
+public sealed record PictureAbout(IReadOnlyList<string> Problems, IReadOnlyList<PlacedObject> Objects);
+
+/// <summary>Where an object is in a picture, in the pixels of the game.</summary>
+/// <param name="Area">Its box as it is written, before it is scaled and turned: left, top, width and height.</param>
+/// <param name="Shown">From there to the picture: the six numbers of a transform.</param>
+/// <param name="Camera">From a place in the scene to the picture, for something as near as this.</param>
+/// <param name="Visible">Whether something of it can be seen.</param>
+/// <param name="Sized">Whether its size is written; otherwise it follows from something else.</param>
+public sealed record PlacedObject(
+    string Id, IReadOnlyList<double> Area, IReadOnlyList<double> Shown, IReadOnlyList<double> Camera, bool Visible, bool Sized);
+
 /// <summary>A component with its data; without <see cref="Fields"/> when nobody knows its type.</summary>
 public sealed record ComponentContent(
     string Id, string Object, string Type, bool Enabled, string? Label, JsonElement Data,
@@ -60,5 +95,8 @@ public sealed record Issue(
 [JsonSerializable(typeof(ComponentContent))]
 [JsonSerializable(typeof(IReadOnlyList<Issue>))]
 [JsonSerializable(typeof(SearchAnswer))]
+[JsonSerializable(typeof(PictureView))]
+[JsonSerializable(typeof(IReadOnlyList<AssetEntry>))]
+[JsonSerializable(typeof(PictureAbout))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 public sealed partial class EngineJson : JsonSerializerContext;

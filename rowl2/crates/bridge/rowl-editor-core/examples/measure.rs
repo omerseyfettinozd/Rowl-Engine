@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use rowl_editor_core::{Ask, Editor};
+use rowl_editor_core::{Ask, Editor, View};
 use rowl_util::Id;
 use serde_json::json;
 
@@ -57,14 +57,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("no line")?
         .parse()?;
     let size = [1280, 720];
-    editor.picture(scene, size)?;
+    editor.picture(&View::of(scene), size)?;
     let (mut set, mut picture) = (Vec::new(), Vec::new());
     for number in 0..100 {
         let start = Instant::now();
         let text = json!(format!("Line {number}"));
         editor.set(says, "/data/lines/0/text", Some(&text), true)?;
         set.push(start.elapsed());
-        editor.picture(scene, size)?;
+        editor.picture(&View::of(scene), size)?;
         picture.push(start.elapsed());
     }
     for (name, mut times) in [("change", set), ("change and picture", picture)] {

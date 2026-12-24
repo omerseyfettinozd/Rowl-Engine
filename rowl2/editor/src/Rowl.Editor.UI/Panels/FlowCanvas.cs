@@ -120,7 +120,7 @@ public sealed class FlowCanvas : Control
     /// <summary>Somebody wants to write here.</summary>
     public event Action<FlowHit>? Writing;
 
-    public event Action<IReadOnlyList<FlowOffer>, Point>? Offered;
+    public event Action<IReadOnlyList<Offer>, Point>? Offered;
 
     public double Zoom { get; private set; } = 1;
 

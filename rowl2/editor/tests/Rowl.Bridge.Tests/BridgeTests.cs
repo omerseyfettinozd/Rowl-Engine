@@ -77,6 +77,8 @@ public sealed class BridgeTests : IDisposable
         Assert.Contains(text, error.Message, StringComparison.Ordinal);
     }
 
+    private const string First = $$"""{"scene": "{{GameFolder.Scene}}"}""";
+
     [Fact]
     public void Mistakes_have_their_numbers()
     {
@@ -89,8 +91,8 @@ public sealed class BridgeTests : IDisposable
         Assert.Equal(BridgeError.InvalidJson, Fails(() => project.Ask("")));
         Assert.Equal(BridgeError.NotFound, Fails(() => project.Scene(GameFolder.Object)));
         Assert.Equal(BridgeError.Nothing, Fails(project.Undo));
-        Assert.Equal(BridgeError.InvalidArgument, Fails(() => project.Snapshot(GameFolder.Scene, -1, 5, [])));
-        Assert.Equal(BridgeError.BufferTooSmall, Fails(() => project.Snapshot(GameFolder.Scene, 5, 5, new byte[99])));
+        Assert.Equal(BridgeError.InvalidArgument, Fails(() => project.Snapshot(First, -1, 5, [])));
+        Assert.Equal(BridgeError.BufferTooSmall, Fails(() => project.Snapshot(First, 5, 5, new byte[99])));
         Assert.Equal(BridgeError.File, Fails(() => EngineProject.Open("/nowhere/at/all")));
         project.Dispose();
         project.Dispose();
@@ -102,11 +104,13 @@ public sealed class BridgeTests : IDisposable
     {
         using var project = EngineProject.Open(game.Folder);
         var pixels = new byte[(64 * 36 * 4) + 4];
-        project.Snapshot(GameFolder.Scene, 64, 36, pixels);
+        project.Snapshot(First, 64, 36, pixels);
         Assert.Equal(255, pixels[3]);
         Assert.True(pixels.AsSpan(0, 64 * 36 * 4).IndexOfAnyExcept((byte)0, (byte)255) >= 0);
         Assert.Equal([0, 0, 0, 0], pixels[^4..]);
-        Assert.Equal("[]", Encoding.UTF8.GetString(project.SnapshotProblems()));
+        using var about = JsonDocument.Parse(project.SnapshotAbout());
+        Assert.Equal(0, about.RootElement.GetProperty("problems").GetArrayLength());
+        Assert.Equal(GameFolder.Object, about.RootElement.GetProperty("objects")[0].GetProperty("id").GetString());
     }
 
     [Fact]

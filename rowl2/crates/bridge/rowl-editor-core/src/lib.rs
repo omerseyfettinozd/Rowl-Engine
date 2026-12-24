@@ -15,5 +15,5 @@ mod work;
 
 pub use ask::Ask;
 pub use command::{Command, NewComponent, Whole};
-pub use editor::Editor;
+pub use editor::{Editor, Trial, View};
 pub use error::EditError;

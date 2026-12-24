@@ -26,9 +26,6 @@ public enum LineUp
     Down,
 }
 
-/// <summary>Something in a menu of the canvas; with <paramref name="Inside"/> it opens another one.</summary>
-public sealed record FlowOffer(string Icon, string Name, string Action, Action? Run, IReadOnlyList<FlowOffer>? Inside = null, bool IsDanger = false, string? Color = null);
-
 /// <summary>
 /// The scenes of the story and the ways between them. What is moved is seen at once; the engine does it
 /// afterwards, and only when nothing is left to do the canvas is read again.
@@ -789,57 +786,57 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
     public string KeysOf(string action) => Services.KeysOf(action);
 
     /// <summary>What can be done with what is at a place.</summary>
-    public IReadOnlyList<FlowOffer> Offers(FlowHit? at, double x, double y)
+    public IReadOnlyList<Offer> Offers(FlowHit? at, double x, double y)
     {
-        var all = new List<FlowOffer>();
-        FlowOffer Same(string icon, string action, bool isDanger = false) => new(icon, Words.Get($"Action.{action}"), action, () => Do(action), IsDanger: isDanger);
-        FlowOffer Colors(string? now, Action<string?> paint) => new("Tag", Words.Get("Flow.Color"), "", null,
+        var all = new List<Offer>();
+        Offer Same(string icon, string action, bool isDanger = false) => new(icon, Words.Get($"Action.{action}"), action, () => Do(action), IsDanger: isDanger);
+        Offer Colors(string? now, Action<string?> paint) => new("Tag", Words.Get("Flow.Color"), "", null,
         [
-            new FlowOffer(now is null ? "Check" : "", Words.Get("Flow.NoColor"), "", () => paint(null)),
-            .. FlowMap.Colors.Select(color => new FlowOffer(now == color ? "Check" : "", Words.Get($"Flow.Color.{color}"), "", () => paint(color), Color: color)),
+            new Offer(now is null ? "Check" : "", Words.Get("Flow.NoColor"), "", () => paint(null)),
+            .. FlowMap.Colors.Select(color => new Offer(now == color ? "Check" : "", Words.Get($"Flow.Color.{color}"), "", () => paint(color), Color: color)),
         ]);
         switch (at)
         {
             case FlowHit.OnCard { Card: var card }:
-                all.Add(new FlowOffer("Book", Words.Get("Flow.Write"), "follow", () => Open(card)));
+                all.Add(new Offer("Book", Words.Get("Flow.Write"), "follow", () => Open(card)));
                 all.Add(Same("Edit", "rename"));
-                all.Add(new FlowOffer("Jump", Words.Get("Flow.Connect"), "", () => Connect(card)));
+                all.Add(new Offer("Jump", Words.Get("Flow.Connect"), "", () => Connect(card)));
                 all.Add(Colors(card.Color, Paint));
                 if (selected.Count > 1)
                 {
-                    all.Add(new FlowOffer("Grid", Words.Get("Flow.Line"), "", null,
+                    all.Add(new Offer("Grid", Words.Get("Flow.Line"), "", null,
                     [
                         .. new[]
                         {
                             (LineUp.Left, "LineLeft"), (LineUp.Middle, "LineMiddle"), (LineUp.Right, "LineRight"), (LineUp.Top, "LineTop"),
                             (LineUp.Center, "LineCenter"), (LineUp.Bottom, "LineBottom"), (LineUp.Across, "SpreadAcross"), (LineUp.Down, "SpreadDown"),
-                        }.Select(one => new FlowOffer("", Words.Get($"Flow.{one.Item2}"), "", () => Line(one.Item1))),
+                        }.Select(one => new Offer("", Words.Get($"Flow.{one.Item2}"), "", () => Line(one.Item1))),
                     ]));
                 }
                 if (!card.IsStart)
                 {
-                    all.Add(new FlowOffer("Flag", Words.Get("Flow.SetStart"), "", () => SetStart(card)));
+                    all.Add(new Offer("Flag", Words.Get("Flow.SetStart"), "", () => SetStart(card)));
                 }
                 all.AddRange([Same("Layers", "group"), Same("Plus", "duplicate"), Same("Save", "copy"), Same("Close", "cut"), Same("Trash", "remove", isDanger: true)]);
                 break;
             case FlowHit.OnOut { Card: var card, Way: var way } when way < card.Ways.Count && card.Ways[way].To is not null:
-                all.Add(new FlowOffer("Trash", Words.Get("Flow.CutWire"), "", () => Cut(card.Id, card.Ways[way].Key), IsDanger: true));
+                all.Add(new Offer("Trash", Words.Get("Flow.CutWire"), "", () => Cut(card.Id, card.Ways[way].Key), IsDanger: true));
                 break;
             case FlowHit.OnWire { Wire: var wire }:
-                all.Add(new FlowOffer("Trash", Words.Get("Flow.CutWire"), "", () => Cut(wire.From.Id, wire.Out.Key), IsDanger: true));
+                all.Add(new Offer("Trash", Words.Get("Flow.CutWire"), "", () => Cut(wire.From.Id, wire.Out.Key), IsDanger: true));
                 break;
             case FlowHit.OnNote { Note: var note }:
                 all.Add(Colors(note.Color, color => Paint(note, color)));
-                all.Add(new FlowOffer("Trash", Words.Get("Action.remove"), "", () => Remove(note), IsDanger: true));
+                all.Add(new Offer("Trash", Words.Get("Action.remove"), "", () => Remove(note), IsDanger: true));
                 break;
             case FlowHit.OnGroup { Group: var group }:
                 all.Add(Colors(group.Color, color => Paint(group, color)));
-                all.Add(new FlowOffer("Trash", Words.Get("Action.remove"), "", () => Remove(group), IsDanger: true));
+                all.Add(new Offer("Trash", Words.Get("Action.remove"), "", () => Remove(group), IsDanger: true));
                 break;
             default:
-                all.Add(new FlowOffer("Plus", Words.Get("Action.scene-new"), "scene-new", () => AddScene(x, y)));
-                all.Add(new FlowOffer("Talk", Words.Get("Action.note"), "note", () => AddNote(x, y)));
-                all.Add(new FlowOffer("Layers", Words.Get("Action.group"), "group", () => AddGroup(x, y)));
+                all.Add(new Offer("Plus", Words.Get("Action.scene-new"), "scene-new", () => AddScene(x, y)));
+                all.Add(new Offer("Talk", Words.Get("Action.note"), "note", () => AddNote(x, y)));
+                all.Add(new Offer("Layers", Words.Get("Action.group"), "group", () => AddGroup(x, y)));
                 all.AddRange([Same("Save", "paste"), Same("Check", "select-all"), Same("Nodes", "tidy"), Same("Fit", "fit")]);
                 break;
         }

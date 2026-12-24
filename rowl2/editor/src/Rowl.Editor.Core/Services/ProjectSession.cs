@@ -35,7 +35,10 @@ public interface IProject
     Task<SearchAnswer> SearchAsync(string text, int count);
 
     /// <summary>Draws a scene into <paramref name="pixels"/> and tells what could not be shown.</summary>
-    Task<IReadOnlyList<string>> DrawAsync(string scene, int width, int height, Memory<byte> pixels);
+    /// <summary>All images, sounds and other files of the project.</summary>
+    Task<IReadOnlyList<AssetEntry>> AssetsAsync();
+
+    Task<PictureAbout> DrawAsync(PictureView view, int width, int height, Memory<byte> pixels);
 
     /// <summary>Looks for changes of other programs.</summary>
     Task RefreshAsync();
@@ -105,11 +108,14 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     public Task<SearchAnswer> SearchAsync(string text, int count) => Ask(
         project => Read(project.Ask(new JsonObject { ["ask"] = "search", ["text"] = text, ["count"] = count }.ToJsonString()), EngineJson.Default.SearchAnswer));
 
-    public Task<IReadOnlyList<string>> DrawAsync(string scene, int width, int height, Memory<byte> pixels) =>
+    public Task<IReadOnlyList<AssetEntry>> AssetsAsync() =>
+        Ask(project => Read(project.Ask("""{"ask": "assets"}"""), EngineJson.Default.IReadOnlyListAssetEntry));
+
+    public Task<PictureAbout> DrawAsync(PictureView view, int width, int height, Memory<byte> pixels) =>
         Ask(project =>
         {
-            project.Snapshot(scene, width, height, pixels.Span);
-            return Read(project.SnapshotProblems(), EngineJson.Default.IReadOnlyListString);
+            project.Snapshot(JsonSerializer.Serialize(view, EngineJson.Default.PictureView), width, height, pixels.Span);
+            return Read(project.SnapshotAbout(), EngineJson.Default.PictureAbout);
         });
 
     public Task RefreshAsync() => Ask(project => project.Refresh());

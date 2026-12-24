@@ -7,10 +7,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rowl_convert::ConvertError;
 use rowl_editor_core::{EditError, Editor};
+use rowl_stage::Placed;
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
-use serde_json::Value as Json;
 use serde_json::error::Category;
+use serde_json::{Value as Json, json};
 
 use crate::listeners::Listeners;
 
@@ -99,8 +100,8 @@ pub(crate) struct Listener {
 pub(crate) struct Project {
     editor: Mutex<Editor>,
     pub(crate) listeners: Listeners<Listener>,
-    /// What could not be shown in the last picture.
-    problems: Mutex<Vec<String>>,
+    /// What could not be shown in the last picture, and where the objects are in it.
+    about: Mutex<(Vec<String>, Vec<Placed>)>,
 }
 
 struct Projects {
@@ -204,7 +205,7 @@ pub(crate) fn open(folder: &str) -> Outcome<u64> {
     let project = Project {
         editor: Mutex::new(Editor::open(Path::new(folder))?),
         listeners: Listeners::new(),
-        problems: Mutex::default(),
+        about: Mutex::default(),
     };
     let mut projects = lock(&PROJECTS);
     projects.last += 1;
@@ -253,11 +254,6 @@ fn read<T: DeserializeOwned>(text: &str) -> Outcome<T> {
     })
 }
 
-fn id(text: &str) -> Outcome<Id> {
-    text.parse()
-        .map_err(|_| Failure::new(RowlStatus::InvalidArgument, format!("{text:?} is no id")))
-}
-
 impl Project {
     fn tell(&self, event: Event, id: &str) {
         self.listeners.tell(|listener| {
@@ -291,18 +287,27 @@ impl Project {
         Ok(changed)
     }
 
-    pub(crate) fn picture(&self, scene: &str, size: [u32; 2]) -> Outcome<Vec<u8>> {
-        let shot = lock(&self.editor).picture(id(scene)?, size)?;
-        *lock(&self.problems) = shot.problems;
+    pub(crate) fn picture(&self, view: &str, size: [u32; 2]) -> Outcome<Vec<u8>> {
+        let view = read(view)?;
+        let shot = lock(&self.editor).picture(&view, size)?;
+        *lock(&self.about) = (shot.problems, shot.objects);
         Ok(shot.rgba)
     }
 
     #[cfg(test)]
     pub(crate) fn leave_problem(&self, text: &str) {
-        lock(&self.problems).push(text.to_owned());
+        lock(&self.about).0.push(text.to_owned());
     }
 
-    pub(crate) fn picture_problems(&self) -> String {
-        Json::from(lock(&self.problems).clone()).to_string()
+    pub(crate) fn about_picture(&self) -> String {
+        let (problems, objects) = &*lock(&self.about);
+        let objects = objects.iter().map(|one| {
+            let area = [one.area.x, one.area.y, one.area.w, one.area.h];
+            json!({
+                "id": one.object, "area": area, "shown": one.shown.0, "camera": one.camera.0,
+                "visible": one.visible, "sized": one.sized,
+            })
+        });
+        json!({"problems": problems, "objects": objects.collect::<Vec<_>>()}).to_string()
     }
 }

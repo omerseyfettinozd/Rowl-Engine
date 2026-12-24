@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Text.RegularExpressions;
 using Rowl.Bridge;
+using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
@@ -75,7 +76,7 @@ public sealed class HomeTests : IDisposable
         Assert.Empty(await session.IssuesAsync());
         foreach (var scene in outline.Scenes)
         {
-            Assert.Empty(await session.DrawAsync(scene.Id, 64, 36, new byte[64 * 36 * 4]));
+            Assert.Empty((await session.DrawAsync(PictureView.Of(scene.Id), 64, 36, new byte[64 * 36 * 4])).Problems);
         }
         Assert.Contains($"\"{language}\"", All(one), StringComparison.Ordinal);
     });

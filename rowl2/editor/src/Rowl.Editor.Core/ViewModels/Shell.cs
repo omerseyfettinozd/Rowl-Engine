@@ -2,6 +2,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rowl.Bridge;
+using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
 
@@ -220,7 +221,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             {
                 var height = Math.Clamp((int)((long)Width * high / wide), 1, 2 * Width);
                 var pixels = new byte[Width * height * 4];
-                await project.DrawAsync(scene, Width, height, pixels);
+                await project.DrawAsync(PictureView.Of(scene), Width, height, pixels);
                 await Task.Run(() => shelf.Picture(project.Folder, Width, height, pixels));
                 if (session is null)
                 {

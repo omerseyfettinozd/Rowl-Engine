@@ -99,6 +99,23 @@ struct Leaving {
     since: Option<Duration>,
 }
 
+/// Where an object is seen, for somebody who wants to take hold of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    /// The object.
+    pub object: Id,
+    /// Its box as the author wrote it, before it is scaled and turned.
+    pub area: Rect,
+    /// From there to the picture of the game.
+    pub shown: Transform,
+    /// From a place in the scene to the picture: the camera, for something as near as this.
+    pub camera: Transform,
+    /// Whether something of it can be seen.
+    pub visible: bool,
+    /// Whether its size was written by the author; otherwise it follows from something else.
+    pub sized: bool,
+}
+
 /// The picture of the scene as time goes by.
 ///
 /// Whoever shows it gives the time, from any beginning. Something new begins when it is drawn for
@@ -677,6 +694,48 @@ impl Motion {
         still.talking = false;
         still.motions.animations.retain(|_, one| !one.is_endless());
         still.draw(self.last, image)
+    }
+
+    /// Where the objects are that [`draw`](Self::draw) showed last, from back to front.
+    pub fn placed(&self, image: impl Fn(&str) -> Found) -> Vec<Placed> {
+        /// As large is a picture that is not there.
+        const NONE: [u32; 2] = [100; 2];
+        let (now, size) = (self.last, self.view.size);
+        let camera = self.camera(now);
+        let placed = |sprite: &Sprite| {
+            let object = sprite.object?;
+            let sprite = &self.slid(sprite, now);
+            let time = self.age(object, now);
+            let pose = self.motions.animations.get(&object);
+            let pose = pose.map(|one| match one.is_endless() {
+                true => one.at(time),
+                false => one.rest(),
+            });
+            let posed = pose.map_or_else(|| sprite.clone(), |pose| posed(sprite, pose));
+            let piece = self.pieces(&posed, now).into_iter().next();
+            let pixels = piece.as_ref().and_then(|piece| {
+                let (_, pixels) = image(&piece.sprite.image)?;
+                Some(
+                    piece
+                        .cell
+                        .map_or(pixels, |(book, at)| book.cell(at, pixels).1),
+                )
+            });
+            let shown = piece.map_or(posed, |piece| piece.sprite);
+            let pixels = pixels.unwrap_or(NONE);
+            let (area, _) = camera.place(size, sprite, pixels);
+            // It may be drawn beside the place where it was put.
+            let (moved, way) = camera.place(size, &shown, pixels);
+            Some(Placed {
+                object,
+                area,
+                shown: Transform::translate(moved.x - area.x, moved.y - area.y).then(way),
+                camera: camera.seen(size, sprite.parallax),
+                visible: shown.color[3] > 0.0,
+                sized: true,
+            })
+        };
+        self.view.sprites.iter().filter_map(placed).collect()
     }
 
     /// The picture of the scene. `image` finds an image and its size in pixels.

@@ -9,18 +9,58 @@ use rowl_history::{Act, Found, History, HistoryError, Turned, Writes};
 use rowl_platform::{DirStorage, FileErrorKind, MemoryStorage, RelPath, Storage};
 use rowl_schema::{Kind, ProjectFile, kind_of_path};
 use rowl_stage::{Play, Setup, Shot, Studio, component_types};
+use rowl_story::Story;
 use rowl_util::Id;
+use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::ask::{Ask, label, moment};
 use crate::command::{Command, Done};
 use crate::error::EditError;
 use crate::find::Spot;
-use crate::model::Model;
-use crate::work::Work;
+use crate::model::{Model, steps};
+use crate::work::{Target, Work};
 
 /// No project file comes near this.
 const MAX_FILE: u64 = 64 << 20;
+
+/// What somebody wants to see of a scene.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct View {
+    /// The scene.
+    pub scene: Id,
+    /// The id of a line, or that of the component with the options. Without one it is the
+    /// beginning.
+    #[serde(default)]
+    pub line: Option<Id>,
+    /// Values that are other ones only in this picture, such as while something is dragged.
+    #[serde(default)]
+    pub set: Vec<Trial>,
+}
+
+/// A value that is only tried.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trial {
+    /// What it belongs to.
+    pub id: Id,
+    /// Such as `/data/position`.
+    pub path: String,
+    /// The value.
+    pub value: Json,
+}
+
+impl View {
+    /// The beginning of a scene.
+    pub fn of(scene: Id) -> Self {
+        Self {
+            scene,
+            line: None,
+            set: Vec::new(),
+        }
+    }
+}
 
 /// An open project. Every change is on the disk when the call returns.
 pub struct Editor {
@@ -363,10 +403,33 @@ impl Editor {
         })
     }
 
-    /// What the player would show first in a scene, with all letters of its line. Only what the
-    /// scene needs is read, so it takes as long in a large project as in a small one.
-    pub fn picture(&mut self, scene: Id, size: [u32; 2]) -> Result<Shot, EditError> {
-        let model = &self.model;
+    /// What the player would show, with all letters of the line. Only what the scene needs is read,
+    /// so it takes as long in a large project as in a small one.
+    pub fn picture(&mut self, view: &View, size: [u32; 2]) -> Result<Shot, EditError> {
+        let mut work = Work::new(&mut self.model);
+        let tried = view.set.iter().try_for_each(|trial| {
+            let mut place = work.find(&Target::Id(trial.id))?;
+            place.way.extend(steps(&trial.path)?);
+            work.set(&place, &trial.value)
+        });
+        let play = tried.and_then(|()| Self::play(work.model, &self.files, view));
+        // It was only to be seen.
+        work.drop_all();
+        let play = play?;
+        let failed = |error: &dyn fmt::Display| EditError::Picture(error.to_string());
+        if self.studio.as_ref().is_some_and(Studio::lost) {
+            self.studio = None;
+        }
+        let studio = match &mut self.studio {
+            Some(studio) => studio,
+            none => none.insert(Studio::open().map_err(|error| failed(&error))?),
+        };
+        studio.shot(&play, size).map_err(|error| failed(&error))
+    }
+
+    /// A game that is where somebody wants to see it.
+    fn play(model: &Model, files: &Files, view: &View) -> Result<Play, EditError> {
+        let scene = view.scene;
         let place = model.place(scene)?;
         let Some(ProjectFile::Scene(shown)) = model.read.get(&place.file) else {
             return Err(EditError::NotFound(format!("the scene {scene}")));
@@ -380,26 +443,41 @@ impl Editor {
         };
         let texts = model.texts.iter().filter(|(path, _)| needed(path));
         let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
-        let failed = |error: &dyn fmt::Display| EditError::Picture(error.to_string());
         let play = Play::with_story(
             &texts.collect(),
             Setup {
                 languages: Vec::new(),
-                files: self.files.clone(),
+                files: files.clone(),
                 saves: Arc::new(MemoryStorage::default()),
                 device: Id::new_v7(),
                 scene: Some(scene),
                 speaker: Box::new(|_| Box::new(Silence)),
             },
         );
-        let play = play.map_err(|error| failed(&error))?;
-        if self.studio.as_ref().is_some_and(Studio::lost) {
-            self.studio = None;
+        let mut play = play.map_err(|error| EditError::Picture(error.to_string()))?;
+        if let Some(line) = view.line {
+            let there = |play: &Play| {
+                let story = play.story()?;
+                let now = story.scene().filter(|now| now.id == scene)?;
+                let asks = now
+                    .choice
+                    .as_ref()
+                    .is_some_and(|choice| choice.component == line);
+                Some(match story.menu().is_some() {
+                    true => asks,
+                    false => !asks && story.line().is_some_and(|now| now.id == Some(line)),
+                })
+            };
+            let lines = |play: &Play| Some(play.story()?.scene()?.lines.len());
+            // Lines may be left out here; then it stays at the last one that can be seen.
+            for _ in 0..=lines(&play).unwrap_or(0) {
+                if there(&play).unwrap_or(true) || play.story().is_some_and(Story::is_over) {
+                    break;
+                }
+                play.advance();
+                play.step(0.0);
+            }
         }
-        let studio = match &mut self.studio {
-            Some(studio) => studio,
-            none => none.insert(Studio::open().map_err(|error| failed(&error))?),
-        };
-        studio.shot(&play, size).map_err(|error| failed(&error))
+        Ok(play)
     }
 }

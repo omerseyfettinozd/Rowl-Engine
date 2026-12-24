@@ -112,23 +112,27 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_refresh(ulong project, byte* changed);
 
         /// <summary>
-        ///  What the player would show first in a scene: row by row from the top, four bytes for each
-        ///  pixel (red, green, blue, and how solid it is).
+        ///  What the player would show, such as `{"scene": id, "line": id}`: row by row from the top, four
+        ///  bytes for each pixel (red, green, blue, and how solid it is). Without a line it is the beginning
+        ///  of the scene. Values in `set` (`{"id", "path", "value"}`) are other ones only in this picture.
         ///
         ///  # Safety
         ///  See the promise of the caller in the description of the library.
         /// </summary>
         [DllImport(__DllName, EntryPoint = "rowl_view_snapshot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_view_snapshot(ulong project, byte* scene, nuint scene_length, uint width, uint height, byte* buffer, nuint size, nuint* needed);
+        internal static extern RowlStatus rowl_view_snapshot(ulong project, byte* view, nuint length, uint width, uint height, byte* buffer, nuint size, nuint* needed);
 
         /// <summary>
-        ///  What could not be shown in the last picture: a JSON list of texts.
+        ///  What there is to know about the last picture: `problems` are texts about what could not be shown,
+        ///  `objects` where each of them is, from back to front. `area` is the box of an object as it is
+        ///  written, `shown` leads from there to the picture and `camera` from a place in the scene; both
+        ///  are the six numbers of a transform, in the pixels of the game.
         ///
         ///  # Safety
         ///  See the promise of the caller in the description of the library.
         /// </summary>
-        [DllImport(__DllName, EntryPoint = "rowl_view_problems", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern RowlStatus rowl_view_problems(ulong project, byte* buffer, nuint size, nuint* needed);
+        [DllImport(__DllName, EntryPoint = "rowl_view_about", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_view_about(ulong project, byte* buffer, nuint size, nuint* needed);
 
         /// <summary>
         ///  Tells a listener whenever something changes, in the thread that changed it and after the

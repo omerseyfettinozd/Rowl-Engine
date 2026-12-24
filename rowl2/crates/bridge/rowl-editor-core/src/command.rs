@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use rowl_schema::{ProjectFile, kind_of_path};
+use rowl_schema::{Object, ProjectFile, kind_of_path};
 use rowl_util::{Id, slug};
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
@@ -317,6 +317,47 @@ fn value_at(
 fn whole(file: String) -> Place {
     let way = Vec::new();
     Place { file, way }
+}
+
+/// The component that says where an object is.
+const TRANSFORM: &str = "rowl.transform";
+
+/// Where an object of a scene is.
+fn place_of(object: &Object) -> Option<[f64; 2]> {
+    let mut parts = object.components.iter();
+    let place = parts.find(|part| part.type_name.as_str() == TRANSFORM)?;
+    let place = serde_json::to_value(place.data.get("position")?).ok()?;
+    Some([place[0].as_f64()?, place[1].as_f64()?])
+}
+
+/// The position in an object that is not in a scene yet.
+fn position(object: &mut Json) -> Option<&mut Json> {
+    let mut parts = object["components"].as_array_mut()?.iter_mut();
+    let place = parts.find(|part| part["type"] == TRANSFORM)?;
+    place.get_mut("data")?.get_mut("position")
+}
+
+/// How far copies go to the side, so that none covers what it was made of.
+fn beside(objects: &[Json], taken: &[[f64; 2]]) -> f64 {
+    const STEP: f64 = 24.0;
+    let mut objects = objects.to_vec();
+    let own = objects.iter_mut().filter_map(|object| {
+        let place = position(object)?;
+        Some([place[0].as_f64()?, place[1].as_f64()?])
+    });
+    let own: Vec<[f64; 2]> = own.collect();
+    let steps = (0..=taken.len()).map(|step| STEP * step as f64);
+    let mut free = steps.filter(|by| !own.iter().any(|[x, y]| taken.contains(&[x + by, y + by])));
+    free.next().unwrap_or(0.0)
+}
+
+fn move_by(object: &mut Json, by: f64) {
+    if by > 0.0
+        && let Some(place) = position(object)
+        && let (Some(x), Some(y)) = (place[0].as_f64(), place[1].as_f64())
+    {
+        *place = json!([x + by, y + by]);
+    }
 }
 
 impl Work<'_> {
@@ -1268,8 +1309,11 @@ impl Work<'_> {
         let names: Vec<String> = scene.objects.iter().map(|own| own.name.clone()).collect();
         let mut names: BTreeSet<String> = names.into_iter().collect();
         let new: BTreeSet<Id> = objects.iter().filter_map(id_in).collect();
+        let taken: Vec<[f64; 2]> = scene.objects.iter().filter_map(place_of).collect();
+        let beside = beside(&objects, &taken);
         let mut made = Vec::new();
         for mut object in objects {
+            move_by(&mut object, beside);
             let parent = object["parent"].as_str().and_then(|id| id.parse().ok());
             if !parent.is_some_and(|parent| new.contains(&parent)) {
                 // Not one of its own parts, so it is one of those that were asked for.

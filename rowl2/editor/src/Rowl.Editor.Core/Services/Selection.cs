@@ -8,6 +8,11 @@ public interface ISelectionService
 
     string? Object { get; }
 
+    /// <summary>The line that somebody is at, or the component with the options.</summary>
+    string? Line { get; }
+
+    void SelectLine(string? line);
+
     void SelectScene(string? scene);
 
     void SelectObject(string? item);
@@ -19,11 +24,22 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
 
     public string? Object { get; private set; }
 
+    public string? Line { get; private set; }
+
+    public void SelectLine(string? line)
+    {
+        if (line != Line)
+        {
+            Line = line;
+            events.Publish(new LineChanged(line));
+        }
+    }
+
     public void SelectScene(string? scene)
     {
         if (scene != Scene)
         {
-            (Scene, Object) = (scene, null);
+            (Scene, Object, Line) = (scene, null, null);
             events.Publish(new SelectionChanged(Scene, Object));
         }
     }

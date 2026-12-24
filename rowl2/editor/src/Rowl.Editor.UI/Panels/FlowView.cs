@@ -4,11 +4,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Primitives.PopupPositioning;
-using Avalonia.Controls.Shapes;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -114,7 +110,7 @@ public sealed class FlowView : UserControl
         Content = new DockPanel { Children = { bar, notice, new Panel { ClipToBounds = true, Children = { canvas, empty, overview, pill, above } } } };
         canvas.Looked += OnLooked;
         canvas.Writing += Write;
-        canvas.Offered += Offer;
+        canvas.Offered += (offers, at) => OfferMenu.Show(canvas, offers, model.KeysOf, at, canvas.BrushOf);
         canvas.SizeChanged += (_, _) => Begin();
         SizeChanged += (_, what) =>
         {
@@ -256,38 +252,18 @@ public sealed class FlowView : UserControl
             case "copy" or "cut":
                 // Somebody may select something else before the clipboard has it.
                 var copied = model.Chosen.Select(card => card.Id).ToList();
-                if (TopLevel.GetTopLevel(this)?.Clipboard is { } board && await model.CopyAsync() is { } text && await Try(() => board.SetTextAsync(text)) && what == "cut")
+                if (await model.CopyAsync() is { } text && await Board.WriteAsync(this, text, model.Tell) && what == "cut")
                 {
                     model.Remove(copied);
                 }
                 break;
             case "paste":
-                if (TopLevel.GetTopLevel(this)?.Clipboard is { } from)
+                if (await Board.ReadAsync(this, model.Tell) is (true, var pasted))
                 {
-                    string? pasted = null;
-                    if (await Try(async () => pasted = await from.TryGetTextAsync()))
-                    {
-                        var (x, y) = MiddleOf(FlowCard.Width, FlowCard.Head + FlowCard.Foot);
-                        await model.PasteAsync(pasted, x, y);
-                    }
+                    var (x, y) = MiddleOf(FlowCard.Width, FlowCard.Head + FlowCard.Foot);
+                    await model.PasteAsync(pasted, x, y);
                 }
                 break;
-        }
-    }
-
-    /// <summary>Other programs may hold the clipboard, and every system tells that in another way.</summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031", Justification = "Nothing that a clipboard does may end the editor.")]
-    private async Task<bool> Try(Func<Task> what)
-    {
-        try
-        {
-            await what();
-            return true;
-        }
-        catch (Exception error)
-        {
-            model.Tell(error);
-            return false;
         }
     }
 
@@ -357,49 +333,6 @@ public sealed class FlowView : UserControl
         Canvas.SetTop(box, at.Y);
         // From far away there would be no room for a word.
         (box.Width, box.MinHeight) = (Math.Max(at.Width, 160), Math.Max(at.Height, 28));
-    }
-
-    private void Offer(IReadOnlyList<FlowOffer> offers, Point at)
-    {
-        var menu = new MenuFlyout
-        {
-            Placement = PlacementMode.AnchorAndGravity,
-            PlacementAnchor = PopupAnchor.TopLeft,
-            PlacementGravity = PopupGravity.BottomRight,
-            HorizontalOffset = at.X,
-            VerticalOffset = at.Y,
-        };
-        foreach (var offer in offers)
-        {
-            if (offer.IsDanger && menu.Items.Count > 0)
-            {
-                menu.Items.Add(new Separator());
-            }
-            menu.Items.Add(Item(offer));
-        }
-        FlyoutBase.SetAttachedFlyout(canvas, menu);
-        menu.ShowAt(canvas);
-    }
-
-    private MenuItem Item(FlowOffer offer)
-    {
-        var item = new MenuItem { Header = offer.Name, InputGesture = Keyboard.Read(model.KeysOf(offer.Action)).FirstOrDefault() };
-        item.Icon = offer.Icon.Length > 0 ? new Icon(offer.Icon)
-            : offer.Color is { } color ? new Ellipse { Width = 10, Height = 10, Fill = canvas.BrushOf(color) } : null;
-        item.Classes.Set("danger", offer.IsDanger);
-        foreach (var one in offer.Inside ?? [])
-        {
-            item.Items.Add(Item(one));
-        }
-        if (offer.Run is { } run)
-        {
-            item.Click += (_, what) =>
-            {
-                what.Handled = true;
-                run();
-            };
-        }
-        return item;
     }
 }
 
