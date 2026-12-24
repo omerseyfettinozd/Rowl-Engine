@@ -8,14 +8,19 @@ using Rowl.Editor.UI.Panels;
 
 namespace Rowl.Editor.Desktop;
 
-/// <summary><c>rowl-editor [project folder] [--trial file]</c></summary>
+/// <summary>
+/// <c>rowl-editor [project folder] [--trial file] [--plugin folder] [--no-plugins]</c>: a plugin that somebody
+/// is working on begins without being added, or none begins at all.
+/// </summary>
 internal static class Program
 {
     [STAThread]
     public static int Main(string[] args)
     {
-        var trial = Array.IndexOf(args, "--trial") is >= 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
-        var folder = args.FirstOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal) && arg != trial);
+        string? After(string name) => Array.IndexOf(args, name) is >= 0 and var at && at + 1 < args.Length ? args[at + 1] : null;
+        var (trial, plugin) = (After("--trial"), After("--plugin"));
+        var folder = args.FirstOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal) && arg != trial && arg != plugin);
+        (DesktopPlatform.Plugin, DesktopPlatform.NoPlugins) = (plugin is null ? null : Path.GetFullPath(plugin), args.Contains("--no-plugins"));
         return BuildAvaloniaApp()
             .AfterSetup(builder =>
             {
@@ -50,6 +55,14 @@ internal sealed class DesktopPlatform : IPlatform
     public ITextStore Settings { get; } = Kept("settings.json");
 
     public LanguageFolder Languages { get; } = new(Path.Combine(Home, "languages"));
+
+    /// <summary>What was said when the editor was started.</summary>
+    internal static string? Plugin { get; set; }
+
+    internal static bool NoPlugins { get; set; }
+
+    public PluginList? PluginsWith(SettingsService settings) =>
+        new(Path.Combine(Home, "plugins"), settings) { Trial = Plugin, IsOff = NoPlugins };
 
     public bool IsTouch => false;
 

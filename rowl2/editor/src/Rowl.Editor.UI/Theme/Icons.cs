@@ -45,6 +45,8 @@ public sealed class Icon : Control
 
     public static IReadOnlyCollection<string> Kinds => All.Keys;
 
+    internal static bool Has(string kind) => All.ContainsKey(kind);
+
     protected override Size MeasureOverride(Size availableSize) => new(Size, Size);
 
     public override void Render(DrawingContext context)

@@ -83,6 +83,9 @@ public sealed class ActionRegistry
     }
 }
 
+/// <summary>Something that a plugin can do while a project is open.</summary>
+public sealed record PluginCommand(string Id, Func<string> Name, string Keys, Action<IEditorServices> Run, Func<bool> CanRun);
+
 /// <summary>Moves panels with the keyboard.</summary>
 public static class DeskActions
 {

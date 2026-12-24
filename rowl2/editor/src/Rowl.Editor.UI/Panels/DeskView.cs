@@ -102,7 +102,7 @@ public sealed class DeskView : Panel
         foreach (var panel in shell.Registry.All.OrderBy(panel => shell.Desk.Now.Has(panel.Id) || shell.Desk.IsApart(panel.Id)))
         {
             var there = shell.Desk.Now.Has(panel.Id) || shell.Desk.IsApart(panel.Id);
-            var item = Item(panel.Icon, Words.Get(panel.TitleKey), "", () => open(panel.Id));
+            var item = Item(panel.Icon, panel.Title, "", () => open(panel.Id));
             item.Classes.Set("there", there);
             menu.Items.Add(item);
         }
@@ -321,7 +321,7 @@ public sealed class DeskView : Panel
         empty.Children.Clear();
         foreach (var panel in shell.Registry.All.Where(panel => !shell.Desk.IsApart(panel.Id)))
         {
-            var button = new Button { Content = Labelled(panel.Icon, Words.Get(panel.TitleKey)) };
+            var button = new Button { Content = Labelled(panel.Icon, panel.Title) };
             button.Click += (_, _) => shell.Arrange(desk => desk.Open(panel.Id, shell.Room));
             empty.Children.Add(button);
         }
@@ -338,7 +338,7 @@ public sealed class DeskView : Panel
         foreach (var id in boxes.Find(box => box.Front == front)?.All ?? [])
         {
             var panel = shell.Registry.Find(id);
-            var item = Item(panel?.Icon ?? "Puzzle", panel is null ? id : Words.Get(panel.TitleKey), "", () => shell.Arrange(desk => desk.FocusOn(id)));
+            var item = Item(panel?.Icon ?? "Puzzle", panel is null ? id : panel.Title, "", () => shell.Arrange(desk => desk.FocusOn(id)));
             item.Classes.Set("there", id == front);
             menu.Items.Add(item);
         }
@@ -356,7 +356,7 @@ public sealed class DeskView : Panel
         foreach (var behind in boxes.Find(box => box.Front == panel)?.Behind ?? [])
         {
             var tab = shell.Registry.Find(behind);
-            menu.Items.Add(Item(tab?.Icon ?? "Puzzle", tab is null ? behind : Words.Get(tab.TitleKey), "", () => shell.Arrange(now => now.FocusOn(behind))));
+            menu.Items.Add(Item(tab?.Icon ?? "Puzzle", tab is null ? behind : tab.Title, "", () => shell.Arrange(now => now.FocusOn(behind))));
         }
         if (menu.Items.Count > 0)
         {

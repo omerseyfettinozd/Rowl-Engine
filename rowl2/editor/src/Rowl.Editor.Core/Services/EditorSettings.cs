@@ -81,6 +81,9 @@ public sealed record EditorSettings
     /// <summary>The panels that have told it.</summary>
     public IReadOnlyList<string> SeenHints { get; set; } = [];
 
+    /// <summary>The plugins that somebody trusts and wants.</summary>
+    public IReadOnlyList<string> Plugins { get; set; } = [];
+
     /// <summary>What a newer editor wrote stays for it.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Others { get; set; }
@@ -119,6 +122,7 @@ public sealed record EditorSettings
                 Lessons = read.Lessons ?? new Dictionary<string, int>(),
                 LessonStories = read.LessonStories ?? [],
                 SeenHints = read.SeenHints ?? [],
+                Plugins = read.Plugins ?? [],
             };
         }
         catch (JsonException)

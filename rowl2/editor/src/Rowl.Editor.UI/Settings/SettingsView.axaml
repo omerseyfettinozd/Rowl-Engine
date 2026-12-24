@@ -61,6 +61,46 @@
                    IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
     </DataTemplate>
+    <DataTemplate x:DataType="vm:PluginsPage">
+      <StackPanel Spacing="16">
+        <TextBlock Text="{ui:Word Settings.Plugins.About}" Classes="quiet" TextWrapping="Wrap" />
+        <TextBlock Text="{ui:Word Settings.Plugins.Empty}" Classes="second" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" />
+        <ItemsControl x:Name="PluginRows" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PluginRow">
+              <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,6">
+                <StackPanel Spacing="4" Margin="0,0,12,0">
+                  <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding About}" Classes="quiet" TextWrapping="Wrap"
+                             IsVisible="{Binding About, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Text="{Binding Error}" Classes="warning" TextWrapping="Wrap"
+                             IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Text="{Binding Later}" Classes="second" TextWrapping="Wrap"
+                             IsVisible="{Binding Later, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+                <ToggleButton Grid.Column="1" Theme="{StaticResource Rowl.Switch}" VerticalAlignment="Top" IsChecked="{Binding IsOn}"
+                              IsVisible="{Binding CanTurn}" AutomationProperties.Name="{Binding Name}" />
+                <Button Grid.Column="2" Classes="close small" VerticalAlignment="Top" Margin="8,0,0,0" Command="{Binding RemoveCommand}"
+                        ToolTip.Tip="{Binding RemoveName}" AutomationProperties.Name="{Binding RemoveName}">
+                  <t:Icon Kind="Trash" Size="14" />
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="6" IsVisible="{Binding Guest, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Text="{Binding GuestText}" FontWeight="Medium" TextWrapping="Wrap" />
+          <TextBlock Text="{ui:Word Settings.Plugins.Trust}" Classes="warning" TextWrapping="Wrap" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,4,0,0">
+            <Button Content="{ui:Word Settings.Plugins.Refuse}" Command="{Binding RefuseCommand}" />
+            <Button Content="{ui:Word Settings.Plugins.Accept}" Command="{Binding AcceptCommand}" />
+          </WrapPanel>
+        </StackPanel>
+        <Button x:Name="AddPlugin" Content="{ui:Word Settings.Plugins.Add}" Click="OnAddPlugin" IsEnabled="{Binding CanLook}" />
+        <TextBlock Text="{Binding Notice}" Classes="second" TextWrapping="Wrap"
+                   IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate x:DataType="vm:ColorsPage">
       <StackPanel Spacing="20">
         <StackPanel Spacing="6">

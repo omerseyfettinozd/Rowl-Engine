@@ -11,6 +11,7 @@ using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
+using Rowl.Editor.UI.Plugins;
 using Rowl.Editor.UI.Theme;
 
 namespace Rowl.Editor.UI;
@@ -45,6 +46,12 @@ public interface IPlatform
 
     /// <summary>The versions of the editor itself.</summary>
     EditorUpdates Updates => new();
+
+    /// <summary>
+    /// What others made for the editor. Phones do not let an app bring code with it that did not come
+    /// from their store, so there is nothing.
+    /// </summary>
+    PluginList? PluginsWith(SettingsService settings) => null;
 
     /// <summary>How the controls look that only this platform has.</summary>
     IEnumerable<IStyle> Styles { get; }
@@ -92,6 +99,8 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         BuiltInPanels.AddTo(registry);
         var views = new PanelViewRegistry();
         BuiltInViews.AddTo(views, platform.LongText);
+        var plugins = platform.PluginsWith(Settings) is { } list ? new PluginRoom(list, Path.Combine(platform.Own, "plugin-data")) : null;
+        plugins?.Start(registry, views);
         var shelf = new ProjectShelf(platform.Projects.Home, platform.Own) { Draw = Pictures.Save };
         _ = Task.Run(shelf.CleanUp);
         // Where only the editor gets to, games wait until the author puts them somewhere.
@@ -107,8 +116,13 @@ public sealed partial class EditorApp(IPlatform platform) : Application
         places.Moved += folder => Settings.Change(now => now with { Games = folder });
         Shell = new ShellViewModel(registry, platform.Layouts) { Shelf = shelf, Places = places };
         Shell.Actions.Chosen = Settings.Now.Keys;
+        Shell.Commands = plugins?.Commands ?? [];
+        if (plugins is not null)
+        {
+            plugins.Told += Shell.Tell;
+        }
         Look = new Look(this, Settings);
-        Root Main() => new(this, () => new MainView(Shell, views, platform, Settings, Look, platform.Languages));
+        Root Main() => new(this, () => new MainView(Shell, views, platform, Settings, Look, platform.Languages, plugins?.List));
         Settings.Changed += Speak;
         Settings.Changed += Watch;
         switch (ApplicationLifetime)
@@ -116,13 +130,18 @@ public sealed partial class EditorApp(IPlatform platform) : Application
             case IClassicDesktopStyleApplicationLifetime desktop:
                 desktop.MainWindow = new MainWindow(Shell, Main());
                 // Once it was drawn and everything that was waiting for that is done.
-                desktop.MainWindow.Opened += (_, _) => Dispatcher.UIThread.Post(platform.Updates.Works, DispatcherPriority.ApplicationIdle);
+                desktop.MainWindow.Opened += (_, _) => Dispatcher.UIThread.Post(() =>
+                {
+                    platform.Updates.Works();
+                    plugins?.List.Works();
+                }, DispatcherPriority.ApplicationIdle);
                 if (platform.Updates.Failed is not null && desktop.MainWindow.Content is Root { Content: MainView main })
                 {
                     main.ShowUpdate();
                 }
                 desktop.Exit += (_, _) =>
                 {
+                    plugins?.List.Works();
                     Shell.Dispose();
                     Activity.End();
                 };

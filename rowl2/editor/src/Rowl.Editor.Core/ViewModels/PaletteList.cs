@@ -92,7 +92,7 @@ public sealed class PaletteList : PickList
         this.shell = shell;
         foreach (var panel in shell.Services is null ? [] : shell.Registry.All)
         {
-            known.Add(new PaletteItem(panel.Icon, Words.Get(panel.TitleKey), Words.Get("Palette.Panel"), "",
+            known.Add(new PaletteItem(panel.Icon, panel.Title, Words.Get("Palette.Panel"), "",
                 () => shell.Arrange(desk => desk.Open(panel.Id, shell.Room))));
         }
         // The projects are only asked for as long as none is open: then this is what somebody looks for.

@@ -104,6 +104,35 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
+    private static readonly FilePickerFileType Plugins = new("Rowl") { Patterns = ["*.rowlplugin", "*.zip"] };
+
+    private async void OnAddPlugin(object? sender, RoutedEventArgs what)
+    {
+        if ((sender as Control)?.DataContext is not PluginsPage page
+            || TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage)
+        {
+            return;
+        }
+        try
+        {
+            var options = new FilePickerOpenOptions { Title = Words.Get("Settings.Plugins.Add"), FileTypeFilter = [Plugins] };
+            foreach (var file in await storage.OpenFilePickerAsync(options))
+            {
+                using (file)
+                {
+                    if (file.TryGetLocalPath() is { } path)
+                    {
+                        await page.LookAsync(path);
+                    }
+                }
+            }
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            page.Tell(error.Message);
+        }
+    }
+
     /// <summary>Whoever keeps the file may say no, on a phone in its own way.</summary>
     private static async Task Try(object? sender, Func<LanguagePage, Task> work)
     {

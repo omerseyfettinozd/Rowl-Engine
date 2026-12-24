@@ -5,5 +5,8 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <ProjectReference Include="../../src/Rowl.Editor.Desktop/Rowl.Editor.Desktop.csproj" />
+    <!-- They are found as files, as with everybody. -->
+    <ProjectReference Include="../../plugins/WordCount/WordCount.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../plugins/Misbehaving/Misbehaving.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

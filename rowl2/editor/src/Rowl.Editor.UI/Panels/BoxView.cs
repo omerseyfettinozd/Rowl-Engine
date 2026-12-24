@@ -21,7 +21,7 @@ internal sealed class PanelTab : Button
     public PanelTab(IPanelDescriptor? panel, string id)
     {
         Panel = id;
-        Title = panel is null ? id : Words.Get(panel.TitleKey);
+        Title = panel is null ? id : panel.Title;
         name = new TextBlock { Text = Title };
         Content = new StackPanel
         {
@@ -245,7 +245,7 @@ internal sealed class BoxView : Border
         }
         strip.InvalidateMeasure();
         var front = registry.Find(next.Front);
-        (chosenIcon.Kind, chosenName.Text) = (front?.Icon ?? "Puzzle", front is null ? next.Front : Words.Get(front.TitleKey));
+        (chosenIcon.Kind, chosenName.Text) = (front?.Icon ?? "Puzzle", front is null ? next.Front : front.Title);
         AutomationProperties.SetName(Chooser, Words.Get("Panel.Choose", chosenName.Text));
         restore.IsVisible = full;
         close.IsVisible = IsLoose;

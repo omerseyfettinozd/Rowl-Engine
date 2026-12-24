@@ -1,0 +1,14 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- The editor has its own libraries already; only the plugin is in its folder. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <_GetChildProjectCopyToOutputDirectoryItems>false</_GetChildProjectCopyToOutputDirectoryItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Rowl.Editor.UI/Rowl.Editor.UI.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Rowl.Editor.Core/Rowl.Editor.Core.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/Rowl.Bridge/Rowl.Bridge.csproj" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

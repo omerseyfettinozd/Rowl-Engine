@@ -5,6 +5,10 @@
     <Project Path="src/Rowl.Editor.UI/Rowl.Editor.UI.csproj" />
     <Project Path="src/Rowl.Editor.Desktop/Rowl.Editor.Desktop.csproj" />
   </Folder>
+  <Folder Name="/plugins/">
+    <Project Path="plugins/WordCount/WordCount.csproj" />
+    <Project Path="plugins/Misbehaving/Misbehaving.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Rowl.Bridge.Tests/Rowl.Bridge.Tests.csproj" />
     <Project Path="tests/Rowl.Editor.Core.Tests/Rowl.Editor.Core.Tests.csproj" />

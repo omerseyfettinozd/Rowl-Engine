@@ -51,7 +51,7 @@ internal sealed class ApartWindows(ShellViewModel shell, PanelViews views, Look 
         var scaled = new LayoutTransformControl { LayoutTransform = new ScaleTransform(look.Scale, look.Scale), Child = views.Get(panel) };
         var window = new Window
         {
-            Title = $"{Words.Get(shell.Registry.Find(panel)?.TitleKey ?? panel)} — {shell.Title}",
+            Title = $"{shell.Registry.Find(panel)?.Title ?? panel} — {shell.Title}",
             Width = area.Width,
             Height = area.Height,
             MinWidth = Desk.LeastWidth,

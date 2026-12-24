@@ -26,12 +26,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <param name="actions">What can have keys.</param>
     /// <param name="languages">Keeps the languages that somebody adds.</param>
     /// <param name="updates">Gets new versions of the editor.</param>
+    /// <param name="plugins">What others made for the editor; null where nothing can be added.</param>
     public SettingsViewModel(
         SettingsService service, Func<(bool Light, bool HighContrast)> device, ActionRegistry actions, LanguageFolder languages,
-        EditorUpdates? updates = null)
+        EditorUpdates? updates = null, PluginList? plugins = null)
     {
         this.service = service;
-        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions), new ActivityPage(service), new UpdatePage(updates ?? new EditorUpdates())];
+        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions), new ActivityPage(service), new UpdatePage(updates ?? new EditorUpdates()), .. plugins is null ? [] : new SettingsPage[] { new PluginsPage(plugins) }];
         Page = Pages[0];
         service.Changed += Refresh;
     }
@@ -52,6 +53,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         service.Changed -= Refresh;
+        foreach (var page in Pages.OfType<IDisposable>())
+        {
+            page.Dispose();
+        }
         service.Save();
     }
 }

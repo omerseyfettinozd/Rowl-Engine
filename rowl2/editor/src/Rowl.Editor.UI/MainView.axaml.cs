@@ -38,6 +38,7 @@ public sealed partial class MainView : UserControl
     private readonly LessonRoom lessons;
     private readonly LessonLayer lesson;
     private readonly PanelHints hints;
+    private readonly PluginList? plugins;
     private GameRoom? game;
     private bool wasOn;
     private string? cameFrom;
@@ -54,9 +55,9 @@ public sealed partial class MainView : UserControl
     /// </summary>
     private static bool IsNarrow(Size size) => size.Width < 600 || (size.Width < 1000 && size.Height < 480);
 
-    public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look, LanguageFolder languages)
+    public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look, LanguageFolder languages, PluginList? plugins = null)
     {
-        (this.languages, updates) = (languages, platform.Updates);
+        (this.languages, this.plugins, updates) = (languages, plugins, platform.Updates);
         (this.platform, this.settings, this.look) = (platform, settings, look);
         this.shell = shell;
         this.views = views;
@@ -306,7 +307,7 @@ public sealed partial class MainView : UserControl
     {
         if (Front.Child is null && open is { } page)
         {
-            var model = new SettingsViewModel(settings, () => look.Device, shell.Actions, languages, updates);
+            var model = new SettingsViewModel(settings, () => look.Device, shell.Actions, languages, updates, plugins);
             model.Page = model.Pages[Math.Min(page, model.Pages.Count - 1)];
             Front.Child = new SettingsView(model, CloseFront);
         }

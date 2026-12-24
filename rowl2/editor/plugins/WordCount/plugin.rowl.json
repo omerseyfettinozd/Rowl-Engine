@@ -1,0 +1,12 @@
+{
+  "id": "rowl-samples.word-count",
+  "version": "1.0.0",
+  "editor": "^1.0",
+  "file": "WordCount.dll",
+  "name": { "en": "Word count", "tr": "Kelime sayacı" },
+  "about": {
+    "en": "How many words each scene has, and how long it takes to read them.",
+    "tr": "Her sahnede kaç kelime var ve okuması ne kadar sürer."
+  },
+  "author": "Rowl"
+}

@@ -16,6 +16,9 @@ public interface IPanelDescriptor
 
     string TitleKey { get; }
 
+    /// <summary>What people read, in the language that is used now.</summary>
+    string Title => Words.Get(TitleKey);
+
     /// <summary>The name of its picture.</summary>
     string Icon { get; }
 

@@ -128,7 +128,26 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }, () => session is not null);
         Actions.Add("export", "Ctrl+E", ShowExport, () => session is not null);
         DeskActions.AddTo(Actions, this);
+        foreach (var command in Commands)
+        {
+            // What the editor does with a key is not another thing after somebody added a plugin.
+            var taken = Actions.All.SelectMany(action => action.Keys.Split('|')).ToHashSet();
+            Actions.Add(new EditorAction(
+                command.Id, command.Name(), string.Join('|', command.Keys.Split('|').Where(one => !taken.Contains(one))),
+                () => command.Run(services!), () => session is not null && command.CanRun()));
+        }
     }
+
+    /// <summary>What plugins can do.</summary>
+    public IReadOnlyList<PluginCommand> Commands
+    {
+        get;
+        set
+        {
+            field = value;
+            AddActions();
+        }
+    } = [];
 
     /// <summary>In the box of whatever this workspace is for: there is room, and it is out of the way afterwards.</summary>
     private void ShowExport() => Arrange(desk =>
