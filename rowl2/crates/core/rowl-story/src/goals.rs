@@ -77,7 +77,7 @@ impl Goals {
                 .map_err(|error| report(Some(StoryError::Condition(error))))
                 .ok()?;
             for name in condition.variables() {
-                if book.variable(name).is_none() {
+                if !book.knows(name) {
                     let error = EvalError::UnknownVariable(name.to_owned());
                     report(Some(StoryError::Eval(error)));
                 }

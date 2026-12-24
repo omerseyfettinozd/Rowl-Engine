@@ -7,10 +7,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
-use rowl_pack::{AuthorKey, ExportError, Making, Target, app_id, export, ready, version_number};
+use rowl_game::Files;
+use rowl_pack::{
+    AuthorKey, BASE, ExportError, Making, Modding, Target, app_id, export, is_mod, ready,
+    version_number,
+};
 use rowl_platform::{DirStorage, Storage};
 use rowl_schema::ProjectSet;
+use rowl_stage::component_types;
+use rowl_story::StoryBook;
 use rowl_storybot::{Game, Limits, explore_while, play_while};
+use rowl_util::Coded;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -29,6 +36,9 @@ pub enum ExportOrder {
         /// The folder with the players for all systems (`rowl-pack`).
         players: PathBuf,
     },
+    /// For a mod: its `game`, the files that are `changed` and `gone`, whether the `settings` of the
+    /// game are, which a mod cannot do, and the `problems` that only players would have.
+    Changes,
     /// Begins; another one that is still at work is stopped.
     Start(ExportStart),
     /// How it stands.
@@ -113,6 +123,9 @@ fn code(error: &ExportError) -> &'static str {
         ExportError::Page => "page",
         ExportError::TooLarge(_) => "too_large",
         ExportError::NoOlder => "no_older",
+        ExportError::NoSuch(_) => "no_such",
+        ExportError::Mod(_) => "mod",
+        ExportError::NothingNew => "nothing_new",
         ExportError::Stopped => "stopped",
     }
 }
@@ -133,10 +146,58 @@ fn mistakes(folder: &Path, goes_on: &dyn Fn() -> bool) -> Result<Vec<Json>, Stri
     Ok(all.unwrap_or_default().into_iter().filter(breaks).collect())
 }
 
+fn look(folder: &Path) -> Result<Modding, EditError> {
+    let project: Arc<dyn Storage> = Arc::new(DirStorage::open(folder).map_err(EditError::File)?);
+    let modding = Modding::look(&project);
+    let modding = modding.map_err(|error| EditError::Invalid(error.to_string()))?;
+    modding.ok_or_else(|| EditError::NotFound(BASE.to_owned()))
+}
+
+/// What is wrong with a mod only when it is put over its game: there it may do less than here.
+fn mistakes_of_mod(folder: &Path, modding: &Modding) -> Vec<Json> {
+    let Some((with, alone)) = modding.sets() else {
+        return Vec::new();
+    };
+    let own = modding.manifest().map_or("", |one| &one.id);
+    let own = format!("mods/{own}/");
+    let wrong = with.problems().iter().filter_map(|one| {
+        let place = one.path().strip_prefix(&own)?;
+        Some(json!({"code": one.code().as_str(), "place": place, "message": one.message()}))
+    });
+    let mut all: Vec<Json> = wrong.collect();
+    let types = Files::open(folder).and_then(|files| {
+        let story = files.story()?;
+        component_types(&story, &files)
+    });
+    if let Ok(types) = types {
+        let before = StoryBook::new(&alone, &types);
+        let book = StoryBook::new(&with, &types);
+        for one in book.problems() {
+            if !before.problems().contains(one) {
+                let message = one.error.to_string();
+                all.push(json!({"code": one.error.code().as_str(), "scene": one.scene,
+                    "place": book.scene(one.scene).map_or("", |scene| &scene.doc().title), "message": message}));
+            }
+        }
+    }
+    all
+}
+
 fn make(folder: &Path, start: &ExportStart, to: Target, stop: &AtomicBool, state: &State) -> Json {
     let goes_on = || !stop.load(Ordering::SeqCst);
     if start.checks {
-        let found = mistakes(folder, &goes_on);
+        let found = mistakes(folder, &goes_on).map(|mut found| {
+            if to == Target::Mod {
+                found.splice(
+                    0..0,
+                    look(folder)
+                        .ok()
+                        .iter()
+                        .flat_map(|own| mistakes_of_mod(folder, own)),
+                );
+            }
+            found
+        });
         if !goes_on() {
             return failed("stopped", "stopped");
         }
@@ -192,7 +253,10 @@ impl Exporting {
     }
 
     fn about(&self, players: &Path) -> Json {
-        let targets = Target::ALL.into_iter().filter(|to| to.is_there(players));
+        let is_mod = DirStorage::open(&self.folder).is_ok_and(|project| is_mod(&project));
+        let targets = Target::ALL
+            .into_iter()
+            .filter(|to| to.is_there(players) && (*to == Target::Mod) == is_mod);
         let targets: Vec<_> = targets.map(Target::name).collect();
         const NAME: &str = "project.rowl.json";
         let bytes = std::fs::read(self.folder.join(NAME)).unwrap_or_default();
@@ -200,6 +264,16 @@ impl Exporting {
         let info = set.project();
         json!({"targets": targets, "app_id": info.map(app_id),
             "number": info.map(|info| version_number(&info.version))})
+    }
+
+    fn changes(&self) -> Result<Json, EditError> {
+        let own = look(&self.folder)?;
+        let (name, version) = own.game();
+        let changed: Vec<_> = own.changed.iter().collect();
+        Ok(
+            json!({"game": {"name": name, "version": version}, "changed": changed, "gone": own.gone,
+            "settings": own.settings, "problems": mistakes_of_mod(&self.folder, &own)}),
+        )
     }
 
     fn start(&self, start: ExportStart) -> Result<Json, EditError> {
@@ -239,6 +313,7 @@ impl Exporting {
     pub fn order(&self, order: ExportOrder) -> Result<Json, EditError> {
         match order {
             ExportOrder::About { players } => return Ok(self.about(&players)),
+            ExportOrder::Changes => return self.changes(),
             ExportOrder::Start(start) => return self.start(start),
             ExportOrder::Now => {}
             ExportOrder::Stop => {

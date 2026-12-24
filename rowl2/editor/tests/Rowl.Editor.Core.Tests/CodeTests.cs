@@ -88,6 +88,8 @@ public sealed class CodeTests : IDisposable
     [InlineData("-- var|", null)]
     [InlineData("rowl.var_get(\"|", "Altın para")]
     [InlineData("rowl.var_set('p|", "Altın para")]
+    [InlineData("rowl.var_get(\"inst|", "installed_mods")]
+    [InlineData("rowl.var_set(\"inst|", null)]
     [InlineData("rowl.on(\"|", "line")]
     [InlineData("rowl.play(\"|", "audio/a.ogg")]
     [InlineData("rowl.stop(\"|", "music")]

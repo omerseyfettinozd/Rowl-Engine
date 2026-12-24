@@ -180,7 +180,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         try
         {
             next = await ProjectSession.OpenAsync(folder, events);
-            called = (await next.OutlineAsync()).Project?.Name;
+            called = ModFile.NameOf(folder) ?? (await next.OutlineAsync()).Project?.Name;
         }
         catch (BridgeException error)
         {

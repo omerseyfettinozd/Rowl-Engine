@@ -96,6 +96,18 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_project_convert(byte* from, nuint from_length, byte* to, nuint to_length);
 
         /// <summary>
+        ///  Begins a mod or an additional package: a project in the folder `to`, which must not be there
+        ///  yet or be empty. `from` is the folder of a game or its `.rowlpkg` file. `about` is JSON:
+        ///  `{"id": "author.mod", "name": "…", "language": "en", "author": "…"}`. `rowl_answer` has an
+        ///  `error` if it cannot be done, such as `not_allowed`, and why in `text`.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_mod_begin", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_mod_begin(byte* from, nuint from_length, byte* to, nuint to_length, byte* about, nuint about_length);
+
+        /// <summary>
         ///  Closes a project. Its listeners are not called any more after this.
         /// </summary>
         [DllImport(__DllName, EntryPoint = "rowl_project_close", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

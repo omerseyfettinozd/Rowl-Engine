@@ -31,7 +31,10 @@ use crate::bundle::bundle;
 use crate::manifest::{Manifest, manifest};
 use crate::names::{app_id, file_name, is_app_id, version_number};
 use crate::web::web;
-use crate::{AuthorKey, GoesOn, MAX_FILE, Making, PackError, icon, pack, refresh, sign, windows};
+use crate::{
+    AuthorKey, GoesOn, MAX_FILE, Making, Modding, PackError, icon, is_mod, pack, pack_mod, refresh,
+    sign, windows,
+};
 
 /// The game beside or inside of its player.
 pub const GAME: &str = "game.rowlpkg";
@@ -64,11 +67,13 @@ pub enum Target {
     Ios,
     /// For those who have an older version on a computer; what is new in this one.
     Update,
+    /// What a project adds to its game; see [`Modding`].
+    Mod,
 }
 
 impl Target {
     /// All of them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Linux,
         Self::Windows,
         Self::Setup,
@@ -78,9 +83,11 @@ impl Target {
         Self::Mac,
         Self::Ios,
         Self::Update,
+        Self::Mod,
     ];
 
-    /// `linux`, `windows`, `setup`, `android`, `play`, `web`, `macos`, `ios` or `update`.
+    /// `linux`, `windows`, `setup`, `android`, `play`, `web`, `macos`, `ios`, `update` or
+    /// `mod`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Linux => "linux",
@@ -92,6 +99,7 @@ impl Target {
             Self::Mac => "macos",
             Self::Ios => "ios",
             Self::Update => "update",
+            Self::Mod => "mod",
         }
     }
 
@@ -100,10 +108,11 @@ impl Target {
         Self::ALL.into_iter().find(|target| target.name() == name)
     }
 
-    /// What this is made of, in the folder with the players. An update brings no player.
+    /// What this is made of, in the folder with the players. An update and a mod bring no
+    /// player.
     fn player(self) -> Option<&'static str> {
         Some(match self {
-            Self::Update => return None,
+            Self::Update | Self::Mod => return None,
             Self::Linux => "linux-x86_64/rowl-player",
             Self::Windows => WINDOWS,
             Self::Setup => SETUP,
@@ -151,6 +160,12 @@ pub enum ExportError {
     Icon(String),
     /// Windows starts no program of this size, and Google Play takes no such game.
     TooLarge(Target),
+    /// Only a mod can be made of a mod, and of nothing else.
+    NoSuch(Target),
+    /// The mod does not say what it is, and why it cannot be read.
+    Mod(String),
+    /// The mod changes nothing.
+    NothingNew,
     /// There is no older version that an update could be for.
     NoOlder,
     /// The game cannot be written.
@@ -170,6 +185,9 @@ impl fmt::Display for ExportError {
             Self::Page => write!(f, "web/index.html has no {{{{engine}}}} or no {{{{game}}}}"),
             Self::Icon(why) => write!(f, "the icon cannot be used: {why}"),
             Self::TooLarge(target) => write!(f, "the game is too large for {}", target.name()),
+            Self::NoSuch(target) => write!(f, "this project is not for {}", target.name()),
+            Self::Mod(why) => write!(f, "{why}"),
+            Self::NothingNew => write!(f, "the mod does not change anything"),
             Self::NoOlder => write!(f, "there is no older version of the game in the folder"),
             Self::Write(error) => write!(f, "{error}"),
             Self::Stopped => write!(f, "stopped"),
@@ -244,6 +262,9 @@ fn about(project: &Arc<dyn Storage>) -> Option<Project> {
 /// Whether there is all that a game for this system is made of. Ask before a key is made for it.
 pub fn ready(project: &Arc<dyn Storage>, to: Target, players: &Path) -> Result<(), ExportError> {
     about(project).ok_or(ExportError::NoProject)?;
+    if is_mod(&**project) != (to == Target::Mod) {
+        return Err(ExportError::NoSuch(to));
+    }
     if to.is_there(players) {
         Ok(())
     } else {
@@ -263,6 +284,12 @@ pub fn export(
     told: impl FnMut(Making<'_>),
     goes_on: GoesOn<'_>,
 ) -> Result<PathBuf, ExportError> {
+    if to == Target::Mod {
+        return export_mod(project, key, out, told, goes_on);
+    }
+    if is_mod(&**project) {
+        return Err(ExportError::NoSuch(to));
+    }
     let about = about(project).ok_or(ExportError::NoProject)?;
     let part = |player: &str| {
         File::open(players.join(player)).map_err(|error| match error.kind() {
@@ -283,6 +310,7 @@ pub fn export(
         Target::Mac => "-macos.zip",
         Target::Ios => "-ios-unsigned.ipa",
         Target::Update => ".rowlupdate",
+        Target::Mod => ".rowlmod",
     };
     fs::create_dir_all(out)?;
     let target = out.join(format!("{name}-{version}{ending}"));
@@ -377,6 +405,35 @@ pub fn export(
         return Err(ExportError::Stopped);
     }
     drop(file);
+    fs::rename(&half.0, &target)?;
+    Ok(target)
+}
+
+fn export_mod(
+    project: &Arc<dyn Storage>,
+    key: &AuthorKey,
+    out: &Path,
+    told: impl FnMut(Making<'_>),
+    goes_on: GoesOn<'_>,
+) -> Result<PathBuf, ExportError> {
+    let modding = Modding::look(project)?.ok_or(ExportError::NoSuch(Target::Mod))?;
+    let manifest = modding.manifest().map_err(|wrong| {
+        let wrong: Vec<_> = wrong.iter().map(ToString::to_string).collect();
+        ExportError::Mod(wrong.join("; "))
+    })?;
+    if modding.changed.is_empty() {
+        return Err(ExportError::NothingNew);
+    }
+    fs::create_dir_all(out)?;
+    let name = file_name(manifest.title(&[]));
+    let version = file_name(&manifest.version.to_string());
+    let target = out.join(format!("{name}-{version}.rowlmod"));
+    let half = Half::beside(&target);
+    let mut file = BufWriter::new(File::create_new(&half.0)?);
+    pack_mod(project, &modding, &key.package(), &mut file, told, goes_on)?;
+    file.into_inner()
+        .map_err(io::IntoInnerError::into_error)?
+        .sync_all()?;
     fs::rename(&half.0, &target)?;
     Ok(target)
 }

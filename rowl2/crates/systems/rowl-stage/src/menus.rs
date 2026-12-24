@@ -3,6 +3,7 @@
 use rowl_platform::RandomRead;
 use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
+use rowl_story::INSTALLED_MODS;
 use rowl_ui::{Action, Complaint, Data, Way};
 
 use crate::goals;
@@ -219,7 +220,14 @@ pub(crate) fn always(play: &Play) -> Data {
         let value = story?.variable(&own.name)?;
         Some((format!("var_{}", own.name), value.clone()))
     }));
+    let installed = story.and_then(|story| story.variable(INSTALLED_MODS));
+    // The title screen can offer what is there before any story runs.
+    let installed = installed.cloned().unwrap_or_else(|| {
+        let mods = play.project().mods().iter();
+        Value::List(mods.map(|one| text(&one.id)).collect())
+    });
     let known = [
+        (INSTALLED_MODS, installed),
         ("title", text(play.title())),
         ("version", text(info.map_or("", |info| &info.version))),
         (

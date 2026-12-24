@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use rowl_editor_core::{EditError, Exporting};
+use rowl_editor_core::{EditError, Exporting, NewMod, begin_mod};
 use serde_json::{Value as Json, json};
 
 struct Desk {
@@ -238,4 +238,58 @@ fn somebody_does_not_want_it_any_more() {
     fs::write(desk.folder.join("keys/author.key"), "no key").unwrap();
     desk.start("linux", false).unwrap();
     assert_eq!(desk.end()["error"]["code"], "key");
+}
+
+#[test]
+fn a_mod_is_made_of_what_the_author_changed() {
+    let desk = Desk::new("mod", "choice");
+    let own = desk.folder.join("own");
+    let about: NewMod = serde_json::from_value(json!({"id": "ada.night", "name": "Gece",
+        "language": "tr", "author": "Ada"}))
+    .unwrap();
+    assert!(matches!(
+        desk.told(json!({"export": "changes"})),
+        Err(EditError::NotFound(_))
+    ));
+    assert_eq!(desk.start("mod", false).unwrap()["running"], true);
+    assert_eq!(desk.end()["error"]["code"], "no_such");
+    begin_mod(&desk.folder.join("game"), &own, &about).unwrap();
+    let mut desk = desk;
+    fs::rename(&own, desk.folder.join("mine")).unwrap();
+    desk.exporting = Exporting::new(desk.folder.join("mine"));
+
+    let players = desk.folder.join("players");
+    let about = desk.told(json!({"export": "about", "players": players}));
+    assert_eq!(about.unwrap()["targets"], json!(["mod"]));
+    let changes = |desk: &Desk| desk.told(json!({"export": "changes"})).unwrap();
+    assert_eq!(changes(&desk)["changed"], json!([]));
+    desk.start("mod", false).unwrap();
+    assert_eq!(desk.end()["error"]["code"], "nothing_new");
+
+    let write = |name: &str, bytes: &[u8]| {
+        let file = desk.folder.join("mine").join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, bytes).unwrap();
+    };
+    write("assets/scripts/night.luau", b"rowl.log('night')");
+    let now = changes(&desk);
+    assert_eq!(now["changed"], json!(["assets/scripts/night.luau"]));
+    assert_eq!(
+        (&now["settings"], &now["gone"]),
+        (&json!(false), &json!([]))
+    );
+    assert_eq!(now["problems"], json!([]));
+    desk.start("mod", true).unwrap();
+    let end = desk.end();
+    let file = desk.folder.join("out/Gece-1.0.0.rowlmod");
+    assert_eq!(end["file"], json!(file), "{end}");
+    desk.start("linux", false).unwrap();
+    assert_eq!(desk.end()["error"]["code"], "no_such");
+
+    // It may do less than the game: a component of the game does not become its own.
+    write("variables.json", b"{");
+    let now = changes(&desk);
+    assert_ne!(now["problems"], json!([]));
+    desk.start("mod", true).unwrap();
+    assert!(!desk.end()["mistakes"].as_array().unwrap().is_empty());
 }

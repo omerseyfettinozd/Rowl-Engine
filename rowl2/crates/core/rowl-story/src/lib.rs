@@ -10,7 +10,8 @@ mod problem;
 mod story;
 
 pub use book::{
-    Change, Choice, ChoiceOption, Exit, Line, SceneScript, StoryBook, StoryScene, When,
+    Change, Choice, ChoiceOption, Exit, INSTALLED_MODS, Line, SceneScript, StoryBook, StoryScene,
+    When,
 };
 pub use choice::{Menu, OptionState, Shown, choice_menu};
 pub use condition::{Condition, ConditionError, ConditionErrorKind, EvalError};

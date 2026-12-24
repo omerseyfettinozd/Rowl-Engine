@@ -61,6 +61,24 @@ public sealed unsafe class EngineProject : IDisposable
     }
 
     /// <summary>
+    /// Begins a mod of a game in a folder that is empty. The game stays as it is.
+    /// </summary>
+    /// <param name="from">The folder of the game, or its <c>.rowlpkg</c> file.</param>
+    /// <param name="about">Such as <c>{"id": "ada.night", "name": "Night", "language": "en", "author": "Ada"}</c>.</param>
+    /// <returns>Why it cannot be done, such as <c>not_allowed</c>, and that in English; null when it was.</returns>
+    public static (string Code, string Text)? BeginMod(string from, string to, string about)
+    {
+        Engine.NeedVersion();
+        var (source, target, words) = (Encoding.UTF8.GetBytes(from), Encoding.UTF8.GetBytes(to), Encoding.UTF8.GetBytes(about));
+        fixed (byte* first = source, second = target, third = words)
+        {
+            Engine.Check(NativeMethods.rowl_mod_begin(first, (nuint)source.Length, second, (nuint)target.Length, third, (nuint)words.Length));
+        }
+        using var answer = JsonDocument.Parse(Engine.Read(NativeMethods.rowl_answer));
+        return answer.RootElement.GetProperty("error").GetString() is { } code ? (code, answer.RootElement.GetProperty("text").GetString() ?? "") : null;
+    }
+
+    /// <summary>
     /// Does what an author wants, such as <c>{"do": "add_scene", "title": "Garden"}</c>. The answer has the
     /// ids of what is new in <c>made</c>.
     /// </summary>

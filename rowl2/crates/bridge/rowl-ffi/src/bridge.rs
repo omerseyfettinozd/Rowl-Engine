@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use rowl_convert::ConvertError;
-use rowl_editor_core::{Ear, EditError, Editor, Exporting, Hear, Playing};
+use rowl_editor_core::{Ear, EditError, Editor, Exporting, Hear, NewMod, NotBegun, Playing};
 use rowl_stage::{Area, Frame, Placed};
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
@@ -252,6 +252,15 @@ pub(crate) fn convert(from: &str, to: &str) -> Outcome<String> {
     })?;
     let lines: Vec<String> = report.iter().map(ToString::to_string).collect();
     Ok(Json::from(lines).to_string())
+}
+
+/// `{"id": "author.mod", "name": "…", "language": "en", "author": "…"}`
+pub(crate) fn begin_mod(from: &str, to: &str, about: &str) -> Outcome<String> {
+    let about: NewMod = read(about)?;
+    let begun = rowl_editor_core::begin_mod(Path::new(from), Path::new(to), &about);
+    let code = begun.as_ref().err().map(NotBegun::code);
+    let text = begun.err().map(|error| error.to_string());
+    Ok(serde_json::json!({"error": code, "text": text}).to_string())
 }
 
 pub(crate) fn close(handle: u64) -> Outcome<()> {

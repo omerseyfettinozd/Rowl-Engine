@@ -31,9 +31,24 @@ public sealed partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     public partial Template? Chosen { get; private set; }
 
+    /// <summary>The game that the new project will be a mod of; null while nobody makes one.</summary>
+    [ObservableProperty]
+    public partial ModSource? ModOf { get; private set; }
+
+    /// <summary>Whether something new is being made.</summary>
+    public bool IsMaking => Chosen is not null || ModOf is not null;
+
+    /// <summary>What it will be.</summary>
+    public string MakingWhat => ModOf is { } game ? Words.Get("Home.ModOf", game.Name) : Chosen?.Name ?? "";
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     public partial string Name { get; set; } = "";
+
+    /// <summary>Who makes the mod; players see it.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    public partial string Author { get; set; } = "";
 
     /// <summary>Where the folder of the new project goes.</summary>
     [ObservableProperty]
@@ -47,7 +62,7 @@ public sealed partial class HomeViewModel : ObservableObject
     public partial bool CanBringBack { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(ChooseCommand), nameof(BringBackCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(ChooseCommand), nameof(CancelCommand), nameof(BringBackCommand))]
     public partial bool IsBusy { get; private set; }
 
     public void Refresh() => Projects = [.. shelf.List().Select(entry => new ProjectCard(this, entry))];
@@ -58,30 +73,71 @@ public sealed partial class HomeViewModel : ObservableObject
     private void Choose(Template template)
     {
         Tell(null);
+        Name = Free(Words.Get("Home.NewName"));
+        Make(template, null);
+    }
+
+    /// <summary>Asks for the name of a mod or an additional package.</summary>
+    public void ChooseGame(ModSource game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        if (IsBusy)
+        {
+            game.Forget();
+            return;
+        }
+        Tell(null);
+        Name = Free(Words.Get("Home.NewMod", game.Name));
+        Make(null, game);
+    }
+
+    private string Free(string name)
+    {
         var taken = Projects.Select(one => one.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-        var name = Words.Get("Home.NewName");
         var free = name;
         for (var number = 2; taken.Contains(free); number++)
         {
             free = $"{name} {number}";
         }
-        Name = free;
-        Chosen = template;
+        return free;
     }
 
-    [RelayCommand]
-    private void Cancel() => Chosen = null;
+    private void Make(Template? template, ModSource? game)
+    {
+        if (ModOf != game)
+        {
+            ModOf?.Forget();
+        }
+        (Chosen, ModOf) = (template, game);
+        CreateCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(MakingWhat));
+        OnPropertyChanged(nameof(IsMaking));
+    }
 
-    private bool CanCreate => !IsBusy && !string.IsNullOrWhiteSpace(Name);
+    /// <remarks>What is being made reads its file until it is done.</remarks>
+    [RelayCommand(CanExecute = nameof(IsFree))]
+    private void Cancel() => Make(null, null);
+
+    private bool CanCreate => !IsBusy && !string.IsNullOrWhiteSpace(Name) && (ModOf is null || !string.IsNullOrWhiteSpace(Author));
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private Task CreateAsync()
     {
         var (template, name, into) = (Chosen, Name.Trim(), Into);
+        if (ModOf is { } game)
+        {
+            var author = Author.Trim();
+            return WorkAsync(async () =>
+            {
+                var folder = await Task.Run(() => ProjectShelf.MakeMod(game.From, name, author, into));
+                Make(null, null);
+                await Open(folder);
+            });
+        }
         return template is null ? Task.CompletedTask : WorkAsync(async () =>
         {
             var folder = await Task.Run(() => ProjectShelf.Make(template, name, into));
-            Chosen = null;
+            Make(null, null);
             await Open(folder);
         });
     }
@@ -216,6 +272,28 @@ public sealed partial class HomeViewModel : ObservableObject
     }
 }
 
+/// <summary>The game that a mod is made of.</summary>
+/// <param name="From">The folder of its project, or its <c>.rowlpkg</c> file.</param>
+/// <param name="IsCopy">The file was only made for this.</param>
+public sealed record ModSource(string From, string Name, bool IsCopy = false)
+{
+    /// <summary>Nobody needs the copy any more.</summary>
+    public void Forget()
+    {
+        try
+        {
+            if (IsCopy)
+            {
+                File.Delete(From);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The system empties its folder for such files.
+        }
+    }
+}
+
 /// <summary>A project on the shelf.</summary>
 public sealed partial class ProjectCard(HomeViewModel home, ShelfEntry entry) : ObservableObject
 {
@@ -228,9 +306,15 @@ public sealed partial class ProjectCard(HomeViewModel home, ShelfEntry entry) : 
     public bool IsThere => Entry.IsThere;
 
     /// <summary>When it was open last, or why it cannot be opened.</summary>
-    public string Detail => !Entry.IsThere ? Words.Get("Home.Missing")
-        : Entry.Opened is { } opened ? Words.Get("Home.Opened", opened.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
+    public string Detail => !Entry.IsThere ? Words.Get("Home.Missing") : Entry.IsMod ? $"{Words.Get("Home.IsMod")} · {When}" : When;
+
+    private string When => Entry.Opened is { } opened ? Words.Get("Home.Opened", opened.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
         : Words.Get("Home.NeverOpened");
+
+    /// <summary>Whether a mod of it can be made.</summary>
+    public bool CanBeModded => Entry is { IsThere: true, IsMod: false };
+
+    public void MakeMod() => home.ChooseGame(new ModSource(Entry.Folder, Name));
 
     public string RemoveName => Words.Get(Entry is { IsOwn: true, IsThere: true } ? "Home.Delete" : "Home.Forget");
 

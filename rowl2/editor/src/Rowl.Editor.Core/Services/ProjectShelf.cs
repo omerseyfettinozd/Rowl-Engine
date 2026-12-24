@@ -13,7 +13,11 @@ namespace Rowl.Editor.Core.Services;
 /// <param name="IsThere">Whether its folder is still where it was.</param>
 /// <param name="IsOwn">Whether it lies where the editor puts projects.</param>
 /// <param name="Cover">A picture of its first scene, if there is one.</param>
-public sealed record ShelfEntry(string Folder, string Name, DateTimeOffset? Opened, bool IsThere, bool IsOwn, string? Cover);
+public sealed record ShelfEntry(string Folder, string Name, DateTimeOffset? Opened, bool IsThere, bool IsOwn, string? Cover)
+{
+    /// <summary>Whether it is a mod or an additional package of a game.</summary>
+    public bool IsMod { get; init; }
+}
 
 /// <summary>What was put away and can still be brought back.</summary>
 public sealed record PutAway(string Name, string From, string To);
@@ -54,7 +58,10 @@ public sealed class ProjectShelf(string home, string own)
                 var before = known.Find(one => Same.Equals(one.Folder, folder));
                 var there = IsProject(folder);
                 return new ShelfEntry(folder, (there ? NameOf(folder) : null) ?? before?.Name ?? Path.GetFileName(folder), before?.Opened, there, IsOwn(folder),
-                    File.Exists(CoverOf(folder)) ? CoverOf(folder) : null);
+                    File.Exists(CoverOf(folder)) ? CoverOf(folder) : null)
+                {
+                    IsMod = there && ModFile.IsMod(folder),
+                };
             }).OrderByDescending(one => one.IsThere).ThenByDescending(one => one.Opened ?? DateTimeOffset.MinValue).ThenBy(one => one.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
     }
@@ -91,6 +98,20 @@ public sealed class ProjectShelf(string home, string own)
         return (folder, notes);
     }
 
+    /// <summary>Begins a mod or an additional package of a game, which stays as it is.</summary>
+    /// <param name="from">The folder of the game, or its <c>.rowlpkg</c> file.</param>
+    /// <returns>The folder of the new project.</returns>
+    /// <exception cref="IOException">It cannot be done, and why.</exception>
+    public static string MakeMod(string from, string name, string author, string into) => Fill(into, name, to =>
+    {
+        var about = new JsonObject { ["id"] = ModFile.IdOf(author, name), ["name"] = name, ["language"] = Words.Language, ["author"] = author };
+        if (EngineProject.BeginMod(from, to, about.ToJsonString()) is { } wrong)
+        {
+            var key = $"Home.ModError.{wrong.Code}";
+            throw new IOException(Words.Has(key) ? Words.Get(key, wrong.Text) : wrong.Text);
+        }
+    });
+
     /// <summary>Takes a folder that was only made for this into the home folder.</summary>
     /// <returns>Where it is now; a number is added to a name that is taken.</returns>
     /// <exception cref="IOException">It cannot be moved.</exception>
@@ -106,8 +127,10 @@ public sealed class ProjectShelf(string home, string own)
     /// <exception cref="BridgeException">It cannot be changed.</exception>
     public static void Rename(string folder, string name)
     {
+        // A mod has a name of its own; that of the game stays.
+        var (target, path) = ModFile.IsMod(folder) ? (ModFile.Target, $"/name/{ModFile.LanguageIn(folder) ?? Words.Language}") : ($"file:{ProjectFile}", "/name");
         using var project = EngineProject.Open(folder);
-        project.Run(new JsonObject { ["do"] = "set", ["target"] = $"file:{ProjectFile}", ["path"] = "/name", ["value"] = name }.ToJsonString());
+        project.Run(new JsonObject { ["do"] = "set", ["target"] = target, ["path"] = path, ["value"] = name }.ToJsonString());
     }
 
     /// <summary>
@@ -236,6 +259,10 @@ public sealed class ProjectShelf(string home, string own)
     /// <summary>What the project calls itself.</summary>
     private static string? NameOf(string folder)
     {
+        if (ModFile.NameOf(folder) is { } mod && !string.IsNullOrWhiteSpace(mod))
+        {
+            return mod;
+        }
         try
         {
             using var file = File.OpenRead(Path.Combine(folder, ProjectFile));

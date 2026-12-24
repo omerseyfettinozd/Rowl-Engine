@@ -150,12 +150,18 @@ pub(crate) struct Place<'a> {
     pub field: &'a FieldSchema,
 }
 
+/// A list of the mods and additional packages that are switched on, for conditions such as
+/// `has(installed_mods, "ada.night")`.
+pub const INSTALLED_MODS: &str = "installed_mods";
+
 /// The story of a project, checked and ready to play. Cheap to share, never changes.
 #[derive(Debug)]
 pub struct StoryBook {
     scenes: BTreeMap<Id, StoryScene>,
     variables: Vec<Variable>,
     names: BTreeMap<String, usize>,
+    /// The mods that are loaded, as a list of their names.
+    installed: Value,
     /// They run in every scene: that of the game, and those of its mods.
     scripts: Vec<SceneScript>,
     schemas: SchemaRegistry,
@@ -173,6 +179,8 @@ impl StoryBook {
             _ => None,
         });
         let variables = declared.unwrap_or_default();
+        let installed = project.mods().iter();
+        let installed = installed.map(|one| Value::Text(one.id.clone()));
         let names = (0..).zip(&variables);
         let names = names.map(|(at, variable)| (variable.name.clone(), at));
         let info = project.project();
@@ -180,6 +188,7 @@ impl StoryBook {
         let mut book = Self {
             scenes: BTreeMap::new(),
             names: names.collect(),
+            installed: Value::List(installed.collect()),
             variables,
             scripts: scripts(project),
             schemas: schemas.clone(),
@@ -226,6 +235,16 @@ impl StoryBook {
     /// Where a variable is in [`Self::variables`]; with a doubled name, the one that is used.
     pub fn variable(&self, name: &str) -> Option<usize> {
         self.names.get(name).copied()
+    }
+
+    /// What can be read like a variable but is none, so that no save keeps an old one:
+    /// [`INSTALLED_MODS`]. A variable with that name hides it.
+    pub fn given(&self, name: &str) -> Option<&Value> {
+        (name == INSTALLED_MODS && !self.names.contains_key(name)).then_some(&self.installed)
+    }
+
+    pub(crate) fn knows(&self, name: &str) -> bool {
+        self.names.contains_key(name) || self.given(name).is_some()
     }
 
     /// The scripts that run in every scene: first that of the project, whose `component` is the
@@ -496,7 +515,7 @@ impl Reader<'_> {
         match Condition::parse(source) {
             Ok(condition) => {
                 let mut unknown = condition.variables();
-                unknown.retain(|name| self.book.variable(name).is_none());
+                unknown.retain(|name| !self.book.knows(name));
                 for name in unknown {
                     let error = crate::EvalError::UnknownVariable(name.to_owned());
                     self.report(place, StoryError::Eval(error));

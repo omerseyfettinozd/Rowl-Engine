@@ -104,7 +104,8 @@ struct Draft<'a> {
 
 impl ScriptHost for Draft<'_> {
     fn get(&self, name: &str) -> Option<Value> {
-        self.values.get(self.book.variable(name)?).cloned()
+        let value = self.book.variable(name).and_then(|at| self.values.get(at));
+        value.or_else(|| self.book.given(name)).cloned()
     }
 
     fn set(&mut self, name: &str, value: &Value) -> Result<(), String> {
@@ -569,7 +570,8 @@ impl Story {
 
     /// The value of a variable.
     pub fn variable(&self, name: &str) -> Option<&Value> {
-        self.values.get(self.book.variable(name)?)
+        let value = self.book.variable(name).and_then(|at| self.values.get(at));
+        value.or_else(|| self.book.given(name))
     }
 
     /// Sets a variable. `false`, and no change, when it does not exist or `value` does not fit.
@@ -600,12 +602,10 @@ impl Story {
         let failed = match when {
             When::Always => return true,
             When::Never => return false,
-            When::Condition(condition) => {
-                match condition.holds(|name| self.values.get(self.book.variable(name)?)) {
-                    Ok(holds) => return holds,
-                    Err(error) => StoryError::Eval(error),
-                }
-            }
+            When::Condition(condition) => match condition.holds(|name| self.variable(name)) {
+                Ok(holds) => return holds,
+                Err(error) => StoryError::Eval(error),
+            },
             When::Script(source) => {
                 let result = self
                     .scripts

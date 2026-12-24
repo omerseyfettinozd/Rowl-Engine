@@ -50,3 +50,21 @@ pub fn phone(picture: &RgbaImage) -> Result<Vec<u8>, String> {
         *small.get_pixel(inside(x), inside(y))
     }))
 }
+
+/// Makes a file for painting programs of a picture in a package. `None` for a damaged one.
+pub fn back(file: &[u8]) -> Option<Vec<u8>> {
+    let mut picture = rowl_basis::Reader::open(file).ok()?;
+    let ([width, height], [shown_width, shown_height]) = (picture.size(), picture.shown());
+    let mut pixels = picture.level(0, rowl_basis::Target::Rgba).ok()?;
+    if picture.premultiplied() {
+        for [colors @ .., alpha] in pixels.as_chunks_mut::<4>().0 {
+            let alpha = u32::from(*alpha).max(1);
+            for color in colors {
+                let whole = (u32::from(*color) * 255 + alpha / 2) / alpha;
+                *color = u8::try_from(whole).unwrap_or(u8::MAX);
+            }
+        }
+    }
+    let whole = RgbaImage::from_raw(width, height, pixels)?;
+    png(&imageops::crop_imm(&whole, 0, 0, shown_width, shown_height).to_image()).ok()
+}

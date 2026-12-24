@@ -48,6 +48,10 @@ public sealed partial class ExportViewModel : PanelViewModel
     [ObservableProperty]
     public partial string? Icon { get; private set; }
 
+    /// <summary>Whether players can add only mods of this author.</summary>
+    [ObservableProperty]
+    public partial bool OnlyOwnMods { get; private set; }
+
     [ObservableProperty]
     public partial IReadOnlyList<ExportTarget> Targets { get; private set; } = [];
 
@@ -135,6 +139,9 @@ public sealed partial class ExportViewModel : PanelViewModel
         OnPropertyChanged(nameof(Folder));
     }
 
+    /// <summary>Only what this author signed can be added by players.</summary>
+    public Task SetOnlyOwnModsAsync(bool only) => only == OnlyOwnMods ? Task.CompletedTask : WriteAsync(project, "/only_own_mods", only ? true : null);
+
     public Task RenameAsync(string name) => string.IsNullOrWhiteSpace(name) ? Again() : SetAsync("/name", name.Trim(), Name);
 
     public Task SetVersionAsync(string version) => string.IsNullOrWhiteSpace(version) ? Again() : SetAsync("/version", version.Trim(), Version);
@@ -217,6 +224,7 @@ public sealed partial class ExportViewModel : PanelViewModel
     public override void Dispose()
     {
         Services.Issues.Changed -= OnIssues;
+        comparing++;
         Room.PropertyChanged -= OnRoom;
         base.Dispose();
     }
@@ -257,16 +265,18 @@ public sealed partial class ExportViewModel : PanelViewModel
         return Task.CompletedTask;
     }
 
-    private async Task SetAsync(string path, string? value, string? before)
+    /// <remarks>Without the spaces around it, it may be what was there.</remarks>
+    private Task SetAsync(string path, string? value, string? before) => value == before ? Again() : WriteAsync(project, path, value);
+
+    private async Task WriteAsync(string? target, string path, JsonNode? value)
     {
-        if (value == before || project is null)
+        if (target is null)
         {
-            // Without the spaces around it, it may be what was there.
             await Again();
             return;
         }
         Refusal = null;
-        var command = new JsonObject { ["do"] = value is null ? "unset" : "set", ["target"] = project, ["path"] = path };
+        var command = new JsonObject { ["do"] = value is null ? "unset" : "set", ["target"] = target, ["path"] = path };
         if (value is not null)
         {
             command["value"] = value;
@@ -314,9 +324,15 @@ public sealed partial class ExportViewModel : PanelViewModel
             {
                 return;
             }
+            await ReadModAsync(own);
+            if (IsClosed || own != turn)
+            {
+                return;
+            }
             var there = (about?["targets"] as JsonArray ?? []).Select(one => (string?)one).ToHashSet();
             var isFirst = Targets.Count == 0;
-            var targets = new[] { ("setup", "Desktop"), ("windows", "Folder"), ("linux", "Terminal"), ("android", "Phone"), ("play", "Bag"), ("web", "Globe"), ("macos", "Desktop"), ("ios", "Phone"), ("update", "Refresh") }
+            var targets = new[] { ("setup", "Desktop"), ("windows", "Folder"), ("linux", "Terminal"), ("android", "Phone"), ("play", "Bag"), ("web", "Globe"), ("macos", "Desktop"), ("ios", "Phone"), ("update", "Refresh"), ("mod", "Puzzle") }
+                .Where(one => (one.Item1 == "mod") == IsMod)
                 // Their players can only be made on a Mac, so few authors have them.
                 .Where(one => one.Item1 is not ("macos" or "ios") || there.Contains(one.Item1))
                 .Select(one => new ExportTarget(one.Item1, one.Item2, there.Contains(one.Item1))).ToList();
@@ -330,6 +346,7 @@ public sealed partial class ExportViewModel : PanelViewModel
             }
             (Name, Version) = ((string?)written?["name"] ?? "", (string?)written?["version"] ?? "");
             (Icon, HasOwnAppId) = ((string?)written?["icon"], written?["app_id"] is not null);
+            OnlyOwnMods = written?["only_own_mods"] is JsonValue only && only.TryGetValue(out bool isOnly) && isOnly;
             AppId = (string?)written?["app_id"] ?? (string?)about?["app_id"] ?? "";
             Everything();
         }

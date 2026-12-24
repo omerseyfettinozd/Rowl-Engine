@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use rowl_schema::ProjectFile;
 use rowl_script::{Mistake, check, check_condition};
-use rowl_story::Condition;
+use rowl_story::{Condition, INSTALLED_MODS};
 use rowl_util::{Id, Severity};
 use serde_json::{Value as Json, json};
 
@@ -204,7 +204,9 @@ fn wrong_in(code: &str, variables: &BTreeSet<&str>) -> Vec<Wrong> {
             });
         };
         let variable = piece.asks_variable();
-        if let Some(name) = variable.filter(|name| !variables.contains(name)) {
+        // Nobody can write this one.
+        let given = |name: &str| name == INSTALLED_MODS && piece.of == "var_get";
+        if let Some(name) = variable.filter(|name| !variables.contains(name) && !given(name)) {
             let message = format!("no variable is named {name}");
             tell("editor.unknown_variable", message, name);
         }
@@ -394,6 +396,9 @@ mod tests {
         };
         assert_eq!(told("rowl.var_set('gold', rowl.var_get(\"gold\") + 1)"), []);
         assert_eq!(told("-- rowl.var_get('x')\nlocal t = {rowl = {x = 1}}"), []);
+        // The game writes this one.
+        assert_eq!(told("rowl.var_get('installed_mods')"), []);
+        assert_eq!(told("rowl.var_set('installed_mods', {})").len(), 1);
         assert_eq!(
             told("--[[\n]]\nrowl.var_get('gol')\nrowl.pley('a')"),
             [

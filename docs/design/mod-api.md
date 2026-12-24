@@ -98,7 +98,24 @@
   - hikâye botu (K37) sonuçları. Bot, modla birlikte oyunu gezer.
 - **Dışa aktarma:** imzalı `.rowlmod`.
 
-## 7. Açık noktalar
+### 6.1 Mod projesi (iş 121)
+- Mod projesi, oyunun tam ve çalışan bir kopyasıdır; editörün bütün panelleri onda da çalışır.
+  - `mod.rowl.json`: bildirim.
+  - `base.rowl.json`: oyunun başlangıçtaki hâli (hikâye metinleri ve öbür dosyaların blake3 özetleri). Elle değiştirilmez.
+- Kaynak bir proje klasörü ya da `.rowlpkg` dosyasıdır. `only_own_mods` açık bir paketten mod başlatılamaz.
+- `.rowlmod` dosyasına yalnız farklar girer. Değişkenler, çeviriler ve yönlendirmeler giriş giriş karşılaştırılır; sahne, ekran ve karakter bütün dosya olarak girer.
+- `project.rowl.json` değişiklikleri moda giremez; silinen dosyalar oyunda kalır. Editör ikisini de uyarır.
+- Komut satırı: `rowl-pack <oyun> <klasör> --mod ada.gece --name Gece --author Ada`, sonra `rowl-pack <klasör> <çıktı> --key <anahtar> --for mod`.
+
+## 7. Ek paket (DLC)
+- Ek paket, oyunun kendi anahtarıyla imzalanmış bir moddur. Oyuncuya sorulmadan açılır; oyuncu yine kapatabilir ve silebilir.
+- Hikâye onun açık olup olmadığını sorar: `installed_mods`, açık modların kimlik listesidir.
+  - Koşulda: `has(installed_mods, "ada.gece")` (sahne geçişi, seçenek, başarım, ekran).
+  - Betikte: `has(rowl.var_get("installed_mods"), "ada.gece")`.
+  - Yazılamaz ve kayda girmez; paket sonradan kurulunca eski kayıt da görür. Oyunun aynı adlı bir değişkeni varsa o geçerlidir.
+- Satış ve lisans denetimi yoktur: paketi kimin aldığını mağaza bilir.
+
+## 8. Açık noktalar
 - WASM eklentisi (K8) aynı bildirimdedir: `"plugin": "eklenti.wasm"` (`assets/` altında; iş 118).
 - Mod başına kota varsayılanları (16 MiB, 5 ms) gerçek modlarla ayarlanacak.
 - Uyum katmanının ne kadar geriye gideceği: 1.0 sonrası karar.

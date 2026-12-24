@@ -1,6 +1,7 @@
 //! What is not right in a project, looked for while an author works.
 use std::collections::{BTreeMap, BTreeSet};
 
+use rowl_game::{MANIFEST, Manifest, Mistake as Wrong};
 use rowl_schema::{ProjectFile, ProjectSet, kind_of_path};
 use rowl_stage::{Mistake, TextProblem};
 use rowl_story::{EvalError, Goals, StoryBook, StoryError, StoryScene};
@@ -87,12 +88,31 @@ impl Model {
             self.missing_assets(assets, &mut problems);
         }
         self.wrong_scripts(&mut problems);
+        self.wrong_manifest(&mut problems);
         let book = StoryBook::new(&set, &self.types);
         self.story_problems(&book, &mut problems);
         self.never_achieved(&Goals::new(&set, &book), &mut problems);
         self.never_seen(&book, &mut problems);
         self.untranslated(&mut problems);
         Json::Array(problems)
+    }
+
+    /// What is wrong with what a mod says about itself.
+    fn wrong_manifest(&self, problems: &mut Vec<Json>) {
+        let Some(bytes) = self.texts.get(MANIFEST) else {
+            return;
+        };
+        let wrong = Manifest::from_json(bytes).err().unwrap_or_default();
+        for wrong in wrong {
+            let what = match &wrong {
+                Wrong::Field(name) => Some(*name),
+                Wrong::Permission(name) => Some(&**name),
+                Wrong::Json(_) => None,
+            };
+            let spot = self.spot(MANIFEST, &[]);
+            let (code, text) = (wrong.code(), wrong.to_string());
+            problems.push(problem(&spot, code, what, &text, Severity::Recoverable));
+        }
     }
 
     /// What is wrong with the files themselves, as near to its place as can be told.

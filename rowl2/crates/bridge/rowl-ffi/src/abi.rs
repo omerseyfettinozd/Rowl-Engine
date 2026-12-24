@@ -8,8 +8,8 @@
 
 use crate::activity;
 use crate::bridge::{
-    Failure, Listener, Outcome, RowlListener, RowlStatus, close, convert, guarded, keep, kept,
-    last_error, open, project, shut_down, tidied,
+    Failure, Listener, Outcome, RowlListener, RowlStatus, begin_mod, close, convert, guarded, keep,
+    kept, last_error, open, project, shut_down, tidied,
 };
 
 /// Longer sides cannot be drawn anywhere.
@@ -192,6 +192,32 @@ pub unsafe extern "C" fn rowl_project_convert(
         // SAFETY: passed on.
         let (from, to) = unsafe { (text(from, from_length)?, text(to, to_length)?) };
         keep(convert(from, to)?);
+        Ok(())
+    })
+}
+
+/// Begins a mod or an additional package: a project in the folder `to`, which must not be there
+/// yet or be empty. `from` is the folder of a game or its `.rowlpkg` file. `about` is JSON:
+/// `{"id": "author.mod", "name": "…", "language": "en", "author": "…"}`. `rowl_answer` has an
+/// `error` if it cannot be done, such as `not_allowed`, and why in `text`.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_mod_begin(
+    from: *const u8,
+    from_length: usize,
+    to: *const u8,
+    to_length: usize,
+    about: *const u8,
+    about_length: usize,
+) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let (from, to) = unsafe { (text(from, from_length)?, text(to, to_length)?) };
+        // SAFETY: passed on.
+        let about = unsafe { text(about, about_length)? };
+        keep(begin_mod(from, to, about)?);
         Ok(())
     })
 }

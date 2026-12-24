@@ -138,7 +138,7 @@ fn a_game_for_a_computer_is_one_folder() {
     assert_eq!(
         names,
         [
-            "linux", "windows", "setup", "android", "play", "web", "macos", "ios", "update"
+            "linux", "windows", "setup", "android", "play", "web", "macos", "ios", "update", "mod"
         ]
     );
     assert_eq!(names.map(Target::named), Target::ALL.map(Some));

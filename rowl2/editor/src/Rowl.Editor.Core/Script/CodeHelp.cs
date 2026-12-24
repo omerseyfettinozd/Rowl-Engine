@@ -82,9 +82,14 @@ public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<s
     private IEnumerable<CodeWord> InText(string text, int mark)
     {
         var line = text[(text.LastIndexOf('\n', Math.Max(mark - 1, 0)) + 1)..mark].TrimEnd();
-        if (line.EndsWith("var_get(", StringComparison.Ordinal) || line.EndsWith("var_set(", StringComparison.Ordinal))
+        if (line.EndsWith("var_set(", StringComparison.Ordinal))
         {
             return variables;
+        }
+        if (line.EndsWith("var_get(", StringComparison.Ordinal))
+        {
+            // The game writes this one itself.
+            return variables.Append(new CodeWord("installed_mods", AboutOf("installed_mods")));
         }
         IEnumerable<CodeWord> Of(string list) => names.GetValueOrDefault(list, []).Select(name => new CodeWord(name, ""));
         if (line.EndsWith("rowl.on(", StringComparison.Ordinal))

@@ -62,8 +62,10 @@ public sealed class IssueTests : IDisposable
     {
         // The engine says them all; whoever adds one also has to say it here.
         string[] own = ["crates/core/rowl-schema/src", "crates/core/rowl-story/src", "crates/bridge/rowl-editor-core/src"];
+        // What is wrong with several mods together is told to players, not to authors.
+        string[] mods = ["mod.json", "mod.field", "mod.permission"];
         var texts = own.SelectMany(one => Directory.EnumerateFiles(Path.Combine(GameFolder.Engine, one), "*.rs")).Select(File.ReadAllText);
-        var codes = texts.SelectMany(text => System.Text.RegularExpressions.Regex.Matches(text, "\"((?:schema|story|editor)\\.[a-z_]+)\"").Select(one => one.Groups[1].Value)).Distinct().ToList();
+        var codes = texts.SelectMany(text => System.Text.RegularExpressions.Regex.Matches(text, "\"((?:schema|story|editor)\\.[a-z_]+)\"").Select(one => one.Groups[1].Value)).Concat(mods).Distinct().ToList();
         Assert.True(codes.Count > 30, $"{codes.Count}");
         foreach (var language in new[] { "tr", "en" })
         {

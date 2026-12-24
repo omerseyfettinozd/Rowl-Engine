@@ -1,4 +1,5 @@
 //! Where something is written or used in a project.
+use rowl_game::MANIFEST;
 use rowl_schema::ProjectFile;
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
@@ -138,7 +139,8 @@ impl Model {
     /// The lines of all scripts of their own.
     fn script_lines(&self) -> impl Iterator<Item = (Spot, &str)> {
         let scripts = self.texts.iter();
-        let scripts = scripts.filter(|(file, _)| rowl_schema::kind_of_path(file).is_none());
+        let is_script = |file: &str| file != MANIFEST && rowl_schema::kind_of_path(file).is_none();
+        let scripts = scripts.filter(move |(file, _)| is_script(file));
         let scripts = scripts.filter_map(|(file, bytes)| {
             let text = std::str::from_utf8(bytes).ok()?;
             Some((file, text))

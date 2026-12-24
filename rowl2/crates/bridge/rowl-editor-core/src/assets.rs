@@ -51,6 +51,7 @@ fn kind_of_bytes(name: &str, bytes: &[u8]) -> Option<(&'static str, &'static [&'
         () if starts(&[b"\0\x01\0\0", b"true"]) => ("fonts", &["ttf"]),
         () if starts(&[b"OTTO"]) => ("fonts", &["otf"]),
         () if starts(&[b"ttcf"]) => ("fonts", &["ttc"]),
+        () if starts(&[b"\0asm"]) => ("plugins", &["wasm"]),
         () if kind_of_name(name) == "script" && std::str::from_utf8(bytes).is_ok() => {
             ("scripts", &["luau", "lua"])
         }

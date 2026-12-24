@@ -237,6 +237,54 @@ fn a_mod_has_the_scripts_that_it_names() {
 }
 
 #[test]
+fn the_story_asks_for_an_additional_package() {
+    let folder = game("package", &["ada.more"]);
+    let (path, mut own) = scene("a", &[line("a")], &["c", "b"]);
+    own["flow"]["next"][0]["when"] = json!("has(installed_mods, 'ada.more')");
+    folder.write(&path, own);
+    // What only the script engine understands sees the same.
+    let (path, mut own) = scene("b", &[line("b")], &["a", "c"]);
+    own["flow"]["next"][0]["when"] =
+        json!("table.find(installed_mods, 'ada.more') == nil and gold < 0");
+    folder.write(&path, own);
+    let (path, own) = scene("c", &[line("c")], &[]);
+    folder.write(&path, own);
+    let names = |all: &[&str]| {
+        let all = all.iter().map(|one| Value::Text((*one).to_owned()));
+        Some(Value::List(all.collect()))
+    };
+    let saves = Arc::default();
+    let mut play = start(&folder, &saves, None).unwrap();
+    // Only that it is not there.
+    assert_eq!(play.problems().len(), 1, "{:?}", play.problems());
+    assert_eq!(value(&play, "installed_mods"), names(&[]));
+    play.save("before");
+    for wanted in ["a", "b", "c"] {
+        assert_eq!(at(&play), wanted);
+        play.advance();
+        play.step(0.1);
+    }
+    add(&folder, "ada.more", json!({}));
+    let mut play = start(&folder, &saves, None).unwrap();
+    assert!(play.problems().is_empty(), "{:?}", play.problems());
+    // A save from before does not keep the old list.
+    play.load("before");
+    assert_eq!(value(&play, "installed_mods"), names(&["ada.more"]));
+    for wanted in ["a", "c"] {
+        assert_eq!(at(&play), wanted);
+        play.advance();
+        play.step(0.1);
+    }
+    let own = json!({"format": "rowl.variables/1", "variables": [
+        {"id": id("mine").to_string(), "name": "installed_mods", "type": "int", "default": 3,
+            "scope": "game"}]});
+    folder.write("variables.json", own);
+    // A game that has such a variable already keeps it.
+    let play = start(&folder, &saves, None).unwrap();
+    assert_eq!(value(&play, "installed_mods"), Some(Value::Int(3)));
+}
+
+#[test]
 fn a_mod_brings_a_plugin() {
     let folder = game("plugin", &["ada.math", "ada.bad", "ada.gone", "ada.torn"]);
     let more = json!({"script": "main.luau", "plugin": "math.wasm"});

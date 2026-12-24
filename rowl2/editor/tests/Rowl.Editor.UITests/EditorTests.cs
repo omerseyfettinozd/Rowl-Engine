@@ -1455,6 +1455,68 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_mod_is_made_of_a_game()
+    {
+        ProjectShelf.Make(Template.All.Single(one => one.Id == "empty"), "Fener", shelf.Home);
+        shell.Home!.Refresh();
+        window.UpdateLayout();
+        var card = Assert.Single(shell.Home.Projects);
+        card.MakeMod();
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "NewName" }, "the box for the name");
+        window.UpdateLayout();
+        Look("mod-new");
+        var author = All<TextBox>().Single(one => one.Name == "NewAuthor");
+        Assert.True(author.IsEffectivelyVisible);
+        author.Focus();
+        window.KeyTextInput("Ada");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => shell.Panels is not null, "the project");
+        window.UpdateLayout();
+        Click(All<Button>().Single(one => one.Name == "Export"));
+        var model = Panel<ExportViewModel>(BuiltInPanels.Export);
+        await Until(() => model is { Changes: not null, Targets.Count: 1, IsSettled: true }, "what differs");
+        window.UpdateLayout();
+        var view = Named<ExportView>();
+        T Of<T>(string name)
+            where T : Control => view.GetVisualDescendants().OfType<T>().Single(one => (one.Name ?? Avalonia.Automation.AutomationProperties.GetName(one)) == name);
+        // There is no game around it, so nothing of that is asked.
+        Assert.False(Of<Button>("ExportIcon").IsEffectivelyVisible);
+        Assert.False(Of<ToggleButton>("ExportOnlyOwn").IsEffectivelyVisible);
+        Look("mod-export");
+
+        var about = Of<TextBox>("Oyuncuya ne diyor");
+        about.Focus();
+        window.KeyTextInput("Fener bu gece yanmıyor.");
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Until(() => model.Mod!.Texts[0].About == "Fener bu gece yanmıyor.", "what players read");
+        Click(Of<ToggleButton>("ModUnfold"));
+        window.UpdateLayout();
+        Click(Of<ToggleButton>("ModPersistent"));
+        await Until(() => model.Mod!.IsPersistent, "the permission");
+        var scene = new EngineCommand(new JsonObject { ["do"] = "add_scene", ["title"] = "Karanlık" });
+        await shell.Services!.Commands.DispatchAsync(scene);
+        await model.SetVersionAsync("7");
+        await Until(() => model.Changes is { Files.Count: > 0, HasSettings: true }, "the new scene");
+        window.UpdateLayout();
+        Assert.Contains(Of<StackPanel>("ModChanges").GetVisualDescendants().OfType<TextBlock>(), one => one.Text == Words.Get("Export.Mod.Settings"));
+        Look("mod-changed");
+        // It is further down than the window goes.
+        Of<Button>("ExportStart").BringIntoView();
+        window.UpdateLayout();
+        Click(Of<Button>("ExportStart"));
+        await Until(() => model.IsWarned || model.Made.Count > 0, "the first try");
+        if (model.Made.Count == 0)
+        {
+            window.UpdateLayout();
+            Click(Of<Button>("ExportStart"));
+        }
+        await Until(() => model.Made.Count == 1 && !model.IsBusy, "the file");
+        Assert.EndsWith(".rowlmod", model.Made[0].Name, StringComparison.Ordinal);
+        window.UpdateLayout();
+        Look("mod-made");
+    }
+
+    [AvaloniaFact]
     public async Task A_game_is_made_for_players()
     {
         Players.Make(Path.Combine(place, "players"), installs: true);

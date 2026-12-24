@@ -11,6 +11,7 @@ mod export;
 mod icon;
 mod key;
 mod manifest;
+mod modding;
 mod names;
 mod proto;
 mod refresh;
@@ -24,6 +25,7 @@ use std::sync::Arc;
 
 pub use export::{ExportError, GAME, Target, export, ready};
 pub use key::{AuthorKey, KeyError};
+pub use modding::{BASE, Modding, NewMod, NotBegun, begin, is_mod};
 pub use names::{app_id, file_name, is_app_id, version_number};
 pub use refresh::UPDATE;
 use rowl_basis::Kind;
@@ -46,6 +48,8 @@ pub enum PackError {
     Write(WriteError),
     /// A picture is damaged; its path and why.
     Picture(RelPath, String),
+    /// A mod does not know its game any more; why.
+    Base(String),
     /// Somebody did not want to wait.
     Stopped,
 }
@@ -56,6 +60,7 @@ impl fmt::Display for PackError {
             Self::Files(error) => write!(f, "{error}"),
             Self::Write(error) => write!(f, "{error}"),
             Self::Picture(path, why) => write!(f, "`{path}` is no picture that can be read: {why}"),
+            Self::Base(why) => write!(f, "`{BASE}` cannot be read: {why}"),
             Self::Stopped => write!(f, "stopped"),
         }
     }
@@ -85,6 +90,24 @@ pub struct Making<'a> {
     pub all: usize,
 }
 
+/// Puts a mod into one file: what is not as in its game.
+pub(crate) fn pack_mod(
+    project: &Arc<dyn Storage>,
+    modding: &Modding,
+    key: &SigningKey,
+    out: &mut impl Write,
+    told: impl FnMut(Making<'_>),
+    goes_on: GoesOn<'_>,
+) -> Result<Packed, PackError> {
+    let mut vfs = Vfs::new();
+    vfs.push("project", LayerSource::Dir(Box::new(Arc::clone(project))));
+    let names = modding.changed.iter().map(String::as_str);
+    let names = names.chain([rowl_game::MANIFEST]);
+    let paths = names.filter_map(|name| RelPath::new(name).ok()).collect();
+    let own = |name: &str| modding.read(name);
+    pack_these(project, &vfs, paths, &own, key, out, told, goes_on)
+}
+
 /// Asked again and again whether somebody still wants what is made.
 pub type GoesOn<'a> = &'a dyn Fn() -> bool;
 
@@ -94,7 +117,7 @@ pub fn pack(
     project: &Arc<dyn Storage>,
     key: &SigningKey,
     out: &mut impl Write,
-    mut told: impl FnMut(Making<'_>),
+    told: impl FnMut(Making<'_>),
     goes_on: GoesOn<'_>,
 ) -> Result<Packed, PackError> {
     let mut vfs = Vfs::new();
@@ -106,7 +129,22 @@ pub fn pack(
     let hidden = |path: &RelPath| {
         is_page(path) || path.as_str().split('/').any(|part| part.starts_with('.'))
     };
-    let paths: Vec<_> = paths.filter(|path| !hidden(path)).collect();
+    let paths = paths.filter(|path| !hidden(path)).collect();
+    pack_these(project, &vfs, paths, &|_| None, key, out, told, goes_on)
+}
+
+/// Puts some files of a project into one file. `own` knows those that are not as they lie there.
+#[allow(clippy::too_many_arguments, reason = "both callers are in this crate")]
+fn pack_these(
+    project: &Arc<dyn Storage>,
+    vfs: &Vfs,
+    paths: Vec<RelPath>,
+    own: &dyn Fn(&str) -> Option<Vec<u8>>,
+    key: &SigningKey,
+    out: &mut impl Write,
+    mut told: impl FnMut(Making<'_>),
+    goes_on: GoesOn<'_>,
+) -> Result<Packed, PackError> {
     let mut packed = Packed {
         files: paths.len(),
         ..Packed::default()
@@ -134,6 +172,9 @@ pub fn pack(
     let written = write_package(out, key, paths, |path| {
         if !goes_on() {
             return Err(io::Error::other("stopped"));
+        }
+        if let Some(data) = own(path.as_str()) {
+            return Ok(Content { data, zstd: None });
         }
         let mut data = vfs.read(path, MAX_FILE).map_err(io::Error::other)?;
         if is_picture(path) {

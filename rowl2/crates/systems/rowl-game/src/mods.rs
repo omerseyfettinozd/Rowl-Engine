@@ -67,6 +67,15 @@ pub struct ModFiles {
     plugin: Option<Arc<Plugged>>,
 }
 
+/// What the story has to know of a mod.
+pub fn mod_info(manifest: &Manifest) -> ModInfo {
+    ModInfo {
+        id: manifest.id.clone(),
+        script: manifest.script.clone(),
+        persistent: manifest.permissions.contains(&Permission::PersistentVars),
+    }
+}
+
 impl ModFiles {
     pub(crate) fn inside(vfs: &Arc<Vfs>, folder: String) -> Result<Self, ModError> {
         let path = RelPath::new(&format!("{folder}{MANIFEST}"));
@@ -76,11 +85,7 @@ impl ModFiles {
             error => ModError::Files(error),
         })?;
         let manifest = Manifest::from_json(&file).map_err(ModError::Manifest)?;
-        let info = ModInfo {
-            id: manifest.id.clone(),
-            script: manifest.script.clone(),
-            persistent: manifest.permissions.contains(&Permission::PersistentVars),
-        };
+        let info = mod_info(&manifest);
         Ok(Self {
             vfs: Arc::clone(vfs),
             folder,
@@ -214,6 +219,15 @@ impl Mods {
             resolution: Arc::new(resolution),
             broken: Arc::default(),
         })
+    }
+
+    /// The project itself is a mod that somebody makes: its files are there already, and only what
+    /// it says about itself is added.
+    pub(crate) fn add_self(&mut self, own: ModFiles) {
+        let plugin = own.read_plugin().map(Arc::new);
+        let mut loaded = Vec::clone(&self.loaded);
+        loaded.push(ModFiles { plugin, ..own });
+        self.loaded = Arc::new(loaded);
     }
 
     pub(crate) fn add_broken(&mut self, mut broken: Vec<BrokenMod>) {

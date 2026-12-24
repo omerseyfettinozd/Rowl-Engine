@@ -29,4 +29,5 @@ pub use editor::{Editor, ScreenLook, ScreenShot, StyleLook, Trial, View};
 pub use error::EditError;
 pub use exporting::{ExportOrder, ExportStart, Exporting};
 pub use playing::{Hand, PlayInput, PlayOrder, PlayStart, Playing, Which};
+pub use rowl_pack::{NewMod, NotBegun, begin as begin_mod};
 pub use translate::Translation;

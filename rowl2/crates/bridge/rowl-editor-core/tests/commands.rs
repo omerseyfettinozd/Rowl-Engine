@@ -2965,3 +2965,37 @@ fn achievements_are_made_copied_translated_and_looked_over() {
         ]
     );
 }
+
+#[test]
+fn a_mod_says_what_it_is_step_by_step() {
+    let mut book = Book::new();
+    let manifest = json!({"id": "ada.night", "version": "1.0.0", "rowl_api": "^0",
+        "name": {"tr": "Gece"}, "author": "Ada"});
+    book.write("mod.rowl.json", &manifest);
+    let at = |path: &str| json!({"target": "file:mod.rowl.json", "path": path});
+    let with = |do_: &str, path: &str, value: Json| {
+        let mut command = at(path);
+        command["do"] = do_.into();
+        command["value"] = value;
+        command
+    };
+    book.run(with("set", "/about/tr", json!("Karanlık")));
+    let wrong = |book: &mut Book| {
+        let all = book.ask(json!({"ask": "problems"}));
+        let all = all.as_array().unwrap().clone().into_iter();
+        let mine = all.filter(|one| one["file"] == "mod.rowl.json");
+        mine.map(|one| (one["code"].clone(), one["what"].clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(wrong(&mut book), []);
+    assert_eq!(book.at("file:mod.rowl.json")["about"]["tr"], "Karanlık");
+
+    book.run(with("set", "/version", json!("bir")));
+    book.run(with("set", "/permissions", json!(["fly"])));
+    let known = [("mod.field", "version"), ("mod.permission", "fly")];
+    let known = known.map(|(code, what)| (json!(code), json!(what)));
+    assert_eq!(wrong(&mut book), known);
+    book.try_run(json!({"do": "undo"})).unwrap();
+    assert_eq!(wrong(&mut book), known[..1]);
+    book.check_steps();
+}

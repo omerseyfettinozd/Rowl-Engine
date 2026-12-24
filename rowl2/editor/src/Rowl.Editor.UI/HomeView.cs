@@ -30,6 +30,8 @@ public sealed class HomeView : UserControl
     private readonly StackPanel all = new() { Spacing = 14, MaxWidth = 992, Margin = new Thickness(24, 20, 24, 40) };
     private readonly Border maker = new() { Classes = { "panel" }, Padding = new Thickness(16) };
     private readonly TextBox name = new();
+    private readonly TextBlock called = new() { Text = Words.Get("Home.Name"), Classes = { "second" } };
+    private readonly StackPanel whose = new() { Spacing = 8 };
 
     public HomeView(HomeViewModel model, IProjectPicker projects, Action openFolder, LessonRoom lessons, Action showLessons)
     {
@@ -54,7 +56,7 @@ public sealed class HomeView : UserControl
                 },
             },
         };
-        all.Children.AddRange([head, Notice(), new LessonOffer(lessons, showLessons), Maker(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates()]);
+        all.Children.AddRange([head, Notice(), new LessonOffer(lessons, showLessons), Maker(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates(), OtherGame()]);
         Content = new ScrollViewer { Content = all };
     }
 
@@ -80,7 +82,7 @@ public sealed class HomeView : UserControl
 
     private void OnModel(object? sender, PropertyChangedEventArgs what)
     {
-        if (what.PropertyName == nameof(model.Chosen))
+        if (what.PropertyName == nameof(model.IsMaking))
         {
             ShowMaker();
         }
@@ -88,7 +90,10 @@ public sealed class HomeView : UserControl
 
     private void ShowMaker()
     {
-        maker.IsVisible = model.Chosen is not null;
+        maker.IsVisible = model.IsMaking;
+        whose.IsVisible = model.ModOf is not null;
+        called.Text = Words.Get(model.ModOf is null ? "Home.Name" : "Home.ModName");
+        AutomationProperties.SetName(name, called.Text);
         if (maker.IsVisible)
         {
             Dispatcher.UIThread.Post(() =>
@@ -130,18 +135,28 @@ public sealed class HomeView : UserControl
         name.Name = "NewName";
         name.MaxLength = 200;
         name.Bind(TextBox.TextProperty, new Binding(nameof(model.Name)) { Mode = BindingMode.TwoWay });
-        name.KeyDown += (_, what) =>
+        void OnEnter(object? sender, KeyEventArgs what)
         {
             if (what.Key == Key.Enter && model.CreateCommand.CanExecute(null))
             {
                 what.Handled = true;
                 model.CreateCommand.Execute(null);
             }
-        };
+        }
+        name.KeyDown += OnEnter;
         AutomationProperties.SetName(name, Words.Get("Home.Name"));
+        var author = new TextBox { Name = "NewAuthor", MaxLength = 200 };
+        author.Bind(TextBox.TextProperty, new Binding(nameof(model.Author)) { Mode = BindingMode.TwoWay });
+        author.KeyDown += OnEnter;
+        AutomationProperties.SetName(author, Words.Get("Home.Author"));
+        whose.Children.AddRange([
+            new TextBlock { Text = Words.Get("Home.Author"), Classes = { "second" } },
+            author,
+            new TextBlock { Text = Words.Get("Home.ModHint"), Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap },
+        ]);
         maker.KeyDown += (_, what) =>
         {
-            if (what.Key == Key.Escape)
+            if (what.Key == Key.Escape && model.CancelCommand.CanExecute(null))
             {
                 what.Handled = true;
                 model.CancelCommand.Execute(null);
@@ -168,9 +183,10 @@ public sealed class HomeView : UserControl
             Spacing = 8,
             Children =
             {
-                new TextBlock { [!TextBlock.TextProperty] = new Binding($"{nameof(model.Chosen)}.{nameof(Core.Services.Template.Name)}"), Classes = { "heading" } },
-                new TextBlock { Text = Words.Get("Home.Name"), Classes = { "second" } },
+                new TextBlock { [!TextBlock.TextProperty] = new Binding(nameof(model.MakingWhat)), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap },
+                called,
                 name,
+                whose,
                 new DockPanel
                 {
                     IsVisible = projects.IsOpen,
@@ -214,6 +230,75 @@ public sealed class HomeView : UserControl
         var empty = new TextBlock { Text = Words.Get("Home.Empty"), Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
         empty.Bind(IsVisibleProperty, new Binding(nameof(model.IsEmpty)));
         return new Panel { Children = { empty, cards } };
+    }
+
+    /// <summary>A mod of a game that somebody else made.</summary>
+    private Button OtherGame()
+    {
+        var button = new Button { Name = "ModOfFile", Content = Words.Get("Home.ModOfFile"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };
+        ToolTip.SetTip(button, Words.Get("Home.ModOfFileHint"));
+        AutomationProperties.SetHelpText(button, Words.Get("Home.ModOfFileHint"));
+        button.Click += async (_, _) =>
+        {
+            try
+            {
+                if (TopLevel.GetTopLevel(this)?.StorageProvider is { CanOpen: true } storage
+                    && await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+                    {
+                        Title = Words.Get("Home.ModOfFile"),
+                        // Phones know no such kind of file.
+                        FileTypeFilter = projects.IsOpen ? [new FilePickerFileType(".rowlpkg") { Patterns = ["*.rowlpkg"] }] : null,
+                    }) is [var file, ..])
+                {
+                    using (file)
+                    {
+                        await TakeGameAsync(file);
+                    }
+                }
+            }
+            catch (Exception error) when (error is not OutOfMemoryException)
+            {
+                // What gives the files on phones is another program, which can fail with anything.
+                model.Tell(error.Message);
+            }
+        };
+        return button;
+    }
+
+    /// <summary>The engine needs a path, and phones have none for the files of other programs.</summary>
+    private async Task TakeGameAsync(IStorageFile file)
+    {
+        var name = Path.GetFileNameWithoutExtension(file.Name);
+        if (file.TryGetLocalPath() is { } path)
+        {
+            // Each game has it under the same name; its folder says more.
+            var folder = Path.GetFileName(Path.GetDirectoryName(path));
+            model.ChooseGame(new ModSource(path, name == "game" && !string.IsNullOrEmpty(folder) ? folder : name));
+            return;
+        }
+        var copy = new ModSource(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.rowlpkg"), name, IsCopy: true);
+        var isWhole = false;
+        await model.WorkAsync(async () =>
+        {
+            try
+            {
+                await using var from = await file.OpenReadAsync();
+                await using var to = File.Create(copy.From);
+                await from.CopyToAsync(to);
+                isWhole = true;
+            }
+            finally
+            {
+                if (!isWhole)
+                {
+                    copy.Forget();
+                }
+            }
+        });
+        if (isWhole)
+        {
+            model.ChooseGame(copy);
+        }
     }
 
     private ItemsControl Templates()
@@ -346,6 +431,10 @@ public sealed class HomeView : UserControl
                     Add("Folder", Words.Get("Home.Show"), Show);
                 }
                 Add("Popout", Words.Get("Home.Give"), Give);
+                if (card.CanBeModded)
+                {
+                    Add("Puzzle", Words.Get("Home.MakeMod"), card.MakeMod);
+                }
             }
             Add("Trash", card.RemoveName, () => card.RemoveCommand.Execute(null));
             return menu;

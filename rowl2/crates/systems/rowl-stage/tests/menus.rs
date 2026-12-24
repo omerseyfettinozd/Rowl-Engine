@@ -46,7 +46,7 @@ fn open_for(folder: &Folder, saves: &Arc<MemoryStorage>, languages: &[&str]) -> 
             .iter()
             .map(|&language| language.to_owned())
             .collect(),
-        files: Files::open(&folder.0).unwrap(),
+        files: Files::open(&folder.0).unwrap().with_own_mods().unwrap(),
         saves: Arc::clone(saves) as Arc<dyn Storage>,
         store: None,
         mods: None,
@@ -349,7 +349,7 @@ fn a_game_without_a_beginning_does_not_open() {
     );
     let opened = Play::open(Setup {
         languages: Vec::new(),
-        files: Files::open(&folder.0).unwrap(),
+        files: Files::open(&folder.0).unwrap().with_own_mods().unwrap(),
         saves: Arc::new(MemoryStorage::default()),
         store: None,
         mods: None,
@@ -1153,4 +1153,23 @@ fn a_player_sees_what_there_is_to_achieve() {
         now.contains("2 / 3") && now.contains("Odd|Nobody knows."),
         "{now}"
     );
+}
+
+#[test]
+fn the_title_offers_an_additional_package() {
+    let saves = Arc::new(MemoryStorage::default());
+    let folder = game(json!({"mods": ["ada.more"]}));
+    let mut title = own("title", &[("start", json!({})), ("dance", json!({}))]);
+    title["root"]["children"][1]["when"] = json!("has(installed_mods, 'ada.more')");
+    folder.write("ui/title.screen.json", title);
+    let seen = || {
+        let mut play = open(&folder, &saves);
+        let mut menus = Menus::at_title(&mut play);
+        assert!(!play.playing());
+        buttons(&mut menus)
+    };
+    assert_eq!(seen(), ["start"]);
+    let manifest = json!({"id": "ada.more", "version": "1.0.0", "rowl_api": "^1"});
+    folder.write("mods/ada.more/mod.rowl.json", manifest);
+    assert_eq!(seen(), ["start", "dance"]);
 }

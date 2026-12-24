@@ -37,6 +37,11 @@ public sealed class ExportView : UserControl
     private readonly TextBlock count = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel mistakes = new() { Name = "ExportMistakes", Spacing = 2 };
     private readonly StackPanel made = new() { Name = "ExportMade", Spacing = 6 };
+    private readonly DockPanel identity;
+    private readonly ModSheetView mod;
+    private readonly StackPanel all;
+    private readonly TextBlock what = Label("Export.Targets");
+    private readonly ToggleButton onlyOwn = new() { Name = "ExportOnlyOwn", Classes = { "tab" }, Content = Words.Get("Export.OnlyOwnMods"), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly StackPanel key;
     private readonly Button noKey;
 
@@ -61,7 +66,12 @@ public sealed class ExportView : UserControl
         Put(texts, Label("Export.Version"), 0, 1);
         Put(texts, name, 1, 0);
         Put(texts, version, 1, 1);
-        var identity = new DockPanel { HorizontalSpacing = 12, Children = { icon, texts } };
+        identity = new DockPanel { HorizontalSpacing = 12, Children = { icon, texts } };
+
+        mod = new ModSheetView(model);
+        ToolTip.SetTip(onlyOwn, Words.Get("Export.OnlyOwnModsHint"));
+        AutomationProperties.SetHelpText(onlyOwn, Words.Get("Export.OnlyOwnModsHint"));
+        onlyOwn.Click += (_, _) => _ = model.SetOnlyOwnModsAsync(onlyOwn.IsChecked == true);
 
         var change = Rows.Small("Edit", Words.Get("Export.Change"), ChangeFolder);
         var open = Rows.Small("Folder", Words.Get("Export.Open"), () => _ = OpenAsync(model.Folder));
@@ -95,24 +105,21 @@ public sealed class ExportView : UserControl
         noKey = new Button { Name = "ExportTakeKey", Content = Words.Get("Export.KeyTake"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };
         noKey.Click += (_, _) => _ = TakeKeyAsync();
 
-        Content = new ScrollViewer
+        all = new StackPanel
         {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = new StackPanel
+            Spacing = 14,
+            Margin = new Thickness(16, 14),
+            MaxWidth = 620,
+            Children =
             {
-                Spacing = 14,
-                Margin = new Thickness(16, 14),
-                MaxWidth = 620,
-                Children =
-                {
-                    identity,
-                    new StackPanel { Spacing = 6, Children = { Label("Export.Targets"), targets } },
-                    phone,
-                    new StackPanel { Spacing = 4, IsVisible = model.IsOpen, Children = { Label("Export.Folder"), place } },
-                    known, run, notice, mistakes, made, key, noKey,
-                },
+                identity,
+                new StackPanel { Spacing = 6, Children = { what, targets } },
+                phone, onlyOwn,
+                new StackPanel { Spacing = 4, IsVisible = model.IsOpen, Children = { Label("Export.Folder"), place } },
+                known, run, notice, mistakes, made, key, noKey,
             },
         };
+        Content = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = all };
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -155,9 +162,17 @@ public sealed class ExportView : UserControl
 
     private void Show()
     {
+        what.Text = Words.Get(model.IsMod ? "Export.Mod.What" : "Export.Targets");
         name.Show(model.Name);
         version.Show(model.Version);
         appId.Show(model.AppId);
+        // What a mod is called is written elsewhere, and the game around it cannot be changed.
+        (identity.IsVisible, onlyOwn.IsVisible, onlyOwn.IsChecked) = (!model.IsMod, !model.IsMod && model.Targets.Count > 0, model.OnlyOwnMods);
+        if (model.IsMod && !all.Children.Contains(mod))
+        {
+            all.Children.Insert(1, mod);
+        }
+        mod.Show();
         icon.Content = model.IconFile is { } file ? new Thumb(file, "Image", 54) : new Icon { Kind = "Image", Size = 22 };
         ShowTargets();
         phone.IsVisible = model.Targets.Any(one => one.Id is "android" or "play" && model.IsChosen(one));
@@ -165,7 +180,7 @@ public sealed class ExportView : UserControl
         ToolTip.SetTip(folder, model.Folder);
         count.Text = Words.Get(model.IsWarned && model.Mistakes.Count == 0 ? "Export.Warned" : "Export.Mistakes", model.KnownMistakes);
         known.IsVisible = model.KnownMistakes > 0 && model.Mistakes.Count == 0;
-        start.Content = Words.Get(model.IsWarned ? "Export.Anyway" : "Export.Start");
+        start.Content = Words.Get(model.IsWarned ? "Export.Anyway" : model.IsMod ? "Export.Mod.Start" : "Export.Start");
         var hadFocus = start.IsFocused || stop.IsFocused;
         (start.IsVisible, start.IsEnabled, stop.IsVisible, progress.IsVisible) = (!model.IsBusy, model.CanStart, model.IsBusy, model.IsBusy);
         if (hadFocus)
@@ -421,7 +436,7 @@ public sealed class ExportView : UserControl
     }
 
     /// <summary>A box that writes when somebody leaves it or presses Enter, but only what they changed.</summary>
-    private sealed class Value : TextBox
+    internal sealed class Value : TextBox
     {
         private readonly Func<string, Task> write;
         private string shown = "";
@@ -429,7 +444,7 @@ public sealed class ExportView : UserControl
         public Value(string key, Func<string, Task> write)
         {
             this.write = write;
-            AutomationProperties.SetName(this, Words.Get(key));
+            AutomationProperties.SetName(this, Words.Has(key) ? Words.Get(key) : key);
         }
 
         protected override Type StyleKeyOverride => typeof(TextBox);

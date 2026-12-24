@@ -21,7 +21,8 @@ use rowl_script::{Limits, LuauScripts, ScriptModule};
 use rowl_story::StoryModule;
 use rowl_vfs::{LayerSource, Package, PackageError, PublicKey, Trust, Vfs, VfsError};
 
-pub use mods::{BrokenMod, ModError, ModFiles, Mods};
+pub use mods::{BrokenMod, ModError, ModFiles, Mods, mod_info};
+pub use rowl_mods::{API, MANIFEST, Manifest, Mistake, Permission};
 pub use shelf::{NotInstalled, Shelf, ShelfMod, ShelfRules};
 
 /// No project file comes near this.
@@ -186,7 +187,8 @@ impl Files {
         Ok(files)
     }
 
-    /// The same files with those mods in the project itself that it names.
+    /// The same files with those mods in the project itself that it names, and as the mod that it
+    /// is if it says so.
     pub fn with_own_mods(&self) -> Result<Self, GameError> {
         // What the author has not saved yet may be all there is of the project.
         let wanted = match self.project() {
@@ -205,12 +207,28 @@ impl Files {
         broken.retain(|(folder, _)| wanted.contains(folder));
         let mut files = self.with_mods(good, &wanted)?;
         files.mods.add_broken(broken);
+        match ModFiles::inside(&self.vfs, String::new()) {
+            Ok(own) => files.mods.add_self(own),
+            Err(ModError::NoManifest) => {}
+            Err(error) => files.mods.add_broken(vec![(MANIFEST.to_owned(), error)]),
+        }
         Ok(files)
     }
 
     /// The mods that are loaded.
     pub fn mods(&self) -> &Mods {
         &self.mods
+    }
+
+    /// Every file of the project itself, in the order of their paths.
+    pub fn paths(&self) -> Result<Vec<RelPath>, GameError> {
+        let files = self.vfs.files().map_err(GameError::Files)?;
+        Ok(files.into_iter().map(|file| file.path).collect())
+    }
+
+    /// A file of the project itself.
+    pub fn read(&self, path: &RelPath, max_len: u64) -> Result<Vec<u8>, GameError> {
+        self.vfs.read(path, max_len).map_err(GameError::Files)
     }
 
     /// The content of those files that say how the game goes, by path. Pictures and sounds are
@@ -386,7 +404,7 @@ fn manifest(name: &str) -> Result<ModuleManifest, GameError> {
 
 /// Whether [`Files::story`] has the file with this path.
 pub fn is_story(path: &str) -> bool {
-    kind_of_path(path).is_some() || is_script(path)
+    kind_of_path(path).is_some() || is_script(path) || path == MANIFEST
 }
 
 fn is_script(path: &str) -> bool {
