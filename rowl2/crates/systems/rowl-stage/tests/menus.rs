@@ -3,6 +3,8 @@
 
 mod common;
 
+use std::fs;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,6 +14,7 @@ use rowl_game::Files;
 use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_schema::Value;
 use rowl_stage::{Menus, Play, Setup, Wish};
+use rowl_text::{Look, Markup, Typesetter};
 use rowl_ui::{Kind, Way};
 use serde_json::{Value as Json, json};
 
@@ -818,12 +821,12 @@ fn a_player_chooses_the_language() {
     let open_language = ("screen", text("language"));
     press_with(&mut menus, &mut play, "open", open_language.clone());
     let texts = menus.view().unwrap().texts();
-    assert_eq!(texts, ["Dil", "Türkçe", "✓", "Deutsch", "Kapat"]);
+    assert_eq!(texts, ["Dil", "Türkçe", "●", "Deutsch", "Kapat"]);
 
     // Everything that is open changes at once, and the button stays chosen.
     press_with(&mut menus, &mut play, "set", ("value", text("de")));
     let texts = menus.view().unwrap().texts();
-    assert_eq!(texts, ["Sprache", "Türkçe", "Deutsch", "✓", "Zu"]);
+    assert_eq!(texts, ["Sprache", "Türkçe", "Deutsch", "●", "Zu"]);
     let chosen = menus.view().unwrap().choose().unwrap();
     assert_eq!(chosen.with.get("value"), Some(&text("de")));
     assert_eq!(
@@ -1034,6 +1037,29 @@ fn high_contrast_can_be_read() {
             assert!(
                 contrast >= 4.5,
                 "{name}: {contrast} for {letter:?} on {behind:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_fonts_have_every_letter_of_the_screens() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut setter = Typesetter::new(0);
+    for part in ["screens", "words"] {
+        for file in fs::read_dir(folder.join(part)).unwrap() {
+            let path = file.unwrap().path();
+            // The names in these files are read, too; that does no harm.
+            let text = Markup {
+                text: fs::read_to_string(&path).unwrap().replace('\n', " "),
+                ..Markup::default()
+            };
+            let block = setter.lay_out(&text, &Look::default(), 1e6);
+            assert!(
+                block.missing.is_empty(),
+                "{}: {:?}",
+                path.display(),
+                block.missing
             );
         }
     }

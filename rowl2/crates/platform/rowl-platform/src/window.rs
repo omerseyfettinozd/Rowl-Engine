@@ -13,7 +13,7 @@ use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopBuilder};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::{KeyCode, NativeKeyCode, PhysicalKey};
 use winit::window::{Fullscreen, WindowId};
 
 use crate::input::{Button, Pointer, PointerKind, Raw};
@@ -394,12 +394,19 @@ impl Inputs {
     }
 }
 
-/// The name of a key in the web standard. The library has the same names but for two.
+/// The number Android has for the key that goes back (`AKEYCODE_BACK`).
+const ANDROID_BACK: u32 = 4;
+
+/// The name of a key in the web standard. The library has the same names but for two, and none for
+/// the key of a phone that goes back.
 fn key_name(key: PhysicalKey) -> Option<String> {
     match key {
         PhysicalKey::Code(KeyCode::SuperLeft) => Some("MetaLeft".to_owned()),
         PhysicalKey::Code(KeyCode::SuperRight) => Some("MetaRight".to_owned()),
         PhysicalKey::Code(code) => Some(format!("{code:?}")),
+        PhysicalKey::Unidentified(NativeKeyCode::Android(ANDROID_BACK)) => {
+            Some("BrowserBack".to_owned())
+        }
         PhysicalKey::Unidentified(_) => None,
     }
 }
@@ -557,7 +564,10 @@ mod tests {
         assert_eq!(name(KeyCode::ArrowLeft), "ArrowLeft");
         assert_eq!(name(KeyCode::SuperLeft), "MetaLeft");
         assert_eq!(name(KeyCode::SuperRight), "MetaRight");
-        let unknown = winit::keyboard::NativeKeyCode::Unidentified;
-        assert_eq!(key_name(PhysicalKey::Unidentified(unknown)), None);
+        let native = |code| key_name(PhysicalKey::Unidentified(code));
+        assert_eq!(native(NativeKeyCode::Unidentified), None);
+        let back = native(NativeKeyCode::Android(ANDROID_BACK));
+        assert_eq!(back.as_deref(), Some("BrowserBack"));
+        assert_eq!(native(NativeKeyCode::Android(82)), None);
     }
 }

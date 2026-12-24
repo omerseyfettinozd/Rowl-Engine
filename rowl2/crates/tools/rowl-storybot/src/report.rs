@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use rowl_stage::TextProblem;
 use rowl_story::{StoryError, When};
 use rowl_util::{Coded, Id};
 use serde_json::{Value as Json, json};
@@ -29,13 +30,24 @@ struct Finding {
 }
 
 /// Puts everything together.
-pub fn report(game: &Game, walk: &Walk, engine: &EngineResult) -> Report {
+pub fn report(game: &Game, walk: &Walk, engine: &EngineResult, texts: &[TextProblem]) -> Report {
     let mut findings = Vec::new();
     for problem in game.project.problems() {
         findings.push(Finding {
             code: problem.code().to_string(),
             place: problem.path().to_owned(),
             message: problem.message().to_owned(),
+            way: Vec::new(),
+        });
+    }
+    for text in texts {
+        findings.push(Finding {
+            code: "text".to_owned(),
+            place: text
+                .scene
+                .map_or("a name", |scene| game.title(scene))
+                .to_owned(),
+            message: text.to_string(),
             way: Vec::new(),
         });
     }

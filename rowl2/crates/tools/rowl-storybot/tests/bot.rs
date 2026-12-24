@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use rowl_stage::{Mistake, TextProblem};
 use rowl_storybot::{Game, GameError, Limits, Report, explore, play, report};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
@@ -84,7 +85,7 @@ fn run(scenes: Vec<(String, Json)>, limits: Limits) -> Report {
     let game = game(scenes).unwrap();
     let walk = explore(&game, limits);
     let engine = play(&game, &walk, u64::MAX).unwrap();
-    report(&game, &walk, &engine)
+    report(&game, &walk, &engine, &[])
 }
 
 /// Code and place of every finding.
@@ -273,7 +274,7 @@ fn scripts_open_ways() {
     let game = Game::new(files).unwrap();
     let walk = explore(&game, Limits::default());
     let engine = play(&game, &walk, u64::MAX).unwrap();
-    let report = report(&game, &walk, &engine);
+    let report = report(&game, &walk, &engine, &[]);
     let found = found(&report);
     let expected = [
         ("bot.never_open".to_owned(), "m".to_owned()),
@@ -423,4 +424,22 @@ fn every_side_of_the_dice_is_tried() {
     assert_eq!(report.json["seen"]["scenes"], json!({"seen": 7, "all": 7}));
     // What seldom happens may have been missed.
     assert_eq!(report.json["complete"], false);
+}
+
+#[test]
+fn mistakes_in_texts_are_told_with_their_scene() {
+    let game = game(vec![scene("a", &[], &[])]).unwrap();
+    let walk = explore(&game, Limits::default());
+    let engine = play(&game, &walk, u64::MAX).unwrap();
+    let wrong = |scene| TextProblem {
+        scene,
+        language: "ja".to_owned(),
+        what: Mistake::Letters(['漢'].into()),
+    };
+    let scene: Id = id("a").parse().unwrap();
+    let report = report(&game, &walk, &engine, &[wrong(Some(scene)), wrong(None)]);
+    assert_eq!(found(&report), [pair("text", "a"), pair("text", "a name")]);
+    let told = "- `text` a: no font has 漢; put one in assets/fonts (ja)\n";
+    assert!(report.text.contains(told), "{}", report.text);
+    assert_eq!(report.problems, 2);
 }

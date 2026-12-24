@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rowl_frame::{DrawList, Viewport};
@@ -102,6 +103,8 @@ pub struct Player {
     /// Nobody can see the window, so nothing of the story goes by.
     hidden: bool,
     failed: u32,
+    /// Letters that no font has and that the log told of.
+    boxes: BTreeSet<char>,
     /// The graphics card or the surface of the window has to be opened again.
     broken: bool,
     over: bool,
@@ -118,6 +121,18 @@ impl Player {
         // Without a title there is nothing to come back to.
         new.reopen = new.menus.name().is_some().then_some(reopen);
         Ok(new)
+    }
+
+    /// Writes down letters that are seen as boxes, each once.
+    fn tell_boxes(&mut self) {
+        let mut missing = self.talk.missing();
+        if let Some(menu) = self.menus.view() {
+            missing.extend(menu.missing());
+        }
+        missing.retain(|letter| self.boxes.insert(*letter));
+        if !missing.is_empty() {
+            tracing::warn!("no font has {missing:?}; put one in assets/fonts");
+        }
     }
 
     /// Goes on from a save instead of the title. Tells whether it could be read.
@@ -165,6 +180,7 @@ impl Player {
             rest: None,
             hidden: false,
             failed: 0,
+            boxes: BTreeSet::new(),
             broken: false,
             over: false,
             pictures: 0,
@@ -851,6 +867,7 @@ impl WindowApp for Player {
             }
         }
         if self.shown.as_ref() != Some(&self.list) {
+            self.tell_boxes();
             window.redraw();
         } else if let Some(name) = self.ahead.pop() {
             // One at a time while the player reads, so that a click never waits for long.

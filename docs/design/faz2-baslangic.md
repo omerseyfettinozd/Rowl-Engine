@@ -282,6 +282,37 @@ end)
 - `rowl.on` içindeki işlevler çağrılar arasında bir şey saklamaz; kalıcı olan yalnız değişkenlerdir.
 - **Eksik:** genel betik API kaydı (`ScriptApiDesc`), şema göç betikleri, bu crate'in Android/web/iOS sınaması.
 
+### İş 75: eşitlik turu (2026-12-24)
+
+Envanterdeki Faz 2 satırları koddan tek tek yoklandı. `tests/tour/tour.py` oyuncunun özelliklerini gösteren üç sahnelik bir oyun üretir; Android 16 emülatöründe elle oynandı: ayarlar, dil değiştirme, zengin yazı, karakterler, geçiş, kamera, betik, zar, kilitli seçenek, kaydet/yükle, geri tuşu, arka plan.
+
+**Bulunan ve düzeltilen hatalar:**
+
+- Telefonda oyun arka plana gidince ses sürüyordu. Artık durur, dönünce kaldığı yerden sürer. Masaüstünde pencere arkada kalınca bilerek susmaz.
+- Android'in geri tuşu yutuluyordu; artık `Esc` ile aynı işi yapar.
+- Dil ekranındaki seçim işareti motorun yazı tiplerinde yoktu, kutu görünüyordu. Hazır ekranların bütün harflerini yoklayan sınama eklendi.
+- Yanlış yazı etiketi ve hiçbir yazı tipinde olmayan harf yazara söylenmiyordu. `rowl_stage::proofread` bütün dillerdeki satırları, seçenekleri ve adları okur; `rowl-storybot` bunları `text` koduyla sayar. Oyuncu da eksik harfi günlüğe bir kez yazar.
+- Geliştirme sırasında oyuncu olay kaydı yazmıyordu. Proje klasörü oynanınca `user_state/rowl/telemetry/player` altına yazılır; paketlenmiş oyunda kapalıdır. `--telemetry <klasör>` ile her zaman açılır. Kayıt bu bilgisayarda kalır.
+- `--slot <ad>` oyunu bir kayıttan başlatır.
+- Dönüştürücü, artık çağrılmayan `on_update` işlevi için uyarır.
+
+**Bilerek farklı ya da sonraya kalan:**
+
+| Satır | Durum |
+|---|---|
+| OY-18b yuva sayısı | Yazarın `saves` ekranındaki `per_page` ve `pages` değerleridir; eski ayar dönüştürme raporuna yazılır |
+| OY-19 `0`–`9` ile yuva | Yok; yuva ok tuşlarıyla, fareyle ya da dokunarak seçilir |
+| OY-30 bölümün tembel yüklenmesi | Yok; 5000 sahne 131 ms'de açılıyor |
+| OY-57 sistem yazı tipi yedeği | Bilerek kapalı: oyun her cihazda aynı görünmeli. Çince, Japonca, Korece için yazar yazı tipi ekler; eksikse storybot söyler |
+| OY-60 ses havuzu | Aynı anda en çok 64 ses |
+| OY-67 ses ölçümü | Faz 3, karıştırıcı paneliyle |
+| HK-07 `on_update` | Bilerek yok; yerine süreli `rowl.set` |
+| VP-09 varlık kökeni | Faz 3, varlık paneliyle |
+| GT-02 dünya sorgusu | Faz 3, editörün konsoluyla |
+| OY-36 | Faz 6 |
+
+**Denenmedi:** gerçek telefonda bu ekranlar (yalnız emülatör), Windows, macOS.
+
 ### Yazarın yazı tipleri (2026-12-24)
 
 - Dosya `assets/fonts/` içine konur (`.ttf`, `.otf`, `.ttc`); sayısı sınırsızdır. **Dosyanın uzantısız adı yazı tipinin adıdır;** alt klasördeyse klasörüyle (`baslik/kalin`). Büyük-küçük harf önemlidir. Dosyadaki aile adı da kullanılabilir.

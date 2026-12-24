@@ -3291,6 +3291,7 @@ dependencies = [
  "rowl-save",
  "rowl-schema",
  "rowl-script",
+ "rowl-stage",
  "rowl-story",
  "rowl-util",
  "serde_json",

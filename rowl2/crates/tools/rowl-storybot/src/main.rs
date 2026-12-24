@@ -5,6 +5,8 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use rowl_game::Files;
+use rowl_stage::proofread;
 use rowl_storybot::{Game, Limits, explore, play, report};
 
 /// About a minute.
@@ -14,7 +16,9 @@ fn run(folder: &str, json: Option<&String>) -> Result<usize, String> {
     let game = Game::open(Path::new(folder)).map_err(|error| error.to_string())?;
     let walk = explore(&game, Limits::default());
     let engine = play(&game, &walk, MAX_FRAMES).map_err(|error| error.to_string())?;
-    let report = report(&game, &walk, &engine);
+    let files = Files::open(Path::new(folder)).map_err(|error| error.to_string())?;
+    let texts = proofread(&files).map_err(|error| error.to_string())?;
+    let report = report(&game, &walk, &engine, &texts);
     print!("{}", report.text);
     if let Some(path) = json {
         let text = format!("{:#}\n", report.json);

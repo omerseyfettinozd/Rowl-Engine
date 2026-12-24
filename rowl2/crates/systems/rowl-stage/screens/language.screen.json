@@ -92,7 +92,7 @@
               {
                 "id": "59c9f9a4-ae69-58d2-9d1c-41fef796ed1e",
                 "type": "text",
-                "text": "✓",
+                "text": "●",
                 "when": "chosen",
                 "look": {
                   "color": "#7dd3fc",

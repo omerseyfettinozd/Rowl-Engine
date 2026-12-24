@@ -487,6 +487,11 @@ fn declare_variables<'a>(
             }
         }
     }
+    if scripts.iter().any(|code| code.contains("on_update")) {
+        let message = "scripts use `on_update`, which is not called any more; \
+                       `rowl.set` with a time changes something bit by bit";
+        report.warn(&story.file, "", message);
+    }
     for name in scripts.into_iter().flat_map(script_variables) {
         if !kinds.contains_key(name) {
             // For scripts every variable was a text; numbers still fit.

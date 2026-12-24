@@ -65,7 +65,7 @@ def options(scene, *all_options):
     for number, (english, turkish, to, extra) in enumerate(all_options):
         ident = key(f"{scene}/option/{number}")
         texts[ident] = turkish
-        made.append({"id": ident, "text": english, "to": key(to), **extra})
+        made.append({"id": ident, "content_id": ident, "text": english, "to": key(to), **extra})
     return obj(scene, "Choice", choice={"options": made})
 
 
@@ -122,9 +122,11 @@ scene("light", [
         ("Music and rain are heard. The camera moves slowly to the right.",
          "Müzik ve yağmur duyulur. Kamera yavaşça sağa kayar.", {}),
         ("Letters: <b>bold</b>, <i>slanted</i>, <u>underlined</u>, <color=#ffcc44>gold</color>, "
-         "<size=1.4>large</size>, <wave>waves</wave>, <shake>shaking</shake>.",
+         "<size=48>large</size>, <wave speed=2 amplitude=4>waves</wave>, "
+         "<shake intensity=3>shaking</shake>.",
          "Harfler: <b>kalın</b>, <i>eğik</i>, <u>altı çizili</u>, <color=#ffcc44>altın</color>, "
-         "<size=1.4>büyük</size>, <wave>dalga</wave>, <shake>titreme</shake>.", {}),
+         "<size=48>büyük</size>, <wave speed=2 amplitude=4>dalga</wave>, "
+         "<shake intensity=3>titreme</shake>.", {}),
         ("She is half clear now.", "Şimdi yarı saydam.", {"expression": "far"}),
         **by("leyla")),
 ], ("dark", None))

@@ -398,6 +398,10 @@ fn variables_of_scripts_are_declared() {
     files.insert("Assets/scripts/a.lua".into(), file.into());
     files.insert("Assets/notes.txt".into(), "var_get('note')".into());
     let out = converted(&files);
+    assert!(!warnings(&out).iter().any(|w| w.contains("on_update")));
+    let file = "function on_update(seconds) end";
+    files.insert("Assets/scripts/b.lua".into(), file.into());
+    assert_warns(&converted(&files), &["`on_update`", "not called"]);
     let variables = json(&out, "variables.json");
     let variables = variables["variables"].as_array().unwrap();
     let mut found: Vec<_> = variables
