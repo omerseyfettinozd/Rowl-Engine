@@ -56,3 +56,14 @@ Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünüm
 
 ## 4. İlerleme
 
+| İş | Commit | Ne oldu |
+|---|---|---|
+| 76 | `421a401` | Kalıcı geçmiş deposu (`rowl-history`): geri alma, editör kapanıp açılınca da sürer. |
+| 77–79 | `539d225` | Komut çekirdeği (`rowl-editor-core`), köprüde tek komut ve tek soru kapısı, arama, kullanım yerleri, canlı denetim. 1000 sahnede: açılış 191 ms, bir değişiklik 0,5 ms, sorunlar ~150 ms, arama 18 ms. |
+| 80 | `092aef0` | Varlıklar: içe alma, ad değiştirme, değiştirme, silme. Küçük resimler iş 89'da. |
+| 81 | `702e96b` | Tema: 40 rengin her biri seçilir ve geri alınır, okunmayan renk söylenir; yüksek karşıtlık, ölçek, azaltılmış hareket. |
+| 82 | `dce808b` | Döşeme: her panel sekmesinden, Alt ile her yerinden ya da klavyeyle taşınır; yüzen paneller, ayrı pencereler, çalışma alanları. Kurallar 30 bin rastgele adımla sınandı. |
+| 83 | `22eaa40` | Ctrl+K listesi, seçilebilir kısayollar, dil dosyasıyla yeni editör dili, sağdan sola düzen. |
+
+Açık kalanlar: döşeme ve ayarlar Android emülatöründe denenmedi (APK iş 81'de derlendi); ayrı pencere gerçek
+masaüstünde denenmedi, yalnız ekransız sınandı; sorun iletileri İngilizce (iş 97).
