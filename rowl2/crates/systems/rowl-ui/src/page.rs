@@ -1,11 +1,13 @@
 use std::fmt;
+use std::sync::Arc;
 
 use rowl_frame::Rect;
 use rowl_schema::Value;
 use rowl_util::Id;
-use taffy::{AvailableSpace, NodeId, Position, Size, Style, TaffyTree};
+use taffy::{AvailableSpace, NodeId, Position, Size, TaffyTree};
 
 use crate::Data;
+use crate::layout::style;
 use crate::scroll::Scroll;
 use crate::sheet::{Kind, Part, Sheet, Test};
 
@@ -56,7 +58,7 @@ pub struct Piece {
     /// It is in something that scrolls, and cannot be seen outside of this.
     pub clip: Option<Rect>,
     scope: Option<usize>,
-    style: Style,
+    layout: Arc<Data>,
 }
 
 impl Piece {
@@ -215,7 +217,7 @@ impl Page {
             scroll: part.scroll,
             clip: None,
             scope: place.scope,
-            style: part.style.clone(),
+            layout: Arc::clone(&part.layout),
         });
         let inside = Place {
             parent: Some(self.pieces.len() - 1),
@@ -239,7 +241,8 @@ impl Page {
         tree.disable_rounding();
         let mut nodes: Vec<NodeId> = Vec::with_capacity(self.pieces.len());
         for (at, piece) in self.pieces.iter().enumerate() {
-            let mut style = piece.style.clone();
+            // Whoever read the screen has heard what is wrong with it.
+            let mut style = style(&piece.layout, &mut |_| {});
             if piece.parent.is_none() {
                 style.size = size_of(size);
                 // There is nothing around it that it could be moved in.

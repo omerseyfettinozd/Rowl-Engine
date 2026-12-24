@@ -1,9 +1,10 @@
 use std::fmt;
+use std::sync::Arc;
 
 use rowl_schema::{Screen, ScreenNode, Value};
 use rowl_story::Condition;
 use rowl_util::Id;
-use taffy::style::{Overflow, Style};
+use taffy::style::Overflow;
 
 use crate::Data;
 use crate::layout::style;
@@ -80,7 +81,8 @@ pub(crate) struct Part {
     pub when: Test,
     pub enabled: Test,
     pub each: Option<String>,
-    pub style: Style,
+    /// A `Style` could not be sent to another thread.
+    pub layout: Arc<Data>,
     pub scroll: Option<Scroll>,
     pub look: Data,
     pub children: Vec<Part>,
@@ -125,8 +127,8 @@ fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> 
     }
     let when = test(node.when.as_deref(), "when", &mut complain);
     let enabled = test(node.enabled.as_deref(), "enabled", &mut complain);
-    let style = style(&node.layout, &mut complain);
-    let scroll = (style.overflow.y == Overflow::Scroll).then(|| Scroll {
+    let scrolls = style(&node.layout, &mut complain).overflow.y == Overflow::Scroll;
+    let scroll = scrolls.then(|| Scroll {
         end: matches!(node.layout.get("scroll"), Some(Value::Text(text)) if text == "end"),
         ..Scroll::default()
     });
@@ -140,10 +142,9 @@ fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> 
         .collect();
     if scroll.is_some() {
         // There is always room for them, so they need not become smaller.
-        for (child, node) in children.iter_mut().zip(&node.children) {
-            if !node.layout.contains_key("shrink") {
-                child.style.flex_shrink = 0.0;
-            }
+        for child in &mut children {
+            let layout = Arc::make_mut(&mut child.layout);
+            layout.entry("shrink".to_owned()).or_insert(Value::Int(0));
         }
     }
     Part {
@@ -155,7 +156,7 @@ fn part(node: &ScreenNode, in_button: bool, complaints: &mut Vec<Complaint>) -> 
         when,
         enabled,
         each: node.each.clone(),
-        style,
+        layout: Arc::new(node.layout.clone()),
         look: node.look.clone(),
         scroll,
         children,
