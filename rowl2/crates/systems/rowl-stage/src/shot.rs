@@ -85,6 +85,17 @@ pub struct Studio {
     picture: Option<([u32; 2], Picture)>,
 }
 
+/// Which moment a picture shows.
+#[derive(Clone, Copy)]
+enum When<'a> {
+    /// Everything is at rest.
+    Still,
+    /// One after the other, see [`Studio::moment`].
+    Live(Duration),
+    /// See [`Studio::at`].
+    At(Duration, Option<&'a Play>),
+}
+
 /// A picture that a [`Studio`] made.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shot {
@@ -139,7 +150,28 @@ impl Studio {
         now: Duration,
         size: [u32; 2],
     ) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems, objects) = self.paint(play, None, size, Some(now))?;
+        let (gpu, picture, problems, objects) = self.paint(play, None, size, When::Live(now))?;
+        Ok(Shot {
+            size,
+            rgba: picture.read(gpu)?,
+            problems,
+            objects,
+        })
+    }
+
+    /// What a window of `size` shows so long after the scene began, with all that is said in the
+    /// line. Nothing before counts: the same question has the same answer. The scene takes the
+    /// place of that of `before`, or of nothing at all. A change that [`moment`](Self::moment) shows
+    /// just then has to begin again.
+    pub fn at(
+        &mut self,
+        play: &Play,
+        before: Option<&Play>,
+        time: Duration,
+        size: [u32; 2],
+    ) -> Result<Shot, RenderError> {
+        let (gpu, picture, problems, objects) =
+            self.paint(play, None, size, When::At(time, before))?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
@@ -150,7 +182,7 @@ impl Studio {
 
     /// What a window of `size` would show now, with all that is said in the line.
     pub fn shot(&mut self, play: &Play, size: [u32; 2]) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems, objects) = self.paint(play, None, size, None)?;
+        let (gpu, picture, problems, objects) = self.paint(play, None, size, When::Still)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
@@ -166,7 +198,8 @@ impl Studio {
         screen: &mut ScreenView,
         size: [u32; 2],
     ) -> Result<Shot, RenderError> {
-        let (gpu, picture, problems, objects) = self.paint(play, Some(screen), size, None)?;
+        let (gpu, picture, problems, objects) =
+            self.paint(play, Some(screen), size, When::Still)?;
         Ok(Shot {
             size,
             rgba: picture.read(gpu)?,
@@ -183,7 +216,7 @@ impl Studio {
         screen: Option<&mut ScreenView>,
         size: [u32; 2],
     ) -> Result<Vec<u8>, RenderError> {
-        let (gpu, picture, problems, _) = self.paint(play, screen, size, None)?;
+        let (gpu, picture, problems, _) = self.paint(play, screen, size, When::Still)?;
         for problem in problems {
             tracing::warn!("{problem}");
         }
@@ -196,28 +229,51 @@ impl Studio {
         play: &Play,
         mut screen: Option<&mut ScreenView>,
         size: [u32; 2],
-        moment: Option<Duration>,
+        when: When<'_>,
     ) -> Result<(&Gpu, &Picture, Vec<String>, Vec<Placed>), RenderError> {
         let (gpu, painter) = (&self.gpu, &mut self.painter);
         let picture = match self.picture.take_if(|(was, _)| *was == size) {
             Some((_, picture)) => picture,
             None => Picture::new(gpu, size)?,
         };
-        let now = moment.unwrap_or_default();
-        let mut still = Motion::default();
-        let motion = match moment {
-            Some(_) => &mut self.motion,
-            None => &mut still,
+        let now = match when {
+            When::Still => Duration::ZERO,
+            When::Live(now) | When::At(now, _) => now,
         };
-        let before = motion.refresh(play, |name| self.images.get(name));
-        self.talk.refresh(play, now);
-        if moment.is_none() {
+        let mut own = Motion::default();
+        let live = matches!(when, When::Live(_));
+        let motion = if live { &mut self.motion } else { &mut own };
+        if let When::At(_, Some(before)) = when {
+            motion.refresh(before, |name| self.images.get(name));
             motion.finish();
-            self.talk.finish(now);
-        } else if let Some(before) = before {
+            self.images.speak(painter, before.catalog().language());
+            let shown = before.view().into_iter().flat_map(|view| view.images());
+            let more = motion.images(Duration::ZERO);
+            let shown = shown.chain(more.iter().map(String::as_str));
+            // What is wrong with that scene is told where it is shown itself.
+            self.images.prepare(gpu, painter, shown, before.images());
+            motion.draw(Duration::ZERO, |name| self.images.get(name));
+            motion.leave();
+        }
+        let before = motion.refresh(play, |name| self.images.get(name));
+        // A clock that anybody may turn back is not for what is said.
+        let spoken = if live { now } else { Duration::ZERO };
+        self.talk.refresh(play, spoken);
+        match when {
+            When::Still => motion.finish(),
+            // It begins when it is seen for the first time.
+            When::At(..) => drop(motion.draw(Duration::ZERO, |_| None)),
+            When::Live(_) => {}
+        }
+        if !live {
+            self.talk.finish(spoken);
+        }
+        if let Some(before) = before
+            && !matches!(when, When::Still)
+        {
             keep_before(gpu, painter, &before, size)?;
         }
-        motion.set_talking(self.talk.typing(now));
+        motion.set_talking(self.talk.typing(spoken));
         let more = motion.images(now);
         let mut problems = Vec::new();
         self.images.speak(painter, play.catalog().language());
@@ -239,14 +295,15 @@ impl Studio {
         if let Some(part) = motion.new_parts() {
             painter.set_part(gpu, &part)?;
         }
-        if moment.is_none() {
-            // There is one vignette for both.
-            self.motion.round = None;
-        } else if !motion.changes() {
+        if !matches!(when, When::Still) && !motion.changes() {
             painter.remove_image(Motion::BEFORE);
         }
+        if !live {
+            // There is one vignette for all.
+            self.motion.round = None;
+        }
         let (talk, images) = (&mut self.talk, &self.images);
-        let mut list = compose(&scene, talk, now, size, images);
+        let mut list = compose(&scene, talk, spoken, size, images);
         for part in talk.new_parts() {
             painter.set_part(gpu, &part)?;
         }

@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Flow;
+using Rowl.Editor.Core.Motion;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Stage;
@@ -947,6 +948,95 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task An_animation_is_made_on_the_timeline()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-6").TryRun());
+        window.UpdateLayout();
+        var motion = Panel<MotionViewModel>(BuiltInPanels.Motion);
+        await Until(() => motion is { HasScene: true, IsSettled: true, Drawn: > 0 }, "the scene");
+        var scene = await shell.Services!.Project.SceneAsync(shell.Services.Selection.Scene!);
+        var who = scene.Objects.First(one => one.Components.Any(part => part.Type == "rowl.sprite"));
+        shell.Services.Selection.SelectObject(who.Id);
+        await Until(() => motion.IsSettled && motion.Groups.Any(one => one.Object == who.Id), "the object");
+        MotionGroup Group() => motion.Groups.Single(one => one.Object == who.Id);
+        motion.AddTrack(Group(), "x");
+        await Until(() => motion.IsSettled && motion.Lane is not null, "a track");
+        motion.AddTrack(Group(), "rotation");
+        motion.Offers(motion.Groups[0]).Single(offer => offer.Name == Words.Get("Motion.Transition")).Run!();
+        await Until(() => motion.IsSettled && Group().Lanes.Count >= 2 && motion.Groups[0].Lanes.Count > 0, "a transition");
+        window.UpdateLayout();
+        LaneView Row(Lane lane) => All<LaneView>().Single(one => one.Id == lane.Id);
+        Lane Track() => Group().Lanes.First(lane => lane.Channel == "x");
+
+        // The last key goes to the right, and one more comes where somebody clicks twice.
+        var row = Row(Track());
+        Point At(double time) => row.TranslatePoint(new Point(row.At(time), row.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(At(1), MouseButton.Left);
+        Assert.Equal((Track().Id, 1), (motion.Lane, motion.Key));
+        window.MouseMove(At(1.25));
+        window.MouseMove(At(1.5));
+        Assert.True(motion.IsHeld);
+        window.MouseUp(At(1.5), MouseButton.Left);
+        await Until(() => motion.IsSettled && Track().Keys[1].Time == 1.5, "it is written");
+        Assert.Equal(1.5, motion.Time);
+        foreach (var _ in new[] { 1, 2 })
+        {
+            window.MouseDown(At(0.7), MouseButton.Left);
+            window.MouseUp(At(0.7), MouseButton.Left);
+        }
+        await Until(() => motion.IsSettled && Track().Keys.Count == 3, "a third key");
+        Assert.Equal(0.7, Track().Keys[1].Time, 2);
+
+        // Its value is written below, and the keyboard does the rest.
+        window.UpdateLayout();
+        var value = All<TextBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == Words.Get("Schema.Animation.Tracks.Keys.Value"));
+        value.Focus();
+        value.Text = "-260";
+        await Until(() => motion.IsSettled && Track().Keys[1].Value == -260, "its value");
+        row = Row(Track());
+        row.Focus();
+        window.KeyPress(Key.Right, RawInputModifiers.Control, PhysicalKey.ArrowRight, null);
+        await Until(() => motion.IsSettled && Track().Keys[1].Time > 0.71, "a little later");
+        window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        Assert.Equal(2, motion.Key);
+        window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+        motion.Bend(Curves.Bezier(0.2, 0.9, 0.3, 1.2));
+        motion.Leave(keep: true);
+        await Until(() => motion.IsSettled && motion.Easing!.StartsWith("bezier", StringComparison.Ordinal), "its curve");
+        motion.GoTo(0.4);
+        await Until(() => motion.IsSettled, "that moment");
+        window.UpdateLayout();
+        Look("motion");
+        row.Focus();
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Assert.True(motion.IsPlaying);
+        var drawn = motion.Drawn;
+        await Until(() => motion.Drawn > drawn + 3, "it moves");
+
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Assert.False(motion.IsPlaying);
+        window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+        await Until(() => motion.IsSettled && Track().Keys.Count == 2, "the key is gone");
+
+        // Behind another panel nothing is drawn.
+        Assert.True(shell.Actions.Find("workspace-1").TryRun());
+        window.UpdateLayout();
+        await Until(() => motion.IsSettled, "nothing more");
+        drawn = motion.Drawn;
+        motion.GoTo(1);
+        await Until(() => motion.IsSettled, "nothing at all");
+        Assert.Equal(drawn, motion.Drawn);
+        Assert.True(shell.Actions.Find("workspace-6").TryRun());
+        (window.Width, window.Height) = (390, 780);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        await Until(() => motion.IsSettled && motion.Drawn > drawn, "it is seen again");
+        Look("motion-phone");
+    }
+
+    [AvaloniaFact]
     public async Task A_character_is_made_from_images()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
@@ -1571,7 +1661,7 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         Assert.Equal("own-1", shell.Desk.Current);
         Assert.Empty(All<BoxView>());
-        var made = Choice("Alan 6");
+        var made = Choice("Alan 7");
         var menu = (MenuFlyout)made.ContextFlyout!;
         menu.ShowAt(made);
         ((MenuItem)menu.Items[0]!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
@@ -1588,7 +1678,7 @@ public sealed class EditorTests : IDisposable
         Assert.Equal("write", shell.Desk.Current);
         Look("workspaces");
         shell.Arrange(desk => desk.RemoveWorkspace("own-1"));
-        Assert.Equal(5, shell.Desk.Workspaces.Count);
+        Assert.Equal(6, shell.Desk.Workspaces.Count);
     }
 
     private T Named<T>(string name)

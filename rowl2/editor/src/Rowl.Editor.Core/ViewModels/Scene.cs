@@ -16,12 +16,28 @@ namespace Rowl.Editor.Core.ViewModels;
 /// <param name="Key">The id of the line, or of the component with the options.</param>
 public sealed record SceneMoment(string Key, string Text, Teller Who, string Expression);
 
+/// <summary>Something that draws pictures of the game, as large as they are seen.</summary>
+public interface IPictures : System.ComponentModel.INotifyPropertyChanged
+{
+    /// <summary>How much wider than high they are.</summary>
+    double Shape { get; }
+
+    /// <summary>
+    /// A new one: its size and its pixels, as <see cref="IProject.DrawAsync"/> gives them. They may be used only
+    /// until the listener returns; nothing at all when there is no picture.
+    /// </summary>
+    event Action<int, int, ReadOnlyMemory<byte>>? PictureReady;
+
+    /// <summary>Tells how many pixels there is room for.</summary>
+    void Resize(int width, int height);
+}
+
 /// <summary>
 /// The picture of the selected scene, and what somebody does in it. It is drawn when something has changed
 /// and not otherwise; what changes while it is drawn is drawn once afterwards, however much it was. What is
 /// moved is only tried in the picture until it is let go.
 /// </summary>
-public sealed partial class SceneViewModel : PanelViewModel, IDoes
+public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
 {
     private const string Talk = "rowl.dialogue";
     private const string Place = "rowl.transform";
@@ -135,10 +151,6 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     /// <summary>Whether everything is done and seen.</summary>
     public bool IsSettled => !drawing && !old && working == 0 && !IsHeld && trials.Count == 0;
 
-    /// <summary>
-    /// A new picture: its size and its pixels, as <see cref="IProject.DrawAsync"/> gives them. They may be
-    /// used only until the listener returns; nothing at all when there is no picture.
-    /// </summary>
     public event Action<int, int, ReadOnlyMemory<byte>>? PictureReady;
 
     /// <summary>Other things are there, something else is selected, or another line is seen.</summary>
@@ -150,7 +162,6 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes
     /// <summary>Only the control can do this, because it needs a place on the screen or the clipboard.</summary>
     public event Action<string>? Asked;
 
-    /// <summary>Tells how many pixels there is room for.</summary>
     public void Resize(int width, int height)
     {
         var wanted = (Math.Clamp(width, 0, LongestSide), Math.Clamp(height, 0, LongestSide));

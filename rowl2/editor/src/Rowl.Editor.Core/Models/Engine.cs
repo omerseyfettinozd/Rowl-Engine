@@ -65,6 +65,12 @@ public sealed record PictureView(string Scene, string? Line, IReadOnlyList<Pictu
 {
     /// <summary>The beginning of a scene.</summary>
     public static PictureView Of(string scene) => new(scene, null, []);
+
+    /// <summary>So many seconds after the scene began, with everything that moves; without it everything is at rest.</summary>
+    public double? At { get; init; }
+
+    /// <summary>For that: the scene whose place it takes. Without one that was an empty picture.</summary>
+    public string? Before { get; init; }
 }
 
 public sealed record PictureTrial(string Id, string Path, JsonNode? Value);

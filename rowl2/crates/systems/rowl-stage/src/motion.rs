@@ -417,6 +417,11 @@ impl Motion {
         self.talking = talking;
     }
 
+    /// The next scene is another one, even if it is that of another game.
+    pub(crate) fn leave(&mut self) {
+        self.scenes = None;
+    }
+
     /// Everything that happens once is over; what goes on without an end still does.
     pub fn finish(&mut self) {
         (self.shake.over, self.flash.over) = (true, true);

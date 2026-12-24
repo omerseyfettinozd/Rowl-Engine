@@ -37,10 +37,10 @@ public interface ISceneView
     "Design", "CA1001", Justification = "A control has no end; the last picture goes away with it.")]
 public sealed class CopySceneView : Control, ISceneView
 {
-    private readonly SceneViewModel model;
+    private readonly IPictures model;
     private WriteableBitmap? picture;
 
-    public CopySceneView(SceneViewModel model)
+    public CopySceneView(IPictures model)
     {
         this.model = model;
         ClipToBounds = true;
@@ -49,7 +49,7 @@ public sealed class CopySceneView : Control, ISceneView
         model.PictureReady += Take;
         model.PropertyChanged += (_, what) =>
         {
-            if (what.PropertyName == nameof(SceneViewModel.Shape))
+            if (what.PropertyName == nameof(IPictures.Shape))
             {
                 Measure();
             }

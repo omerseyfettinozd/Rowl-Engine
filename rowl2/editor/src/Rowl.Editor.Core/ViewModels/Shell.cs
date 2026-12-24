@@ -327,11 +327,13 @@ public static class BuiltInPanels
     public const string Assets = "rowl.assets";
     public const string Characters = "rowl.characters";
     public const string Sounds = "rowl.sound";
+    public const string Motion = "rowl.motion";
 
     /// <summary>The workspaces that the editor comes with.</summary>
     public static Desk DefaultDesk => new(
         new Workspace("write", WriteLayout), new Workspace("flow", FlowLayout), new Workspace("scene", DefaultLayout),
-        new Workspace("cast", CastLayout), new Workspace("sound", SoundLayout));
+        new Workspace("cast", CastLayout), new Workspace("sound", SoundLayout),
+        new Workspace("motion", MotionLayout));
 
     private static PanelLayout WriteLayout { get; } = new SplitLayout(
         false, 0.2, new TabsLayout(Scenes),
@@ -350,6 +352,9 @@ public static class BuiltInPanels
     private static PanelLayout SoundLayout { get; } = new SplitLayout(
         false, 0.68, new TabsLayout(Sounds), new SplitLayout(true, 0.4, new TabsLayout(Scene), new TabsLayout(Inspector, Assets)));
 
+    private static PanelLayout MotionLayout { get; } = new SplitLayout(
+        false, 0.2, new SplitLayout(true, 0.45, new TabsLayout(Scenes), new TabsLayout(Objects)), new TabsLayout(Motion, Inspector));
+
     public static void AddTo(IPanelRegistry registry)
     {
         registry.Add(new PanelDescriptor(
@@ -362,6 +367,8 @@ public static class BuiltInPanels
             Characters, "Panel.Characters", "Person", PhonePanelBehavior.PrimaryTab, services => new CharactersViewModel(services)));
         registry.Add(new PanelDescriptor(
             Sounds, "Panel.Sound", "Sound", PhonePanelBehavior.PrimaryTab, services => new SoundsViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Motion, "Panel.Motion", "Speed", PhonePanelBehavior.PrimaryTab, services => new MotionViewModel(services)));
         registry.Add(new PanelDescriptor(
             Script, "Panel.Script", "Book", PhonePanelBehavior.PrimaryTab, services => new ScriptViewModel(services)));
         registry.Add(new PanelDescriptor(

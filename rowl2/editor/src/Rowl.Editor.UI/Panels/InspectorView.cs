@@ -104,7 +104,7 @@ internal sealed class ComponentCard : Border
         }
         bar.Children.Add(head);
         var fields = new StackPanel { Margin = new Thickness(6, 0, 6, 8) };
-        Rows.Follow(component.Fields, fields, field => new FieldView(field, model, longText));
+        Rows.Follow(component.Fields, fields, field => new FieldView(field, model.KeysOf, longText));
         void Show()
         {
             title.Text = component.Title;
@@ -133,13 +133,13 @@ public sealed class FieldView : UserControl
 
     internal FieldViewModel Field { get; }
 
-    public FieldView(FieldViewModel field, InspectorViewModel model, ILongTextHost longText)
+    public FieldView(FieldViewModel field, Func<string, string> keysOf, ILongTextHost longText)
     {
         Field = field;
         Margin = new Thickness(6 + (field.Depth * Indent), 3, 6, 3);
         if (field.IsHeading)
         {
-            Content = Heading(field, model);
+            Content = Heading(field, keysOf);
             return;
         }
         var name = new TextBlock { Text = field.Label, Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
@@ -156,7 +156,7 @@ public sealed class FieldView : UserControl
         var tail = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Panel { Width = 28, Children = { reset } } } };
         if (field.IsItem)
         {
-            tail.Children.Add(More(field, model));
+            tail.Children.Add(More(field, keysOf));
         }
         DockPanel.SetDock(tail, Dock.Right);
         if (field.Kind is FieldKind.LongText or FieldKind.Json)
@@ -179,14 +179,14 @@ public sealed class FieldView : UserControl
         Content = new StackPanel { Spacing = 2, Children = { new DockPanel { Children = { tail, row } }, mistake } };
     }
 
-    private static Button More(FieldViewModel field, InspectorViewModel model)
+    private static Button More(FieldViewModel field, Func<string, string> keysOf)
     {
         Button? more = null;
-        more = Rows.Small("More", $"{field.Name}: {Words.Get("Action.menu")}", () => OfferMenu.Show(more!, field.Offers(), model.KeysOf));
+        more = Rows.Small("More", $"{field.Name}: {Words.Get("Action.menu")}", () => OfferMenu.Show(more!, field.Offers(), keysOf));
         return more;
     }
 
-    private static StackPanel Heading(FieldViewModel field, InspectorViewModel model)
+    private static StackPanel Heading(FieldViewModel field, Func<string, string> keysOf)
     {
         var chevron = new Icon { Kind = "Down", Size = 11 };
         var name = new TextBlock { Text = field.Label, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
@@ -201,7 +201,7 @@ public sealed class FieldView : UserControl
         }
         if (field.IsItem)
         {
-            tail.Children.Add(More(field, model));
+            tail.Children.Add(More(field, keysOf));
         }
         DockPanel.SetDock(tail, Dock.Right);
         var all = new Button { Classes = { "ghost" }, HorizontalAlignment = HorizontalAlignment.Left };

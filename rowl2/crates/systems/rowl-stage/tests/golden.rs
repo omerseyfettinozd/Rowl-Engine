@@ -501,3 +501,41 @@ fn the_own_screens_look_as_they_did() {
         compare(&format!("clear-{name}"), &picture);
     }
 }
+
+/// Somebody looks at any moment of two games in turn, and neither leaves anything in the other.
+#[test]
+fn any_moment_is_its_own() {
+    let one = |radius: f32, tint: &str| {
+        let place = json!({"position": [0, 0], "size": [1280, 720]});
+        let sky = json!({"image": "asset:images/sky.png", "fit": "stretch", "tint": tint});
+        let look = json!({"duration": 1, "effect": "dissolve",
+            "vignette": {"intensity": 1, "radius": radius}});
+        let objects = [
+            sprite("a", "sky", place, sky),
+            object("a", "change", &[("transition", look)]),
+        ];
+        let folder = game();
+        folder.write("chapters/c/a.scene.json", scene("a", &objects, &[]).1);
+        let play = start(&folder, &Arc::new(MemoryStorage::default()), None).unwrap();
+        (folder, play)
+    };
+    let ((_a, near), (_b, far)) = (one(0.1, "#ff4040ff"), one(0.9, "#40ff40ff"));
+    let mut studio = Studio::open().unwrap();
+    let ms = std::time::Duration::from_millis;
+    let mut at = |play, before, time| studio.at(play, before, ms(time), [320, 180]).unwrap().rgba;
+    let (first, second) = (at(&near, None, 5000), at(&far, None, 5000));
+    assert_ne!(first, second);
+    assert_eq!(at(&near, None, 5000), first);
+    // Both have only just begun, and one still comes out of the other.
+    let begins = at(&far, Some(&near), 0);
+    assert_ne!(begins, second);
+    assert_ne!(begins, at(&far, None, 0));
+    assert_eq!(at(&far, Some(&near), 1000), second);
+    // A game that goes on meanwhile has its own shadows again.
+    let live = |studio: &mut Studio| studio.moment(&near, ms(9000), [320, 180]).unwrap().rgba;
+    studio.moment(&near, ms(0), [320, 180]).unwrap();
+    let goes_on = live(&mut studio);
+    assert_eq!(goes_on, first);
+    studio.at(&far, None, ms(0), [320, 180]).unwrap();
+    assert_eq!(live(&mut studio), goes_on);
+}

@@ -71,7 +71,8 @@ Faz 1'den: Avalonia 12 kabuğu, beş panel (Sahneler, Nesneler, Sahne görünüm
 | 88 | `845d0e8` | Denetçi: 13 bileşenin 111 alanı düzenlenir, listeler, seçiciler, bileşen ekle/sil; Sahneler ve Nesneler ağaçları: sürükle, ad ver, gizle, kilitle. |
 | 89 | `00494aa` | Varlıklar: ızgara/liste, küçük resimler, klasörler, arama, tür süzgeci; pencereye bırakılan dosya projeye girer, görsel sahneye ve Denetçi alanına sürüklenir; ad, taşıma, değiştirme, silme, nerede kullanıldığı. |
 | 90 | `bf32995` | Karakterler: resim bırakınca karakter, katman ya da ifade olur; sayıları sınırsız. Önizleme konuşurken ağzı, göz kırpmayı ve kare dizisini oynatır. İfadede katman başka resim alır, gizlenir ya da her zamanki gibi kalır. Ad değişince satırlar da değişir. Değerler Denetçi'de. |
-| 91 | bu commit | Ses: dosya dalga biçimiyle çalınır, süzgeç denenir; karıştırıcıda her kanalın tepe ve ortalama düzeyi görünür; sahne oyundaki gibi dinlenir. Fader'lar ve konuşmada kısılma oyunun başlangıç ayarını yazar. Yaz ve Denetçi'de hızlı yazarken son harfler artık kaybolmaz. |
+| 91 | `63f9684` | Ses: dosya dalga biçimiyle çalınır, süzgeç denenir; karıştırıcıda her kanalın tepe ve ortalama düzeyi görünür; sahne oyundaki gibi dinlenir. Fader'lar ve konuşmada kısılma oyunun başlangıç ayarını yazar. Yaz ve Denetçi'de hızlı yazarken son harfler artık kaybolmaz. |
+| 92 | bu commit | Animasyon: zaman çizgisinde ana kareler ve süreler sürüklenir, klavyeyle de olur; hız eğrisinin tutamakları çekilir. Sahne herhangi bir anında, bir önceki sahneden gelirken görünür ve oynar. Hareket, geçiş, ışık ve kamera “+” ile eklenir; dokuz hazır animasyon var. |
 
 Açık kalanlar: döşeme ve ayarlar Android emülatöründe denenmedi (APK iş 81'de derlendi); ayrı pencere gerçek
 masaüstünde denenmedi, yalnız ekransız sınandı; sorun iletileri İngilizce (iş 97).

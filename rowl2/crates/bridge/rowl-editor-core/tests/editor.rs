@@ -441,6 +441,111 @@ fn a_picture_tells_where_the_objects_are_and_tries_other_places() {
     assert_eq!(folder.scene(), TEXT);
 }
 
+/// One red pixel.
+const RED: &[u8] =
+    b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\
+    \x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\xc9\xfe\
+    \x92\xef\x00\x00\x00\x00IEND\xaeB`\x82";
+
+#[test]
+fn a_picture_shows_any_moment_of_a_scene() {
+    let folder = project("moment");
+    let part = |id: u32, kind: &str, data: Json| json!({"id": format!("00000000-0000-7000-8000-0000000001{id:02x}"), "type": kind, "data": data});
+    let object = |id: u32, name: &str, parts: Vec<Json>| json!({"id": format!("00000000-0000-7000-8000-0000000002{id:02x}"), "name": name, "components": parts});
+    let keys = json!([{"at": 0, "value": 0}, {"at": 2, "value": 600}]);
+    let tracks = json!([{"channel": "x", "keys": keys}]);
+    let ball = object(
+        1,
+        "Top",
+        vec![
+            part(
+                1,
+                "rowl.transform",
+                json!({"position": [0, 0], "size": [200, 200]}),
+            ),
+            part(2, "rowl.sprite", json!({"image": "asset:images/red.png"})),
+            part(3, "rowl.animation", json!({"tracks": tracks})),
+        ],
+    );
+    let fade = json!({"effect": "dissolve", "duration": 1});
+    let scene = |id: &str, objects: Vec<Json>| json!({"format": "rowl.scene/1", "id": id, "title": "x", "chapter": CHAPTER, "objects": objects});
+    let change = object(2, "Geçiş", vec![part(4, "rowl.transition", fade)]);
+    folder.write(FILE, &scene(SCENE, vec![ball, change]).to_string());
+    let wall = object(
+        3,
+        "Duvar",
+        vec![
+            part(
+                5,
+                "rowl.transform",
+                json!({"position": [640, 360], "size": [640, 360]}),
+            ),
+            part(6, "rowl.sprite", json!({"image": "asset:images/red.png"})),
+        ],
+    );
+    folder.write(
+        "chapters/c/b.scene.json",
+        &scene(OTHER, vec![wall]).to_string(),
+    );
+    fs::create_dir_all(folder.0.join("assets/images")).unwrap();
+    fs::write(folder.0.join("assets/images/red.png"), RED).unwrap();
+    let mut editor = folder.open();
+    let size = [640, 360];
+    // How red it is at a place of the game.
+    let mut red = |at: Option<f32>, before: Option<&str>, [x, y]: [usize; 2]| {
+        let view = View {
+            at,
+            before: before.map(id),
+            ..View::of(id(SCENE))
+        };
+        let shot = editor.picture(&view, size).unwrap();
+        assert_eq!(shot.problems, Vec::<String>::new());
+        shot.rgba[(y / 2 * 640 + x / 2) * 4]
+    };
+    // At rest the animation is over.
+    assert_eq!(
+        (red(None, None, [700, 100]), red(None, None, [100, 100])),
+        (255, 0)
+    );
+    for _ in 0..2 {
+        // Any moment, in any order.
+        assert_eq!(
+            (
+                red(Some(9.0), None, [700, 100]),
+                red(Some(9.0), None, [100, 100])
+            ),
+            (255, 0)
+        );
+        assert_eq!(
+            (
+                red(Some(1.0), None, [400, 100]),
+                red(Some(1.0), None, [250, 100])
+            ),
+            (255, 0)
+        );
+    }
+    // It comes out of nothing, or out of the scene before.
+    let wall = [900, 500];
+    assert_eq!(
+        (
+            red(Some(0.0), None, wall),
+            red(Some(0.0), Some(OTHER), wall)
+        ),
+        (0, 255)
+    );
+    assert!((50..205).contains(&red(Some(0.5), Some(OTHER), wall)));
+    assert!((50..205).contains(&red(Some(0.5), None, [250, 100])));
+    assert_eq!(red(Some(1.0), Some(OTHER), wall), 0);
+    assert_eq!(red(None, Some(OTHER), wall), 0);
+    assert_eq!(red(Some(-5.0), Some(OTHER), wall), 255);
+    let gone = View {
+        at: Some(0.0),
+        before: Some(id(GAME)),
+        ..View::of(id(SCENE))
+    };
+    assert!(editor.picture(&gone, size).is_err());
+}
+
 #[test]
 fn a_folder_without_a_project_is_told() {
     let folder = project("none");

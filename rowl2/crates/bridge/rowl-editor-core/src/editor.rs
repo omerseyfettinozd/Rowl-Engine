@@ -1,7 +1,7 @@
 use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rowl_audio::{Order, Silence, Speaker};
 use rowl_game::{Files, is_story};
@@ -38,6 +38,13 @@ pub struct View {
     /// Values that are other ones only in this picture, such as while something is dragged.
     #[serde(default)]
     pub set: Vec<Trial>,
+    /// So many seconds after the scene began, with everything that moves. Without it everything is
+    /// at rest.
+    #[serde(default)]
+    pub at: Option<f32>,
+    /// For that: the scene whose place it takes. Without it that was an empty picture.
+    #[serde(default)]
+    pub before: Option<Id>,
 }
 
 /// A value that is only tried.
@@ -59,6 +66,8 @@ impl View {
             scene,
             line: None,
             set: Vec::new(),
+            at: None,
+            before: None,
         }
     }
 }
@@ -82,6 +91,9 @@ impl fmt::Debug for Editor {
             .finish_non_exhaustive()
     }
 }
+
+/// Nobody looks at a scene for longer than so many seconds.
+const LATEST: f32 = 86_400.0;
 
 fn now() -> u64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -423,11 +435,17 @@ impl Editor {
             place.way.extend(steps(&trial.path)?);
             work.set(&place, &trial.value)
         });
-        let play =
-            tried.and_then(|()| Self::play(work.model, &self.files, view, Box::new(Silence)));
+        let play = tried.and_then(|()| {
+            let play = Self::play(work.model, &self.files, view, Box::new(Silence))?;
+            let before = view.before.filter(|_| view.at.is_some()).map(|scene| {
+                let view = View::of(scene);
+                Self::play(work.model, &self.files, &view, Box::new(Silence))
+            });
+            Ok((play, before.transpose()?))
+        });
         // It was only to be seen.
         work.drop_all();
-        let play = play?;
+        let (play, before) = play?;
         let failed = |error: &dyn fmt::Display| EditError::Picture(error.to_string());
         if self.studio.as_ref().is_some_and(Studio::lost) {
             self.studio = None;
@@ -436,7 +454,18 @@ impl Editor {
             Some(studio) => studio,
             none => none.insert(Studio::open().map_err(|error| failed(&error))?),
         };
-        studio.shot(&play, size).map_err(|error| failed(&error))
+        let shot = match view.at {
+            Some(at) => {
+                let time = Duration::from_secs_f32(if at.is_nan() {
+                    0.0
+                } else {
+                    at.clamp(0.0, LATEST)
+                });
+                studio.at(&play, before.as_ref(), time, size)
+            }
+            None => studio.shot(&play, size),
+        };
+        shot.map_err(|error| failed(&error))
     }
 
     /// Hears the files of the project, apart from everything else.
