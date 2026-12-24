@@ -1,11 +1,11 @@
-use std::fs::{self, File, Metadata, OpenOptions};
+use std::fs::{self, File, Metadata, OpenOptions, TryLockError};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::path::RelPath;
 use crate::random_read::{FileSource, RandomRead};
-use crate::storage::{Entry, FileError, FileErrorKind, Storage};
+use crate::storage::{Claim, Entry, FileError, FileErrorKind, Storage};
 
 const TEMP_PREFIX: &str = ".rowl-tmp-";
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -145,6 +145,42 @@ impl Storage for DirStorage {
             return written;
         }
         sync_dir(parent).map_err(|e| fail.io(e))
+    }
+
+    fn append(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError> {
+        let fail = Fail(path.as_str());
+        let target = self.resolve(path)?;
+        match fs::metadata(&target) {
+            Ok(meta) if meta.is_file() => {}
+            Ok(_) => return Err(fail.kind(FileErrorKind::NotAFile)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return self.write(path, data),
+            Err(e) => return Err(fail.io(e)),
+        }
+        let file = OpenOptions::new().append(true).open(&target);
+        let mut file = file.map_err(|e| fail.io(e))?;
+        let before = file.metadata().map_err(|e| fail.io(e))?.len();
+        let written = file.write_all(data).and_then(|()| file.sync_data());
+        if written.is_err() {
+            // Half of it would be in the way of the next one.
+            let _ = file.set_len(before);
+        }
+        written.map_err(|e| fail.io(e))
+    }
+
+    fn claim(&self, path: &RelPath) -> Result<Option<Claim>, FileError> {
+        let fail = Fail(path.as_str());
+        let target = self.resolve(path)?;
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| fail.io(e))?;
+        }
+        let mut file = OpenOptions::new();
+        let file = file.write(true).create(true).truncate(false).open(target);
+        let file = file.map_err(|e| fail.io(e))?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(Claim { _file: Some(file) })),
+            Err(TryLockError::WouldBlock) => Ok(None),
+            Err(TryLockError::Error(e)) => Err(fail.io(e)),
+        }
     }
 
     fn remove(&self, path: &RelPath) -> Result<(), FileError> {

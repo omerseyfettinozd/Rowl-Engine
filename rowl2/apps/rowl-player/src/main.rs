@@ -72,6 +72,10 @@ fn options(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
             _ => folder = Some(PathBuf::from(arg)),
         }
     }
+    let elsewhere = options.scene.is_some() || options.shot.is_some() || options.trial.is_some();
+    if options.slot.is_some() && elsewhere {
+        return Err("--slot does not go together with --scene, --shot or --trial".to_owned());
+    }
     options.project = folder.ok_or("which project?")?;
     Ok(options)
 }
@@ -151,7 +155,8 @@ fn log(options: &Options) -> Option<Records> {
         .with_target("rowl_runtime::telemetry", LevelFilter::OFF);
     let text = tracing_subscriber::fmt::layer().with_writer(std::io::stderr);
     let all = tracing_subscriber::registry().with(text.with_filter(told));
-    all.with(layer.with_filter(LevelFilter::INFO)).init();
+    all.with(layer.map(|layer| layer.with_filter(LevelFilter::INFO)))
+        .init();
     if let Some(error) = failed {
         tracing::warn!("no telemetry: {error}");
     }

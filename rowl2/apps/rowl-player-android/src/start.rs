@@ -70,10 +70,18 @@ fn android_main(android: AndroidApp) {
     // A trial writes down everything, where a computer can fetch it.
     let folder = android.external_data_path();
     let folder = folder.filter(|_| cfg!(feature = "trial"));
-    let records = folder.and_then(|folder| Records::open(&folder.join("telemetry")).ok());
+    let records = folder.map(|folder| Records::open(&folder.join("telemetry")));
+    let (records, failed) = match records.transpose() {
+        Ok(records) => (records, None),
+        Err(error) => (None, Some(error)),
+    };
     let (layer, _records) = records.unzip();
     let all = tracing_subscriber::registry().with(log);
-    all.with(layer.with_filter(LevelFilter::INFO)).init();
+    all.with(layer.map(|layer| layer.with_filter(LevelFilter::INFO)))
+        .init();
+    if let Some(error) = failed {
+        tracing::warn!("nothing is written down: {error}");
+    }
     if let Err(error) = play(android, started) {
         tracing::error!("{error}");
     }

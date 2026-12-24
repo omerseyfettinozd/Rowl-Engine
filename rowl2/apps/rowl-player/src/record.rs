@@ -61,6 +61,9 @@ impl Drop for Records {
 }
 
 fn free(folder: &Path) -> io::Result<(std::path::PathBuf, File)> {
+    // `..` has no name that a number could be added to.
+    std::fs::create_dir_all(folder)?;
+    let folder = folder.canonicalize()?;
     let name = folder.file_name().unwrap_or_default().to_os_string();
     for number in 1..=PLAYERS {
         let mut own = name.clone();
@@ -69,7 +72,9 @@ fn free(folder: &Path) -> io::Result<(std::path::PathBuf, File)> {
         }
         let own = folder.with_file_name(own);
         std::fs::create_dir_all(&own)?;
-        let lock = File::create(own.join("lock"))?;
+        let mut lock = File::options();
+        let lock = lock.write(true).create(true).truncate(false);
+        let lock = lock.open(own.join("lock"))?;
         match lock.try_lock() {
             Ok(()) => return Ok((own, lock)),
             Err(TryLockError::WouldBlock) => {}

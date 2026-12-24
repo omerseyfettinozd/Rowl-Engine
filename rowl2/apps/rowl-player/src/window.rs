@@ -751,9 +751,9 @@ impl WindowApp for Player {
     }
 
     fn closed(&mut self) {
+        self.play.rest(true);
         // On a phone the program may never come back.
         self.save_for_later();
-        self.play.rest(true);
         if let Some(eyes) = &mut self.eyes {
             eyes.screen = None;
         }

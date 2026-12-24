@@ -1,6 +1,6 @@
 //! Reads every text of a story in every language, for mistakes that only show on the screen.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -127,23 +127,29 @@ pub fn proofread(files: &Files) -> Result<Vec<TextProblem>, GameError> {
     if languages.is_empty() {
         languages.push("");
     }
-    let mut problems = Vec::new();
+    let mut problems: Vec<TextProblem> = Vec::new();
     for language in languages {
         let catalog = play.languages().catalog(language);
-        let mut lost: BTreeMap<char, Option<Id>> = BTreeMap::new();
+        let (mut lost, mut first) = (BTreeSet::new(), None);
         let mut read = |scene: Option<Id>, text: &str| {
             let markup = Markup::with_variables(text, value);
             for wrong in &markup.warnings {
                 let piece = short(text.get(wrong.at.clone()).unwrap_or(text));
-                problems.push(TextProblem {
+                let problem = TextProblem {
                     scene,
                     language: language.to_owned(),
                     what: Mistake::Tag(wrong.problem, piece),
-                });
+                };
+                // The name of who speaks stands at every line.
+                if !problems.contains(&problem) {
+                    problems.push(problem);
+                }
             }
-            for letter in setter.lay_out(&markup, &look, WIDTH).missing {
-                lost.entry(letter).or_insert(scene);
+            let missing = setter.lay_out(&markup, &look, WIDTH).missing;
+            if !missing.is_empty() {
+                first.get_or_insert(scene);
             }
+            lost.extend(missing);
         };
         let scenes = play
             .story()
@@ -164,11 +170,11 @@ pub fn proofread(files: &Files) -> Result<Vec<TextProblem>, GameError> {
                 read(None, &catalog.text(Some(known.id), &known.name, &value));
             }
         }
-        if let Some(scene) = lost.values().next() {
+        if let Some(scene) = first {
             problems.push(TextProblem {
-                scene: *scene,
+                scene,
                 language: language.to_owned(),
-                what: Mistake::Letters(lost.keys().copied().collect()),
+                what: Mistake::Letters(lost),
             });
         }
     }

@@ -55,10 +55,32 @@ pub trait Storage: Send + Sync {
     }
     /// Atomically writes a file, creating parent directories as needed.
     fn write(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError>;
+    /// Writes something behind the end of a file, or a new file. After a crash only a part of it
+    /// may be there; what was there before is never lost.
+    fn append(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError> {
+        let mut all = match self.read(path, u64::MAX) {
+            Ok(all) => all,
+            Err(error) if error.kind() == FileErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(error),
+        };
+        all.extend_from_slice(data);
+        self.write(path, &all)
+    }
+    /// Claims a file for as long as the result lives; `None` while another program or another part
+    /// of this one has it. Where nobody else can come, everybody gets it.
+    fn claim(&self, _path: &RelPath) -> Result<Option<Claim>, FileError> {
+        Ok(Some(Claim { _file: None }))
+    }
     /// Removes a regular file or a symbolic link.
     fn remove(&self, path: &RelPath) -> Result<(), FileError>;
     /// Lists direct children, or the root's children when `path` is `None`.
     fn list(&self, path: Option<&RelPath>) -> Result<Vec<Entry>, FileError>;
+}
+
+/// A file that nobody else has; see [`Storage::claim`].
+#[derive(Debug)]
+pub struct Claim {
+    pub(crate) _file: Option<std::fs::File>,
 }
 
 /// Several may share one storage.
@@ -73,6 +95,14 @@ impl<S: Storage + ?Sized> Storage for std::sync::Arc<S> {
 
     fn write(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError> {
         (**self).write(path, data)
+    }
+
+    fn append(&self, path: &RelPath, data: &[u8]) -> Result<(), FileError> {
+        (**self).append(path, data)
+    }
+
+    fn claim(&self, path: &RelPath) -> Result<Option<Claim>, FileError> {
+        (**self).claim(path)
     }
 
     fn remove(&self, path: &RelPath) -> Result<(), FileError> {

@@ -418,3 +418,35 @@ fn memory_behaves_like_a_folder() {
     assert_eq!(full.kind(), FileErrorKind::NoSpace);
     assert_eq!(small.read(&path("a"), 9).unwrap(), b"123");
 }
+
+#[test]
+fn what_is_appended_stands_behind_what_was_there() {
+    let tmp = Tmp::new();
+    let disk = tmp.open();
+    let memory = rowl_platform::MemoryStorage::default();
+    for storage in [&disk as &dyn Storage, &memory] {
+        let file = p("folder/journal");
+        for text in ["one ", "", "two"] {
+            storage.append(&file, text.as_bytes()).unwrap();
+        }
+        assert_eq!(storage.read(&file, 7).unwrap(), b"one two");
+        assert_eq!(kind(storage.append(&p("folder"), b"x")), K::NotAFile);
+    }
+}
+
+#[test]
+fn a_claimed_file_is_only_for_one() {
+    let tmp = Tmp::new();
+    fs::create_dir(tmp.root().join("dir")).unwrap();
+    let file = p("folder/lock");
+    let first = tmp.open().claim(&file).unwrap();
+    assert!(first.is_some());
+    assert!(tmp.open().claim(&file).unwrap().is_none());
+    assert!(tmp.open().claim(&p("other")).unwrap().is_some());
+    drop(first);
+    assert!(tmp.open().claim(&file).unwrap().is_some());
+    assert!(tmp.open().claim(&p("dir")).is_err());
+    // Nobody else can come to what is only in memory.
+    let memory = rowl_platform::MemoryStorage::default();
+    assert!(memory.claim(&file).unwrap().is_some());
+}
