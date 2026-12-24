@@ -105,7 +105,7 @@ public sealed class BridgeTests : IDisposable
         using var game = new GameFolder();
         using var project = EngineProject.Open(game.Folder);
         Assert.Contains("\"running\":false", System.Text.Encoding.UTF8.GetString(project.Export("""{"export": "now"}""")), StringComparison.Ordinal);
-        Assert.Contains("\"targets\":[]", System.Text.Encoding.UTF8.GetString(project.Export("""{"export": "about", "players": "nowhere"}""")), StringComparison.Ordinal);
+        Assert.Contains("\"targets\":[\"update\"]", System.Text.Encoding.UTF8.GetString(project.Export("""{"export": "about", "players": "nowhere"}""")), StringComparison.Ordinal);
         Assert.Equal(BridgeError.InvalidJson, Fails(() => project.Export("{")));
         Assert.Equal(BridgeError.InvalidArgument, Fails(() => project.Export("{}")));
         project.Dispose();
