@@ -1310,6 +1310,7 @@
   "Code.Do.var_get": "Read the value of a variable",
   "Code.Do.installed_mods": "The mods and additional packages that are switched on: has(rowl.var_get(\"installed_mods\"), \"ada.night\")",
   "Code.Do.call": "Call a function of the plugin of the mod",
+  "Code.Do.var_change": "Add to a variable, take from it, or put something into a list",
   "Code.Do.var_set": "Change a variable",
   "Code.Do.get": "Read a value of an object",
   "Code.Do.set": "Change an object, slowly if you like",

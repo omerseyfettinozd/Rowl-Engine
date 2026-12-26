@@ -90,6 +90,9 @@ public sealed class CodeTests : IDisposable
     [InlineData("rowl.var_set('p|", "Altın para")]
     [InlineData("rowl.var_get(\"inst|", "installed_mods")]
     [InlineData("rowl.var_set(\"inst|", null)]
+    [InlineData("rowl.var_change(\"p|", "Altın para")]
+    [InlineData("rowl.var_change('gold', \"|", "push")]
+    [InlineData("rowl.var_change(\"gold\", 'push', '|", null)]
     [InlineData("rowl.on(\"|", "line")]
     [InlineData("rowl.play(\"|", "audio/a.ogg")]
     [InlineData("rowl.stop(\"|", "music")]
@@ -109,6 +112,7 @@ public sealed class CodeTests : IDisposable
                 ["math"] = ["random"],
                 ["moments"] = ["line"],
                 ["channels"] = ["music"],
+                ["changes"] = ["push"],
             },
             [new CodeWord("Altın para", "")], ["audio/a.ogg"]);
         var caret = text.IndexOf('|', StringComparison.Ordinal);

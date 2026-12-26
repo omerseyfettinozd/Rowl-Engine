@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use mlua::chunk::ChunkMode;
 use mlua::{Error, Function, Lua, LuaOptions, MultiValue, StdLib, Table, VmState};
-use rowl_schema::Value;
+use rowl_schema::{Value, VarOp};
 use rowl_story::{Pace, SceneScript, ScriptHost, ScriptMoment, StoryScripts};
 use web_time::Instant;
 
@@ -457,6 +457,20 @@ impl Vm {
                 let done = host.borrow_mut().set(&name, &value);
                 done.map_err(|why| at_line(lua, 1, &why))
             })?;
+            let apply = scope.create_function(move |lua, all: Applied| {
+                watch.check(lua, 1)?;
+                let (name, how, value, key) = all;
+                let wrong = |why: &str| at_line(lua, 1, &format!("`{name}`: {why}"));
+                let op = how.parse().map_err(|_| {
+                    let all = VarOp::ALL.map(|(name, _)| name).join("`, `");
+                    wrong(&format!("there is no change `{how}`, only `{all}`"))
+                })?;
+                let value = value.unwrap_or(mlua::Value::Nil);
+                let value = Read::default().value(&value, 0).map_err(wrong)?;
+                let key = key.unwrap_or_default();
+                let done = host.borrow_mut().apply(&name, op, &key, &value);
+                done.map_err(|why| at_line(lua, 1, &why))
+            })?;
             let look = scope.create_function(move |lua, (object, field): (String, String)| {
                 watch.check(lua, 1)?;
                 let value = host.borrow().look(&object, &field);
@@ -547,6 +561,7 @@ impl Vm {
             let rowl = self.lua.create_table()?;
             rowl.raw_set("var_get", get)?;
             rowl.raw_set("var_set", set)?;
+            rowl.raw_set("var_change", apply)?;
             rowl.raw_set("get", look)?;
             rowl.raw_set("set", change)?;
             rowl.raw_set("play", play)?;
@@ -614,6 +629,9 @@ struct Moment<'a> {
 
 /// Object, field, value, seconds and easing.
 type Changed = (String, String, mlua::Value, Option<f64>, Option<String>);
+
+/// Variable, name of the operation, value and key.
+type Applied = (String, String, Option<mlua::Value>, Option<String>);
 
 /// The longest that a change may take.
 const MAX_SECONDS: f64 = 3600.0;

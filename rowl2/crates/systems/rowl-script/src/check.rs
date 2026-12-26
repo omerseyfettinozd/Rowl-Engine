@@ -4,14 +4,19 @@ use std::fmt::Write;
 
 use mlua::chunk::Compiler;
 use mlua::{Error, Table};
+use rowl_schema::VarOp;
 
 use crate::luau::{CHANNELS, Kind, LuauScripts, MOMENTS, SOUND, tell};
 
-/// What is in `rowl` for scripts, each with its Luau type. `Sound`, `Stop` and `Event` are in
+/// What is in `rowl` for scripts, each with its Luau type. `Change`, `Sound`, `Stop` and `Event` are in
 /// [`definitions`]. Whoever changes one also changes `api/rowl-api.json`.
-pub const ROWL: [(&str, &str); 9] = [
+pub const ROWL: [(&str, &str); 10] = [
     ("var_get", "(name: string) -> any"),
     ("var_set", "(name: string, value: any) -> ()"),
+    (
+        "var_change",
+        "(name: string, how: Change, value: any?, key: string?) -> ()",
+    ),
     ("get", "(object: string, field: string) -> any"),
     (
         "set",
@@ -58,6 +63,8 @@ pub fn definitions() -> String {
     // Writing to a string cannot fail.
     let _ = writeln!(text, "type Moment = {}", either(&MOMENTS));
     let _ = writeln!(text, "type Channel = {}", either(&CHANNELS));
+    let changes = VarOp::ALL.map(|(name, _)| name);
+    let _ = writeln!(text, "type Change = {}", either(&changes));
     let _ = writeln!(text, "type Sound = {{");
     for (name, kind) in SOUND {
         let kind = if name == "channel" {
@@ -108,6 +115,12 @@ fn compile(source: &str) -> Option<Mistake> {
     Some(Mistake { line, what })
 }
 
+/// What Luau makes of a script, without the numbers of its lines as far as they do not matter.
+/// Two scripts on a single line that give the same do the same.
+pub fn compiled(source: &str) -> Option<Vec<u8>> {
+    Compiler::new().set_debug_level(0).compile(source).ok()
+}
+
 /// What Luau does not understand in a script.
 pub fn check(source: &str) -> Option<Mistake> {
     compile(source)
@@ -133,6 +146,7 @@ pub fn names() -> Result<BTreeMap<String, Vec<String>>, String> {
         ),
         ("moments".to_owned(), own(&MOMENTS)),
         ("channels".to_owned(), own(&CHANNELS)),
+        ("changes".to_owned(), own(&VarOp::ALL.map(|(name, _)| name))),
         ("sound".to_owned(), own(&SOUND.map(|(name, _)| name))),
     ]);
     let scripts = LuauScripts::new(crate::Limits::default(), |_| Err(String::new()))?;

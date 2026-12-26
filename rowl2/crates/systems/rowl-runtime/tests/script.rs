@@ -39,6 +39,12 @@ impl EventSink for Log {
 
 /// One scene with three lines and a script.
 fn game(code: &str, log: &Log) -> Runtime {
+    game_with(code, &json!([]), log)
+}
+
+/// The same with changes that need no script.
+fn game_with(code: &str, ops: &serde_json::Value, log: &Log) -> Runtime {
+    let variable = |name: &str, kind: &str, default: serde_json::Value| json!({"id": id(name), "name": name, "type": kind, "default": default, "scope": "game"});
     let line = |n: u8| json!({"content_id": id(&format!("line {n}")), "text": "."});
     let object = |kind: &str, data| {
         json!({"id": id(&format!("{kind} object")), "name": kind,
@@ -52,8 +58,13 @@ fn game(code: &str, log: &Log) -> Runtime {
         ),
         (
             "variables.json",
-            json!({"format": "rowl.variables/1", "variables": [{"id": id("gold"),
-            "name": "gold", "type": "int", "default": 0, "scope": "game"}]}),
+            json!({"format": "rowl.variables/1", "variables": [
+                variable("gold", "int", json!(0)),
+                variable("speed", "float", json!(0.5)),
+                variable("met", "bool", json!(false)),
+                variable("bag", "list<string>", json!(["map", "rope", "map"])),
+                variable("love", "map<string,int>", json!({"ada": 1, "can": 2})),
+            ]}),
         ),
         (
             "chapters/c/chapter.json",
@@ -66,6 +77,7 @@ fn game(code: &str, log: &Log) -> Runtime {
             "title": "a", "chapter": id("chapter"), "flow": {"next": []}, "objects": [
                 object("rowl.dialogue", json!({"lines": [line(1), line(2), line(3)]})),
                 object("rowl.script", json!({"code": code})),
+                object("rowl.set_variables", json!({"ops": ops})),
             ]}),
         ),
     ];
@@ -137,4 +149,72 @@ fn loading_and_going_back_give_what_the_player_saw() {
     let failed = "the script failed: script:4: no more";
     let expected = ["line\t1", "line\t2", "line\t2", failed, "line\t3"];
     assert_eq!(*log.0.lock().unwrap(), expected);
+}
+
+/// `rowl.var_change` does what the component does, so an author can go from one to the other.
+#[test]
+fn a_script_changes_variables_as_the_component_does() {
+    let op = |var: &str, op: &str, key: &str, value: serde_json::Value| json!({"var": id(var), "op": op, "key": key, "value": value});
+    let cases = [
+        ("'gold', 'set', 5", op("gold", "set", "", json!(5))),
+        ("'gold', 'add', 5", op("gold", "add", "", json!(5))),
+        ("'gold', 'sub', 5", op("gold", "sub", "", json!(5))),
+        ("'speed', 'add', 2", op("speed", "add", "", json!(2))),
+        ("'met', 'toggle'", op("met", "toggle", "", json!(null))),
+        ("'bag', 'push', 'key'", op("bag", "push", "", json!("key"))),
+        (
+            "'bag', 'remove', 'map'",
+            op("bag", "remove", "", json!("map")),
+        ),
+        ("'bag', 'remove', 'x'", op("bag", "remove", "", json!("x"))),
+        (
+            "'love', 'set_key', 7, 'ada'",
+            op("love", "set_key", "ada", json!(7)),
+        ),
+        (
+            "'love', 'remove', 'ada'",
+            op("love", "remove", "ada", json!(null)),
+        ),
+        (
+            "'love', 'remove', nil, 'ada'",
+            op("love", "remove", "ada", json!(null)),
+        ),
+    ];
+    let names = ["gold", "speed", "met", "bag", "love"];
+    let values = |mut runtime: Runtime| {
+        send(&mut runtime, "rowl.story.start", None);
+        let story: &Story = runtime.assembly().resources.get().unwrap();
+        names.map(|name| story.variable(name).unwrap().clone())
+    };
+    let log = Log::default();
+    let untouched = values(game("", &log));
+    for (code, op) in cases {
+        let written = values(game(
+            &format!("function on_enter() rowl.var_change({code}) end"),
+            &log,
+        ));
+        assert_eq!(written, values(game_with("", &json!([op]), &log)), "{code}");
+        assert_eq!(written == untouched, code.contains("'x'"), "{code}");
+    }
+    assert!(log.0.lock().unwrap().is_empty(), "{:?}", log.0);
+    // What does not fit changes nothing and is told with its line.
+    for (code, why) in [
+        ("'gold', 'push', 1", "`gold`: `push` does not work on `int`"),
+        (
+            "'gold', 'add', 'x'",
+            "`gold`: value of `add` does not fit `int`",
+        ),
+        (
+            "'gold', 'add', 0.5",
+            "`gold`: value of `add` does not fit `int`",
+        ),
+        ("'gold', 'plus', 1", "`gold`: there is no change `plus`"),
+        ("'gol', 'add', 1", "no variable is named `gol`"),
+    ] {
+        log.0.lock().unwrap().clear();
+        let code = format!("rowl.var_set('met', true)\nrowl.var_change({code})");
+        assert_eq!(values(game(&code, &log)), untouched, "{code}");
+        let told = log.0.lock().unwrap().join("\n");
+        assert!(told.contains(why) && told.contains(":2:"), "{told}");
+    }
 }

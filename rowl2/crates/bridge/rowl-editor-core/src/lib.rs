@@ -3,6 +3,7 @@
 
 mod ask;
 mod assets;
+mod blocks;
 mod cast;
 mod check;
 mod code;

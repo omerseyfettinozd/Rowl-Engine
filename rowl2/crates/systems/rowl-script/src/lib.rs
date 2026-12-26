@@ -7,6 +7,8 @@ mod check;
 mod luau;
 mod module;
 
-pub use check::{ALONE, HANDLERS, Mistake, ROWL, check, check_condition, definitions, names};
+pub use check::{
+    ALONE, HANDLERS, Mistake, ROWL, check, check_condition, compiled, definitions, names,
+};
 pub use luau::{Limits, LuauScripts};
 pub use module::ScriptModule;

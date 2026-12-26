@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use rowl_schema::Value;
+use rowl_schema::{Value, VarOp};
 use rowl_script::{Limits, LuauScripts};
 use rowl_story::{Pace, SceneScript, ScriptHost, ScriptMoment, StoryScripts};
 use rowl_util::Id;
@@ -20,6 +20,10 @@ impl ScriptHost for Vars {
     fn set(&mut self, name: &str, value: &Value) -> Result<(), String> {
         self.0.insert(name.to_owned(), value.clone());
         Ok(())
+    }
+
+    fn apply(&mut self, name: &str, _: VarOp, _: &str, value: &Value) -> Result<(), String> {
+        self.set(name, value)
     }
 
     fn scene(&self) -> &str {

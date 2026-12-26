@@ -33,7 +33,7 @@
 | 129 ✓ | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
 | 130 ✓ | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
 | 131 ✓ | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
-| 132 | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
+| 132 ✓ | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
 | 133 | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
 | 134 | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
 | 135 | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
@@ -50,7 +50,8 @@
 | 128 | `dbca6a1` | Eşyalar, çanta, hep duran ekran (`hud`); 127 ile birlikte kapı 17/17 |
 | 129 | `0288cd1` | Telefon/mesaj ekranı; kapı 17/17 |
 | 130 | `f935ba8` | Galeri ve müzik odası; kapı 17/17 |
-| 131 | bu commit | Açılan sonlar ve bölüm seçme |
+| 131 | `2031f80` | Açılan sonlar ve bölüm seçme; kapı 17/17 |
+| 132 | bu commit | Blok betik çekirdeği, `rowl.var_change` |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -115,3 +116,14 @@
 - **Editör:** Sonlar paneli hikâyenin bittiği sahneleri önerir. Bölüm ayarları, Sahneler panelinde bölüme tıklayınca denetçide çıkar.
 - **Uyarılar:** `editor.no_ending`, `editor.no_beginning`.
 - **Sınır:** "Buradan oyna" ile yazılan otomatik kaydın resmi yoktur. Otomatik kayıt tektir: yeni oyun kaydedilince eskisinin yerine geçer ("Yeni oyun"daki gibi), elle alınan kayıtlar durur.
+
+### İş 132: blok betik çekirdeği (2026-12-26)
+
+- **Tek kaynak metin:** bloklar ayrı bir dosyada durmaz, Luau metninden okunur ve ona yazılır. Karar ve nedeni `gorsel-betik.md` başında.
+- **Bloklar:** işlev (`on`), koşul (`if`, sınırsız "değilse" dalı), N kez (`repeat`), her biri için (`each`), yerel değer (`local`, `set`), çağrı (`call`), çık (`leave`), not (`note`), kod (`code`). Değerler: sayı, metin, doğru/yanlış, değişken, hesap, "hepsi", "herhangi biri", değil, sayısı, liste, tablo, işlev sonucu, kod.
+- **Editör çekirdeği soruları:** `blocks` (metinden blok; `condition` ile koşul), `from_blocks` ve `from_condition` (bloktan metin). Yazma için yeni komut yok: `write_script` ve `set` kullanılır, bu yüzden geri alma ve geçmiş hazırdır.
+- **Değişmeyen satır dokunulmadan kalır:** yazarın kendi yazışı (boşluk, tırnak, çok satırlı çağrı) yalnız o blok değişince yenilenir. Girintiler ve `;` düzene girer.
+- **Betiksiz yol:** `ops`, betik yalnız sahne girişinde sabit değişken değişikliği yapıyorsa aynı işi gören `rowl.set_variables` satırlarını verir. `is_data`, koşulun betik motoru istemediğini söyler.
+- **Yeni betik işlevi:** `rowl.var_change(ad, nasıl, değer?, anahtar?)`; `set`, `add`, `sub`, `toggle`, `push`, `remove`, `set_key`. "Değişken ayarla" bileşeniyle aynı kurallar.
+- **Sınama:** 10.000'den fazla ifade ve 6.000 rastgele betik; anlam ve yorumlar korunur, okuma her girdide biter.
+- **Sınır:** çok derin iç içe betik (12 koşuldan sonrası) kod bloğu olur; satır sonu (CRLF) LF'ye döner.

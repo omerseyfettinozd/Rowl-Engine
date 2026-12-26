@@ -65,6 +65,23 @@ pub enum Ask {
     Script { about: String },
     /// What is not right with a script that somebody writes: each with its `line`.
     CheckScript { text: String },
+    /// A script as `blocks`, or a condition as one `value`; `mistake` if it is not right. `ops` is
+    /// what `rowl.set_variables` would have to do the same without a script, and `is_data` whether
+    /// a condition needs none.
+    Blocks {
+        text: String,
+        #[serde(default)]
+        condition: bool,
+    },
+    /// The text of blocks, with what is `wrong` with it. What nobody changed stays as it is written
+    /// in the text `before`.
+    FromBlocks {
+        blocks: Json,
+        #[serde(default)]
+        before: String,
+    },
+    /// The text of the blocks of a condition.
+    FromCondition { value: Json },
     /// Everything that has a name for scripts, by the library it is in.
     ScriptNames,
     /// What is written in a file, or in the part of it that has an id.

@@ -87,6 +87,7 @@ fn surface() -> Value {
             "handlers": types(&HANDLERS),
             "moments": names["moments"],
             "channels": names["channels"],
+            "changes": names["changes"],
             "sound": names["sound"],
             "luau": luau.collect::<BTreeMap<_, _>>(),
             "variables": [rowl_story::INSTALLED_MODS],

@@ -34,6 +34,11 @@ const NAMES: [(&str, VarOp); 7] = [
     ("set_key", VarOp::SetKey),
 ];
 
+impl VarOp {
+    /// Every operation by the name that stories and scripts call it.
+    pub const ALL: [(&'static str, VarOp); 7] = NAMES;
+}
+
 impl FromStr for VarOp {
     type Err = TypeError;
 

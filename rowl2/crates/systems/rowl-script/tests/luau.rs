@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use rowl_schema::Value;
+use rowl_schema::{Value, VarOp};
 use rowl_script::{Limits, LuauScripts};
 use rowl_story::{Pace, SceneScript, ScriptHost, ScriptMoment, StoryScripts};
 use rowl_util::Id;
@@ -25,6 +25,10 @@ impl ScriptHost for Vars {
         }
         *old = value.clone();
         Ok(())
+    }
+
+    fn apply(&mut self, name: &str, _: VarOp, _: &str, value: &Value) -> Result<(), String> {
+        self.set(name, value)
     }
 
     fn scene(&self) -> &str {
@@ -388,6 +392,10 @@ impl ScriptHost for Slow {
 
     fn set(&mut self, _: &str, _: &Value) -> Result<(), String> {
         Ok(())
+    }
+
+    fn apply(&mut self, name: &str, _: VarOp, _: &str, value: &Value) -> Result<(), String> {
+        self.set(name, value)
     }
 
     fn scene(&self) -> &str {

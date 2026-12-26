@@ -58,6 +58,10 @@ pub trait ScriptHost {
     /// Changes a variable. Numbers and texts are turned into its type if nothing gets lost.
     fn set(&mut self, name: &str, value: &Value) -> Result<(), String>;
 
+    /// Changes a variable as the component `rowl.set_variables` does. What is removed from a map
+    /// may be told as the key or as the value.
+    fn apply(&mut self, name: &str, op: VarOp, key: &str, value: &Value) -> Result<(), String>;
+
     /// The title of the scene.
     fn scene(&self) -> &str;
 
@@ -103,6 +107,20 @@ struct Draft<'a> {
     orders: Vec<StoryEvent>,
 }
 
+impl<'a> Draft<'a> {
+    /// The type of a variable that the script may change, and what it holds.
+    fn open_variable(&mut self, name: &str) -> Result<(&'a VarType, &mut Value), String> {
+        let at = self.book.variable(name);
+        let variable = at.and_then(|at| self.book.variables().get(at));
+        let old = at.and_then(|at| self.values.get_mut(at));
+        let (Some(variable), Some(old)) = (variable, old) else {
+            return Err(format!("no variable is named `{name}`"));
+        };
+        may_change(self.owner, variable)?;
+        Ok((&variable.type_name, old))
+    }
+}
+
 impl ScriptHost for Draft<'_> {
     fn get(&self, name: &str) -> Option<Value> {
         let value = self.book.variable(name).and_then(|at| self.values.get(at));
@@ -110,14 +128,7 @@ impl ScriptHost for Draft<'_> {
     }
 
     fn set(&mut self, name: &str, value: &Value) -> Result<(), String> {
-        let at = self.book.variable(name);
-        let kind = at.and_then(|at| self.book.variables().get(at));
-        let old = at.and_then(|at| self.values.get_mut(at));
-        let (Some(variable), Some(old)) = (kind, old) else {
-            return Err(format!("no variable is named `{name}`"));
-        };
-        may_change(self.owner, variable)?;
-        let kind = &variable.type_name;
+        let (kind, old) = self.open_variable(name)?;
         let fraction = match value {
             Value::Float(number) => number.fract() != 0.0,
             Value::Text(text) => text.parse::<f64>().is_ok_and(|n| n.fract() != 0.0),
@@ -133,6 +144,19 @@ impl ScriptHost for Draft<'_> {
         };
         *old = new.ok_or_else(|| format!("the value does not fit `{name}`, which is `{kind}`"))?;
         Ok(())
+    }
+
+    fn apply(&mut self, name: &str, op: VarOp, key: &str, value: &Value) -> Result<(), String> {
+        if op == VarOp::Set {
+            return self.set(name, value);
+        }
+        let (kind, old) = self.open_variable(name)?;
+        let key = match (op, value) {
+            (VarOp::Remove, Value::Text(value)) if key.is_empty() => value,
+            _ => key,
+        };
+        let done = kind.apply(old, op, key, value);
+        done.map_err(|why| format!("`{name}`: {why}"))
     }
 
     fn scene(&self) -> &str {

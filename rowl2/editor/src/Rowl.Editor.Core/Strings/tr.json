@@ -1310,6 +1310,7 @@
   "Code.Do.var_get": "Bir değişkenin değerini oku",
   "Code.Do.installed_mods": "Açık olan modlar ve ek paketler: has(rowl.var_get(\"installed_mods\"), \"ada.gece\")",
   "Code.Do.call": "Modun eklentisindeki bir işlevi çağır",
+  "Code.Do.var_change": "Değişkene ekle, ondan çıkar ya da listeye bir şey koy",
   "Code.Do.var_set": "Bir değişkeni değiştir",
   "Code.Do.get": "Bir nesnenin değerini oku",
   "Code.Do.set": "Bir nesneyi değiştir, istersen yavaşça",

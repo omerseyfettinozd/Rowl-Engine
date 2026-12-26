@@ -1282,6 +1282,15 @@
     "alone": {
       "has": "(all: any, one: any) -> boolean"
     },
+    "changes": [
+      "set",
+      "add",
+      "sub",
+      "toggle",
+      "push",
+      "remove",
+      "set_key"
+    ],
     "channels": [
       "sound",
       "music",
@@ -1335,6 +1344,15 @@
         "replace",
         "rrotate",
         "rshift"
+      ],
+      "changes": [
+        "set",
+        "add",
+        "sub",
+        "toggle",
+        "push",
+        "remove",
+        "set_key"
       ],
       "coroutine": [
         "close",
@@ -1452,6 +1470,7 @@
       "scene": "string",
       "set": "(object: string, field: string, value: any, seconds: number?, easing: string?) -> ()",
       "stop": "(channel: Channel, more: Stop?) -> ()",
+      "var_change": "(name: string, how: Change, value: any?, key: string?) -> ()",
       "var_get": "(name: string) -> any",
       "var_set": "(name: string, value: any) -> ()"
     },

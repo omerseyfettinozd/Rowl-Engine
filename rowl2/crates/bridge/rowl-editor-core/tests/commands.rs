@@ -2664,6 +2664,102 @@ fn texts_without_an_id_get_one() {
     book.check();
 }
 
+/// Blocks are a script seen in another way, so writing them is writing the script.
+#[test]
+fn a_script_can_be_changed_as_blocks() {
+    let (mut book, _, one, _) = story();
+    let gold = book.run(json!({"do": "add_variable", "name": "gold", "type": "int"}));
+    let love = book.run(json!({"do": "add_variable", "name": "love", "type": "map<string,int>"}));
+    let before = "function on_enter()\n    rowl.var_change( 'gold', 'add', 5 )\nend\n";
+    let object = json!({"do": "add_object", "scene": one, "name": "Kod", "components": [
+        {"type": "rowl.script", "data": {"code": before}}]});
+    book.run(object);
+    let part = book.component(&one, 1, "rowl.script");
+    let ask = |text: &str| json!({"ask": "blocks", "text": text});
+    let mut read = book.ask(ask(before));
+    assert_eq!(read["ops"], json!([{"var": gold, "op": "add", "value": 5}]));
+    let text = |value: &str| json!({"kind": "text", "value": value});
+    let call = &read["blocks"][0]["do"][0];
+    let five = json!({"kind": "number", "value": "5"});
+    let expected =
+        json!({"kind": "call", "name": "rowl.var_change", "of": [text("gold"), text("add"), five]});
+    assert_eq!(*call, expected);
+
+    let more = json!({"kind": "call", "name": "rowl.var_change",
+        "of": [text("love"), text("remove"), text("ada")]});
+    read["blocks"][0]["do"].as_array_mut().unwrap().push(more);
+    let from = json!({"ask": "from_blocks", "blocks": read["blocks"], "before": before});
+    let after = book.ask(from);
+    let new = "function on_enter()\n    rowl.var_change( 'gold', 'add', 5 )\n    \
+        rowl.var_change(\"love\", \"remove\", \"ada\")\nend\n";
+    let removed = json!({"var": love, "op": "remove", "key": "ada"});
+    let ops = json!([{"var": gold, "op": "add", "value": 5}, removed]);
+    assert_eq!(after, json!({"text": new, "wrong": [], "ops": ops}));
+    let set = json!({"do": "set", "target": part, "path": "/data/code", "value": new});
+    book.try_run(set).unwrap();
+    // A variable that gets another name has it in the blocks too.
+    book.try_run(json!({"do": "rename_variable", "id": gold, "to": "coins"}))
+        .unwrap();
+    let script = json!({"ask": "script", "about": part});
+    let now = book.ask(script.clone())["text"].clone();
+    let read = book.ask(ask(now.as_str().unwrap()));
+    assert_eq!(read["blocks"][0]["do"][0]["of"][0], text("coins"));
+    book.try_run(json!({"do": "undo"})).unwrap();
+    book.try_run(json!({"do": "undo"})).unwrap();
+    assert_eq!(book.ask(script)["text"], before);
+
+    // Only what is always the same and always happens can be done without a script.
+    for code in [
+        "rowl.var_set('gold', 1)",
+        "function on_line() rowl.var_set('gold', 1) end",
+        "function on_enter() rowl.var_set('gold', rowl.var_get('gold')) end",
+        "function on_enter() if a then rowl.var_set('gold', 1) end end",
+        "function on_enter() rowl.var_set('nobody', 1) end",
+        "function on_enter() rowl.var_set('gold', '1') end",
+        "function on_enter() rowl.var_change('gold', 'push', 1) end",
+        "function on_enter() -- why\nend",
+        "function on_enter() end",
+    ] {
+        assert_eq!(book.ask(ask(code))["ops"], json!(null), "{code}");
+    }
+    let empty = book.ask(ask("function on_enter() rowl.var_set('love', {}) end"));
+    assert_eq!(empty["ops"][0]["value"], json!({}));
+    let wrong = book.ask(ask("f()\nif a then"));
+    assert_eq!(wrong["mistake"]["line"], 2);
+    let blocks = json!([{"kind": "leave"}, {"kind": "note", "text": "a\nb"}, {"kind": "leave"}]);
+    let wrong = book.ask(json!({"ask": "from_blocks", "blocks": blocks}));
+    assert_eq!(wrong["text"], "return\n-- a\n-- b\nreturn\n");
+    assert_eq!(wrong["wrong"][0]["code"], "editor.script_syntax");
+    let refused = json!({"ask": "from_blocks", "blocks": [{"kind": "jump"}]});
+    let refused = book.editor.ask(serde_json::from_value(refused).unwrap());
+    assert!(matches!(refused, Err(EditError::Invalid(_))));
+}
+
+#[test]
+fn a_condition_can_be_changed_as_blocks() {
+    let (mut book, ..) = story();
+    for (text, is_data) in [
+        ("gold >= 5 and not met", true),
+        ("has(bag, \"key\") or love.ada > 3", true),
+        ("math.max(gold, 1) > 2", false),
+        ("gold ^ 2 > 2", false),
+    ] {
+        let read = book.ask(json!({"ask": "blocks", "text": text, "condition": true}));
+        assert_eq!(read["is_data"], is_data, "{text}");
+        let written = book.ask(json!({"ask": "from_condition", "value": read["value"]}));
+        assert_eq!(written, json!({"text": text, "is_data": is_data}));
+    }
+    let empty = book.ask(json!({"ask": "blocks", "text": " ", "condition": true}));
+    assert_eq!(empty, json!({"value": null, "is_data": true}));
+    let empty = book.ask(json!({"ask": "from_condition", "value": null}));
+    assert_eq!(empty, json!({"text": "", "is_data": true}));
+    let wrong = book.ask(json!({"ask": "blocks", "text": "gold >", "condition": true}));
+    assert_eq!(wrong["mistake"]["line"], 1);
+    let code = json!({"kind": "code", "text": "gold >"});
+    let wrong = book.ask(json!({"ask": "from_condition", "value": code}));
+    assert!(wrong["mistake"].is_object());
+}
+
 #[test]
 fn scripts_are_looked_at_before_they_run() {
     let (mut book, _, one, _) = story();

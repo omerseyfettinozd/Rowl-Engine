@@ -16,14 +16,15 @@ public sealed record CodeWords(int Start, IReadOnlyList<CodeWord> Words);
 public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<string>> names, IReadOnlyList<CodeWord> variables, IReadOnlyList<string> sounds)
 {
     /// <summary>These are no libraries, but what texts in brackets can be.</summary>
-    private static readonly string[] Lists = ["moments", "channels", "sound", "signatures"];
+    private static readonly string[] Lists = ["moments", "channels", "changes", "sound", "signatures"];
 
     /// <summary>The functions of the engine with everything that has to be in the brackets, to write one into a script.</summary>
     public static IReadOnlyList<CodeWord> Beginnings { get; } =
     [
         .. new (string Name, string Text)[]
         {
-            ("var_get", "rowl.var_get(\"\")"), ("var_set", "rowl.var_set(\"\", 0)"), ("get", "rowl.get(\"\", \"position\")"),
+            ("var_get", "rowl.var_get(\"\")"), ("var_set", "rowl.var_set(\"\", 0)"),
+            ("var_change", "rowl.var_change(\"\", \"add\", 1)"), ("get", "rowl.get(\"\", \"position\")"),
             ("set", "rowl.set(\"\", \"position\", {0, 0}, 1)"), ("play", "rowl.play(\"\")"), ("stop", "rowl.stop(\"music\")"),
             ("on_enter", "function on_enter()\n    \nend\n"), ("on_line", "function on_line(line)\n    \nend\n"),
             ("on_choice", "function on_choice(number)\n    \nend\n"), ("on_exit", "function on_exit()\n    \nend\n"),
@@ -90,7 +91,7 @@ public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<s
     private IEnumerable<CodeWord> InText(string text, int mark)
     {
         var line = text[(text.LastIndexOf('\n', Math.Max(mark - 1, 0)) + 1)..mark].TrimEnd();
-        if (line.EndsWith("var_set(", StringComparison.Ordinal))
+        if (line.EndsWith("var_set(", StringComparison.Ordinal) || line.EndsWith("var_change(", StringComparison.Ordinal))
         {
             return variables;
         }
@@ -100,6 +101,10 @@ public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<s
             return variables.Append(new CodeWord("installed_mods", AboutOf("installed_mods")));
         }
         IEnumerable<CodeWord> Of(string list) => names.GetValueOrDefault(list, []).Select(name => new CodeWord(name, ""));
+        if (HowToChange().IsMatch(line))
+        {
+            return Of("changes");
+        }
         if (line.EndsWith("rowl.on(", StringComparison.Ordinal))
         {
             return Of("moments");
@@ -150,6 +155,10 @@ public sealed partial class CodeHelp(IReadOnlyDictionary<string, IReadOnlyList<s
             }
         }
     }
+
+    /// <summary>The second value of <c>rowl.var_change("gold", "add", 1)</c>.</summary>
+    [GeneratedRegex("""var_change\(\s*("[^"]*"|'[^']*')\s*,$""")]
+    private static partial Regex HowToChange();
 
     [GeneratedRegex(@"(\b(then|do|else|repeat)|[{(]|\bfunction\b[^()]*\([^()]*\))\s*$")]
     private static partial Regex Opening();

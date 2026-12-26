@@ -4,6 +4,14 @@
 - **Tarih:** 2026-12-06
 - **Ölçüm durumu:** Bu konuda henüz deneme ve performans ölçümü yapılmadı (**ölçülmedi**).
 
+> **Gerçekleşen (iş 132, 2026-12-26), aşağıdaki taslağın önüne geçer:**
+>
+> - **Tek kaynak Luau metnidir.** `.blocks.json` dosyası, salt okunur `.luau` ve "Koda dönüştür" adımı yoktur (§4.3 ve §5'in yerine). Bloklar metinden okunur, metne geri yazılır. Bloğun anlatamadığı parça "kod" bloğu olarak harfi harfine kalır.
+> - **Neden:** iki dosya zamanla ayrışır, git'te iki kez birleştirilir ve koda geçen yazar bloklara dönemez. Taslağın itirazı "keyfi Luau bloğa çevrilemez" idi; kod bloğu bunu çözer. Değişken adını değiştirme, geri alma, arama ve hata denetimi hazır haliyle çalışır.
+> - **Güvence:** okunan ve yazılacak metnin derlenmiş hâli bayt bayt, yorumları sözcük sözcük karşılaştırılır. Tutmazsa bütün betik tek kod bloğu olarak gösterilir.
+> - **Değişkenler** blokta adıyla durur, kimliğiyle değil: ad değişince metin zaten her yerde değişiyor.
+> - **Açık sorular:** satır düzeni "Koşul → Eylem" (1), dosya sorusu düştü (3), `while` bloğu yok, "N kez" ve "her biri için" var (4).
+
 ## 1. Dayandığı kararlar
 
 - **K43** (`docs/design/faz0-yol-haritasi.md`): Kod bilmeyen yazar için görsel (blok) betik ihtiyacı.

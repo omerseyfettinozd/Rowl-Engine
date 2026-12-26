@@ -50,13 +50,14 @@ impl<'a> Piece<'a> {
     /// The variable that is meant in `rowl.var_get("name")`.
     pub(crate) fn asks_variable(&self) -> Option<&'a str> {
         let mark = self.text.chars().next()?;
-        let asks = self.kind == Kind::Text && matches!(self.of, "var_get" | "var_set");
+        let asks =
+            self.kind == Kind::Text && matches!(self.of, "var_get" | "var_set" | "var_change");
         self.text[1..].strip_suffix(mark).filter(|_| asks)
     }
 }
 
 /// How long the long text or comment is that begins here, such as `[[..]]` and `[=[..]=]`.
-fn long(code: &str) -> Option<usize> {
+pub(crate) fn long(code: &str) -> Option<usize> {
     let inside = code.strip_prefix('[')?;
     let level = inside.len() - inside.trim_start_matches('=').len();
     inside[level..].strip_prefix('[')?;
@@ -65,7 +66,7 @@ fn long(code: &str) -> Option<usize> {
 }
 
 /// How long the text is that begins with a quotation mark here.
-fn quoted(code: &str, mark: char) -> usize {
+pub(crate) fn quoted(code: &str, mark: char) -> usize {
     let mut escaped = false;
     for (at, letter) in code.char_indices().skip(1) {
         match letter {
@@ -81,7 +82,7 @@ fn quoted(code: &str, mark: char) -> usize {
 
 /// How far a text between backticks goes from here: behind its end, or behind the brace of the
 /// next place in it.
-fn interpolated(code: &str) -> (usize, bool) {
+pub(crate) fn interpolated(code: &str) -> (usize, bool) {
     let mut escaped = false;
     for (at, letter) in code.char_indices() {
         match letter {
