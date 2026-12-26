@@ -26,6 +26,10 @@ Windows warns you about a game it does not know. If you got the game from a plac
 | Quick save, quick load | `F5`, `F9` | – | – |
 | Full screen | `F11` | – | – |
 
+These are the usual keys. You can change them in **Settings** › **Keys**. `Esc` and Start always pause.
+
+If a line has a voice, you can hear it again on the **History** screen.
+
 On touch screens, the other tasks are on the pause screen.
 
 ## Using an item

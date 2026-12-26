@@ -25,6 +25,10 @@ Sahnede bulunacak şeyler varsa {{player:show_spots}} hepsini adlarıyla göster
 
 Müzik, efektler, konuşma ve ortam ayrı ayrı ayarlanır.
 
+## Tuşlar
+
+{{player:keys}} ekranında bir tuş seç, sonra yenisine bas. Klavye ve kumanda ayrı ayarlanır. Tuşun başka bir işi varsa o iş bu tuşu kaybeder. O ekrandaki {{player:reset}} yalnız tuşları eski hâline getirir.
+
 ## Ekran okuyucu
 
 Ekran okuyucun açıksa oyun yazıları, seçenekleri ve düğmeleri ona anlatır; yeni satır kendiliğinden okunur. Yalnız klavyeyle oynayabilirsin.

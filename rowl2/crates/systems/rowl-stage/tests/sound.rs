@@ -16,7 +16,8 @@ use rowl_platform::MemoryStorage;
 use rowl_save::SaveSetup;
 use rowl_schema::Value;
 use rowl_script::Limits;
-use rowl_stage::{Play, Talk};
+use rowl_stage::{Menus, Play, Talk};
+use rowl_ui::Action;
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
@@ -354,6 +355,42 @@ fn a_step_back_brings_the_music_back() {
         looped: true,
     };
     assert_eq!(heard(&notes), [sounds]);
+}
+
+#[test]
+fn a_line_is_heard_again_from_the_history() {
+    let (_folder, notes, _, mut play) = begin("again");
+    next(&mut play);
+    let mut menus = Menus::default();
+    menus.show(&play, "history");
+    let view = menus.view().unwrap();
+    view.lay_out([1920.0, 1080.0], |_| None);
+    // Only what has a voice can be heard.
+    let texts = view.texts();
+    let listen = texts.iter().filter(|text| text.contains("Listen"));
+    assert_eq!(listen.count(), 1, "{texts:?}");
+    notes.take();
+    let voice_of = |name: &str| Action {
+        name: "say".to_owned(),
+        with: [("voice".to_owned(), Value::Text(name.to_owned()))].into(),
+    };
+    menus.act(&mut play, &voice_of("asset:one.ogg"));
+    let again = |orders: Vec<Order>| {
+        let assets = orders.into_iter().filter_map(|order| match order {
+            Order::Play(sound) if sound.channel == Channel::Voice => Some(sound.asset),
+            Order::Stop(Channel::Voice, _) => Some("-".to_owned()),
+            _ => None,
+        });
+        assets.collect::<Vec<_>>()
+    };
+    assert_eq!(again(notes.take()), ["-", "asset:one.ogg"]);
+    menus.tend(&mut play);
+    assert_eq!(again(notes.take()), [""; 0]);
+    // It ends with the screen, once.
+    menus.close(&mut play);
+    menus.tend(&mut play);
+    menus.tend(&mut play);
+    assert_eq!(again(notes.take()), ["-"]);
 }
 
 #[test]

@@ -871,7 +871,46 @@
     },
     {
       "name": "reset",
-      "fields": []
+      "fields": [
+        {
+          "name": "keys",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "ask_key",
+      "fields": [
+        {
+          "name": "for",
+          "type": "string",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "button",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "say",
+      "fields": [
+        {
+          "name": "voice",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
     },
     {
       "name": "fullscreen",

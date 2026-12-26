@@ -21,6 +21,10 @@ If you write `{var_money}` in text on the screen, the value of the variable is s
 
 The {{Part.Kind.meter}} part shows a value with a bar: love, health, and time left.
 
+## The keys of the game
+
+The player can change the keys on the {{Screen.keys}} screen. To choose the first keys yourself, write them into `settings` in `project.rowl.json`: `"key_history": "KeyL F1"` for the keyboard, `"pad_history": "GamepadSelect"` for the controller. The tasks are `advance`, `back`, `skip_held`, `skip`, `auto`, `history`, `bag`, `pause`, `quick_save`, `quick_load`, and `fullscreen`. An empty text leaves a task without a key.
+
 ## Make it fit on every screen
 
 Try the screen in the {{Panel.Game}} panel in phone, tablet, and wide screen sizes. If you give sizes as percentages instead of pixels, it fits every device. The player can make the text twice as big; do not give boxes a fixed height.

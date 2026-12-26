@@ -40,7 +40,7 @@
 | 136 ✓ | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
 | 137 ✓ | Vitrin oyunu ve yeni şablonlar | `vitrin-oyunu.md` kapsamı; bot bütün sonları gezer, her platformda açılır |
 | 138 ✓ | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu |
-| 139 | Tuş değiştirme ve sesli geçmiş (OY-40, OY-14) | Oyuncu klavye ve kumanda düğmelerini ayarlardan değiştirir; geçmişteki satırın sesi yeniden dinlenir |
+| 139 ✓ | Tuş değiştirme ve sesli geçmiş (OY-40, OY-14) | Oyuncu klavye ve kumanda düğmelerini ayarlardan değiştirir; geçmişteki satırın sesi yeniden dinlenir |
 | 140 | Video (OY-68, K15) | Ara sahne, arka plan ve saydam karakter animasyonu; kayıt, geri alma, atlama ve bot çalışır; her sistemde |
 | 141 | Parçacık ve ekran efektleri (OY-53, K4) | Yağmur, kar, toz gibi hazırlar ve yazarın kendi ayarları; az hareket açıkken durur |
 | 142 | Emeklilik sayfası | Chaple'a tek sayfa: ne hazır, ne denenmedi, onaylarsa ne olur |
@@ -63,7 +63,8 @@
 | 135 | `4e828aa` | Editör cilası: yakınlaştırma, çoklu seçim, ses aygıtı bildirimi, lisans listesi |
 | 136 | `6b236bd` | Rehberler: yazar, oyuncu, modcu ve başvuru sayfaları; editörde F1 ve `rowl2/guide/` klasöründe; iki dil |
 | 137 | `1d561ef` | Örnek oyun "Sessiz Frekans", telefon ve oda şablonları, bot betiklerin okuduğu değişkenleri bilir |
-| 138 | (bu commit) | Eşitlik tablosu `ozellik-envanteri.md` §13; dönüştürücü varsayılan müzik geçişini de taşır |
+| 138 | `4665b6a` | Eşitlik tablosu `ozellik-envanteri.md` §13; dönüştürücü varsayılan müzik geçişini de taşır |
+| 139 | (bu commit) | Oyuncu klavye ve kumanda tuşlarını değiştirir; geçmişte sesi olan satır yeniden dinlenir |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -203,3 +204,11 @@
 - **Dönüştürücü:** projedeki varsayılan müzik geçişi ve süresi, geçiş söylemeyen her müzik bileşenine yazılır; eskisi gibi hiç söylenmemişse müzik hemen değişir. Eski editörün tarihleri, kurtarma kopyaları ve kullanılmayan yuva sayısı artık uyarı değildir.
 - **Gerçek projeler:** Chaple'ın üç eski projesi ve üç örnek, 0 sorunla sonuna kadar oynandı.
 - **Taşınmayan:** eski oyuncu profili (okundu bilgisi, ses ayarları).
+
+### İş 139: tuş değiştirme ve sesli geçmiş (2026-12-27)
+
+- **Tuşlar ekranı** (`keys`): ayarlardan açılır; on bir işin klavye ve kumanda tuşu ayrı ayrı değişir. Seçilen tuşun başka bir işi varsa oradan alınır. "Varsayılanlar" yalnız tuşları geri getirir.
+- **Kilitlenme yok:** Escape, telefonun geri tuşu ve Start her zaman duraklatır; ekranların içindeki tuşlar değişmez.
+- **Saklama:** oyuncu ayarı `key_<iş>` ve `pad_<iş>`, boşlukla ayrılmış web tuş adları. Yazar aynı adları projenin `settings` bölümüne yazarak başlangıç tuşlarını seçer. Harf, oyuncunun kendi klavye düzenindeki hâliyle gösterilir (`KeyQ:a`); bu ancak tuşa basılınca öğrenilir.
+- **Kod:** `rowl-stage/src/keys.rs`; `player.rs` artık tuş adına değil işe bakar.
+- **Geçmiş:** sesi olan satırda "Dinle" düğmesi vardır (`say`); ekran kapanınca ses susar.

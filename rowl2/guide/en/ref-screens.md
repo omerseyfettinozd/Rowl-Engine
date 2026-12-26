@@ -133,6 +133,7 @@ Written in the button's `do` field. The values next to it are in the `with` fiel
 
 | Written as | What | With |
 |---|---|---|
+| `ask_key` | Asks for a key and gives it a task | `button` (Of the controller), `for` (Task) |
 | `auto` | Goes on by itself |  |
 | `back` | Goes back a line |  |
 | `change` | Changes a value of the screen | `close` (Closes the screen then), `from` (From), `name` (Name of the setting), `step` (Step), `to` (To), `value` (Value) |
@@ -151,9 +152,10 @@ Written in the button's `do` field. The values next to it are in the `with` fiel
 | `open` | Opens another screen | `screen` (Screen) |
 | `quit` | Quits |  |
 | `report` | Shows the report of the last sudden stop |  |
-| `reset` | Resets the settings |  |
+| `reset` | Resets the settings | `keys` (Only the keys) |
 | `return` | Ends seeing something again |  |
 | `save` | Saves | `ask` (Screen that asks), `close` (Closes the screen then), `slot` (Slot) |
+| `say` | Plays the voice of a line again | `voice` (Voice) |
 | `set` | Changes a setting | `close` (Closes the screen then), `from` (From), `name` (Name of the setting), `step` (Step), `to` (To), `value` (Value) |
 | `skip` | Skips what was read |  |
 | `start` | Starts a new game | `chapter` (Chapter), `ending` (Ending), `replay` (Only shows it again) |
@@ -171,10 +173,15 @@ States for the `when` and `enabled` conditions of parts on the screen. The story
 | `has_problem` | Something went wrong |
 | `has_title` | There is a title |
 | `has_window` | On a computer |
+| `has_keys` | There is a keyboard or a controller |
+| `waits` | Asking for a key |
+| `waits_key` | Waiting for a key of the keyboard |
+| `waits_button` | Waiting for a button of the controller |
 | `playing` | The story has begun |
 | `mode` | Mode |
 | `has_line` | There is a line |
 | `has_speaker` | There is a speaker |
+| `has_voice` | The line has a voice |
 | `has_options` | There are options |
 | `has_time` | The choice has a time limit |
 | `has_history` | There is a history |

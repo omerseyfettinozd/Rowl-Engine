@@ -368,7 +368,7 @@ Yukarıdaki iki tabloda olmayan Faz 1, 2, 5 ve 6 satırları. "Var", sınamayla 
 | OY-05, 06, 07 Seçimler | Var; üstüne gelince, basınca ve kapalıyken görünüş artık oyunda da çalışır (eskide yalnız editörde duruyordu) |
 | OY-08, 09, 10, 11 Kendiliğinden ilerleme, otomatik mod, atlama, okundu | Var, çıkarılan oyunda da |
 | OY-12, 13, 15 Geçmiş, geri sarma | Var; geri sarma belleği sınırlı |
-| OY-14 Geçmişten sesi yeniden dinleme | **Yok** → iş 139 |
+| OY-14 Geçmişten sesi yeniden dinleme | Var (iş 139) |
 | OY-16, 17, 18, 18b, 19, 21 Kayıtlar | Var. `0`–`9` ile yuva seçme ve proje yuva sayısı ayarı alınmadı: sayıyı yazarın `saves` ekranı söyler |
 | OY-20, 22, 23, 25, 41, 42 Başlık, duraklatma, ayarlar, dil, tema | Var; hepsi yazarın değiştirebildiği ekranlardır, oyunun dilinde yazılır |
 | OY-24, 26 Oyuncu profili, oyun kimliği | Var. Eski profildeki okundu bilgisi ve ses ayarları taşınmaz; eski kayıtlar taşınır |
@@ -377,7 +377,7 @@ Yukarıdaki iki tabloda olmayan Faz 1, 2, 5 ve 6 satırları. "Var", sınamayla 
 | OY-33, 34, 35 Yazı boyu, karşıtlık, az hareket | Var |
 | OY-36 Ekran okuyucu, yazının yeri, parlama | Var (iş 134); gerçek okuyucularla denenmedi |
 | OY-37 Klavye ve fare | Var |
-| OY-40 Tuş değiştirme | **Yok** → iş 139. Eskide de oyuncuya açık değildi |
+| OY-40 Tuş değiştirme | Var (iş 139): klavye ve kumanda ayrı. Eskide oyuncuya açık değildi |
 | OY-43, 44, 45, 46, 47 Arka plan, karakter, katman, vurgu, kare animasyonu | Var; katman sayısı sınırsız, konuşan vurgusu ve ağız oynatma artık veridir |
 | OY-48, 49, 50, 51, 52 Kamera, sarsıntı, geçiş, ekran efekti | Var; kamera dönüşü artık gerçekten döndürür |
 | OY-53 Parçacık ve genel efekt | **Yok** → iş 141. Eskide de yoktu |

@@ -240,7 +240,7 @@ public sealed partial class ScreensViewModel
             ["time"] = $"2026-01-0{number} 20:15",
             ["played"] = $"{number}:24",
         };
-        JsonObject Said(int number) => new() { ["text"] = Words.Get("Usual.Line"), ["speaker"] = Words.Get("Usual.Speaker"), ["has_speaker"] = number % 2 == 1, ["scene"] = Words.Get("Usual.Scene", 1) };
+        JsonObject Said(int number) => new() { ["text"] = Words.Get("Usual.Line"), ["speaker"] = Words.Get("Usual.Speaker"), ["has_speaker"] = number % 2 == 1, ["has_voice"] = number % 2 == 1, ["voice"] = "", ["scene"] = Words.Get("Usual.Scene", 1) };
         JsonObject Achieved(int number) => new()
         {
             ["name"] = Words.Get("Usual.Achievement", number),

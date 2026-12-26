@@ -26,6 +26,10 @@ Windows, tanımadığı bir oyun için uyarır. Oyunu güvendiğin yerden aldıy
 | Hızlı kaydet, hızlı yükle | `F5`, `F9` | – | – |
 | Tam ekran | `F11` | – | – |
 
+Bunlar başlangıçtaki tuşlardır. **Ayarlar** › **Tuşlar** ekranından değiştirebilirsin. `Esc` ve Start her zaman duraklatır.
+
+Satırın sesi varsa onu **Geçmiş** ekranında yeniden dinleyebilirsin.
+
 Dokunmatikte öteki işler duraklatma ekranındadır.
 
 ## Eşya kullanmak

@@ -133,6 +133,7 @@ Düğmenin `do` alanına yazılır. Yanındaki değerler `with` alanındadır; `
 
 | Yazılışı | Ne | Yanında |
 |---|---|---|
+| `ask_key` | Bir tuş sorar ve ona iş verir | `button` (Kumandanınki), `for` (İş) |
 | `auto` | Kendiliğinden ilerletir |  |
 | `back` | Bir satır geri gider |  |
 | `change` | Ekranın bir değerini değiştirir | `close` (Sonra ekranı kapatır), `from` (En az), `name` (Ayarın adı), `step` (Adım), `to` (En çok), `value` (Değer) |
@@ -151,9 +152,10 @@ Düğmenin `do` alanına yazılır. Yanındaki değerler `with` alanındadır; `
 | `open` | Başka ekran açar | `screen` (Ekran) |
 | `quit` | Oyundan çıkar |  |
 | `report` | Son kapanmanın raporunu gösterir |  |
-| `reset` | Ayarları sıfırlar |  |
+| `reset` | Ayarları sıfırlar | `keys` (Yalnız tuşlar) |
 | `return` | Yeniden izlemeyi bitirir |  |
 | `save` | Kaydeder | `ask` (Soran ekran), `close` (Sonra ekranı kapatır), `slot` (Yuva) |
+| `say` | Satırın sesini yeniden çalar | `voice` (Ses) |
 | `set` | Bir ayarı değiştirir | `close` (Sonra ekranı kapatır), `from` (En az), `name` (Ayarın adı), `step` (Adım), `to` (En çok), `value` (Değer) |
 | `skip` | Okunanları atlar |  |
 | `start` | Yeni oyun başlatır | `chapter` (Bölüm), `ending` (Son), `replay` (Yalnız yeniden izletir) |
@@ -171,10 +173,15 @@ Ekrandaki parçaların `when` ve `enabled` koşullarında geçen durumlar. Hikâ
 | `has_problem` | Bir sorun oldu |
 | `has_title` | Başlık ekranı var |
 | `has_window` | Bilgisayarda |
+| `has_keys` | Klavye ya da kumanda var |
+| `waits` | Tuş soruluyor |
+| `waits_key` | Klavye tuşu bekleniyor |
+| `waits_button` | Kumanda düğmesi bekleniyor |
 | `playing` | Hikâye başladı |
 | `mode` | Kip |
 | `has_line` | Bir satır var |
 | `has_speaker` | Konuşan var |
+| `has_voice` | Satırın sesi var |
 | `has_options` | Seçenekler var |
 | `has_time` | Seçimin süresi var |
 | `has_history` | Geçmiş var |

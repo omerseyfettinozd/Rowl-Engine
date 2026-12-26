@@ -527,6 +527,17 @@ impl Play {
         self.step(0.0);
     }
 
+    /// Lets a line that was said be heard again, instead of any other; `None` ends it.
+    pub(crate) fn say_again(&mut self, asset: Option<String>) {
+        let channel = || ("channel", Value::Text("voice".to_owned()));
+        self.emit("rowl.audio.stop", [channel()]);
+        if let Some(asset) = asset {
+            let data = [("asset", Value::Text(asset)), channel()];
+            self.emit("rowl.audio.play", data);
+        }
+        self.step(0.0);
+    }
+
     /// Nothing is heard, and the music waits, as long as `rest` was asked for last; for when the
     /// game cannot be seen.
     pub fn rest(&mut self, rest: bool) {

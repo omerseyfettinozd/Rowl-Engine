@@ -92,6 +92,40 @@
                   "shrink": 1,
                   "width": 0
                 }
+              },
+              {
+                "id": "8ddd883e-879b-5af8-ab95-b0fb57b9d5cf",
+                "type": "button",
+                "do": "say",
+                "text": "{word_listen}",
+                "layout": {
+                  "padding": [
+                    18,
+                    8
+                  ],
+                  "shrink": 0,
+                  "align_self": "start"
+                },
+                "look": {
+                  "background": "#1e293bcc",
+                  "border": "#ffffff26",
+                  "border_width": 1,
+                  "radius": 12,
+                  "size": 22,
+                  "hover": {
+                    "background": "#38bdf8",
+                    "color": "#082f49",
+                    "border": "#38bdf8"
+                  },
+                  "disabled": {
+                    "color": "#ffffff59"
+                  }
+                },
+                "with": {
+                  "voice": "{voice}"
+                },
+                "when": "has_voice",
+                "label": "{word_listen}: {speaker}"
               }
             ]
           }

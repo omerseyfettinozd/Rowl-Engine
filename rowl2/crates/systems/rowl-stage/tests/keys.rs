@@ -11,6 +11,7 @@ use common::{Folder, id, line, object, project, scene};
 use rowl_audio::Silence;
 use rowl_game::{Files, Shelf, ShelfRules};
 use rowl_platform::input::{Button, Pointer, PointerKind, Raw};
+use rowl_platform::reader::{Ask, PartKind, Wanted};
 use rowl_platform::window::{Key, WindowInput};
 use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_render::{Gpu, GpuWish, RenderError};
@@ -184,6 +185,111 @@ fn a_game_is_played_with_a_controller_alone() {
     seat.press("GamepadWest");
     seat.go(200);
     assert_ne!(seat.scene(), first);
+}
+
+/// Whether something that is seen begins so.
+fn told(seat: &mut Seat, text: &str) -> bool {
+    let told = seat.player.told(&seat.wall);
+    told.parts.iter().any(|own| own.name.starts_with(text))
+}
+
+/// Presses the button whose name begins so.
+fn choose(seat: &mut Seat, text: &str) {
+    let told = seat.player.told(&seat.wall);
+    let mut parts = told.parts.iter().filter(|own| own.kind != PartKind::Text);
+    let own = parts.find(|own| own.name.starts_with(text));
+    let part = own.unwrap_or_else(|| panic!("no {text} in {told:#?}")).id;
+    let ask = Ask {
+        part,
+        what: Wanted::Press,
+    };
+    let input = WindowInput::Asked(ask);
+    seat.player.input(&seat.wall, seat.now, input);
+    seat.go(1);
+}
+
+#[test]
+fn a_player_has_keys_of_their_own() {
+    let folder = game();
+    let saves = Arc::default();
+    let mut seat = Seat::new(&folder, &saves);
+    seat.press("GamepadSouth");
+    assert_eq!(seat.press("GamepadSouth"), None);
+    seat.go(40);
+    let first = seat.scene();
+    assert_eq!(seat.press("KeyP"), Some("pause"));
+    choose(&mut seat, "Settings");
+    assert_eq!(seat.player.screen(), Some("preferences"));
+    choose(&mut seat, "Keys");
+    assert_eq!(seat.player.screen(), Some("keys"));
+
+    // What goes on is a key that opened the history until now.
+    choose(&mut seat, "Go on, Keyboard");
+    assert!(told(&mut seat, "Go on, Keyboard: Press a key"));
+    // A key of the wrong kind, and one that always does the same, are not taken.
+    seat.press("GamepadWest");
+    seat.press("ArrowUp");
+    assert!(told(&mut seat, "Go on, Keyboard: Press a key"));
+    assert_eq!(seat.press("KeyH"), Some("keys"));
+    assert!(told(&mut seat, "Go on, Keyboard: H"));
+    assert!(told(&mut seat, "History, Keyboard: —"));
+    // Nobody is asked any more after Escape, and the screen stays.
+    choose(&mut seat, "One step back, Controller");
+    assert_eq!(seat.press("Escape"), Some("keys"));
+    assert!(!told(&mut seat, "One step back, Controller: Press a key"));
+    choose(&mut seat, "One step back, Controller");
+    seat.press("GamepadWest");
+    for _ in 0..3 {
+        seat.press("Escape");
+    }
+    assert_eq!(seat.player.screen(), None);
+
+    seat.press("Enter");
+    seat.go(40);
+    assert_eq!(seat.scene(), first);
+    assert_eq!(seat.press("KeyH"), None);
+    seat.go(40);
+    let second = seat.scene();
+    assert_ne!(second, first);
+    seat.press("GamepadLeftShoulder");
+    assert_eq!(seat.scene(), second);
+    seat.press("GamepadWest");
+    assert_eq!(seat.scene(), first);
+
+    // It is so the next time as well, until everything is as usual again.
+    seat.player.closed();
+    drop(seat);
+    let mut seat = Seat::new(&folder, &saves);
+    assert_eq!(seat.press("Escape"), Some("quit"));
+    assert_eq!(seat.press("Escape"), Some("title"));
+    choose(&mut seat, "Settings");
+    choose(&mut seat, "Keys");
+    assert!(told(&mut seat, "Go on, Keyboard: H"));
+    choose(&mut seat, "Defaults");
+    assert!(told(&mut seat, "Go on, Keyboard: Enter, Space"));
+    assert!(told(&mut seat, "History, Keyboard: H"));
+}
+
+#[test]
+fn an_author_chooses_the_keys_of_a_game() {
+    let folder = game();
+    folder.write(
+        "project.rowl.json",
+        json!({"format": "rowl.project/1", "id": id("game").to_string(), "name": "Keys",
+            "version": "1", "start_scene": id("a").to_string(), "resolution": [1280, 720],
+            "revision": 0, "settings": {"key_history": "KeyL F1", "pad_auto": ""}}),
+    );
+    let mut seat = Seat::new(&folder, &Arc::default());
+    seat.press("GamepadSouth");
+    assert_eq!(seat.press("GamepadSouth"), None);
+    seat.go(40);
+    assert_eq!(seat.press("KeyH"), None);
+    assert_eq!(seat.press("F1"), Some("history"));
+    assert_eq!(seat.press("KeyL"), None);
+    let first = seat.scene();
+    seat.press("GamepadWest");
+    seat.go(200);
+    assert_eq!(seat.scene(), first);
 }
 
 #[test]

@@ -1050,6 +1050,37 @@
             "when": "has_languages"
           },
           {
+            "id": "06fa1c00-a437-508a-96ce-860d608d2f4a",
+            "type": "button",
+            "do": "open",
+            "text": "{word_keys}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ]
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "keys"
+            },
+            "when": "has_keys"
+          },
+          {
             "id": "1575b70f-b03f-5634-9dd1-3fdb939641d3",
             "type": "button",
             "do": "fullscreen",

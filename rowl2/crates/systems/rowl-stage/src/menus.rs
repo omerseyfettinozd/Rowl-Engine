@@ -11,6 +11,7 @@ use crate::bag::{self, HUD};
 use crate::extras::{self, Heard, Room};
 use crate::goals;
 use crate::history;
+use crate::keys::{self, Asked, Given};
 use crate::mods;
 use crate::play::Play;
 use crate::screen::ScreenView;
@@ -20,7 +21,7 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 25] = [
+const OWN: [(&str, &str); 26] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("bag", include_str!("../screens/bag.screen.json")),
@@ -49,6 +50,7 @@ const OWN: [(&str, &str); 25] = [
         "preferences",
         include_str!("../screens/preferences.screen.json"),
     ),
+    ("keys", include_str!("../screens/keys.screen.json")),
     (
         "overwrite",
         include_str!("../screens/overwrite.screen.json"),
@@ -123,6 +125,12 @@ pub struct Menus {
     close_then: bool,
     /// What is heard in the music room.
     room: Option<Room>,
+    /// The key that the player is asked for.
+    asked: Option<Asked>,
+    /// Some key was pressed.
+    keyed: bool,
+    /// How many screens were open when a line was heard again.
+    said: Option<usize>,
 }
 
 impl std::fmt::Debug for Menus {
@@ -190,6 +198,7 @@ pub fn preview(
     data.extend(extras::values(play, &own, None));
     data.extend(bag::values(play));
     data.extend(mods::values(play, &own));
+    data.extend(keys::values(play, None));
     data.extend(talk::now(play, &own));
     let known = [
         ("has_title", find(play, "title").is_some()),
@@ -264,6 +273,10 @@ pub(crate) fn always(play: &Play) -> Data {
         ("version", text(info.map_or("", |info| &info.version))),
         (
             "has_window",
+            Value::Bool(!cfg!(any(target_os = "android", target_os = "ios"))),
+        ),
+        (
+            "has_keys",
             Value::Bool(!cfg!(any(target_os = "android", target_os = "ios"))),
         ),
         ("playing", Value::Bool(play.playing())),
@@ -358,6 +371,7 @@ impl Menus {
         if self.name() == Some(WARNING_NAME) {
             play.set(WARNED, Some(Value::Bool(true)));
         }
+        self.asked = None;
         if self.open.len() > 1 || play.playing() {
             self.open.pop();
             self.forget();
@@ -453,6 +467,10 @@ impl Menus {
         data.extend(extras::values(play, values, self.room.as_ref()));
         data.extend(bag::values(play));
         data.extend(mods::values(play, values));
+        data.extend(keys::values(play, self.asked.as_ref()));
+        if self.keyed {
+            data.insert("has_keys".to_owned(), Value::Bool(true));
+        }
         let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
         let known = [
             ("has_title", Value::Bool(find(play, "title").is_some())),
@@ -652,12 +670,31 @@ impl Menus {
                 return self.did(play, close && done.is_ok());
             }
             "reset" => {
-                let known = settings::known(&Data::new());
-                for name in known.into_keys() {
+                let names: Vec<String> = match action.with.get("keys") {
+                    Some(Value::Bool(true)) => keys::settings().collect(),
+                    _ => settings::known(&Data::new()).into_keys().collect(),
+                };
+                for name in names {
                     if play.is_set(&name) {
                         play.set(&name, None);
                     }
                 }
+                return self.did(play, close);
+            }
+            "ask_key" => {
+                let name = with("for").to_owned();
+                if !keys::is_known(&name) {
+                    tracing::warn!("no key can be for `{name}`");
+                    return None;
+                }
+                let pad = action.with.get("button") == Some(&Value::Bool(true));
+                self.asked = Some(Asked { name, pad });
+                return self.did(play, close);
+            }
+            "say" => {
+                let voice = with("voice").to_owned();
+                self.said = Some(self.open.len());
+                play.say_again(Some(voice).filter(|voice| !voice.is_empty()));
                 return self.did(play, close);
             }
             "hold" => {
@@ -704,6 +741,32 @@ impl Menus {
         }
     }
 
+    /// There are keys, also on a phone.
+    pub(crate) fn keyed(&mut self, play: &Play) {
+        if !std::mem::replace(&mut self.keyed, true) {
+            self.refill(play);
+        }
+    }
+
+    /// Whether the next key is for something else than the screen.
+    pub(crate) fn asks(&self) -> bool {
+        self.asked.is_some()
+    }
+
+    /// The player pressed the key they were asked for, or something else instead.
+    pub(crate) fn give(&mut self, play: &mut Play, key: Option<(&str, Option<&str>)>) {
+        let Some(asked) = &self.asked else {
+            return;
+        };
+        let given = key.map_or(Given::Cancelled, |(code, writes)| {
+            keys::give(play, asked, code, writes)
+        });
+        if given != Given::Not {
+            self.asked = None;
+            self.fill(play);
+        }
+    }
+
     /// Whether something is heard in the music room.
     pub(crate) fn listens(&self) -> bool {
         self.room.is_some()
@@ -712,6 +775,10 @@ impl Menus {
     /// Goes on with the music room, to be called again and again while something is heard there.
     /// Tells whether another entry is heard now.
     pub fn tend(&mut self, play: &mut Play) -> bool {
+        if self.said.is_some_and(|depth| self.open.len() < depth) {
+            self.said = None;
+            play.say_again(None);
+        }
         let Some(room) = &mut self.room else {
             return false;
         };

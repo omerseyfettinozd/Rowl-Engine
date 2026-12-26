@@ -9,6 +9,7 @@ mod extras;
 mod fonts;
 mod goals;
 mod history;
+mod keys;
 mod menus;
 mod mods;
 mod motion;

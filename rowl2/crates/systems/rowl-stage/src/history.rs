@@ -26,19 +26,26 @@ pub(crate) fn values(play: &Play, values: &Data) -> Data {
         // The author may have taken it out since.
         let scene = story?.book().scene(entry.scene)?;
         let mut lines = scene.lines.iter();
-        let (text, speaker) = match lines.find(|line| line.id == Some(entry.line)) {
+        let (text, speaker, voice) = match lines.find(|line| line.id == Some(entry.line)) {
             Some(line) => {
                 let (data, _) = component(scene, line.component)?;
                 let data = Read(Some(data));
-                let text = fields(data.list("lines").get(line.index)).text("text");
-                (play.told(line.id, text), speaker(play, &data, line))
+                let own = fields(data.list("lines").get(line.index));
+                let voice = own.text("voice").to_owned();
+                let text = play.told(line.id, own.text("text"));
+                (text, speaker(play, &data, line), voice)
             }
-            None => answered(play, scene, entry.line)?,
+            None => {
+                let (text, speaker) = answered(play, scene, entry.line)?;
+                (text, speaker, String::new())
+            }
         };
         let entry = [
             ("text", rich(&text, play)),
             ("speaker", rich(&speaker, play)),
             ("has_speaker", Value::Bool(!speaker.trim().is_empty())),
+            ("has_voice", Value::Bool(!voice.is_empty())),
+            ("voice", Value::Text(voice)),
             (
                 "scene",
                 Value::Text(play.told(Some(entry.scene), &scene.doc().title)),

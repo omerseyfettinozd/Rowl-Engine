@@ -17,6 +17,7 @@ use rowl_ui::{Action, Key, Way};
 use crate::aloud::{self, Goal, Heard};
 use crate::bag::{Hud, has_items, takes_out};
 use crate::goals::Card;
+use crate::keys::{self, Does};
 use crate::menus::{Menus, Wish};
 use crate::motion::Motion;
 use crate::play::Play;
@@ -108,8 +109,8 @@ pub struct Player {
     gestures: Gestures,
     /// Somebody outside of the game holds it.
     still: bool,
-    /// While the key that skips is held: how the story went before.
-    held: Option<Pace>,
+    /// While the key that skips is held: which one it is, and how the story went before.
+    held: Option<(String, Pace)>,
     /// The knob of a slider is held.
     sliding: bool,
     /// The key that turns the way around is held.
@@ -646,6 +647,10 @@ impl Player {
         } else {
             self.settle();
         }
+        if matches!(gesture, Gesture::Tap { .. }) {
+            // Whoever points at something does not press the key that was asked for.
+            self.menus.give(&mut self.play, None);
+        }
         let place = |play: &Play, at| {
             let view = Viewport::fit(
                 play.size().map(|side| side as f32),
@@ -727,10 +732,33 @@ impl Player {
     }
 
     /// A key while a screen is open.
-    fn menu_key(&mut self, window: &dyn Surface, now: Duration, key: &Pressed) {
+    fn menu_key(&mut self, window: &dyn Surface, now: Duration, key: &Pressed, does: &[Does]) {
         self.settle();
+        let is_moving = |code: &str| {
+            let known = [
+                "Enter",
+                "NumpadEnter",
+                "Space",
+                "Tab",
+                "Escape",
+                "BrowserBack",
+            ];
+            known.contains(&code) || code.starts_with("Arrow")
+        };
+        let code = Self::pad(&key.code).unwrap_or(&key.code);
+        if !is_moving(code) && !key.repeat {
+            let name = self.menus.name();
+            // The key that opened a screen closes it, too.
+            let own = [("history", Does::History), ("bag", Does::Bag)];
+            let own = own.iter().find(|(own, _)| name == Some(own));
+            // The key for a pause does not end the game.
+            let pause = name != Some("title") && does.contains(&Does::Pause);
+            if pause || own.is_some_and(|(_, own)| does.contains(own)) {
+                return self.close(now);
+            }
+        }
         let none = |menus: &mut Menus| menus.view().is_some_and(|view| view.choose().is_none());
-        let way = match key.code.as_str() {
+        let way = match code {
             // Whoever holds a controller presses first and looks for the cross afterwards.
             "Enter" | "NumpadEnter" | "Space" if none(&mut self.menus) => Way::Next,
             "ArrowLeft" => Way::Left,
@@ -746,16 +774,8 @@ impl Player {
                 }
                 return;
             }
-            // The key for a pause does not end the game.
-            "KeyP" if self.menus.name() == Some("title") => return,
-            "KeyH" if self.menus.name() == Some("history") && !key.repeat => {
-                return self.close(now);
-            }
-            "KeyI" if self.menus.name() == Some("bag") && !key.repeat => {
-                return self.close(now);
-            }
             "PageUp" | "PageDown" | "Home" | "End" => {
-                let by = match key.code.as_str() {
+                let by = match code {
                     "PageUp" => -0.9,
                     "PageDown" => 0.9,
                     "Home" => f32::NEG_INFINITY,
@@ -766,8 +786,10 @@ impl Player {
                 }
                 return;
             }
-            "Escape" | "KeyP" | "BrowserBack" if !key.repeat => return self.close(now),
-            "F11" if !key.repeat => return self.fill_screen(window),
+            "Escape" | "BrowserBack" if !key.repeat => return self.close(now),
+            _ if does.contains(&Does::Fullscreen) && !key.repeat => {
+                return self.fill_screen(window);
+            }
             _ => return,
         };
         // The knob in the hand of the pointer may be another one than that of the keys.
@@ -1014,7 +1036,7 @@ impl Player {
 
     /// The key that skips is no longer held.
     fn let_go(&mut self, now: Duration) {
-        if let Some(before) = self.held.take() {
+        if let Some((_, before)) = self.held.take() {
             self.stop_skipping(now);
             if before == Pace::Auto {
                 self.talk.set_pace(before, now);
@@ -1022,95 +1044,91 @@ impl Player {
         }
     }
 
-    /// What a button of a game controller is for: the key that does the same.
-    fn pad(&self, code: &str) -> Option<&'static str> {
-        let menu = self.menus.name().is_some();
+    /// What a button of a game controller is for in a screen: the key that does the same.
+    fn pad(code: &str) -> Option<&'static str> {
         Some(match code {
             "GamepadSouth" => "Enter",
             // The one to go back with.
             "GamepadEast" => "Escape",
-            "GamepadStart" => "KeyP",
-            "GamepadSelect" => "KeyH",
-            "GamepadLeftTrigger" if self.menus.name() == Some("bag") => "KeyI",
-            "GamepadLeftTrigger" if !menu && has_items(&self.play) => "KeyI",
             "GamepadLeftShoulder" | "GamepadLeftTrigger" => "PageUp",
-            "GamepadRightShoulder" | "GamepadRightTrigger" if menu => "PageDown",
-            "GamepadRightShoulder" | "GamepadRightTrigger" => "ControlRight",
-            "GamepadWest" if !menu => "KeyA",
-            "GamepadNorth" if !menu => "Tab",
+            "GamepadRightShoulder" | "GamepadRightTrigger" => "PageDown",
             _ => return None,
         })
     }
 
     fn key(&mut self, window: &dyn Surface, now: Duration, key: &Pressed) {
-        let own;
-        let key = if key.code.starts_with("Gamepad") {
-            let Some(code) = self.pad(&key.code) else {
-                return;
-            };
-            own = Pressed {
-                code: code.to_owned(),
-                ..key.clone()
-            };
-            // Whoever lets it go in a menu that opened meanwhile lets go of the same.
-            if !own.down && own.code == "PageDown" {
-                self.let_go(now);
-            }
-            &own
-        } else {
-            key
-        };
-        let hold = matches!(key.code.as_str(), "ControlLeft" | "ControlRight");
-        if hold && !key.down {
+        let code = key.code.as_str();
+        // Also in a menu that opened meanwhile.
+        if !key.down && self.held.as_ref().is_some_and(|(held, _)| held == code) {
             self.let_go(now);
         }
-        if matches!(key.code.as_str(), "ShiftLeft" | "ShiftRight") {
+        if matches!(code, "ShiftLeft" | "ShiftRight") {
             self.shift = key.down;
         }
-        if key.down && self.menus.name().is_some() {
-            return self.menu_key(window, now, key);
-        }
-        if !key.down || key.repeat {
+        if !key.down {
             return;
         }
-        if hold {
-            self.held.get_or_insert(self.talk.pace());
+        if code != "BrowserBack" {
+            self.menus.keyed(&self.play);
+        }
+        if self.menus.asks() {
+            if !key.repeat {
+                self.menus
+                    .give(&mut self.play, Some((code, key.text.as_deref())));
+                self.changed = true;
+            }
+            return;
+        }
+        let mut does = keys::does(&self.play, code);
+        if self.menus.name().is_some() {
+            return self.menu_key(window, now, key, &does.collect::<Vec<_>>());
+        }
+        if key.repeat {
+            return;
+        }
+        let does = does.find(|does| *does != Does::Bag || has_items(&self.play));
+        if does == Some(Does::SkipHeld) {
+            let before = self.talk.pace();
+            self.held.get_or_insert_with(|| (code.to_owned(), before));
             return self.talk.set_pace(self.talk.skipping(), now);
         }
         if self.stop_skipping(now) {
             return;
         }
-        match key.code.as_str() {
-            "Enter" | "NumpadEnter" | "Space" => match self.talk.selected() {
+        // The first press after an item was taken only puts it back.
+        if matches!(code, "Escape" | "BrowserBack" | "GamepadEast") && self.talk.held().is_some() {
+            return self.put_back(now);
+        }
+        match does {
+            Some(Does::Advance) => match self.talk.selected() {
                 Some(option) => self.choose(now, option),
                 // The player looks for a place.
                 None if self.talk.held().is_some() => return,
                 None => self.advance(now),
             },
-            "ArrowDown" | "ArrowUp" | "ArrowRight" | "ArrowLeft" => {
-                let back = matches!(key.code.as_str(), "ArrowUp" | "ArrowLeft");
-                self.talk.select_next(back);
-                return;
-            }
-            "Backspace" | "PageUp" => self.play.back(),
-            "Escape" | "BrowserBack" if self.talk.held().is_some() => return self.put_back(now),
-            "KeyI" if has_items(&self.play) => return self.show(now, "bag"),
-            // The last one is the key of a phone.
-            "Escape" | "KeyP" | "BrowserBack" => return self.pause(now),
-            "KeyH" => return self.show(now, "history"),
-            "KeyA" => {
+            Some(Does::Back) => self.play.back(),
+            Some(Does::Bag) => return self.show(now, "bag"),
+            Some(Does::Pause) => return self.pause(now),
+            Some(Does::History) => return self.show(now, "history"),
+            Some(Does::Auto) => {
                 let auto = self.talk.pace() == Pace::Auto;
                 let pace = if auto { Pace::Own } else { Pace::Auto };
                 return self.talk.set_pace(pace, now);
             }
-            "Tab" => return self.talk.set_pace(self.talk.skipping(), now),
-            "F5" => {
+            Some(Does::Skip) => return self.talk.set_pace(self.talk.skipping(), now),
+            Some(Does::QuickSave) => {
                 let picture = self.small_picture();
                 self.play.save_now(QUICK, picture.as_deref());
             }
-            "F9" => self.play.load(QUICK),
-            "F11" => return self.fill_screen(window),
-            code => {
+            Some(Does::QuickLoad) => self.play.load(QUICK),
+            Some(Does::Fullscreen) => return self.fill_screen(window),
+            Some(Does::SkipHeld) => return,
+            None => {
+                if code.starts_with("Arrow") {
+                    self.talk
+                        .select_next(matches!(code, "ArrowUp" | "ArrowLeft"));
+                    return;
+                }
                 let digit = code
                     .strip_prefix("Digit")
                     .or_else(|| code.strip_prefix("Numpad"));
@@ -1409,6 +1427,7 @@ impl Player {
             }
             // The key that is held is let go elsewhere.
             WindowInput::Focused(false) => {
+                self.menus.give(&mut self.play, None);
                 self.let_all_go(window);
                 if let Some(view) = self.menus.view() {
                     view.drop(0.0);

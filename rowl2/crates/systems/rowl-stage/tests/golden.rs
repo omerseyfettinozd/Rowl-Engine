@@ -487,6 +487,44 @@ fn the_own_screens_look_as_they_did() {
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();
         compare(&format!("own-{name}"), &picture);
     }
+    // One is asked for, and one has none.
+    play.set("key_bag", Some(Value::Text(String::new())));
+    assert!(menus.show(&play, "keys"));
+    let ask = Action {
+        name: "ask_key".to_owned(),
+        with: Data::from([("for".to_owned(), Value::Text("back".to_owned()))]),
+    };
+    assert_eq!(menus.act(&mut play, &ask), None);
+    menus.go(Way::Next);
+    let picture = studio.png(&play, menus.view(), play.size()).unwrap();
+    compare("own-keys", &picture);
+    let said = |voice: bool| {
+        let text = |text: &str| Value::Text(text.to_owned());
+        let own = [
+            ("speaker", text("Ada")),
+            (
+                "text",
+                text(
+                    "Gemi sabah erkenden kalkıyor; o saatte rıhtımda kimse olmaz, yanına kalın bir şey al ve kimseye bir şey söyleme, çünkü burada duvarların bile kulağı vardır.",
+                ),
+            ),
+            ("has_voice", Value::Bool(voice)),
+        ];
+        Value::Map(own.map(|(name, value)| (name.to_owned(), value)).into())
+    };
+    let heard = Data::from([
+        ("has_history".to_owned(), Value::Bool(true)),
+        (
+            "history".to_owned(),
+            Value::List(vec![said(true), said(false)]),
+        ),
+    ]);
+    let (_, file) = ready_screens().find(|(own, _)| *own == "history").unwrap();
+    let screen = Screen::from_json(file.as_bytes()).unwrap();
+    let (mut view, complaints, _) = preview(&play, &screen, &Data::new(), &heard);
+    assert!(complaints.is_empty(), "{complaints:?}");
+    let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
+    compare("own-history-voice", &picture);
 
     // Large letters, black and white.
     let line = studio.png(&play, None, play.size()).unwrap();
@@ -495,7 +533,7 @@ fn the_own_screens_look_as_they_did() {
     let clear = studio.png(&play, None, play.size()).unwrap();
     assert_ne!(line, clear);
     compare("clear-line", &clear);
-    for name in ["title", "saves", "preferences"] {
+    for name in ["title", "saves", "preferences", "keys"] {
         assert!(menus.show(&play, name));
         menus.go(Way::Next);
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();

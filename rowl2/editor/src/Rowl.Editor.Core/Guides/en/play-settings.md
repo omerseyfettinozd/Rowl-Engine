@@ -25,6 +25,10 @@ If there are things to find in the scene, {{player:show_spots}} shows all of the
 
 Music, effects, speech, and ambient sound are set separately.
 
+## Keys
+
+On the {{player:keys}} screen, choose a key, then press the new one. The keyboard and the controller are set separately. If the key already had another task, that task loses it. {{player:reset}} on that screen brings back only the keys.
+
 ## Screen reader
 
 If your screen reader is on, the game tells it the text, the options, and the buttons. A new line is read by itself. You can play with only the keyboard.

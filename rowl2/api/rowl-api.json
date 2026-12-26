@@ -697,6 +697,14 @@
   ],
   "screens": {
     "actions": {
+      "ask_key": {
+        "button": {
+          "type": "bool"
+        },
+        "for": {
+          "type": "string"
+        }
+      },
       "auto": {},
       "back": {},
       "change": {
@@ -798,7 +806,11 @@
       },
       "quit": {},
       "report": {},
-      "reset": {},
+      "reset": {
+        "keys": {
+          "type": "bool"
+        }
+      },
       "return": {},
       "save": {
         "ask": {
@@ -808,6 +820,11 @@
           "type": "bool"
         },
         "slot": {
+          "type": "loose"
+        }
+      },
+      "say": {
+        "voice": {
           "type": "loose"
         }
       },
