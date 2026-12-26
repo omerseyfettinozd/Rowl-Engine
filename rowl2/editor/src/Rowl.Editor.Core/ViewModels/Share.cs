@@ -85,7 +85,7 @@ public sealed partial class ShareViewModel : PanelViewModel
         {
             (Name, Secret) = ("", "");
         }
-        if (Room.Keys.For(newValue) is { } key)
+        if (ShareAddress.HostOf(oldValue) != ShareAddress.HostOf(newValue) && Room.Keys.For(newValue) is { } key)
         {
             Name = key.Name;
         }

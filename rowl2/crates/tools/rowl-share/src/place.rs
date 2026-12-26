@@ -382,14 +382,20 @@ impl Shared {
         };
         if branch != own {
             let name = format!("refs/heads/{branch}");
-            if let Some(head) = self.head()? {
-                // What somebody else wrote there with git is not ours to drop.
-                if let Some(other) = found(self.repo.refname_to_id(&name))?
-                    && other != head
-                    && !self.repo.graph_descendant_of(head, other).git()?
-                {
+            let head = self.head()?;
+            // What somebody else wrote there with git is not ours to drop.
+            if let Some(other) = found(self.repo.refname_to_id(&name))? {
+                let is_ours = match head {
+                    Some(head) => {
+                        other == head || self.repo.graph_descendant_of(head, other).git()?
+                    }
+                    None => false,
+                };
+                if !is_ours {
                     return Err(ShareError::Git(format!("{branch} is used otherwise here")));
                 }
+            }
+            if let Some(head) = head {
                 self.repo
                     .reference(&name, head, true, "the branch of the others")
                     .git()?;
@@ -435,30 +441,38 @@ impl Shared {
         let Some(at) = head.filter(|_| !note.is_empty()) else {
             return Ok(head);
         };
-        let last = self.repo.find_commit(at).git()?;
-        let own = match last.parent_count() {
-            2 => last.parent(0).git()?,
-            _ => last.clone(),
-        };
+        let is_unsaid = |one: &Commit<'_>| one.message_bytes().starts_with(UNSAID.as_bytes());
+        // Below what only brought both together, as often as somebody took something.
+        let mut own = self.repo.find_commit(at).git()?;
+        let mut above = Vec::new();
+        while own.parent_count() == 2 && is_unsaid(&own) {
+            let below = own.parent(0).git()?;
+            above.push(std::mem::replace(&mut own, below));
+        }
         let is_sent = match self.theirs()? {
             Some(theirs) => {
                 theirs == own.id() || self.repo.graph_descendant_of(theirs, own.id()).git()?
             }
             None => false,
         };
-        let is_unsaid = |one: &Commit<'_>| one.message_bytes().starts_with(UNSAID.as_bytes());
-        if is_sent || own.parent_count() > 1 || !is_unsaid(&own) || !is_unsaid(&last) {
+        if is_sent || own.parent_count() > 1 || !is_unsaid(&own) {
             return Ok(head);
         }
         let mut now = own.amend(None, None, None, None, Some(note), None).git()?;
-        if last.id() != own.id() {
-            let (first, second) = (self.repo.find_commit(now).git()?, last.parent(1).git()?);
-            let (author, by) = (last.author(), last.committer());
-            let parents = [&first, &second];
-            let said = last.message().unwrap_or(UNSAID);
+        for one in above.iter().rev() {
+            let (first, second) = (self.repo.find_commit(now).git()?, one.parent(1).git()?);
+            let (author, by) = (one.author(), one.committer());
+            let said = one.message().unwrap_or(UNSAID);
             now = self
                 .repo
-                .commit(None, &author, &by, said, &last.tree().git()?, &parents)
+                .commit(
+                    None,
+                    &author,
+                    &by,
+                    said,
+                    &one.tree().git()?,
+                    &[&first, &second],
+                )
                 .git()?;
         }
         self.go_to(now)?;

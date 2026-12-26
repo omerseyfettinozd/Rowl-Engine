@@ -280,7 +280,22 @@ fn what_was_said_after_taking_is_heard() {
     assert_eq!(notes(&can), now);
     ada.does("take", json!({}));
     assert_eq!(notes(&ada), now);
-    assert_eq!(ada.title(&scenes[1].0), "Of Can");
+    // Taking twice before saying it is no other thing.
+    can.rename(&scenes[1].0, "Of Can again");
+    for turn in ["one", "two"] {
+        ada.rename(&scenes[0].0, turn);
+        says(&ada, turn);
+        can.does("take", json!({}));
+    }
+    says(&can, "the third");
+    let all = notes(&can);
+    assert!(
+        all.contains(&(json!("Can"), json!("the third"), json!(1))),
+        "{all:?}"
+    );
+    assert_eq!(all.len(), now.len() + 3, "{all:?}");
+    ada.does("take", json!({}));
+    assert_eq!(ada.title(&scenes[1].0), "Of Can again");
 }
 
 #[test]

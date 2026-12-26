@@ -66,7 +66,7 @@ public sealed partial class HomeViewModel
         {
             (ShareName, ShareSecret) = ("", "");
         }
-        if (Keys.For(newValue) is { } key)
+        if (ShareAddress.HostOf(oldValue) != ShareAddress.HostOf(newValue) && Keys.For(newValue) is { } key)
         {
             ShareName = key.Name;
         }
@@ -114,6 +114,11 @@ public sealed partial class HomeViewModel
                 ["name"] = name.Length > 0 ? name : kept?.Name ?? "",
                 ["secret"] = secret.Length > 0 ? secret : kept?.Secret ?? "",
             });
+            if (IsStopping)
+            {
+                // It was stopped before it began.
+                state = await GetAsync(new JsonObject { ["get"] = "stop" });
+            }
             while ((bool?)state?["running"] == true)
             {
                 var (step, done, all) = ((string?)state["step"] ?? "look", (long?)state["done"] ?? 0, (long?)state["all"] ?? 0);

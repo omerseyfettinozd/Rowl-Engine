@@ -355,6 +355,15 @@ public sealed partial class ShareTests : IDisposable
         }
         Assert.Equal([file], Directory.GetFiles(Path.GetDirectoryName(file)!));
         keys.Forget("https://gitlab.com/a/b");
+        if (!OperatingSystem.IsWindows())
+        {
+            // What cannot be read right now is not written over.
+            var before = File.ReadAllText(file);
+            File.SetUnixFileMode(file, UnixFileMode.None);
+            keys.Keep("Can", "https://gitlab.com/a/b", "", "yeni");
+            File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Assert.Equal(before, File.ReadAllText(file));
+        }
         Assert.NotNull(keys.For("https://github.com/a/b"));
         keys.Forget("https://github.com/x");
         Assert.Null(keys.For("https://github.com/a/b"));
@@ -370,6 +379,11 @@ public sealed partial class ShareTests : IDisposable
         using var ada = await AdaAsync();
         ada.Panel.Address = "https://git.example.org/ada/fener";
         ada.Panel.Name = "ada-orada";
+        ada.Room.Keys.Keep("Ada", ada.Panel.Address, "eski", "x");
+        ada.Panel.Address += "-2";
+        Assert.Equal("ada-orada", ada.Panel.Name);
+        ada.Room.Keys.Keep("Ada", ada.Panel.Address, "", "");
+        Assert.Equal(new ShareKey("eski", "x"), ada.Room.Keys.For(ada.Panel.Address));
         ada.Panel.Address = "https://github.com/ada/fener";
         Assert.Equal((false, ""), (ada.Panel.NeedsName, ada.Panel.Name));
         // Nothing goes anywhere under no name.

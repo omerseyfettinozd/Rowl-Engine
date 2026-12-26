@@ -42,7 +42,10 @@ public sealed class ShareKeys(string? file)
         ArgumentNullException.ThrowIfNull(who);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(secret);
-        var all = Read();
+        if (Open() is not { } all)
+        {
+            return;
+        }
         if (who.Trim().Length > 0)
         {
             all["who"] = who.Trim();
@@ -55,7 +58,10 @@ public sealed class ShareKeys(string? file)
             {
                 all["hosts"] = hosts = [];
             }
-            secret = secret.Length > 0 ? secret : Text((hosts[host] as JsonObject)?["secret"]);
+            var kept = hosts[host] as JsonObject;
+            // A new secret without a name is for a server that needs none.
+            name = name.Length > 0 || secret.Length > 0 ? name : Text(kept?["name"]);
+            secret = secret.Length > 0 ? secret : Text(kept?["secret"]);
             if (name.Length > 0 || secret.Length > 0)
             {
                 hosts[host] = new JsonObject { ["name"] = name, ["secret"] = secret };
@@ -70,8 +76,7 @@ public sealed class ShareKeys(string? file)
     /// <summary>Whoever uses this device next does not get in there.</summary>
     public void Forget(string address)
     {
-        var all = Read();
-        if (ShareAddress.HostOf(address) is { } host && (all["hosts"] as JsonObject)?.Remove(host) == true)
+        if (Open() is { } all && ShareAddress.HostOf(address) is { } host && (all["hosts"] as JsonObject)?.Remove(host) == true)
         {
             Write(all);
         }
@@ -79,15 +84,23 @@ public sealed class ShareKeys(string? file)
 
     private static string Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";
 
-    private JsonObject Read()
+    private JsonObject Read() => Open() ?? [];
+
+    /// <summary>What is kept; null when it cannot be read right now, so that nobody writes over it.</summary>
+    private JsonObject? Open()
     {
         try
         {
             return file is not null && File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject all ? all : [];
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
         {
             return [];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Activity.Note(error);
+            return null;
         }
     }
 
