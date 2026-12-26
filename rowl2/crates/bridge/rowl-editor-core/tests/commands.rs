@@ -2727,8 +2727,10 @@ fn a_script_can_be_changed_as_blocks() {
     let wrong = book.ask(ask("f()\nif a then"));
     assert_eq!(wrong["mistake"]["line"], 2);
     let blocks = json!([{"kind": "leave"}, {"kind": "note", "text": "a\nb"}, {"kind": "leave"}]);
+    let left = book.ask(json!({"ask": "from_blocks", "blocks": blocks}));
+    assert_eq!(left["text"], "do return end\n-- a\n-- b\nreturn\n");
+    let blocks = json!([{"kind": "code", "text": "x ="}]);
     let wrong = book.ask(json!({"ask": "from_blocks", "blocks": blocks}));
-    assert_eq!(wrong["text"], "return\n-- a\n-- b\nreturn\n");
     assert_eq!(wrong["wrong"][0]["code"], "editor.script_syntax");
     let refused = json!({"ask": "from_blocks", "blocks": [{"kind": "jump"}]});
     let refused = book.editor.ask(serde_json::from_value(refused).unwrap());

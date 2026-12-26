@@ -81,6 +81,9 @@ public sealed record EditorSettings
     /// <summary>The panels that have told it.</summary>
     public IReadOnlyList<string> SeenHints { get; set; } = [];
 
+    /// <summary>Scripts and conditions are seen as text and not as blocks.</summary>
+    public bool WritesCode { get; set; }
+
     /// <summary>The plugins that somebody trusts and wants.</summary>
     public IReadOnlyList<string> Plugins { get; set; } = [];
 

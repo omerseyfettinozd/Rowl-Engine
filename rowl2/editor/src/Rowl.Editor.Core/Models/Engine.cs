@@ -204,6 +204,24 @@ public sealed record ScriptMistake(int Line, string Code, string Message, string
 
 public sealed record ScriptText(string Text);
 
+/// <summary>A script or a condition as blocks.</summary>
+/// <param name="Blocks">The blocks of a script; null if there is a mistake.</param>
+/// <param name="Value">The condition; null for none.</param>
+/// <param name="Lines">Where each block and each further case is, counted from one.</param>
+/// <param name="Ops">What <c>rowl.set_variables</c> would do instead of the script, if it can.</param>
+/// <param name="IsData">The story can ask this without a script.</param>
+public sealed record BlockAnswer(JsonArray? Blocks, JsonNode? Value, IReadOnlyList<int>? Lines, JsonNode? Ops, BlockMistake? Mistake, bool IsData = false);
+
+/// <summary>Why a text cannot be read as blocks.</summary>
+public sealed record BlockMistake(int Line, string Message)
+{
+    /// <summary>For people who write scripts.</summary>
+    public string InWords => Words.Get("Code.Wrong.editor.script_syntax", Message);
+}
+
+/// <summary>The text of blocks.</summary>
+public sealed record BlockWritten(string Text, IReadOnlyList<ScriptMistake>? Wrong, BlockMistake? Mistake, bool IsData = false);
+
 /// <summary>What can be written into a style.</summary>
 public sealed record StyleParts(IReadOnlyList<ScreenGroup> Groups);
 
@@ -345,6 +363,8 @@ public sealed record GameVariable(string Name, JsonNode? Value);
 [JsonSerializable(typeof(IReadOnlyList<ScriptEntry>))]
 [JsonSerializable(typeof(IReadOnlyList<ScriptMistake>))]
 [JsonSerializable(typeof(ScriptText))]
+[JsonSerializable(typeof(BlockAnswer))]
+[JsonSerializable(typeof(BlockWritten))]
 [JsonSerializable(typeof(IReadOnlyList<PastMoment>))]
 [JsonSerializable(typeof(IReadOnlyList<PastFile>))]
 [JsonSerializable(typeof(PastSteps))]

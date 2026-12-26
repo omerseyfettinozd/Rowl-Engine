@@ -66,6 +66,27 @@ public sealed partial class ScriptRow : ObservableObject
 
     /// <summary>The author has gone somewhere else.</summary>
     public void Leave() => script.Left(this);
+
+    private ConditionViewModel? condition;
+
+    /// <summary>When it is there, as blocks.</summary>
+    public ConditionViewModel AsCondition()
+    {
+        if (condition is not null)
+        {
+            return condition;
+        }
+        condition = script.ConditionOf(this);
+        condition.Read(When);
+        PropertyChanged += (_, what) =>
+        {
+            if (what.PropertyName == nameof(When))
+            {
+                condition.Read(When);
+            }
+        };
+        return condition;
+    }
 }
 
 /// <summary>
@@ -421,6 +442,8 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
         new SceneScript(written).Write(key, text, join: false);
         Send(scene, $"{key}/text", (script, join) => script.Write(key, text, join));
     }
+
+    internal ConditionViewModel ConditionOf(ScriptRow row) => new(Services, text => row.When = text, row.Leave);
 
     internal void ConditionWritten(ScriptRow row)
     {

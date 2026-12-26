@@ -427,6 +427,8 @@ struct Reader<'a> {
     /// Conditions know variables by their bare names.
     is_condition: bool,
     was: Was,
+    /// Where each block begins, and each further case of an `if`, in the order of the text.
+    rows: Vec<usize>,
 }
 
 impl<'a> Reader<'a> {
@@ -437,6 +439,7 @@ impl<'a> Reader<'a> {
             next: 0,
             is_condition,
             was: BTreeMap::new(),
+            rows: Vec::new(),
         }
     }
 
@@ -751,6 +754,7 @@ impl<'a> Reader<'a> {
                 continue;
             }
             let gap = std::mem::take(&mut lines) > 1 && !all.is_empty();
+            self.rows.push(self.tokens[self.next].at.start);
             let act = self.act(depth);
             all.push(Block { gap, act });
         }
@@ -758,7 +762,7 @@ impl<'a> Reader<'a> {
     }
 
     fn act(&mut self, depth: usize) -> Act {
-        let from = self.next;
+        let (from, rows) = (self.next, self.rows.len());
         let known = (depth < DEEPEST).then(|| self.known(depth)).flatten();
         let is_whole = |act: &Act| matches!(act, Act::Note { .. }) || !self.goes_on();
         if let Some(act) = known.filter(is_whole) {
@@ -769,6 +773,7 @@ impl<'a> Reader<'a> {
             return act;
         }
         self.next = from;
+        self.rows.truncate(rows);
         let is_comment = self.kind() == Some(Kind::Comment);
         if is_comment {
             self.next += 1;
@@ -798,6 +803,13 @@ impl<'a> Reader<'a> {
         let last = before.find(|at| self.tokens[*at].kind != Kind::Comment);
         let last = last.filter(|at| self.tokens[*at].kind == Kind::Word);
         last.map_or("", |at| self.text(at))
+    }
+
+    /// Whether nothing but comments comes in this part of the script.
+    fn is_last(&self) -> bool {
+        let mut after = self.next..self.tokens.len();
+        let next = after.find(|at| self.tokens[*at].kind != Kind::Comment);
+        next.is_none_or(|at| CLOSERS.contains(&self.text(at)))
     }
 
     /// Whether what is next still belongs to what was before.
@@ -850,10 +862,13 @@ impl<'a> Reader<'a> {
                     let when = self.value_until("then", depth + 3)?;
                     let body = self.blocks(depth + 4);
                     cases.push(Case { when, body });
+                    let at = self.tokens.get(self.next).map(|token| token.at.start);
                     if self.take("elseif").is_some() {
+                        self.rows.extend(at);
                         continue;
                     }
                     if self.take("else").is_some() {
+                        self.rows.extend(at);
                         otherwise = Some(self.blocks(depth + 2));
                     }
                     self.take("end")?;
@@ -903,8 +918,14 @@ impl<'a> Reader<'a> {
             "return" => {
                 self.next += 1;
                 self.take(";");
-                let is_last = self.next == self.tokens.len() || CLOSERS.contains(&self.word());
-                is_last.then_some(Act::Leave)
+                self.is_last().then_some(Act::Leave)
+            }
+            // The only way to leave before something else.
+            "do" => {
+                self.next += 1;
+                self.take("return")?;
+                self.take("end")?;
+                (!self.is_last()).then_some(Act::Leave)
             }
             _ if self.text(self.next + 1) == "=" => {
                 let name = self.name()?;
@@ -1085,7 +1106,17 @@ impl Writer<'_> {
 
     fn blocks(&mut self, blocks: &[Block], depth: usize) -> Result<(), EditError> {
         let mut is_after = false;
-        for (at, block) in blocks.iter().enumerate() {
+        let is_empty = |act: &Act| matches!(act, Act::Code { text } if text.trim().is_empty());
+        let is_silent = |act: &Act| match act {
+            Act::Note { .. } => true,
+            Act::Code { text } => tokens(text).iter().all(|own| own.kind == Kind::Comment),
+            _ => false,
+        };
+        // Somebody still has to write what is in an empty one.
+        let blocks = blocks.iter().filter(|block| !is_empty(&block.act));
+        let blocks: Vec<_> = blocks.collect();
+        let runs = blocks.iter().rposition(|block| !is_silent(&block.act));
+        for (at, block) in blocks.into_iter().enumerate() {
             if block.gap && at > 0 {
                 self.text.push('\n');
             }
@@ -1132,6 +1163,9 @@ impl Writer<'_> {
                     self.blocks(body, depth + 1)?;
                     self.line(depth, "end");
                 }
+                Act::Leave if runs.is_some_and(|last| at < last) => {
+                    self.line(depth, "do return end");
+                }
                 act => {
                     let line = self.known(false, line_of(act)?);
                     self.line(depth, &line);
@@ -1171,20 +1205,23 @@ fn is_flat(value: &impl Serialize) -> bool {
     serde_json::to_value(value).is_ok_and(|value| depth(&value) <= DEEPEST + 8)
 }
 
-/// A script as blocks, and how its parts were written. It has to be right.
-fn read(code: &str) -> (Vec<Block>, Was) {
+/// A script as blocks, how its parts were written, and the line where each of [`Reader::rows`] is.
+/// It has to be right.
+fn read(code: &str) -> (Vec<Block>, Was, Vec<usize>) {
     let mut reader = Reader::new(code, false);
     let blocks = reader.blocks(1);
     let is_same = reader.next == reader.tokens.len()
         && is_flat(&blocks)
         && write(&blocks, &reader.was).is_ok_and(|text| is_same(&text, code, ""));
     if is_same {
-        return (blocks, reader.was);
+        let line = |at: usize| code[..at].matches('\n').count() + 1;
+        let lines = reader.rows.into_iter().map(line).collect();
+        return (blocks, reader.was, lines);
     }
     // Rather no blocks than a script that does something else.
     let text = code.trim_end().to_owned();
     let act = Act::Code { text };
-    (vec![Block { gap: false, act }], BTreeMap::new())
+    (vec![Block { gap: false, act }], BTreeMap::new(), vec![1])
 }
 
 /// A condition as blocks. It has to be right.
@@ -1293,9 +1330,10 @@ impl Model {
             let value = serde_json::to_value(read_condition(&text)).map_err(bad)?;
             return Ok(json!({"value": value, "is_data": Condition::parse(&text).is_ok()}));
         }
-        let blocks = read(&text).0;
+        let (blocks, _, lines) = read(&text);
         let ops = self.ops_of(&blocks);
-        Ok(json!({"blocks": serde_json::to_value(blocks).map_err(bad)?, "ops": ops}))
+        let blocks = serde_json::to_value(blocks).map_err(bad)?;
+        Ok(json!({"blocks": blocks, "lines": lines, "ops": ops}))
     }
 
     /// The text of blocks, written as in the text `before` where nothing changed.

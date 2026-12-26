@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Rowl.Bridge;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Models;
+using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Sound;
 
 namespace Rowl.Editor.Core.ViewModels;
@@ -298,6 +299,8 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
 /// <summary>What a field cannot do by itself.</summary>
 internal interface IFieldHost
 {
+    IEditorServices Services { get; }
+
     ICommandBus Commands { get; }
 
     SoundRoom Sounds { get; }
@@ -416,6 +419,30 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
     internal string List => now.List;
 
     internal int Count => now.Count;
+
+    /// <summary>What is written here says when something is so.</summary>
+    public bool IsCondition => schema is { Type: "string", Name: "when" or "enabled" };
+
+    private ConditionViewModel? condition;
+
+    /// <summary>What is written here as blocks.</summary>
+    public ConditionViewModel AsCondition()
+    {
+        if (condition is not null)
+        {
+            return condition;
+        }
+        condition = new ConditionViewModel(host.Services, text => Text = text, Leave);
+        condition.Read(Text);
+        PropertyChanged += (_, what) =>
+        {
+            if (what.PropertyName == nameof(Text))
+            {
+                condition.Read(Text);
+            }
+        };
+        return condition;
+    }
 
     /// <summary>The author has gone somewhere else: what comes next is another step.</summary>
     public void Leave() => joins = false;

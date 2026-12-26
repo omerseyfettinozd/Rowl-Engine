@@ -114,7 +114,7 @@ public sealed partial class EditorApp(IPlatform platform) : Application
             Prepare = platform.PreparePlayersAsync,
         };
         places.Moved += folder => Settings.Change(now => now with { Games = folder });
-        Shell = new ShellViewModel(registry, platform.Layouts) { Shelf = shelf, Places = places };
+        Shell = new ShellViewModel(registry, platform.Layouts) { Shelf = shelf, Places = places, Settings = Settings };
         Shell.Actions.Chosen = Settings.Now.Keys;
         Shell.Commands = plugins?.Commands ?? [];
         if (plugins is not null)

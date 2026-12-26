@@ -65,9 +65,10 @@ pub enum Ask {
     Script { about: String },
     /// What is not right with a script that somebody writes: each with its `line`.
     CheckScript { text: String },
-    /// A script as `blocks`, or a condition as one `value`; `mistake` if it is not right. `ops` is
-    /// what `rowl.set_variables` would have to do the same without a script, and `is_data` whether
-    /// a condition needs none.
+    /// A script as `blocks`, or a condition as one `value`; `mistake` if it is not right. `lines`
+    /// tells where each block and each further case of an `if` is, in the order of the text, `ops`
+    /// is what `rowl.set_variables` would have to do the same without a script, and `is_data`
+    /// whether a condition needs none.
     Blocks {
         text: String,
         #[serde(default)]

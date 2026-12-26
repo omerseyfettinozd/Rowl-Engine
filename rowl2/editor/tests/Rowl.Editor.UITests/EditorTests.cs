@@ -20,6 +20,7 @@ using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Motion;
 using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Stage;
 using Rowl.Editor.Core.ViewModels;
@@ -1897,6 +1898,182 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_script_is_made_of_blocks_with_the_keys_the_mouse_and_a_finger()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        var scene = Panel<ScenesViewModel>(BuiltInPanels.Scenes);
+        await Until(() => scene.Rows.Count > 0, "the scenes");
+        Task Do(string command) => shell.Services!.Commands.DispatchAsync(new Core.Commands.EngineCommand((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(command)!));
+        await Do("""{"do": "add_variable", "name": "gold", "type": "int"}""");
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Code, shell.Room));
+        window.UpdateLayout();
+        var panel = Panel<CodeViewModel>(BuiltInPanels.Code);
+        await Until(() => panel.IsSettled, "that there is none");
+        await panel.AddAsync();
+        await Until(() => panel is { IsSettled: true, Selected: not null } && panel.Blocks.Lines.Count > 0, "a script");
+        void Settle()
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+        }
+        async Task Type(string text)
+        {
+            Settle();
+            foreach (var letter in text)
+            {
+                window.KeyTextInput(letter.ToString());
+            }
+            await Until(() => panel.IsSettled, "what was written");
+            Settle();
+        }
+        void Press(Key key, PhysicalKey there, RawInputModifiers with = RawInputModifiers.None)
+        {
+            window.KeyPress(key, with, there, null);
+            Settle();
+        }
+        Settle();
+        Look("blocks-new");
+        var list = Named<ListBox>("Blocks");
+        var blocks = panel.Blocks;
+        string Seen() => string.Join('\n', blocks.Lines.Select(line => new string(' ', line.Row.Depth) + line.Row.Text));
+        Control Row(string text) => list.ContainerFromIndex(blocks.Lines.ToList().FindIndex(line => line.Row.Text.StartsWith(text, StringComparison.Ordinal)))!;
+
+        // Only with the keys: a block is put in, its variable chosen and its number written.
+        list.ContainerFromIndex(blocks.Lines.ToList().FindIndex(line => line.Row.IsAdd))!.Focus();
+        Press(Key.Enter, PhysicalKey.Enter);
+        await Type("Değişken değiştir");
+        Look("blocks-pick");
+        Press(Key.Enter, PhysicalKey.Enter);
+        await Until(() => blocks.Selected?.Row.Text.StartsWith("değişken seç…", StringComparison.Ordinal) == true, "the block");
+        Settle();
+        Assert.True((window.FocusManager!.GetFocusedElement() as Button)?.Classes.Contains("empty"), $"at {window.FocusManager!.GetFocusedElement()}");
+        Press(Key.Enter, PhysicalKey.Enter);
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox, "what can be chosen");
+        await Type("gold");
+        Press(Key.Enter, PhysicalKey.Enter);
+        await Until(() => blocks.Selected?.Row.Text == "gold artır: 1", "the variable");
+        Settle();
+        Press(Key.Tab, PhysicalKey.Tab);
+        Press(Key.Tab, PhysicalKey.Tab);
+        var box = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+        box.SelectAll();
+        // On the way there is nothing that is a number, and 1. is the same as 1.
+        foreach (var letter in "-1.5")
+        {
+            await Type(letter.ToString());
+        }
+        Assert.Equal("-1.5", box.Text);
+        box.SelectAll();
+        await Type("25");
+        Assert.Same(box, window.FocusManager!.GetFocusedElement());
+        Assert.Contains("rowl.var_change(\"gold\", \"add\", 25)", panel.Code.Text, StringComparison.Ordinal);
+        Press(Key.Escape, PhysicalKey.Escape);
+        Assert.Same(Row("gold artır: 25"), window.FocusManager!.GetFocusedElement());
+
+        // Tab leads through the parts and then out of the list.
+        for (var step = 0; step < 6 && list.IsKeyboardFocusWithin; step++)
+        {
+            Press(Key.Tab, PhysicalKey.Tab);
+        }
+        Assert.False(list.IsKeyboardFocusWithin);
+
+        // Many things in it, some within others, and a mistake.
+        panel.ShowBlocks(false);
+        panel.Code.Text = """
+            -- Kapıdan ilk giriş
+            function on_enter()
+                if rowl.var_get("gold") >= 10 and not rowl.var_get("yok") then
+                    rowl.var_change("gold", "add", -10)
+                    rowl.play("asset:audio/kapi.ogg", {channel = "music", gain = 0.5})
+                else
+                    rowl.var_set("gold", rowl.var_get("gold") * 2 + 1)
+                end
+                for i = 1, 3 do
+                    rowl.uc(i)
+                end
+            end
+
+            """;
+        panel.ShowBlocks(true);
+        await Until(() => panel.IsSettled && panel.Code.Mistakes.Count == 2 && blocks.Lines.Count > 8, "the script");
+        Settle();
+        Look("blocks");
+
+        // With the mouse: a block is dragged into another part.
+        var from = Row("gold artır: -10");
+        var to = Row("3 kez yap");
+        Point Middle(Control one) => one.TranslatePoint(new Point(one.Bounds.Width - 60, one.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(Middle(from), MouseButton.Left);
+        window.MouseMove(Middle(from) + new Point(0, 12), RawInputModifiers.LeftMouseButton);
+        window.MouseMove(Middle(to), RawInputModifiers.LeftMouseButton);
+        Settle();
+        Look("blocks-drag");
+        window.MouseUp(Middle(to), MouseButton.Left);
+        await Until(() => panel.IsSettled, "the move");
+        Settle();
+        Assert.Contains("  3 kez yap".TrimStart(), Seen(), StringComparison.Ordinal);
+        Assert.Contains("3 do\n        rowl.var_change(\"gold\", \"add\", -10)\n        rowl.uc(i)\n    end\n", panel.Code.Text, StringComparison.Ordinal);
+        window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, null);
+        await Until(() => panel.IsSettled && Seen().Contains("  gold artır: -10\n", StringComparison.Ordinal), "it back");
+
+        // A click on what is wrong goes to its block.
+        Settle();
+        Click(Named<CodeView>().GetVisualDescendants().OfType<Button>().Last(one => one.Classes.Contains("row") && one.IsEffectivelyVisible));
+        Settle();
+        Assert.StartsWith("rowl.uc", blocks.Selected!.Row.Text, StringComparison.Ordinal);
+
+        (window.Width, window.Height) = (390, 780);
+        Settle();
+        await Until(() => panel.IsSettled, "in a phone");
+        Look("blocks-phone");
+    }
+
+    [AvaloniaFact]
+    public async Task A_condition_is_put_together_in_the_story()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        var script = Panel<ScriptViewModel>(BuiltInPanels.Script);
+        await Until(() => script.Rows.Any(one => one.Kind == PartKind.Option), "the options");
+        await shell.Services!.Commands.DispatchAsync(new Core.Commands.EngineCommand((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse("""{"do": "add_variable", "name": "gold", "type": "int"}""")!));
+        var row = script.Rows.First(one => one.Kind == PartKind.Option);
+        row.When = "gold >= 3";
+        await Until(() => script.Rows.First(one => one.Kind == PartKind.Option).Part.When == "gold >= 3", "the condition");
+        void Settle()
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+        }
+        ConditionBox Box() => All<ConditionBox>().First(one => one.IsEffectivelyVisible);
+        await Until(() =>
+        {
+            Settle();
+            return All<ConditionBox>().Any(one => one.IsEffectivelyVisible) && Box().GetVisualDescendants().OfType<Button>().Any(one => one.Classes.Contains("part") && one.IsEffectivelyVisible);
+        }, "its blocks");
+        Look("condition");
+        var number = Box().GetVisualDescendants().OfType<TextBox>().Single(one => one.IsEffectivelyVisible);
+        number.Focus();
+        number.SelectAll();
+        window.KeyTextInput("12");
+        await Until(() => script.Rows.First(one => one.Kind == PartKind.Option).When == "gold >= 12", "what was written");
+        Settle();
+        Assert.True(number.IsFocused);
+
+        // Whoever would rather write does so.
+        Click(Box().GetVisualDescendants().OfType<Button>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == Words.Get("Block.ShowCode")));
+        Settle();
+        var text = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+        Assert.Equal("gold >= 12", text.Text);
+        text.SelectAll();
+        window.KeyTextInput("gold >");
+        Settle();
+        Assert.True(text.IsFocused);
+        await Until(() => script.Rows.First(one => one.Kind == PartKind.Option).When == "gold >", "a mistake");
+        Look("condition-text");
+    }
+
+    [AvaloniaFact]
     public async Task A_line_with_a_mistake_is_marked_in_a_script()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
@@ -1908,6 +2085,7 @@ public sealed class EditorTests : IDisposable
         await Until(() => panel.IsSettled, "that there is none");
         window.UpdateLayout();
         Look("code-empty");
+        panel.ShowBlocks(false);
         await panel.AddAsync();
         await Until(() => panel is { IsSettled: true, Selected: not null }, "a script");
         window.UpdateLayout();

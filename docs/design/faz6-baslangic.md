@@ -34,7 +34,7 @@
 | 130 ✓ | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
 | 131 ✓ | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
 | 132 ✓ | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
-| 133 | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
+| 133 ✓ | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
 | 134 | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
 | 135 | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
 | 136 | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
@@ -51,7 +51,8 @@
 | 129 | `0288cd1` | Telefon/mesaj ekranı; kapı 17/17 |
 | 130 | `f935ba8` | Galeri ve müzik odası; kapı 17/17 |
 | 131 | `2031f80` | Açılan sonlar ve bölüm seçme; kapı 17/17 |
-| 132 | bu commit | Blok betik çekirdeği, `rowl.var_change` |
+| 132 | `681ee1f` | Blok betik çekirdeği, `rowl.var_change`; kapı 17/17 |
+| 133 | bu commit | Blok paneli, bloklarla koşul |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -127,3 +128,15 @@
 - **Yeni betik işlevi:** `rowl.var_change(ad, nasıl, değer?, anahtar?)`; `set`, `add`, `sub`, `toggle`, `push`, `remove`, `set_key`. "Değişken ayarla" bileşeniyle aynı kurallar.
 - **Sınama:** 10.000'den fazla ifade ve 6.000 rastgele betik; anlam ve yorumlar korunur, okuma her girdide biter.
 - **Sınır:** çok derin iç içe betik (12 koşuldan sonrası) kod bloğu olur; satır sonu (CRLF) LF'ye döner.
+
+### İş 133: blok paneli (2026-12-26)
+
+- **Görünüm:** Betikler paneli bloklarla açılır; yukarıdaki iki düğme bloklar ile kod arasında geçirir ve seçim hatırlanır. Metin bozuksa bloklar nedenini söyler, hataya gidilince kod açılır.
+- **Cümle:** her blok yazarın dilinde bir cümledir; boşluklarına yazılır ya da aranabilir listeden seçilir. Değişken seçilince türüne uyan soru ve işlem hazır gelir.
+- **Ekleme ve taşıma:** "Ekle…", satırdaki +, menü, sürükleme (parmakla basılı tutup), Ctrl+Shift+yukarı/aşağı. Kopyalanan blok düz Luau metnidir, yapıştırılan metin blok olur.
+- **Klavye:** yukarı/aşağı satır, sağ/sol açıp kapatır, Enter satırın içine girer, Tab parçalar arasında gider ve sondan listeden çıkar, Esc satıra döner, Insert ekler, Delete siler.
+- **Koşullar da blok:** seçenek, çıkış, başarım, ekstra ve ekran parçası koşulları (`when`, `enabled`) aynı cümleyle kurulur; yanındaki düğme metni açar. Boş yer varken oyuna yazılmaz.
+- **Betiksiz yol:** sahnedeki betik yalnız değişken değiştiriyorsa panel tek tıkla "Değişken ayarla" bileşenine çevirmeyi önerir.
+- **Motor:** `blocks` yanıtı her bloğun satırını da verir (`lines`); ortadaki "burada bitir" `do return end` yazılır; boş kod bloğu metne yazılmaz.
+- **Sınama:** 40 tohumla rastgele blok işlemi her adımda geçerli betik verir (geliştirirken 400 tohum, 16.000 adım); fare, klavye ve telefon boyu arayüz sınamaları; gerçek pencerede deneme.
+- **Sınır:** çalıştırılınca bozuk çıkacak blok kaydedilmez, neyin eksik olduğu söylenir ve düzelene kadar ekranda bekler. Dokunma yalnız öykünmeyle sınandı.

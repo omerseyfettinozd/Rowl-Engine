@@ -105,6 +105,8 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
         : base(services)
     {
         Code = new CodeText(this);
+        Blocks = new BlocksViewModel(this, services);
+        ShowsBlocks = services.Settings?.Now.WritesCode != true;
         On<ProjectChanged>(_ => Later(Pause));
         On<HistoryTurned>(_ => joins = null);
         On<ScriptChosen>(what => Go(what.Script.About, what.Script.Line));
@@ -116,6 +118,44 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
     }
 
     public CodeText Code { get; }
+
+    /// <summary>The same script for whoever does not write code.</summary>
+    public BlocksViewModel Blocks { get; }
+
+    /// <summary>Whether the script is seen as blocks and not as text.</summary>
+    [ObservableProperty]
+    public partial bool ShowsBlocks { get; private set; }
+
+    /// <summary>Shows the script the other way, now and the next time.</summary>
+    /// <param name="isWanted">Somebody chose it, and wants it so the next time too.</param>
+    public void ShowBlocks(bool blocks, bool isWanted = true)
+    {
+        if (ShowsBlocks != blocks)
+        {
+            ShowsBlocks = blocks;
+            if (isWanted)
+            {
+                Services.Settings?.Change(now => now with { WritesCode = !blocks });
+            }
+            Leave();
+            // Blocks are only read while somebody sees them.
+            Later(TimeSpan.Zero);
+        }
+    }
+
+    /// <summary>Goes to a line of the text, or to the block that it is.</summary>
+    public void GoTo(int to)
+    {
+        if (ShowsBlocks && Blocks.Broken is null)
+        {
+            Blocks.Go(to);
+        }
+        else
+        {
+            ShowBlocks(false, isWanted: false);
+            Code.Go(to);
+        }
+    }
 
     /// <summary>What can be written in a script; null until the engine has said it.</summary>
     internal CodeHelp? Help { get; private set; }
@@ -147,7 +187,7 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
             await Task.Delay(pause);
         }
         // What is being written comes first, and changes the project once more.
-        if (own != turn || IsClosed || writing)
+        if (own != turn || IsClosed || writing || Blocks.IsSending)
         {
             return;
         }
@@ -176,6 +216,7 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
         there ??= scripts.Count > 0 ? scripts[0] : null;
         var text = there is null ? "" : await Services.Project.ScriptTextAsync(there.About);
         var mistakes = there is null ? [] : await Services.Project.CheckScriptAsync(text);
+        var blocks = there is not null && ShowsBlocks ? await Services.Project.BlocksAsync(text) : null;
         var help = new CodeHelp(await Services.Project.ScriptNamesAsync(), await VariablesAsync(), await SoundsAsync());
         project ??= (await Services.Project.OutlineAsync()).Project?.Id;
         if (own != turn || IsClosed)
@@ -195,16 +236,21 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
         if (isOther)
         {
             joins = null;
+            Blocks.Reset();
             Code.Go(1, false);
         }
         Code.Mistakes = mistakes;
+        if (blocks is not null && unwritten is null && ShowsBlocks)
+        {
+            Blocks.Take(text, blocks);
+        }
         if (there is not null && there.About == wanted)
         {
             wanted = null;
             if (line is { } to)
             {
                 line = null;
-                Code.Go(to);
+                GoTo(to);
             }
         }
         IsSettled = true;
@@ -234,7 +280,7 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
         {
             if (to is { } there)
             {
-                Code.Go(there);
+                GoTo(there);
             }
             return;
         }
@@ -245,6 +291,53 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
     // --- Writing ---
 
     internal void Leave() => joins = null;
+
+    /// <summary>The text is about to change: what was asked about the old one does not count any more.</summary>
+    internal void Hold()
+    {
+        turn++;
+        IsSettled = false;
+    }
+
+    /// <summary>Nothing came of it.</summary>
+    internal void Look() => Later(TimeSpan.Zero);
+
+    /// <summary>Takes the text that blocks were made into.</summary>
+    internal void Put(string about, string text)
+    {
+        if (about == Selected?.About)
+        {
+            Code.Take(text);
+        }
+        waiting = (about, text);
+        _ = WriteAsync();
+    }
+
+    /// <summary>A part of a scene that only changes variables does that without a script.</summary>
+    internal async Task MakeSimpleAsync(string id)
+    {
+        await WrittenAsync();
+        try
+        {
+            // Only what is written by now counts.
+            if (Selected is not { Scene: { } scene } script || script.Id != id || (await Services.Project.BlocksAsync(await Services.Project.ScriptTextAsync(script.About))).Ops is not { } ops || (await Services.Project.SceneAsync(scene)).Objects.FirstOrDefault(one => one.Components.Any(part => part.Id == id)) is not { } item)
+            {
+                return;
+            }
+            await RunAsync(new JsonObject
+            {
+                ["do"] = "many",
+                ["label"] = "simplify_script",
+                ["commands"] = new JsonArray(
+                    new JsonObject { ["do"] = "add_component", ["object"] = item.Id, ["component"] = new JsonObject { ["type"] = "rowl.set_variables", ["data"] = new JsonObject { ["ops"] = ops } } },
+                    new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(id) }),
+            });
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            Notice = error is BridgeException told ? Mistakes.InWords(told) : null;
+        }
+    }
 
     internal void Write(string text)
     {
@@ -301,7 +394,7 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
     /// <summary>What is written goes into the file before something happens to it.</summary>
     private async Task WrittenAsync()
     {
-        while (writing)
+        while (writing || Blocks.IsSending)
         {
             await Task.Delay(10);
         }
@@ -422,13 +515,25 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
     }
 
     /// <summary>Lists what the engine can do in words, and writes it into the script.</summary>
-    public void PickBeginning() => Services.Events.Publish(new PickAsked(new ChoiceList(
+    public void PickBeginning()
+    {
+        if (!ShowsBlocks)
+        {
+            PickCode();
+        }
+        else if (Blocks.Lines.Count > 0)
+        {
+            Blocks.Add(Blocks.Selected ?? Blocks.Lines[^1], isInside: false);
+        }
+    }
+
+    private void PickCode() => Services.Events.Publish(new PickAsked(new ChoiceList(
         Words.Get("Code.InsertHint"),
         query => CodeHelp.Beginnings.Where(one => Words.Fold(one.About + one.Text).Contains(Words.Fold(query.Trim()), StringComparison.Ordinal))
             .Select(one => new PaletteItem("Code", one.About, one.Text.Trim().Split('\n')[0], "", () => Code.Insert(one.Text))),
         () => { })));
 
-    public bool Can(string what) => what switch
+    public bool Can(string what) => (ShowsBlocks && Blocks.Can(what)) || what switch
     {
         "menu" => Selected is not null,
         "rename" => Selected?.Asset is not null,
@@ -437,7 +542,11 @@ public sealed partial class CodeViewModel : PanelViewModel, IDoes
 
     public void Do(string what)
     {
-        if (Can(what))
+        if (ShowsBlocks && Blocks.Can(what))
+        {
+            Blocks.Do(what);
+        }
+        else if (Can(what))
         {
             if (what == "menu")
             {

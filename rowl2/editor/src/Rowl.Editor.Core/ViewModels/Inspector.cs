@@ -94,6 +94,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     /// <summary>Whether all that has changed is seen.</summary>
     public bool IsSettled => !reading;
 
+    IEditorServices IFieldHost.Services => Services;
+
     ICommandBus IFieldHost.Commands => Services.Commands;
 
     Sound.SoundRoom IFieldHost.Sounds => Services.Sounds;

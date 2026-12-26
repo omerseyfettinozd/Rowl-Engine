@@ -71,6 +71,14 @@ public interface IProject
     /// <summary>What is not right with a script, before it runs.</summary>
     Task<IReadOnlyList<ScriptMistake>> CheckScriptAsync(string text);
 
+    /// <summary>A script as blocks, or a condition as one value.</summary>
+    Task<BlockAnswer> BlocksAsync(string text, bool isCondition = false);
+
+    /// <param name="before">What stays the same is written as in this text.</param>
+    Task<BlockWritten> TextOfBlocksAsync(JsonNode blocks, string before);
+
+    Task<BlockWritten> TextOfConditionAsync(JsonNode? value);
+
     /// <summary>Everything that has a name for scripts, by the library it is in.</summary>
     Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ScriptNamesAsync();
 
@@ -256,6 +264,21 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
 
     public Task<IReadOnlyList<ScriptMistake>> CheckScriptAsync(string text) => Ask(
         project => Read(project.Ask(new JsonObject { ["ask"] = "check_script", ["text"] = text }.ToJsonString()), EngineJson.Default.IReadOnlyListScriptMistake));
+
+    public Task<BlockAnswer> BlocksAsync(string text, bool isCondition = false) => Ask(
+        project => Read(project.Ask(new JsonObject { ["ask"] = "blocks", ["text"] = text, ["condition"] = isCondition }.ToJsonString()), EngineJson.Default.BlockAnswer));
+
+    public Task<BlockWritten> TextOfBlocksAsync(JsonNode blocks, string before)
+    {
+        var question = new JsonObject { ["ask"] = "from_blocks", ["blocks"] = blocks, ["before"] = before }.ToJsonString();
+        return Ask(project => Read(project.Ask(question), EngineJson.Default.BlockWritten));
+    }
+
+    public Task<BlockWritten> TextOfConditionAsync(JsonNode? value)
+    {
+        var question = new JsonObject { ["ask"] = "from_condition", ["value"] = value }.ToJsonString();
+        return Ask(project => Read(project.Ask(question), EngineJson.Default.BlockWritten));
+    }
 
     /// <summary>The engine says the same as long as it runs.</summary>
     public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ScriptNamesAsync() => scriptNames is { IsFaulted: false, IsCanceled: false } known ? known

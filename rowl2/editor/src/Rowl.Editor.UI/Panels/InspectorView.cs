@@ -353,6 +353,8 @@ public sealed class FieldView : UserControl
                 (number.Width, number.MinWidth, number.VerticalAlignment) = (58, 0, VerticalAlignment.Center);
                 DockPanel.SetDock(number, Dock.Right);
                 return new DockPanel { HorizontalSpacing = 8, Children = { number, slider } };
+            case FieldKind.Text when field.IsCondition:
+                return new ConditionBox(field.AsCondition(), field.Name, Box(field));
             default:
                 var line = Box(field);
                 line.PlaceholderText = field.IsOptional && field.Kind != FieldKind.Text ? Words.Get("Inspector.Usual") : null;

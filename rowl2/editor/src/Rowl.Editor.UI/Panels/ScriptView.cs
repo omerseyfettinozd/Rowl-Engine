@@ -708,8 +708,7 @@ internal sealed class ScriptRowView : UserControl
 
     private DockPanel Condition()
     {
-        var when = new TextBox { PlaceholderText = Words.Get("Script.WhenHint"), IsUndoEnabled = false, Text = row.When, FontFamily = FontFamily.Parse("monospace") };
-        AutomationProperties.SetName(when, Words.Get("Script.When"));
+        var when = new TextBox { PlaceholderText = Words.Get("Script.WhenHint"), IsUndoEnabled = false, Text = row.When };
         var known = row.When;
         catchWhen = () =>
         {
@@ -727,7 +726,7 @@ internal sealed class ScriptRowView : UserControl
         var label = Label("Cond", Words.Get("Script.When"));
         label.Margin = new Thickness(0, 0, 8, 0);
         DockPanel.SetDock(label, Dock.Left);
-        var line = new DockPanel { Margin = new Thickness(0, 6, 0, 2), Children = { label, when } };
+        var line = new DockPanel { Margin = new Thickness(0, 6, 0, 2), Children = { label, new ConditionBox(row.AsCondition(), Words.Get("Script.When"), when) } };
         var before = refresh;
         refresh = () =>
         {

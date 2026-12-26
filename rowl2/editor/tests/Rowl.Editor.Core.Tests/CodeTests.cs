@@ -39,6 +39,8 @@ public sealed class CodeTests : IDisposable
         shell.Services!.Selection.SelectScene(GameFolder.Scene);
         var panel = (CodeViewModel)shell.Panels!.Get(BuiltInPanels.Code);
         await Until(() => panel.IsSettled, "the first look");
+        // The blocks have tests of their own.
+        panel.ShowBlocks(false);
         await test(shell, panel);
     });
 

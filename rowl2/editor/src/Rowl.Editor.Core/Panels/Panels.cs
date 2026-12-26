@@ -60,6 +60,9 @@ public interface IEditorServices
 
     /// <summary>The keys that an action has now, by its id; people can choose others.</summary>
     Func<string, string> KeysOf { get; }
+
+    /// <summary>What somebody chose for the whole editor; null where nothing is kept.</summary>
+    SettingsService? Settings { get; }
 }
 
 public sealed record EditorServices(
@@ -87,6 +90,8 @@ public sealed record EditorServices(
     public ShareRoom Shares => shares ??= new(Project, Events, ShareKeys.Beside(Places.Key));
 
     public Func<string, string> KeysOf { get; init; } = _ => "";
+
+    public SettingsService? Settings { get; init; }
 
     public void Dispose()
     {

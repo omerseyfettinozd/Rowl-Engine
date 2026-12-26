@@ -37,6 +37,10 @@ public sealed class CodeView : UserControl
     private readonly DockPanel work;
     private readonly StackPanel empty;
     private readonly InlineName writing;
+    private readonly Control text;
+    private readonly BlocksView blocks;
+    private readonly ToggleButton asBlocks = Way("Puzzle", "Block.Show");
+    private readonly ToggleButton asCode = Way("Terminal", "Block.ShowCode");
     private bool isWide = true;
     private bool showing;
 
@@ -65,7 +69,9 @@ public sealed class CodeView : UserControl
         insert = Rows.Small("Sparkle", Words.Get("Code.Insert"), model.PickBeginning);
         Button? menu = null;
         more = menu = Rows.Small("More", Words.Get("Action.menu"), () => OfferMenu.Show(menu!, model.Offers(), model.KeysOf));
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Children = { Rows.Small("Plus", Words.Get("Code.Add"), () => _ = model.AddAsync()), insert, more } };
+        asBlocks.Click += (_, _) => ShowAs(true);
+        asCode.Click += (_, _) => ShowAs(false);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Children = { asBlocks, asCode, Rows.Small("Plus", Words.Get("Code.Add"), () => _ = model.AddAsync()), insert, more } };
         DockPanel.SetDock(right, Dock.Right);
         DockPanel.SetDock(picker, Dock.Left);
         var head = new DockPanel { HorizontalSpacing = 8, Margin = new Thickness(8, 6), Children = { right, picker, use } };
@@ -77,9 +83,10 @@ public sealed class CodeView : UserControl
         foot = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = new Panel { Children = { fine, new ScrollViewer { Content = mistakes, MaxHeight = 120 } } } };
         foot[!Border.BorderBrushProperty] = new DynamicResourceExtension("Rowl.LineThin");
         DockPanel.SetDock(foot, Dock.Bottom);
-        var text = longText.CreateCode(model.Code);
+        text = longText.CreateCode(model.Code);
+        blocks = new BlocksView(model.Blocks);
         AutomationProperties.SetName(text, Words.Get("Code.Editor"));
-        work = new DockPanel { Children = { foot, text } };
+        work = new DockPanel { Children = { foot, new Panel { Children = { text, blocks } } } };
 
         var add = new Button { Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Center, Content = Words.Get("Code.Add") };
         add.Click += (_, _) => _ = model.AddAsync();
@@ -136,6 +143,22 @@ public sealed class CodeView : UserControl
         }
     }
 
+    /// <summary>One of the two ways to see a script.</summary>
+    private static ToggleButton Way(string icon, string word)
+    {
+        var button = new ToggleButton { Classes = { "icon", "small" }, Content = new Icon { Kind = icon, Size = 14 }, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(button, Words.Get(word));
+        AutomationProperties.SetName(button, Words.Get(word));
+        return button;
+    }
+
+    private void ShowAs(bool isBlocks)
+    {
+        model.ShowBlocks(isBlocks);
+        // The one that is chosen stays so, however often somebody clicks it.
+        Show();
+    }
+
     private static StackPanel RowOf(ScriptEntry script)
     {
         var line = new StackPanel { Margin = new Thickness(2, 3), Children = { new TextBlock { Text = CodeViewModel.NameOf(script), TextTrimming = TextTrimming.CharacterEllipsis } } };
@@ -155,6 +178,9 @@ public sealed class CodeView : UserControl
         side.IsVisible = isWide && script is not null;
         pickerDown.IsVisible = picker.IsHitTestVisible = picker.Focusable = !isWide;
         picker.IsVisible = work.IsVisible = insert.IsVisible = more.IsVisible = script is not null;
+        asBlocks.IsVisible = asCode.IsVisible = script is not null;
+        (asBlocks.IsChecked, asCode.IsChecked) = (model.ShowsBlocks, !model.ShowsBlocks);
+        (blocks.IsVisible, text.IsVisible) = (model.ShowsBlocks, !model.ShowsBlocks);
         // Before the first answer nobody knows whether there is nothing.
         empty.IsVisible = script is null && model.IsSettled;
         showing = true;
@@ -187,7 +213,7 @@ public sealed class CodeView : UserControl
                 Content = new DockPanel { HorizontalSpacing = 8, Children = { icon, where, new TextBlock { Text = one.InWords, TextWrapping = TextWrapping.Wrap } } },
             };
             AutomationProperties.SetName(row, $"{where.Text}: {one.InWords}");
-            row.Click += (_, _) => model.Code.Go(one.Line);
+            row.Click += (_, _) => model.GoTo(one.Line);
             mistakes.Children.Add(row);
         }
         fine.IsVisible = model.Code.Mistakes.Count == 0;

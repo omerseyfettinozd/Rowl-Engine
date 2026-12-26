@@ -915,6 +915,8 @@ public sealed partial class MotionViewModel : PanelViewModel, IDoes, IPictures, 
 
     public Func<string, string> KeysOf => Services.KeysOf;
 
+    IEditorServices IFieldHost.Services => Services;
+
     ICommandBus IFieldHost.Commands => Services.Commands;
 
     SoundRoom IFieldHost.Sounds => Services.Sounds;

@@ -179,7 +179,7 @@ public static class LessonBook
         [
             Look("why", Panel.Code),
             Do("make", Panel.Code, "Code.Add", (now, then) => now.Story.Scripts.Count > then.Story.Scripts.Count),
-            Look("text", Panel.Code, "Code.Editor"),
+            Look("text", Panel.Code, "Blocks|Code.Editor"),
             Look("insert", Panel.Code, "Code.Insert"),
             Do("use", Panel.Code, "Action.menu", (now, then) => Uses(now) > Uses(then)),
         ]),

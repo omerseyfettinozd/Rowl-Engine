@@ -3,7 +3,7 @@ use super::*;
 /// Reads a script, writes it and says what became of it.
 fn again(code: &str) -> String {
     assert!(check(code).is_none(), "{:?} in {code}", check(code));
-    let (blocks, was) = read(code);
+    let (blocks, was, _) = read(code);
     let text = write(&blocks, &was).unwrap();
     assert!(check(&text).is_none(), "{text}");
     assert_eq!(read(&text).0, blocks, "{text}");
@@ -181,7 +181,7 @@ fn what_no_block_can_say_stays_as_it_is() {
             assert_eq!(text.replace("\n;(", "\n("), code.replace(";\n(", "\n("));
         }
     }
-    let (blocks, _) = read("if (if a then b else c) then f() end");
+    let (blocks, ..) = read("if (if a then b else c) then f() end");
     let Act::If { cases, .. } = &blocks[0].act else {
         panic!("{blocks:?}");
     };
@@ -217,7 +217,7 @@ fn the_writing_becomes_tidy_and_means_the_same() {
 #[test]
 fn only_what_changes_is_written_anew() {
     let code = "f( 'x' )\ng( 'y' )\n";
-    let (mut blocks, was) = read(code);
+    let (mut blocks, was, _) = read(code);
     blocks[1].act = Act::Call {
         name: "g".to_owned(),
         of: vec![Expr::Truth { value: true }],
@@ -486,7 +486,7 @@ fn no_script_is_harmed() {
             }
         }
         // Reading must come to an end whatever it gets.
-        let (blocks, was) = read(&code);
+        let (blocks, was, _) = read(&code);
         let text = write(&blocks, &was).unwrap();
         if check(&code).is_some() {
             continue;
@@ -519,4 +519,34 @@ fn a_comment_in_code_hides_nothing() {
     let expected = "-- aprint(1)\n-- b\nif ok -- why\n then\nend\nf(1 -- why\n, 2)\nx = not (a or b -- why\n)\n";
     assert_eq!(text, expected);
     assert!(check(&text).is_none());
+}
+
+#[test]
+fn every_block_and_every_case_knows_its_line() {
+    let code = "-- why\nfunction on_enter()\n    if a then\n        f()\n\n    elseif b then\n    \
+        else\n        g()\n    end\n    x += 1\nend\nfor i = 1, 2, 3 do\n    f()\nend\n";
+    assert_eq!(read(code).2, [1, 2, 3, 4, 6, 7, 8, 10, 12]);
+}
+
+#[test]
+fn a_block_without_code_is_not_written() {
+    let code = |text: &str| json!({"kind": "code", "text": text, "gap": true});
+    let blocks = json!([code(""), code("x += 1"), code(" "), code("y += 1")]);
+    let blocks: Vec<Block> = serde_json::from_value(blocks).unwrap();
+    let text = write(&blocks, &BTreeMap::new()).unwrap();
+    assert_eq!(text, "x += 1\n\ny += 1\n");
+}
+
+#[test]
+fn a_function_can_be_left_before_its_end() {
+    let leaves = |code: &str| {
+        let (blocks, was, _) = read(code);
+        assert_eq!(write(&blocks, &was).unwrap(), code);
+        let blocks = serde_json::to_string(&blocks).unwrap();
+        blocks.matches("leave").count()
+    };
+    assert_eq!(leaves("do return end\nf()\nreturn\n-- why\n"), 2);
+    assert_eq!(leaves("if a then\n    return\nend\nf()\n"), 1);
+    // At the end it is written without anything around it.
+    assert_eq!(leaves("f()\ndo return end\n"), 0);
 }

@@ -69,6 +69,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         AddActions();
     }
 
+    /// <summary>What somebody chose for the whole editor.</summary>
+    public SettingsService? Settings { get; set; }
+
     /// <summary>What only the window can do: show the settings, a list, or a folder to choose.</summary>
     public event Action<string>? Asked;
 
@@ -254,6 +257,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         services = new EditorServices(next, next, events, new SelectionService(events))
         {
             Places = Places,
+            Settings = Settings,
             KeysOf = id => Actions.All.FirstOrDefault(one => one.Id == id) is { } action ? Actions.KeysOf(action) : "",
         };
         var issues = services.Issues;
