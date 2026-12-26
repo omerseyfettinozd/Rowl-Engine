@@ -500,8 +500,12 @@ public readonly record struct Curve(double X, double Y, double FirstX, double Se
             return false;
         }
         const int Parts = 24;
-        var before = (X, Y);
-        for (var part = 1; part <= Parts; part++)
+        // It goes only up or only down, so just the parts at this height can be near.
+        var (one, other) = (PartAt(y - near), PartAt(y + near));
+        var first = Y == ToY ? 0 : (int)(Math.Min(one, other) * Parts);
+        var last = Y == ToY ? Parts : Math.Min(Parts, (int)(Math.Max(one, other) * Parts) + 1);
+        var before = At((double)first / Parts);
+        for (var part = first + 1; part <= last; part++)
         {
             var next = At((double)part / Parts);
             if (y >= Math.Min(before.Y, next.Y) - near && y <= Math.Max(before.Y, next.Y) + near && Away(x, y, before, next) <= near * near)
@@ -512,6 +516,9 @@ public readonly record struct Curve(double X, double Y, double FirstX, double Se
         }
         return false;
     }
+
+    /// <summary>How far along it is at a height, from 0 to 1: the other way round of <see cref="At"/>.</summary>
+    private double PartAt(double y) => 0.5 - Math.Sin(Math.Asin(1 - (2 * Math.Clamp((y - Y) / (ToY - Y), 0, 1))) / 3);
 
     /// <summary>The square of how far a point is from a line.</summary>
     private static double Away(double x, double y, (double X, double Y) from, (double X, double Y) to)

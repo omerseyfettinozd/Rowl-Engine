@@ -208,7 +208,8 @@ public sealed class GameTests : IDisposable
         // The panel finds its place, and somebody is quicker than the engine.
         room.Resize(300, 200, 1);
         room.SetSpeed(2);
-        room.ToggleStop(lines[1].Part.Key);
+        // Not where it begins: there it would stand still at once, and rightly so.
+        room.ToggleStop(lines[0].Part.Key);
         Assert.True(room.IsStarting);
         Assert.True(table.Shell.Actions.Find("play").TryRun());
         await begins;

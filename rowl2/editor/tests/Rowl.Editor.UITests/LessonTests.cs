@@ -141,11 +141,13 @@ public sealed class LessonTests : IDisposable
     private async Task PlayToTheEnd()
     {
         var game = Services.Game;
-        for (var turn = 0; turn < 200 && !game.State.Over && room.Step?.Id == "end"; turn++)
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromMinutes(1) && !game.State.Over && room.Step?.Id == "end";)
         {
-            if (game.State.Screen is "pause" or "saves")
+            if (game.State.Screen is ("pause" or "saves") and var screen)
             {
                 await Key("Escape");
+                // Once more, before the game has told that it is closed, would open it again.
+                await Until(() => game.State.Screen != screen, () => $"{screen} closes");
             }
             else if (game.State.Options.FirstOrDefault(one => one.Open) is { } option)
             {
