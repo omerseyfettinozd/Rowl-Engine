@@ -131,10 +131,10 @@
             }
           },
           {
-            "id": "7e8c2107-a7f2-5a44-b37a-f38876ec59c7",
+            "id": "a4698cc8-d90a-5cb4-bea8-bb45149fa65c",
             "type": "button",
             "do": "open",
-            "text": "{word_gallery}",
+            "text": "{word_extras}",
             "layout": {
               "padding": [
                 28,
@@ -158,73 +158,9 @@
               }
             },
             "with": {
-              "screen": "gallery"
+              "screen": "extras"
             },
-            "when": "has_gallery"
-          },
-          {
-            "id": "c5ced6e1-a693-568d-bcd0-173a2fc476a3",
-            "type": "button",
-            "do": "open",
-            "text": "{word_music_room}",
-            "layout": {
-              "padding": [
-                28,
-                14
-              ],
-              "shrink": 0
-            },
-            "look": {
-              "background": "#1e293bcc",
-              "border": "#ffffff26",
-              "border_width": 1,
-              "radius": 12,
-              "size": 28,
-              "hover": {
-                "background": "#38bdf8",
-                "color": "#082f49",
-                "border": "#38bdf8"
-              },
-              "disabled": {
-                "color": "#ffffff59"
-              }
-            },
-            "with": {
-              "screen": "music_room"
-            },
-            "when": "has_music_room"
-          },
-          {
-            "id": "369e51c8-b3cb-5e0a-87e7-7d3493d9da4a",
-            "type": "button",
-            "do": "open",
-            "text": "{word_achievements}",
-            "layout": {
-              "padding": [
-                28,
-                14
-              ],
-              "shrink": 0
-            },
-            "look": {
-              "background": "#1e293bcc",
-              "border": "#ffffff26",
-              "border_width": 1,
-              "radius": 12,
-              "size": 28,
-              "hover": {
-                "background": "#38bdf8",
-                "color": "#082f49",
-                "border": "#38bdf8"
-              },
-              "disabled": {
-                "color": "#ffffff59"
-              }
-            },
-            "with": {
-              "screen": "achievements"
-            },
-            "when": "has_achievements"
+            "when": "has_extras"
           },
           {
             "id": "32e80b62-115b-59f2-b25b-5925a03ffc7b",

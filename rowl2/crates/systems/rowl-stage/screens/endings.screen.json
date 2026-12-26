@@ -1,0 +1,274 @@
+{
+  "format": "rowl.screen/1",
+  "id": "c673f29c-cd76-5ae6-b849-1ca23b592989",
+  "name": "endings",
+  "height": 1080,
+  "root": {
+    "id": "0cdc70ab-e280-50c6-b7bb-21e6d2f03a72",
+    "type": "box",
+    "layout": {
+      "padding": [
+        "5%",
+        56
+      ],
+      "gap": 24
+    },
+    "look": {
+      "background": "#0b1120f2",
+      "size": 26
+    },
+    "children": [
+      {
+        "id": "9bc388ab-10d5-5b5c-8a17-7a3c292c80ca",
+        "type": "box",
+        "layout": {
+          "direction": "row",
+          "gap": 24,
+          "align": "center",
+          "wrap": true,
+          "shrink": 0
+        },
+        "children": [
+          {
+            "id": "f604442c-ca4b-5473-8684-b6e0701bbf98",
+            "type": "text",
+            "text": "{word_endings}",
+            "layout": {
+              "grow": 1
+            },
+            "look": {
+              "size": 48,
+              "line_height": 1.2
+            }
+          },
+          {
+            "id": "290ca24a-6704-57ac-a60b-fe89352a9f94",
+            "type": "text",
+            "text": "{endings_open} / {endings_all}",
+            "look": {
+              "size": 30,
+              "line_height": 1.2,
+              "opacity": 0.7
+            }
+          }
+        ]
+      },
+      {
+        "id": "db2639b3-b45d-5cdc-9e72-883f3f5cbdb9",
+        "type": "box",
+        "layout": {
+          "scroll": true,
+          "grow": 1
+        },
+        "children": [
+          {
+            "id": "b1eb9eea-cf71-5aee-9dbb-9dade721be86",
+            "type": "box",
+            "layout": {
+              "direction": "row",
+              "wrap": true,
+              "gap": 20,
+              "shrink": 0
+            },
+            "children": [
+              {
+                "id": "5f3261c8-4dce-5471-bf38-57e7585476bc",
+                "type": "box",
+                "each": "endings",
+                "layout": {
+                  "width": "32%",
+                  "padding": 12,
+                  "gap": 10,
+                  "shrink": 0
+                },
+                "look": {
+                  "background": "#1e293bcc",
+                  "border": "#ffffff26",
+                  "border_width": 1,
+                  "radius": 14
+                },
+                "children": [
+                  {
+                    "id": "ddcf788d-7c38-546f-bf70-f744ef9848d2",
+                    "type": "image",
+                    "when": "has_image",
+                    "layout": {
+                      "width": "100%",
+                      "height": 210,
+                      "shrink": 0
+                    },
+                    "look": {
+                      "background": "#0f172a",
+                      "image": "{image}",
+                      "fit": "cover",
+                      "radius": 8
+                    }
+                  },
+                  {
+                    "id": "70deada3-1da9-58f9-b666-bc85182db373",
+                    "type": "box",
+                    "when": "not has_image",
+                    "layout": {
+                      "width": "100%",
+                      "height": 210,
+                      "shrink": 0,
+                      "justify": "center"
+                    },
+                    "look": {
+                      "background": "#0f172a",
+                      "radius": 8
+                    },
+                    "children": [
+                      {
+                        "id": "fa9259a7-958e-504c-8f97-f967d8f254c8",
+                        "type": "text",
+                        "text": "{number}",
+                        "look": {
+                          "size": 64,
+                          "line_height": 1.2,
+                          "align": "center",
+                          "opacity": 0.35
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "52d28cf5-de94-5e69-a523-cf44bb80eabb",
+                    "type": "text",
+                    "text": "{name}",
+                    "when": "open",
+                    "look": {
+                      "size": 24,
+                      "line_height": 1.2
+                    }
+                  },
+                  {
+                    "id": "c9ac76a3-7093-5cd0-b07e-bd17cdde6b05",
+                    "type": "text",
+                    "text": "{name}",
+                    "when": "not open",
+                    "look": {
+                      "size": 24,
+                      "line_height": 1.2,
+                      "opacity": 0.65
+                    }
+                  },
+                  {
+                    "id": "c3f39495-f6b2-5ebf-a4ae-3686a050b56f",
+                    "type": "text",
+                    "text": "{text}",
+                    "when": "has_text",
+                    "look": {
+                      "size": 19,
+                      "line_height": 1.2,
+                      "opacity": 0.8
+                    }
+                  },
+                  {
+                    "id": "72771672-c341-5c56-99ba-b61db082c459",
+                    "type": "text",
+                    "text": "{time}",
+                    "when": "open",
+                    "look": {
+                      "size": 18,
+                      "line_height": 1.2,
+                      "opacity": 0.6
+                    }
+                  },
+                  {
+                    "id": "ee31b13f-f66c-5d58-a515-caca2e00545e",
+                    "type": "box",
+                    "when": "can_play",
+                    "layout": {
+                      "direction": "row",
+                      "gap": 10,
+                      "wrap": true,
+                      "shrink": 0
+                    },
+                    "children": [
+                      {
+                        "id": "8104e4df-224d-5be2-8c94-f8bea333b9a4",
+                        "type": "button",
+                        "do": "start",
+                        "text": "{word_see_again}",
+                        "layout": {
+                          "padding": [
+                            18,
+                            10
+                          ],
+                          "shrink": 0
+                        },
+                        "look": {
+                          "background": "#1e293bcc",
+                          "border": "#ffffff26",
+                          "border_width": 1,
+                          "radius": 12,
+                          "size": 20,
+                          "hover": {
+                            "background": "#38bdf8",
+                            "color": "#082f49",
+                            "border": "#38bdf8"
+                          },
+                          "disabled": {
+                            "color": "#ffffff59"
+                          }
+                        },
+                        "with": {
+                          "ending": "{ending}",
+                          "replay": true
+                        },
+                        "when": "can_play",
+                        "label": "{word_see_again}: {name}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "a88ad74d-9221-51ee-92b2-4bc33603c539",
+        "type": "box",
+        "layout": {
+          "direction": "row",
+          "gap": 16,
+          "align": "center",
+          "wrap": true,
+          "shrink": 0
+        },
+        "children": [
+          {
+            "id": "54868a5a-f33f-5479-b2fb-c586e4ef82cf",
+            "type": "button",
+            "do": "close",
+            "text": "{word_close}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

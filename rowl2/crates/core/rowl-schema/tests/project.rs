@@ -114,6 +114,7 @@ fn paths_decide_the_kind() {
         ("chapters/a/b.scene.json", Kind::Scene),
         ("locales/pt-BR.json", Kind::Locale),
         ("extras/music-room.json", Kind::MusicRoom),
+        ("extras/endings.json", Kind::Endings),
         (".rowl-editor/layout.json", Kind::EditorLayout),
     ] {
         assert_eq!(kind_of_path(p), Some(k), "{p}");

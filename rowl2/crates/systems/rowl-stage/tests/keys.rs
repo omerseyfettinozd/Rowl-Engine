@@ -599,3 +599,75 @@ fn the_letters_of_a_card_stay() {
     };
     assert_ne!(named("WWWW"), named("...."));
 }
+
+#[test]
+fn the_player_comes_back_from_what_was_seen_again() {
+    let folder = game();
+    folder.write(
+        "chapters/c/chapter.json",
+        json!({"format": "rowl.chapter/1", "id": id("chapter").to_string(), "title": "One",
+            "start_scene": id("c").to_string(), "order": 0, "selectable": true}),
+    );
+    let saves = Arc::default();
+    let mut seat = Seat::new(&folder, &saves);
+    let choose = |seat: &mut Seat, at: usize| {
+        for _ in 0..at {
+            seat.press("ArrowDown");
+        }
+        seat.press("GamepadSouth").map(str::to_owned)
+    };
+    let picture = |seat: &Seat| seat.wall.sheet.look(|frame| frame.rgba.clone());
+    assert_eq!(choose(&mut seat, 1), None);
+    seat.go(40);
+    seat.press("GamepadSouth");
+    seat.go(40);
+    let (second, looks) = (seat.scene(), picture(&seat));
+
+    // Once it is seen to its end, and once the player has had enough of it.
+    for to_the_end in [true, false] {
+        assert_eq!(seat.press("GamepadStart"), Some("pause"));
+        assert_eq!(choose(&mut seat, 5).as_deref(), Some("extras"));
+        assert_eq!(choose(&mut seat, 1).as_deref(), Some("chapters"));
+        assert_eq!(choose(&mut seat, 1), None);
+        seat.go(40);
+        assert!(seat.player.play().replays());
+        assert_ne!(
+            (seat.scene(), picture(&seat)),
+            (second.clone(), looks.clone())
+        );
+        if to_the_end {
+            // The line of the last scene, the end, and what is behind it.
+            for _ in 0..3 {
+                seat.press("GamepadSouth");
+                seat.go(40);
+            }
+        } else {
+            assert_eq!(seat.press("GamepadStart"), Some("pause"));
+            assert_eq!(choose(&mut seat, 2), None);
+        }
+        assert!(!seat.player.play().replays());
+        // The line is there as it was, down to its last letter.
+        seat.go(40);
+        assert_eq!(seat.scene(), second);
+        assert!(picture(&seat) == looks);
+    }
+
+    // From the title there is nothing to come back to but the list.
+    seat.player.closed();
+    drop(seat);
+    let mut seat = Seat::new(&folder, &saves);
+    assert_eq!(choose(&mut seat, 4).as_deref(), Some("extras"));
+    assert_eq!(choose(&mut seat, 1).as_deref(), Some("chapters"));
+    assert_eq!(choose(&mut seat, 1), None);
+    seat.go(40);
+    for _ in 0..2 {
+        seat.press("GamepadSouth");
+        seat.go(40);
+    }
+    assert_eq!(seat.press("GamepadSouth"), Some("chapters"));
+    assert!(!seat.player.play().replays());
+    assert_eq!(seat.press("GamepadEast"), Some("title"));
+    // The game of before is still there.
+    assert_eq!(choose(&mut seat, 1), None);
+    assert_eq!(seat.scene(), second);
+}

@@ -671,6 +671,7 @@
     "chats": 1,
     "component-schema": 1,
     "editor-layout": 1,
+    "endings": 1,
     "gallery": 1,
     "items": 1,
     "locale": 1,
@@ -792,6 +793,7 @@
       "quit": {},
       "report": {},
       "reset": {},
+      "return": {},
       "save": {
         "ask": {
           "type": "screen"
@@ -824,7 +826,17 @@
         }
       },
       "skip": {},
-      "start": {},
+      "start": {
+        "chapter": {
+          "type": "loose"
+        },
+        "ending": {
+          "type": "loose"
+        },
+        "replay": {
+          "type": "bool"
+        }
+      },
       "title": {},
       "turn": {
         "by": {

@@ -343,6 +343,14 @@ impl Model {
                             "editor.no_track",
                             format!("the entry {name} of the music room has no music"),
                         ),
+                        "scene" => (
+                            "editor.no_ending",
+                            format!("nothing leads to the end {name}"),
+                        ),
+                        "start_scene" => (
+                            "editor.no_beginning",
+                            format!("the chapter {name} has no first scene to begin with"),
+                        ),
                         _ => (
                             "editor.never_achieved",
                             format!("nothing leads to the achievement {name}"),

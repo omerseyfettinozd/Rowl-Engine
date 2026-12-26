@@ -22,6 +22,7 @@ public static class BuiltInViews
         views.Add(BuiltInPanels.Chats, model => new TreePanel((TreeViewModel)model));
         views.Add(BuiltInPanels.Gallery, model => new TreePanel((TreeViewModel)model));
         views.Add(BuiltInPanels.MusicRoom, model => new TreePanel((TreeViewModel)model));
+        views.Add(BuiltInPanels.Endings, model => new TreePanel((TreeViewModel)model));
         views.Add(BuiltInPanels.Translations, model => new TranslationsView((TranslationsViewModel)model));
         views.Add(BuiltInPanels.Code, model => new CodeView((CodeViewModel)model, longText));
         views.Add(BuiltInPanels.Script, model => new ScriptView((ScriptViewModel)model));

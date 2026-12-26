@@ -1,10 +1,11 @@
-//! The gallery and the music room as a screen sees them, and what is heard there.
+//! The gallery, the music room, the ends and the chapters as a screen sees them, and what is heard.
 
 use std::time::{Duration, Instant};
 
 use rowl_audio::Playhead;
+use rowl_platform::local_time;
 use rowl_schema::{GalleryPicture, Track, Value};
-use rowl_story::Opens;
+use rowl_story::{ExtraKind, Opens};
 use rowl_ui::Data;
 use rowl_util::Id;
 
@@ -34,6 +35,19 @@ fn named<const N: usize>(values: [(&str, Value); N]) -> Data {
 pub(crate) fn is_open(play: &Play, id: Id) -> bool {
     let own = play.extras().get(id);
     play.unlocked().contains_key(&id) || own.is_some_and(|own| matches!(own.opens, Opens::Always))
+}
+
+/// What kinds of extras the player sees something of. Hidden ones do not tell that they are there.
+pub(crate) fn kinds(play: &Play) -> Vec<ExtraKind> {
+    let extras = play.extras();
+    let pictures = extras.pictures().iter().map(|own| (own.id, own.hidden));
+    let tracks = extras.tracks().iter().map(|own| (own.id, own.hidden));
+    let endings = extras.endings().iter().map(|own| (own.id, own.hidden));
+    let chapters = extras.chapters().iter().map(|own| (own.id, own.hidden));
+    let all = pictures.chain(tracks).chain(endings).chain(chapters);
+    let seen = all.filter(|(id, hidden)| !hidden || is_open(play, *id));
+    seen.filter_map(|(id, _)| Some(extras.get(id)?.kind))
+        .collect()
 }
 
 /// The images of an entry that the player may look at.
@@ -234,9 +248,101 @@ fn tracks(play: &Play, room: Option<&Room>) -> Data {
     ])
 }
 
+/// What an end and a chapter have in common.
+struct Place<'a> {
+    id: Id,
+    name: &'a str,
+    text: String,
+    hint: String,
+    image: Option<&'a String>,
+    hidden: bool,
+}
+
+/// A list of places, how many are open, and how many there are.
+fn places<'a>(
+    play: &Play,
+    what: &str,
+    all: impl Iterator<Item = (Place<'a>, bool)>,
+) -> (Value, usize, usize) {
+    let locked = play.catalog().words().remove("locked").unwrap_or_default();
+    let (mut entries, mut done) = (Vec::new(), 0);
+    for (own, replays) in all {
+        let open = is_open(play, own.id);
+        if own.hidden && !open {
+            continue;
+        }
+        done += usize::from(open);
+        let name = if open {
+            play.told(Some(own.id), own.name)
+        } else {
+            locked.to_owned()
+        };
+        let about = if open { own.text } else { own.hint };
+        let image = own.image.filter(|image| open && !image.is_empty());
+        let time = play.unlocked().get(&own.id);
+        let time = time.map(|time| local_time(time).unwrap_or(time.clone()));
+        let goes = play.extras().get(own.id);
+        let goes = goes.is_some_and(|own| own.scene.is_some());
+        entries.push(Value::Map(named([
+            (what, text(own.id.to_string())),
+            ("number", count(entries.len() + 1)),
+            ("open", Value::Bool(open)),
+            ("name", text(name)),
+            ("has_text", Value::Bool(!about.trim().is_empty())),
+            ("text", text(about)),
+            ("has_image", Value::Bool(image.is_some())),
+            (
+                "image",
+                image.map_or(Value::Null, |image| text(image.as_str())),
+            ),
+            ("time", text(time.unwrap_or_default())),
+            ("can_play", Value::Bool(open && goes && replays)),
+        ])));
+    }
+    let all = entries.len();
+    (Value::List(entries), done, all)
+}
+
+fn story_places(play: &Play) -> Data {
+    let own = play.extras();
+    let endings = own.endings().iter().map(|own| {
+        let place = Place {
+            id: own.id,
+            name: &own.name,
+            text: play.told(own.text_id, &own.text),
+            hint: play.told(own.hint_id, &own.hint),
+            image: own.image.as_ref(),
+            hidden: own.hidden,
+        };
+        (place, own.replay)
+    });
+    let (endings, ends_open, ends) = places(play, "ending", endings);
+    let chapters = own.chapters().iter().map(|own| {
+        let place = Place {
+            id: own.id,
+            name: &own.title,
+            text: play.told(own.text_id, &own.text),
+            hint: play.told(own.hint_id, &own.hint),
+            image: own.image.as_ref(),
+            hidden: own.hidden,
+        };
+        (place, true)
+    });
+    let (chapters, chapters_open, all) = places(play, "chapter", chapters);
+    named([
+        ("endings", endings),
+        ("endings_open", count(ends_open)),
+        ("endings_all", count(ends)),
+        ("chapters", chapters),
+        ("chapters_open", count(chapters_open)),
+        ("chapters_all", count(all)),
+    ])
+}
+
 /// What every screen that is open knows of them. `values` are its own.
 pub(crate) fn values(play: &Play, values: &Data, room: Option<&Room>) -> Data {
     let mut data = gallery(play, values);
+    data.extend(story_places(play));
     data.extend(tracks(play, room));
     data
 }

@@ -438,7 +438,7 @@ fn chapters_groups_and_canvas_positions() {
     let one = json(&out, "chapters/01-one/chapter.json");
     let two = json(&out, "chapters/02-ikinci-bolum/chapter.json");
     assert_eq!(one["title"], "One");
-    assert_eq!(one["summary"], "s");
+    assert_eq!(one["text"], "s");
     assert_eq!(one["start_scene"], scene_id(1).as_str());
     assert_eq!(two["start_scene"], scene_id(2).as_str());
     assert_eq!(scene(&out, 1)["chapter"], one["id"]);

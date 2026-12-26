@@ -69,11 +69,13 @@ K22 envanterinde (`docs/design/ozellik-envanteri.md`) ek içerik maddelerinin ç
    - Her son bir kimlik, ad, kısa özet (`content_id`), bağlı sahne kimliği (`scene_id`), isteğe bağlı küçük resim ve sıra numarası taşır.
    - Oyuncu bağlı sahneye ulaştığında (veya `when` koşulu sağlandığında) o son kalıcı profilde açılır; "açılan sonlar" ekranında toplam oran (ör. "2 / 4") ve açılma tarihi gösterilir.
    - İsteğe bağlı olarak açılan bir sondan "son sahneyi tekrar izle" düğmesi verilebilir.
+   - **Gerçekleşen (iş 131):** sahne alanı `scene`; sıra numarası yok, dosyadaki sıra geçerlidir. `when` yazılırsa sahneye gelmek tek başına yetmez. Ayrıntı `faz6-baslangic.md`.
 5. **Bölüm seçme (`chapters/<bölüm>/chapter.json`):**
    - Yazar her bölüm için `selectable: bool`, `unlock_when` koşulu (boşsa başlangıçtan açık; genelde bir önceki bölümün bitiş `persistent` değişkeni), küçük resim ve `default_vars` (bölümden doğrudan başlanırsa kullanılacak varsayılan `game` değişkenleri) tanımlar.
    - **Tekrar oynama yalıtımı (kritik kural):** Bölüm seçmeden (veya açılan son tekrarından) iki başlatma kipi desteklenir:
      - *Yalıtılmış tekrar:* Geçici değişken haritasıyla açılır; ana kayıt yuvalarına yazılmaz, otomatik kayıt tetiklenmez. Yalnız yazar izin verirse `persistent` kilitler ve okundu bilgisi profile işlenir.
      - *Bu bölümden yeni oyun:* Bölümün `default_vars` değerleriyle yeni bir oturum başlatır; oyuncu isterse yeni bir yuvaya kaydedebilir, eski yuvaların üzerine otomatik yazılmaz.
+   - **Gerçekleşen (iş 131):** alan adları `always`, `when`, `values`, `image`. Oyuncu iki düğmeyi de görür: "Yeniden izle" ve "Buradan oyna"; yazar ekranı değiştirip birini kaldırabilir.
 
 ### 3.3 Yazar özelleştirir kuralı (K13)
 

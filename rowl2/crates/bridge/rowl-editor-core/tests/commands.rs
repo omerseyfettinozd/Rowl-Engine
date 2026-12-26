@@ -3138,3 +3138,47 @@ fn pictures_and_tracks_are_made_copied_checked_and_translated() {
     assert_eq!(ours, ["Sahil", "Denize in.", "Gece", "Boş", "Tema"]);
     book.check_steps();
 }
+
+#[test]
+fn ends_and_chapters_lose_what_is_gone() {
+    let (mut book, ..) = story();
+    let outline = book.ask(json!({"ask": "outline"}));
+    let chapter = outline["chapters"][0]["id"].as_str().unwrap().to_owned();
+    let scene = book.run(json!({"do": "add_scene", "title": "Liman", "chapter": chapter}));
+    let home = book.run(json!({"do": "add_ending", "name": "Ev", "scene": scene}));
+    let like = book.run(json!({"do": "add_ending", "name": "Yol", "like": home}));
+    assert_eq!(book.at(&like)["scene"], json!(scene));
+    let coins = json!({"do": "add_variable", "name": "akce", "type": "int"});
+    let coins = book.run(coins);
+    for (path, value) in [
+        ("/selectable", json!(true)),
+        ("/text", json!("Başlangıç.")),
+        ("/values", json!([{"var": coins, "value": 3}])),
+    ] {
+        book.run(json!({"do": "set", "target": chapter, "path": path, "value": value}));
+    }
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["chapters"][0]["selectable"], true);
+    assert_eq!(outline["endings"][1]["name"], "Yol");
+
+    book.run(
+        json!({"do": "set", "target": "file:project.rowl.json", "path": "/languages",
+        "value": ["tr", "en"]}),
+    );
+    let told = book.ask(json!({"ask": "translations", "language": "en"}));
+    let told = told.as_array().unwrap().iter();
+    let ours = told.filter(|one| one["kind"] == "chapter" || one["kind"] == "ending");
+    let ours: Vec<_> = ours.map(|one| one["own"].clone()).collect();
+    assert_eq!(ours[1..], ["Başlangıç.", "Ev", "Yol"]);
+
+    book.run(json!({"do": "remove", "ids": [coins, scene]}));
+    let gone = book.at(&chapter);
+    assert!(
+        gone["values"].as_array().is_none_or(Vec::is_empty),
+        "{gone}"
+    );
+    assert!(book.at(&home)["scene"].is_null());
+    let problems = book.ask(json!({"ask": "problems"})).to_string();
+    assert!(problems.contains("editor.no_ending"), "{problems}");
+    book.check_steps();
+}

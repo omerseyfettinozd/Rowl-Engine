@@ -32,7 +32,7 @@
 | 128 ✓ | Envanter ekranı | Eşya listesi `list<string>` değişkeninde; çanta paneli, eşyayı nesneye sürükleme ve sürüklemeden aynı işi yapma |
 | 129 ✓ | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
 | 130 ✓ | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
-| 131 | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
+| 131 ✓ | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
 | 132 | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
 | 133 | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
 | 134 | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
@@ -49,7 +49,8 @@
 | 127 | `cae159e` | Tıklanabilir alanlar |
 | 128 | `dbca6a1` | Eşyalar, çanta, hep duran ekran (`hud`); 127 ile birlikte kapı 17/17 |
 | 129 | `0288cd1` | Telefon/mesaj ekranı; kapı 17/17 |
-| 130 | bu commit | Galeri ve müzik odası |
+| 130 | `f935ba8` | Galeri ve müzik odası; kapı 17/17 |
+| 131 | bu commit | Açılan sonlar ve bölüm seçme |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -102,3 +103,15 @@
 - **Uyarılar:** `editor.no_picture`, `editor.no_track`; `never_seen` türünden erişilemezlik uyarısı daha yok.
 - **Düzeltilen hata:** modun `extras/*.json` dosyası oyununkinin yerine geçiyordu. Artık öğeler kimlikleriyle birleşir (başarım, eşya, mesajlaşma, galeri, müzik); paketleme yalnız farkı koyar.
 - **Sınır:** galeride serbest yakınlaştırma yok.
+
+### İş 131: açılan sonlar ve bölüm seçme (2026-12-26)
+
+- **Tanım:** `extras/endings.json` (`name`, `text`, `image`, `scene`, `when`, `hidden`, `hint`, `replay`) ve `chapter.json` ekleri (`selectable`, `text`, `image`, `always`, `when`, `hidden`, `hint`, `values`). `selectable` yazılmayan bölüm eskisi gibidir, oyuncu onu listede görmez.
+- **Ne zaman açılır:** `when` yazılmamışsa son, sahnesine gelince; bölüm, içine ya da ilk sahnesine girilince. `when` doluysa yalnız koşula bakılır.
+- **Yeniden izle:** süren oyun bellekte bekler. İzlerken okunan satır, kalıcı değişken, kilit ve başarım yazılmaz; otomatik kayıt bekleyen oyunu yazar. Bölüm ya da hikâye bitince veya "İzlemeyi bitir" denince oyuncu kaldığı satıra döner; bekleyen oyun yoksa geldiği listeye.
+- **Buradan oyna:** bölümün ilk sahnesinden yeni oyun; değişkenler `values` içinden, kalanları olağan değerinden başlar. Süren oyun önce otomatik kayda yazılır. Sonlardan oyun başlatılmaz.
+- **Ekranlar:** `chapters`, `endings` ve `extras`. Başlık ile duraklatmadaki galeri, müzik odası ve başarım düğmeleri tek "Ekstralar" düğmesinde toplandı. Yalnız gizli ve kapalı öğesi olan listenin düğmesi görünmez.
+- **Yeni düğme işleri:** `start` artık `chapter` ya da `ending` ile `replay` alır; `return` izlemeyi bitirir.
+- **Editör:** Sonlar paneli hikâyenin bittiği sahneleri önerir. Bölüm ayarları, Sahneler panelinde bölüme tıklayınca denetçide çıkar.
+- **Uyarılar:** `editor.no_ending`, `editor.no_beginning`.
+- **Sınır:** "Buradan oyna" ile yazılan otomatik kaydın resmi yoktur. Otomatik kayıt tektir: yeni oyun kaydedilince eskisinin yerine geçer ("Yeni oyun"daki gibi), elle alınan kayıtlar durur.

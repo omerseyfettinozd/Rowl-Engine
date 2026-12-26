@@ -202,6 +202,47 @@ public sealed class StylesAndVariablesTests : IDisposable
     });
 
     [Fact]
+    public void An_ending_is_made_of_a_scene_where_the_story_ends() => With<EndingsViewModel>(BuiltInPanels.Endings, async (shell, all, inspector) =>
+    {
+        await Until(() => all.New().Count == 2, "an offer");
+        var count = all.New()[1].Inside!.Count;
+        var offer = all.New()[1].Inside![0];
+        offer.Run!();
+        await Until(() => all.Selected?.Name == offer.Name && inspector.IsSettled && inspector.Components.Count == 2, "it is there");
+        Assert.Equal(Words.Get("Endings.Named", offer.Name), inspector.Components[0].Title);
+        Assert.Equal(offer.Name, Field(inspector, "Extra.Scene").Summary);
+        Assert.DoesNotContain(inspector.Components[1].Fields, field => field.Label == Words.Get("Extra.Always"));
+        await Until(() => (all.New() is [_, var more] ? more.Inside!.Count : 0) == count - 1, "it is not offered again");
+        Field(inspector, "Extra.Scene").Clear();
+        await UntilAsync(async () => Assert.Single((await shell.Services!.Project.OutlineAsync()).Endings).Scene is null, "no scene");
+        await UntilAsync(async () => (await shell.Services!.Project.IssuesAsync()).Any(one => one.Code == "editor.no_ending"), "it is told");
+    });
+
+    [Fact]
+    public void A_chapter_can_be_chosen_by_players() => With<ScenesViewModel>(BuiltInPanels.Scenes, async (shell, all, inspector) =>
+    {
+        await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "add_variable", ["name"] = "para", ["type"] = "int" }));
+        await Until(() => all.Rows.Count > 1, "the scenes");
+        var chapter = all.Rows[0];
+        all.Selected = chapter;
+        await Until(() => inspector.IsSettled && inspector.Components.Count == 1 && inspector.Components[0].Title == Words.Get("Scenes.ChapterNamed", chapter.Name), "the chapter");
+        Assert.Equal(chapter.Id, all.Selected?.Id);
+        Field(inspector, "Extra.Selectable").IsOn = true;
+        await Until(() => inspector.IsSettled && inspector.Components.Count == 2, "more to say about it");
+        Field(inspector, "Extra.Values").Add();
+        await Until(() => inspector.IsSettled && inspector.Components[0].Fields.Any(field => field.Label == Words.Get("Extra.Var")), "a value");
+        var variable = (await shell.Services.Project.OutlineAsync()).Variables.Single(one => one.Name == "para").Id;
+        await shell.Services.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "set", ["target"] = chapter.Id, ["path"] = "/values/0/var", ["value"] = variable }));
+        await Until(() => inspector.IsSettled && Field(inspector, "Extra.Value").Kind == FieldKind.WholeNumber, "a number");
+        Field(inspector, "Extra.Value").Text = "7";
+        await UntilAsync(async () => (await Text(shell, chapter.Id)).Contains("\"value\":7", StringComparison.Ordinal), "it is written");
+        Assert.True((await shell.Services.Project.OutlineAsync()).Chapters.Single(one => one.Id == chapter.Id).Selectable);
+        // Its scenes are as near as before.
+        all.Selected = all.Rows[1];
+        await Until(() => shell.Services.Selection.Subject is null && inspector.IsSettled && inspector.Components.All(one => one.Title != Words.Get("Scenes.ChapterNamed", chapter.Name)), "the scene");
+    });
+
+    [Fact]
     public void A_chat_is_made_named_and_taken_away() => With<ChatsViewModel>(BuiltInPanels.Chats, async (shell, all, inspector) =>
     {
         Do(all.New(), "Chats.New");

@@ -1,4 +1,5 @@
-//! What a player can carry, who writes on the phone of the story, the gallery and the music room.
+//! What a player can carry, who writes on the phone of the story, the gallery, the music room and the
+//! ends.
 
 use rowl_schema::ProjectFile;
 use rowl_util::{Id, slug};
@@ -12,6 +13,7 @@ const FILE: &str = "extras/items.json";
 const CHATS: &str = "extras/chats.json";
 const GALLERY: &str = "extras/gallery.json";
 const MUSIC_ROOM: &str = "extras/music-room.json";
+const ENDINGS: &str = "extras/endings.json";
 /// The variable for the bag, as long as the author names no other one.
 const BAG: &str = "inventory";
 
@@ -80,6 +82,21 @@ impl Work<'_> {
             new["track"] = track.into();
         }
         self.add_entry(MUSIC_ROOM, "tracks", &new)
+    }
+
+    pub(crate) fn add_ending(
+        &mut self,
+        id: Id,
+        name: &str,
+        like: Option<Id>,
+        scene: Option<Id>,
+    ) -> Result<(), EditError> {
+        let mut new = self.begin_as(ENDINGS, like)?;
+        name_extra(&mut new, id, name);
+        if let Some(scene) = scene {
+            new["scene"] = scene.to_string().into();
+        }
+        self.add_entry(ENDINGS, "endings", &new)
     }
 
     /// What a new entry of a file has from another one.

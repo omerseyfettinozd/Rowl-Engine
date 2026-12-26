@@ -5,8 +5,8 @@ use serde_json::error::Category;
 
 use crate::component::ComponentSchema;
 use crate::docs::{
-    Achievements, Chapter, Character, Chats, EditorLayout, Gallery, Items, Locale, MusicRoom,
-    Project, Redirects, Scene, Screen, Style, Theme, Variables,
+    Achievements, Chapter, Character, Chats, EditorLayout, Endings, Gallery, Items, Locale,
+    MusicRoom, Project, Redirects, Scene, Screen, Style, Theme, Variables,
 };
 use crate::error::DocError;
 use crate::kinds::Kind;
@@ -66,7 +66,7 @@ macro_rules! project_file {
 
 project_file! {
     Project Chapter Scene Locale Redirects Variables Character Style Screen Theme Achievements
-    Items Chats Gallery MusicRoom EditorLayout ComponentSchema
+    Items Chats Gallery MusicRoom Endings EditorLayout ComponentSchema
 }
 
 impl ProjectFile {
@@ -107,6 +107,9 @@ impl ProjectFile {
             (ProjectFile::MusicRoom(above), ProjectFile::MusicRoom(below)) => {
                 put_entries(above.tracks, &mut below.tracks, |own| own.id);
             }
+            (ProjectFile::Endings(above), ProjectFile::Endings(below)) => {
+                put_entries(above.endings, &mut below.endings, |own| own.id);
+            }
             (ProjectFile::Locale(above), ProjectFile::Locale(below)) => {
                 below.entries.extend(above.entries);
                 below.words.extend(above.words);
@@ -133,6 +136,7 @@ impl ProjectFile {
                 | ProjectFile::Chats(_)
                 | ProjectFile::Gallery(_)
                 | ProjectFile::MusicRoom(_)
+                | ProjectFile::Endings(_)
         )
     }
 
@@ -170,6 +174,7 @@ impl ProjectFile {
             | ProjectFile::Chats(_)
             | ProjectFile::Gallery(_)
             | ProjectFile::MusicRoom(_)
+            | ProjectFile::Endings(_)
             | ProjectFile::EditorLayout(_)
             | ProjectFile::ComponentSchema(_) => Vec::new(),
         }

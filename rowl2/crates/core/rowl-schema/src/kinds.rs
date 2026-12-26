@@ -31,6 +31,8 @@ pub enum Kind {
     Gallery,
     /// The music room document.
     MusicRoom,
+    /// The document of the ends of the story.
+    Endings,
     /// The editor layout document.
     EditorLayout,
     /// `schemas/<name>.json`
@@ -59,6 +61,7 @@ impl Kind {
         Kind::Chats,
         Kind::Gallery,
         Kind::MusicRoom,
+        Kind::Endings,
         Kind::EditorLayout,
         Kind::ComponentSchema,
         Kind::Save,
@@ -83,6 +86,7 @@ impl Kind {
             Kind::Chats => "chats",
             Kind::Gallery => "gallery",
             Kind::MusicRoom => "music-room",
+            Kind::Endings => "endings",
             Kind::EditorLayout => "editor-layout",
             Kind::ComponentSchema => "component-schema",
             Kind::Save => "save",
@@ -145,6 +149,7 @@ pub fn kind_of_path(path: &str) -> Option<Kind> {
         ["extras", "chats.json"] => Some(Kind::Chats),
         ["extras", "gallery.json"] => Some(Kind::Gallery),
         ["extras", "music-room.json"] => Some(Kind::MusicRoom),
+        ["extras", "endings.json"] => Some(Kind::Endings),
         _ => None,
     }
 }

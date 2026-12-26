@@ -93,7 +93,13 @@ internal static class Places
         }
         if (ExtraCards.KindOf(spot.About ?? "", outline) is { } extra)
         {
-            return Bring(services, about, extra == ExtraCards.Picture ? BuiltInPanels.Gallery : BuiltInPanels.MusicRoom);
+            return Bring(services, about, extra switch
+            {
+                ExtraCards.Picture => BuiltInPanels.Gallery,
+                ExtraCards.Track => BuiltInPanels.MusicRoom,
+                ExtraCards.Ending => BuiltInPanels.Endings,
+                _ => BuiltInPanels.Scenes,
+            });
         }
         if (outline.Chats.Any(one => one.Id == spot.About))
         {
@@ -123,7 +129,7 @@ internal static class Places
             // Where the game begins.
             return Ask(services, BuiltInPanels.Flow);
         }
-        return outline.Chapters.Any(one => one.Id == spot.About) && Ask(services, BuiltInPanels.Scenes);
+        return false;
     }
 
     private static bool Bring(IEditorServices services, Subject subject, string panel)

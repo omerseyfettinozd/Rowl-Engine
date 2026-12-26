@@ -429,6 +429,7 @@ impl Table {
             });
             let values: Result<_, _> = values.collect();
             play.begin_at(Start {
+                replay: false,
                 scene: start.scene,
                 line: start.line,
                 values: values.map_err(|error| EditError::Invalid(error.to_string()))?,

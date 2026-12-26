@@ -14,7 +14,7 @@ use rowl_platform::{AchievementSink, MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
 use rowl_runtime::{Runtime, RuntimeBuilder, TelemetryEvents};
 use rowl_save::{
-    NowPlaying, PlayerSettings, ReadLines, SaveFiles, SaveSetup, SeenImages, Slot, Unlocked,
+    NowPlaying, PlayerSettings, ReadLines, Replay, SaveFiles, SaveSetup, SeenImages, Slot, Unlocked,
 };
 use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
@@ -22,6 +22,7 @@ use rowl_story::{ExtraKind, Extras, Goals, Shown, Story, start_scene};
 use rowl_util::Id;
 
 use crate::cast::images_of;
+use crate::extras;
 use crate::fonts::Fonts;
 use crate::panel::{Read, fields};
 use crate::settings::{Settings, volumes};
@@ -63,6 +64,9 @@ pub struct Start {
     pub line: Option<Id>,
     /// What variables have instead of their defaults, by name.
     pub values: BTreeMap<String, Value>,
+    /// The player only looks at it again: nothing is noted, and what runs now goes on after
+    /// [`Play::leave_replay`].
+    pub replay: bool,
 }
 
 /// The sound of a letter that appears.
@@ -106,6 +110,8 @@ pub struct Play {
     met: BTreeSet<String>,
     /// Those that were reached and not noted when they were looked at last.
     reached: Vec<Id>,
+    /// The chapter that is seen again.
+    replayed: Option<Id>,
     problems: Problems,
     known: bool,
     /// How large the letters have to be to be read on this device, see [`Settings::text_scale`].
@@ -288,10 +294,88 @@ impl Play {
         let values = ("values", Value::Map(start.values));
         self.emit(
             "rowl.story.start",
-            place.into_iter().flatten().chain([values]),
+            place
+                .into_iter()
+                .flatten()
+                .chain([values, ("replay", Value::Bool(start.replay))]),
         );
         self.forget_met();
         self.step(0.0);
+    }
+
+    /// Begins at an end or a chapter that is open for the player. Tells whether it is.
+    pub(crate) fn begin_extra(&mut self, id: Id, replay: bool) -> bool {
+        let Some(scene) = self.extras.get(id).and_then(|own| own.scene) else {
+            return false;
+        };
+        let mut chapters = self.extras.chapters().iter();
+        let chapter = chapters.find(|own| own.id == id);
+        let mut endings = self.extras.endings().iter();
+        // An end is no place to begin a game.
+        let allowed = chapter.is_some() || replay && endings.any(|own| own.id == id && own.replay);
+        if !allowed || !extras::is_open(self, id) {
+            return false;
+        }
+        let values = chapter.iter().flat_map(|own| &own.values);
+        let story = self.story();
+        let values = values.filter_map(|own| {
+            let mut variables = story?.book().variables().iter();
+            let variable = variables.find(|variable| Some(variable.id) == own.var)?;
+            Some((variable.name.clone(), own.value.clone()))
+        });
+        let values = values.collect();
+        // Its first scene may lie in another chapter, which is the one to be left then.
+        let here = story.and_then(|story| story.book().scene(scene));
+        let chapter = chapter.and(here).map(|here| here.chapter);
+        if !replay {
+            // The game that runs is not lost.
+            self.save_for_later(None);
+        }
+        self.begin_at(Start {
+            scene: Some(scene),
+            line: None,
+            values,
+            replay,
+        });
+        self.replayed = chapter.filter(|_| replay);
+        true
+    }
+
+    /// Whether the player sees a part of the story again.
+    pub fn replays(&self) -> bool {
+        self.replay().on
+    }
+
+    fn replay(&self) -> Replay {
+        let replay = self.runtime.assembly().resources.get::<Replay>();
+        replay.copied().unwrap_or_default()
+    }
+
+    /// The screen that lists what is seen again.
+    pub(crate) fn replay_list(&self) -> &'static str {
+        match self.replayed {
+            Some(_) => "chapters",
+            None => "endings",
+        }
+    }
+
+    /// Whether the story went on into another chapter than the one that is seen again.
+    pub(crate) fn left_replay(&self) -> bool {
+        let here = self.story().and_then(Story::scene);
+        let left = self.replayed.zip(here);
+        self.replays() && left.is_some_and(|(own, here)| here.chapter != own)
+    }
+
+    /// The end of what the player sees again. Tells whether a game waited, which goes on now.
+    pub fn leave_replay(&mut self) -> bool {
+        if !self.replays() {
+            return false;
+        }
+        self.replayed = None;
+        self.send("rowl.save.leave", None);
+        self.forget_met();
+        self.step(0.0);
+        !self.replays()
     }
 
     /// Gives a variable of the story another value. `false` when there is none with this name or
@@ -366,6 +450,7 @@ impl Play {
             extras: Extras::default(),
             met: BTreeSet::new(),
             reached: Vec::new(),
+            replayed: None,
             problems,
             known: false,
             letters: 1.0,
@@ -821,7 +906,11 @@ impl Play {
 
     /// Saves for the player who leaves without having done so.
     pub fn save_for_later(&mut self, picture: Option<&[u8]>) {
-        if self.playing() && !self.story().is_none_or(Story::is_over) {
+        let replay = self.replay();
+        if replay.waits {
+            // Of the game that waits there is no picture.
+            self.save_now(AUTO, None);
+        } else if !replay.on && self.playing() && !self.story().is_none_or(Story::is_over) {
             self.save_now(AUTO, picture);
         }
         self.flush();

@@ -69,6 +69,35 @@
             }
           },
           {
+            "id": "17e9d93c-407d-540f-92d0-ce68bf533f68",
+            "type": "button",
+            "do": "return",
+            "text": "{word_end_replay}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "when": "replays"
+          },
+          {
             "id": "0b588a9e-994f-5383-b848-836679c3c820",
             "type": "button",
             "do": "back",
@@ -157,7 +186,8 @@
             "with": {
               "screen": "saves",
               "mode": "save"
-            }
+            },
+            "when": "not replays"
           },
           {
             "id": "74f05341-1dc9-5a78-ac7d-f9448ed07c2e",
@@ -225,10 +255,10 @@
             "when": "has_items"
           },
           {
-            "id": "d91c9563-4c4a-5f53-89c5-410628c6fed3",
+            "id": "0d22a4f3-4574-5556-907a-61d1b0aa0d4e",
             "type": "button",
             "do": "open",
-            "text": "{word_gallery}",
+            "text": "{word_extras}",
             "layout": {
               "padding": [
                 28,
@@ -252,73 +282,9 @@
               }
             },
             "with": {
-              "screen": "gallery"
+              "screen": "extras"
             },
-            "when": "has_gallery"
-          },
-          {
-            "id": "453e4217-0eb8-54e9-a1d4-42175437e481",
-            "type": "button",
-            "do": "open",
-            "text": "{word_music_room}",
-            "layout": {
-              "padding": [
-                28,
-                14
-              ],
-              "shrink": 0
-            },
-            "look": {
-              "background": "#1e293bcc",
-              "border": "#ffffff26",
-              "border_width": 1,
-              "radius": 12,
-              "size": 28,
-              "hover": {
-                "background": "#38bdf8",
-                "color": "#082f49",
-                "border": "#38bdf8"
-              },
-              "disabled": {
-                "color": "#ffffff59"
-              }
-            },
-            "with": {
-              "screen": "music_room"
-            },
-            "when": "has_music_room"
-          },
-          {
-            "id": "ab67eb0a-c654-5ca0-bd59-6d45dc9f9c06",
-            "type": "button",
-            "do": "open",
-            "text": "{word_achievements}",
-            "layout": {
-              "padding": [
-                28,
-                14
-              ],
-              "shrink": 0
-            },
-            "look": {
-              "background": "#1e293bcc",
-              "border": "#ffffff26",
-              "border_width": 1,
-              "radius": 12,
-              "size": 28,
-              "hover": {
-                "background": "#38bdf8",
-                "color": "#082f49",
-                "border": "#38bdf8"
-              },
-              "disabled": {
-                "color": "#ffffff59"
-              }
-            },
-            "with": {
-              "screen": "achievements"
-            },
-            "when": "has_achievements"
+            "when": "has_extras"
           },
           {
             "id": "2f0e1445-c8ca-5ada-ad14-f0904cab334c",

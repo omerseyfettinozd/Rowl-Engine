@@ -1131,7 +1131,7 @@ fn a_player_sees_what_there_is_to_achieve() {
         "{before}"
     );
     assert!(before.contains(secret), "{before}");
-    assert!(buttons(&mut menus).contains(&"open achievements".to_owned()));
+    assert!(buttons(&mut menus).contains(&"open extras".to_owned()));
 
     press(&mut menus, &mut play, "start");
     play.set("language", Some(text("tr")));

@@ -116,7 +116,7 @@ fn a_project_is_shown_as_lists() {
     assert_eq!(
         outline["chapters"],
         json!([{"id": CHAPTER, "title": "Bir",
-        "path": "chapters/c/chapter.json"}])
+        "path": "chapters/c/chapter.json", "selectable": false}])
     );
     assert_eq!(
         outline["scenes"][0],

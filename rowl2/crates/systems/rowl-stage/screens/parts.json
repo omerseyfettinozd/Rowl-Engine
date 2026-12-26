@@ -564,7 +564,29 @@
   "actions": [
     {
       "name": "start",
-      "fields": []
+      "fields": [
+        {
+          "name": "chapter",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "ending",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "replay",
+          "type": "bool",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
     },
     {
       "name": "continue",
@@ -657,6 +679,10 @@
     },
     {
       "name": "back",
+      "fields": []
+    },
+    {
+      "name": "return",
       "fields": []
     },
     {

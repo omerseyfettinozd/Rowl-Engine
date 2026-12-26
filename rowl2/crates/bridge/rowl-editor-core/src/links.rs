@@ -142,6 +142,16 @@ impl Model {
                     0,
                     Loss::Empty,
                 );
+                for (at, own) in chapter.values.iter().enumerate() {
+                    let way = vec![key("values"), Step::Item(at), key("var")];
+                    add(own.var, way, 1, Loss::Gone);
+                }
+            }
+            ProjectFile::Endings(all) => {
+                for (at, own) in all.endings.iter().enumerate() {
+                    let way = vec![key("endings"), Step::Item(at), key("scene")];
+                    add(own.scene, way, 0, Loss::Empty);
+                }
             }
             ProjectFile::Scene(scene) => {
                 add(Some(scene.chapter), vec![key("chapter")], 0, Loss::Empty);

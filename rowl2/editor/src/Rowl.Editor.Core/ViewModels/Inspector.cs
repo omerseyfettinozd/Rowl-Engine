@@ -400,6 +400,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         ChatCards.Whole => "Chat",
         ExtraCards.Picture => "Image",
         ExtraCards.Track => "Music",
+        ExtraCards.Ending => "Flag",
+        ExtraCards.Chapter => "Folder",
         "file.style.box" or "file.style.option_ground" => "UiPanel",
         "file.style.letters" or "file.style.option_letters" => "Edit",
         "file.style.speaker" => "Person",

@@ -202,6 +202,26 @@ impl Model {
                         told_of_entry("track", file, &own.name, &way, texts, &mut told);
                     }
                 }
+                // The title of another one is only for the author.
+                ProjectFile::Chapter(own) if own.selectable => {
+                    let texts = [
+                        ("title", "id", Some(own.id), &own.title),
+                        ("text", "text_content_id", own.text_id, &own.text),
+                        ("hint", "hint_content_id", own.hint_id, &own.hint),
+                    ];
+                    told_of_entry("chapter", file, &own.title, &[], texts, &mut told);
+                }
+                ProjectFile::Endings(all) => {
+                    for (at, own) in all.endings.iter().enumerate() {
+                        let texts = [
+                            ("name", "id", Some(own.id), &own.name),
+                            ("text", "text_content_id", own.text_id, &own.text),
+                            ("hint", "hint_content_id", own.hint_id, &own.hint),
+                        ];
+                        let way = [key("endings"), Step::Item(at)];
+                        told_of_entry("ending", file, &own.name, &way, texts, &mut told);
+                    }
+                }
                 ProjectFile::Chats(all) => {
                     for (at, own) in all.chats.iter().enumerate() {
                         let name = [("name", "id", Some(own.id), &own.name)];

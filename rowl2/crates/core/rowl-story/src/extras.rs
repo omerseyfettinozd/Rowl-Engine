@@ -1,4 +1,4 @@
-use rowl_schema::{GalleryPicture, ProjectFile, ProjectSet, Track};
+use rowl_schema::{Chapter, Ending, GalleryPicture, ProjectFile, ProjectSet, Track};
 use rowl_util::Id;
 
 use crate::book::StoryBook;
@@ -13,6 +13,10 @@ pub enum ExtraKind {
     Picture,
     /// An entry of the music room.
     Track,
+    /// An end of the story.
+    Ending,
+    /// A chapter that the player can choose.
+    Chapter,
 }
 
 impl ExtraKind {
@@ -21,6 +25,8 @@ impl ExtraKind {
         match self {
             Self::Picture => "picture",
             Self::Track => "track",
+            Self::Ending => "ending",
+            Self::Chapter => "chapter",
         }
     }
 }
@@ -32,7 +38,7 @@ pub enum Opens {
     Always,
     /// When a condition is met.
     When(Condition),
-    /// When one of its files was seen or heard in the story.
+    /// When one of its files was seen or heard in the story, or the story came to its scene.
     Met,
     /// Its condition cannot be read, so it never does.
     Never,
@@ -49,15 +55,19 @@ pub struct Extra {
     pub name: String,
     /// Its images, or its music.
     pub assets: Vec<String>,
+    /// Where the story begins when the player chooses it, if it can.
+    pub scene: Option<Id>,
     /// How it opens.
     pub opens: Opens,
 }
 
-/// The gallery and the music room of a game, ready to be looked at again and again.
+/// The gallery, the music room, the ends and the chapters of a game, ready to be looked at again and again.
 #[derive(Clone, Debug, Default)]
 pub struct Extras {
     pictures: Vec<GalleryPicture>,
     tracks: Vec<Track>,
+    endings: Vec<Ending>,
+    chapters: Vec<Chapter>,
     all: Vec<Extra>,
     problems: Vec<GoalProblem>,
 }
@@ -70,12 +80,17 @@ impl Extras {
             match file {
                 ProjectFile::Gallery(all) => extras.pictures.extend(all.pictures.iter().cloned()),
                 ProjectFile::MusicRoom(all) => extras.tracks.extend(all.tracks.iter().cloned()),
+                ProjectFile::Endings(all) => extras.endings.extend(all.endings.iter().cloned()),
+                ProjectFile::Chapter(own) if own.selectable => extras.chapters.push(own.clone()),
                 _ => {}
             }
         }
+        extras.chapters.sort_by_key(|own| own.order);
         let Self {
             pictures,
             tracks,
+            endings,
+            chapters,
             all,
             problems,
         } = &mut extras;
@@ -87,6 +102,7 @@ impl Extras {
                 kind: ExtraKind::Picture,
                 name: own.name.clone(),
                 assets: images.cloned().collect(),
+                scene: None,
                 opens,
             });
         }
@@ -98,16 +114,46 @@ impl Extras {
                 kind: ExtraKind::Track,
                 name: own.name.clone(),
                 assets: track.into_iter().collect(),
+                scene: None,
                 opens,
             });
         }
-        // With nothing in it there is nothing to see or to hear.
-        let empty = all.iter().filter(|own| own.assets.is_empty());
+        let there = |scene: Option<Id>| scene.filter(|scene| book.scene(*scene).is_some());
+        for own in endings {
+            let opens = opens(own.id, false, own.when.as_deref(), book, problems);
+            all.push(Extra {
+                id: own.id,
+                kind: ExtraKind::Ending,
+                name: own.name.clone(),
+                assets: Vec::new(),
+                scene: there(own.scene),
+                opens,
+            });
+        }
+        for own in chapters {
+            let opens = opens(own.id, own.always, own.when.as_deref(), book, problems);
+            all.push(Extra {
+                id: own.id,
+                kind: ExtraKind::Chapter,
+                name: own.title.clone(),
+                assets: Vec::new(),
+                scene: there(own.start_scene),
+                opens,
+            });
+        }
+        // With nothing in it there is nothing to see or to hear, and nowhere to go.
+        let empty = all.iter().filter(|own| match own.kind {
+            ExtraKind::Picture | ExtraKind::Track => own.assets.is_empty(),
+            ExtraKind::Ending => own.scene.is_none() && matches!(own.opens, Opens::Met),
+            ExtraKind::Chapter => own.scene.is_none(),
+        });
         problems.extend(empty.map(|own| GoalProblem {
             id: own.id,
             field: match own.kind {
                 ExtraKind::Picture => "images",
                 ExtraKind::Track => "track",
+                ExtraKind::Ending => "scene",
+                ExtraKind::Chapter => "start_scene",
             },
             error: None,
         }));
@@ -122,6 +168,16 @@ impl Extras {
     /// The entries of the music room, in the order of the file.
     pub fn tracks(&self) -> &[Track] {
         &self.tracks
+    }
+
+    /// The ends of the story, in the order of the file.
+    pub fn endings(&self) -> &[Ending] {
+        &self.endings
+    }
+
+    /// The chapters that the player can choose, in their order.
+    pub fn chapters(&self) -> &[Chapter] {
+        &self.chapters
     }
 
     /// All of them.
@@ -139,11 +195,20 @@ impl Extras {
         &self.problems
     }
 
-    /// Those whose condition is met with the story as it stands.
+    /// Those whose condition is met with the story as it stands, or to whose place it came.
     pub fn reached(&self, story: &Story) -> impl Iterator<Item = &Extra> {
-        self.all.iter().filter(|own| match &own.opens {
+        let here = story.scene();
+        self.all.iter().filter(move |own| match &own.opens {
             Opens::When(when) => when.holds(|name| story.variable(name)).unwrap_or(false),
-            Opens::Always | Opens::Met | Opens::Never => false,
+            Opens::Met => match own.kind {
+                ExtraKind::Ending => here.is_some_and(|here| own.scene == Some(here.id)),
+                ExtraKind::Chapter => {
+                    // Its first scene may lie in another one.
+                    here.is_some_and(|here| own.id == here.chapter || own.scene == Some(here.id))
+                }
+                ExtraKind::Picture | ExtraKind::Track => false,
+            },
+            Opens::Always | Opens::Never => false,
         })
     }
 

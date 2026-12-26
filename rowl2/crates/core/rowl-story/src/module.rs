@@ -25,7 +25,8 @@ pub const FLOW: &str = "rowl.story.flow";
 /// resource and its events.
 ///
 /// All that it obeys may bring a `seed`, with which the random numbers of scripts are always the
-/// same. It obeys `rowl.story.start` (optionally in the scene `scene`), `rowl.story.advance` and
+/// same. It obeys `rowl.story.start` (optionally in the scene `scene`; with `replay` it is a visit
+/// that whoever saves the game leaves out), `rowl.story.advance` and
 /// `rowl.story.choose` with the option's id as `option`.
 #[derive(Debug)]
 pub struct StoryModule {
@@ -123,12 +124,14 @@ impl Module for StoryModule {
             ("loop", FieldType::Any),
             ("filter", FieldType::Text),
         ];
-        // `line` is that to begin with, `values` are those of variables by their names.
+        // `line` is that to begin with, `values` are those of variables by their names. `replay`
+        // is for the module that saves.
         let start = [
             scene.clone(),
             seed.clone(),
             ("line", FieldType::Id),
             ("values", FieldType::Any),
+            ("replay", FieldType::Bool),
         ];
         let scene = [scene];
         let flow = Flow {

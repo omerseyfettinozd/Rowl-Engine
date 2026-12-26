@@ -601,6 +601,7 @@ impl ProjectSet {
                 | ProjectFile::Chats(_)
                 | ProjectFile::Gallery(_)
                 | ProjectFile::MusicRoom(_)
+                | ProjectFile::Endings(_)
                 | ProjectFile::EditorLayout(_)
                 | ProjectFile::ComponentSchema(_) => {}
             }

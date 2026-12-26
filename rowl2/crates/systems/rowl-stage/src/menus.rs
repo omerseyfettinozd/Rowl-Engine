@@ -3,7 +3,7 @@
 use rowl_platform::RandomRead;
 use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
-use rowl_story::INSTALLED_MODS;
+use rowl_story::{ExtraKind, INSTALLED_MODS};
 use rowl_ui::{Action, Complaint, Data, Way};
 use rowl_util::Id;
 
@@ -20,7 +20,7 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 22] = [
+const OWN: [(&str, &str); 25] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("bag", include_str!("../screens/bag.screen.json")),
@@ -31,6 +31,9 @@ const OWN: [(&str, &str); 22] = [
         include_str!("../screens/achievements.screen.json"),
     ),
     ("unlocked", include_str!("../screens/unlocked.screen.json")),
+    ("extras", include_str!("../screens/extras.screen.json")),
+    ("chapters", include_str!("../screens/chapters.screen.json")),
+    ("endings", include_str!("../screens/endings.screen.json")),
     ("gallery", include_str!("../screens/gallery.screen.json")),
     ("picture", include_str!("../screens/picture.screen.json")),
     (
@@ -83,6 +86,8 @@ pub enum Wish {
     Auto,
     /// Lines that were read are skipped.
     Skip,
+    /// The player has seen enough of what was seen again: [`Play::leave_replay`].
+    Return,
     /// What was written down when the game stopped the last time is to be shown.
     Report,
     /// The player takes this out of the bag, to use it in the scene.
@@ -244,6 +249,8 @@ pub(crate) fn always(play: &Play) -> Data {
         let mods = play.project().mods().iter();
         Value::List(mods.map(|one| text(&one.id)).collect())
     });
+    let kinds = extras::kinds(play);
+    let has = |kind| kinds.contains(&kind);
     let known = [
         (INSTALLED_MODS, installed),
         ("title", text(play.title())),
@@ -253,6 +260,7 @@ pub(crate) fn always(play: &Play) -> Data {
             Value::Bool(!cfg!(any(target_os = "android", target_os = "ios"))),
         ),
         ("playing", Value::Bool(play.playing())),
+        ("replays", Value::Bool(play.replays())),
         (
             "has_timed_choices",
             Value::Bool(story.is_some_and(|story| {
@@ -280,13 +288,13 @@ pub(crate) fn always(play: &Play) -> Data {
             "has_achievements",
             Value::Bool(play.goals().all().len() > 0),
         ),
+        ("has_gallery", Value::Bool(has(ExtraKind::Picture))),
+        ("has_music_room", Value::Bool(has(ExtraKind::Track))),
+        ("has_endings", Value::Bool(has(ExtraKind::Ending))),
+        ("has_chapters", Value::Bool(has(ExtraKind::Chapter))),
         (
-            "has_gallery",
-            Value::Bool(!play.extras().pictures().is_empty()),
-        ),
-        (
-            "has_music_room",
-            Value::Bool(!play.extras().tracks().is_empty()),
+            "has_extras",
+            Value::Bool(!kinds.is_empty() || play.goals().all().len() > 0),
         ),
     ];
     data.extend(known.map(|(name, value)| (name.to_owned(), value)));
@@ -497,8 +505,27 @@ impl Menus {
         // Whether the story goes on now.
         let done = match action.name.as_str() {
             "start" => {
-                play.begin(None);
-                true
+                let place = ["chapter", "ending"].map(with);
+                let place = place.into_iter().find(|place| !place.is_empty());
+                match place {
+                    None => {
+                        play.begin(None);
+                        true
+                    }
+                    Some(place) => {
+                        let replay = action.with.get("replay") == Some(&Value::Bool(true));
+                        let id = place.parse().ok();
+                        id.is_some_and(|id| play.begin_extra(id, replay))
+                    }
+                }
+            }
+            "return" => {
+                if !play.replays() {
+                    tracing::warn!("`return` is for a part of the story that is seen again");
+                    return None;
+                }
+                self.open.clear();
+                return Some(Wish::Return);
             }
             "continue" => self.expect(play.resume_newest()),
             "load" => self.expect(play.resume(with("slot"))),

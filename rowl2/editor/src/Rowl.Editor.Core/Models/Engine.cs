@@ -19,11 +19,14 @@ public sealed record ProjectOutline(
     public IReadOnlyList<PictureEntry> Pictures { get => field ?? []; init; }
 
     public IReadOnlyList<TrackEntry> Tracks { get => field ?? []; init; }
+
+    public IReadOnlyList<EndingEntry> Endings { get => field ?? []; init; }
 }
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
 
-public sealed record ChapterEntry(string Id, string Title, string Path);
+/// <param name="Selectable">Whether players can begin with it.</param>
+public sealed record ChapterEntry(string Id, string Title, string Path, bool Selectable = false);
 
 public sealed record SceneEntry(string Id, string Title, string Path, string Chapter);
 
@@ -48,6 +51,9 @@ public sealed record PictureEntry(string Id, string Name, IReadOnlyList<string> 
 
 /// <summary>An entry of the music room.</summary>
 public sealed record TrackEntry(string Id, string Name, string Artist, string Track, string? Icon) : INamedEntry;
+
+/// <summary>An end of the story that a player can reach.</summary>
+public sealed record EndingEntry(string Id, string Name, string? Scene) : INamedEntry;
 
 /// <summary>Something that an author calls by a name.</summary>
 public interface INamedEntry

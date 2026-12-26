@@ -530,14 +530,7 @@ fn achievements_look_as_they_did() {
     let mut play = start(&folder, &Arc::default(), Some(id("a"))).unwrap();
     assert_eq!(play.take_unlocked(), [id("one")]);
     let mut studio = Studio::open().unwrap();
-    // Nobody can write down the time of today.
-    let screen = ready_screens().find(|(name, _)| *name == "achievements");
-    let file = screen.unwrap().1.replace("\"{time}\"", "\"24.12.2026\"");
-    let screen = Screen::from_json(file.as_bytes()).unwrap();
-    let nothing = Data::new();
-    let (mut view, complaints, _) = preview(&play, &screen, &nothing, &nothing);
-    assert!(complaints.is_empty(), "{complaints:?}");
-    let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
+    let picture = without_time(&play, &mut studio, "achievements");
     compare("own-achievements", &picture);
 
     let card = ready_screens().find(|(name, _)| *name == "unlocked");
@@ -546,6 +539,7 @@ fn achievements_look_as_they_did() {
         json!({"name": "İlk adım", "text": "Yola çık.", "has_icon": true,
         "icon": icon}),
     );
+    let nothing = Data::new();
     let (mut view, complaints, _) = preview(&play, &card, &nothing, &new);
     assert!(complaints.is_empty(), "{complaints:?}");
     let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
@@ -580,10 +574,39 @@ fn what_the_player_comes_back_to_looks_as_it_did() {
                 "text": "Akşam sahnelerinde çalar."})),
             own("t3", "Gece", json!({"track": "asset:c.ogg", "hint": "Gece dışarı çık."}))]}),
     );
+    let there = id("a").to_string();
+    let chapter = |name: &str, order: i64, more: Json| {
+        let mut own = own(name, name, more);
+        let title = own["name"].take();
+        own.as_object_mut().unwrap().remove("name");
+        own["title"] = title;
+        own["format"] = json!("rowl.chapter/1");
+        own["order"] = json!(order);
+        own["selectable"] = json!(true);
+        own["start_scene"] = json!(there);
+        folder.write(&format!("chapters/more{order}/chapter.json"), own);
+    };
+    chapter(
+        "Liman",
+        5,
+        json!({"always": true, "image": sky, "text": "Gemi sabah kalkar."}),
+    );
+    chapter("Ada", 6, json!({"always": true}));
+    chapter(
+        "Dönüş",
+        7,
+        json!({"when": "false", "hint": "Adadan ayrıl."}),
+    );
+    folder.write(
+        "extras/endings.json",
+        json!({"format": "rowl.endings/1", "endings": [
+            own("e1", "Eve dönüş", json!({"scene": there, "hint": "Eve dön."})),
+            own("e2", "Fırtına", json!({"when": "false", "hint": "Fırtınada denize açıl."}))]}),
+    );
     let mut play = start(&folder, &Arc::default(), Some(id("a"))).unwrap();
     let mut studio = Studio::open().unwrap();
     let mut menus = Menus::default();
-    for name in ["gallery", "picture", "music_room"] {
+    for name in ["gallery", "picture", "music_room", "extras", "chapters"] {
         assert!(menus.show(&play, name));
         if name == "music_room" {
             let with = Data::from([("by".to_owned(), Value::Int(1))]);
@@ -597,6 +620,20 @@ fn what_the_player_comes_back_to_looks_as_it_did() {
         let picture = studio.png(&play, menus.view(), play.size()).unwrap();
         compare(&format!("own-{name}"), &picture);
     }
+    let picture = without_time(&play, &mut studio, "endings");
+    compare("own-endings", &picture);
+}
+
+/// A screen of the engine that tells when something was reached.
+fn without_time(play: &rowl_stage::Play, studio: &mut Studio, name: &str) -> Vec<u8> {
+    // Nobody can write down the time of today.
+    let screen = ready_screens().find(|(own, _)| *own == name);
+    let file = screen.unwrap().1.replace("\"{time}\"", "\"24.12.2026\"");
+    let screen = Screen::from_json(file.as_bytes()).unwrap();
+    let nothing = Data::new();
+    let (mut view, complaints, _) = preview(play, &screen, &nothing, &nothing);
+    assert!(complaints.is_empty(), "{complaints:?}");
+    studio.png(play, Some(&mut view), play.size()).unwrap()
 }
 
 #[test]

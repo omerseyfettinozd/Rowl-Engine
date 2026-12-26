@@ -103,6 +103,11 @@ pub(crate) fn ids(file: &ProjectFile) -> Vec<(Id, Vec<Step>)> {
                 ids.push((own.id, vec![key("tracks"), Step::Item(at)]));
             }
         }
+        ProjectFile::Endings(all) => {
+            for (at, own) in all.endings.iter().enumerate() {
+                ids.push((own.id, vec![key("endings"), Step::Item(at)]));
+            }
+        }
         ProjectFile::Chats(all) => {
             for (at, own) in all.chats.iter().enumerate() {
                 ids.push((own.id, vec![key("chats"), Step::Item(at)]));

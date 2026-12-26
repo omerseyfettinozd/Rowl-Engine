@@ -98,6 +98,60 @@ object! {
         start_scene "start_scene": Option<Id> = or(None),
         /// Position among the chapters.
         order "order": i64 = required,
+        /// The player can choose it. Without `always` and `when` it opens as soon as the story was
+        /// in it.
+        selectable "selectable": bool = omit(false),
+        /// What the player reads about it once it is open.
+        text "text": String = omit(String::new()),
+        /// For translations of `text`.
+        text_id "text_content_id": Option<Id> = omit(None),
+        /// Its picture, such as `asset:images/harbour.png`.
+        image "image": Option<String> = omit(None),
+        /// It is open from the start.
+        always "always": bool = omit(false),
+        /// It opens when this condition is met, whatever the player has reached.
+        when "when": Option<String> = omit(None),
+        /// The player does not see that there is something until it is open.
+        hidden "hidden": bool = omit(false),
+        /// What the player reads while it is closed.
+        hint "hint": String = omit(String::new()),
+        /// For translations of `hint`.
+        hint_id "hint_content_id": Option<Id> = omit(None),
+        /// What variables have when the player begins with it. The others have their defaults.
+        values "values": Vec<ChapterValue> = omit(Vec::new()),
+    }
+}
+
+object! {
+    /// The value of a variable at the beginning of a chapter.
+    ChapterValue {
+        /// The variable.
+        var "var": Option<Id> = or(None),
+        /// Its value.
+        value "value": Value = or(Value::Null),
+    }
+}
+
+impl Chapter {
+    /// A chapter that the player cannot choose.
+    pub fn new(id: Id, title: impl Into<String>, order: i64) -> Self {
+        Self {
+            id,
+            title: title.into(),
+            start_scene: None,
+            order,
+            selectable: false,
+            text: String::new(),
+            text_id: None,
+            image: None,
+            always: false,
+            when: None,
+            hidden: false,
+            hint: String::new(),
+            hint_id: None,
+            values: Vec::new(),
+            extra: BTreeMap::new(),
+        }
     }
 }
 
@@ -411,6 +465,43 @@ object! {
         hint "hint": String = omit(String::new()),
         /// For translations of `hint`.
         hint_id "hint_content_id": Option<Id> = omit(None),
+    }
+}
+
+object! {
+    /// `extras/endings.json`: how the story can end, in the order the player sees.
+    #[derive(Default)]
+    Endings = Endings {
+        /// All of them.
+        endings "endings": Vec<Ending> = omit(Vec::new()),
+    }
+}
+
+object! {
+    /// An end of the story. Without `when` it opens as soon as the player has reached its scene.
+    Ending {
+        /// Identity of the entry; the profile of a player uses it, and translations of the name.
+        id "id": Id = required,
+        /// What it is called.
+        name "name": String = required,
+        /// What the player reads about it once it is open.
+        text "text": String = omit(String::new()),
+        /// For translations of `text`.
+        text_id "text_content_id": Option<Id> = omit(None),
+        /// Its picture, such as `asset:images/harbour.png`.
+        image "image": Option<String> = omit(None),
+        /// The scene that is this end.
+        scene "scene": Option<Id> = omit(None),
+        /// It opens when this condition is met, whatever the player has reached.
+        when "when": Option<String> = omit(None),
+        /// The player does not see that there is something until it is open.
+        hidden "hidden": bool = omit(false),
+        /// What the player reads while it is closed.
+        hint "hint": String = omit(String::new()),
+        /// For translations of `hint`.
+        hint_id "hint_content_id": Option<Id> = omit(None),
+        /// The player can see its scene again.
+        replay "replay": bool = omit(true),
     }
 }
 

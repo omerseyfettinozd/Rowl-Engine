@@ -23,6 +23,7 @@ public sealed class ScenesViewModel : TreeViewModel
             }
         });
         On<SelectionChanged>(_ => Follow());
+        On<SubjectBrought>(_ => Arrive());
         Reload();
     }
 
@@ -36,6 +37,7 @@ public sealed class ScenesViewModel : TreeViewModel
 
     private void Reload() => Show(project => project.OutlineAsync(), answer =>
     {
+        var before = outline;
         outline = answer;
         var scenes = answer?.Scenes ?? [];
         if (Services.Selection.Scene is not { } scene || scenes.All(entry => entry.Id != scene))
@@ -44,10 +46,28 @@ public sealed class ScenesViewModel : TreeViewModel
             Services.Selection.SelectScene((start ?? (scenes.Count > 0 ? scenes[0] : null))?.Id);
         }
         Fill(IsChapter(Selected?.Id) ? null : Services.Selection.Scene);
+        if (Services.Selection.Subject is { } subject && before?.Chapters.Any(one => one.Id == subject.Id) == true && !IsChapter(subject.Id))
+        {
+            // What the inspector shows is gone.
+            Services.Selection.SelectSubject(null);
+        }
+        Arrive();
     });
+
+    private void Arrive()
+    {
+        if (Services.Selection.Take(BuiltInPanels.Scenes, IsChapter) is { } subject)
+        {
+            Show(subject.Id);
+        }
+    }
 
     private void Follow()
     {
+        if (Selected is { } row && Services.Selection.Subject?.Id == row.Id)
+        {
+            return;
+        }
         if (Services.Selection.Scene is { } scene && scene != Selected?.Id)
         {
             Reveal(scene);
@@ -78,11 +98,17 @@ public sealed class ScenesViewModel : TreeViewModel
 
     protected override void OnSelected(TreeRow? row)
     {
-        if (row is not null && !IsChapter(row.Id))
+        if (row is not null && IsChapter(row.Id))
+        {
+            Services.Selection.SelectSubject(new Subject(row.Id));
+        }
+        else if (row is not null)
         {
             Services.Selection.SelectScene(row.Id);
         }
     }
+
+    public override void Again(TreeRow row) => OnSelected(row);
 
     public override void Rename(TreeRow row, string name)
     {

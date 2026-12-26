@@ -124,7 +124,7 @@ impl Model {
         let (mut chapters, mut scenes, mut characters) = (Vec::new(), Vec::new(), Vec::new());
         let (mut styles, mut variables) = (Vec::new(), Vec::new());
         let (mut achievements, mut items) = (Vec::new(), Vec::new());
-        let mut chats = Vec::new();
+        let (mut chats, mut endings) = (Vec::new(), Vec::new());
         let (mut pictures, mut tracks) = (Vec::new(), Vec::new());
         let mut start = None;
         for (path, file) in &self.read {
@@ -137,7 +137,8 @@ impl Model {
                 }
                 ProjectFile::Chapter(chapter) => chapters.push((
                     chapter.order,
-                    json!({"id": chapter.id.to_string(), "title": chapter.title, "path": path}),
+                    json!({"id": chapter.id.to_string(), "title": chapter.title, "path": path,
+                        "selectable": chapter.selectable}),
                 )),
                 ProjectFile::Character(known) => {
                     let color = match known.extra.get("color") {
@@ -167,6 +168,10 @@ impl Model {
                 ProjectFile::Chats(all) => chats.extend(all.chats.iter().map(
                     |own| json!({"id": own.id.to_string(), "name": own.name, "icon": own.icon}),
                 )),
+                ProjectFile::Endings(all) => endings.extend(all.endings.iter().map(|own| {
+                    json!({"id": own.id.to_string(), "name": own.name,
+                        "scene": own.scene.map(|id| id.to_string())})
+                })),
                 ProjectFile::Gallery(all) => pictures.extend(all.pictures.iter().map(
                     |own| json!({"id": own.id.to_string(), "name": own.name, "images": own.images}),
                 )),
@@ -193,7 +198,7 @@ impl Model {
         json!({"project": project, "chapters": in_order(chapters), "scenes": scenes,
             "characters": characters, "styles": styles, "variables": variables,
             "achievements": achievements, "items": items, "chats": chats,
-            "pictures": pictures, "tracks": tracks})
+            "pictures": pictures, "tracks": tracks, "endings": endings})
     }
 
     /// What somebody needs to see the whole story at once.

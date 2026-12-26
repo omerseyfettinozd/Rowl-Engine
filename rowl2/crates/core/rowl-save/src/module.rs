@@ -65,13 +65,23 @@ pub struct Unlocked(pub BTreeMap<Id, String>);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SeenImages(pub BTreeMap<Id, Vec<String>>);
 
+/// Whether the player sees a part of the story again, begun by `rowl.story.start` with `replay`.
+/// Nothing of it is noted, neither in a save nor in the profile, until `rowl.save.leave`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Replay {
+    /// It is so.
+    pub on: bool,
+    /// A game waits and goes on after that.
+    pub waits: bool,
+}
+
 /// Seconds until a store that could not be reached is asked again.
 const AGAIN: f64 = 30.0;
 
 /// Saves, loads and goes back, and keeps the player's profile.
 ///
 /// It obeys `rowl.save.write` and `rowl.save.load` with a `slot`, `rowl.save.back`, and
-/// `rowl.save.flush`, to be sent before the app may be stopped. `rowl.save.setting` with a `name`
+/// `rowl.save.leave` for the end of a [`Replay`], `rowl.save.flush`, to be sent before the app may be stopped. `rowl.save.setting` with a `name`
 /// changes one of the [`PlayerSettings`] to its `value`, or forgets it without one. [`SaveFiles`]
 /// is a service, for showing the slots, and [`ReadLines`] a resource.
 ///
@@ -156,6 +166,7 @@ impl Module for SaveModule {
         registrar.resource(PlayerSettings::default())?;
         registrar.resource(Unlocked::default())?;
         registrar.resource(SeenImages::default())?;
+        registrar.resource(Replay::default())?;
 
         let slot = [("slot", FieldType::Text)];
         let setting = [("name", FieldType::Text), ("value", FieldType::Any)];
@@ -192,12 +203,14 @@ impl Module for SaveModule {
             last: None,
             playtime_s: 0.0,
             modified: false,
+            beneath: None,
             profile: None,
             later: Vec::new(),
             events: Events {
                 write: event(registrar, "rowl.save.write", &slot, false)?,
                 load: event(registrar, "rowl.save.load", &slot, false)?,
                 back: event(registrar, "rowl.save.back", &[], false)?,
+                leave: event(registrar, "rowl.save.leave", &[], false)?,
                 flush: event(registrar, "rowl.save.flush", &[], false)?,
                 setting: event(registrar, "rowl.save.setting", &setting, false)?,
                 written: event(registrar, "rowl.save.written", &slot, true)?,
@@ -218,9 +231,11 @@ impl Module for SaveModule {
             .writes_res::<ReadLines>()
             .writes_res::<PlayerSettings>()
             .writes_res::<Unlocked>()
-            .writes_res::<SeenImages>();
+            .writes_res::<SeenImages>()
+            .writes_res::<Replay>();
         for kind in [
-            e.write, e.load, e.back, e.flush, e.setting, e.start, e.enter, e.line, e.end, e.met,
+            e.write, e.load, e.back, e.leave, e.flush, e.setting, e.start, e.enter, e.line, e.end,
+            e.met,
         ] {
             access = access.listens(kind);
         }
@@ -238,6 +253,7 @@ struct Events {
     write: EventTypeId,
     load: EventTypeId,
     back: EventTypeId,
+    leave: EventTypeId,
     flush: EventTypeId,
     setting: EventTypeId,
     written: EventTypeId,
@@ -260,6 +276,24 @@ struct Player {
     keep_file: bool,
 }
 
+/// What waits while the player sees a part of the story again.
+struct Beneath {
+    /// Without one no game was running.
+    game: Option<Game>,
+    persistent: BTreeMap<Id, Value>,
+}
+
+/// A game as it stands.
+#[derive(Clone)]
+struct Game {
+    now: Moment,
+    /// The way back.
+    steps: Vec<rowl_schema::RollbackStep>,
+    playtime_s: f64,
+    modified: bool,
+    label: SaveLabel,
+}
+
 struct Keeper {
     files: Arc<SaveFiles>,
     project: Arc<ProjectSet>,
@@ -271,6 +305,8 @@ struct Keeper {
     last: Option<Moment>,
     playtime_s: f64,
     modified: bool,
+    /// While a part of the story is seen again. Nothing of that is ever written.
+    beneath: Option<Beneath>,
     /// `None` until the first frame.
     profile: Option<Player>,
     /// Asked for after a new game in the same frame, which the story starts only after us.
@@ -416,6 +452,12 @@ impl Keeper {
                 if start_scene(cx.res.get::<Story>()?.book(), &event.data).is_none() {
                     continue;
                 }
+                match event.data.get("replay") {
+                    Some(Value::Bool(true)) => self.put_aside(cx, &state)?,
+                    _ => {
+                        self.forget(cx)?;
+                    }
+                }
                 self.rollback = Rollback::new(self.limit(), Vec::new());
                 self.last = None;
                 self.playtime_s = 0.0;
@@ -437,6 +479,11 @@ impl Keeper {
                 }
             } else if event.kind == self.events.back {
                 if let Some(old) = self.back(cx)? {
+                    state = old;
+                }
+                Ok(())
+            } else if event.kind == self.events.leave {
+                if let Some(old) = self.come_back(cx)? {
                     state = old;
                 }
                 Ok(())
@@ -470,7 +517,7 @@ impl Keeper {
         let (Some(goals), Some(player)) = (&self.goals, &mut self.profile) else {
             return Ok(());
         };
-        if self.modified || story.scene().is_none() {
+        if self.modified || self.beneath.is_some() || story.scene().is_none() {
             return Ok(());
         }
         let there = &mut player.profile.unlocked_extras;
@@ -559,6 +606,60 @@ impl Keeper {
         player.dirty |= pending.len() != before;
     }
 
+    /// A part of the story is seen again. What runs now goes on after that.
+    fn put_aside(&mut self, cx: &mut SystemCtx<'_>, state: &State) -> Result<(), SystemError> {
+        if self.beneath.is_some() {
+            return Ok(());
+        }
+        let story = cx.res.get::<Story>()?;
+        let playing = cx.res.get::<NowPlaying>()?;
+        let runs = story.scene().is_some() && !story.is_over();
+        let now = runs.then(|| moment(story, playing, state.clone()));
+        let game = now.flatten().map(|now| self.game(story, now));
+        let persistent = story.values(Scope::Persistent);
+        *cx.res.get_mut::<Replay>()? = Replay {
+            on: true,
+            waits: game.is_some(),
+        };
+        self.beneath = Some(Beneath { game, persistent });
+        Ok(())
+    }
+
+    /// Another game takes the place of what was seen again, and of what waited.
+    fn forget(&mut self, cx: &mut SystemCtx<'_>) -> Result<Option<Game>, SystemError> {
+        let Some(beneath) = self.beneath.take() else {
+            return Ok(None);
+        };
+        *cx.res.get_mut::<Replay>()? = Replay::default();
+        let story = cx.res.get_mut::<Story>()?;
+        story.set_persistent(&beneath.persistent);
+        Ok(beneath.game)
+    }
+
+    /// The game that waited goes on. Returns the state of the scene, as `load` does. Without one
+    /// the story stays where it is, still not to be noted, until another begins.
+    fn come_back(&mut self, cx: &mut SystemCtx<'_>) -> Result<Option<State>, SystemError> {
+        if !matches!(&self.beneath, Some(Beneath { game: Some(_), .. })) {
+            return Ok(None);
+        }
+        let Some(game) = self.forget(cx)? else {
+            return Ok(None);
+        };
+        let state = game.now.state.clone();
+        if !resume(cx, game.now)? {
+            return Ok(None);
+        }
+        self.last = moment(
+            cx.res.get::<Story>()?,
+            cx.res.get::<NowPlaying>()?,
+            state.clone(),
+        );
+        self.rollback = Rollback::new(self.limit(), game.steps);
+        self.playtime_s = game.playtime_s;
+        self.modified = game.modified;
+        Ok(Some(state))
+    }
+
     fn limit(&self) -> u32 {
         self.project.project().map_or(0, |info| info.rollback_steps)
     }
@@ -579,7 +680,12 @@ impl Keeper {
         now: Option<Moment>,
         out: &mut Out,
     ) -> Result<(), SaveError> {
-        let now = now.ok_or(SaveError::NoScene)?;
+        // What is seen again is no game; the one that waits is.
+        let game = match &self.beneath {
+            Some(beneath) => beneath.game.clone(),
+            None => now.map(|now| self.game(story, now)),
+        };
+        let game = game.ok_or(SaveError::NoScene)?;
         let info = self.project.project().ok_or(SaveError::NoScene)?;
         let mut save = Save {
             save_id: Id::new_v7(),
@@ -587,26 +693,36 @@ impl Keeper {
             game_id: info.id,
             game_version: info.version.clone(),
             saved_at: utc_text((self.clock)()),
-            playtime_s: self.playtime_s,
-            label: self.label(story),
+            playtime_s: game.playtime_s,
+            label: game.label,
             mods: self.mods.clone(),
-            position: now.position.clone(),
+            position: game.now.position.clone(),
             variables: BTreeMap::new(),
             state: BTreeMap::new(),
             audio: BTreeMap::new(),
             trail: Vec::new(),
             history: Vec::new(),
-            rollback: self.steps_to(&now),
-            modified: self.modified,
+            rollback: game.steps,
+            modified: game.modified,
             signature: None,
             extra: BTreeMap::new(),
         };
-        now.store(&mut save);
+        game.now.store(&mut save);
         self.files.write(slot, save)?;
         let slot_value = Value::Text(slot.to_owned());
         out.push((self.events.written, data([("slot", slot_value)])));
         self.flush(slot, out);
         Ok(())
+    }
+
+    fn game(&self, story: &Story, now: Moment) -> Game {
+        Game {
+            steps: self.steps_to(&now),
+            playtime_s: self.playtime_s,
+            modified: self.modified,
+            label: self.label(story),
+            now,
+        }
     }
 
     /// The recorded steps, the last one changed so that it starts from `now`: scripts may have
@@ -680,6 +796,8 @@ impl Keeper {
         if !resume(cx, to)? {
             return Ok(Err(SaveError::NoScene));
         }
+        // The game that waited is not wanted any more.
+        self.forget(cx)?;
         self.modified = self.files.is_modified(&save);
         self.playtime_s = save.playtime_s.max(0.0);
         self.rollback = Rollback::new(self.limit(), save.rollback);
@@ -763,6 +881,9 @@ impl Keeper {
     }
 
     fn saw(&mut self, read: &mut ReadLines, line: Option<Id>) {
+        if self.beneath.is_some() {
+            return;
+        }
         if let (Some(player), Some(line)) = (&mut self.profile, line)
             && read.0.insert(line)
         {
@@ -772,6 +893,9 @@ impl Keeper {
     }
 
     fn note_persistent(&mut self, story: &Story) {
+        if self.beneath.is_some() {
+            return;
+        }
         let Some(player) = &mut self.profile else {
             return;
         };

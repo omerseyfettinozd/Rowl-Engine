@@ -176,16 +176,10 @@ pub(crate) fn convert(
             let message = format!("start node of chapter `{name}` is not in it, replaced");
             graph.warn(report, "chapters", message);
         }
-        let mut extra = BTreeMap::new();
-        if let Some(summary) = &old.summary {
-            extra.insert("summary".to_owned(), Value::Text(summary.clone()));
-        }
         let chapter = Chapter {
-            id,
-            title: old.title.clone(),
             start_scene: first.map(|node| story.scene_id(node)),
-            order: old.order,
-            extra,
+            text: old.summary.clone().unwrap_or_default(),
+            ..Chapter::new(id, old.title.clone(), old.order)
         };
         story
             .out

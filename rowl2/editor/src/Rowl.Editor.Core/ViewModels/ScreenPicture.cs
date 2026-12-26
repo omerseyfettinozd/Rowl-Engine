@@ -295,6 +295,24 @@ public sealed partial class ScreensViewModel
             ["text"] = number == 5 ? Words.Get("Usual.Hint") : "",
             ["has_icon"] = false,
         };
+        JsonObject Reached(int number) => new()
+        {
+            ["number"] = number,
+            ["open"] = number < 3,
+            ["name"] = number < 3 ? Words.Get("Usual.Ending", number) : Words.Get("Usual.Locked"),
+            ["has_text"] = true,
+            ["text"] = number < 3 ? Words.Get("Usual.ItemText") : Words.Get("Usual.Hint"),
+            ["has_image"] = false,
+            ["time"] = number < 3 ? $"2026-01-0{number} 20:15" : "",
+            ["can_play"] = number < 3,
+        };
+        JsonObject Part(int number)
+        {
+            var part = Reached(number);
+            part["name"] = number < 3 ? Words.Get("Usual.ChapterNamed", number) : Words.Get("Usual.Locked");
+            part["time"] = "";
+            return part;
+        }
         JsonObject Mod(int number) => new()
         {
             ["mod"] = $"mod.{number}",
@@ -324,6 +342,16 @@ public sealed partial class ScreensViewModel
             ["items"] = new JsonArray([.. Enumerable.Range(1, 3).Select(Carried)]),
             ["bag_count"] = 6,
             ["can_use"] = true,
+            ["has_extras"] = true,
+            ["replays"] = false,
+            ["has_chapters"] = true,
+            ["chapters"] = new JsonArray([.. Enumerable.Range(1, 4).Select(Part)]),
+            ["chapters_open"] = 2,
+            ["chapters_all"] = 4,
+            ["has_endings"] = true,
+            ["endings"] = new JsonArray([.. Enumerable.Range(1, 3).Select(Reached)]),
+            ["endings_open"] = 2,
+            ["endings_all"] = 3,
             ["has_gallery"] = true,
             ["pictures"] = new JsonArray([.. Enumerable.Range(1, 6).Select(Picture)]),
             ["pictures_open"] = 4,

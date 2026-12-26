@@ -328,7 +328,8 @@ impl Player {
         };
         let (asked, over) = story(&self.play).unwrap_or_default();
         if self.play.playing() {
-            if over || !self.play.save_now(HERE, None) {
+            // What is seen again has no save.
+            if over || self.play.replays() || !self.play.save_now(HERE, None) {
                 return false;
             }
             let done = new.resume(HERE);
@@ -509,6 +510,29 @@ impl Player {
         }
     }
 
+    /// The end of what the player sees again: the game that waited goes on, or the list is there
+    /// from which it began.
+    fn come_back(&mut self, now: Duration) {
+        let list = self.play.replay_list();
+        if self.play.leave_replay() {
+            self.go_on(now);
+            self.talk.refresh(&self.play, now);
+            self.changed = true;
+            return;
+        }
+        if self.reopen.is_none() {
+            // Without a title there is only the list.
+            self.menus.show(&self.play, list);
+            self.paused.get_or_insert(now);
+            self.changed = true;
+            return;
+        }
+        self.leave(now);
+        if self.menus.name() == Some("title") {
+            self.menus.show(&self.play, list);
+        }
+    }
+
     /// Does what the chosen button of a screen is for.
     fn press(&mut self, window: &dyn Surface, now: Duration) {
         let wish = self.menus.press(&mut self.play);
@@ -529,6 +553,7 @@ impl Player {
         self.go_on(now);
         match wish {
             Some(Wish::Title) => return self.leave(now),
+            Some(Wish::Return) => return self.come_back(now),
             Some(Wish::Quit) => {
                 self.save_for_later();
                 self.over = true;
@@ -804,7 +829,11 @@ impl Player {
         if self.talk.typing(now) {
             self.talk.finish(now);
             self.motion.finish();
-        } else if self.play.story().is_none_or(Story::is_over) && self.reopen.is_some() {
+        } else if !self.play.story().is_none_or(Story::is_over) {
+            self.play.advance();
+        } else if self.play.replays() {
+            self.come_back(now);
+        } else if self.reopen.is_some() {
             self.leave(now);
         } else {
             self.play.advance();
@@ -1293,6 +1322,9 @@ impl Player {
         };
         if done && self.reopen.is_some() && self.play.shelf().is_some_and(|shelf| shelf.changed()) {
             self.leave(now);
+        }
+        if self.play.left_replay() {
+            self.come_back(now);
         }
         if self.menus.tend(&mut self.play) {
             self.changed = true;

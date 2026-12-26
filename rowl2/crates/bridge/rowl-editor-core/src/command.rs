@@ -161,6 +161,13 @@ pub enum Command {
         like: Option<Id>,
         track: Option<String>,
     },
+    /// An end of the story. `like` is another one that it begins as.
+    AddEnding {
+        id: Option<Id>,
+        name: String,
+        like: Option<Id>,
+        scene: Option<Id>,
+    },
     /// A conversation on the phone of the story. `like` is another one that it begins as.
     AddChat {
         id: Option<Id>,
@@ -340,6 +347,7 @@ impl Command {
             Self::AddChat { .. } => "add_chat",
             Self::AddPicture { .. } => "add_picture",
             Self::AddTrack { .. } => "add_track",
+            Self::AddEnding { .. } => "add_ending",
             Self::RenameVariable { .. } => "rename_variable",
             Self::AddLanguage { .. } => "add_language",
             Self::RemoveLanguage { .. } => "remove_language",
@@ -656,6 +664,16 @@ impl Work<'_> {
                 self.add_track(id, name.trim(), like, track)?;
                 done(vec![id], name)
             }
+            Command::AddEnding {
+                id,
+                name,
+                like,
+                scene,
+            } => {
+                let id = self.new_id(id)?;
+                self.add_ending(id, name.trim(), like, scene)?;
+                done(vec![id], name)
+            }
             Command::AddChat { id, name, like } => {
                 let id = self.new_id(id)?;
                 self.add_chat(id, name.trim(), like)?;
@@ -856,6 +874,10 @@ impl Work<'_> {
                 let own = all.tracks.iter().find(|own| own.id == id);
                 return own.map_or_else(String::new, |own| own.name.clone());
             }
+            Some(ProjectFile::Endings(all)) => {
+                let own = all.endings.iter().find(|own| own.id == id);
+                return own.map_or_else(String::new, |own| own.name.clone());
+            }
             Some(ProjectFile::Chats(all)) => {
                 let own = all.chats.iter().find(|own| own.id == id);
                 return own.map_or_else(String::new, |own| own.name.clone());
@@ -883,13 +905,7 @@ impl Work<'_> {
         });
         let order = orders.max().map_or(0, |last| last.saturating_add(1));
         let id = Id::new_v7();
-        let chapter = rowl_schema::Chapter {
-            id,
-            title: title.to_owned(),
-            start_scene: None,
-            order,
-            extra: BTreeMap::new(),
-        };
+        let chapter = rowl_schema::Chapter::new(id, title, order);
         let file = self.free("chapters/", &slug(title), "/chapter.json");
         self.write(&file, Some(ProjectFile::Chapter(chapter).to_json()))?;
         Ok(id)

@@ -1,0 +1,236 @@
+{
+  "format": "rowl.screen/1",
+  "id": "a171b180-e964-5e98-8a83-e4e707a9d1b9",
+  "name": "extras",
+  "height": 1080,
+  "root": {
+    "id": "d60eb0a8-a372-5c17-b0aa-88ee29f11040",
+    "type": "box",
+    "layout": {
+      "padding": [
+        "7%",
+        100
+      ],
+      "justify": "center",
+      "gap": 36
+    },
+    "look": {
+      "background": "#0b1120f2",
+      "size": 26
+    },
+    "children": [
+      {
+        "id": "714e5da5-1802-5d78-abed-daa595da7160",
+        "type": "text",
+        "text": "{word_extras}",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 64,
+          "line_height": 1.2
+        }
+      },
+      {
+        "id": "b6d5d363-f8e4-5fcd-978d-48c99fe762f1",
+        "type": "box",
+        "layout": {
+          "gap": 14,
+          "width": "30%",
+          "min_width": 320,
+          "scroll": true
+        },
+        "children": [
+          {
+            "id": "cb4df4e5-80e8-57e7-b6cb-669ec64a7993",
+            "type": "button",
+            "do": "open",
+            "text": "{word_chapters}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "chapters"
+            },
+            "when": "has_chapters"
+          },
+          {
+            "id": "560458cb-d1be-5f97-9145-77b75ea9e386",
+            "type": "button",
+            "do": "open",
+            "text": "{word_endings}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "endings"
+            },
+            "when": "has_endings"
+          },
+          {
+            "id": "54b2982c-d639-5118-8e5a-0314e87a9f42",
+            "type": "button",
+            "do": "open",
+            "text": "{word_gallery}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "gallery"
+            },
+            "when": "has_gallery"
+          },
+          {
+            "id": "31bfc68d-56d1-526c-9373-d9e36548ec2b",
+            "type": "button",
+            "do": "open",
+            "text": "{word_music_room}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "music_room"
+            },
+            "when": "has_music_room"
+          },
+          {
+            "id": "c7e843df-34b2-5725-acd9-bc11ac062e2a",
+            "type": "button",
+            "do": "open",
+            "text": "{word_achievements}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "achievements"
+            },
+            "when": "has_achievements"
+          },
+          {
+            "id": "d43f265f-1b9b-5cb7-bab8-87770cf87ede",
+            "type": "button",
+            "do": "close",
+            "text": "{word_close}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
