@@ -43,6 +43,9 @@ public sealed record ScriptPart(
 {
     /// <summary>Whether it has a recorded voice.</summary>
     public bool HasVoice { get; init; }
+
+    /// <summary>The conversation on a phone that it is a message of.</summary>
+    public string? Chat { get; init; }
 }
 
 /// <summary>Something that a scene has besides its text: a picture, music.</summary>
@@ -93,6 +96,7 @@ public sealed class SceneScript(JsonObject scene)
             parts.Add(new ScriptPart(PartKind.Line, line.Key, Text(line.Json, "text"), TellerOf(line.Data, line.Json), Text(line.Json, "expression"), IsOff: line.IsOff)
             {
                 HasVoice = Text(line.Json, "voice").Length > 0,
+                Chat = Maybe(line.Data, "chat"),
             });
         }
         foreach (var (choice, off) in Components(Choice))
@@ -143,7 +147,7 @@ public sealed class SceneScript(JsonObject scene)
             if (parts.Find(part => Text(part, "type") == (kind == PartKind.Option ? Choice : Dialogue)) is { } box && parts.Find(part => Text(part, "type") == Transform) is { } place)
             {
                 var data = (JsonObject)Data(box).DeepClone();
-                foreach (var own in new[] { "lines", "speaker", "speaker_character", "options", "prompt", "prompt_content_id", "seconds" })
+                foreach (var own in new[] { "lines", "speaker", "speaker_character", "options", "prompt", "prompt_content_id", "seconds", "chat" })
                 {
                     data.Remove(own);
                 }
@@ -255,6 +259,47 @@ public sealed class SceneScript(JsonObject scene)
             line.Json.Remove("expression");
             Changed(line.Box);
         }
+    }
+
+    /// <summary>From this line on, what its box says is written on a phone, or said as usual with null.</summary>
+    /// <param name="id">For the box of these lines, if those before stay as they are.</param>
+    public void Chat(string key, string? chat, string id, string name)
+    {
+        if (Find(key) is not { } line || Maybe(line.Data, "chat") == chat)
+        {
+            return;
+        }
+        if (line.At == 0)
+        {
+            Put(line.Data, "chat", chat);
+            Changed(line.Box);
+            return;
+        }
+        var item = (JsonObject)line.Box.Parent!.Parent!;
+        var place = Items(item, "components").FirstOrDefault(part => Text(part, "type") == Transform);
+        var all = ListOf(line.Box, "lines");
+        var data = (JsonObject)line.Data.DeepClone();
+        data["lines"] = new JsonArray([.. all.Skip(line.At).Select(one => one!.DeepClone())]);
+        Put(data, "chat", chat);
+        while (all.Count > line.At)
+        {
+            all.RemoveAt(line.At);
+        }
+        // Before the new box is there: no text may be in two places.
+        commands.Add(Set(line.Component, "/data", line.Data.DeepClone()));
+        AddObject(name, place is null ? [] : (JsonObject)Data(place).DeepClone(), Dialogue, data, id);
+        if (line.IsOff)
+        {
+            commands.Add(Set(id, "/active", false));
+        }
+        // Its texts come right after those before them.
+        var objects = ListIn(scene, "objects");
+        var made = objects[^1]!;
+        objects.RemoveAt(objects.Count - 1);
+        objects.Insert(objects.IndexOf(item) + 1, made);
+        commands.Add(new JsonObject { ["do"] = "move", ["id"] = id, ["into"] = Maybe(item, "parent"), ["at"] = objects.IndexOf(made) });
+        Put((JsonObject)made, "parent", Maybe(item, "parent"));
+        made["active"] = !line.IsOff;
     }
 
     public void Express(string key, string expression)
@@ -445,13 +490,14 @@ public sealed class SceneScript(JsonObject scene)
 
     private static JsonObject Option(string id, string contentId) => new() { ["id"] = id, ["content_id"] = contentId, ["text"] = "" };
 
-    private void AddObject(string name, JsonObject place, string type, JsonObject data)
+    private void AddObject(string name, JsonObject place, string type, JsonObject data, string? id = null)
     {
         JsonObject Part(string kind, JsonObject own) => new() { ["type"] = kind, ["data"] = own.DeepClone() };
         var told = Part(type, data);
         commands.Add(new JsonObject
         {
             ["do"] = "add_object",
+            ["id"] = id,
             ["scene"] = Id,
             ["name"] = name,
             ["components"] = new JsonArray(Part(Transform, place), told),
@@ -467,7 +513,7 @@ public sealed class SceneScript(JsonObject scene)
         made.Add(part, told);
         ListIn(scene, "objects").Add(new JsonObject
         {
-            ["id"] = NewId(),
+            ["id"] = id ?? NewId(),
             ["name"] = name,
             ["active"] = true,
             ["components"] = new JsonArray(Whole(Transform, place), part),

@@ -93,6 +93,11 @@ pub(crate) fn ids(file: &ProjectFile) -> Vec<(Id, Vec<Step>)> {
                 ids.push((own.id, vec![key("items"), Step::Item(at)]));
             }
         }
+        ProjectFile::Chats(all) => {
+            for (at, own) in all.chats.iter().enumerate() {
+                ids.push((own.id, vec![key("chats"), Step::Item(at)]));
+            }
+        }
         ProjectFile::Scene(scene) => {
             ids.push((scene.id, Vec::new()));
             for (at, object) in scene.objects.iter().enumerate() {
@@ -116,11 +121,13 @@ pub(crate) fn ids(file: &ProjectFile) -> Vec<(Id, Vec<Step>)> {
 impl Model {
     /// Whether the game shows what is said with this screen.
     pub(crate) fn talks(&self, screen: &Screen) -> bool {
-        let chosen = self.read.values().find_map(|file| match file {
-            ProjectFile::Project(info) => info.screens.get("talk"),
-            _ => None,
-        });
-        chosen.map_or(screen.name == "talk", |chosen| *chosen == Some(screen.id))
+        ["talk", "phone"].into_iter().any(|name| {
+            let chosen = self.read.values().find_map(|file| match file {
+                ProjectFile::Project(info) => info.screens.get(name),
+                _ => None,
+            });
+            chosen.map_or(screen.name == name, |chosen| *chosen == Some(screen.id))
+        })
     }
 
     pub(crate) fn new(

@@ -3,6 +3,7 @@
 
 mod bag;
 mod cast;
+mod chat;
 mod fonts;
 mod goals;
 mod history;

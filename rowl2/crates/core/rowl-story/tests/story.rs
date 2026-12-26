@@ -1082,3 +1082,34 @@ fn a_scene_goes_on_when_there_is_nothing_left_in_it() {
     assert_eq!(story.scene().unwrap().id, id("b"));
     assert_eq!(story.bag().collect::<Vec<_>>(), ["key"]);
 }
+
+#[test]
+fn an_answer_on_a_phone_is_remembered() {
+    let chats = json!({"format": "rowl.chats/1",
+        "chats": [{"id": id("ada").to_string(), "name": "Ada"}]});
+    let game = |chat: &str, sends: bool| {
+        let mut said = lines("said", &["hi"]);
+        said["data"]["chat"] = json!(id(chat).to_string());
+        let mut yes = option("yes", "b", "");
+        yes["sends"] = json!(sends);
+        let ask = json!({"options": [yes]});
+        let first = scene("a", &[said, component("rowl.choice", "ask", ask)], &[]);
+        let last = scene("b", &[lines("end", &["bye"])], &[]);
+        let mut story = story(vec![
+            first,
+            last,
+            ("extras/chats.json".into(), chats.clone()),
+        ]);
+        let problems = story.book().problems().iter();
+        let problems: Vec<_> = problems.map(|own| own.error.clone()).collect();
+        story.start();
+        story.advance();
+        assert!(story.choose(id("yes")));
+        let told = story.history().iter().any(|own| own.line == id("yes"));
+        (story.history().len(), told, problems)
+    };
+    assert_eq!(game("ada", true), (3, true, vec![]));
+    assert_eq!(game("ada", false), (2, false, vec![]));
+    let unknown = StoryError::UnknownChat(id("bob").to_string());
+    assert_eq!(game("bob", true), (2, false, vec![unknown]));
+}

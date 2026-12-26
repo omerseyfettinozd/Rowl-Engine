@@ -424,6 +424,7 @@ public static class BuiltInPanels
     public const string Variables = "rowl.variables";
     public const string Achievements = "rowl.achievements";
     public const string Items = "rowl.items";
+    public const string Chats = "rowl.chats";
     public const string Translations = "rowl.translations";
     public const string Code = "rowl.code";
     public const string Log = "rowl.log";
@@ -501,6 +502,8 @@ public static class BuiltInPanels
             Achievements, "Panel.Achievements", "Cup", services => new AchievementsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Items, "Panel.Items", "Key", services => new ItemsViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Chats, "Panel.Chats", "Chat", services => new ChatsViewModel(services)));
         registry.Add(new PanelDescriptor(
             Translations, "Panel.Translations", "Translate", services => new TranslationsViewModel(services)));
         registry.Add(new PanelDescriptor(

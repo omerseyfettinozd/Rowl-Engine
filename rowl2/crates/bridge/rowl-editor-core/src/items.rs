@@ -1,4 +1,4 @@
-//! What a player can carry.
+//! What a player can carry, and who writes on the phone of the story.
 
 use rowl_schema::ProjectFile;
 use rowl_util::{Id, slug};
@@ -9,6 +9,7 @@ use crate::model::key;
 use crate::work::{Target, Work};
 
 const FILE: &str = "extras/items.json";
+const CHATS: &str = "extras/chats.json";
 /// The variable for the bag, as long as the author names no other one.
 const BAG: &str = "inventory";
 
@@ -19,27 +20,46 @@ impl Work<'_> {
         name: &str,
         like: Option<Id>,
     ) -> Result<(), EditError> {
-        let mut new = match like {
-            Some(like) => {
-                let place = self.model.place(like)?.clone();
-                let own = self.json(&place)?.filter(|_| place.file == FILE);
-                own.ok_or_else(|| EditError::NotFound(format!("the item {like}")))?
-            }
-            None => json!({}),
-        };
+        let mut new = self.begin_as(FILE, like)?;
         let key_of = self.free_key(&slug(name).replace('-', "_"));
         new["id"] = id.to_string().into();
         new["key"] = key_of.into();
         new["name"] = name.into();
         new["text_content_id"] = Id::new_v7().to_string().into();
         self.make_bag()?;
-        let mut place = self.find(&Target::File(FILE.to_owned()))?;
-        place.way.push(key("items"));
+        self.add_entry(FILE, "items", &new)
+    }
+
+    pub(crate) fn add_chat(
+        &mut self,
+        id: Id,
+        name: &str,
+        like: Option<Id>,
+    ) -> Result<(), EditError> {
+        let mut new = self.begin_as(CHATS, like)?;
+        new["id"] = id.to_string().into();
+        new["name"] = name.into();
+        self.add_entry(CHATS, "chats", &new)
+    }
+
+    /// What a new entry of a file has from another one.
+    fn begin_as(&mut self, file: &str, like: Option<Id>) -> Result<Json, EditError> {
+        let Some(like) = like else {
+            return Ok(json!({}));
+        };
+        let place = self.model.place(like)?.clone();
+        let own = self.json(&place)?.filter(|_| place.file == file);
+        own.ok_or_else(|| EditError::NotFound(format!("{like} in {file}")))
+    }
+
+    fn add_entry(&mut self, file: &str, list: &str, new: &Json) -> Result<(), EditError> {
+        let mut place = self.find(&Target::File(file.to_owned()))?;
+        place.way.push(key(list));
         let count = match self.json(&place)? {
             Some(Json::Array(all)) => all.len(),
             _ => 0,
         };
-        self.insert(&place, count, &new)
+        self.insert(&place, count, new)
     }
 
     /// A key that no other item has.

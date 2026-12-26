@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_history::Writes;
 use rowl_schema::{
-    Achievements, EditorLayout, FieldSchema, FieldType, Gallery, Items, Kind, Locale, MusicRoom,
-    ProjectFile, Redirects, Theme, Variables, kind_of_path,
+    Achievements, Chats, EditorLayout, FieldSchema, FieldType, Gallery, Items, Kind, Locale,
+    MusicRoom, ProjectFile, Redirects, Theme, Variables, kind_of_path,
 };
 use rowl_util::Id;
 use serde_json::{Map, Value as Json};
@@ -51,6 +51,7 @@ fn empty(file: &str) -> Option<ProjectFile> {
         Kind::Redirects => ProjectFile::Redirects(Redirects::default()),
         Kind::Theme => ProjectFile::Theme(Theme::default()),
         Kind::Items => ProjectFile::Items(Items::default()),
+        Kind::Chats => ProjectFile::Chats(Chats::default()),
         Kind::Achievements => ProjectFile::Achievements(Achievements::default()),
         Kind::Gallery => ProjectFile::Gallery(Gallery::default()),
         Kind::MusicRoom => ProjectFile::MusicRoom(MusicRoom::default()),

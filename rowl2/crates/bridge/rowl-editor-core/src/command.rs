@@ -146,6 +146,12 @@ pub enum Command {
         name: String,
         like: Option<Id>,
     },
+    /// A conversation on the phone of the story. `like` is another one that it begins as.
+    AddChat {
+        id: Option<Id>,
+        name: String,
+        like: Option<Id>,
+    },
     /// Gives a variable another name; conditions, scripts, texts and translations follow.
     RenameVariable {
         id: Id,
@@ -316,6 +322,7 @@ impl Command {
             Self::AddVariable { .. } => "add_variable",
             Self::AddAchievement { .. } => "add_achievement",
             Self::AddItem { .. } => "add_item",
+            Self::AddChat { .. } => "add_chat",
             Self::RenameVariable { .. } => "rename_variable",
             Self::AddLanguage { .. } => "add_language",
             Self::RemoveLanguage { .. } => "remove_language",
@@ -612,6 +619,11 @@ impl Work<'_> {
                 self.add_item(id, name.trim(), like)?;
                 done(vec![id], name)
             }
+            Command::AddChat { id, name, like } => {
+                let id = self.new_id(id)?;
+                self.add_chat(id, name.trim(), like)?;
+                done(vec![id], name)
+            }
             Command::RenameVariable { id, to } => {
                 self.rename_variable(id, &to)?;
                 Done {
@@ -797,6 +809,10 @@ impl Work<'_> {
             }
             Some(ProjectFile::Achievements(all)) => {
                 let own = all.achievements.iter().find(|own| own.id == id);
+                return own.map_or_else(String::new, |own| own.name.clone());
+            }
+            Some(ProjectFile::Chats(all)) => {
+                let own = all.chats.iter().find(|own| own.id == id);
                 return own.map_or_else(String::new, |own| own.name.clone());
             }
             Some(ProjectFile::Items(all)) => {

@@ -91,6 +91,10 @@ internal static class Places
         {
             return Bring(services, about, BuiltInPanels.Achievements);
         }
+        if (outline.Chats.Any(one => one.Id == spot.About))
+        {
+            return Bring(services, about, BuiltInPanels.Chats);
+        }
         if (outline.Items.Any(one => one.Id == spot.About))
         {
             return Bring(services, about, BuiltInPanels.Items);

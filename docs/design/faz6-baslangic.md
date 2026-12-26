@@ -30,7 +30,7 @@
 | 126 ✓ | Zamanlı seçim | Süre bitince yazarın seçtiği yol açılır; duraklatınca ve menüde süre durur; oyuncu süreyi uzatabilir ya da kapatabilir; bot iki yolu da gezer |
 | 127 ✓ | Tıklanabilir alanlar | Yazar sahnede alan çizer; fare, dokunma, klavye ve kumandayla seçilir; koşulla görünür |
 | 128 ✓ | Envanter ekranı | Eşya listesi `list<string>` değişkeninde; çanta paneli, eşyayı nesneye sürükleme ve sürüklemeden aynı işi yapma |
-| 129 | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
+| 129 ✓ | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
 | 130 | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
 | 131 | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
 | 132 | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
@@ -47,7 +47,8 @@
 |---|---|---|
 | 126 | `a7a0702`, `ec1665a` | Zamanlı seçim, `meter` parçası; kapı 17/17 |
 | 127 | `cae159e` | Tıklanabilir alanlar |
-| 128 | bu commit | Eşyalar, çanta, hep duran ekran (`hud`) |
+| 128 | `dbca6a1` | Eşyalar, çanta, hep duran ekran (`hud`); 127 ile birlikte kapı 17/17 |
+| 129 | bu commit | Telefon/mesaj ekranı |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -76,3 +77,15 @@
 - **Ekranlar:** `bag` (çanta) ve `hud` (hikâyenin üstünde hep duran, düğmeleri çalışan ekran; hazırında yalnız çanta düğmesi var). Yazar ikisini de değiştirir, `hud` için `null` yazarsa hiç çıkmaz. Veriler: `items`, `bag_count`, `can_use`, `has_items`; düğme işi `hold`. Bunlar `talk` ekranında da vardır, çanta çubuğu oraya da konabilir.
 - **Uyarılar:** `story.unknown_item`, `story.no_bag`, `editor.same_item`.
 - **Düzeltilen eski hata:** başarım kartının harfleri sahne geçişinin resmiyle aynı doku numarasındaydı; kart bir kare sonra yazısız kalıyordu.
+
+### İş 129: telefon/mesaj ekranı (2026-12-26)
+
+- **Tanım:** `extras/chats.json`: her mesajlaşmanın `name` (üstte yazan), `icon` ve `me` (oyuncunun karakteri) alanları. Mod kendi mesajlaşmasını ekler.
+- **Yazar:** `rowl.dialogue` bileşeninde `chat` seçilir; satırları artık mesajdır. Satırın `picture` alanı mesajdaki resimdir. Yazı panelinde bir satırda `/` ile "Telefonda mesaj olsun" denince o satırdan sonrası mesaja döner (kutu ikiye bölünür), "Artık mesaj olmasın" geri çevirir.
+- **Kimin mesajı:** `me` boşsa konuşanı olmayan satır oyuncunundur. `me` doluysa onun satırları oyuncunun, konuşanı olmayan satır ortada nottur ("Bugün 21:43").
+- **Cevap:** mesajdan sonraki seçimde seçilen seçenek oyuncunun mesajı olarak kalır; seçeneğin `sends` alanı kapatılırsa gitmez ("Telefonu kapat", süre bitince gelen yol gibi).
+- **Geçmiş:** ekran yalnız hikâyenin geçmişinden kurulur. Önceki sahnelerde yazılanlar orada durur, kayda girer, geri alınca gider; ayrı bir kayıt yoktur. En yeni 60 mesaj (`messages_length`, en çok 1000). Yazar kayıttan sonra sahnenin son satırını mesajlaşmadan çıkarırsa eski kayıttaki cevap görünmez.
+- **Yazıyor…:** başkasının mesajı metin hızına göre, en çok 3 sn sonra bütün olarak gelir; basınca hemen gelir. Harf sesi çalmaz.
+- **Kaydırma:** hikâye sırasında `talk`/`phone` ekranındaki kayan bölüm artık tekerlek, parmak ve çubukla kayar (önceden tekerlek hep geri alırdı). Yeni mesaj gelince sona döner. Bölümün dışında tekerlek yine geri alır.
+- **Ekran:** `phone`. Veriler: `chat`, `chat_icon`, `messages` (`text`, `mine`, `theirs`, `note`, `first`, `speaker`, `color`, `picture`), `types`, `typing_speaker`; `talk` verileri de vardır. Yazar `phone` için `null` yazarsa mesajlar konuşma kutusunda çıkar.
+- **Uyarı:** `story.unknown_chat`.

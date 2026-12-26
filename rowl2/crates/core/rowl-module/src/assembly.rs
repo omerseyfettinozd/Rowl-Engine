@@ -16,8 +16,9 @@ use crate::type_map::{Resources, Services};
 
 /// What `asset:` and `ref:` fields may point to.
 const ASSETS: [&str; 5] = ["audio", "font", "image", "script", "video"];
-const REFS: [&str; 7] = [
+const REFS: [&str; 8] = [
     "character",
+    "chat",
     "item",
     "object",
     "scene",

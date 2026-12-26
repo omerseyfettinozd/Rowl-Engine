@@ -18,7 +18,7 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 18] = [
+const OWN: [(&str, &str); 19] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("bag", include_str!("../screens/bag.screen.json")),
@@ -29,6 +29,7 @@ const OWN: [(&str, &str); 18] = [
         include_str!("../screens/achievements.screen.json"),
     ),
     ("unlocked", include_str!("../screens/unlocked.screen.json")),
+    ("phone", include_str!("../screens/phone.screen.json")),
     ("language", include_str!("../screens/language.screen.json")),
     ("quit", include_str!("../screens/quit.screen.json")),
     ("leave", include_str!("../screens/leave.screen.json")),
@@ -166,7 +167,7 @@ pub fn preview(
     data.extend(goals::values(play));
     data.extend(bag::values(play));
     data.extend(mods::values(play, &own));
-    data.extend(talk::now(play));
+    data.extend(talk::now(play, &own));
     let known = [
         ("has_title", find(play, "title").is_some()),
         ("can_continue", false),

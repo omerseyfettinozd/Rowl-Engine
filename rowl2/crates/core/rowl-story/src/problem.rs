@@ -41,6 +41,8 @@ pub enum StoryError {
     NobodyLate,
     /// No item has this id.
     UnknownItem(String),
+    /// No conversation has this id; its lines are shown like others.
+    UnknownChat(String),
     /// Items are used, but this variable for what the player carries is no list of texts.
     NoBag(String),
     /// A line without `content_id`: saves find it only by its position.
@@ -67,6 +69,7 @@ impl Coded for StoryError {
             StoryError::SecondChoice => "story.second_choice",
             StoryError::NobodyLate => "story.nobody_late",
             StoryError::UnknownItem(_) => "story.unknown_item",
+            StoryError::UnknownChat(_) => "story.unknown_chat",
             StoryError::NoBag(_) => "story.no_bag",
             StoryError::LineWithoutId => "story.line_without_id",
             StoryError::AllFalse => "story.all_false",
@@ -102,6 +105,7 @@ impl fmt::Display for StoryError {
                 f.write_str("no option says what happens when time is over; the first one is taken")
             }
             StoryError::UnknownItem(key) => write!(f, "there is no item with the id `{key}`"),
+            StoryError::UnknownChat(id) => write!(f, "there is no chat with the id `{id}`"),
             StoryError::NoBag(name) => {
                 write!(
                     f,

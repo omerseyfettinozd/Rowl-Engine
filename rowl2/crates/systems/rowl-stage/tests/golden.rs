@@ -9,6 +9,7 @@ mod common;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use common::{Folder, id, object, project, scene, start};
 use rowl_platform::{MemoryStorage, RelPath, Storage};
@@ -726,4 +727,92 @@ fn a_bag_looks_as_it_did() {
         let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
         compare(&format!("own-{name}"), &picture);
     }
+}
+
+#[test]
+fn a_phone_looks_as_it_did() {
+    let folder = game();
+    let face = "asset:images/face.png";
+    let person = |name: &str, color: &str| {
+        json!({"format": "rowl.character/1", "id": id(name).to_string(), "name": name,
+            "color": color})
+    };
+    folder.write("characters/ada.character.json", person("Ada", "#fda4af"));
+    folder.write(
+        "characters/deniz.character.json",
+        person("Deniz", "#a5f3fc"),
+    );
+    let (ada, deniz) = (id("Ada").to_string(), id("Deniz").to_string());
+    let chat = id("chat").to_string();
+    folder.write(
+        "extras/chats.json",
+        json!({"format": "rowl.chats/1", "chats": [
+            {"id": chat, "name": "Ada ve balık", "icon": face, "me": deniz}]}),
+    );
+    let says = |scene: &str, lines: &[(&str, &str, Option<&str>)]| {
+        let lines = lines.iter().enumerate().map(|(at, (who, text, picture))| {
+            let mut line = json!({"content_id": id(&format!("{scene}{at}")).to_string(),
+                "text": text, "picture": picture});
+            if !who.is_empty() {
+                line["speaker_character"] = json!(who);
+            }
+            line
+        });
+        let lines: Vec<Json> = lines.collect();
+        let data = json!({"chat": chat, "lines": lines});
+        object(scene, "chat", &[("dialogue", data)])
+    };
+    let ask = json!({"prompt": "Ne yazacaksın?", "options": [
+        {"id": id("yes").to_string(), "text": "Geliyorum, kapıyı aç.", "to": id("b").to_string()},
+        {"id": id("no").to_string(), "text": "Bu gece olmaz.", "to": id("b").to_string()}]});
+    let first = [
+        says(
+            "a",
+            &[
+                ("", "Bugün 21:43", None),
+                (&ada, "Uyudun mu?", None),
+                (
+                    &ada,
+                    "Şuna bak, limanda buldum. Bence bu balığın adı [b]Şefika[/b] olmalı.",
+                    Some(face),
+                ),
+                (&deniz, "Bu bir balık mı?", None),
+                (&ada, "", Some(face)),
+            ],
+        ),
+        object("a", "ask", &[("choice", ask)]),
+    ];
+    let second = [says(
+        "b",
+        &[(&ada, "Açtım. Çabuk ol, su yükseliyor!", None)],
+    )];
+    for (path, room) in [scene("a", &first, &["b"]), scene("b", &second, &[])] {
+        folder.write(&path, room);
+    }
+    let mut play = start(&folder, &Arc::default(), Some(id("a"))).unwrap();
+    let mut studio = Studio::open().unwrap();
+    for _ in 0..5 {
+        play.advance();
+        play.step(0.0);
+    }
+    let now = studio.png(&play, None, play.size()).unwrap();
+    compare("phone-asks", &now);
+    // The answer is there, what was written before too, and somebody writes.
+    play.choose(0);
+    play.step(0.0);
+    let mut writes = |time| {
+        let time = Duration::from_millis(time);
+        studio.moment(&play, time, play.size()).unwrap().rgba
+    };
+    let writing = writes(0);
+    assert!(
+        writes(500) == writing,
+        "nothing moves while somebody writes"
+    );
+    assert!(writes(3000) != writing, "the message never came");
+    if let Some(folder) = std::env::var_os("ROWL_LOOK") {
+        fs::write(Path::new(&folder).join("phone-writes.rgba"), writing).unwrap();
+    }
+    let now = studio.png(&play, None, play.size()).unwrap();
+    compare("phone-wrote", &now);
 }

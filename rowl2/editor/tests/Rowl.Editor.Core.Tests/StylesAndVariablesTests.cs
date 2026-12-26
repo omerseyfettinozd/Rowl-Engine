@@ -169,6 +169,22 @@ public sealed class StylesAndVariablesTests : IDisposable
     });
 
     [Fact]
+    public void A_chat_is_made_named_and_taken_away() => With<ChatsViewModel>(BuiltInPanels.Chats, async (shell, all, inspector) =>
+    {
+        Do(all.New(), "Chats.New");
+        await Until(() => all.Selected is not null && inspector.IsSettled && inspector.Components.Count == 1, "it is there");
+        var first = all.Selected!;
+        Assert.Equal(Words.Get("Chat.Named", Words.Get("Chats.Called")), inspector.Components[0].Title);
+        Assert.Equal([Words.Get("Chat.Name"), Words.Get("Chat.Icon"), Words.Get("Chat.Me")], inspector.Components[0].Fields.Select(field => field.Label));
+        Field(inspector, "Chat.Name").Text = "Ada";
+        await Until(() => all.Selected?.Name == "Ada", "its name");
+        all.Do("duplicate");
+        await Until(() => all.Rows.Count == 2 && all.Selected?.Name == "Ada 2", "another one");
+        all.Do("remove");
+        await Until(() => all.Rows.Count == 1 && all.Rows[0].Id == first.Id, "it is gone");
+    });
+
+    [Fact]
     public void An_item_is_made_and_chosen_for_a_place() => With<ItemsViewModel>(BuiltInPanels.Items, async (shell, all, inspector) =>
     {
         Assert.Empty(all.Rows);

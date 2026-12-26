@@ -262,6 +262,18 @@ public sealed partial class ScreensViewModel
             ["count"] = number,
             ["many"] = number > 1,
         };
+        JsonObject Message(int number) => new()
+        {
+            ["text"] = Words.Get("Usual.Line"),
+            ["has_text"] = true,
+            ["speaker"] = Words.Get("Usual.Speaker"),
+            ["has_speaker"] = number == 1,
+            ["theirs"] = number is 1 or 2,
+            ["mine"] = number == 3,
+            ["note"] = number == 0,
+            ["first"] = number != 2,
+            ["has_picture"] = false,
+        };
         JsonObject Mod(int number) => new()
         {
             ["mod"] = $"mod.{number}",
@@ -291,6 +303,8 @@ public sealed partial class ScreensViewModel
             ["items"] = new JsonArray([.. Enumerable.Range(1, 3).Select(Carried)]),
             ["bag_count"] = 6,
             ["can_use"] = true,
+            ["chat"] = Words.Get("Usual.Speaker"),
+            ["messages"] = new JsonArray([.. Enumerable.Range(0, 4).Select(Message)]),
             ["has_mods"] = true,
             ["fell"] = false,
             ["lasting"] = true,

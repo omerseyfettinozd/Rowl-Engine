@@ -11,7 +11,6 @@ use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
 use rowl_ui::{Action, Data};
 use rowl_util::Id;
 
-use crate::bag;
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
 use crate::motion::{Found, Motion, Placed};
@@ -21,6 +20,7 @@ use crate::rich::rich;
 use crate::screen::ScreenView;
 use crate::settings::Settings;
 use crate::spots::{Eye, Place, around, places};
+use crate::{bag, chat};
 
 /// The renderer numbers the images of the scenes from 0 on.
 const LETTERS: u64 = 1 << 32;
@@ -108,6 +108,10 @@ struct Content {
     spots: Vec<Place>,
     /// The color of the bar that shows how much time is left.
     hurry: Color,
+    /// The question stands where the last line was.
+    prompt: bool,
+    /// It is a message on the phone of the story.
+    chats: bool,
 }
 
 impl Content {
@@ -207,6 +211,10 @@ pub struct Talk {
     counted: (Duration, bool),
     /// The author's own screen, and what it was made from.
     screen: Option<(Screen, ScreenView)>,
+    /// What the phone shows while somebody writes, and then.
+    chat: Option<[Data; 2]>,
+    /// Which of the two it shows.
+    writes: bool,
     /// What it shows.
     data: Data,
     /// How wide the picture is, and how much one of the measures for all sizes is on it.
@@ -257,6 +265,8 @@ impl Default for Talk {
             late: false,
             counted: (Duration::ZERO, false),
             screen: None,
+            chat: None,
+            writes: false,
             data: Data::new(),
             wide: 0.0,
             unit: 1.0,
@@ -544,10 +554,22 @@ fn said_now(play: &Play, hand: Option<&str>) -> Content {
         panel.text = play.told(line.id, text);
         let speaker = speaker(play, &data, line);
         let speaker = (!speaker.trim().is_empty()).then(|| badge(&look, &panel, &speaker, unit));
-        let speed = match data.yes("typewriter_enabled", true) {
+        let mut speed = match data.yes("typewriter_enabled", true) {
             true => data.number("text_speed", 30.0),
             false => 0.0,
         };
+        // Who does not want a phone has the messages where all else is said.
+        let chat = chat::current(play).filter(|_| find(play, chat::SCREEN).is_some());
+        if let Some(chat) = chat {
+            content.chats = true;
+            speed = match chat::from(play, chat, &data, line) {
+                // Somebody writes for so long, and then all of it is there.
+                chat::From::Other if speed > 0.0 => {
+                    speed.max(panel.text.chars().count() as f32 / chat::LONGEST)
+                }
+                _ => 0.0,
+            };
+        }
         let auto = data.yes("auto_advance", false);
         let auto = auto.then(|| data.number("auto_advance_delay", 2.0).clamp(0.0, 60.0));
         Some(Speech {
@@ -570,6 +592,7 @@ fn said_now(play: &Play, hand: Option<&str>) -> Content {
     let look = Read(style(project, data.id("box_style")));
     // A question of its own takes the place of the last line.
     if !data.text("prompt").trim().is_empty() {
+        content.prompt = true;
         let panel = content.speech.take().map(|speech| speech.panel);
         let mut panel = panel.unwrap_or_else(|| speech_panel(&Read(None), Rect::default(), size));
         panel.text = play.told(data.id("prompt_content_id"), data.text("prompt"));
@@ -653,6 +676,7 @@ fn said(play: &Play, content: &Content) -> Data {
             ("text", text(speech.map(|speech| &speech.panel))),
             ("has_speaker", Value::Bool(speaker.is_some())),
             ("speaker", text(speaker)),
+            ("has_prompt", Value::Bool(content.prompt)),
             ("has_options", Value::Bool(!content.buttons.is_empty())),
             ("options", Value::List(options.collect())),
             ("has_time", Value::Bool(time.is_some())),
@@ -668,8 +692,14 @@ fn said(play: &Play, content: &Content) -> Data {
 }
 
 /// What a screen can show now, for its author.
-pub(crate) fn now(play: &Play) -> Data {
-    said(play, &content(play, None))
+pub(crate) fn now(play: &Play, own: &Data) -> Data {
+    let mut data = said(play, &content(play, None));
+    let chat = chat::current(play);
+    data.extend(
+        chat.map(|chat| chat::values(play, chat, own, false))
+            .unwrap_or_default(),
+    );
+    data
 }
 
 /// The style of the component that speaks or asks now.
@@ -781,7 +811,7 @@ impl Talk {
         if over || !self.may(self.pace) {
             self.pace = Pace::Own;
         }
-        self.refresh_screen(play);
+        self.refresh_screen(play, now);
         self.tick(now);
     }
 
@@ -795,9 +825,12 @@ impl Talk {
         self.names.clear();
     }
 
-    fn refresh_screen(&mut self, play: &Play) {
+    fn refresh_screen(&mut self, play: &Play, now: Duration) {
+        let chat = chat::current(play).filter(|_| self.content.chats);
+        let before = self.chat.take();
+        let name = if chat.is_some() { chat::SCREEN } else { SCREEN };
         // Before the story has begun there is nothing to talk about.
-        let wanted = play.playing().then(|| find(play, SCREEN)).flatten();
+        let wanted = play.playing().then(|| find(play, name)).flatten();
         let Some(wanted) = wanted else {
             self.screen = None;
             return;
@@ -806,7 +839,7 @@ impl Talk {
         if !self.screen.as_ref().is_some_and(same) {
             let (view, complaints) = ScreenView::with_letters(&wanted, &self.fonts, SCREEN_LETTERS);
             for complaint in complaints {
-                tracing::warn!("screen {SCREEN}: {complaint}");
+                tracing::warn!("screen {name}: {complaint}");
             }
             self.screen = Some((wanted, view));
         }
@@ -816,8 +849,17 @@ impl Talk {
         }
         data.extend(bag::values(play));
         data.extend(said(play, &self.content));
+        if let Some(chat) = chat {
+            let both = [true, false].map(|types| chat::values(play, chat, &data, types));
+            self.writes = self.typing(now);
+            data.extend(both[usize::from(!self.writes)].clone());
+            self.chat = Some(both);
+        }
         self.data = data;
         self.fill_screen();
+        if self.chat != before {
+            self.show_newest();
+        }
     }
 
     /// When time is over for the question.
@@ -847,8 +889,22 @@ impl Talk {
         late
     }
 
-    /// Lets the author's own screen see how much time is left.
-    pub fn tick(&mut self, now: Duration) {
+    /// Lets the author's own screen see how much time is left, and whether somebody still writes.
+    /// Tells whether a message has come.
+    pub fn tick(&mut self, now: Duration) -> bool {
+        let writes = self.typing(now);
+        let mut came = false;
+        if let Some(both) = self.chat.as_ref().filter(|_| writes != self.writes) {
+            self.data.extend(both[usize::from(!writes)].clone());
+            (self.writes, came) = (writes, true);
+            self.fill_screen();
+            self.show_newest();
+        }
+        self.count_down(now);
+        came
+    }
+
+    fn count_down(&mut self, now: Duration) {
         let left = self.time_left(now);
         let (Some(part), Some(limit), true) = (left, self.limit, self.screen.is_some()) else {
             return;
@@ -861,6 +917,13 @@ impl Talk {
         self.data
             .extend(time.map(|(name, value)| (name.to_owned(), value)));
         self.fill_screen();
+    }
+
+    /// Whoever looked at older messages sees that there is a new one.
+    fn show_newest(&mut self) {
+        if let Some((_, view)) = &mut self.screen {
+            view.show_ends();
+        }
     }
 
     fn fill_screen(&mut self) {
@@ -916,6 +979,40 @@ impl Talk {
         }
     }
 
+    /// The wheel was turned there. Tells whether something there scrolls, also when it is at its
+    /// end: who reads up to the first message does not want to go back in the story.
+    pub fn wheel(&mut self, place: [f32; 2], lines: f32) -> bool {
+        let Some((_, view)) = &mut self.screen else {
+            return false;
+        };
+        let scrolls = view.grab(place);
+        if scrolls {
+            view.drop(0.0);
+            view.wheel(place, lines);
+        }
+        scrolls
+    }
+
+    /// A pointer begins to drag there. Tells whether something there scrolls.
+    pub fn grab(&mut self, place: [f32; 2]) -> bool {
+        let view = self.screen.as_mut();
+        view.is_some_and(|(_, view)| view.grab(place))
+    }
+
+    /// It drags to a place.
+    pub fn drag(&mut self, place: [f32; 2]) {
+        if let Some((_, view)) = &mut self.screen {
+            view.drag(place);
+        }
+    }
+
+    /// It lets go while it moves so quickly, for each second.
+    pub fn drop(&mut self, speed: f32) {
+        if let Some((_, view)) = &mut self.screen {
+            view.drop(speed);
+        }
+    }
+
     /// Whether this line can be gone through like this.
     fn may(&self, pace: Pace) -> bool {
         let line = self.content.speech.is_some() && !self.content.asks();
@@ -962,7 +1059,8 @@ impl Talk {
     pub fn blip(&mut self, now: Duration) -> Option<Blip> {
         let there = self.letters(now);
         let new = std::mem::replace(&mut self.heard, there)..there;
-        if self.speed() <= 0.0 {
+        // Nobody hears somebody write a message.
+        if self.speed() <= 0.0 || self.content.chats {
             return None;
         }
         let (speech, how) = (self.speech.as_ref()?, self.content.speech.as_ref()?);

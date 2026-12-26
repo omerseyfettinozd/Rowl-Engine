@@ -3,6 +3,7 @@
 use rowl_schema::Value;
 use rowl_ui::Data;
 
+use crate::chat::answered;
 use crate::panel::{Read, fields};
 use crate::play::Play;
 use crate::rich::rich;
@@ -24,15 +25,16 @@ pub(crate) fn values(play: &Play, values: &Data) -> Data {
     let entries = entries.iter().filter_map(|entry| {
         // The author may have taken it out since.
         let scene = story?.book().scene(entry.scene)?;
-        let line = scene
-            .lines
-            .iter()
-            .find(|line| line.id == Some(entry.line))?;
-        let (data, _) = component(scene, line.component)?;
-        let data = Read(Some(data));
-        let text = fields(data.list("lines").get(line.index)).text("text");
-        let text = play.told(line.id, text);
-        let speaker = speaker(play, &data, line);
+        let mut lines = scene.lines.iter();
+        let (text, speaker) = match lines.find(|line| line.id == Some(entry.line)) {
+            Some(line) => {
+                let (data, _) = component(scene, line.component)?;
+                let data = Read(Some(data));
+                let text = fields(data.list("lines").get(line.index)).text("text");
+                (play.told(line.id, text), speaker(play, &data, line))
+            }
+            None => answered(play, scene, entry.line)?,
+        };
         let entry = [
             ("text", rich(&text, play)),
             ("speaker", rich(&speaker, play)),

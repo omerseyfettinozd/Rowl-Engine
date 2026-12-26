@@ -10,6 +10,11 @@
   ],
   "fields": [
     {
+      "name": "chat",
+      "type": "ref:chat",
+      "label": "Schema.Dialogue.Chat"
+    },
+    {
       "name": "speaker_character",
       "type": "ref:character",
       "label": "Schema.Dialogue.SpeakerCharacter"
@@ -61,6 +66,11 @@
           "inspector": {
             "source": "speaker_character.expressions"
           }
+        },
+        {
+          "name": "picture",
+          "type": "asset:image",
+          "label": "Schema.Dialogue.Lines.Picture"
         }
       ]
     },

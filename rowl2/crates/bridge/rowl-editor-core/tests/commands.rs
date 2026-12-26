@@ -3057,3 +3057,33 @@ fn items_are_made_copied_translated_and_looked_over() {
         .collect();
     assert_eq!(ours, ["Paslı Anahtar", "Eski.", "Paslı anahtar", "Eski."]);
 }
+
+#[test]
+fn chats_are_made_copied_and_translated() {
+    let (mut book, ..) = story();
+    let first = book.run(json!({"do": "add_chat", "name": " Ada "}));
+    let me =
+        json!({"do": "set", "target": first, "path": "/icon", "value": "assets/images/yok.png"});
+    book.run(me);
+    let second = book.run(json!({"do": "add_chat", "name": "Aile", "like": first}));
+    assert_eq!(book.at(&second)["icon"], "assets/images/yok.png");
+    let item = book.run(json!({"do": "add_item", "name": "Anahtar"}));
+    let wrong = json!({"do": "add_chat", "name": "Olmaz", "like": item});
+    assert!(book.try_run(wrong).is_err());
+    let outline = book.ask(json!({"ask": "outline"}));
+    let names = outline["chats"].as_array().unwrap().iter();
+    let names: Vec<_> = names.map(|own| own["name"].clone()).collect();
+    assert_eq!(names, ["Ada", "Aile"]);
+    let languages = json!({"do": "set", "target": "file:project.rowl.json", "path": "/languages",
+        "value": ["tr", "en"]});
+    book.run(languages);
+    let told = book.ask(json!({"ask": "translations", "language": "en"}));
+    let told = told.as_array().unwrap().iter();
+    let ours = told.filter(|one| one["kind"] == "chat");
+    let ours: Vec<_> = ours.map(|one| one["own"].clone()).collect();
+    assert_eq!(ours, ["Ada", "Aile"]);
+    book.run(json!({"do": "remove", "ids": [first]}));
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["chats"][0]["id"], json!(second));
+    book.check_steps();
+}

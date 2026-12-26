@@ -478,6 +478,9 @@ impl Story {
         let Some(scene) = self.scene().and_then(|scene| book.scene(scene.id)) else {
             return false;
         };
+        if chosen.sends && self.line().is_some_and(|line| line.chat.is_some()) {
+            self.remember(scene.id, option);
+        }
         let event = StoryEvent::Chosen {
             scene: scene.id,
             option,
@@ -691,18 +694,23 @@ impl Story {
         false
     }
 
+    /// Keeps a line, or an option that was the answer to a message, for the history.
+    fn remember(&mut self, scene: Id, line: Id) {
+        keep_last(&mut self.history);
+        self.history.push(HistoryEntry {
+            scene,
+            line,
+            extra: BTreeMap::new(),
+        });
+    }
+
     fn show(&mut self, scene: &StoryScene, at: usize, again: bool) {
         self.now = Some((scene.id, At::Line(at)));
         let Some(&line) = scene.lines.get(at) else {
             return;
         };
         if let Some(id) = line.id.filter(|_| !again) {
-            keep_last(&mut self.history);
-            self.history.push(HistoryEntry {
-                scene: scene.id,
-                line: id,
-                extra: BTreeMap::new(),
-            });
+            self.remember(scene.id, id);
         }
         let event = StoryEvent::Line {
             scene: scene.id,

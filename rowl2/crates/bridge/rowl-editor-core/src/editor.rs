@@ -728,7 +728,10 @@ impl Editor {
                 Err(_) => {
                     let ready = ready_screen(&look.screen)?;
                     let ready = Screen::from_json(ready.to_string().as_bytes());
-                    (ready.map_err(|_| missing())?, look.screen == "talk")
+                    (
+                        ready.map_err(|_| missing())?,
+                        matches!(look.screen.as_str(), "talk" | "phone"),
+                    )
                 }
             };
             let play = match look.scene {

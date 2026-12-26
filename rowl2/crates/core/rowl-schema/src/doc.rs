@@ -5,8 +5,8 @@ use serde_json::error::Category;
 
 use crate::component::ComponentSchema;
 use crate::docs::{
-    Achievements, Chapter, Character, EditorLayout, Gallery, Items, Locale, MusicRoom, Project,
-    Redirects, Scene, Screen, Style, Theme, Variables,
+    Achievements, Chapter, Character, Chats, EditorLayout, Gallery, Items, Locale, MusicRoom,
+    Project, Redirects, Scene, Screen, Style, Theme, Variables,
 };
 use crate::error::DocError;
 use crate::kinds::Kind;
@@ -66,7 +66,7 @@ macro_rules! project_file {
 
 project_file! {
     Project Chapter Scene Locale Redirects Variables Character Style Screen Theme Achievements
-    Items Gallery MusicRoom EditorLayout ComponentSchema
+    Items Chats Gallery MusicRoom EditorLayout ComponentSchema
 }
 
 impl ProjectFile {
@@ -139,6 +139,7 @@ impl ProjectFile {
             | ProjectFile::Theme(_)
             | ProjectFile::Achievements(_)
             | ProjectFile::Items(_)
+            | ProjectFile::Chats(_)
             | ProjectFile::Gallery(_)
             | ProjectFile::MusicRoom(_)
             | ProjectFile::EditorLayout(_)

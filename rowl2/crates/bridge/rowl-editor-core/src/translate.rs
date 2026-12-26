@@ -180,6 +180,13 @@ impl Model {
                         told_of_item(file, own, at, &mut told);
                     }
                 }
+                ProjectFile::Chats(all) => {
+                    for (at, own) in all.chats.iter().enumerate() {
+                        let name = [("name", "id", Some(own.id), &own.name)];
+                        let way = [key("chats"), Step::Item(at)];
+                        told_of_entry("chat", file, &own.name, &way, name, &mut told);
+                    }
+                }
                 _ => {}
             }
         }

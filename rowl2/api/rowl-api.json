@@ -169,6 +169,9 @@
             "locked_hint_content_id": {
               "type": "id"
             },
+            "sends": {
+              "type": "bool"
+            },
             "text": {
               "type": "text"
             },
@@ -204,6 +207,9 @@
         "box_style": {
           "type": "ref:style"
         },
+        "chat": {
+          "type": "ref:chat"
+        },
         "lines": {
           "fields": {
             "content_id": {
@@ -211,6 +217,9 @@
             },
             "expression": {
               "type": "string"
+            },
+            "picture": {
+              "type": "asset:image"
             },
             "speaker": {
               "type": "string"
@@ -659,6 +668,7 @@
     "achievements": 1,
     "chapter": 1,
     "character": 1,
+    "chats": 1,
     "component-schema": 1,
     "editor-layout": 1,
     "gallery": 1,

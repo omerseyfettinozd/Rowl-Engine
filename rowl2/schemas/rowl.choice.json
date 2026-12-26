@@ -97,6 +97,12 @@
             "too",
             "only"
           ]
+        },
+        {
+          "name": "sends",
+          "type": "bool",
+          "label": "Schema.Choice.Options.Sends",
+          "default": true
         }
       ]
     },

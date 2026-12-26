@@ -801,6 +801,13 @@ impl ScreenView {
         }
     }
 
+    /// Something new is at the end of what begins there.
+    pub(crate) fn show_ends(&mut self) {
+        self.glide = None;
+        self.page.show_ends();
+        self.laid_out = None;
+    }
+
     /// The wheel was turned over a place, by so many lines; up is more than zero.
     pub fn wheel(&mut self, place: [f32; 2], lines: f32) {
         let by = -lines * WHEEL;

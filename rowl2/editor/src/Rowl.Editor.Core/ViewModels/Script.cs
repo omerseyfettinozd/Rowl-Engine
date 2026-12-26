@@ -941,6 +941,19 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
             }
             items.AddRange(Characters.Select(one => Item("Person", one.Name, Words.Get("Script.Speaker"), () => Tell(line, new Teller(one.Id, "")))));
             Add("Book", "Script.Narration", Words.Get("Script.NarrationAbout"), () => Tell(line, Teller.Nobody));
+            if (draft?.Key != line.Part.Key)
+            {
+                items.AddRange((outline?.Chats ?? []).Where(one => one.Id != line.Part.Chat)
+                    .Select(one => Item("Chat", Words.Get("Script.Chat", one.Name), Words.Get("Script.ChatAbout"), () => Chat(line, one.Id))));
+                if (line.Part.Chat is null)
+                {
+                    Add("Chat", "Script.NewChat", Words.Get("Script.ChatAbout"), () => AddChat(line));
+                }
+                else
+                {
+                    Add("Chat", "Script.NoChat", Words.Get("Script.NoChatAbout"), () => Chat(line, null));
+                }
+            }
         }
         if (row.Kind == PartKind.Option)
         {
@@ -983,6 +996,47 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
         var fitting = items.Where(item => Fits(item.Name, query));
         return line is null || name.Length == 0 || Characters.Any(one => Words.Fold(one.Name) == Words.Fold(name)) ? fitting
             : fitting.Append(Item("Plus", Words.Get("Script.NewCharacter", name), "", () => AddCharacter(line, name)));
+    }
+
+    /// <summary>What the conversation of a line is called.</summary>
+    public string ChatOf(ScriptPart part) => outline?.Chats.FirstOrDefault(one => one.Id == part.Chat)?.Name ?? "";
+
+    /// <summary>From this line on it is written on the phone, or said as usual again.</summary>
+    public void Chat(ScriptRow row, string? chat)
+    {
+        if (row.Kind == PartKind.Line && draft?.Key != row.Part.Key)
+        {
+            Chat(row, chat, null);
+        }
+    }
+
+    private void Chat(ScriptRow row, string? chat, JsonObject? make)
+    {
+        var (key, id, name) = (row.Part.Key, SceneScript.NewId(), Words.Get(chat is null ? "Script.Talk" : "Script.Messages"));
+        Edit("chat", script =>
+        {
+            if (make is not null)
+            {
+                script.Also((JsonObject)make.DeepClone());
+            }
+            script.Chat(key, chat, id, name);
+        });
+        Go(key, -1);
+    }
+
+    /// <summary>Somebody new writes.</summary>
+    private void AddChat(ScriptRow row)
+    {
+        var id = SceneScript.NewId();
+        // Mostly it is called like who writes.
+        var known = (outline?.Chats ?? []).Select(one => one.Name);
+        var name = Cast.CharacterSheet.Free(row.Part.Who.IsNobody ? Words.Get("Chats.Called") : NameOf(row.Part.Who), known);
+        if (outline is not null)
+        {
+            outline = outline with { Chats = [.. outline.Chats, new ChatEntry(id, name, null)] };
+        }
+        outlineStale = true;
+        Chat(row, id, new JsonObject { ["do"] = "add_chat", ["id"] = id, ["name"] = name });
     }
 
     /// <summary>Only who speaks.</summary>

@@ -362,6 +362,7 @@ impl Studio {
         }
         if !live {
             self.talk.finish(spoken);
+            self.talk.tick(spoken);
             self.talk.select(self.marked);
         }
         if let Some(before) = before

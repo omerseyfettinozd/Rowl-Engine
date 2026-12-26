@@ -315,6 +315,30 @@ object! {
 }
 
 object! {
+    /// `extras/chats.json`: the conversations on the phone of the story.
+    #[derive(Default)]
+    Chats = Chats {
+        /// All of them.
+        chats "chats": Vec<Chat> = omit(Vec::new()),
+    }
+}
+
+object! {
+    /// A conversation on a phone. Lines belong to it by the field `chat` of their component.
+    Chat {
+        /// Identity of the conversation; translations of the name use it.
+        id "id": Id = required,
+        /// Who the player writes with, or what a group is called.
+        name "name": String = required,
+        /// Its picture, such as `asset:images/ada.png`.
+        icon "icon": Option<String> = omit(None),
+        /// The character whose messages are those of the player. Without one they are the lines
+        /// that nobody says.
+        me "me": Option<Id> = omit(None),
+    }
+}
+
+object! {
     /// `extras/gallery.json`; its fields are not fixed yet and live in `extra`.
     #[derive(Default)]
     Gallery = Gallery {}

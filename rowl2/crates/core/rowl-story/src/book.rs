@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rowl_schema::{
-    Component, ComponentSchema, FieldSchema, IfFalse, Item, ModInfo, Object, ProjectFile,
+    Chat, Component, ComponentSchema, FieldSchema, IfFalse, Item, ModInfo, Object, ProjectFile,
     ProjectSet, Scene as SceneDoc, SchemaRegistry, Scope, Value, VarOp, Variable, Variables,
 };
 use rowl_util::Id;
@@ -49,6 +49,8 @@ pub struct Line {
     pub index: usize,
     /// Its content id.
     pub id: Option<Id>,
+    /// The conversation on a phone that it is a message of.
+    pub chat: Option<Id>,
 }
 
 /// One option of a choice.
@@ -68,6 +70,8 @@ pub struct ChoiceOption {
     pub late: Late,
     /// It is a place in the scene, whose component has the same id, and not in the menu.
     pub is_spot: bool,
+    /// After a message on a phone, its text is the answer of the player.
+    pub sends: bool,
     /// The [`Item::key`] of what the player has to use there.
     pub needs: Option<String>,
     /// What it needs is no longer in the bag afterwards.
@@ -195,6 +199,7 @@ pub struct StoryBook {
     if_false: IfFalse,
     items: Vec<Item>,
     bag: String,
+    chats: Vec<Chat>,
     problems: Vec<StoryProblem>,
 }
 
@@ -217,6 +222,11 @@ impl StoryBook {
         let items: Vec<_> = items.collect();
         let bag = items.iter().map(|all| all.variable.trim());
         let bag = bag.into_iter().find(|name| !name.is_empty()).unwrap_or(BAG);
+        let chats = project.files().filter_map(|(_, file)| match file {
+            ProjectFile::Chats(all) => Some(&all.chats),
+            _ => None,
+        });
+        let chats = chats.flatten().cloned();
         let installed = project.mods().iter();
         let installed = installed.map(|one| Value::Text(one.id.clone()));
         let names = (0..).zip(&variables);
@@ -233,6 +243,7 @@ impl StoryBook {
             start: start.and_then(|scene| project.resolve_scene(scene)),
             if_false: info.map_or(IfFalse::Hidden, |info| info.if_false),
             bag: bag.to_owned(),
+            chats: chats.collect(),
             items: items
                 .iter()
                 .flat_map(|all| &all.items)
@@ -276,6 +287,11 @@ impl StoryBook {
     /// Every scene, by id.
     pub fn scenes(&self) -> impl ExactSizeIterator<Item = &StoryScene> {
         self.scenes.values()
+    }
+
+    /// The conversations on a phone, in the author's order.
+    pub fn chats(&self) -> &[Chat] {
+        &self.chats
     }
 
     /// Every variable in the author's order.
@@ -476,6 +492,7 @@ impl Reader<'_> {
         let (place, data) = (component.id, &component.data);
         match component.type_name.as_str() {
             DIALOGUE => {
+                let chat = self.chat(place, data);
                 for (index, line) in entries(data, "lines") {
                     let id = id(line, "content_id");
                     if id.is_none() {
@@ -485,6 +502,7 @@ impl Reader<'_> {
                         component: place,
                         index,
                         id,
+                        chat,
                     });
                 }
             }
@@ -557,6 +575,7 @@ impl Reader<'_> {
             // Most of them are not to be found before their time.
             if_false: option.if_false.or(Some(IfFalse::Hidden)),
             is_spot: true,
+            sends: false,
             needs,
             takes: takes && may,
             gives,
@@ -592,11 +611,26 @@ impl Reader<'_> {
                 _ => Late::No,
             },
             is_spot: false,
+            sends: data.get("sends") != Some(&Value::Bool(false)),
             needs: None,
             takes: false,
             gives: None,
             stays: false,
         }
+    }
+
+    /// The conversation that the lines of a component belong to.
+    fn chat(&mut self, place: Id, data: &BTreeMap<String, Value>) -> Option<Id> {
+        let wanted = text(data, "chat").trim();
+        if wanted.is_empty() {
+            return None;
+        }
+        let chat = wanted.parse::<Id>().ok();
+        let chat = chat.filter(|id| self.book.chats.iter().any(|own| own.id == *id));
+        if chat.is_none() {
+            self.report(place, StoryError::UnknownChat(wanted.to_owned()));
+        }
+        chat
     }
 
     /// The key of the item that a field names by its id.

@@ -13,6 +13,8 @@ public sealed record ProjectOutline(
     public IReadOnlyList<AchievementEntry> Achievements { get => field ?? []; init; }
 
     public IReadOnlyList<ItemEntry> Items { get => field ?? []; init; }
+
+    public IReadOnlyList<ChatEntry> Chats { get => field ?? []; init; }
 }
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
@@ -33,6 +35,9 @@ public sealed record AchievementEntry(string Id, string Name, bool Secret) : INa
 
 /// <param name="Key">What it is called in conditions.</param>
 public sealed record ItemEntry(string Id, string Name, string Key, string? Icon) : INamedEntry;
+
+/// <summary>A conversation on the phone of the story.</summary>
+public sealed record ChatEntry(string Id, string Name, string? Icon) : INamedEntry;
 
 /// <summary>Something that an author calls by a name.</summary>
 public interface INamedEntry

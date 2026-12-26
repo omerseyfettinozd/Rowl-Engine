@@ -604,6 +604,7 @@ impl ProjectSet {
                 | ProjectFile::Theme(_)
                 | ProjectFile::Achievements(_)
                 | ProjectFile::Items(_)
+                | ProjectFile::Chats(_)
                 | ProjectFile::Gallery(_)
                 | ProjectFile::MusicRoom(_)
                 | ProjectFile::EditorLayout(_)

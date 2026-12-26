@@ -121,6 +121,14 @@ impl Page {
         }
     }
 
+    /// What begins at the end of its content is there again.
+    pub fn show_ends(&mut self) {
+        let scrolls = self.pieces.iter_mut().filter_map(|own| own.scroll.as_mut());
+        for scroll in scrolls.filter(|scroll| scroll.end) {
+            scroll.known = false;
+        }
+    }
+
     /// Moves the content of a piece up, or down when it is less than zero. Tells how far it went.
     pub fn scroll(&mut self, at: usize, by: f32) -> f32 {
         let piece = self.pieces.get_mut(at);

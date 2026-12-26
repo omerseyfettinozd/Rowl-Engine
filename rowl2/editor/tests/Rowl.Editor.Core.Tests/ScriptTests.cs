@@ -151,6 +151,47 @@ public sealed class ScriptTests : IDisposable
     });
 
     [Fact]
+    public void A_line_becomes_a_message() => Write(async (shell, script) =>
+    {
+        script.Begin(null, new Teller(null, "Ada"));
+        script.Current!.Text = "Dışarı çıktı.";
+        script.Begin(null);
+        script.Current!.Text = "Uyudun mu?";
+        script.Begin(null);
+        script.Current!.Text = "Uyan!";
+        await Settle(script);
+        var lines = Read(script);
+        script.Offer(Line(script, "Uyudun mu?"));
+        Choose(Words.Get("Script.NewChat"));
+        await Settle(script);
+        // It is called like who writes, and those before it are said as they were.
+        var chat = Assert.Single((await shell.Services!.Project.OutlineAsync()).Chats);
+        Assert.Equal("Ada", chat.Name);
+        Assert.Equal(lines, Read(script));
+        Assert.Null(Line(script, "Dışarı çıktı.").Part.Chat);
+        Assert.Equal((chat.Id, chat.Id), (Line(script, "Uyudun mu?").Part.Chat, Line(script, "Uyan!").Part.Chat));
+        // What is written below it is a message too.
+        script.Begin(Line(script, "Uyan!").Part.Key);
+        script.Current!.Text = "Orada mısın?";
+        await Settle(script);
+        Assert.Equal(chat.Id, Line(script, "Orada mısın?").Part.Chat);
+        Assert.Equal("Ada", script.ChatOf(Line(script, "Orada mısın?").Part));
+        script.Offer(Line(script, "Orada mısın?"));
+        Choose(Words.Get("Script.NoChat"));
+        await Settle(script);
+        Assert.Equal((chat.Id, null), (Line(script, "Uyan!").Part.Chat, Line(script, "Orada mısın?").Part.Chat));
+        await shell.UndoCommand.ExecuteAsync(null);
+        await Settle(script);
+        Assert.Equal(chat.Id, Line(script, "Orada mısın?").Part.Chat);
+        // Another one is offered by its name.
+        script.Offer(Line(script, "Dışarı çıktı."));
+        Choose(Words.Get("Script.Chat", "Ada"));
+        await Settle(script);
+        Assert.Equal(chat.Id, Line(script, "Dışarı çıktı.").Part.Chat);
+        Assert.Single((await shell.Services!.Project.OutlineAsync()).Chats);
+    });
+
+    [Fact]
     public void Other_programs_give_many_lines_at_once() => Write(async (_, script) =>
     {
         script.Begin(null, Teller.Nobody);
@@ -293,11 +334,12 @@ public sealed class ScriptTests : IDisposable
     {
         var random = new Random(seed);
         Teller[] all = [Teller.Nobody, new(null, "Ada"), new(null, "Nuri")];
+        string?[] chats = [null, SceneScript.NewId(), SceneScript.NewId()];
         ScriptRow Any() => script.Rows[random.Next(script.Rows.Count)];
         for (var step = 0; step < 150; step++)
         {
             var row = Any();
-            switch (random.Next(10))
+            switch (random.Next(11))
             {
                 case 0:
                     script.Enter(row.Kind == PartKind.Exit ? script.Rows[0] : row, random.Next(row.Text.Length + 1), row.Text.Length);
@@ -322,6 +364,9 @@ public sealed class ScriptTests : IDisposable
                     break;
                 case 7:
                     await Task.Delay(random.Next(4));
+                    break;
+                case 8:
+                    script.Chat(row, chats[random.Next(chats.Length)]);
                     break;
                 default:
                     row = script.Current is { } now && script.Rows.Contains(now) ? now : row;

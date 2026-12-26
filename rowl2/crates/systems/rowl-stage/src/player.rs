@@ -904,26 +904,54 @@ impl Player {
                 ..
             } => {
                 self.swipe = Some([from, from]);
+                if let Some(place) = self.place(window, from) {
+                    self.talk.grab(place);
+                }
                 return;
             }
             Gesture::Drag { at, .. } => {
                 if let Some([_, now]) = &mut self.swipe {
                     *now = at;
                 }
+                if let Some(place) = self.place(window, at) {
+                    self.talk.drag(place);
+                }
                 return;
             }
             // Another finger, or a mouse in between.
             Gesture::DragCancel | Gesture::DragStart { .. } => {
                 self.swipe = None;
+                self.talk.drop(0.0);
+                if let Gesture::DragStart {
+                    button: Button::Main,
+                    from,
+                    ..
+                } = gesture
+                    && let Some(place) = self.place(window, from)
+                {
+                    self.talk.grab(place);
+                }
                 return;
             }
-            Gesture::DragEnd { .. } => match swipe.and_then(|way| turned(way, window)) {
-                None => return,
-                Some(_) if self.stop_skipping(now) => return,
-                Some(Page::Next) => self.advance(now),
-                Some(Page::Last) => self.play.back(),
-            },
-            Gesture::Scroll { lines: [_, y], .. } => {
+            Gesture::DragEnd { velocity: [_, y] } => {
+                match swipe.and_then(|way| turned(way, window)) {
+                    None => {
+                        let size = self.play.size().map(|side| side as f32);
+                        let fit = Viewport::fit(size, window.size().map(|side| side as f32));
+                        return self.talk.drop(fit.map_or(0.0, |fit| y / fit.scale));
+                    }
+                    Some(_) if self.stop_skipping(now) => return,
+                    Some(Page::Next) => self.advance(now),
+                    Some(Page::Last) => self.play.back(),
+                }
+            }
+            Gesture::Scroll { at, lines: [_, y] } => {
+                if let Some(place) = self.place(window, at)
+                    && self.talk.wheel(place, y)
+                {
+                    self.wheel = 0.0;
+                    return;
+                }
                 // A touchpad sends many small steps for what a wheel does in one.
                 self.wheel = (self.wheel + y).max(0.0);
                 if self.wheel < 1.0 {
@@ -1282,8 +1310,9 @@ impl Player {
             self.play.be_late();
             self.step(now);
         }
-        if !paused {
-            self.talk.tick(now);
+        if !paused && self.talk.tick(now) {
+            // There may be a picture in it.
+            self.load(None);
         }
         if !paused
             && let Some(blip) = self.talk.blip(now)

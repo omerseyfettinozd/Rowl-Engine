@@ -603,18 +603,24 @@ internal sealed class ScriptRowView : UserControl
         var voice = new Icon { Kind = "Mic", Width = 13, Height = 13, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(voice, Words.Get("Script.HasVoice"));
         AutomationProperties.SetName(voice, Words.Get("Script.HasVoice"));
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { who, face, voice } };
+        var chat = new Icon { Kind = "Chat", Width = 13, Height = 13, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center };
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { who, face, voice, chat } };
         refresh = () =>
         {
             var part = row.Part;
             var name = script.NameOf(part.Who);
             var said = !part.Who.IsNobody;
-            head.IsVisible = said;
+            var writes = part.Chat is null ? "" : Words.Get("Script.Chat", script.ChatOf(part));
+            head.IsVisible = said || writes.Length > 0;
+            (who.IsVisible, chat.IsVisible) = (said, writes.Length > 0);
+            ToolTip.SetTip(chat, writes);
+            AutomationProperties.SetName(chat, writes);
             text.Classes.Set("told", !said);
             who.Content = new TextBlock { Text = name, Foreground = InkOf(script.ColorOf(part.Who)) };
             AutomationProperties.SetName(who, Words.Get("Script.LineOf", name));
             face.IsVisible = part.Expression.Length > 0 || script.Characters.Any(one => one.Id == part.Who.Character && one.Expressions.Count > 0);
             face.Content = new TextBlock { Text = part.Expression.Length > 0 ? part.Expression : Words.Get("Script.Expression"), Classes = { "quiet" }, Opacity = part.Expression.Length > 0 ? 1 : 0.6 };
+            face.IsVisible &= said;
             voice.IsVisible = part.HasVoice;
             AutomationProperties.SetHelpText(text, said ? Words.Get("Script.LineOf", name) : Words.Get("Script.Narration"));
         };

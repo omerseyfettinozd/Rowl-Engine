@@ -1248,3 +1248,52 @@ fn an_own_screen_is_told_what_is_pointed_at() {
     talk.lay_out([1280.0, 720.0], |_| None);
     assert_eq!(letters(&quads(&mut talk, 1.0)) - before, "egg".len());
 }
+
+#[test]
+fn older_messages_are_looked_at_without_going_back() {
+    let lines: Vec<String> = (0..30).map(|at| format!("Message {at}")).collect();
+    let said = json!({"speaker": "Ada", "chat": id("ada").to_string(), "lines": lines});
+    let folder = project("messages", vec![scene("a", &[say("a", said)], &[])]);
+    let chats = json!({"format": "rowl.chats/1",
+        "chats": [{"id": id("ada").to_string(), "name": "Ada"}]});
+    folder.write("extras/chats.json", chats);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    let size = play.size().map(|side| side as f32);
+    let place = [size[0] / 2.0, size[1] / 2.0];
+    let seen = |talk: &mut Talk, now: f32| {
+        talk.tick(at(now));
+        talk.lay_out(size, |_| None);
+        // Whoever looks there sees where it is after some pictures.
+        (0..200).for_each(|step| drop(quads(talk, now + step as f32 / 60.0)));
+        let quads = quads(talk, now + 4.0);
+        quads.iter().map(|quad| quad.rect).collect::<Vec<_>>()
+    };
+    talk.refresh(&play, at(0.0));
+    seen(&mut talk, 5.0);
+    assert!(!talk.wheel(place, 1.0), "there is nothing above yet");
+    for _ in 0..28 {
+        next(&mut play, &mut talk, 10.0);
+    }
+    let newest = seen(&mut talk, 20.0);
+    // Beside the phone it is for the story.
+    assert!(!talk.wheel([10.0, 10.0], 1.0));
+    assert!(talk.wheel(place, 3.0));
+    assert_ne!(seen(&mut talk, 30.0), newest);
+    assert!(talk.wheel(place, 99.0) && talk.wheel(place, 99.0));
+    seen(&mut talk, 40.0);
+    assert!(talk.wheel(place, 1.0), "at the first one it stays there");
+    // A finger does the same.
+    let first = seen(&mut talk, 50.0);
+    assert!(talk.grab(place));
+    talk.drag([place[0], place[1] - 100.0]);
+    talk.drop(0.0);
+    assert_ne!(seen(&mut talk, 60.0), first);
+    // Whoever still writes is not heard, and what comes then is seen.
+    next(&mut play, &mut talk, 70.0);
+    assert!(talk.typing(at(70.1)) && talk.blip(at(70.1)).is_none());
+    let came = seen(&mut talk, 80.0);
+    let mut other = Talk::default();
+    other.refresh(&play, at(70.0));
+    assert_eq!(came, seen(&mut other, 80.0));
+}
