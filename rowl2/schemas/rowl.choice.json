@@ -106,8 +106,8 @@
       "label": "Schema.Choice.Seconds",
       "default": 0,
       "inspector": {
-        "min": 0,
-        "max": 600
+        "max": 600,
+        "min": 0
       }
     },
     {
