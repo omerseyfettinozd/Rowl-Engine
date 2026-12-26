@@ -18,6 +18,8 @@
     "bad_file": "Bu dosya okunamıyor.",
     "bad_newer_version": "Oyunun daha yeni sürümüyle yazılmış.",
     "bad_other_game": "Başka bir oyunun kaydı.",
+    "choice_forever": "Seçimler beni beklesin",
+    "choice_time": "Seçim süresi",
     "close": "Kapat",
     "continue": "Devam et",
     "delete": "Sil",

@@ -13,7 +13,7 @@ pub use book::{
     Change, Choice, ChoiceOption, Exit, INSTALLED_MODS, Line, SceneScript, StoryBook, StoryScene,
     When,
 };
-pub use choice::{Menu, OptionState, Shown, choice_menu};
+pub use choice::{Late, Menu, OptionState, Shown, choice_menu};
 pub use condition::{Condition, ConditionError, ConditionErrorKind, EvalError};
 pub use goals::{GoalProblem, Goals};
 pub use module::{FLOW, StoryModule, start_scene};

@@ -799,3 +799,17 @@ fn wrong_scrolling_is_told() {
     let parts: Vec<Id> = complaints.iter().map(|complaint| complaint.part).collect();
     assert_eq!(parts, [id("odd"), id("empty")]);
 }
+
+#[test]
+fn a_meter_only_shows() {
+    let meter = json!({"name": "love", "type": "meter", "with": {"value": "{love}", "to": 50},
+        "layout": {"width": 200, "height": 10}});
+    let sheet = sheet(json!({"name": "root", "type": "box", "children": [meter]}));
+    for (love, part) in [(json!(10), 0.2), (json!(99), 1.0), (json!(null), 0.0)] {
+        let page = page(&sheet, json!({"love": love}));
+        let own = find(&page, "love");
+        assert!((page.pieces[own].part() - part).abs() < 1e-6);
+        assert_eq!(page.go(None, Way::Next), None);
+        assert_eq!(page.slide(Some(own), Way::Right), None);
+    }
+}

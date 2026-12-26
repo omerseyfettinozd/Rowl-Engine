@@ -199,7 +199,9 @@ impl Page {
             return;
         }
         let enabled = place.enabled && self.holds(&part.enabled, place.scope);
-        let action = (!part.action.is_empty()).then(|| Action {
+        // What a meter shows stands where a slider has it.
+        let has = !part.action.is_empty() || part.kind == Kind::Meter;
+        let action = has.then(|| Action {
             name: part.action.clone(),
             with: self.resolve_all(&part.with, place.scope),
         });

@@ -2,13 +2,14 @@
 #![deny(unsafe_code)]
 
 use rowl_schema::IfFalse::{self, Hidden, Locked};
-use rowl_story::{Menu, OptionState, Shown, choice_menu};
+use rowl_story::{Late, Menu, OptionState, Shown, choice_menu};
 
 fn option(passes: bool, if_false: Option<IfFalse>, always: bool) -> OptionState {
     OptionState {
         passes,
         if_false,
         always,
+        late: Late::No,
     }
 }
 
@@ -50,4 +51,25 @@ fn there_is_a_way_on_when_nothing_passes() {
     assert_eq!(choice_menu(&[no, no], Locked, true), Menu::Continue);
     assert_eq!(choice_menu(&[no, no], Locked, false), menu(&[O, L], true));
     assert_eq!(choice_menu(&[], Hidden, false), Menu::Continue);
+}
+
+#[test]
+fn being_too_slow_is_no_option_of_its_own() {
+    use Shown::{Hidden as H, Late as T, Locked as L, Open as O};
+    let own = |passes, late| OptionState {
+        late,
+        ..option(passes, Some(Locked), false)
+    };
+    let menu_of = |options: &[OptionState], has_exit| choice_menu(options, Hidden, has_exit);
+    let options = [own(true, Late::Too), own(true, Late::Only)];
+    assert_eq!(menu_of(&options, true), menu(&[O, T], false));
+    // It has a condition of its own.
+    let options = [own(true, Late::No), own(false, Late::Only)];
+    assert_eq!(menu_of(&options, true), menu(&[O, H], false));
+    // Nobody waits for time to run out in front of an empty menu.
+    let options = [own(false, Late::No), own(true, Late::Only)];
+    assert_eq!(menu_of(&options, true), menu(&[L, O], false));
+    let options = [own(false, Late::Only), own(false, Late::No)];
+    assert_eq!(menu_of(&options, true), Menu::Continue);
+    assert_eq!(menu_of(&options, false), menu(&[O, L], true));
 }

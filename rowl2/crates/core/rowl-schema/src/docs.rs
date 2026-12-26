@@ -212,7 +212,7 @@ object! {
     ScreenNode {
         /// Identity of the part.
         id "id": Id = required,
-        /// Such as `box`, `text`, `image`, `button`, `slider` or `check`.
+        /// Such as `box`, `text`, `image`, `button`, `slider`, `check` or `meter`.
         type_name "type": String = required,
         /// Its text. `{name}` stands for a value.
         text "text": String = omit(String::new()),

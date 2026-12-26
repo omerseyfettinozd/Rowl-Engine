@@ -1,4 +1,4 @@
-//! Parts that hold a value: a slider and a check.
+//! Parts that hold a value: a slider, a check and a meter, which only shows it.
 //!
 //! What they do gets the new value as `value`. The value they show is the `value` that stands
 //! there for it, most often `"{name}"`.
@@ -46,7 +46,7 @@ impl Piece {
         value.unwrap_or(from).clamp(from, to)
     }
 
-    /// How far a slider is, from 0 to 1.
+    /// How far a slider or a meter is, from 0 to 1.
     pub fn part(&self) -> f32 {
         let Some(action) = &self.action else {
             return 0.0;

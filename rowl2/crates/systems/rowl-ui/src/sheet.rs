@@ -26,6 +26,8 @@ pub enum Kind {
     Slider,
     /// Turns something on and off.
     Check,
+    /// Shows how much there is of something.
+    Meter,
 }
 
 impl Kind {
@@ -37,6 +39,7 @@ impl Kind {
             "button" => Self::Button,
             "slider" => Self::Slider,
             "check" => Self::Check,
+            "meter" => Self::Meter,
             _ => return None,
         })
     }

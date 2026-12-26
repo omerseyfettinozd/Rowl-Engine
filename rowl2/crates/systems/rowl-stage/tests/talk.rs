@@ -11,6 +11,7 @@ use rowl_audio::{Channel, Duck, Order};
 use rowl_frame::{Quad, TextureId};
 use rowl_schema::Value;
 use rowl_stage::{Pace, Play, STYLE_PARTS, Settings, Spot, Talk};
+use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
 const LETTERS: u64 = 1 << 32;
@@ -974,4 +975,143 @@ fn authors_are_told_what_a_style_can_have() {
     for name in names {
         assert!(drawn.contains(&format!("\"{name}\"")), "{name}");
     }
+}
+
+/// A question that waits four seconds. `screen` shows it in one of the author's own.
+fn hurry(test: &str, screen: bool) -> Folder {
+    let option = |name: &str, late: &str| {
+        json!({"id": id(name).to_string(), "text": name, "late": late,
+        "to": id(name).to_string()})
+    };
+    let options = [option("b", "no"), option("c", "only")];
+    let data = json!({"seconds": 4, "options": options});
+    let ask = object("a", "ask", &[("choice", data)]);
+    let folder = project(
+        test,
+        vec![
+            scene("a", &[line("a"), ask], &[]),
+            scene("b", &[line("b")], &[]),
+            scene("c", &[line("c")], &[]),
+        ],
+    );
+    if screen {
+        let ready = include_str!("../screens/talk.screen.json");
+        folder.write("ui/talk.screen.json", serde_json::from_str(ready).unwrap());
+    }
+    folder
+}
+
+fn scene_now(play: &Play) -> Id {
+    play.story().unwrap().scene().unwrap().id
+}
+
+#[test]
+fn a_question_does_not_wait_forever() {
+    let folder = hurry("hurry", false);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    talk.finish(at(1.0));
+    assert!(talk.time_left(at(1.0)).is_none() && !talk.is_late(at(90.0)));
+    next(&mut play, &mut talk, 10.0);
+    // Being too slow is nothing that a player sees.
+    let open = |talk: &mut Talk| {
+        talk.select(None);
+        assert!(talk.select_next(true));
+        talk.selected().unwrap() + 1
+    };
+    assert_eq!(open(&mut talk), 1);
+    assert_eq!(talk.time_left(at(11.0)), Some(0.75));
+    assert!(talk.wait(at(11.0)).unwrap() <= Duration::from_millis(101));
+    let bar = |quads: &[Quad]| {
+        let bars = quads.windows(2).filter(|two| {
+            let same = |a: f32, b: f32| (a - b).abs() < 0.01;
+            let [a, b] = [two[0].rect, two[1].rect];
+            two[0].texture.is_none() && a.y == b.y && a.h == b.h && same(b.w, a.w * 0.75)
+        });
+        bars.count()
+    };
+    assert_eq!(bar(&quads(&mut talk, 11.0)), 1);
+    // A new look at the same question gives no new time, and a pause takes none.
+    talk.count(true, at(10.0));
+    talk.refresh(&play, at(11.5));
+    talk.count(true, at(12.0));
+    talk.count(false, at(12.0));
+    talk.count(false, at(30.0));
+    talk.resume(at(12.0), at(40.0));
+    talk.count(true, at(40.0));
+    assert_eq!(talk.time_left(at(40.0)), Some(0.5));
+    // Neither does a window that nobody sees, and that is told of only afterwards.
+    talk.count(false, at(60.0));
+    talk.count(true, at(60.0));
+    talk.count(true, at(60.5));
+    assert_eq!(talk.time_left(at(61.0)), Some(0.25));
+    assert!(!talk.is_late(at(61.9)));
+    assert!(talk.is_late(at(62.0)) && !talk.is_late(at(62.1)));
+    assert!(talk.wait(at(62.1)).is_none());
+    play.be_late();
+    play.step(0.0);
+    assert_eq!(scene_now(&play), id("c"));
+    // The same question again has all of its time again.
+    play.back();
+    play.step(0.0);
+    talk.refresh(&play, at(70.0));
+    if play.story().unwrap().menu().is_none() {
+        next(&mut play, &mut talk, 70.0);
+    }
+    assert_eq!(talk.time_left(at(71.0)), Some(0.75));
+}
+
+#[test]
+fn players_choose_how_long_a_question_waits() {
+    let folder = hurry("patience", false);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    next(&mut play, &mut talk, 0.0);
+    play.set("choice_time", Some(Value::Float(10.0)));
+    talk.refresh(&play, at(20.0));
+    // All of the new time is theirs, however long they looked at it before.
+    assert_eq!(talk.time_left(at(20.0)), Some(1.0));
+    talk.refresh(&play, at(30.0));
+    assert_eq!(talk.time_left(at(40.0)), Some(0.5));
+    // More than that is not a matter of patience any more.
+    play.set("choice_time", Some(Value::Float(0.1)));
+    assert_eq!(play.settings().choice_time, Some(1.0));
+    play.set("choice_forever", Some(Value::Bool(true)));
+    talk.refresh(&play, at(30.0));
+    assert!(talk.time_left(at(30.0)).is_none() && !talk.is_late(at(9999.0)));
+    play.set("choice_forever", None);
+    talk.refresh(&play, at(9999.0));
+    assert!(!talk.is_late(at(10_002.0)) && talk.is_late(at(10_004.0)));
+    play.set("choice_forever", Some(Value::Bool(true)));
+    talk.refresh(&play, at(10_005.0));
+    // What only happens to the slow can be chosen now, else it would be lost.
+    assert!(talk.select_next(true));
+    assert_eq!(talk.selected(), Some(1));
+    play.choose(1);
+    play.step(0.0);
+    assert_eq!(scene_now(&play), id("c"));
+}
+
+#[test]
+fn an_own_screen_shows_how_much_time_is_left() {
+    let folder = hurry("meter", true);
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    let fill = |talk: &mut Talk, now: f32| {
+        talk.tick(at(now));
+        talk.lay_out([1920.0, 1080.0], |_| None);
+        let all = quads(talk, now);
+        let [r, g, b] = [56.0, 189.0, 248.0].map(|part: f32| part / 255.0);
+        let own = |quad: &&Quad| quad.color == [r, g, b, 1.0] && quad.rect.h == 8.0;
+        all.iter().find(own).map(|quad| quad.rect.w)
+    };
+    assert_eq!(fill(&mut talk, 0.0), None);
+    next(&mut play, &mut talk, 5.0);
+    assert_eq!(fill(&mut talk, 5.0), Some(560.0));
+    assert_eq!(fill(&mut talk, 6.0), Some(420.0));
+    // Nothing starts anew because something else changed.
+    talk.refresh(&play, at(7.0));
+    assert_eq!(fill(&mut talk, 7.0), Some(280.0));
 }

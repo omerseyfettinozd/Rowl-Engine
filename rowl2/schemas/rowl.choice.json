@@ -86,8 +86,29 @@
           "type": "bool",
           "label": "Schema.Choice.Options.Always",
           "default": false
+        },
+        {
+          "name": "late",
+          "type": "enum",
+          "label": "Schema.Choice.Options.Late",
+          "default": "no",
+          "values": [
+            "no",
+            "too",
+            "only"
+          ]
         }
       ]
+    },
+    {
+      "name": "seconds",
+      "type": "float",
+      "label": "Schema.Choice.Seconds",
+      "default": 0,
+      "inspector": {
+        "min": 0,
+        "max": 600
+      }
     },
     {
       "name": "box_style",

@@ -160,6 +160,7 @@ const FILL: Color = [0.22, 0.74, 0.97, 1.0];
 const KNOB: Color = [1.0; 4];
 /// How large they are then.
 const SLIDER: [f32; 2] = [240.0, 28.0];
+const METER: [f32; 2] = [240.0, 12.0];
 const CHECK: [f32; 2] = [56.0, 30.0];
 /// Where the parts are must not change under the pointer.
 const FIXED: [&str; 8] = [
@@ -540,7 +541,7 @@ impl ScreenView {
                 return None;
             }
             let value = match piece.kind {
-                Kind::Slider => Some(Value::Float(piece.part().into())),
+                Kind::Slider | Kind::Meter => Some(Value::Float(piece.part().into())),
                 Kind::Check => Some(Value::Bool(piece.is_on())),
                 _ => None,
             };
@@ -638,6 +639,7 @@ impl ScreenView {
                 Kind::Image => {}
                 Kind::Slider => return SLIDER,
                 Kind::Check => return CHECK,
+                Kind::Meter => return METER,
                 Kind::Panel | Kind::Text | Kind::Button => return [0.0; 2],
             }
             let size = image(&Read(Some(&piece.look))).and_then(&picture);
@@ -1040,6 +1042,13 @@ impl ScreenView {
                 let edge = track.x - piece.inner.x;
                 let knob = Rect::new(track.x + wide - edge, middle - edge, 2.0 * edge, 2.0 * edge);
                 bar(knob, own("knob", KNOB));
+            }
+            if piece.kind == Kind::Meter {
+                let Rect { x, y, w, h } = piece.inner;
+                let thick = look.number("thickness", h).clamp(0.0, h);
+                let y = y + (h - thick) / 2.0;
+                bar(Rect::new(x, y, w, thick), own("track", TRACK));
+                bar(Rect::new(x, y, w * piece.part(), thick), own("fill", FILL));
             }
             if piece.kind == Kind::Check {
                 // At the right end, as far from it as its text is from the left one.

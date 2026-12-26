@@ -572,7 +572,8 @@ impl Table {
             .filter(|_| asks);
         let options = told.and_then(Story::menu).into_iter().flatten();
         let options = options.map(|(option, shown)| {
-            json!({"id": option.id, "open": shown == Shown::Open, "hidden": shown == Shown::Hidden})
+            let open = play.is_open(shown);
+            json!({"id": option.id, "open": open, "hidden": !open && shown != Shown::Locked})
         });
         let variables = play.story().into_iter().flat_map(|story| {
             let all = story.book().variables().iter();

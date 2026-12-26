@@ -622,3 +622,23 @@ fn any_moment_is_its_own() {
     studio.at(&far, None, ms(0), [320, 180]).unwrap();
     assert_eq!(live(&mut studio), goes_on);
 }
+
+/// A question that does not wait forever, in the usual boxes and in the ready screen.
+#[test]
+fn a_question_with_a_time_looks_as_it_did() {
+    let folder = game();
+    let path = folder.0.join("chapters/c/b.scene.json");
+    let written = fs::read_to_string(&path).unwrap();
+    let timed = written.replace("\"options\":", "\"seconds\":8,\"options\":");
+    assert_ne!(timed, written);
+    fs::write(&path, timed).unwrap();
+    let mut studio = Studio::open().unwrap();
+    let mut picture = || {
+        let play = start(&folder, &Arc::default(), Some(id("b"))).unwrap();
+        studio.png(&play, None, play.size()).unwrap()
+    };
+    compare("timed", &picture());
+    let ready = include_str!("../screens/talk.screen.json");
+    folder.write("ui/talk.screen.json", serde_json::from_str(ready).unwrap());
+    compare("timed-screen", &picture());
+}

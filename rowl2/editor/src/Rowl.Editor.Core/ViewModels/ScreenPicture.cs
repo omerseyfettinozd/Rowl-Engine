@@ -290,6 +290,10 @@ public sealed partial class ScreensViewModel
             ["has_speaker"] = true,
             ["speaker"] = Words.Get("Usual.Speaker"),
             ["has_options"] = true,
+            ["has_time"] = true,
+            ["time_left"] = 0.6,
+            ["seconds_left"] = 6,
+            ["has_timed_choices"] = true,
             ["options"] = new JsonArray([.. Enumerable.Range(1, 3).Select(number => new JsonObject { ["text"] = Words.Get("Usual.Option", number), ["open"] = number < 3, ["option"] = number - 1 })]),
         };
     }

@@ -7,6 +7,7 @@ use rowl_schema::{
 };
 use rowl_util::Id;
 
+use crate::choice::Late;
 use crate::condition::{Condition, ConditionErrorKind};
 use crate::problem::{StoryError, StoryProblem};
 
@@ -26,6 +27,16 @@ pub enum When {
     Script(String),
     /// Broken; reported when the book was made.
     Never,
+}
+
+/// How long a choice waits, if it does not wait forever.
+fn seconds(data: &BTreeMap<String, Value>) -> Option<f32> {
+    let seconds = match data.get("seconds")? {
+        Value::Float(seconds) => *seconds,
+        Value::Int(seconds) => *seconds as f64,
+        _ => return None,
+    };
+    (seconds > 0.0).then(|| seconds.clamp(0.1, 3600.0) as f32)
 }
 
 /// One line of a scene.
@@ -52,6 +63,8 @@ pub struct ChoiceOption {
     pub if_false: Option<IfFalse>,
     /// The way out when no option holds.
     pub always: bool,
+    /// What it is for when time is over.
+    pub late: Late,
 }
 
 /// The choice at the end of a scene.
@@ -61,6 +74,8 @@ pub struct Choice {
     pub component: Id,
     /// In the order of the file.
     pub options: Vec<ChoiceOption>,
+    /// The seconds that the player has; `None` for as long as they want.
+    pub seconds: Option<f32>,
 }
 
 /// A way on from a scene.
@@ -416,10 +431,16 @@ impl Reader<'_> {
             CHOICE => {
                 let options = entries(data, "options");
                 let options = options.map(|(at, option)| self.option(place, at, option));
-                scene.choice = Some(Choice {
+                let choice = Choice {
                     component: place,
                     options: options.collect(),
-                });
+                    seconds: seconds(data),
+                };
+                let late = |option: &ChoiceOption| option.late != Late::No;
+                if choice.seconds.is_some() && !choice.options.iter().any(late) {
+                    self.report(place, StoryError::NobodyLate);
+                }
+                scene.choice = Some(choice);
             }
             SET_VARIABLES => {
                 for (_, op) in entries(data, "ops") {
@@ -476,6 +497,11 @@ impl Reader<'_> {
                 _ => None,
             },
             always: data.get("always") == Some(&Value::Bool(true)),
+            late: match text(data, "late") {
+                "too" => Late::Too,
+                "only" => Late::Only,
+                _ => Late::No,
+            },
         }
     }
 

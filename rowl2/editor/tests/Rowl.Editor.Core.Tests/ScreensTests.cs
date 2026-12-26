@@ -344,4 +344,25 @@ public sealed class ScreensTests : IDisposable
         Assert.Equal("\"10%\"", ScreenSheet.Longer("10%", 11, 0).ToJsonString());
         Assert.Equal("a {b} 3", ScreenSheet.Filled("a {b} {c}", new JsonObject { ["c"] = 3 }));
     }
+
+    [Fact]
+    public void A_meter_tells_what_it_shows() => With(async (shell, screens) =>
+    {
+        var inspector = (InspectorViewModel)shell.Panels!.Get(BuiltInPanels.Inspector);
+        await Choose(screens, "talk");
+        await screens.TakeAsync();
+        await Settle(screens);
+        Do(screens.New(), "Part.Kind.meter");
+        await Settle(screens);
+        FieldViewModel? Value() => inspector.Components.SelectMany(one => one.Fields).FirstOrDefault(one => one.Label == Words.Get("Part.value"));
+        await Until(() => screens.IsSettled && inspector.IsSettled && Value() is not null, "what it shows");
+        Assert.Equal("{time_left}", Value()!.Text);
+        Assert.Contains(inspector.Components, one => one.Title == Words.Get("Part.Group.slides"));
+        Assert.DoesNotContain(inspector.Components, one => one.Title == Words.Get("Part.Group.does"));
+        Value()!.Text = "{var_sevgi}";
+        await Until(() => screens.IsSettled && inspector.IsSettled, "it is written");
+        var now = new ScreenSheet((JsonObject)(await Written(shell, screens))!).Find(screens.Selected!.Id)!.Written;
+        Assert.Equal("{var_sevgi}", (string?)now["with"]!["value"]);
+        Assert.Null(now["do"]);
+    });
 }

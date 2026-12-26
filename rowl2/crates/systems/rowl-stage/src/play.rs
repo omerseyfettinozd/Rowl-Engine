@@ -86,6 +86,8 @@ pub struct Play {
     project: Arc<ProjectSet>,
     fonts: Fonts,
     lines: Arc<AtomicU64>,
+    /// How often the player was asked something.
+    menus: Arc<AtomicU64>,
     /// How many saves were loaded.
     loads: Arc<AtomicU64>,
     /// How often a scene began, and how often one was gone back to or loaded.
@@ -114,6 +116,7 @@ impl fmt::Debug for Play {
 /// Counts lines and tells the author what goes wrong.
 struct Listener {
     lines: Arc<AtomicU64>,
+    menus: Arc<AtomicU64>,
     loads: Arc<AtomicU64>,
     scenes: Arc<[AtomicU64; 2]>,
     /// The slot that was written last.
@@ -145,6 +148,9 @@ impl EventSink for Listener {
             }
             "rowl.story.line_shown" => {
                 self.lines.fetch_add(1, Ordering::Relaxed);
+            }
+            "rowl.story.menu_shown" => {
+                self.menus.fetch_add(1, Ordering::Relaxed);
             }
             "rowl.scene.enter" => {
                 self.scenes[0].fetch_add(1, Ordering::Relaxed);
@@ -299,6 +305,7 @@ impl Play {
         };
         let game = Game::new(story, files.mods(), Limits::default())?;
         let lines = Arc::default();
+        let menus = Arc::default();
         let loads = Arc::default();
         let scenes = Arc::default();
         let written = Arc::default();
@@ -310,6 +317,7 @@ impl Play {
         let problems: Problems = Arc::new(Mutex::new(problems.into()));
         let listener = Listener {
             lines: Arc::clone(&lines),
+            menus: Arc::clone(&menus),
             loads: Arc::clone(&loads),
             scenes: Arc::clone(&scenes),
             saves: Arc::clone(&written),
@@ -341,6 +349,7 @@ impl Play {
             size,
             project: Arc::clone(game.project()),
             lines,
+            menus,
             loads,
             scenes,
             written,
@@ -589,6 +598,29 @@ impl Play {
         self.lines.load(Ordering::Relaxed)
     }
 
+    /// How often the player was asked something so far.
+    pub(crate) fn menus(&self) -> u64 {
+        self.menus.load(Ordering::Relaxed)
+    }
+
+    /// Whether an option can be chosen now. Without a hurry nothing is only for those who are late.
+    pub fn is_open(&self, shown: Shown) -> bool {
+        shown == Shown::Open || shown == Shown::Late && self.settings().choice_time.is_none()
+    }
+
+    /// The seconds that the player has to choose, as they want it.
+    pub fn seconds(&self) -> Option<f32> {
+        Some(self.story()?.seconds()? * self.settings().choice_time?)
+    }
+
+    /// The player was too slow; what the author wants then happens.
+    pub fn be_late(&mut self) {
+        let late = self.seconds().and(self.story()).and_then(Story::late);
+        if let Some(option) = late {
+            self.send("rowl.story.choose", Some(("option", option.to_string())));
+        }
+    }
+
     /// Whether the player had read the line before it was shown this time, in any save.
     pub fn known(&self) -> bool {
         self.known
@@ -622,7 +654,7 @@ impl Play {
     /// Takes the `number`th option that can be chosen, counted from 0.
     pub fn choose(&mut self, number: usize) {
         let option = self.story().and_then(Story::menu).and_then(|options| {
-            let mut open = options.filter(|(_, shown)| *shown == Shown::Open);
+            let mut open = options.filter(|(_, shown)| self.is_open(*shown));
             open.nth(number).map(|(option, _)| option.id)
         });
         if let Some(option) = option {

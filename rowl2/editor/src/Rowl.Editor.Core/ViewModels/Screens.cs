@@ -310,6 +310,7 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
         "button" => "Bolt",
         "slider" => "Sliders",
         "check" => "Check",
+        "meter" => "Sliders",
         _ => "UiPanel",
     };
 
@@ -377,7 +378,7 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
     }
 
     /// <summary>Whether other parts can be put into it.</summary>
-    private static bool Holds(ScreenPart part) => !part.HasText && part.Type is not ("image" or "slider") || part.Inside > 0;
+    private static bool Holds(ScreenPart part) => !part.HasText && part.Type is not ("image" or "slider" or "meter") || part.Inside > 0;
 
     public override bool CanDrop(TreeRow row, TreeRow on, DropPlace place) =>
         IsOwn && sheet?.Find(row.Id) is { Parent.Length: > 0 } && sheet.Find(on.Id) is { } other && !sheet.IsIn(on.Id, row.Id)
@@ -528,6 +529,7 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
             One("Layout", "row", """{"type": "box", "layout": {"direction": "row", "gap": 12, "min_width": 80, "min_height": 48}}"""),
             One("Sliders", "slider", """{"type": "slider", "do": "set", "with": {"name": "text_speed", "value": "{text_speed}", "from": 0.25, "to": 4, "step": 0.25}, "layout": {"width": 320, "height": 46, "padding": [12, 9]}}"""),
             One("Check", "check", """{"type": "check", "do": "set", "with": {"name": "text_at_once", "value": "{text_at_once}"}, "text": "{word_text_at_once}", "layout": {"padding": [12, 0], "min_height": 64}}"""),
+            One("Sliders", "meter", """{"type": "meter", "with": {"value": "{time_left}", "from": 0, "to": 1}, "layout": {"width": 320, "height": 12}}"""),
         ];
     }
 

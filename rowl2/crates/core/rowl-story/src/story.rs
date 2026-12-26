@@ -8,7 +8,7 @@ use rowl_schema::{
 use rowl_util::Id;
 
 use crate::book::{ChoiceOption, Line, SceneScript, StoryBook, StoryScene, When, may_change};
-use crate::choice::{Menu, OptionState, Shown, choice_menu};
+use crate::choice::{Late, Menu, OptionState, Shown, choice_menu};
 use crate::problem::{StoryError, StoryProblem};
 
 /// Scenes without anything to show that may follow each other before the story stops anyway.
@@ -462,8 +462,9 @@ impl Story {
     /// Chooses an option. `false`, and no change, when it is not open.
     pub fn choose(&mut self, option: Id) -> bool {
         let book = Arc::clone(&self.book);
-        let wanted =
-            |(other, shown): &(&ChoiceOption, Shown)| other.id == option && *shown == Shown::Open;
+        let wanted = |(other, shown): &(&ChoiceOption, Shown)| {
+            other.id == option && matches!(shown, Shown::Open | Shown::Late)
+        };
         let found = self.menu().and_then(|mut menu| menu.find(wanted));
         let Some(to) = found.map(|(option, _)| option.to) else {
             return false;
@@ -513,6 +514,23 @@ impl Story {
         };
         let choice = self.scene()?.choice.as_ref()?;
         Some(choice.options.iter().zip(shown.iter().copied()))
+    }
+
+    /// The seconds that the player has to choose; `None` for as long as they want.
+    pub fn seconds(&self) -> Option<f32> {
+        let choice = self.scene()?.choice.as_ref()?;
+        self.menu().and(choice.seconds)
+    }
+
+    /// What is chosen when time is over: the first option that is for that, else the first one.
+    pub fn late(&self) -> Option<Id> {
+        self.seconds()?;
+        let open = |(_, shown): &(&ChoiceOption, Shown)| matches!(shown, Shown::Open | Shown::Late);
+        let mut asked = self.menu()?.filter(open);
+        let first = asked.next()?.0;
+        let mut all = self.menu()?.filter(open);
+        let late = all.find(|(option, _)| option.late != Late::No);
+        Some(late.map_or(first, |(option, _)| option).id)
     }
 
     /// Whether the story has ended.
@@ -658,6 +676,10 @@ impl Story {
                 passes: self.holds(scene, option.id, &option.when),
                 if_false: option.if_false,
                 always: option.always,
+                late: match choice.seconds {
+                    Some(_) => option.late,
+                    None => Late::No,
+                },
             });
         }
         let menu = choice_menu(&states, self.book.if_false(), !scene.exits.is_empty());

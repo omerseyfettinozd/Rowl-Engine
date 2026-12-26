@@ -267,7 +267,7 @@ impl Search<'_> {
         let mut left = MOST_THROWS;
         while let Some((story, clicks, seeds)) = ways.pop() {
             let options = story.menu().map(|menu| {
-                let open = menu.filter(|(_, shown)| *shown == Shown::Open);
+                let open = menu.filter(|(_, shown)| matches!(shown, Shown::Open | Shown::Late));
                 open.map(|(option, _)| option.id).collect::<Vec<_>>()
             });
             if let Some(options) = options {

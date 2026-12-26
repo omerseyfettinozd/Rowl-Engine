@@ -16,9 +16,29 @@
           "right": 0,
           "top": 40,
           "bottom": 336,
-          "justify": "end"
+          "justify": "end",
+          "gap": 20
         },
         "children": [
+          {
+            "id": "565f031f-94a2-4b1d-9784-506bfadb5334",
+            "type": "meter",
+            "when": "has_time",
+            "with": {
+              "value": "{time_left}"
+            },
+            "label": "{word_choice_time}",
+            "layout": {
+              "width": 560,
+              "height": 8,
+              "shrink": 0,
+              "align_self": "center"
+            },
+            "look": {
+              "track": "#38bdf840",
+              "fill": "#38bdf8"
+            }
+          },
           {
             "id": "23f88224-e7a3-541f-8524-d2f0824c130d",
             "type": "box",

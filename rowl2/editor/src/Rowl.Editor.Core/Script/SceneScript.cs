@@ -141,7 +141,7 @@ public sealed class SceneScript(JsonObject scene)
             if (parts.Find(part => Text(part, "type") == (kind == PartKind.Option ? Choice : Dialogue)) is { } box && parts.Find(part => Text(part, "type") == Transform) is { } place)
             {
                 var data = (JsonObject)Data(box).DeepClone();
-                foreach (var own in new[] { "lines", "speaker", "speaker_character", "options", "prompt", "prompt_content_id" })
+                foreach (var own in new[] { "lines", "speaker", "speaker_character", "options", "prompt", "prompt_content_id", "seconds" })
                 {
                     data.Remove(own);
                 }

@@ -18,6 +18,8 @@
     "bad_file": "This file cannot be read.",
     "bad_newer_version": "A newer version of the game wrote this.",
     "bad_other_game": "This is a save of another game.",
+    "choice_forever": "Choices wait for me",
+    "choice_time": "Time for choices",
     "close": "Close",
     "continue": "Continue",
     "delete": "Delete",

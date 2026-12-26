@@ -37,6 +37,8 @@ pub enum StoryError {
     Refused(VarOpError),
     /// The scene has a second choice; only the first one is asked.
     SecondChoice,
+    /// The time of the choice ends, but no option is for that; the first one is taken.
+    NobodyLate,
     /// A line without `content_id`: saves find it only by its position.
     LineWithoutId,
     /// No option of the choice holds.
@@ -59,6 +61,7 @@ impl Coded for StoryError {
             StoryError::BadOperation(_) => "story.bad_operation",
             StoryError::Refused(_) => "story.operation_refused",
             StoryError::SecondChoice => "story.second_choice",
+            StoryError::NobodyLate => "story.nobody_late",
             StoryError::LineWithoutId => "story.line_without_id",
             StoryError::AllFalse => "story.all_false",
             StoryError::NoWayOn => "story.no_way_on",
@@ -68,9 +71,10 @@ impl Coded for StoryError {
 
     fn severity(&self) -> Severity {
         match self {
-            StoryError::SecondChoice | StoryError::LineWithoutId | StoryError::AllFalse => {
-                Severity::Warn
-            }
+            StoryError::SecondChoice
+            | StoryError::NobodyLate
+            | StoryError::LineWithoutId
+            | StoryError::AllFalse => Severity::Warn,
             _ => Severity::Recoverable,
         }
     }
@@ -88,6 +92,9 @@ impl fmt::Display for StoryError {
             StoryError::BadOperation(what) => f.write_str(what),
             StoryError::Refused(error) => write!(f, "{error}"),
             StoryError::SecondChoice => f.write_str("only the first choice of a scene is asked"),
+            StoryError::NobodyLate => {
+                f.write_str("no option says what happens when time is over; the first one is taken")
+            }
             StoryError::LineWithoutId => f.write_str("the line has no content id"),
             StoryError::AllFalse => f.write_str("no option of the choice holds"),
             StoryError::NoWayOn => f.write_str("no condition of the ways on holds"),

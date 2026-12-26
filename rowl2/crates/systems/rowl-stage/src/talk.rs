@@ -38,6 +38,8 @@ const LONGEST: f32 = 30.0;
 const ECHO: Duration = Duration::from_millis(500);
 /// Time between two pictures of letters that move.
 const FRAME: Duration = Duration::from_millis(16);
+/// Time between two pictures of time that runs out.
+const TICK: Duration = Duration::from_millis(100);
 /// The picture that all sizes without a style are made for.
 const HEIGHT: f32 = 1080.0;
 
@@ -98,6 +100,8 @@ struct Button {
 struct Content {
     speech: Option<Speech>,
     buttons: Vec<Button>,
+    /// The color of the bar that shows how much time is left.
+    hurry: Color,
 }
 
 /// How the player wants to go through the story.
@@ -148,6 +152,14 @@ pub struct Talk {
     heard_voice: Option<Duration>,
     /// The player had read this line before.
     known: bool,
+    /// Which question it is, and when it was asked.
+    asked: Option<(u64, Duration)>,
+    /// How long it waits, if not forever.
+    limit: Option<Duration>,
+    /// It was already told that time is over.
+    late: bool,
+    /// Until when time was counted, and whether the player saw the question then.
+    counted: (Duration, bool),
     /// The author's own screen, and what it was made from.
     screen: Option<(Screen, ScreenView)>,
     /// What it shows.
@@ -187,6 +199,10 @@ impl Default for Talk {
             haste: 1.0,
             heard_voice: None,
             known: false,
+            asked: None,
+            limit: None,
+            late: false,
+            counted: (Duration::ZERO, false),
             screen: None,
             data: Data::new(),
         }
@@ -429,6 +445,7 @@ fn content(play: &Play) -> Content {
         for button in &mut content.buttons {
             button.panel.clear();
         }
+        content.hurry = [1.0; 4];
     }
     content
 }
@@ -491,15 +508,16 @@ fn said_now(play: &Play) -> Content {
         Some(Value::Map(every)) => every.clone(),
         _ => Fields::new(),
     };
+    content.hurry = Read(Some(&every)).color("timer_color", "#38BDF8");
     let (mut row, mut open) = (0, 0);
     for (at, (_, shown)) in options.enumerate() {
-        if shown == Shown::Hidden {
+        let is_open = play.is_open(shown);
+        if !is_open && shown != Shown::Locked {
             continue;
         }
         let option = fields(data.list("options").get(at));
         let own = fields(look.list("buttons").get(at)).0;
         let own = look_of_option(&every, own, row, size);
-        let is_open = shown == Shown::Open;
         let mut text = play.told(option.id("content_id"), option.text("text"));
         let hint = option.text("locked_hint");
         if !is_open && !hint.trim().is_empty() {
@@ -540,6 +558,7 @@ fn said(play: &Play, content: &Content) -> Data {
         }
         Value::Map(option)
     });
+    let time = play.seconds();
     let text = |panel: Option<&Panel>| rich(panel.map_or("", |panel| &panel.text), play);
     let mut data = Data::new();
     // What the author wrote into the style of this line, for a screen that wants to follow it.
@@ -555,6 +574,12 @@ fn said(play: &Play, content: &Content) -> Data {
             ("speaker", text(speaker)),
             ("has_options", Value::Bool(!content.buttons.is_empty())),
             ("options", Value::List(options.collect())),
+            ("has_time", Value::Bool(time.is_some())),
+            ("time_left", Value::Float(1.0)),
+            (
+                "seconds_left",
+                Value::Int(time.unwrap_or(0.0).ceil() as i64),
+            ),
         ]
         .map(|(name, value)| (name.to_owned(), value)),
     );
@@ -611,6 +636,16 @@ impl Talk {
                 self.settings.text_speed
             };
         }
+        let limit = play.seconds();
+        let limit = limit.and_then(|limit| Duration::try_from_secs_f32(limit).ok());
+        // Who changes how long it is did not lose the time before that.
+        let same = std::mem::replace(&mut self.limit, limit) == limit;
+        let question = play.menus();
+        if content.buttons.is_empty() {
+            self.asked = None;
+        } else if !same || self.asked.is_none_or(|(asked, _)| asked != question) {
+            (self.asked, self.late) = (Some((question, now)), false);
+        }
         if content.buttons != self.content.buttons {
             self.selected = None;
         }
@@ -640,12 +675,14 @@ impl Talk {
             self.pace = Pace::Own;
         }
         self.refresh_screen(play);
+        self.tick(now);
     }
 
     /// Nothing is said any more, until the next [`Talk::refresh`].
     pub(crate) fn hush(&mut self) {
         self.content = Content::default();
         (self.speech, self.speaker, self.screen) = (None, None, None);
+        self.asked = None;
         self.buttons.clear();
     }
 
@@ -670,6 +707,49 @@ impl Talk {
         }
         data.extend(said(play, &self.content));
         self.data = data;
+        self.fill_screen();
+    }
+
+    /// When time is over for the question.
+    fn end(&self) -> Option<Duration> {
+        Some(self.asked?.1 + self.limit?)
+    }
+
+    /// Time goes on for the question, but only while the player can see it.
+    pub fn count(&mut self, seen: bool, now: Duration) {
+        let (until, was_seen) = std::mem::replace(&mut self.counted, (now, seen));
+        if let Some((_, asked)) = self.asked.as_mut().filter(|_| !seen || !was_seen) {
+            // It may have been asked since then.
+            *asked += now.saturating_sub(until.max(*asked));
+        }
+    }
+
+    /// How much of the time is left, from 1 to 0; `None` when nobody is in a hurry.
+    pub fn time_left(&self, now: Duration) -> Option<f32> {
+        let (end, limit) = (self.end()?, self.limit?);
+        Some((end.saturating_sub(now).as_secs_f32() / limit.as_secs_f32()).min(1.0))
+    }
+
+    /// Whether the player was too slow; true only once for a question.
+    pub fn is_late(&mut self, now: Duration) -> bool {
+        let late = !self.late && self.end().is_some_and(|end| end <= now);
+        self.late |= late;
+        late
+    }
+
+    /// Lets the author's own screen see how much time is left.
+    pub fn tick(&mut self, now: Duration) {
+        let left = self.time_left(now);
+        let (Some(part), Some(limit), true) = (left, self.limit, self.screen.is_some()) else {
+            return;
+        };
+        let seconds = (part * limit.as_secs_f32()).ceil() as i64;
+        let time = [
+            ("time_left", Value::Float(part.into())),
+            ("seconds_left", Value::Int(seconds)),
+        ];
+        self.data
+            .extend(time.map(|(name, value)| (name.to_owned(), value)));
         self.fill_screen();
     }
 
@@ -752,6 +832,9 @@ impl Talk {
     /// The line begins now.
     pub fn begin(&mut self, now: Duration) {
         self.began = now;
+        if let Some((_, asked)) = &mut self.asked {
+            (*asked, self.late) = (now, false);
+        }
     }
 
     /// The sound of the letters that are new since the last call; one for all of them. Letters that
@@ -855,11 +938,16 @@ impl Talk {
         let speech = self.speech.as_ref();
         let letter = speech.and_then(|speech| speech.next_after(self.letters(now), self.speed()));
         let letter = letter.and_then(|letter| Duration::try_from_secs_f32(letter).ok());
+        let end = self.end().filter(|_| !self.late);
+        let ticks = end.map(|end| {
+            end.saturating_sub(now)
+                .clamp(Duration::from_millis(1), TICK)
+        });
         let events = [letter.map(|letter| self.began + letter), self.auto()];
         let events = events.into_iter().flatten();
         // A little later, so that it has surely come by then.
         let until = |at: Duration| at.saturating_sub(now) + Duration::from_millis(1);
-        events.map(until).chain(moving).min()
+        events.map(until).chain(moving).chain(ticks).min()
     }
 
     /// What there is at a place of the picture.
@@ -1011,6 +1099,18 @@ impl Talk {
                 badge.draw(false, &picture, quads);
                 show.at = [badge.area.x + badge.space[0], middle(&badge.area, block)];
                 self.setter.draw(block, show, quads);
+            }
+        }
+        if let (Some(left), Some(first)) = (self.time_left(now), self.content.buttons.first()) {
+            let Rect { x, y, w, h } = first.panel.area;
+            let (thick, color) = ((h * 0.1).max(3.0), self.content.hurry);
+            let mut faint = color;
+            faint[3] *= 0.25;
+            for (wide, color) in [(w, faint), (w * left, color)] {
+                quads.push(Quad {
+                    radius: thick / 2.0,
+                    ..Quad::plain(Rect::new(x, y - 2.5 * thick, wide, thick), color)
+                });
             }
         }
         for (button, block) in self.content.buttons.iter().zip(&self.buttons) {

@@ -236,6 +236,18 @@ pub(crate) fn always(play: &Play) -> Data {
         ),
         ("playing", Value::Bool(play.playing())),
         (
+            "has_timed_choices",
+            Value::Bool(story.is_some_and(|story| {
+                let mut scenes = story.book().scenes();
+                scenes.any(|scene| {
+                    scene
+                        .choice
+                        .as_ref()
+                        .is_some_and(|own| own.seconds.is_some())
+                })
+            })),
+        ),
+        (
             "has_achievements",
             Value::Bool(play.goals().all().len() > 0),
         ),

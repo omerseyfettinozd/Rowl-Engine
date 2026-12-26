@@ -904,3 +904,43 @@ fn an_author_begins_anywhere_with_any_values() {
     assert_eq!(log(&mut story), "-*b +a one");
     assert_eq!(gold(&story), Value::Int(5));
 }
+
+#[test]
+fn a_choice_with_a_time_knows_what_happens_when_it_is_over() {
+    let play = |seconds: Json, late: [&str; 3]| {
+        let mut options = ["left", "right", "slow"].map(|name| option(name, "b", ""));
+        for (option, late) in options.iter_mut().zip(late) {
+            option["late"] = late.into();
+        }
+        let choice = json!({"options": options, "seconds": seconds});
+        let choice = component("rowl.choice", "menu", choice);
+        let end = scene("b", &[lines("d", &["one"])], &[]);
+        let mut story = story(vec![scene("a", &[choice], &[]), end]);
+        story.start();
+        story
+    };
+    let mut story = play(json!(4.5), ["no", "too", "only"]);
+    assert_eq!(
+        (story.seconds(), story.late()),
+        (Some(4.5), Some(id("right")))
+    );
+    let shown: Vec<_> = menu(&story).into_iter().map(|(_, shown)| shown).collect();
+    assert_eq!(shown, [Shown::Open, Shown::Open, Shown::Late]);
+    assert!(story.choose(id("right")));
+    assert_eq!((story.seconds(), story.late()), (None, None));
+    let mut story = play(json!(4), ["no", "no", "only"]);
+    assert_eq!(story.late(), Some(id("slow")));
+    assert!(story.choose(id("slow")));
+    // Whoever says nothing about it is told so, and nobody is stuck.
+    let story = play(json!(4), ["no"; 3]);
+    assert_eq!(story.late(), Some(id("left")));
+    let codes: Vec<_> = story.book().problems().iter().collect();
+    assert!(codes.iter().any(|own| own.error == StoryError::NobodyLate));
+    // Without a hurry nobody is late, and all options are there.
+    for seconds in [json!(0), json!(-3), json!("soon"), Json::Null] {
+        let story = play(seconds, ["no", "too", "only"]);
+        assert_eq!((story.seconds(), story.late()), (None, None));
+        assert!(menu(&story).iter().all(|(_, shown)| *shown == Shown::Open));
+        assert!(story.book().problems().is_empty());
+    }
+}

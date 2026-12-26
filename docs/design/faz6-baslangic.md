@@ -27,7 +27,7 @@
 
 | İş | Ne | Bitti sayılır |
 |---|---|---|
-| 126 | Zamanlı seçim | Süre bitince yazarın seçtiği yol açılır; duraklatınca ve menüde süre durur; oyuncu süreyi uzatabilir ya da kapatabilir; bot iki yolu da gezer |
+| 126 ✓ | Zamanlı seçim | Süre bitince yazarın seçtiği yol açılır; duraklatınca ve menüde süre durur; oyuncu süreyi uzatabilir ya da kapatabilir; bot iki yolu da gezer |
 | 127 | Tıklanabilir alanlar | Yazar sahnede alan çizer; fare, dokunma, klavye ve kumandayla seçilir; koşulla görünür |
 | 128 | Envanter ekranı | Eşya listesi `list<string>` değişkeninde; çanta paneli, eşyayı nesneye sürükleme ve sürüklemeden aynı işi yapma |
 | 129 | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
@@ -45,3 +45,12 @@
 
 | İş | Commit | Ne oldu |
 |---|---|---|
+
+### İş 126: zamanlı seçim (2026-12-26)
+
+- **Yazar:** `rowl.choice` içinde `seconds` (0 = süresiz). Her seçeneğin `late` alanı süre bitince ne olacağını söyler: `no`, `too` (görünür, süre bitince de o seçilir), `only` (yalnız geç kalana; ekranda görünmez). Hiçbiri yazılmamışsa ilk açık seçenek alınır ve yazar uyarılır (`story.nobody_late`).
+- **Süre durur:** menü açıkken, pencere görünmezken, sahne daha çizilmemişken. Kayıttan ya da geri dönünce soru baştan, tam süreyle sorulur.
+- **Oyuncu** (oyunda süreli seçim varsa Ayarlar'da görünür): süre 1–10 kat uzar (`choice_time`) ya da hiç işlemez (`choice_forever`). WCAG 2.2.1 bunu ister. Süre işlemezken `only` seçenekler de listede görünür, yoksa o yola hiç girilemezdi. Ayar değişince soru tam süreyle yeniden başlar.
+- **Görünüş:** stilde `option.timer_color`; yazarın `talk` ekranında `has_time`, `time_left` (1 → 0), `seconds_left`.
+- **Yeni ekran parçası `meter`:** `{"type": "meter", "with": {"value": "{time_left}", "from": 0, "to": 1}}`. Yalnız gösterir; `{var_ad}` ile sevgi, can gibi değişkenleri de gösterir. Renkler `track` ve `fill`.
+- **Bot** görünmeyen geç kalma yolunu da gezer. Hikâye saat tanımaz; süreyi oyuncu katmanı sayar.

@@ -389,6 +389,100 @@
                     "radius": 10
                   }
                 }
+              },
+              {
+                "id": "3e889684-d113-4dbe-ba5d-271632164e40",
+                "type": "check",
+                "do": "set",
+                "with": {
+                  "name": "choice_forever",
+                  "value": "{choice_forever}"
+                },
+                "text": "{word_choice_forever}",
+                "layout": {
+                  "padding": [
+                    12,
+                    0
+                  ],
+                  "min_height": 64,
+                  "shrink": 0
+                },
+                "look": {
+                  "radius": 10,
+                  "hover": {
+                    "background": "#ffffff14",
+                    "radius": 10
+                  }
+                },
+                "when": "has_timed_choices"
+              },
+              {
+                "id": "3b8397ad-e07d-4ce1-a228-f94ee6a78e9e",
+                "type": "box",
+                "layout": {
+                  "gap": 4,
+                  "shrink": 0
+                },
+                "children": [
+                  {
+                    "id": "93a6ffd4-9f8c-40e0-ba39-838302a4ffe6",
+                    "type": "box",
+                    "layout": {
+                      "direction": "row",
+                      "gap": 16,
+                      "padding": [
+                        12,
+                        0
+                      ]
+                    },
+                    "children": [
+                      {
+                        "id": "00b6af12-5c16-47a7-ae65-e56a0176228d",
+                        "type": "text",
+                        "text": "{word_choice_time}",
+                        "layout": {
+                          "grow": 1
+                        }
+                      },
+                      {
+                        "id": "be3e0334-f420-40d4-9865-59366f8b4292",
+                        "type": "text",
+                        "text": "{choice_time%}",
+                        "look": {
+                          "opacity": 0.7
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "25b804a3-0028-41dc-8774-a4117147f9ee",
+                    "type": "slider",
+                    "do": "set",
+                    "with": {
+                      "name": "choice_time",
+                      "value": "{choice_time}",
+                      "from": 1,
+                      "to": 10,
+                      "step": 0.5
+                    },
+                    "layout": {
+                      "height": 46,
+                      "padding": [
+                        12,
+                        9
+                      ]
+                    },
+                    "look": {
+                      "radius": 10,
+                      "hover": {
+                        "background": "#ffffff14",
+                        "radius": 10
+                      }
+                    },
+                    "label": "{word_choice_time}"
+                  }
+                ],
+                "when": "has_timed_choices and not choice_forever"
               }
             ]
           },

@@ -44,6 +44,10 @@ internal static class ScreenCards
             what.Add(Field("text", "string", "Part.text", isLong: true));
         }
         what.Add(Field("label", "string", "Part.label"));
+        if (own.Type == "meter")
+        {
+            what.AddRange([Field("with/value", "loose", "Part.value"), Field("with/from", "loose", "Part.from"), Field("with/to", "loose", "Part.to")]);
+        }
         Add("what", own.Written, "", what, true);
         if (own.IsUsed)
         {

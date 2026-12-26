@@ -1173,3 +1173,34 @@ fn the_title_offers_an_additional_package() {
     folder.write("mods/ada.more/mod.rowl.json", manifest);
     assert_eq!(seen(), ["start", "dance"]);
 }
+
+#[test]
+fn timed_choices_have_a_setting_where_there_are_some() {
+    let names = |seconds: Json, forever: bool| {
+        let option = json!({"id": id("yes").to_string(), "text": "yes", "late": "too"});
+        let asks = json!({"seconds": seconds, "options": [option]});
+        let folder = project(
+            "timed",
+            vec![scene(
+                "a",
+                &[line("a"), object("a", "ask", &[("choice", asks)])],
+                &[],
+            )],
+        );
+        let mut play = open(&folder, &Arc::default());
+        play.set("choice_forever", Some(Value::Bool(forever)));
+        let mut menus = Menus::default();
+        menus.show(&play, "preferences");
+        let parts = menus.view().unwrap().parts().into_iter();
+        let own =
+            parts.filter(|part| ["Time for choices", "Choices wait for me"].contains(&&*part.name));
+        own.filter(|part| part.kind != Kind::Text)
+            .map(|part| (part.kind, part.value))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(json!(0), false), []);
+    let check = |on| (Kind::Check, Some(Value::Bool(on)));
+    let slider = (Kind::Slider, Some(Value::Float(0.0)));
+    assert_eq!(names(json!(5), false), [check(false), slider]);
+    assert_eq!(names(json!(5), true), [check(true)]);
+}

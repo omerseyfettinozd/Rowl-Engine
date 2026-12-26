@@ -361,7 +361,8 @@
       "only": [
         "slider",
         "check",
-        "box"
+        "box",
+        "meter"
       ]
     },
     {

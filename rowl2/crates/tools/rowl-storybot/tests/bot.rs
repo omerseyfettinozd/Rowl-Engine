@@ -490,3 +490,16 @@ fn mods_are_played_and_taken_away() {
     // Without its first scene there is no game.
     assert_eq!(engine.deleted, 2);
 }
+
+#[test]
+fn being_too_slow_is_a_way_too() {
+    let mut ask = choice("a", &[("go", "b", ""), ("wait", "c", "")]);
+    ask["components"][0]["data"]["seconds"] = 5.into();
+    ask["components"][0]["data"]["options"][1]["late"] = "only".into();
+    let ends = [scene("b", &[], &[]), scene("c", &[], &[])];
+    let scenes = [vec![scene("a", &[ask], &[])], ends.to_vec()].concat();
+    let report = run(scenes, Limits::default());
+    assert_eq!(found(&report), []);
+    assert_eq!(report.json["seen"]["options"], json!({"seen": 2, "all": 2}));
+    assert_eq!(report.json["engine"]["ways"], 2);
+}

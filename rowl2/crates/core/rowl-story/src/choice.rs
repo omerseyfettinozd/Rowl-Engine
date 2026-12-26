@@ -1,5 +1,17 @@
 use rowl_schema::IfFalse;
 
+/// What an option is for when the time of the choice is over.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Late {
+    /// Nothing.
+    #[default]
+    No,
+    /// It is taken then, too.
+    Too,
+    /// It is only there for that: to say nothing, or to be too slow.
+    Only,
+}
+
 /// One option of a choice at the moment the menu appears.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OptionState {
@@ -9,6 +21,8 @@ pub struct OptionState {
     pub if_false: Option<IfFalse>,
     /// The author's way out when no option passes.
     pub always: bool,
+    /// What it is for when time is over; [`Late::No`] where there is no hurry.
+    pub late: Late,
 }
 
 /// How an option is shown.
@@ -20,6 +34,9 @@ pub enum Shown {
     Locked,
     /// It is not there.
     Hidden,
+    /// It is not there, but is taken when time is over. A player who has all the time in the world
+    /// gets it among the others.
+    Late,
 }
 
 /// What the player gets.
@@ -40,6 +57,7 @@ pub enum Menu {
 ///
 /// When no condition holds, the first `always` option opens; without one the scene's own exits are
 /// taken, given by `has_exit`; without those the first option opens. No options at all: continue.
+/// What is only there for when time is over opens when nothing else does.
 pub fn choice_menu(options: &[OptionState], project: IfFalse, has_exit: bool) -> Menu {
     let all_false = !options.iter().any(|option| option.passes);
     let mut rescued = None;
@@ -50,7 +68,15 @@ pub fn choice_menu(options: &[OptionState], project: IfFalse, has_exit: bool) ->
         }
         rescued = rescued.or(Some(0));
     }
+    let in_time = |option: &OptionState| option.passes && option.late != Late::Only;
+    let is_late = options.iter().any(in_time);
     let shown = options.iter().enumerate().map(|(index, option)| {
+        if option.late == Late::Only && is_late {
+            return match option.passes {
+                true => Shown::Late,
+                false => Shown::Hidden,
+            };
+        }
         if option.passes || rescued == Some(index) {
             return Shown::Open;
         }

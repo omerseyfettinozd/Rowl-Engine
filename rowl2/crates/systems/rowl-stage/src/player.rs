@@ -1146,6 +1146,14 @@ impl Player {
             self.play.advance();
             self.step(now);
         }
+        self.talk.count(seen && !paused, now);
+        if seen && !paused && self.talk.is_late(now) {
+            self.play.be_late();
+            self.step(now);
+        }
+        if !paused {
+            self.talk.tick(now);
+        }
         if !paused
             && let Some(blip) = self.talk.blip(now)
             && !self.hidden

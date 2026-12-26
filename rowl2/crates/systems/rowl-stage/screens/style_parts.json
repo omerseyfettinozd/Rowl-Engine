@@ -210,6 +210,11 @@
           "inspector": {
             "optional": true
           }
+        },
+        {
+          "name": "timer_color",
+          "type": "color",
+          "default": "#38BDF8"
         }
       ]
     },
