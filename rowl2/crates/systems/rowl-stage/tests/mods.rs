@@ -163,13 +163,14 @@ fn every_mod_has_scripts_of_its_own() {
         "mods/ada.gold/variables.json",
         variables(&[variable("ada_lines", "game")]),
     );
-    // It wants everything, and gets only its own share.
+    // It wants everything, and gets only its own share. All at once: a slow computer would else
+    // stop it for the time that it takes.
     add(&folder, "ada.hog", script.clone());
     text(
         &folder,
         "mods/ada.hog/assets/scripts/main.luau",
         "
-        local all = {} for i = 1, 1e9 do all[i] = string.rep('x', 1e6) .. i end",
+        local all = string.rep('x', 1e9)",
     );
     add(&folder, "ada.ever", script.clone());
     text(
