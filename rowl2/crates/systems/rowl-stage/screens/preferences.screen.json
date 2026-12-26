@@ -366,6 +366,31 @@
                 }
               },
               {
+                "id": "26710522-251d-5d78-9aca-e37f8dd11de0",
+                "type": "check",
+                "do": "set",
+                "with": {
+                  "name": "text_on_top",
+                  "value": "{text_on_top}"
+                },
+                "text": "{word_text_on_top}",
+                "layout": {
+                  "padding": [
+                    12,
+                    0
+                  ],
+                  "min_height": 64,
+                  "shrink": 0
+                },
+                "look": {
+                  "radius": 10,
+                  "hover": {
+                    "background": "#ffffff14",
+                    "radius": 10
+                  }
+                }
+              },
+              {
                 "id": "b1c460c3-05fe-5edb-b7aa-dbcca3153ab1",
                 "type": "check",
                 "do": "set",

@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use rowl_a11y::{Danger, Flashes};
 use rowl_audio::{Audio, Read, Speaker};
 use rowl_game::{Files, GameError};
 use rowl_platform::MemoryStorage;
@@ -389,6 +390,10 @@ struct Table {
     due: Option<Instant>,
     /// Why the changed files could not be taken.
     stale: Option<String>,
+    flashes: Flashes,
+    /// The scenes in which something flashed too often, and the last picture that was looked at.
+    dangers: BTreeMap<Id, Danger>,
+    seen: u64,
     state: Arc<Mutex<Json>>,
 }
 
@@ -463,6 +468,9 @@ impl Table {
             trail: 0,
             due: None,
             stale: None,
+            flashes: Flashes::default(),
+            dangers: BTreeMap::new(),
+            seen: 0,
             state,
         };
         table.player.opened(&table.place);
@@ -554,6 +562,9 @@ impl Table {
                     self.stale = Some(if over { "over" } else { "gone" }.to_owned());
                     return;
                 }
+                // The author may have changed what flashed.
+                self.dangers.clear();
+                self.flashes = Flashes::default();
                 // The same place again is no reason to stop.
                 self.spot = spot(self.player.play());
                 self.trail = story(self.player.play()).map_or(0, |story| story.trail().len());
@@ -596,7 +607,35 @@ impl Table {
             "variables": variables.collect::<Vec<_>>(),
             "problems": play.problems(),
             "stale": self.stale,
+            "flashes": self.dangers.iter().map(|(scene, danger)| {
+                json!({"scene": scene, "kind": danger.name()})
+            }).collect::<Vec<_>>(),
         })
+    }
+
+    /// Looks whether the new picture flashes so that it can harm a player.
+    fn look_for_flashes(&mut self) {
+        // Who goes through the lines quickly makes the light change as well, and so do menus.
+        if self.player.screen().is_some() || self.player.skips() {
+            self.flashes = Flashes::default();
+            return;
+        }
+        let (now, seen) = (self.clock, self.seen);
+        let flashes = &mut self.flashes;
+        let (number, danger) = self.place.sheet.look(|frame| {
+            let new = frame.number != seen;
+            let danger = new.then(|| flashes.see(now, frame.size, &frame.rgba));
+            (frame.number, danger.flatten())
+        });
+        self.seen = number;
+        let scene = story(self.player.play()).and_then(Story::scene);
+        let Some((danger, scene)) = danger.zip(scene.map(|scene| scene.id)) else {
+            return;
+        };
+        if self.dangers.get(&scene) < Some(&danger) {
+            self.dangers.insert(scene, danger);
+            self.publish();
+        }
     }
 
     fn publish(&self) {
@@ -689,6 +728,7 @@ impl Table {
             }
             if self.place.wanted.take() {
                 self.player.draw(&self.place);
+                self.look_for_flashes();
             }
         }
     }

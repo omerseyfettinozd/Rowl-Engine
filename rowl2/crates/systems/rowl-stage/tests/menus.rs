@@ -129,7 +129,7 @@ fn from_the_title_into_the_story_and_back() {
         buttons(&mut menus),
         ["start", "open preferences", "open quit"]
     );
-    menus.close(&play);
+    menus.close(&mut play);
     assert_eq!(menus.name(), Some("title"));
 
     assert_eq!(press(&mut menus, &mut play, "start"), None);
@@ -320,7 +320,7 @@ fn an_author_decides_about_every_screen() {
     }
     assert!(menus.show(&play, "pause"));
     assert_eq!(buttons(&mut menus), ["quit"]);
-    menus.close(&play);
+    menus.close(&mut play);
     play.begin(None);
     assert_eq!(press(&mut menus, &mut play, "auto"), Some(Wish::Auto));
     menus.show(&play, "title");
@@ -333,7 +333,7 @@ fn an_author_decides_about_every_screen() {
     play.begin(None);
     let mut count = 0;
     while menus.name().is_some() {
-        menus.close(&play);
+        menus.close(&mut play);
         count += 1;
     }
     assert_eq!(count, 16);
@@ -469,7 +469,7 @@ fn a_bad_slot_is_seen_and_harms_nobody() {
     // A damaged one is kept aside when it is written over; one of a newer version stays.
     menus.show(&play, "overwrite");
     assert!(play.save_now("2", None) && !play.save_now("3", None));
-    menus.saved(&play, false);
+    menus.saved(&mut play, false);
     assert_eq!(menus.name(), Some("overwrite"));
     assert!(
         saves
@@ -837,8 +837,8 @@ fn a_player_chooses_the_language() {
         (play.catalog().language(), play.title()),
         ("de", "Zwei Wörter")
     );
-    menus.close(&play);
-    menus.close(&play);
+    menus.close(&mut play);
+    menus.close(&mut play);
     assert_eq!(menus.view().unwrap().texts(), ["Hallo", "Meins Zu"]);
     let signs = ["asset:images/sign.png", "asset:images/tree.png"].map(play.images());
     assert_eq!(signs, [Ok(b"halt".to_vec()), Ok(b"agac".to_vec())]);
@@ -1113,14 +1113,14 @@ fn a_player_sees_what_there_is_to_achieve() {
     );
     let mut play = open(&folder, &Arc::default());
     let mut menus = Menus::at_title(&mut play);
-    let words = |menus: &mut Menus, play: &Play| {
+    let words = |menus: &mut Menus, play: &mut Play| {
         assert!(menus.show(play, "achievements"));
         menus.view().unwrap().lay_out([1280.0, 720.0], |_| None);
         let texts = menus.view().unwrap().texts();
         menus.close(play);
         texts.join("|")
     };
-    let before = words(&mut menus, &play);
+    let before = words(&mut menus, &mut play);
     let secret = "Secret achievement|You will see what it is once you have it.";
     assert!(
         before.contains("0 / 3") && !before.contains("Odd"),
@@ -1135,7 +1135,7 @@ fn a_player_sees_what_there_is_to_achieve() {
 
     press(&mut menus, &mut play, "start");
     play.set("language", Some(text("tr")));
-    let now = words(&mut menus, &play);
+    let now = words(&mut menus, &mut play);
     assert!(
         now.contains("1 / 3") && now.contains("İlk|Başladın."),
         "{now}"
@@ -1148,7 +1148,7 @@ fn a_player_sees_what_there_is_to_achieve() {
     );
     assert!(play.set_variable("coins", &Value::Int(3)));
     play.step(0.0);
-    let now = words(&mut menus, &play);
+    let now = words(&mut menus, &mut play);
     assert!(
         now.contains("2 / 3") && now.contains("Odd|Nobody knows."),
         "{now}"
@@ -1203,4 +1203,31 @@ fn timed_choices_have_a_setting_where_there_are_some() {
     let slider = (Kind::Slider, Some(Value::Float(0.0)));
     assert_eq!(names(json!(5), false), [check(false), slider]);
     assert_eq!(names(json!(5), true), [check(true)]);
+}
+
+#[test]
+fn a_warning_of_the_game_is_shown_until_it_was_read_once() {
+    let folder = game(json!({}));
+    let ready = rowl_stage::ready_screens().find(|(name, _)| *name == "warning");
+    let saves = Arc::new(MemoryStorage::default());
+    let mut play = open(&folder, &saves);
+    // Not every game flashes.
+    assert_eq!(Menus::at_title(&mut play).name(), Some("title"));
+
+    let screen: Json = serde_json::from_str(ready.unwrap().1).unwrap();
+    folder.write("ui/warning.screen.json", screen);
+    let mut play = open(&folder, &saves);
+    let mut menus = Menus::at_title(&mut play);
+    assert_eq!(menus.name(), Some("warning"));
+    assert!(!play.settings().reduced_motion);
+    press(&mut menus, &mut play, "set");
+    assert_eq!(menus.name(), Some("warning"));
+    assert!(play.settings().reduced_motion);
+    press(&mut menus, &mut play, "close");
+    assert_eq!(menus.name(), Some("title"));
+    play.flush();
+    drop(play);
+
+    let mut play = open(&folder, &saves);
+    assert_eq!(Menus::at_title(&mut play).name(), Some("title"));
 }

@@ -9,6 +9,7 @@ use rowl_schema::{Screen, Value};
 use rowl_story::Story;
 use rowl_ui::{Action, Data};
 
+use crate::aloud::{self, Goal, Heard};
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
 use crate::play::Play;
@@ -143,6 +144,19 @@ impl Hud {
         let (_, view) = self.shown.as_ref()?;
         view.button_at(place)
             .map(|(_, open, action)| (open, action))
+    }
+
+    /// Its parts, for a player who hears them.
+    pub(crate) fn aloud(&self) -> Vec<Heard> {
+        let Some((_, view)) = &self.shown else {
+            return Vec::new();
+        };
+        let parts = view.parts().into_iter();
+        let parts = parts.map(|own| {
+            let does = view.press_part(&own.key);
+            aloud::part(HUD, own, does.map_or(Goal::Nothing, Goal::Does))
+        });
+        parts.collect()
     }
 
     /// The pointer is somewhere. Tells whether a button is there.

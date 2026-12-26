@@ -524,18 +524,37 @@ impl ScreenView {
 
     /// Everything a player can use or read, for one who cannot see it.
     pub fn parts(&self) -> Vec<ScreenPart> {
-        let pieces = self.page.pieces.iter().enumerate();
         let told = |piece: &Piece, text: &str| {
             let mut piece = piece.clone();
             text.clone_into(&mut piece.text);
             markup(&self.page, &piece).text.trim().to_owned()
         };
-        let parts = pieces.filter_map(|(at, piece)| {
+        let own = |piece: &Piece| {
             let label = told(piece, &piece.label);
-            let name = match label.is_empty() {
+            match label.is_empty() {
                 true => told(piece, &piece.text),
                 false => label,
-            };
+            }
+        };
+        // What is in a button is a part of it.
+        let mut in_button: Vec<bool> = Vec::with_capacity(self.page.pieces.len());
+        for piece in &self.page.pieces {
+            let parent = piece.parent;
+            in_button
+                .push(parent.is_some_and(|at| in_button[at] || self.page.pieces[at].kind.takes()));
+        }
+        let pieces = self.page.pieces.iter().enumerate();
+        let parts = pieces.filter_map(|(at, piece)| {
+            if in_button[at] && !piece.kind.takes() {
+                return None;
+            }
+            let mut name = own(piece);
+            if name.is_empty() && piece.kind.takes() {
+                let inside = &self.page.pieces[at + 1..self.page.end_of(at)];
+                let inside = inside.iter().filter(|piece| !piece.kind.takes());
+                let names = inside.map(own).filter(|name| !name.is_empty());
+                name = names.collect::<Vec<_>>().join(", ");
+            }
             // What only holds others, or is there for the eyes, says nothing.
             if name.is_empty() && !piece.kind.takes() {
                 return None;
@@ -579,6 +598,26 @@ impl ScreenView {
     pub fn choose_part(&mut self, part: Id, rows: Vec<usize>) {
         let at = self.page.find(&Key { part, rows });
         self.chosen = at.filter(|at| self.page.pieces[*at].open());
+    }
+
+    /// Scrolls until a part is seen.
+    pub(crate) fn show_part(&mut self, key: &Key) {
+        if let Some(at) = self.page.find(key) {
+            self.glide = None;
+            self.page.reveal(at);
+        }
+    }
+
+    /// What a part does when it is pressed, if it can be used.
+    pub(crate) fn press_part(&self, key: &Key) -> Option<Action> {
+        let piece = &self.page.pieces[self.page.find(key)?];
+        piece.press().filter(|_| piece.open())
+    }
+
+    /// What the chosen slider does when it is to be so far, from 0 to 1.
+    pub(crate) fn put(&self, part: f32) -> Option<Action> {
+        let piece = &self.page.pieces[self.chosen?];
+        piece.put(part).filter(|_| piece.kind == Kind::Slider)
     }
 
     fn state(&self, piece: &Piece, chosen: bool) -> Option<Data> {

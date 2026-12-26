@@ -1297,3 +1297,55 @@ fn older_messages_are_looked_at_without_going_back() {
     other.refresh(&play, at(70.0));
     assert_eq!(came, seen(&mut other, 80.0));
 }
+
+#[test]
+fn players_can_have_the_text_at_the_top() {
+    let said = json!({"speaker": "H", "typewriter_enabled": false, "lines": [
+        {"content_id": id("a/0").to_string(), "text": "H"}]});
+    let option =
+        |name: &str| json!({"id": id(name).to_string(), "text": "H", "to": id("a").to_string()});
+    let options = json!({"options": [option("one"), option("two")]});
+    let folder = project(
+        "top",
+        vec![scene(
+            "a",
+            &[
+                object("a", "box", &[("dialogue", said)]),
+                object("a", "ask", &[("choice", options)]),
+            ],
+            &[],
+        )],
+    );
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let areas = |play: &Play, asks: bool| {
+        let mut talk = Talk::default();
+        talk.refresh(play, at(0.0));
+        let all = round(&quads(&mut talk, 0.0));
+        assert!(asks || all[0][2] > 600.0, "{all:?}");
+        all
+    };
+    let below = areas(&play, false);
+    play.set("text_on_top", Some(Value::Bool(true)));
+    let above = areas(&play, false);
+    let first = |all: &[[f32; 4]]| all.iter().map(|area| area[1]).fold(f32::INFINITY, f32::min);
+    assert_eq!(first(&above), 21.6, "{above:?}");
+    // It is the same box in another place.
+    let up = first(&below) - first(&above);
+    for (one, other) in below.iter().zip(&above) {
+        assert!((one[1] - other[1] - up).abs() < 0.2, "{one:?} {other:?}");
+        assert_eq!((one[0], one[2], one[3]), (other[0], other[2], other[3]));
+    }
+
+    // The options do not come under it.
+    let mut talk = Talk::default();
+    talk.refresh(&play, at(0.0));
+    next(&mut play, &mut talk, 0.0);
+    let all = round(&quads(&mut talk, 0.0));
+    let end = all[0][1] + all[0][3];
+    let below = all.iter().filter(|area| area[1] >= end).count();
+    assert!(below >= 2, "{all:?}");
+    for one in &all {
+        assert!(one[1] >= 0.0 && one[1] + one[3] <= 720.0, "{one:?}");
+        assert!(one[1] >= end || one[1] + one[3] <= end + 0.2, "{one:?}");
+    }
+}

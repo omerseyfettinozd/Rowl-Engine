@@ -16,6 +16,17 @@
       "saved": true
     },
     {
+      "name": "about",
+      "type": "text",
+      "label": "Schema.Sprite.About",
+      "default": ""
+    },
+    {
+      "name": "about_content_id",
+      "type": "id",
+      "label": "Schema.Sprite.AboutContentId"
+    },
+    {
       "name": "fit",
       "type": "enum",
       "label": "Schema.Sprite.Fit",

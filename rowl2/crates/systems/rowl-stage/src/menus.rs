@@ -65,6 +65,12 @@ const OWN: [(&str, &str); 25] = [
 /// What is said, as a screen that looks like the usual boxes. It is not used by itself: with a
 /// screen `talk` the author gives up the styles of the lines.
 const TALK: &str = include_str!("../screens/talk.screen.json");
+/// What a player has to know before anything is shown, such as that the game flashes. It is not used
+/// by itself either: a game that has a screen `warning` begins with it until it was closed once.
+const WARNING: &str = include_str!("../screens/warning.screen.json");
+const WARNING_NAME: &str = "warning";
+/// The setting that tells that it was.
+const WARNED: &str = "warned";
 /// Everything that can be written into a part of a screen, for an editor: `groups` of values in its
 /// `layout` and `look`, and the `actions` of its buttons with what stands in `with`.
 pub const SCREEN_PARTS: &str = include_str!("../screens/parts.json");
@@ -156,7 +162,8 @@ fn written(play: &Play, name: &str) -> Option<Screen> {
 /// The screens that come with the engine, by name. An author who wants to change one takes it as a
 /// file of the project.
 pub fn ready_screens() -> impl Iterator<Item = (&'static str, &'static str)> {
-    OWN.into_iter().chain([("talk", TALK)])
+    OWN.into_iter()
+        .chain([("talk", TALK), (WARNING_NAME, WARNING)])
 }
 
 /// A screen as players see it, for its author. Where the game has nothing to show yet, such as in
@@ -308,6 +315,10 @@ impl Menus {
         if !menus.show(play, "title") {
             play.begin(None);
         }
+        let warned = play.setting(WARNED) == Some(&Value::Bool(true));
+        if !warned && find(play, WARNING_NAME).is_some() {
+            menus.show(play, WARNING_NAME);
+        }
         menus
     }
 
@@ -343,7 +354,10 @@ impl Menus {
     }
 
     /// Closes the last one. The title stays while there is no story to go on with.
-    pub fn close(&mut self, play: &Play) {
+    pub fn close(&mut self, play: &mut Play) {
+        if self.name() == Some(WARNING_NAME) {
+            play.set(WARNED, Some(Value::Bool(true)));
+        }
         if self.open.len() > 1 || play.playing() {
             self.open.pop();
             self.forget();
@@ -471,6 +485,15 @@ impl Menus {
     /// Puts the knob of the chosen slider at a place. Tells whether it is one.
     pub fn slide_to(&mut self, play: &mut Play, place: [f32; 2]) -> bool {
         let action = self.view().and_then(|view| view.slide_to(place));
+        action.is_some_and(|action| {
+            self.slid(play, action);
+            true
+        })
+    }
+
+    /// Puts the chosen slider so far, from 0 to 1. Tells whether it is one.
+    pub(crate) fn put(&mut self, play: &mut Play, part: f32) -> bool {
+        let action = self.view().and_then(|view| view.put(part));
         action.is_some_and(|action| {
             self.slid(play, action);
             true
@@ -725,7 +748,7 @@ impl Menus {
     }
 
     /// The slot that a button wanted was written, or could not be.
-    pub fn saved(&mut self, play: &Play, done: bool) {
+    pub fn saved(&mut self, play: &mut Play, done: bool) {
         self.slots = play.saves();
         self.problem = if done { "" } else { "not_saved" };
         let close = std::mem::take(&mut self.close_then) && done;
@@ -748,7 +771,7 @@ impl Menus {
     }
 
     /// Shows what came of a button.
-    fn did(&mut self, play: &Play, close: bool) -> Option<Wish> {
+    fn did(&mut self, play: &mut Play, close: bool) -> Option<Wish> {
         if close {
             self.close(play);
         } else {

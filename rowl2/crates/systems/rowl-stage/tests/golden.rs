@@ -659,7 +659,7 @@ fn mods_look_as_they_did() {
                 "mod_problem": "Şu mod da gerekli: ada.more ^2"}))],
         "has_mods": true, "fell": true, "mods_how": "Eklemek için dosyayı bırak.",
         "name": "Gece paketi", "from": "Ada", "key": "8a88e3dd7409f195", "lasting": true}));
-    for name in ["mods", "mod_ask", "mod_remove"] {
+    for name in ["mods", "mod_ask", "mod_remove", "warning"] {
         let screen = ready_screens().find(|(own, _)| *own == name).unwrap().1;
         let screen = Screen::from_json(screen.as_bytes()).unwrap();
         let (mut view, complaints, _) = preview(&play, &screen, &Data::new(), &with);

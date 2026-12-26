@@ -17,16 +17,26 @@ tracing.workspace = true
 web-time.workspace = true
 winit.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+accesskit.workspace = true
+
 [target.'cfg(not(target_os = "android"))'.dependencies]
 gilrs.workspace = true
+
+[target.'cfg(not(any(target_os = "android", target_arch = "wasm32")))'.dependencies]
+accesskit_winit.workspace = true
 
 # A browser tells its time zone only to JavaScript.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = [
+    "Document", "Element", "EventTarget", "HtmlElement", "HtmlInputElement", "Node", "Window",
+] }
 jiff = { workspace = true, features = ["js"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
+accesskit_android.workspace = true
 jni.workspace = true
 winit = { workspace = true, features = ["android-native-activity"] }

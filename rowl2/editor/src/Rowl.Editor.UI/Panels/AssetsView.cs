@@ -60,6 +60,7 @@ public sealed class AssetsView : UserControl
     public AssetsView(AssetsViewModel model)
     {
         (DataContext, this.model) = (model, model);
+        AutomationProperties.SetName(search, search.PlaceholderText);
         writing = new InlineName(above);
         AutomationProperties.SetName(list, Words.Get("Panel.Assets"));
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Polite);

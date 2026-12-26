@@ -5,12 +5,14 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rowl_frame::{Color, ImagePart, Quad, Rect, TextureId, Transform};
+use rowl_platform::reader::PartKind;
 use rowl_schema::{ProjectFile, ProjectSet, Screen, Value};
 use rowl_story::{Line, Shown, Story, StoryScene};
-use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
+use rowl_text::{Align, Look, Markup, Show, TextBlock, Typesetter};
 use rowl_ui::{Action, Data};
 use rowl_util::Id;
 
+use crate::aloud::{self, Goal, Heard, number};
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
 use crate::motion::{Found, Motion, Placed};
@@ -510,6 +512,47 @@ fn make_room(content: &mut Content, scale: f32, high: f32) {
     }
 }
 
+/// Puts the box of what is said at the upper edge. Buttons that would be under it go down as far as
+/// needed; where they have no room, everything stays as the author made it.
+fn put_on_top(content: &mut Content, high: f32) {
+    let Some(speech) = &mut content.speech else {
+        return;
+    };
+    let top = speech
+        .speaker
+        .as_ref()
+        .map_or(speech.panel.area.y, |badge| {
+            badge.area.y.min(speech.panel.area.y)
+        });
+    let up = top - high * 0.03;
+    if up <= 0.0 {
+        return;
+    }
+    let area = speech.panel.area;
+    let end = area.y + area.h - up;
+    let badge = speech.speaker.as_ref().map_or(area, |badge| badge.area);
+    let right = (area.x + area.w).max(badge.x + badge.w);
+    let left = area.x.min(badge.x);
+    let areas = || content.buttons.iter().map(|button| button.panel.area);
+    let covered = areas().filter(|own| {
+        own.y < end && own.y + own.h > top - up && own.x < right && own.x + own.w > left
+    });
+    let first = covered.map(|own| own.y).fold(f32::INFINITY, f32::min);
+    let last = areas().map(|own| own.y + own.h).fold(0.0, f32::max);
+    // All of them, so that they stay as far from each other as they are.
+    let down = (end + high * 0.02 - first).max(0.0);
+    if down > 0.0 && last + down > high {
+        return;
+    }
+    for button in &mut content.buttons {
+        button.panel.area.y += down;
+    }
+    speech.panel.area.y -= up;
+    if let Some(badge) = &mut speech.speaker {
+        badge.area.y -= up;
+    }
+}
+
 fn content(play: &Play, hand: Option<&str>) -> Content {
     let mut content = said_now(play, hand);
     let settings = play.settings();
@@ -522,6 +565,9 @@ fn content(play: &Play, hand: Option<&str>) -> Content {
     }
     let high = play.size()[1] as f32;
     make_room(&mut content, settings.text_scale, high);
+    if settings.text_on_top {
+        put_on_top(&mut content, high);
+    }
     if settings.high_contrast {
         if let Some(speech) = &mut content.speech {
             speech.panel.clear();
@@ -1214,6 +1260,130 @@ impl Talk {
             },
             None => Spot::Empty,
         }
+    }
+
+    /// What is said and asked, for a player who hears it. A line is there as a whole at once.
+    /// Everything has to be laid out before.
+    pub(crate) fn aloud(&self, play: &Play) -> Vec<Heard> {
+        let plain = |text: &str| {
+            let text = Markup::with_variables(text, |name| play.variable(name)).text;
+            text.trim().to_owned()
+        };
+        let whole = Rect::new(0.0, 0.0, self.wide, self.unit * HEIGHT);
+        let screen = self.screen.as_ref().map(|(_, view)| view);
+        let speech = self.content.speech.as_ref();
+        let line = speech.map_or(String::new(), |speech| plain(&speech.panel.text));
+        let speaker = speech.and_then(|speech| speech.speaker.as_ref());
+        let speaker = speaker.map_or(String::new(), |badge| plain(&badge.text));
+        let mut heard = Vec::new();
+        let asks = self.content.asks();
+        // What is new at the same time is read in any order, so a question comes with its options.
+        let prompt = asks && self.content.prompt;
+        if !prompt && (!line.is_empty() || !asks) {
+            let area = speech.filter(|_| screen.is_none());
+            let name = match (speaker.as_str(), line.as_str()) {
+                // Something has to be there to go on with.
+                (_, "") => play.title().to_owned(),
+                ("", line) => line.to_owned(),
+                (speaker, line) => format!("{speaker}: {line}"),
+            };
+            heard.push(Heard {
+                kind: if asks { PartKind::Text } else { PartKind::Page },
+                live: !line.is_empty(),
+                goal: if asks { Goal::Nothing } else { Goal::Next },
+                ..Heard::text(
+                    number("line"),
+                    name,
+                    area.map_or(whole, |speech| speech.panel.area),
+                )
+            });
+        }
+        let locked = play.catalog().words().get("locked").copied();
+        let locked = locked.unwrap_or_default().to_owned();
+        // Digits choose as well, so who hears the options hears the numbers of them.
+        let mut options: Vec<String> = Vec::new();
+        if prompt {
+            options.push(line.clone());
+        }
+        let mut tell = |open: Option<usize>, name: &str| {
+            options.push(match open {
+                Some(at) => format!("{}. {name}", at + 1),
+                None => format!("{name}, {locked}"),
+            });
+        };
+        let buttons = self.content.buttons.iter().map(|button| {
+            let name = plain(&button.panel.text);
+            tell(button.open, &name);
+            (button, name)
+        });
+        let buttons: Vec<_> = buttons.collect();
+        let spots = self.content.spots.iter().enumerate().map(|(at, spot)| {
+            let name = plain(&spot.said);
+            tell(spot.open.filter(|_| spot.can_be_chosen()), &name);
+            let area = self.places.get(at);
+            let area = area.map_or(whole, |placed| around(placed.area, placed.shown));
+            (spot, name, area)
+        });
+        let spots: Vec<_> = spots.collect();
+        if let Some(limit) = self.limit.filter(|_| asks) {
+            options.push(format!("{} s", limit.as_secs_f32().ceil()));
+        }
+        if asks {
+            heard.push(Heard {
+                live: true,
+                ..Heard::text(number("options"), options.join("\n"), whole)
+            });
+        }
+        let question = self.asked.map(|(question, _)| question.menus);
+        let option = |at: usize, open: Option<usize>, name: String, area: Rect| Heard {
+            kind: PartKind::Button,
+            about: match open {
+                Some(_) => String::new(),
+                None => locked.clone(),
+            },
+            enabled: open.is_some(),
+            chosen: open.is_some() && self.selected == open,
+            goal: open.map_or(Goal::Nothing, Goal::Option),
+            ..Heard::text(number(("option", question, at)), name, area)
+        };
+        match screen {
+            Some(view) => heard.extend(view.parts().into_iter().filter_map(|own| {
+                let press = view.press_part(&own.key);
+                let goal = match press {
+                    Some(action) => option_of(&action).map_or(Goal::Does(action), Goal::Option),
+                    None => Goal::Nothing,
+                };
+                // Those of the line are read with it.
+                let twice =
+                    !own.kind.takes() && !line.is_empty() && [&line, &speaker].contains(&&own.name);
+                let mut own = aloud::part("talk", own, goal);
+                if !own.enabled {
+                    own.about.clone_from(&locked);
+                }
+                (!twice).then_some(own)
+            })),
+            None => {
+                let buttons = buttons.into_iter().enumerate();
+                heard.extend(
+                    buttons.map(|(at, (button, name))| {
+                        option(at, button.open, name, button.panel.area)
+                    }),
+                );
+            }
+        }
+        let first = self.content.buttons.len();
+        heard.extend(spots.into_iter().enumerate().map(|(at, spot)| {
+            let (spot, name, area) = spot;
+            let open = spot.open.filter(|_| spot.can_be_chosen());
+            option(first + at, open, name, area)
+        }));
+        if let Some(hand) = &self.hand {
+            heard.push(Heard {
+                live: true,
+                ..Heard::text(number("hand"), hand.name.clone(), whole)
+            });
+        }
+        heard
     }
 
     /// Whether an option, counted among those that can be chosen, still needs something that the

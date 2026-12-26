@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use rowl_platform::reader::Told;
 use rowl_platform::window::{Next, Window, WindowApp, WindowInput};
 use rowl_stage::Player;
 
@@ -65,5 +66,9 @@ impl WindowApp for Watched {
 
     fn draw(&mut self, window: &Window) {
         WindowApp::draw(&mut self.player, window);
+    }
+
+    fn told(&mut self, window: &Window) -> Told {
+        WindowApp::told(&mut self.player, window)
     }
 }

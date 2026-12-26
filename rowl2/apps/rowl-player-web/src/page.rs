@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
+use rowl_platform::reader::Told;
 use rowl_platform::window::{Next, Window, WindowApp, WindowInput};
 use rowl_render::{Gpu, GpuWish, RenderError};
 use rowl_stage::{Canvas, Player, Surface};
@@ -171,6 +172,13 @@ impl WindowApp for Page {
     fn draw(&mut self, window: &Window) {
         if self.open {
             self.player.borrow_mut().draw(&Place::new(window));
+        }
+    }
+
+    fn told(&mut self, window: &Window) -> Told {
+        match self.open {
+            true => self.player.borrow_mut().told(&Place::new(window)),
+            false => Told::default(),
         }
     }
 }

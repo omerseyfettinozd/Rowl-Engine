@@ -332,9 +332,15 @@ public sealed record GameState(
     /// <summary>What the player had to do without.</summary>
     public IReadOnlyList<string> Problems { get => field ?? []; init; }
 
+    /// <summary>The scenes in which something flashed so often that it can harm players.</summary>
+    public IReadOnlyList<GameFlash> Flashes { get => field ?? []; init; }
+
     /// <summary>It stands still, by the author or at a mark.</summary>
     public bool IsStill => Running && (Paused || Stopped is not null);
 }
+
+/// <param name="Kind"><c>light</c>, or <c>red</c> if a full red flashed.</param>
+public sealed record GameFlash(string Scene, string Kind);
 
 /// <param name="Open">It can be chosen.</param>
 /// <param name="Hidden">Players do not see it.</param>

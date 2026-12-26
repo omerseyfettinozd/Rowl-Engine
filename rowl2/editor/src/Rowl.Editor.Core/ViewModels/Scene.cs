@@ -425,10 +425,15 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
 
     public void Select(string? id) => Services.Selection.SelectObject(id);
 
+    private List<Thing> Steps => [.. Things.Where(one => one.IsVisible && !IsLocked(one.Id))];
+
+    /// <summary>Whether there is another one in the picture on the way there.</summary>
+    public bool HasNext(int by) => Services.Selection.Object is { } now && (by > 0 ? Steps.LastOrDefault() : Steps.FirstOrDefault()) is { } end && end.Id != now;
+
     /// <summary>The next one in the picture, or the one before.</summary>
     public void Step(int by)
     {
-        var seen = Things.Where(one => one.IsVisible && !IsLocked(one.Id)).ToList();
+        var seen = Steps;
         if (seen.Count > 0)
         {
             var now = seen.FindIndex(one => one.Id == Services.Selection.Object);

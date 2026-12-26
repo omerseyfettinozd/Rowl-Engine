@@ -279,10 +279,10 @@ fn the_story_waits_while_the_music_room_is_heard() {
     // It is over with the screen, not with one above it.
     assert!(menus.show(&play, "preferences"));
     menus.tend(&mut play);
-    menus.close(&play);
+    menus.close(&mut play);
     menus.tend(&mut play);
     assert_eq!(notes.take(), []);
-    menus.close(&play);
+    menus.close(&mut play);
     assert!(menus.tend(&mut play));
     let bed = Bed {
         asset: "asset:rain.ogg".to_owned(),

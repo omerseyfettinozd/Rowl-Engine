@@ -53,7 +53,8 @@ impl Drop for Room {
 fn room(name: &str) -> Room {
     let folder = std::env::temp_dir().join(format!("rowl-play-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::create_dir_all(folder.join("assets")).unwrap();
+    std::fs::write(folder.join("assets/white.png"), WHITE).unwrap();
     let gold = |op: &str, value: i64| {
         json!({"id": id("adds"), "type": "rowl.set_variables",
             "data": {"ops": [{"var": id("gold"), "op": op, "value": value}]}})
@@ -394,4 +395,66 @@ fn without_a_place_it_begins_as_for_a_player() {
     let pause = json!([{"input": "key", "code": "Escape", "down": true}]);
     room.told(json!({"play": "input", "all": pause}));
     room.until("the pause", |state| state["screen"] == "pause");
+}
+
+/// A picture of one white pixel.
+const WHITE: &[u8] = &[
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0,
+    0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 63, 0, 5,
+    254, 2, 254, 13, 239, 70, 184, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
+
+#[test]
+fn a_scene_that_flashes_too_often_is_told() {
+    let room = room("flashes");
+    // It comes and goes once in so many seconds.
+    let blinks = |seconds: f64| {
+        let key = |at: f64, value: f64| json!({"at": seconds * at, "value": value});
+        let keys = [key(0.0, 0.0), key(0.5, 1.0), key(1.0, 0.0)];
+        let part = |kind: &str, data: Json| json!({"id": id(kind), "type": kind, "data": data});
+        // What is said stands before it and is no part of it.
+        let (path, text) = scene(
+            "a",
+            json!([
+                part("rowl.transform", json!({"size": [640, 360]})),
+                part(
+                    "rowl.sprite",
+                    json!({"image": "asset:white.png", "fit": "stretch"})
+                ),
+                part(
+                    "rowl.animation",
+                    json!({"repeat": "again",
+                    "tracks": [{"channel": "opacity", "keys": keys}]})
+                )
+            ]),
+        );
+        let mut whole: Json = serde_json::from_slice(&text).unwrap();
+        let says = json!({"id": id("a/says"), "name": "says", "components": [lines(&["one"])]});
+        whole["objects"].as_array_mut().unwrap().push(says);
+        (path, whole.to_string().into_bytes())
+    };
+    let shows = |seconds: f64| {
+        let (path, text) = blinks(seconds);
+        room.texts.lock().unwrap().insert(path, text);
+        room.start(json!({"scene": id("a")}))
+    };
+    assert_eq!(shows(1.0)["flashes"], json!([]));
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(room.told(json!({"play": "now"}))["flashes"], json!([]));
+
+    shows(0.15);
+    let state = room.until("the warning", |state| state["flashes"] != json!([]));
+    assert_eq!(
+        state["flashes"],
+        json!([{"scene": id("a"), "kind": "light"}])
+    );
+    assert_eq!(state["problems"], json!([]));
+    // It is gone as soon as the author has made it slower.
+    let (path, text) = blinks(1.0);
+    room.change(|texts| {
+        texts.insert(path, text);
+    });
+    room.until("the new scene", |state| state["flashes"] == json!([]));
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(room.told(json!({"play": "now"}))["flashes"], json!([]));
 }

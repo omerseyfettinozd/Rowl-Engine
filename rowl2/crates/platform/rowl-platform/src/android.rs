@@ -81,6 +81,37 @@ pub fn share(app: &AndroidApp, text: &str) -> Result<(), jni::errors::Error> {
     })
 }
 
+/// Lets a program that reads the screen aloud ask what there is in the view of the activity.
+pub(crate) fn reader(
+    app: &AndroidApp,
+    look: impl accesskit::ActivationHandler + Send + 'static,
+    ask: impl accesskit::ActionHandler + Send + 'static,
+) -> Result<accesskit_android::InjectingAdapter, jni::errors::Error> {
+    /// `android.R.id.content`: the view that holds that of the activity.
+    const CONTENT: i32 = 0x0102_0002;
+    // SAFETY: as in `share`.
+    let machine = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast()) };
+    let activity = app.activity_as_ptr();
+    machine.attach_current_thread(|env: &mut Env<'_>| {
+        // SAFETY: as in `share`.
+        let activity = unsafe { JObject::from_raw(env, activity.cast()) };
+        let activity = std::mem::ManuallyDrop::new(activity);
+        let view = env.call_method(
+            &*activity,
+            jni_str!("findViewById"),
+            jni_sig!("(I)Landroid/view/View;"),
+            &[JValue::Int(CONTENT)],
+        )?;
+        let view = view.l()?;
+        if view.is_null() {
+            return Err(jni::errors::Error::NullPtr("the view of the activity"));
+        }
+        Ok(accesskit_android::InjectingAdapter::new(
+            env, &view, look, ask,
+        ))
+    })
+}
+
 /// The file that the player opened with this program, if that is how it was started.
 pub fn opened_with(app: &AndroidApp) -> Result<Option<Box<dyn RandomRead>>, Box<dyn Error>> {
     // The system starts the program with the same file again when somebody comes back to it.

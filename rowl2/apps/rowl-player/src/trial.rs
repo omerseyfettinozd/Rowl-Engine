@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use rowl_platform::reader::Told;
 use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
 
 use rowl_stage::Player;
@@ -215,6 +216,10 @@ impl WindowApp for Trial {
         if let Some(at) = self.pressed.take() {
             self.answers.push(at.elapsed());
         }
+    }
+
+    fn told(&mut self, window: &Window) -> Told {
+        self.player.told(window)
     }
 }
 

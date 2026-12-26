@@ -36,6 +36,8 @@ pub(crate) struct Place {
     pub shut: bool,
     /// What it is called.
     pub name: String,
+    /// The same for who only hears it, also when the author gave it no name.
+    pub said: String,
     show: Show,
     color: Color,
     radius: f32,
@@ -132,6 +134,10 @@ pub(crate) fn places(play: &Play, mut open: usize, hand: Option<&str>) -> Vec<Pl
             open: number,
             waits,
             shut,
+            said: match name.trim() {
+                "" => object.name.clone(),
+                name => name.to_owned(),
+            },
             name,
             show: match data.text("show") {
                 "always" => Show::Always,

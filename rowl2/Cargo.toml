@@ -23,6 +23,7 @@ unic-langid = "0.9.6"
 sys-locale = "0.3.2"
 # Pinned exactly: only rowl-scene may use it, and an upgrade is a job of its own (ADR 0002).
 bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
+rowl-a11y = { path = "crates/systems/rowl-a11y" }
 rowl-anim = { path = "crates/systems/rowl-anim" }
 rowl-audio = { path = "crates/systems/rowl-audio" }
 rowl-basis = { path = "crates/core/rowl-basis" }
@@ -91,6 +92,10 @@ toml = "1.2"
 wgpu = "31.0.1"
 # Only rowl-platform may use it.
 winit = "0.30"
+# For programs that read the screen aloud (K17). Only rowl-platform may use them.
+accesskit = "0.25.2"
+accesskit_winit = "0.34.3"
+accesskit_android = { version = "0.10.0", features = ["embedded-dex"] }
 raw-window-handle = "0.6.2"
 # The clock of the standard library does not work in browsers.
 web-time = "1.1"
@@ -180,5 +185,6 @@ vello_common.opt-level = 3
 glifo.opt-level = 3
 
 [patch.crates-io]
-# See its ROWL.md.
+# See the ROWL.md of each.
+accesskit_android = { path = "vendor/accesskit_android" }
 android-activity = { path = "vendor/android-activity" }

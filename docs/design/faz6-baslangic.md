@@ -52,7 +52,8 @@
 | 130 | `f935ba8` | Galeri ve müzik odası; kapı 17/17 |
 | 131 | `2031f80` | Açılan sonlar ve bölüm seçme; kapı 17/17 |
 | 132 | `681ee1f` | Blok betik çekirdeği, `rowl.var_change`; kapı 17/17 |
-| 133 | bu commit | Blok paneli, bloklarla koşul |
+| 133 | `6caa195` | Blok paneli, bloklarla koşul; kapı 17/17 |
+| 134 | bu commit | Erişilebilirlik: ekran okuyucu, parlama uyarısı, yazıların yeri, editörde klavye turu |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -140,3 +141,16 @@
 - **Motor:** `blocks` yanıtı her bloğun satırını da verir (`lines`); ortadaki "burada bitir" `do return end` yazılır; boş kod bloğu metne yazılmaz.
 - **Sınama:** 40 tohumla rastgele blok işlemi her adımda geçerli betik verir (geliştirirken 400 tohum, 16.000 adım); fare, klavye ve telefon boyu arayüz sınamaları; gerçek pencerede deneme.
 - **Sınır:** çalıştırılınca bozuk çıkacak blok kaydedilmez, neyin eksik olduğu söylenir ve düzelene kadar ekranda bekler. Dokunma yalnız öykünmeyle sınandı.
+
+### İş 134: erişilebilirlik (2026-12-26)
+
+- **Ekran okuyucu:** oyun ne gösteriyorsa sistemin okuyucusuna da anlatır: konuşma, seçenekler, menüler, tıklanabilir alanlar, resim açıklamaları. Yeni satır kendiliğinden okunur; okuyucuyla düğmeye basılır, kaydırgaç ayarlanır, sayfa ilerletilir. Kimse dinlemiyorsa hiçbir iş yapılmaz (tarayıcı bunu söylemez, orada hep hazır durur).
+- **Yol:** `rowl-stage` (`aloud.rs`) anlatır, `rowl-platform` (`reader`) iletir. Masaüstü ve iOS AccessKit, Android AccessKit'in kendi köprüsü, tarayıcı ise tuvalin üstünde görünmeyen gerçek sayfa öğeleri.
+- **Resme açıklama:** `rowl.sprite` içinde `about` (çevrilir). Boşsa resim okunmaz.
+- **AccessKit yaması** (`vendor/accesskit_android`): Android 9'da oyun açılışta çöküyordu, çünkü gömülü sınıfın yükleyicisi sistem sınıflarını bulamıyordu. Okuyucu hiç açılamazsa oyun yine de sürer.
+- **Parlama:** editörde oynanırken gösterilen kareler ölçülür (WCAG 2.2, 2.3.1: saniyede üçten çok parlama, doymuş kırmızı ayrı). Aşan sahnenin adı Oyun panelinde yazar, düzeltilince kalkar. Yazar içindir, sertifika değildir.
+- **Uyarı ekranı:** hazır `warning` ekranı kendiliğinden gösterilmez. Yazar oyununa eklerse başlıktan önce, oyuncu kapatana kadar bir kez çıkar; içinden "Hareketi azalt" açılabilir.
+- **Yazılar üstte:** oyuncu ayarı `text_on_top`. Konuşma kutusu üste geçer, altında kalacak seçenekler aşağı iner; yer yoksa yazarın düzeni bozulmaz. Yazarın kendi `talk` ekranını etkilemez.
+- **Editör:** F6 ve Shift+F6 görünen paneller arasında gezer. Bütün panellere Tab ile girilip çıkılır; uzun metin kutusunda Tab artık yazı değil geçiştir, sahnede son nesneden sonra dışarı çıkar. Adsız arama kutuları adlandırıldı.
+- **Sınama:** Linux'ta gerçek erişilebilirlik ağacından, Android 9 öykünücüsünde ve Chrome ile Firefox'ta oyun yalnız okuyucu arayüzüyle oynandı. Editör sınaması 27 panelin hepsini iki yönde Tab ile dolaşır.
+- **Sınır:** gerçek Orca, TalkBack, NVDA ve VoiceOver ile denenmedi; Windows, macOS ve iOS yalnız derlendi. Android'de parmakla gezerek keşfetme çalışmayabilir, sırayla gezme çalışır. Betik kodu yazılırken Tab girinti yapar, dışarı F6 ile çıkılır.

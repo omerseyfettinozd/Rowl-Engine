@@ -14,6 +14,7 @@ pub mod menu;
 mod pad;
 mod path;
 mod random_read;
+pub mod reader;
 mod sink;
 mod storage;
 mod time;

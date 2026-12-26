@@ -44,6 +44,7 @@ public sealed class TreePanel : UserControl
         AutomationProperties.SetName(list, model.NewName);
 
         var search = new TextBox { PlaceholderText = Words.Get("Tree.Search"), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(search, search.PlaceholderText);
         search.TextChanged += (_, _) => model.Query = search.Text ?? "";
         search.GotFocus += (_, _) => model.IsWriting = true;
         search.LostFocus += (_, _) => model.IsWriting = writing is not null;

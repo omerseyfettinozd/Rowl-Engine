@@ -77,6 +77,16 @@ public sealed record Desk(IReadOnlyList<Workspace> Workspaces, string Current, I
         || (Now.Full ?? panel) == panel
         && (Now.Loose.Any(loose => loose.Panel == panel) || Now.Tiles?.BoxOf(panel)?.Front == panel);
 
+    /// <summary>The panel after the one that the author is in, or before it, of those that are seen; null if there is no other.</summary>
+    public string? After(int by)
+    {
+        // Loose ones come to the front when they are used, and the way has to stay the same.
+        var seen = (Now.Tiles?.Boxes(new Area(0, 0, 1, 1)).Select(box => box.Box.Front) ?? [])
+            .Concat(Now.Loose.Select(loose => loose.Panel).Order(StringComparer.Ordinal)).Where(IsSeen).ToList();
+        var at = Now.Focus is { } focus ? seen.IndexOf(focus) : -1;
+        return seen.Count == 0 || seen.Count == 1 && at == 0 ? null : seen[at < 0 ? 0 : (at + by + seen.Count) % seen.Count];
+    }
+
     public Desk GoTo(string workspace) => Workspaces.Any(one => one.Id == workspace) ? this with { Current = workspace } : this;
 
     /// <summary>A new workspace, which is seen at once.</summary>

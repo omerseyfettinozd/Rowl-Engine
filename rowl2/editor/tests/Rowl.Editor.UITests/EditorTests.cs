@@ -1045,6 +1045,103 @@ public sealed class EditorTests : IDisposable
         Click(shape);
     }
 
+    /// <summary>What a program that reads the screen says for a control.</summary>
+    private static string NameOf(Control control) => Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(control).GetName() ?? "";
+
+    /// <summary>Nobody needs a mouse: Tab goes through every panel and comes out again, and everything on the way has a name.</summary>
+    [AvaloniaFact]
+    public async Task Every_panel_is_reached_and_left_with_the_keyboard()
+    {
+        await Open();
+        var troubles = new List<string>();
+        Control? At() => window.FocusManager?.GetFocusedElement() as Control;
+        async Task Settle()
+        {
+            await Task.Delay(30);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        foreach (var info in shell.Registry.All)
+        {
+            var panel = info.Id;
+            shell.Arrange(desk => desk.Open(panel, shell.Room).ToggleFull(panel));
+            await Settle();
+            var ways = new List<List<Control>>();
+            foreach (var (by, held) in new[] { ("Tab", RawInputModifiers.None), ("Shift+Tab", RawInputModifiers.Shift) })
+            {
+                var box = All<BoxView>().Single(one => one.IsEffectivelyVisible);
+                box.Handle.Focus();
+                var (seen, inside) = (new HashSet<Control>(), 0);
+                ways.Add([]);
+                var last = At();
+                for (var turns = 0; turns < 400; turns++)
+                {
+                    window.KeyPressQwerty(PhysicalKey.Tab, held);
+                    window.KeyReleaseQwerty(PhysicalKey.Tab, held);
+                    var now = At();
+                    if (now is null || now == last)
+                    {
+                        troubles.Add($"{panel} {by}: stuck at {last?.GetType().Name} “{(last is null ? "" : NameOf(last))}”");
+                        break;
+                    }
+                    last = now;
+                    if (!seen.Add(now))
+                    {
+                        break;
+                    }
+                    inside += box.IsVisualAncestorOf(now) ? 1 : 0;
+                    if (box.IsVisualAncestorOf(now))
+                    {
+                        ways[^1].Add(now);
+                    }
+                    if (!now.IsEffectivelyVisible)
+                    {
+                        troubles.Add($"{panel} {by}: {now.GetType().Name} “{NameOf(now)}” is not seen");
+                    }
+                    if (string.IsNullOrWhiteSpace(NameOf(now)))
+                    {
+                        troubles.Add($"{panel} {by}: {now.GetType().Name} in {now.GetVisualAncestors().OfType<UserControl>().FirstOrDefault()?.GetType().Name} [{string.Join(' ', now.Classes)}] has no name");
+                    }
+                }
+                if (!seen.Any(one => !box.IsVisualAncestorOf(one) && one != box))
+                {
+                    troubles.Add($"{panel} {by}: nobody comes out ({seen.Count} seen)");
+                }
+                if (inside == 0)
+                {
+                    troubles.Add($"{panel} {by}: nobody comes in");
+                }
+            }
+            // Lists are entered at the selected row on one way and at the last one on the other; here is none.
+            if (panel == BuiltInPanels.Inspector)
+            {
+                Assert.Equal(ways[0].Select(NameOf).Order(), ways[1].Select(NameOf).Order());
+            }
+            shell.Arrange(desk => desk.LeaveFull());
+        }
+        // F6 goes round through all that are seen, also out of the game, which takes the other keys.
+        shell.Arrange(desk => desk.GoTo("scene"));
+        await Settle();
+        var first = shell.Desk.Now.Focus;
+        var round = new List<string?>();
+        do
+        {
+            window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.None);
+            await Settle();
+            var now = shell.Desk.Now.Focus;
+            round.Add(now);
+            if (At()?.FindAncestorOfType<BoxView>(includeSelf: true)?.Front != now)
+            {
+                troubles.Add($"F6: {now} is not where the keys are");
+            }
+        }
+        while (round[^1] != first && round.Count < 20);
+        Assert.Equal(shell.Registry.All.Select(one => one.Id).Where(shell.Desk.IsSeen).Order(), round.Order());
+        window.KeyPressQwerty(PhysicalKey.F6, RawInputModifiers.Shift);
+        Assert.Equal(round.Count > 1 ? round[^2] : first, shell.Desk.Now.Focus);
+        Assert.True(troubles.Count == 0, string.Join('\n', troubles.Distinct()));
+    }
+
     [AvaloniaFact]
     public async Task Sounds_are_heard_and_mixed()
     {

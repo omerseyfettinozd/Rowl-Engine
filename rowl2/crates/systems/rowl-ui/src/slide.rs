@@ -94,6 +94,14 @@ impl Piece {
         Some(self.set(from + part * (to - from), range, action))
     }
 
+    /// A slider that is so far, from 0 to 1.
+    pub fn put(&self, part: f32) -> Option<Action> {
+        let action = self.action.as_ref().filter(|_| part.is_finite())?;
+        let range @ [from, to, _] = range(action);
+        let part = f64::from(part.clamp(0.0, 1.0));
+        Some(self.set(from + part * (to - from), range, action))
+    }
+
     /// The nearest value that the slider can have.
     fn set(&self, value: f64, [from, to, step]: [f64; 3], action: &Action) -> Action {
         let steps = ((value.clamp(from, to) - from) / step).round();

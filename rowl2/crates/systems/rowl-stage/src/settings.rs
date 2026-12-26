@@ -29,6 +29,8 @@ pub struct Settings {
     pub text_scale: f32,
     /// `high_contrast`: black and white letters on full colors, and nothing shines through.
     pub high_contrast: bool,
+    /// `text_on_top`: the box of what is said is at the upper edge of the picture.
+    pub text_on_top: bool,
     /// `duck`: how loud the music is while somebody speaks, from 0 to 1. `duck_down` and `duck_up`:
     /// the seconds until it is that quiet, and until it is as before.
     pub duck: Duck,
@@ -46,6 +48,7 @@ impl Default for Settings {
             reduced_motion: false,
             text_scale: 1.0,
             high_contrast: false,
+            text_on_top: false,
             duck: Duck::default(),
         }
     }
@@ -82,6 +85,7 @@ impl Settings {
             reduced_motion: yes("reduced_motion"),
             text_scale: number("text_scale", [0.75, 2.0]),
             high_contrast: yes("high_contrast"),
+            text_on_top: yes("text_on_top"),
             duck,
         }
     }
@@ -99,6 +103,7 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         reduced_motion,
         text_scale,
         high_contrast,
+        text_on_top,
         duck: Duck { to, down, up },
     } = Settings::of(values);
     let mut known = BTreeMap::from([
@@ -114,6 +119,7 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         ("reduced_motion".to_owned(), Value::Bool(reduced_motion)),
         ("text_scale".to_owned(), Value::Float(text_scale.into())),
         ("high_contrast".to_owned(), Value::Bool(high_contrast)),
+        ("text_on_top".to_owned(), Value::Bool(text_on_top)),
         ("duck".to_owned(), Value::Float(to.into())),
         ("duck_down".to_owned(), Value::Float(down.into())),
         ("duck_up".to_owned(), Value::Float(up.into())),

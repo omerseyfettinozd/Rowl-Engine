@@ -443,6 +443,12 @@
     },
     "rowl.sprite": {
       "fields": {
+        "about": {
+          "type": "text"
+        },
+        "about_content_id": {
+          "type": "id"
+        },
         "fit": {
           "type": "enum",
           "values": [

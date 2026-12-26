@@ -11,6 +11,7 @@ using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Indentation;
 using AvaloniaEdit.Rendering;
+using Rowl.Editor.Core;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Panels;
@@ -45,6 +46,7 @@ internal sealed class CodeEditor
         // The project has its own steps to take back.
         Editor.Document.UndoStack.SizeLimit = 0;
         var area = Editor.TextArea;
+        Avalonia.Automation.AutomationProperties.SetName(area, Words.Get("Code.Editor"));
         area.IndentationStrategy = new Indents();
         var view = area.TextView;
         view.Margin = new Thickness(6, 0, 0, 0);

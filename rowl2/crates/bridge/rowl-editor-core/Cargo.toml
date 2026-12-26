@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+rowl-a11y.workspace = true
 rowl-audio.workspace = true
 rowl-game.workspace = true
 rowl-history.workspace = true

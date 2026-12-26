@@ -8,6 +8,9 @@ exempt = ["xtask"]
 
 # External crates that only one crate may depend on.
 [owned]
+accesskit = "rowl-platform"
+accesskit_android = "rowl-platform"
+accesskit_winit = "rowl-platform"
 bevy_ecs = "rowl-scene"
 cpal = "rowl-audio"
 git2 = "rowl-share"

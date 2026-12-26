@@ -86,6 +86,10 @@ public sealed partial class GameViewModel : PanelViewModel, IDoes
     [ObservableProperty]
     public partial string Says { get; private set; } = "";
 
+    /// <summary>Warns of scenes that can harm players who are sensitive to light.</summary>
+    [ObservableProperty]
+    public partial string? Danger { get; private set; }
+
     [ObservableProperty]
     public partial IReadOnlyList<GameLanguage> Languages { get; private set; } = [];
 
@@ -272,6 +276,8 @@ public sealed partial class GameViewModel : PanelViewModel, IDoes
     {
         var state = State;
         FillVariables(state);
+        var flashes = state.Flashes.Select(one => outline?.Scenes.FirstOrDefault(scene => scene.Id == one.Scene)?.Title ?? one.Scene).ToList();
+        Danger = flashes.Count == 0 ? null : Words.Get("Game.Flashes", string.Join(", ", flashes));
         if (!state.Running)
         {
             turn++;

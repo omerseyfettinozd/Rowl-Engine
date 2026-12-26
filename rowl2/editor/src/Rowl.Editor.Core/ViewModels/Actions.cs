@@ -120,6 +120,11 @@ public static class DeskActions
             var by = towards is PanelSide.Left or PanelSide.Above ? -Step : Step;
             Panel($"edge-{name}", $"Ctrl+Alt+{key}", (desk, panel) => desk.MoveEdge(panel, side is PanelSide.Above or PanelSide.Below, by, shell.Room));
         }
+        foreach (var (id, keys, by) in new[] { ("panel-next", "F6", 1), ("panel-before", "Shift+F6", -1) })
+        {
+            string? Next() => shell.Panels is null ? null : shell.Desk.After(by);
+            actions.Add(id, keys, () => shell.Arrange(desk => desk.FocusOn(Next()!)), () => Next() is not null);
+        }
         Panel("full", "Alt+F", (desk, panel) => desk.ToggleFull(panel));
         Panel("loose", "Alt+Space", (desk, panel) => desk.Now.Loose.Any(loose => loose.Panel == panel)
             ? desk.Fasten(panel, shell.Room)

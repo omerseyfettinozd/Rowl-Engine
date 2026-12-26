@@ -13,11 +13,14 @@ use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopBuilder};
+use winit::event_loop::{
+    ActiveEventLoop, ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy,
+};
 use winit::keyboard::{KeyCode, NativeKeyCode, PhysicalKey};
 use winit::window::{Fullscreen, WindowId};
 
 use crate::input::{Button, Pointer, PointerKind, Raw};
+use crate::reader::{Ask, Reader, Told};
 
 /// The mouse is always this pointer; fingers have other kinds.
 const MOUSE: Pointer = Pointer {
@@ -61,6 +64,21 @@ pub enum WindowInput {
     Close,
     /// The player lets a file go over it.
     Dropped(PathBuf),
+    /// A program that reads the screen aloud wants something.
+    Asked(Ask),
+}
+
+/// What comes to the window from elsewhere. Android has no controllers here, and a browser never
+/// tells whether somebody listens.
+#[cfg_attr(any(target_os = "android", target_arch = "wasm32"), allow(dead_code))]
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Sent {
+    /// A button of a game controller.
+    Key(Key),
+    /// See [`WindowInput::Asked`].
+    Ask(Ask),
+    /// Somebody wants to know what there is; only to wake up.
+    Look,
 }
 
 /// A key that goes down or up.
@@ -101,6 +119,9 @@ pub trait WindowApp {
     fn update(&mut self, window: &Window, now: Duration) -> Next;
     /// Draw.
     fn draw(&mut self, window: &Window);
+    /// What there is, for a program that reads the screen aloud. Only asked while there is one,
+    /// after each [`WindowApp::update`].
+    fn told(&mut self, window: &Window) -> Told;
 }
 
 /// Why there is no window.
@@ -204,7 +225,7 @@ pub fn run_android(
 }
 
 fn run_with(
-    mut events: EventLoopBuilder<Key>,
+    mut events: EventLoopBuilder<Sent>,
     settings: WindowSettings,
     app: impl WindowApp + 'static,
 ) -> Result<(), WindowError> {
@@ -213,10 +234,12 @@ fn run_with(
     #[cfg(not(target_os = "android"))]
     {
         let door = events.create_proxy();
-        crate::pad::listen(move |key| door.send_event(key).is_ok());
+        crate::pad::listen(move |key| door.send_event(Sent::Key(key)).is_ok());
     }
     #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut runner = Runner {
+        door: events.create_proxy(),
+        reader: None,
         settings,
         app,
         window: None,
@@ -237,6 +260,9 @@ fn run_with(
 }
 
 struct Runner<A> {
+    door: EventLoopProxy<Sent>,
+    /// It has to go before the window does.
+    reader: Option<Reader>,
     settings: WindowSettings,
     app: A,
     window: Option<Window>,
@@ -252,17 +278,23 @@ impl<A: WindowApp> Runner<A> {
             let lost = WindowInput::Pointer(Raw::FocusLost);
             self.app.input(&window, now, lost);
             self.app.closed();
+            // On a phone it belongs to the activity, which stays.
+            if !cfg!(target_os = "android") {
+                self.reader = None;
+            }
         }
     }
 }
 
-impl<A: WindowApp> ApplicationHandler<Key> for Runner<A> {
+impl<A: WindowApp> ApplicationHandler<Sent> for Runner<A> {
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
         }
         let attributes = winit::window::Window::default_attributes()
             .with_title(&self.settings.title)
+            // Whoever reads it aloud has to be told before it is there.
+            .with_visible(false)
             .with_fullscreen(
                 self.settings
                     .fullscreen
@@ -296,6 +328,10 @@ impl<A: WindowApp> ApplicationHandler<Key> for Runner<A> {
         };
         match events.create_window(attributes) {
             Ok(window) => {
+                if self.reader.is_none() {
+                    self.reader = Reader::open(events, &window, &self.door);
+                }
+                window.set_visible(true);
                 let window = self.window.insert(Window(Arc::new(window)));
                 self.app.opened(window);
                 window.redraw();
@@ -308,13 +344,16 @@ impl<A: WindowApp> ApplicationHandler<Key> for Runner<A> {
     }
 
     /// A button of a game controller. Those come to every program, whatever the player looks at.
-    fn user_event(&mut self, _: &ActiveEventLoop, key: Key) {
-        if let Some(window) = &self.window
-            && (window.0.has_focus() || !key.down)
-        {
-            let now = self.started.elapsed();
-            self.app.input(window, now, WindowInput::Key(key));
-        }
+    fn user_event(&mut self, _: &ActiveEventLoop, sent: Sent) {
+        let Some(window) = &self.window else {
+            return;
+        };
+        let input = match sent {
+            Sent::Key(key) if window.0.has_focus() || !key.down => WindowInput::Key(key),
+            Sent::Ask(ask) => WindowInput::Asked(ask),
+            Sent::Key(_) | Sent::Look => return,
+        };
+        self.app.input(window, self.started.elapsed(), input);
     }
 
     fn suspended(&mut self, _: &ActiveEventLoop) {
@@ -329,6 +368,9 @@ impl<A: WindowApp> ApplicationHandler<Key> for Runner<A> {
         let Some(window) = &self.window else {
             return;
         };
+        if let Some(reader) = &mut self.reader {
+            reader.see(&window.0, &event);
+        }
         if event == WindowEvent::RedrawRequested {
             self.app.draw(window);
             return;
@@ -348,7 +390,11 @@ impl<A: WindowApp> ApplicationHandler<Key> for Runner<A> {
             events.set_control_flow(ControlFlow::Wait);
             return;
         };
-        match self.app.update(window, self.started.elapsed()) {
+        let next = self.app.update(window, self.started.elapsed());
+        if let Some(reader) = &mut self.reader {
+            reader.tell(|| self.app.told(window));
+        }
+        match next {
             Next::Wait => events.set_control_flow(ControlFlow::Wait),
             Next::After(time) => events.set_control_flow(ControlFlow::wait_duration(time)),
             Next::End => events.exit(),

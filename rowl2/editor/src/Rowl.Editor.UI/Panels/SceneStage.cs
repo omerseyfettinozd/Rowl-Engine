@@ -478,8 +478,8 @@ public sealed class SceneStage : Control
             case var _ when isPlain && isArrow:
                 model.Nudge(e.Key == Key.Left ? -far : e.Key == Key.Right ? far : 0, e.Key == Key.Up ? -far : e.Key == Key.Down ? far : 0);
                 break;
-            // Escape lets go of the objects, and then it leads out of here again.
-            case Key.Tab when isPlain && model.Selected is not null:
+            // Behind the last object, and when none is selected, it leads out of here.
+            case Key.Tab when isPlain && model.Selected is not null && model.HasNext(far == 1 ? 1 : -1):
                 model.Step(far == 1 ? 1 : -1);
                 break;
             case Key.PageDown when isPlain:

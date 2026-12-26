@@ -41,6 +41,7 @@ public sealed class GameView : UserControl
     private readonly ToggleButton watch = new() { Classes = { "tab" }, Content = new Icon { Kind = "Var", Size = 14 } };
     private readonly TextBlock notice = new() { Classes = { "mistake" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4) };
     private readonly TextBlock stale = new() { Classes = { "warning" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4) };
+    private readonly TextBlock danger = new() { Classes = { "warning" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4) };
     private readonly TextBlock empty = new()
     {
         Classes = { "second" },
@@ -109,6 +110,7 @@ public sealed class GameView : UserControl
             one.VerticalAlignment = VerticalAlignment.Center;
         }
         AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Assertive);
+        AutomationProperties.SetLiveSetting(danger, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(still, AutomationLiveSetting.Polite);
 
         var go = Rows.Small("Book", Words.Get("Game.Go"), () => _ = model.GoAsync());
@@ -128,8 +130,9 @@ public sealed class GameView : UserControl
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(notice, Dock.Top);
         DockPanel.SetDock(stale, Dock.Top);
+        DockPanel.SetDock(danger, Dock.Top);
         DockPanel.SetDock(foot, Dock.Bottom);
-        Content = new DockPanel { Children = { bar, notice, stale, foot, side, new Panel { Margin = new Thickness(8), Children = { empty, surface } } } };
+        Content = new DockPanel { Children = { bar, notice, stale, danger, foot, side, new Panel { Margin = new Thickness(8), Children = { empty, surface } } } };
         SizeChanged += (_, _) => Show();
     }
 
@@ -185,6 +188,7 @@ public sealed class GameView : UserControl
         var problem = state.Stale is { } old ? Words.Get("Game.Stale", Words.Has($"Game.Stale.{old}") ? Words.Get($"Game.Stale.{old}") : old)
             : state.Problems is [var first, ..] ? Words.Get("Game.Problems", state.Problems.Count, first) : null;
         (stale.Text, stale.IsVisible) = (problem, problem is not null);
+        (danger.Text, danger.IsVisible) = (model.Danger, model.Danger is not null);
         empty.Text = Words.Get(room.IsStarting ? "Game.Starting" : "Game.Empty");
         empty.IsVisible = !isOn;
         foot.IsVisible = isOn && Bounds.Height >= 260;

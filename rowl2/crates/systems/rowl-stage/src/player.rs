@@ -2,17 +2,19 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use rowl_frame::{DrawList, Viewport};
+use rowl_frame::{DrawList, Rect, Viewport};
 use rowl_platform::input::{Button, Gesture, Gestures, PointerKind, Settings};
-use rowl_platform::window::{Key, Next, Window, WindowApp, WindowInput};
+use rowl_platform::reader::{Ask, Part, Told, Wanted};
+use rowl_platform::window::{Key as Pressed, Next, Window, WindowApp, WindowInput};
 use rowl_platform::{FileSource, RandomRead};
 use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Shown};
 
 use rowl_game::GameError;
 use rowl_schema::Value;
 use rowl_story::Story;
-use rowl_ui::{Action, Way};
+use rowl_ui::{Action, Key, Way};
 
+use crate::aloud::{self, Goal, Heard};
 use crate::bag::{Hud, has_items, takes_out};
 use crate::goals::Card;
 use crate::menus::{Menus, Wish};
@@ -292,6 +294,11 @@ impl Player {
         self.changed = true;
     }
 
+    /// Whether lines rush by.
+    pub fn skips(&self) -> bool {
+        self.talk.pace().skips()
+    }
+
     /// Everything stands still, or goes on; what is held in the game is let go of.
     pub fn hold(&mut self, window: &dyn Surface, on: bool, now: Duration) {
         self.rest(on);
@@ -561,7 +568,7 @@ impl Player {
             Some(Wish::Save(slot)) => {
                 let picture = self.small_picture();
                 let done = self.play.save_now(&slot, picture.as_deref());
-                self.menus.saved(&self.play, done);
+                self.menus.saved(&mut self.play, done);
                 self.go_on(now);
             }
             Some(Wish::Fullscreen) => self.fill_screen(window),
@@ -599,7 +606,7 @@ impl Player {
         if self.menus.name() == Some("title") {
             self.menus.show(&self.play, "quit");
         } else {
-            self.menus.close(&self.play);
+            self.menus.close(&mut self.play);
             self.go_on(now);
         }
         self.changed = true;
@@ -720,7 +727,7 @@ impl Player {
     }
 
     /// A key while a screen is open.
-    fn menu_key(&mut self, window: &dyn Surface, now: Duration, key: &Key) {
+    fn menu_key(&mut self, window: &dyn Surface, now: Duration, key: &Pressed) {
         self.settle();
         let none = |menus: &mut Menus| menus.view().is_some_and(|view| view.choose().is_none());
         let way = match key.code.as_str() {
@@ -1035,13 +1042,13 @@ impl Player {
         })
     }
 
-    fn key(&mut self, window: &dyn Surface, now: Duration, key: &Key) {
+    fn key(&mut self, window: &dyn Surface, now: Duration, key: &Pressed) {
         let own;
         let key = if key.code.starts_with("Gamepad") {
             let Some(code) = self.pad(&key.code) else {
                 return;
             };
-            own = Key {
+            own = Pressed {
                 code: code.to_owned(),
                 ..key.clone()
             };
@@ -1114,6 +1121,118 @@ impl Player {
             }
         }
         self.step(now);
+    }
+
+    /// Everything there is now, for a player who hears it.
+    fn aloud(&mut self) -> Vec<Heard> {
+        let mut heard = Vec::new();
+        if let Some(card) = self.card.view() {
+            let parts = card.parts().into_iter();
+            heard.extend(parts.map(|own| Heard {
+                live: true,
+                ..aloud::part("card", own, Goal::Nothing)
+            }));
+        }
+        let name = self.menus.name().map(str::to_owned);
+        if let Some((name, view)) = name.zip(self.menus.view()) {
+            heard.extend(aloud::menu(&name, view));
+        } else {
+            heard.extend(aloud::pictures(&self.play));
+            heard.extend(self.talk.aloud(&self.play));
+            heard.extend(self.hud.aloud());
+        }
+        heard
+    }
+
+    /// What there is in the window, for a program that reads the screen aloud.
+    pub fn told(&mut self, window: &dyn Surface) -> Told {
+        let size = self.play.size().map(|side| side as f32);
+        let view = Viewport::fit(size, window.size().map(|side| side as f32));
+        let heard = self.aloud();
+        let at = heard.iter().find(|own| own.chosen).map(|own| own.id);
+        let area = |area: Rect| {
+            view.map_or([0.0; 4], |view| {
+                let Rect { x, y, w, h } = area;
+                let [left, top] = [view.area.x, view.area.y];
+                let scale = view.scale;
+                [left + x * scale, top + y * scale, w * scale, h * scale]
+            })
+        };
+        let parts = heard.into_iter().map(|own| Part {
+            id: own.id,
+            kind: own.kind,
+            name: own.name,
+            about: own.about,
+            area: area(own.area),
+            enabled: own.enabled,
+            live: own.live,
+        });
+        Told {
+            title: self.play.title().to_owned(),
+            language: self.play.catalog().language().to_owned(),
+            parts: parts.collect(),
+            at,
+        }
+    }
+
+    /// A program that reads the screen aloud wants something.
+    fn asked(&mut self, window: &dyn Surface, now: Duration, ask: Ask) {
+        if self.menus.name().is_some() {
+            self.settle();
+        }
+        // It may be gone by now.
+        let Some(own) = self.aloud().into_iter().find(|own| own.id == ask.part) else {
+            return;
+        };
+        if let Goal::Part(key) = own.goal {
+            return self.ask_menu(window, now, &key, ask.what);
+        }
+        match (ask.what, own.goal) {
+            (Wanted::Press, _) if self.stop_skipping(now) => {}
+            (Wanted::Press, Goal::Next) => {
+                // All of it was read already.
+                if self.talk.typing(now) {
+                    self.finish_line(now);
+                }
+                self.advance(now);
+                self.step(now);
+            }
+            (Wanted::Press, Goal::Option(option)) => {
+                self.choose(now, option);
+                self.step(now);
+            }
+            (Wanted::Press, Goal::Does(action)) => self.act(window, now, &action),
+            (Wanted::Go, Goal::Option(option)) => {
+                self.talk.select(Some(option));
+                self.changed = true;
+            }
+            _ => {}
+        }
+    }
+
+    /// The same for a part of the screen that is open.
+    fn ask_menu(&mut self, window: &dyn Surface, now: Duration, key: &Key, what: Wanted) {
+        let Some(view) = self.menus.view() else {
+            return;
+        };
+        view.show_part(key);
+        self.changed = true;
+        if what == Wanted::Show {
+            return;
+        }
+        view.choose_part(key.part, key.rows.clone());
+        self.sliding = false;
+        let slid = match what {
+            Wanted::More => self.menus.slide(&mut self.play, Way::Right),
+            Wanted::Less => self.menus.slide(&mut self.play, Way::Left),
+            Wanted::Put(part) => self.menus.put(&mut self.play, part),
+            Wanted::Press => return self.press(window, now),
+            Wanted::Go | Wanted::Show => false,
+        };
+        if slid {
+            self.talk.refresh(&self.play, now);
+            self.changed = true;
+        }
     }
 
     /// Makes sure that the images of the scene are there, and one more.
@@ -1269,6 +1388,7 @@ impl Player {
                 }
             }
             WindowInput::Key(key) => self.key(window, now, &key),
+            WindowInput::Asked(ask) => self.asked(window, now, ask),
             WindowInput::Resized => {
                 if let Some(eyes) = &mut self.eyes
                     && let Some(canvas) = &mut eyes.canvas
@@ -1521,5 +1641,9 @@ impl WindowApp for Player {
 
     fn draw(&mut self, window: &Window) {
         self.draw(window);
+    }
+
+    fn told(&mut self, window: &Window) -> Told {
+        self.told(window)
     }
 }
