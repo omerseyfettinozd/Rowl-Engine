@@ -123,7 +123,7 @@ impl Model {
         let mut project = Json::Null;
         let (mut chapters, mut scenes, mut characters) = (Vec::new(), Vec::new(), Vec::new());
         let (mut styles, mut variables) = (Vec::new(), Vec::new());
-        let mut achievements = Vec::new();
+        let (mut achievements, mut items) = (Vec::new(), Vec::new());
         let mut start = None;
         for (path, file) in &self.read {
             match file {
@@ -162,6 +162,10 @@ impl Model {
                         json!({"id": own.id.to_string(), "name": own.name, "secret": own.secret})
                     }));
                 }
+                ProjectFile::Items(all) => items.extend(all.items.iter().map(|own| {
+                    json!({"id": own.id.to_string(), "name": own.name, "key": own.key,
+                        "icon": own.icon})
+                })),
                 ProjectFile::Scene(scene) => scenes.push((path, scene)),
                 _ => {}
             }
@@ -176,7 +180,7 @@ impl Model {
             .collect();
         json!({"project": project, "chapters": in_order(chapters), "scenes": scenes,
             "characters": characters, "styles": styles, "variables": variables,
-            "achievements": achievements})
+            "achievements": achievements, "items": items})
     }
 
     /// What somebody needs to see the whole story at once.

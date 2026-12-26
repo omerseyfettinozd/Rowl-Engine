@@ -88,6 +88,7 @@ fn project(scenes: Vec<(String, Json)>) -> ProjectSet {
             variable("text", "string", json!(""), "game"),
             variable("half", "float", json!(0.0), "game"),
             variable("love", "map<string,int>", json!({}), "game"),
+            variable("inventory", "list<string>", json!([]), "game"),
         ]}),
     );
     files.insert(
@@ -425,7 +426,7 @@ fn a_loaded_game_goes_on_without_enter_effects() {
     assert_eq!(gold(&story), Value::Int(42));
     let values = story.values(Scope::Game);
     assert_eq!(values.get(&id("gold")), Some(&Value::Int(42)));
-    assert_eq!((values.len(), values.get(&id("gone"))), (4, None));
+    assert_eq!((values.len(), values.get(&id("gone"))), (5, None));
     assert_eq!(story.values(Scope::Persistent).len(), 1);
     assert_eq!((story.trail().len(), story.history()), (2, &[entry][..]));
     story.advance();
@@ -1005,4 +1006,79 @@ fn places_in_a_scene_are_options_too() {
     // One that leads nowhere goes the way of the scene.
     assert!(story.choose(id("door")));
     assert_eq!(story.scene().unwrap().id, id("b"));
+}
+
+fn items(keys: &[&str]) -> (String, Json) {
+    let items: Vec<Json> = keys
+        .iter()
+        .map(|key| json!({"id": id(key).to_string(), "key": key, "name": key}))
+        .collect();
+    let file = json!({"format": "rowl.items/1", "items": items});
+    ("extras/items.json".into(), file)
+}
+
+#[test]
+fn a_key_is_found_and_opens_a_door() {
+    let spot = |name: &str, data: Json| component("rowl.hotspot", name, data);
+    let room = [
+        spot(
+            "door",
+            json!({"to": id("b").to_string(), "item": id("key").to_string(), "takes": true}),
+        ),
+        spot(
+            "carpet",
+            json!({"gives": id("key").to_string(), "stays": true}),
+        ),
+        spot("window", json!({"to": id("b").to_string()})),
+    ];
+    let end = || scene("b", &[lines("d", &["one"])], &[]);
+    let mut story = story(vec![scene("a", &room, &[]), end(), items(&["key"])]);
+    story.start();
+    // Who has no key sees the door, whatever the option says about conditions.
+    let shown = |story: &Story| menu(story).into_iter().map(|own| own.1).collect::<Vec<_>>();
+    assert_eq!(shown(&story), [Shown::Locked, Shown::Open, Shown::Open]);
+    assert!(!story.choose(id("door")));
+    // It is taken without leaving, and is there only once.
+    assert!(story.choose(id("carpet")));
+    assert_eq!(story.scene().unwrap().id, id("a"));
+    assert_eq!(story.bag().collect::<Vec<_>>(), ["key"]);
+    assert_eq!(shown(&story), [Shown::Open, Shown::Hidden, Shown::Open]);
+    assert!(!story.choose(id("carpet")));
+    assert!(story.choose(id("door")));
+    assert_eq!(story.scene().unwrap().id, id("b"));
+    assert!(!story.carries("key"));
+}
+
+#[test]
+fn items_that_nobody_knows_are_told() {
+    let spot = component(
+        "rowl.hotspot",
+        "door",
+        json!({"item": id("kye").to_string()}),
+    );
+    let codes = |files| {
+        let story = story(files);
+        let problems = story.book().problems().iter();
+        problems.map(|own| own.error.clone()).collect::<Vec<_>>()
+    };
+    let room = || scene("a", std::slice::from_ref(&spot), &[]);
+    let unknown = StoryError::UnknownItem(id("kye").to_string());
+    assert_eq!(codes(vec![room(), items(&["key"])]), [unknown]);
+    // The bag is a variable of the author.
+    let (path, mut file) = items(&["kye"]);
+    file["variable"] = json!("gold");
+    let no_bag = StoryError::NoBag("gold".to_owned());
+    assert_eq!(codes(vec![room(), (path, file)]), [no_bag]);
+}
+
+#[test]
+fn a_scene_goes_on_when_there_is_nothing_left_in_it() {
+    let carpet = json!({"to": id("b").to_string(), "gives": id("key").to_string(), "stays": true});
+    let carpet = [component("rowl.hotspot", "carpet", carpet)];
+    let end = scene("b", &[lines("d", &["one"])], &[]);
+    let mut story = story(vec![scene("a", &carpet, &[]), end, items(&["key"])]);
+    story.start();
+    assert!(story.choose(id("carpet")));
+    assert_eq!(story.scene().unwrap().id, id("b"));
+    assert_eq!(story.bag().collect::<Vec<_>>(), ["key"]);
 }

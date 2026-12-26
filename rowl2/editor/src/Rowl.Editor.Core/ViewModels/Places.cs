@@ -91,6 +91,10 @@ internal static class Places
         {
             return Bring(services, about, BuiltInPanels.Achievements);
         }
+        if (outline.Items.Any(one => one.Id == spot.About))
+        {
+            return Bring(services, about, BuiltInPanels.Items);
+        }
         if (spot.File.StartsWith("locales/", StringComparison.Ordinal))
         {
             var language = Path.GetFileNameWithoutExtension(spot.File);

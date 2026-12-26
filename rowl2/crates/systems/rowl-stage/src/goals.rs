@@ -17,8 +17,9 @@ use crate::shot::overlay;
 
 /// The screen that tells of a new achievement for a while.
 const CARD: &str = "unlocked";
-/// Its pictures of letters; the boxes, the menus and the author's own screen have others.
-const CARD_LETTERS: u64 = 4 << 32;
+/// Its pictures of letters; the boxes, the menus and the author's own screen have others, and so
+/// has what moves in the scene.
+const CARD_LETTERS: u64 = 5 << 32;
 /// Seconds that it stays if it does not say itself.
 const STAYS: f64 = 5.0;
 /// Seconds of its coming, and of its going.

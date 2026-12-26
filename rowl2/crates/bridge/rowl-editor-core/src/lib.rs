@@ -13,6 +13,7 @@ mod error;
 mod exporting;
 mod find;
 mod goals;
+mod items;
 mod json_edit;
 mod links;
 mod model;

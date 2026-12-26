@@ -3001,3 +3001,59 @@ fn a_mod_says_what_it_is_step_by_step() {
     assert_eq!(wrong(&mut book), known[..1]);
     book.check_steps();
 }
+
+#[test]
+fn items_are_made_copied_translated_and_looked_over() {
+    let (mut book, ..) = story();
+    let first = book.run(json!({"do": "add_item", "name": " Paslı Anahtar "}));
+    // The bag came with it, and one step takes both away.
+    let bag = |book: &mut Book| {
+        let outline = book.ask(json!({"ask": "outline"}));
+        let all = outline["variables"].as_array().unwrap().clone();
+        let bag = all.into_iter().find(|own| own["name"] == "inventory");
+        bag.map(|own| own["type"].as_str().unwrap().to_owned())
+    };
+    assert_eq!(bag(&mut book).as_deref(), Some("list<string>"));
+    book.run(json!({"do": "undo"}));
+    assert_eq!(bag(&mut book), None);
+    book.run(json!({"do": "redo"}));
+    let text = json!({"do": "set", "target": first, "path": "/text", "value": "Eski."});
+    book.run(text);
+    let second = book.run(json!({"do": "add_item", "name": "Paslı anahtar", "like": first}));
+    let (one, two) = (book.at(&first), book.at(&second));
+    assert_eq!(
+        (&one["key"], &two["key"], &two["text"]),
+        (
+            &json!("pasli_anahtar"),
+            &json!("pasli_anahtar_2"),
+            &json!("Eski.")
+        )
+    );
+    assert_ne!(one["text_content_id"], two["text_content_id"]);
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["items"].as_array().unwrap().len(), 2);
+    let found = |book: &mut Book| -> Vec<Json> {
+        let all = book.ask(json!({"ask": "problems"}));
+        let all = all.as_array().unwrap().iter();
+        let ours = all.filter(|one| one["file"] == "extras/items.json");
+        ours.map(|one| json!([one["code"], one["about"], one["at"]]))
+            .collect()
+    };
+    assert!(found(&mut book).is_empty());
+    let same = json!({"do": "set", "target": second, "path": "/key", "value": "pasli_anahtar"});
+    book.run(same);
+    assert_eq!(
+        found(&mut book),
+        [json!(["editor.same_item", second, "/key"])]
+    );
+    let languages = json!({"do": "set", "target": "file:project.rowl.json", "path": "/languages",
+        "value": ["tr", "en"]});
+    book.run(languages);
+    let told = book.ask(json!({"ask": "translations", "language": "en"}));
+    let told = told.as_array().unwrap().iter();
+    let ours: Vec<_> = told
+        .filter(|one| one["kind"] == "item")
+        .map(|one| one["own"].clone())
+        .collect();
+    assert_eq!(ours, ["Paslı Anahtar", "Eski.", "Paslı anahtar", "Eski."]);
+}

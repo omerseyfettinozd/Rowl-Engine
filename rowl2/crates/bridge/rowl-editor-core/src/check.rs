@@ -44,7 +44,7 @@ fn steps(path: &str) -> impl Iterator<Item = Step> {
 /// The name in a mistake of the story.
 fn what_of(error: &StoryError) -> Option<&str> {
     match error {
-        StoryError::Eval(EvalError::UnknownVariable(name)) => Some(name),
+        StoryError::Eval(EvalError::UnknownVariable(name)) | StoryError::NoBag(name) => Some(name),
         _ => None,
     }
 }
@@ -92,6 +92,7 @@ impl Model {
         let book = StoryBook::new(&set, &self.types);
         self.story_problems(&book, &mut problems);
         self.never_achieved(&Goals::new(&set, &book), &mut problems);
+        self.same_items(&mut problems);
         self.never_seen(&book, &mut problems);
         self.untranslated(&mut problems);
         Json::Array(problems)
@@ -280,6 +281,25 @@ impl Model {
             let code = error.code().to_string();
             let (what, bad) = (what_of(error), error.severity());
             problems.push(problem(&spot, &code, what, &error.to_string(), bad));
+        }
+    }
+
+    /// Items that nothing can tell from others.
+    fn same_items(&self, problems: &mut Vec<Json>) {
+        let mut known = BTreeSet::new();
+        for (path, file) in &self.read {
+            let ProjectFile::Items(all) = file else {
+                continue;
+            };
+            for (at, own) in all.items.iter().enumerate() {
+                if !known.insert(own.key.as_str()) {
+                    let spot = self.spot(path, &[key("items"), Step::Item(at), key("key")]);
+                    let message = format!("another item is called `{}` in conditions too", own.key);
+                    let what = Some(own.key.as_str());
+                    let code = "editor.same_item";
+                    problems.push(problem(&spot, code, what, &message, Severity::Warn));
+                }
+            }
         }
     }
 

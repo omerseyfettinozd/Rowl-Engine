@@ -312,6 +312,7 @@ public sealed partial class HistoryViewModel : PanelViewModel, IDoes
             "screen" => "UiPanel",
             "variables" => "Var",
             "achievements" => "Cup",
+            "items" => "Key",
             "locale" => "Translate",
             "asset" => file.File.EndsWith(".luau", StringComparison.Ordinal) ? "Code" : "Bag",
             _ => "Settings",
@@ -320,6 +321,7 @@ public sealed partial class HistoryViewModel : PanelViewModel, IDoes
         {
             "variables" => Words.Get("Panel.Variables"),
             "achievements" => Words.Get("Panel.Achievements"),
+            "items" => Words.Get("Panel.Items"),
             "locale" => Words.Get("History.Locale", file.Name),
             "screen" when Words.Has($"Screen.{file.Name}") => Words.Get($"Screen.{file.Name}"),
             _ => file.Name.Length > 0 ? file.Name : Path.GetFileName(file.File),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Text.Json.Nodes;
+using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
@@ -165,6 +166,49 @@ public sealed class StylesAndVariablesTests : IDisposable
         all.Do("remove");
         await Until(() => all.Rows.Count == 1 && all.Rows[0].Id == first.Id, "it is gone");
         Assert.Null(shell.Services!.Selection.Subject);
+    });
+
+    [Fact]
+    public void An_item_is_made_and_chosen_for_a_place() => With<ItemsViewModel>(BuiltInPanels.Items, async (shell, all, inspector) =>
+    {
+        Assert.Empty(all.Rows);
+        Do(all.New(), "Items.New");
+        await Until(() => all.Selected is not null && inspector.IsSettled && inspector.Components.Count == 1, "it is there");
+        var first = all.Selected!;
+        Assert.Equal(Words.Get("Item.Named", Words.Get("Items.Called")), inspector.Components[0].Title);
+        // What the player carries is kept in a variable, which came with it.
+        await UntilAsync(async () => (await shell.Services!.Project.OutlineAsync()).Variables.Any(one => one is { Name: "inventory", Type: "list<string>" }), "the bag");
+        all.Rename(first, "Paslı anahtar");
+        Field(inspector, "Item.Text").Text = "Eski.";
+        Field(inspector, "Item.Key").Text = "anahtar";
+        await Until(() => all.Selected is { Name: "Paslı anahtar", Detail: "anahtar" }, "its names");
+        await UntilAsync(async () => (await Text(shell, first.Id)).Contains("\"text\":\"Eski.\"", StringComparison.Ordinal), "what it is");
+
+        all.Do("duplicate");
+        await Until(() => all.Rows.Count == 2 && all.Selected?.Name == "Paslı anahtar 2", "another one");
+        Assert.Equal("pasli_anahtar_2", all.Selected!.Detail);
+        await Until(() => inspector.IsSettled && Field(inspector, "Item.Key").Text == "pasli_anahtar_2", "its values");
+        // Two with one name in conditions are the same for the game.
+        Field(inspector, "Item.Key").Text = "anahtar";
+        var issues = (IssuesViewModel)shell.Panels!.Get(BuiltInPanels.Issues);
+        await Until(() => issues.Rows.Any(one => one.Text == Words.Get("Issues.Code.editor.same_item", "anahtar")), "a warning");
+        all.Do("remove");
+        await Until(() => all.Rows.Count == 1 && issues.Rows.All(one => one.Issue.Code != "editor.same_item"), "it is gone");
+
+        // A place of the scene names it by what the author calls it.
+        var outline = await shell.Services!.Project.OutlineAsync();
+        var spot = new EngineCommand(new JsonObject
+        {
+            ["do"] = "add_object",
+            ["scene"] = outline.Scenes[0].Id,
+            ["name"] = "door",
+            ["components"] = new JsonArray(new JsonObject { ["type"] = "rowl.hotspot", ["data"] = new JsonObject { ["item"] = first.Id } }),
+        });
+        await shell.Services.Commands.DispatchAsync(spot);
+        shell.Services.Selection.SelectScene(outline.Scenes[0].Id);
+        shell.Services.Selection.SelectObject(spot.Made[0]);
+        await Until(() => inspector.IsSettled && inspector.Components.Any(one => one.Fields.Any(field => field.Label == Words.Get("Schema.Hotspot.Item"))), "the place");
+        Assert.Equal("Paslı anahtar", Field(inspector, "Schema.Hotspot.Item").Summary);
     });
 
     [Fact]

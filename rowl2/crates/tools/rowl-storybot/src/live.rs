@@ -23,6 +23,12 @@ pub(crate) fn live_variables(book: &StoryBook) -> BTreeMap<Id, Vec<bool>> {
             live[at].fill(true);
         }
         let options = scene.choice.iter().flat_map(|choice| &choice.options);
+        let mut packs = options.clone();
+        if packs.any(|option| option.needs.is_some() || option.gives.is_some())
+            && let Some(bag) = index(book.bag())
+        {
+            live[at][bag] = true;
+        }
         let ways = options.map(|option| (&option.when, option.to));
         let ways = ways.chain(scene.exits.iter().map(|exit| (&exit.when, Some(exit.to))));
         for (when, to) in ways {

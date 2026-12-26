@@ -11,6 +11,8 @@ public sealed record ProjectOutline(
     IReadOnlyList<StyleEntry> Styles, IReadOnlyList<VariableEntry> Variables)
 {
     public IReadOnlyList<AchievementEntry> Achievements { get => field ?? []; init; }
+
+    public IReadOnlyList<ItemEntry> Items { get => field ?? []; init; }
 }
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
@@ -28,6 +30,9 @@ public sealed record StyleEntry(string Id, string Name, string Path);
 public sealed record VariableEntry(string Id, string Name, string Type) : INamedEntry;
 
 public sealed record AchievementEntry(string Id, string Name, bool Secret) : INamedEntry;
+
+/// <param name="Key">What it is called in conditions.</param>
+public sealed record ItemEntry(string Id, string Name, string Key, string? Icon) : INamedEntry;
 
 /// <summary>Something that an author calls by a name.</summary>
 public interface INamedEntry

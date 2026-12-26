@@ -683,3 +683,47 @@ fn places_to_choose_look_as_they_did() {
     compare("spots", &picture(false));
     compare("spots-all", &picture(true));
 }
+
+#[test]
+fn a_bag_looks_as_it_did() {
+    let folder = game();
+    let icon = "asset:images/face.png";
+    let own = |name: &str, title: &str, text: &str, icon: Option<&str>| {
+        json!({"id": id(name).to_string(), "key": name, "name": title, "text": text,
+            "icon": icon})
+    };
+    folder.write(
+        "variables.json",
+        json!({"format": "rowl.variables/1", "variables": [{"id": id("bag").to_string(),
+            "name": "inventory", "type": "list<string>",
+            "default": ["coin", "key", "note", "coin"]}]}),
+    );
+    folder.write(
+        "extras/items.json",
+        json!({"format": "rowl.items/1", "items": [
+            own("key", "Paslı anahtar", "Halının altından çıktı. Eski bir kapıyı açıyor olmalı.",
+                Some(icon)),
+            own("note", "Yarım kalmış mektup", "", None),
+            own("coin", "Altın", "Üzerinde bir kuş var.", Some(icon))]}),
+    );
+    let place = json!({"position": [900, 200], "size": [200, 300]});
+    let door = json!({"text": "Kapı", "item": id("key").to_string(), "show": "always"});
+    let parts = [object(
+        "a",
+        "door",
+        &[("transform", place), ("hotspot", door)],
+    )];
+    let (path, room) = scene("a", &parts, &[]);
+    folder.write(&path, room);
+    let play = start(&folder, &Arc::default(), Some(id("a"))).unwrap();
+    let mut studio = Studio::open().unwrap();
+    let nothing = Data::new();
+    for name in ["bag", "hud"] {
+        let screen = ready_screens().find(|(own, _)| *own == name).unwrap().1;
+        let screen = Screen::from_json(screen.as_bytes()).unwrap();
+        let (mut view, complaints, _) = preview(&play, &screen, &nothing, &nothing);
+        assert!(complaints.is_empty(), "{complaints:?}");
+        let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
+        compare(&format!("own-{name}"), &picture);
+    }
+}

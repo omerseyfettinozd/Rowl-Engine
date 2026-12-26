@@ -285,6 +285,36 @@ object! {
 }
 
 object! {
+    /// `extras/items.json`: the things that a player can carry, in the order the bag shows.
+    #[derive(Default)]
+    Items = Items {
+        /// The variable that holds what the player carries, a list of [`Item::key`]; empty for
+        /// `inventory`.
+        variable "variable": String = omit(String::new()),
+        /// All of them.
+        items "items": Vec<Item> = omit(Vec::new()),
+    }
+}
+
+object! {
+    /// Something that a player can carry.
+    Item {
+        /// Identity of the item; translations of the name use it.
+        id "id": Id = required,
+        /// What stands in the list, and in conditions such as `has(inventory, "key")`.
+        key "key": String = required,
+        /// What the player reads.
+        name "name": String = required,
+        /// What the player is told about it.
+        text "text": String = omit(String::new()),
+        /// For translations of `text`.
+        text_id "text_content_id": Option<Id> = omit(None),
+        /// Its picture, such as `asset:images/key.png`.
+        icon "icon": Option<String> = omit(None),
+    }
+}
+
+object! {
     /// `extras/gallery.json`; its fields are not fixed yet and live in `extra`.
     #[derive(Default)]
     Gallery = Gallery {}

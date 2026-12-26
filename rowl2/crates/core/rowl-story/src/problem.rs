@@ -39,6 +39,10 @@ pub enum StoryError {
     SecondChoice,
     /// The time of the choice ends, but no option is for that; the first one is taken.
     NobodyLate,
+    /// No item has this id.
+    UnknownItem(String),
+    /// Items are used, but this variable for what the player carries is no list of texts.
+    NoBag(String),
     /// A line without `content_id`: saves find it only by its position.
     LineWithoutId,
     /// No option of the choice holds.
@@ -62,6 +66,8 @@ impl Coded for StoryError {
             StoryError::Refused(_) => "story.operation_refused",
             StoryError::SecondChoice => "story.second_choice",
             StoryError::NobodyLate => "story.nobody_late",
+            StoryError::UnknownItem(_) => "story.unknown_item",
+            StoryError::NoBag(_) => "story.no_bag",
             StoryError::LineWithoutId => "story.line_without_id",
             StoryError::AllFalse => "story.all_false",
             StoryError::NoWayOn => "story.no_way_on",
@@ -94,6 +100,13 @@ impl fmt::Display for StoryError {
             StoryError::SecondChoice => f.write_str("only the first choice of a scene is asked"),
             StoryError::NobodyLate => {
                 f.write_str("no option says what happens when time is over; the first one is taken")
+            }
+            StoryError::UnknownItem(key) => write!(f, "there is no item with the id `{key}`"),
+            StoryError::NoBag(name) => {
+                write!(
+                    f,
+                    "items need a variable `{name}` of the type `list<string>`"
+                )
             }
             StoryError::LineWithoutId => f.write_str("the line has no content id"),
             StoryError::AllFalse => f.write_str("no option of the choice holds"),

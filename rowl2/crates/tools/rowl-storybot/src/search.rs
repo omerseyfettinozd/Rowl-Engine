@@ -187,6 +187,8 @@ impl Search<'_> {
         self.forget(&mut story, scene);
         let mut key = scene.to_bytes().to_vec();
         key.push(u8::from(story.is_over()));
+        // Some places are chosen without leaving the scene.
+        key.push(u8::from(story.menu().is_some()));
         for scope in [Scope::Game, Scope::Persistent] {
             for value in story.values(scope).values() {
                 encode(value, &mut key);

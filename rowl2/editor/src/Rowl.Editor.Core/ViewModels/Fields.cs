@@ -286,6 +286,7 @@ internal sealed class FieldReader(ProjectOutline? outline, Func<string, bool, bo
             "ref:scene" => outline?.Scenes.FirstOrDefault(one => one.Id == value)?.Title,
             "ref:style" => outline?.Styles.FirstOrDefault(one => one.Id == value)?.Name,
             "ref:variable" => outline?.Variables.FirstOrDefault(one => one.Id == value)?.Name,
+            "ref:item" => outline?.Items.FirstOrDefault(one => one.Id == value)?.Name,
             "font" => value,
             _ => type.StartsWith("ref:", StringComparison.Ordinal) ? value : value[(value.LastIndexOfAny(['/', ':']) + 1)..],
         };

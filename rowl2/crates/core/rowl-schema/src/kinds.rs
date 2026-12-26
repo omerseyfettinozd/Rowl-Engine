@@ -23,6 +23,8 @@ pub enum Kind {
     Theme,
     /// The achievements document.
     Achievements,
+    /// The document of what a player can carry.
+    Items,
     /// The gallery document.
     Gallery,
     /// The music room document.
@@ -51,6 +53,7 @@ impl Kind {
         Kind::Screen,
         Kind::Theme,
         Kind::Achievements,
+        Kind::Items,
         Kind::Gallery,
         Kind::MusicRoom,
         Kind::EditorLayout,
@@ -73,6 +76,7 @@ impl Kind {
             Kind::Screen => "screen",
             Kind::Theme => "theme",
             Kind::Achievements => "achievements",
+            Kind::Items => "items",
             Kind::Gallery => "gallery",
             Kind::MusicRoom => "music-room",
             Kind::EditorLayout => "editor-layout",
@@ -133,6 +137,7 @@ pub fn kind_of_path(path: &str) -> Option<Kind> {
         ["locales", file] => suffix_stem(file, ".json").map(|_| Kind::Locale),
         ["schemas", file] => suffix_stem(file, ".json").map(|_| Kind::ComponentSchema),
         ["extras", "achievements.json"] => Some(Kind::Achievements),
+        ["extras", "items.json"] => Some(Kind::Items),
         ["extras", "gallery.json"] => Some(Kind::Gallery),
         ["extras", "music-room.json"] => Some(Kind::MusicRoom),
         _ => None,

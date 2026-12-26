@@ -503,3 +503,40 @@ fn being_too_slow_is_a_way_too() {
     assert_eq!(report.json["seen"]["options"], json!({"seen": 2, "all": 2}));
     assert_eq!(report.json["engine"]["ways"], 2);
 }
+
+#[test]
+fn a_key_is_looked_for_before_the_door() {
+    let spot = |name: &str, data: Json| {
+        let component = json!({"id": id(name), "type": "rowl.hotspot", "data": data});
+        json!({"id": id(&format!("{name}/object")), "name": name, "components": [component]})
+    };
+    let room = [
+        spot(
+            "door",
+            json!({"text": "door", "to": id("b"), "item": id("key"), "takes": true}),
+        ),
+        spot(
+            "carpet",
+            json!({"text": "carpet", "gives": id("key"), "stays": true}),
+        ),
+        spot("window", json!({"text": "window", "to": id("c")})),
+    ];
+    let mut files = files(vec![
+        scene("a", &room, &[]),
+        scene("b", &[], &[]),
+        scene("c", &[], &[]),
+    ]);
+    let items = json!({"format": "rowl.items/1", "items": [
+        {"id": id("key"), "key": "key", "name": "Key"}]});
+    files.insert("extras/items.json".into(), items.to_string().into_bytes());
+    let bag = json!({"format": "rowl.variables/1", "variables": [{"id": id("bag"),
+        "name": "inventory", "type": "list<string>", "default": [], "scope": "game"}]});
+    files.insert("variables.json".into(), bag.to_string().into_bytes());
+    let game = Game::new(files, Mods::default()).unwrap();
+    let walk = explore(&game, Limits::default());
+    let engine = play(&game, &walk, u64::MAX).unwrap();
+    let report = report(&game, &walk, &engine, &[]);
+    assert_eq!(found(&report), []);
+    assert_eq!(report.json["seen"]["options"], json!({"seen": 3, "all": 3}));
+    assert_eq!(report.json["seen"]["scenes"], json!({"seen": 3, "all": 3}));
+}

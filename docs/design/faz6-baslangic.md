@@ -28,8 +28,8 @@
 | İş | Ne | Bitti sayılır |
 |---|---|---|
 | 126 ✓ | Zamanlı seçim | Süre bitince yazarın seçtiği yol açılır; duraklatınca ve menüde süre durur; oyuncu süreyi uzatabilir ya da kapatabilir; bot iki yolu da gezer |
-| 127 | Tıklanabilir alanlar | Yazar sahnede alan çizer; fare, dokunma, klavye ve kumandayla seçilir; koşulla görünür |
-| 128 | Envanter ekranı | Eşya listesi `list<string>` değişkeninde; çanta paneli, eşyayı nesneye sürükleme ve sürüklemeden aynı işi yapma |
+| 127 ✓ | Tıklanabilir alanlar | Yazar sahnede alan çizer; fare, dokunma, klavye ve kumandayla seçilir; koşulla görünür |
+| 128 ✓ | Envanter ekranı | Eşya listesi `list<string>` değişkeninde; çanta paneli, eşyayı nesneye sürükleme ve sürüklemeden aynı işi yapma |
 | 129 | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
 | 130 | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
 | 131 | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
@@ -46,6 +46,8 @@
 | İş | Commit | Ne oldu |
 |---|---|---|
 | 126 | `a7a0702`, `ec1665a` | Zamanlı seçim, `meter` parçası; kapı 17/17 |
+| 127 | `cae159e` | Tıklanabilir alanlar |
+| 128 | bu commit | Eşyalar, çanta, hep duran ekran (`hud`) |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -63,3 +65,14 @@
 - **Yer:** çizimle aynı dönüşüm (kamera, paralaks, dönme, ölçek); tıklamada tersi alınır. Üst üste gelende öndeki seçilir. Kutu ve düğmeler her zaman öncedir.
 - **Klavye ve kumanda** düğmelerle alanları birlikte gezer; `show: never` olan da klavyeyle gelince görünür, yoksa klavye kullanan onu hiç bulamazdı. Oyuncu ayarı `show_spots` hepsini adlarıyla gösterir (dokunmatikte üstüne gelme yoktur).
 - **Yazarın `talk` ekranı:** `has_spot`, `spot` (üstüne gelinen alanın adı ya da kilit ipucu); `preferences` ekranında `has_spots`.
+
+### İş 128: eşyalar ve çanta (2026-12-26)
+
+- **Tanım:** `extras/items.json`: her eşyanın `name`, `text`, `icon` alanları ve `key` değeri (değişkende ve koşullarda duran kısa ad). Çanta bir `list<string>` değişkenidir; adı `variable` alanındadır, boşsa `inventory`. Editörde ilk eşya eklenince değişken de gelir. Koşul: `has(inventory, "anahtar")`. Mod kendi eşyasını ekler.
+- **Alan (`rowl.hotspot`):** `item` (gereken eşya), `by_itself` (çantadan çıkarmadan kullanılır), `takes` (kullanınca biter), `gives` (burada bulunur; oyuncu taşırken alan görünmez), `stays` (sahne sürer, soru yeniden sorulur). Eşya kimlikle gösterilir (`ref:item`); adı ya da `key` değeri değişince bağ kopmaz.
+- **Eşyası olmayan** alanı kilitli görür, `locked_hint` okunur. Hikâye yalnız çantaya bakar, bot bu yüzden yolu kendisi bulur; eşyayı eline alma zorunluluğu oyuncu katmanındadır.
+- **Kullanma:** çantada eşyaya basılır ya da eşya sürüklenir; çanta kapanır, eşya elde kalır. Doğru yere basınca, bırakınca ya da klavyeyle seçip Enter'a basınca kullanılır. Boş yere basmak, sağ tık ve Escape eşyayı çantaya koyar. Dokunmada liste kayıyorsa sürüklemek kaydırır, basmak yine alır. Kısayol `I`, kumandada sol tetik.
+- **Süre:** aynı sahnede bir şey almak süreyi yeniden başlatmaz.
+- **Ekranlar:** `bag` (çanta) ve `hud` (hikâyenin üstünde hep duran, düğmeleri çalışan ekran; hazırında yalnız çanta düğmesi var). Yazar ikisini de değiştirir, `hud` için `null` yazarsa hiç çıkmaz. Veriler: `items`, `bag_count`, `can_use`, `has_items`; düğme işi `hold`. Bunlar `talk` ekranında da vardır, çanta çubuğu oraya da konabilir.
+- **Uyarılar:** `story.unknown_item`, `story.no_bag`, `editor.same_item`.
+- **Düzeltilen eski hata:** başarım kartının harfleri sahne geçişinin resmiyle aynı doku numarasındaydı; kart bir kare sonra yazısız kalıyordu.

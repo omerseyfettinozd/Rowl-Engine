@@ -882,6 +882,18 @@
           }
         }
       ]
+    },
+    {
+      "name": "hold",
+      "fields": [
+        {
+          "name": "item",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
     }
   ]
 }

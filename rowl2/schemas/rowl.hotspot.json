@@ -53,6 +53,34 @@
       "label": "Schema.Hotspot.LockedHintContentId"
     },
     {
+      "name": "item",
+      "type": "ref:item",
+      "label": "Schema.Hotspot.Item"
+    },
+    {
+      "name": "by_itself",
+      "type": "bool",
+      "label": "Schema.Hotspot.ByItself",
+      "default": false
+    },
+    {
+      "name": "takes",
+      "type": "bool",
+      "label": "Schema.Hotspot.Takes",
+      "default": false
+    },
+    {
+      "name": "gives",
+      "type": "ref:item",
+      "label": "Schema.Hotspot.Gives"
+    },
+    {
+      "name": "stays",
+      "type": "bool",
+      "label": "Schema.Hotspot.Stays",
+      "default": false
+    },
+    {
       "name": "late",
       "type": "enum",
       "label": "Schema.Hotspot.Late",

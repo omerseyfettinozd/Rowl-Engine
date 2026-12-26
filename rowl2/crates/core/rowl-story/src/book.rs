@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rowl_schema::{
-    Component, ComponentSchema, FieldSchema, IfFalse, ModInfo, Object, ProjectFile, ProjectSet,
-    Scene as SceneDoc, SchemaRegistry, Scope, Value, VarOp, Variable, Variables,
+    Component, ComponentSchema, FieldSchema, IfFalse, Item, ModInfo, Object, ProjectFile,
+    ProjectSet, Scene as SceneDoc, SchemaRegistry, Scope, Value, VarOp, Variable, Variables,
 };
 use rowl_util::Id;
 
@@ -68,6 +68,14 @@ pub struct ChoiceOption {
     pub late: Late,
     /// It is a place in the scene, whose component has the same id, and not in the menu.
     pub is_spot: bool,
+    /// The [`Item::key`] of what the player has to use there.
+    pub needs: Option<String>,
+    /// What it needs is no longer in the bag afterwards.
+    pub takes: bool,
+    /// The key of what the player gets there; while they carry it, the option is not there.
+    pub gives: Option<String>,
+    /// The scene goes on asking.
+    pub stays: bool,
 }
 
 /// The choice at the end of a scene: a menu, places in the scene, or both.
@@ -185,8 +193,13 @@ pub struct StoryBook {
     schemas: SchemaRegistry,
     start: Option<Id>,
     if_false: IfFalse,
+    items: Vec<Item>,
+    bag: String,
     problems: Vec<StoryProblem>,
 }
+
+/// The variable for what the player carries, if the project names no other one.
+const BAG: &str = "inventory";
 
 impl StoryBook {
     /// Reads the story out of a project. What does not work is left out and listed in
@@ -197,6 +210,13 @@ impl StoryBook {
             _ => None,
         });
         let variables = declared.unwrap_or_default();
+        let items = project.files().filter_map(|(_, file)| match file {
+            ProjectFile::Items(items) => Some(items),
+            _ => None,
+        });
+        let items: Vec<_> = items.collect();
+        let bag = items.iter().map(|all| all.variable.trim());
+        let bag = bag.into_iter().find(|name| !name.is_empty()).unwrap_or(BAG);
         let installed = project.mods().iter();
         let installed = installed.map(|one| Value::Text(one.id.clone()));
         let names = (0..).zip(&variables);
@@ -212,6 +232,19 @@ impl StoryBook {
             schemas: schemas.clone(),
             start: start.and_then(|scene| project.resolve_scene(scene)),
             if_false: info.map_or(IfFalse::Hidden, |info| info.if_false),
+            bag: bag.to_owned(),
+            items: items
+                .iter()
+                .flat_map(|all| &all.items)
+                .map(|item| Item {
+                    // Without a word of its own it still is another one than the rest.
+                    key: match item.key.trim() {
+                        "" => item.id.to_string(),
+                        key => key.to_owned(),
+                    },
+                    ..item.clone()
+                })
+                .collect(),
             problems: Vec::new(),
         };
         for (path, file) in project.files() {
@@ -304,6 +337,16 @@ impl StoryBook {
             })
         });
         place.ok_or_else(|| format!("`{kind}` has no field `{name}`"))
+    }
+
+    /// What a player can carry, in the order of the author.
+    pub fn items(&self) -> &[Item] {
+        &self.items
+    }
+
+    /// The name of the variable for what the player carries.
+    pub fn bag(&self) -> &str {
+        &self.bag
     }
 
     /// The project's setting for options whose condition fails.
@@ -494,10 +537,30 @@ impl Reader<'_> {
         let mut data = spot.data.clone();
         data.insert("id".to_owned(), Value::Text(spot.id.to_string()));
         let option = self.option(spot.id, 0, &data);
+        let is = |name| data.get(name) == Some(&Value::Bool(true));
+        let takes = is("takes");
+        let (needs, mut gives) = (
+            self.item(spot.id, &data, "item"),
+            self.item(spot.id, &data, "gives"),
+        );
+        let packs = takes && needs.is_some() || gives.is_some();
+        let bag = self.book.variable(&self.book.bag);
+        let bag = bag.and_then(|at| self.book.variables.get(at));
+        let refused = bag.and_then(|bag| may_change(self.owner, bag).err());
+        let refused = refused.filter(|_| packs);
+        let may = refused.is_none();
+        if let Some(what) = refused {
+            self.report(spot.id, StoryError::BadOperation(what));
+            gives = None;
+        }
         ChoiceOption {
             // Most of them are not to be found before their time.
             if_false: option.if_false.or(Some(IfFalse::Hidden)),
             is_spot: true,
+            needs,
+            takes: takes && may,
+            gives,
+            stays: is("stays"),
             ..option
         }
     }
@@ -529,7 +592,33 @@ impl Reader<'_> {
                 _ => Late::No,
             },
             is_spot: false,
+            needs: None,
+            takes: false,
+            gives: None,
+            stays: false,
         }
+    }
+
+    /// The key of the item that a field names by its id.
+    fn item(&mut self, place: Id, data: &BTreeMap<String, Value>, field: &str) -> Option<String> {
+        let wanted = text(data, field).trim();
+        if wanted.is_empty() {
+            return None;
+        }
+        let item = wanted.parse::<Id>().ok();
+        let item = self.book.items.iter().find(|own| Some(own.id) == item);
+        let Some(key) = item.map(|item| item.key.clone()) else {
+            self.report(place, StoryError::UnknownItem(wanted.to_owned()));
+            // Nobody has it, so what needs it stays shut.
+            return (field == "item").then(|| wanted.to_owned());
+        };
+        let bag = self.book.variable(&self.book.bag);
+        let bag = bag.and_then(|at| self.book.variables.get(at));
+        let example = Value::List(vec![Value::Text(key.clone())]);
+        if !bag.is_some_and(|own| own.type_name.accepts(&example)) {
+            self.report(place, StoryError::NoBag(self.book.bag.clone()));
+        }
+        Some(key)
     }
 
     fn change(&self, component: Id, data: &BTreeMap<String, Value>) -> Result<Change, String> {

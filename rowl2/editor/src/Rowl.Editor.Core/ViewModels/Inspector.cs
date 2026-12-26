@@ -185,6 +185,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             : Cast.Json.Text(written["format"]) == Screens.ScreenSheet.Format ? await ScreenCards.ReadAsync(Services.Project, subject.Id, written, subject.Part)
             : StyleCards.Is(written) ? StyleCards.Of(subject.Id, written, await Services.Project.StylePartsAsync())
             : VariableCards.Is(written) ? VariableCards.Of(subject.Id, written)
+            : ItemCards.Is(written) ? ItemCards.Of(subject.Id, written)
             : AchievementCards.Is(written) ? AchievementCards.Of(subject.Id, written)
             : CharacterCards.Of(subject.Id, written, subject.Part, kinds);
 
@@ -393,6 +394,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         "rowl.animation" => "Speed",
         "rowl.set_variables" or VariableCards.Whole => "Var",
         AchievementCards.Whole => "Cup",
+        ItemCards.Whole => "Key",
         "file.style.box" or "file.style.option_ground" => "UiPanel",
         "file.style.letters" or "file.style.option_letters" => "Edit",
         "file.style.speaker" => "Person",
@@ -462,6 +464,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                 "ref:character" => outline?.Characters.Select(one => ("Person", one.Id, one.Name, "")) ?? [],
                 "ref:style" => outline?.Styles.Select(one => ("Sliders", one.Id, one.Name, "")) ?? [],
                 "ref:variable" => outline?.Variables.Select(one => ("Var", one.Id, one.Name, one.Type)) ?? [],
+                "ref:item" => outline?.Items.Select(one => ("Key", one.Id, one.Name, one.Key)) ?? [],
                 "font" => FontNames.All(await Services.Project.AssetsAsync()).Select(name => ("Edit", name, name, "")),
                 "ref:scene" => outline?.Scenes.Select(one => ("Image", one.Id, one.Title, outline.Chapters.FirstOrDefault(chapter => chapter.Id == one.Chapter)?.Title ?? "")) ?? [],
                 var type when type.StartsWith("asset:", StringComparison.Ordinal) => (await Services.Project.AssetsAsync())
@@ -488,7 +491,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             }
         }
         Services.Events.Publish(new PickAsked(new ChoiceList(
-            list.Count > 0 ? field.Name : Words.Get("Inspector.NothingToPick"),
+            list.Count > 0 ? field.Name : Words.Get(field.Type == "ref:item" ? "Inspector.NoItems" : "Inspector.NothingToPick"),
             query => list.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase))
                 .Select(one => new PaletteItem(one.Icon, one.Name, one.Detail, "", () => Take(one.Value))
                 {

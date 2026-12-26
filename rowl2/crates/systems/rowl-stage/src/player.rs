@@ -13,6 +13,7 @@ use rowl_schema::Value;
 use rowl_story::Story;
 use rowl_ui::{Action, Way};
 
+use crate::bag::{Hud, has_items, takes_out};
 use crate::goals::Card;
 use crate::menus::{Menus, Wish};
 use crate::motion::Motion;
@@ -89,6 +90,10 @@ pub struct Player {
     talk: Talk,
     /// What the player achieved just now.
     card: Card,
+    /// What is always over the story.
+    hud: Hud,
+    /// The item in the hand came by dragging, and is used where it is let go.
+    carries: bool,
     motion: Motion,
     /// The clock of what moves in the scene. It stands still while a screen is open.
     film: Duration,
@@ -221,6 +226,8 @@ impl Player {
             reopen: None,
             talk,
             card: Card::default(),
+            hud: Hud::default(),
+            carries: false,
             motion: Motion::default(),
             film: Duration::ZERO,
             filmed: Duration::ZERO,
@@ -405,6 +412,7 @@ impl Player {
     fn show(&mut self, now: Duration, screen: &str) {
         self.stop_skipping(now);
         self.held = None;
+        self.carries = false;
         if self.menus.show(&self.play, screen) {
             self.paused = Some(now);
             self.changed = true;
@@ -538,6 +546,7 @@ impl Player {
                 self.talk.set_pace(Pace::Own, now);
             }
             Some(Wish::Auto) => self.talk.set_pace(Pace::Auto, now),
+            Some(Wish::Hold(item)) => self.talk.hold(&self.play, now, Some(&item)),
             Some(Wish::Skip) => self.talk.set_pace(self.talk.skipping(), now),
             None => {}
         }
@@ -630,10 +639,21 @@ impl Player {
             }
             Gesture::DragStart {
                 button: Button::Main,
+                kind,
                 from,
                 ..
             } => {
                 let place = place(&self.play, from);
+                // A finger that could scroll there scrolls.
+                let view = self.menus.view().zip(place);
+                let item = view.and_then(|(view, place)| {
+                    let free = kind != PointerKind::Touch || !view.grab(place);
+                    let (_, open, action) = view.button_at(place).filter(|_| free)?;
+                    Some(action).filter(|action| open && takes_out(action))
+                });
+                if let Some(item) = item {
+                    return self.pick_up(window, now, &item, place);
+                }
                 self.sliding = on(self, from) && self.slide_to(now, place);
                 if let (false, Some(place), Some(view)) = (self.sliding, place, self.menus.view()) {
                     view.grab(place);
@@ -685,10 +705,19 @@ impl Player {
             "ArrowDown" => Way::Down,
             "Tab" if self.shift => Way::Back,
             "Tab" => Way::Next,
-            "Enter" | "NumpadEnter" | "Space" if !key.repeat => return self.press(window, now),
+            "Enter" | "NumpadEnter" | "Space" if !key.repeat => {
+                self.press(window, now);
+                if self.menus.name().is_none() && self.talk.held().is_some() {
+                    self.talk.select_next(false);
+                }
+                return;
+            }
             // The key for a pause does not end the game.
             "KeyP" if self.menus.name() == Some("title") => return,
             "KeyH" if self.menus.name() == Some("history") && !key.repeat => {
+                return self.close(now);
+            }
+            "KeyI" if self.menus.name() == Some("bag") && !key.repeat => {
                 return self.close(now);
             }
             "PageUp" | "PageDown" | "Home" | "End" => {
@@ -717,6 +746,57 @@ impl Player {
         }
     }
 
+    /// The pointer begins to drag an item out of the bag.
+    fn pick_up(
+        &mut self,
+        window: &dyn Surface,
+        now: Duration,
+        action: &Action,
+        at: Option<[f32; 2]>,
+    ) {
+        self.act(window, now, action);
+        self.carries = self.menus.name().is_none() && self.talk.held().is_some();
+        self.talk.carry(at);
+    }
+
+    /// Puts what the player holds back into the bag.
+    fn put_back(&mut self, now: Duration) {
+        self.carries = false;
+        self.talk.hold(&self.play, now, None);
+        self.changed = true;
+    }
+
+    /// Takes an option, unless something is needed for it that the player does not hold.
+    fn choose(&mut self, now: Duration, option: usize) {
+        if !self.talk.waits(option) {
+            self.play.choose(option);
+            if self.talk.held().is_some() {
+                self.put_back(now);
+            }
+        }
+    }
+
+    /// The pointer moves while it drags an item, or lets it go.
+    fn drag_item(&mut self, window: &dyn Surface, now: Duration, gesture: Gesture) {
+        match gesture {
+            Gesture::Drag { at, .. } | Gesture::Hover { at } => {
+                let place = self.place(window, at);
+                let covered = self.hud.hover(place);
+                self.talk.carry(place);
+                self.talk.hover(place.filter(|_| !covered));
+            }
+            Gesture::DragEnd { .. } => {
+                let option = self.talk.selected();
+                if let Some(option) = option.filter(|own| self.talk.takes(*own)) {
+                    self.choose(now, option);
+                }
+                self.put_back(now);
+                self.step(now);
+            }
+            _ => self.put_back(now),
+        }
+    }
+
     /// All letters of the line, or the next line.
     fn advance(&mut self, now: Duration) {
         if self.talk.typing(now) {
@@ -732,6 +812,11 @@ impl Player {
     /// What there is at a place of the window.
     fn spot(&mut self, window: &dyn Surface, at: [f32; 2]) -> Spot {
         let place = self.place(window, at);
+        match place.and_then(|place| self.hud.button_at(place)) {
+            Some((true, action)) => return Spot::Does(action),
+            Some((false, _)) => return Spot::Locked,
+            None => {}
+        }
         place.map_or(Spot::Empty, |place| self.talk.spot(place))
     }
 
@@ -746,6 +831,8 @@ impl Player {
             let talk = &mut self.talk;
             talk.lay_out(size, |name| eyes.images.get(name).map(|(_, size)| size));
             talk.find_places(&self.motion, |name| eyes.images.get(name));
+            self.hud
+                .lay_out(size, |name| eyes.images.get(name).map(|(_, size)| size));
         }
         let view = Viewport::fit(size, window.size().map(|side| side as f32));
         view.map(|view| view.to_picture(at))
@@ -763,6 +850,11 @@ impl Player {
             self.swipe = None;
             return self.point(window, now, gesture);
         }
+        // It may have gone back into the bag meanwhile.
+        self.carries &= self.talk.held().is_some();
+        if self.carries {
+            return self.drag_item(window, now, gesture);
+        }
         match gesture {
             // Who skips wants to stop with it, not to go on.
             Gesture::Tap { .. } if self.stop_skipping(now) => return,
@@ -771,18 +863,40 @@ impl Player {
                 at,
                 ..
             } => match self.spot(window, at) {
-                Spot::Open(option) => self.play.choose(option),
+                Spot::Open(option) => self.choose(now, option),
                 Spot::Does(action) => return self.act(window, now, &action),
-                Spot::Locked => return,
+                // A finger does not point before, and nothing would tell why.
+                Spot::Locked => {
+                    let place = self.place(window, at);
+                    let covered = self.hud.hover(place);
+                    return self.talk.hover(place.filter(|_| !covered));
+                }
+                Spot::Empty if self.talk.held().is_some() => return self.put_back(now),
                 Spot::Empty => self.advance(now),
             },
+            Gesture::Tap {
+                button: Button::Second,
+                ..
+            } if self.talk.held().is_some() => return self.put_back(now),
             Gesture::Tap {
                 button: Button::Second,
                 ..
             } => return self.pause(now),
             Gesture::Hover { at } => {
                 let place = self.place(window, at);
-                return self.talk.hover(place);
+                let covered = self.hud.hover(place);
+                self.talk.carry(place);
+                return self.talk.hover(place.filter(|_| !covered));
+            }
+            Gesture::DragStart {
+                button: Button::Main,
+                from,
+                ..
+            } if let Spot::Does(action) = self.spot(window, from)
+                && takes_out(&action) =>
+            {
+                let place = self.place(window, from);
+                return self.pick_up(window, now, &action, place);
             }
             Gesture::DragStart {
                 kind: PointerKind::Touch,
@@ -851,6 +965,8 @@ impl Player {
             "GamepadEast" => "Escape",
             "GamepadStart" => "KeyP",
             "GamepadSelect" => "KeyH",
+            "GamepadLeftTrigger" if self.menus.name() == Some("bag") => "KeyI",
+            "GamepadLeftTrigger" if !menu && has_items(&self.play) => "KeyI",
             "GamepadLeftShoulder" | "GamepadLeftTrigger" => "PageUp",
             "GamepadRightShoulder" | "GamepadRightTrigger" if menu => "PageDown",
             "GamepadRightShoulder" | "GamepadRightTrigger" => "ControlRight",
@@ -900,7 +1016,9 @@ impl Player {
         }
         match key.code.as_str() {
             "Enter" | "NumpadEnter" | "Space" => match self.talk.selected() {
-                Some(option) => self.play.choose(option),
+                Some(option) => self.choose(now, option),
+                // The player looks for a place.
+                None if self.talk.held().is_some() => return,
                 None => self.advance(now),
             },
             "ArrowDown" | "ArrowUp" | "ArrowRight" | "ArrowLeft" => {
@@ -909,6 +1027,8 @@ impl Player {
                 return;
             }
             "Backspace" | "PageUp" => self.play.back(),
+            "Escape" | "BrowserBack" if self.talk.held().is_some() => return self.put_back(now),
+            "KeyI" if has_items(&self.play) => return self.show(now, "bag"),
             // The last one is the key of a phone.
             "Escape" | "KeyP" | "BrowserBack" => return self.pause(now),
             "KeyH" => return self.show(now, "history"),
@@ -929,7 +1049,7 @@ impl Player {
                     .strip_prefix("Digit")
                     .or_else(|| code.strip_prefix("Numpad"));
                 match digit.and_then(|digit| digit.parse::<usize>().ok()) {
-                    Some(number @ 1..=9) => self.play.choose(number - 1),
+                    Some(number @ 1..=9) => self.choose(now, number - 1),
                     _ => return,
                 }
             }
@@ -953,6 +1073,7 @@ impl Player {
         let shown = shown.chain(menu.iter().flat_map(|menu| menu.images()));
         let card = self.card.view();
         let shown = shown.chain(card.iter().flat_map(|card| card.images()));
+        let shown = shown.chain(self.hud.images());
         let failed = eyes
             .images
             .prepare(&eyes.gpu, &mut eyes.painter, shown, read);
@@ -963,6 +1084,7 @@ impl Player {
 
     /// Loads what the scene needs and makes the list to draw.
     fn look(&mut self) {
+        self.hud.refresh(&self.play, self.talk.pace());
         // The picture of the scene before is needed while its images are still there.
         let before = match &self.eyes {
             Some(eyes) => self
@@ -1050,6 +1172,7 @@ impl Player {
                     self.talk.forget();
                     self.motion.forget();
                     self.menus.forget();
+                    self.hud.forget();
                     if let Some(card) = self.card.view() {
                         card.forget();
                     }
@@ -1101,7 +1224,10 @@ impl Player {
                 Ok(source) => self.add_mod(Box::new(source), now),
                 Err(error) => tracing::warn!("{}: {error}", file.display()),
             },
-            WindowInput::MouseLeft => self.talk.hover(None),
+            WindowInput::MouseLeft => {
+                self.hud.hover(None);
+                self.talk.hover(None);
+            }
             // The key that is held is let go elsewhere.
             WindowInput::Focused(false) => {
                 self.let_all_go(window);
@@ -1110,6 +1236,9 @@ impl Player {
                 }
                 self.shift = false;
                 self.sliding = false;
+                if self.carries {
+                    self.put_back(now);
+                }
                 self.let_go(now);
                 self.stop_skipping(now);
             }
@@ -1205,8 +1334,17 @@ impl Player {
             talk.find_places(&self.motion, |name| eyes.images.get(name));
             let clock = self.paused.unwrap_or(now);
             self.list = compose(scene, talk, clock, window.size(), &eyes.images);
+            self.hud
+                .draw(&mut self.list, clock, window.size(), &eyes.images);
+            let side = window.size().map(|side| side as f32);
+            if let Some(view) = Viewport::fit(self.list.size, side) {
+                let quads = &mut self.list.quads;
+                let image = |name: &str| eyes.images.get(name);
+                self.talk.draw_hand(clock, view.scale, image, quads);
+            }
             let mut parts = self.talk.new_parts();
             parts.extend(self.motion.new_parts());
+            parts.extend(self.hud.new_parts());
             if let Some(menu) = self.menus.view() {
                 overlay(&mut self.list, menu, now, window.size(), &eyes.images);
                 parts.extend(menu.new_parts());
@@ -1241,7 +1379,8 @@ impl Player {
         let wait = match self.menus.view() {
             Some(menu) => menu.moves().then_some(FRAME),
             None => {
-                let waits = [self.motion.wait(), self.talk.wait(now)];
+                let hud = self.hud.moves().then_some(FRAME);
+                let waits = [self.motion.wait(), self.talk.wait(now), hud];
                 waits.into_iter().flatten().min()
             }
         };

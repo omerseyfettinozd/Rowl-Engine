@@ -3,7 +3,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use rowl_schema::{
-    FieldType, HistoryEntry, ModInfo, Position, Scope, Value, VarType, Variable, Variables,
+    FieldType, HistoryEntry, IfFalse, ModInfo, Position, Scope, Value, VarOp, VarType, Variable,
+    Variables,
 };
 use rowl_util::Id;
 
@@ -434,7 +435,7 @@ impl Story {
         self.now = Some((scene, At::Still));
         let line = line.min(there.lines.len().saturating_sub(1));
         if there.lines.is_empty() {
-            self.ask(there);
+            self.ask(there, false);
         } else {
             self.show(there, line, true);
         }
@@ -451,7 +452,7 @@ impl Story {
         match *at {
             At::Line(line) if line + 1 < scene.lines.len() => self.show(scene, line + 1, false),
             At::Line(_) | At::Still => {
-                if self.ask(scene) != Asked::Open {
+                if self.ask(scene, false) != Asked::Open {
                     self.leave(scene);
                 }
             }
@@ -466,9 +467,14 @@ impl Story {
             other.id == option && matches!(shown, Shown::Open | Shown::Late)
         };
         let found = self.menu().and_then(|mut menu| menu.find(wanted));
-        let Some(to) = found.map(|(option, _)| option.to) else {
+        let Some((chosen, _)) = found else {
             return false;
         };
+        let (to, stays) = (chosen.to, chosen.stays);
+        // One that opened because nothing else did asks for nothing.
+        let taken = chosen.needs.clone().filter(|_| chosen.takes);
+        let taken = taken.filter(|item| self.carries(item));
+        let given = chosen.gives.clone();
         let Some(scene) = self.scene().and_then(|scene| book.scene(scene.id)) else {
             return false;
         };
@@ -481,11 +487,56 @@ impl Story {
         let number = options.take_while(|other| other.id != option).count() + 1;
         let orders = self.run_scripts(scene, ScriptMoment::Choice(number, option));
         self.events.extend(orders);
+        for (op, item) in [(VarOp::Remove, taken), (VarOp::Push, given)] {
+            // A script may have done it already.
+            if let Some(item) = item
+                && self.carries(&item) == (op == VarOp::Remove)
+            {
+                self.pack(scene, option, op, item);
+            }
+        }
+        // Once nothing is left to do here, the story goes on as without it.
+        if stays && self.ask(scene, true) == Asked::Open {
+            return true;
+        }
         match to {
             Some(to) => self.enter(to, Some(option), None),
             None => self.leave(scene),
         }
         true
+    }
+
+    /// The keys of what the player carries, the newest last.
+    pub fn bag(&self) -> impl Iterator<Item = &str> {
+        let all = match self.variable(self.book.bag()) {
+            Some(Value::List(all)) => all.as_slice(),
+            _ => &[],
+        };
+        all.iter().filter_map(|item| match item {
+            Value::Text(item) => Some(item.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Whether the player has something with them.
+    pub fn carries(&self, item: &str) -> bool {
+        self.bag().any(|own| own == item)
+    }
+
+    /// Puts something into the bag, or takes it out.
+    fn pack(&mut self, scene: &StoryScene, place: Id, op: VarOp, item: String) {
+        let book = Arc::clone(&self.book);
+        let bag = book.variable(book.bag());
+        let (Some(kind), Some(value)) = (
+            bag.and_then(|at| book.variables().get(at)),
+            bag.and_then(|at| self.values.get_mut(at)),
+        ) else {
+            return;
+        };
+        let item = Value::Text(item);
+        if let Err(error) = kind.type_name.apply(value, op, "", &item) {
+            self.report(scene, place, StoryError::Refused(error));
+        }
     }
 
     /// The scene on the screen; `None` before the start.
@@ -666,15 +717,25 @@ impl Story {
     }
 
     /// Opens the menu of the scene, if it has one.
-    fn ask(&mut self, scene: &StoryScene) -> Asked {
+    /// `again` is after a choice that stays here; then nothing opens only so that the game goes on.
+    fn ask(&mut self, scene: &StoryScene, again: bool) -> Asked {
         let Some(choice) = &scene.choice else {
             return Asked::NoChoice;
         };
         let mut states = Vec::new();
         for option in &choice.options {
+            let has = option.needs.as_ref().is_none_or(|item| self.carries(item));
+            let got = option.gives.as_ref().is_some_and(|item| self.carries(item));
+            let holds = self.holds(scene, option.id, &option.when);
+            let if_false = match (has, got) {
+                (_, true) => Some(IfFalse::Hidden),
+                // Whoever lacks something sees where it belongs.
+                (false, _) if holds => Some(IfFalse::Locked),
+                _ => option.if_false,
+            };
             states.push(OptionState {
-                passes: self.holds(scene, option.id, &option.when),
-                if_false: option.if_false,
+                passes: holds && has && !got,
+                if_false,
                 always: option.always,
                 late: match choice.seconds {
                     Some(_) => option.late,
@@ -690,6 +751,9 @@ impl Story {
                 ..
             }
         );
+        if all_false && again {
+            return Asked::InVain;
+        }
         if all_false {
             self.report(scene, choice.component, StoryError::AllFalse);
         }
@@ -762,7 +826,7 @@ impl Story {
                     first.and_then(|first| lines.clone().position(|own| own.id == Some(first)));
                 return self.show(scene, at.unwrap_or(0), false);
             }
-            match self.ask(scene) {
+            match self.ask(scene, false) {
                 Asked::Open => return,
                 Asked::NoChoice if scene.shows => return,
                 Asked::NoChoice | Asked::InVain => {}

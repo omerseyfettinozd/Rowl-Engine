@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_l10n::{Catalog, check, known_languages, tag};
 use rowl_schema::{
-    Achievement, FieldSchema, FieldType, Locale, LocaleEntry, ProjectFile, ProjectSet, Scene,
+    Achievement, FieldSchema, FieldType, Item, Locale, LocaleEntry, ProjectFile, ProjectSet, Scene,
     ScreenNode, Value, kind_of_path,
 };
 use rowl_util::Id;
@@ -169,10 +169,18 @@ impl Model {
             self.told_in_scene(file, scene, (&cast, &names), &mut told);
         }
         for (file, read) in &self.read {
-            if let ProjectFile::Achievements(all) = read {
-                for (at, own) in all.achievements.iter().enumerate() {
-                    told_of_achievement(file, own, at, &mut told);
+            match read {
+                ProjectFile::Achievements(all) => {
+                    for (at, own) in all.achievements.iter().enumerate() {
+                        told_of_achievement(file, own, at, &mut told);
+                    }
                 }
+                ProjectFile::Items(all) => {
+                    for (at, own) in all.items.iter().enumerate() {
+                        told_of_item(file, own, at, &mut told);
+                    }
+                }
+                _ => {}
             }
         }
         for (file, screen) in screens {
@@ -494,19 +502,39 @@ fn told_of_achievement<'a>(
             &own.done_text,
         ),
     ];
-    for (name, id_name, id, text) in texts {
-        let way = |name| vec![key("achievements"), Step::Item(at), key(name)];
-        told.push(Told {
-            id,
-            kind: "achievement",
-            file,
-            way: way(name),
-            id_way: way(id_name),
-            text,
-            place: &own.name,
-            ..Told::default()
-        });
-    }
+    let way = [key("achievements"), Step::Item(at)];
+    told_of_entry("achievement", file, &own.name, &way, texts, told);
+}
+
+fn told_of_item<'a>(file: &'a str, own: &'a Item, at: usize, told: &mut Vec<Told<'a>>) {
+    let texts = [
+        ("name", "id", Some(own.id), &own.name),
+        ("text", "text_content_id", own.text_id, &own.text),
+    ];
+    let way = [key("items"), Step::Item(at)];
+    told_of_entry("item", file, &own.name, &way, texts, told);
+}
+
+/// The texts of one entry of a list, each with its field and the field of its id.
+fn told_of_entry<'a, const COUNT: usize>(
+    kind: &'static str,
+    file: &'a str,
+    place: &'a str,
+    at: &[Step],
+    texts: [(&str, &str, Option<Id>, &'a String); COUNT],
+    told: &mut Vec<Told<'a>>,
+) {
+    let way = |name: &str| at.iter().cloned().chain([key(name)]).collect();
+    told.extend(texts.map(|(name, id_name, id, text)| Told {
+        id,
+        kind,
+        file,
+        way: way(name),
+        id_way: way(id_name),
+        text,
+        place,
+        ..Told::default()
+    }));
 }
 
 fn told_in_screen<'a>(

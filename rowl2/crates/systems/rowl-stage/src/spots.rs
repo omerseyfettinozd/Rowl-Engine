@@ -30,6 +30,10 @@ pub(crate) struct Place {
     pub sprite: Sprite,
     /// Its place among the options that can be chosen.
     pub open: Option<usize>,
+    /// Nothing happens there yet: the player has to use an item, or holds one for another place.
+    pub waits: bool,
+    /// It looks as if it cannot be chosen.
+    pub shut: bool,
     /// What it is called.
     pub name: String,
     show: Show,
@@ -86,8 +90,9 @@ fn find(scene: &StoryScene, id: Id) -> Option<(&Object, Read<'_>)> {
     })
 }
 
-/// The places that are there now. `open` counts the options before them that can be chosen.
-pub(crate) fn places(play: &Play, mut open: usize) -> Vec<Place> {
+/// The places that are there now. `open` counts the options before them that can be chosen, and
+/// `hand` is the item that the player holds.
+pub(crate) fn places(play: &Play, mut open: usize, hand: Option<&str>) -> Vec<Place> {
     let mut places = Vec::new();
     let story = play.story();
     let Some((scene, options)) = story.and_then(|story| Some((story.scene()?, story.menu()?)))
@@ -106,13 +111,27 @@ pub(crate) fn places(play: &Play, mut open: usize) -> Vec<Place> {
         };
         let mut name = play.told(data.id("content_id"), data.text("text"));
         let hint = data.text("locked_hint");
-        if !is_open && !hint.trim().is_empty() {
+        let by_itself = data.yes("by_itself", false);
+        // One that opened because nothing else did needs nothing.
+        let need = option.needs.as_deref();
+        let need = need.filter(|item| story.is_some_and(|story| story.carries(item)));
+        let missing = need.is_some() && !by_itself;
+        let waits = is_open
+            && match hand {
+                Some(_) => hand != need,
+                None => missing,
+            };
+        // Who holds something is not told where it belongs.
+        let shut = !is_open || missing && hand.is_none();
+        if (shut || waits && missing) && !hint.trim().is_empty() {
             name = play.told(data.id("locked_hint_content_id"), hint);
         }
         places.push(Place {
             object: object.id,
             sprite: sprite(object),
             open: number,
+            waits,
+            shut,
             name,
             show: match data.text("show") {
                 "always" => Show::Always,
@@ -127,6 +146,11 @@ pub(crate) fn places(play: &Play, mut open: usize) -> Vec<Place> {
 }
 
 impl Place {
+    /// Whether something happens there now.
+    pub fn can_be_chosen(&self) -> bool {
+        self.open.is_some() && !self.waits
+    }
+
     /// Whether it is to be seen.
     pub fn is_seen(&self, eye: Eye) -> bool {
         eye.all
@@ -144,7 +168,7 @@ impl Place {
         if eye.high_contrast {
             edge = [1.0; 4];
         }
-        if self.open.is_none() {
+        if self.shut {
             edge[3] *= 0.4;
         }
         let mut ground = edge;

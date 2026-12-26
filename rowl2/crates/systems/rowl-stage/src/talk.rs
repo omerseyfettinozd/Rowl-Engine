@@ -11,6 +11,7 @@ use rowl_text::{Align, Look, Show, TextBlock, Typesetter};
 use rowl_ui::{Action, Data};
 use rowl_util::Id;
 
+use crate::bag;
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
 use crate::motion::{Found, Motion, Placed};
@@ -23,6 +24,8 @@ use crate::spots::{Eye, Place, around, places};
 
 /// The renderer numbers the images of the scenes from 0 on.
 const LETTERS: u64 = 1 << 32;
+/// How large the longer side of an item in the hand is.
+const HAND: f32 = 110.0;
 /// Those of the author's own screen. The menus over it have others.
 const SCREEN_LETTERS: u64 = 3 << 32;
 /// The screen that shows what is said, if the author made one.
@@ -121,6 +124,17 @@ impl Content {
     }
 }
 
+/// What the player took out of the bag to use it.
+struct Hand {
+    item: String,
+    /// What it is called, for one whose picture is not there.
+    name: String,
+    icon: Option<String>,
+    label: Option<TextBlock>,
+    /// Where the pointer is.
+    at: Option<[f32; 2]>,
+}
+
 /// How the player wants to go through the story.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pace {
@@ -142,6 +156,13 @@ impl Pace {
     }
 }
 
+/// Tells one question from another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Question {
+    scenes: [u64; 2],
+    menus: u64,
+}
+
 /// Shows what the story says, letter by letter, and the options to choose from.
 pub struct Talk {
     setter: Typesetter,
@@ -157,6 +178,7 @@ pub struct Talk {
     /// The place that is pointed at, also one that cannot be chosen, and whether with a key.
     pointed: Option<usize>,
     by_key: bool,
+    hand: Option<Hand>,
     /// Lines that were shown so far, to tell a line from the same one again.
     lines: u64,
     began: Duration,
@@ -176,7 +198,7 @@ pub struct Talk {
     /// The player had read this line before.
     known: bool,
     /// Which question it is, and when it was asked.
-    asked: Option<(u64, Duration)>,
+    asked: Option<(Question, Duration)>,
     /// How long it waits, if not forever.
     limit: Option<Duration>,
     /// It was already told that time is over.
@@ -218,6 +240,7 @@ impl Default for Talk {
             places: Vec::new(),
             pointed: None,
             by_key: false,
+            hand: None,
             lines: 0,
             began: Duration::ZERO,
             whole: false,
@@ -477,8 +500,8 @@ fn make_room(content: &mut Content, scale: f32, high: f32) {
     }
 }
 
-fn content(play: &Play) -> Content {
-    let mut content = said_now(play);
+fn content(play: &Play, hand: Option<&str>) -> Content {
+    let mut content = said_now(play, hand);
     let settings = play.settings();
     let speaker = content.speech.as_mut();
     if let Some(badge) = speaker.and_then(|speech| speech.speaker.as_mut()) {
@@ -504,7 +527,7 @@ fn content(play: &Play) -> Content {
     content
 }
 
-fn said_now(play: &Play) -> Content {
+fn said_now(play: &Play, hand: Option<&str>) -> Content {
     let mut content = Content::default();
     let Some((story, scene)) = play.story().and_then(|story| Some((story, story.scene()?))) else {
         return content;
@@ -590,7 +613,7 @@ fn said_now(play: &Play) -> Content {
         row += 1;
         open += usize::from(is_open);
     }
-    content.spots = places(play, open);
+    content.spots = places(play, open, hand);
     content
 }
 
@@ -646,7 +669,7 @@ fn said(play: &Play, content: &Content) -> Data {
 
 /// What a screen can show now, for its author.
 pub(crate) fn now(play: &Play) -> Data {
-    said(play, &content(play))
+    said(play, &content(play, None))
 }
 
 /// The style of the component that speaks or asks now.
@@ -672,7 +695,12 @@ impl Talk {
 
     /// Takes in what the story says now.
     pub fn refresh(&mut self, play: &Play, now: Duration) {
-        let content = content(play);
+        // It may be used up, or the story went on to where nothing can be done with it.
+        let holds = |item: &str| {
+            bag::can_use(play) && play.story().is_some_and(|story| story.carries(item))
+        };
+        self.hand = self.hand.take().filter(|hand| holds(&hand.item));
+        let content = content(play, self.held());
         // Another game, or the author changed them.
         if self.fonts != *play.fonts() {
             self.fonts = play.fonts().clone();
@@ -700,10 +728,18 @@ impl Talk {
         let limit = limit.and_then(|limit| Duration::try_from_secs_f32(limit).ok());
         // Who changes how long it is did not lose the time before that.
         let same = std::mem::replace(&mut self.limit, limit) == limit;
-        let question = play.menus();
+        let question = Question {
+            scenes: play.scenes(),
+            menus: play.menus(),
+        };
+        // Who picks something up is asked again, and does not win time by that.
+        let late = self.late;
+        let other = |asked: Question| {
+            asked.scenes != question.scenes || late && asked.menus != question.menus
+        };
         if !content.asks() {
             self.asked = None;
-        } else if !same || self.asked.is_none_or(|(asked, _)| asked != question) {
+        } else if !same || self.asked.is_none_or(|(asked, _)| other(asked)) {
             (self.asked, self.late) = (Some((question, now)), false);
         }
         if content.buttons != self.content.buttons || content.spots != self.content.spots {
@@ -733,10 +769,14 @@ impl Talk {
         self.buttons = buttons.collect();
         let size = play.size().map(|side| side as f32);
         let names = self.content.spots.iter().map(|spot| {
-            let panel = name_panel(&spot.name, spot.open.is_some(), size);
+            let panel = name_panel(&spot.name, !spot.shut, size);
             panel.lay_out(setter, play, [size[0] * 0.5, size[1]])
         });
         self.names = names.collect();
+        if let Some(hand) = &mut self.hand {
+            let panel = name_panel(&hand.name, true, size);
+            hand.label = Some(panel.lay_out(setter, play, [size[0] * 0.5, size[1]]));
+        }
         let over = play.story().is_none_or(Story::is_over);
         if over || !self.may(self.pace) {
             self.pace = Pace::Own;
@@ -750,6 +790,7 @@ impl Talk {
         self.content = Content::default();
         (self.speech, self.speaker, self.screen) = (None, None, None);
         self.asked = None;
+        self.hand = None;
         self.buttons.clear();
         self.names.clear();
     }
@@ -773,6 +814,7 @@ impl Talk {
         if let Some((screen, _)) = &self.screen {
             data.extend(screen.values.clone());
         }
+        data.extend(bag::values(play));
         data.extend(said(play, &self.content));
         self.data = data;
         self.fill_screen();
@@ -1067,10 +1109,53 @@ impl Talk {
     }
 
     fn place_at(&self, at: [f32; 2]) -> Spot {
-        match self.over(at).map(|at| self.content.spots[at].open) {
-            Some(Some(open)) => Spot::Open(open),
-            Some(None) => Spot::Locked,
+        match self.over(at).map(|at| &self.content.spots[at]) {
+            Some(spot) => match spot.open.filter(|_| spot.can_be_chosen()) {
+                Some(open) => Spot::Open(open),
+                None => Spot::Locked,
+            },
             None => Spot::Empty,
+        }
+    }
+
+    /// Whether an option, counted among those that can be chosen, still needs something that the
+    /// player does not hold.
+    pub(crate) fn waits(&self, option: usize) -> bool {
+        let mut spots = self.content.spots.iter();
+        spots.any(|spot| spot.open == Some(option) && spot.waits)
+    }
+
+    /// Whether an option is the place where the item in the hand belongs.
+    pub(crate) fn takes(&self, option: usize) -> bool {
+        let mut spots = self.content.spots.iter();
+        self.hand.is_some() && spots.any(|spot| spot.open == Some(option) && !spot.waits)
+    }
+
+    /// The item that the player holds.
+    pub fn held(&self) -> Option<&str> {
+        self.hand.as_ref().map(|hand| hand.item.as_str())
+    }
+
+    /// Takes an item out of the bag, or puts it back.
+    pub fn hold(&mut self, play: &Play, now: Duration, item: Option<&str>) {
+        self.hand = item.map(|item| {
+            let (name, icon) = bag::look(play, item);
+            Hand {
+                item: item.to_owned(),
+                name,
+                icon,
+                label: None,
+                at: None,
+            }
+        });
+        (self.selected, self.pointed, self.by_key) = (None, None, false);
+        self.refresh(play, now);
+    }
+
+    /// Moves what the player holds.
+    pub fn carry(&mut self, at: Option<[f32; 2]>) {
+        if let Some(hand) = &mut self.hand {
+            hand.at = at;
         }
     }
 
@@ -1202,12 +1287,13 @@ impl Talk {
 
     /// The images of the boxes.
     pub fn images(&self) -> impl Iterator<Item = &str> {
+        let hand = self.hand.iter().filter_map(|hand| hand.icon.as_deref());
         let speech = self.content.speech.iter().map(|speech| &speech.panel);
         let buttons = self.content.buttons.iter().map(|button| &button.panel);
         let panels = speech.chain(buttons);
         let own = panels.filter_map(|panel| panel.image.as_deref());
         let view = self.screen.iter().flat_map(|(_, view)| view.images());
-        own.chain(view)
+        own.chain(view).chain(hand)
     }
 
     /// Adds the boxes and texts to a picture; `scale` is the number of pixels of the window for
@@ -1221,13 +1307,13 @@ impl Talk {
     ) {
         let letters = self.letters(now);
         let typing = self.typing(now);
+        self.setter.begin();
         self.draw_spots(quads);
         if let Some((_, view)) = &mut self.screen {
             view.type_letters(typing.then_some(letters));
             return view.draw(now, scale, picture, quads);
         }
         let picture = |name: &str| picture(name).map(|(texture, _)| texture);
-        self.setter.begin();
         let mut show = Show {
             at: [0.0; 2],
             scale,
@@ -1271,6 +1357,48 @@ impl Talk {
         self.draw_names(show, quads);
     }
 
+    /// What the player holds, where they point. It is over everything of the story, so whoever
+    /// draws does this after [`Talk::draw`] and what else is there.
+    pub(crate) fn draw_hand(
+        &mut self,
+        now: Duration,
+        scale: f32,
+        picture: impl Fn(&str) -> Option<(TextureId, [u32; 2])>,
+        quads: &mut Vec<Quad>,
+    ) {
+        let Some(hand) = &self.hand else {
+            return;
+        };
+        let high = self.unit * HEIGHT;
+        let key = self.pointed.filter(|_| self.by_key);
+        let place = key.and_then(|at| self.places.get(at)).map(|placed| {
+            let Rect { x, y, w, h } = around(placed.area, placed.shown);
+            [x + w / 2.0, y + h / 2.0]
+        });
+        // With keys or a finger nothing points anywhere at first.
+        let [x, y] = place.or(hand.at).unwrap_or([self.wide / 2.0, high * 0.12]);
+        let found = hand.icon.as_deref().and_then(picture);
+        if let Some((texture, [wide, tall])) = found {
+            let part = HAND * self.unit / wide.max(tall).max(1) as f32;
+            let [w, h] = [wide, tall].map(|side| side as f32 * part);
+            let area = Rect::new(x - w / 2.0, y - h / 2.0, w, h);
+            quads.push(Quad::image(area, texture));
+        } else if let Some(block) = &hand.label {
+            let mut panel = name_panel(&hand.name, true, [self.wide, high]);
+            let [w, h] = [0, 1].map(|axis| block.size[axis] + 2.0 * panel.space[axis]);
+            panel.area = Rect::new(x - w / 2.0, y - h / 2.0, w, h);
+            panel.draw(false, &|_| None, quads);
+            let show = Show {
+                at: [panel.area.x + panel.space[0], panel.area.y + panel.space[1]],
+                scale,
+                letters: usize::MAX,
+                time: now.as_secs_f32(),
+                opacity: 1.0,
+            };
+            self.setter.draw(block, show, quads);
+        }
+    }
+
     fn eye(&self, at: usize) -> Eye {
         Eye {
             pointed: self.pointed == Some(at),
@@ -1305,7 +1433,7 @@ impl Talk {
             if right <= 0.0 || end <= 0.0 || around.x >= self.wide || around.y >= high {
                 continue;
             }
-            let mut panel = name_panel(&spot.name, spot.open.is_some(), [self.wide, high]);
+            let mut panel = name_panel(&spot.name, !spot.shut, [self.wide, high]);
             let [w, h] = [0, 1].map(|axis| block.size[axis] + 2.0 * panel.space[axis]);
             let gap = 10.0 * self.unit;
             let above = around.y - h - gap;

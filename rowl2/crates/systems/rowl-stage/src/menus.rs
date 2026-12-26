@@ -6,6 +6,7 @@ use rowl_schema::{Document, ProjectFile, Screen, Value};
 use rowl_story::INSTALLED_MODS;
 use rowl_ui::{Action, Complaint, Data, Way};
 
+use crate::bag::{self, HUD};
 use crate::goals;
 use crate::history;
 use crate::mods;
@@ -17,9 +18,11 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 16] = [
+const OWN: [(&str, &str); 18] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
+    ("bag", include_str!("../screens/bag.screen.json")),
+    (HUD, include_str!("../screens/hud.screen.json")),
     ("history", include_str!("../screens/history.screen.json")),
     (
         "achievements",
@@ -73,6 +76,8 @@ pub enum Wish {
     Skip,
     /// What was written down when the game stopped the last time is to be shown.
     Report,
+    /// The player takes this out of the bag, to use it in the scene.
+    Hold(String),
     /// This slot is to be written; [`Menus::saved`] is to be told.
     Save(String),
 }
@@ -159,6 +164,7 @@ pub fn preview(
     data.extend(slots);
     data.extend(history::values(play, &own));
     data.extend(goals::values(play));
+    data.extend(bag::values(play));
     data.extend(mods::values(play, &own));
     data.extend(talk::now(play));
     let known = [
@@ -257,6 +263,7 @@ pub(crate) fn always(play: &Play) -> Data {
                     .any(|own| own.options.iter().any(|own| own.is_spot))
             })),
         ),
+        ("has_items", Value::Bool(bag::has_items(play))),
         (
             "has_achievements",
             Value::Bool(play.goals().all().len() > 0),
@@ -398,6 +405,7 @@ impl Menus {
         data.extend(slots);
         data.extend(history::values(play, values));
         data.extend(goals::values(play));
+        data.extend(bag::values(play));
         data.extend(mods::values(play, values));
         let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
         let known = [
@@ -567,6 +575,14 @@ impl Menus {
                     }
                 }
                 return self.did(play, close);
+            }
+            "hold" => {
+                let item = with("item").to_owned();
+                if !bag::can_use(play) || !play.story().is_some_and(|own| own.carries(&item)) {
+                    return None;
+                }
+                self.open.clear();
+                return Some(Wish::Hold(item));
             }
             "fullscreen" => return Some(Wish::Fullscreen),
             "title" => return Some(Wish::Title),

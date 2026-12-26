@@ -1,0 +1,45 @@
+{
+  "format": "rowl.screen/1",
+  "id": "d593477e-4b15-4599-b46e-1493438772bc",
+  "name": "hud",
+  "height": 1080,
+  "root": {
+    "id": "27ce4bc9-20bf-43f4-9149-bd3a93e12355",
+    "type": "box",
+    "children": [
+      {
+        "id": "70412e2e-a3b4-43b2-9885-ef3c2107fb3a",
+        "type": "button",
+        "do": "open",
+        "with": {
+          "screen": "bag"
+        },
+        "when": "has_items",
+        "text": "{word_bag} · {bag_count}",
+        "layout": {
+          "right": 32,
+          "top": 32,
+          "padding": [
+            24,
+            14
+          ]
+        },
+        "look": {
+          "background": "#1e293bcc",
+          "border": "#ffffff26",
+          "border_width": 1,
+          "radius": 12,
+          "size": 24,
+          "hover": {
+            "background": "#38bdf8",
+            "color": "#082f49",
+            "border": "#38bdf8"
+          },
+          "disabled": {
+            "color": "#ffffff59"
+          }
+        }
+      }
+    ]
+  }
+}

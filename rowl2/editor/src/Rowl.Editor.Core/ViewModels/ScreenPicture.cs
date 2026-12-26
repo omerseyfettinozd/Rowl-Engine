@@ -252,6 +252,16 @@ public sealed partial class ScreensViewModel
             ["target"] = 10,
             ["has_icon"] = false,
         };
+        JsonObject Carried(int number) => new()
+        {
+            ["item"] = $"item_{number}",
+            ["name"] = Words.Get("Usual.Item", number),
+            ["has_text"] = true,
+            ["text"] = Words.Get("Usual.ItemText"),
+            ["has_icon"] = false,
+            ["count"] = number,
+            ["many"] = number > 1,
+        };
         JsonObject Mod(int number) => new()
         {
             ["mod"] = $"mod.{number}",
@@ -277,6 +287,10 @@ public sealed partial class ScreensViewModel
             ["achievements"] = new JsonArray([.. Enumerable.Range(1, 4).Select(Achieved)]),
             ["achievements_done"] = 2,
             ["achievements_all"] = 4,
+            ["has_items"] = true,
+            ["items"] = new JsonArray([.. Enumerable.Range(1, 3).Select(Carried)]),
+            ["bag_count"] = 6,
+            ["can_use"] = true,
             ["has_mods"] = true,
             ["fell"] = false,
             ["lasting"] = true,

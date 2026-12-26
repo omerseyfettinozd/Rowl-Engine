@@ -270,11 +270,17 @@
     },
     "rowl.hotspot": {
       "fields": {
+        "by_itself": {
+          "type": "bool"
+        },
         "color": {
           "type": "color"
         },
         "content_id": {
           "type": "id"
+        },
+        "gives": {
+          "type": "ref:item"
         },
         "if_false": {
           "type": "enum",
@@ -282,6 +288,9 @@
             "hidden",
             "locked"
           ]
+        },
+        "item": {
+          "type": "ref:item"
         },
         "late": {
           "type": "enum",
@@ -307,6 +316,12 @@
             "always",
             "never"
           ]
+        },
+        "stays": {
+          "type": "bool"
+        },
+        "takes": {
+          "type": "bool"
         },
         "text": {
           "type": "text"
@@ -647,6 +662,7 @@
     "component-schema": 1,
     "editor-layout": 1,
     "gallery": 1,
+    "items": 1,
     "locale": 1,
     "music-room": 1,
     "player-profile": 1,
@@ -702,6 +718,11 @@
         }
       },
       "fullscreen": {},
+      "hold": {
+        "item": {
+          "type": "loose"
+        }
+      },
       "load": {
         "slot": {
           "type": "loose"

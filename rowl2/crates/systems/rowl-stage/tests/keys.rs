@@ -16,6 +16,7 @@ use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_render::{Gpu, GpuWish, RenderError};
 use rowl_schema::Value;
 use rowl_stage::{Canvas, Play, Player, Setup, Sheet, Surface};
+use rowl_util::Id;
 use rowl_vfs::{Content, SigningKey, write_package};
 use serde_json::{Value as Json, json};
 
@@ -411,4 +412,190 @@ fn a_mod_is_dropped_on_the_window() {
     assert!(saves.read(&trying, 16).is_ok());
     seat.go(70);
     assert!(saves.read(&trying, 16).is_err());
+}
+
+/// A carpet with a key under it, a door that it opens, and a window that is always open.
+fn game_with_a_key() -> Folder {
+    let spot = |name: &str, x: i32, more: Json| {
+        let place = json!({"position": [x, 300], "size": [200, 300]});
+        let mut data = json!({"text": name});
+        let more = more.as_object().unwrap().clone();
+        data.as_object_mut().unwrap().extend(more);
+        object("a", name, &[("transform", place), ("hotspot", data)])
+    };
+    let [b, c] = ["b", "c"].map(|scene| id(scene).to_string());
+    let parts = [
+        spot(
+            "carpet",
+            100,
+            json!({"gives": id("key").to_string(), "stays": true}),
+        ),
+        spot("window", 500, json!({"to": c})),
+        spot(
+            "door",
+            900,
+            json!({"to": b, "item": id("key").to_string(), "takes": true, "locked_hint": "It is shut."}),
+        ),
+    ];
+    let folder = project(
+        "bag",
+        vec![
+            scene("a", &parts, &[]),
+            scene("b", &[line("b")], &[]),
+            scene("c", &[line("c")], &[]),
+        ],
+    );
+    folder.write(
+        "variables.json",
+        json!({"format": "rowl.variables/1", "variables": [{"id": id("bag").to_string(),
+            "name": "inventory", "type": "list<string>", "default": []}]}),
+    );
+    folder.write(
+        "extras/items.json",
+        json!({"format": "rowl.items/1", "items": [
+            {"id": id("key").to_string(), "key": "key", "name": "Key", "text": "Old."}]}),
+    );
+    folder
+}
+
+/// Places in the window: the parts of [`game_with_a_key`], the button for the bag, and the first
+/// thing in it.
+const CARPET: [f32; 2] = [50.0, 110.0];
+const DOOR: [f32; 2] = [250.0, 110.0];
+const BAG: [f32; 2] = [300.0, 10.0];
+const FIRST: [f32; 2] = [87.0, 42.0];
+
+impl Seat {
+    fn tap(&mut self, at: [f32; 2]) {
+        self.swipe(PointerKind::Mouse, at, at);
+    }
+
+    fn at(&self) -> Id {
+        self.player.play().story().unwrap().scene().unwrap().id
+    }
+
+    fn holds(&self) -> bool {
+        self.player.play().story().unwrap().carries("key")
+    }
+
+    /// In the first scene, with the key in the bag.
+    fn with_key(folder: &Folder) -> Self {
+        let mut seat = Self::new(folder, &Arc::default());
+        seat.press("Enter");
+        seat.press("Enter");
+        assert_eq!((seat.player.screen(), seat.holds()), (None, false));
+        // It is shut, and there is nothing to open it with.
+        seat.tap(DOOR);
+        assert_eq!(seat.at(), id("a"));
+        seat.tap(CARPET);
+        assert!(seat.holds());
+        assert_eq!(seat.at(), id("a"));
+        seat
+    }
+}
+
+#[test]
+fn a_key_is_taken_out_of_the_bag_and_used() {
+    let folder = game_with_a_key();
+    let mut seat = Seat::with_key(&folder);
+    // Having it is not enough, the player has to think of it.
+    seat.tap(DOOR);
+    seat.press("Digit2");
+    assert_eq!(seat.at(), id("a"));
+    seat.tap(BAG);
+    assert_eq!(seat.player.screen(), Some("bag"));
+    seat.tap(FIRST);
+    assert_eq!(seat.player.screen(), None);
+    // Beside everything it goes back into the bag.
+    seat.tap([160.0, 40.0]);
+    seat.tap(DOOR);
+    assert_eq!((seat.at(), seat.holds()), (id("a"), true));
+    seat.tap(BAG);
+    seat.tap(FIRST);
+    seat.tap(DOOR);
+    assert_eq!((seat.at(), seat.holds()), (id("b"), false));
+}
+
+#[test]
+fn a_key_is_dragged_to_the_door() {
+    let folder = game_with_a_key();
+    for kind in [PointerKind::Mouse, PointerKind::Touch] {
+        let mut seat = Seat::with_key(&folder);
+        seat.tap(BAG);
+        // Let go beside the door, it is in the bag as before.
+        seat.swipe(kind, FIRST, [200.0, 60.0]);
+        assert_eq!(seat.player.screen(), None);
+        seat.tap(DOOR);
+        assert_eq!((seat.at(), seat.holds()), (id("a"), true));
+        // The window has no use for it, neither dragged there nor held.
+        for wrong in [[150.0, 110.0], BAG] {
+            seat.tap(BAG);
+            seat.swipe(kind, FIRST, wrong);
+            assert_eq!((seat.at(), seat.holds()), (id("a"), true));
+            assert_eq!(seat.player.screen(), None);
+        }
+        seat.tap(BAG);
+        seat.tap(FIRST);
+        seat.tap([150.0, 110.0]);
+        assert_eq!(seat.at(), id("a"));
+        seat.tap(BAG);
+        seat.swipe(kind, FIRST, DOOR);
+        assert_eq!((seat.at(), seat.holds()), (id("b"), false));
+    }
+}
+
+#[test]
+fn a_key_is_used_with_keys_alone() {
+    let folder = game_with_a_key();
+    let codes = [
+        ["KeyI", "Escape", "Enter", "ArrowRight"],
+        [
+            "GamepadLeftTrigger",
+            "GamepadEast",
+            "GamepadSouth",
+            "ArrowRight",
+        ],
+    ];
+    for [bag, back, enter, right] in codes {
+        let mut seat = Seat::with_key(&folder);
+        seat.press(bag);
+        assert_eq!(seat.player.screen(), Some("bag"));
+        seat.press(back);
+        assert_eq!(seat.player.screen(), None);
+        seat.press(bag);
+        // The first one marks it, the second one takes it.
+        seat.press(enter);
+        seat.press(enter);
+        assert_eq!(seat.player.screen(), None);
+        // The way back leaves the hand empty before it opens a menu.
+        seat.press(back);
+        assert_eq!(seat.player.screen(), None);
+        seat.press(bag);
+        seat.press(enter);
+        seat.press(enter);
+        // The window comes first; the door is the next one.
+        seat.press(right);
+        seat.press(enter);
+        assert_eq!((seat.at(), seat.holds()), (id("b"), false));
+    }
+}
+
+#[test]
+fn the_letters_of_a_card_stay() {
+    let named = |name: &str| {
+        let folder = game_with_achievement(json!({}));
+        folder.write(
+            "extras/achievements.json",
+            json!({"format": "rowl.achievements/1", "achievements": [
+                {"id": id("cup").to_string(), "name": name, "text": "", "when": "found"}]}),
+        );
+        let mut seat = Seat::new(&folder, &Arc::default());
+        for _ in 0..3 {
+            seat.press("Enter");
+        }
+        seat.go(20);
+        assert_eq!(seat.player.play().unlocked().len(), 1);
+        seat.wall.sheet.look(|frame| frame.rgba.clone())
+    };
+    assert_ne!(named("WWWW"), named("...."));
 }

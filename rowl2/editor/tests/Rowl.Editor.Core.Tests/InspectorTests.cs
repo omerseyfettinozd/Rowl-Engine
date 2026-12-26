@@ -73,6 +73,7 @@ public sealed class InspectorTests : IDisposable
         await Do(shell, """{"do": "add_file", "kind": "character", "name": "Kedi", "data": {"expressions": {"mutlu": null, "kızgın": null}}}""");
         await Do(shell, """{"do": "add_file", "kind": "style", "name": "Kutu"}""");
         await Do(shell, """{"do": "set", "target": "file:variables.json", "path": "/variables", "value": [{"id": "00000000-0000-7000-8000-0000000000f1", "name": "para", "type": "int", "default": 0}]}""");
+        await Do(shell, """{"do": "add_item", "name": "Anahtar"}""");
         await Do(shell, """{"do": "write_script", "asset": "asset:scripts/a.luau", "text": "return 1"}""");
         foreach (var (file, bytes) in new[] { ("images/a.png", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), ("audio/a.ogg", "T2dnUw==") })
         {

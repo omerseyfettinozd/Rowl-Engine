@@ -1,6 +1,7 @@
 //! A running game and its picture, with a window or without. The player and the editor show the same.
 #![deny(unsafe_code)]
 
+mod bag;
 mod cast;
 mod fonts;
 mod goals;

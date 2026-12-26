@@ -358,6 +358,7 @@ public sealed partial class ShareViewModel : PanelViewModel
         "project.rowl.json" => Words.Get("Share.File.project"),
         "variables.json" => Words.Get("Panel.Variables"),
         "extras/achievements.json" => Words.Get("Panel.Achievements"),
+        "extras/items.json" => Words.Get("Panel.Items"),
         "ui/theme.json" => Words.Get("Share.File.theme"),
         _ when file.StartsWith("locales/", StringComparison.Ordinal) => Words.Get("History.Locale", Path.GetFileNameWithoutExtension(file)),
         _ => Path.GetFileName(file),

@@ -193,6 +193,38 @@
             }
           },
           {
+            "id": "345a0191-5ff3-4ac7-a6b2-b6191a767b3e",
+            "type": "button",
+            "do": "open",
+            "text": "{word_bag}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "bag"
+            },
+            "when": "has_items"
+          },
+          {
             "id": "ab67eb0a-c654-5ca0-bd59-6d45dc9f9c06",
             "type": "button",
             "do": "open",
