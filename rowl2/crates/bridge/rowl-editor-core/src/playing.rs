@@ -38,6 +38,8 @@ const MOST: u32 = 4096;
 const LONGEST: Duration = Duration::from_millis(250);
 /// Nothing is waited for longer than this at once.
 const LONG: Duration = Duration::from_secs(3600);
+/// How often it is looked whether the speakers are still there, also while nothing else happens.
+const LISTEN: Duration = Duration::from_secs(1);
 
 /// Gives the texts of the project as they are now.
 type Texts = Arc<dyn Fn() -> BTreeMap<String, Vec<u8>> + Send + Sync>;
@@ -607,6 +609,7 @@ impl Table {
             "variables": variables.collect::<Vec<_>>(),
             "problems": play.problems(),
             "stale": self.stale,
+            "silent": play.silent(),
             "flashes": self.dangers.iter().map(|(scene, danger)| {
                 json!({"scene": scene, "kind": danger.name()})
             }).collect::<Vec<_>>(),
@@ -658,6 +661,9 @@ impl Table {
                 Next::After(time) if !self.paused => Some(time.min(LONG).div_f64(self.speed)),
                 _ => None,
             };
+            if !self.source.muted {
+                wait = Some(wait.map_or(LISTEN, |wait| wait.min(LISTEN)));
+            }
             if let Some(due) = self.due {
                 let left = due.saturating_duration_since(Instant::now());
                 wait = Some(wait.map_or(left, |wait| wait.min(left)));

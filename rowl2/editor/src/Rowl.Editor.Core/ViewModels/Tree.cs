@@ -18,6 +18,9 @@ public sealed record TreeRow(
     string Id, string Name, string Icon, int Depth, string Parent = "", int Inside = 0, bool IsOpen = true,
     bool IsOn = true, bool IsLocked = false, bool IsStart = false)
 {
+    /// <summary>Whether it is selected together with others.</summary>
+    public bool IsChosen { get; init; }
+
     /// <summary>What is said about it behind its name.</summary>
     public string Detail { get; init; } = "";
 }
@@ -240,7 +243,7 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
     {
         try
         {
-            return Selected is { } row ? await Services.Project.CopyAsync([row.Id]) : null;
+            return Chosen is { Count: > 0 } ids ? await Services.Project.CopyAsync(ids) : null;
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
@@ -254,7 +257,12 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
     /// <summary>The clipboard belongs to the system, and sometimes it does not answer.</summary>
     public void Tell(Exception error) => Notice = error.Message;
 
-    public void Remove(string id) => Run(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(id) });
+    public void Remove(params IEnumerable<string> ids) => Run(new JsonObject { ["do"] = "remove", ["ids"] = Ids(ids) });
+
+    protected static JsonArray Ids(IEnumerable<string> ids) => new([.. ids.Select(id => (JsonNode)id)]);
+
+    /// <summary>What is copied, cut and taken away: the selected row, or more where several can be selected.</summary>
+    public virtual IReadOnlyList<string> Chosen => Selected is { } row ? [row.Id] : [];
 
     protected void Run(JsonObject command) => _ = RunAsync(command);
 

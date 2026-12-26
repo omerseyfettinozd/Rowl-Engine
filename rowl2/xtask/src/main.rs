@@ -4,7 +4,8 @@
 //! root and reports any crate-layering violations. `check-api` looks for types of
 //! owned libraries in the public API of their owner. `bindings` writes the C# side of the
 //! bridge, and `bindings --check` tells whether that has been done. `notices <file>` writes down the
-//! licenses of what is inside of a game.
+//! licenses of what is inside of a game, and `notices <file> --editor <libraries> [folder…]` those of
+//! the editor, whose `….deps.json` or lock file tells its libraries.
 
 #![deny(unsafe_code)]
 
@@ -55,10 +56,16 @@ fn main() -> ExitCode {
             }
         };
     }
-    if let [name, file] = &args[..]
-        && name == "notices"
-    {
-        return match notices::run(file.as_ref()) {
+    if args.first().is_some_and(|name| name == "notices") {
+        let done = match &args[1..] {
+            [file] => notices::game(file.as_ref()),
+            [file, editor, needs, parts @ ..] if editor == "--editor" => {
+                let parts: Vec<_> = parts.iter().map(Into::into).collect();
+                notices::editor(file.as_ref(), needs.as_ref(), &parts)
+            }
+            _ => Err("notices <file> [--editor <libraries> [folder…]]".to_owned()),
+        };
+        return match done {
             Ok(count) => {
                 println!("notices: ok ({count} packages)");
                 ExitCode::from(0)

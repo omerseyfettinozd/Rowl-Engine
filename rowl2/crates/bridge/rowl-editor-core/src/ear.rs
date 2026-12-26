@@ -223,7 +223,11 @@ impl Ear {
                 let name = any
                     .and_then(|speaker| speaker.speakers())
                     .map(|about| json!({"name": about.name, "late": about.is_late()}));
-                return Ok(json!({"file": of(file), "scene": of(scene), "speakers": name}));
+                let silent = any.is_some_and(|speaker| speaker.silent());
+                return Ok(
+                    json!({"file": of(file), "scene": of(scene), "speakers": name,
+                    "silent": silent}),
+                );
             }
             Hear::Wave { .. } | Hear::Scene { .. } => {}
         }

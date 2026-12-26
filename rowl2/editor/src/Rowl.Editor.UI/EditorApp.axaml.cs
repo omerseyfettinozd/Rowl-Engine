@@ -44,6 +44,9 @@ public interface IPlatform
     /// <exception cref="IOException">There is no room for them.</exception>
     Task PreparePlayersAsync() => Task.CompletedTask;
 
+    /// <summary>The licenses of what the editor is made of (<c>cargo xtask notices</c>). Null if it was only built to work on it.</summary>
+    Stream? Notices() => null;
+
     /// <summary>The versions of the editor itself.</summary>
     EditorUpdates Updates => new();
 

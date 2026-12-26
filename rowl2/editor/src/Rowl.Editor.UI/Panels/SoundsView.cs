@@ -414,7 +414,7 @@ public sealed class SoundsView : UserControl
         scene.IsEnabled = isHeard || model.CanHearScene;
         speakers.Text = room.IsLate ? Words.Get("Sound.Late") : room.Speakers;
         ToolTip.SetTip(speakers, speakers.Text is { Length: > 0 } tip ? tip : null);
-        var told = model.IsBusy ? Words.Get("Assets.Busy") : model.Notice ?? room.Notice;
+        var told = model.IsBusy ? Words.Get("Assets.Busy") : model.Notice ?? room.Notice ?? (room.IsSilent ? Words.Get("Sound.NoSpeakers") : null);
         (notice.Text, notice.IsVisible) = (told, told is not null);
         empty.IsVisible = model.IsEmpty && model.IsSettled;
         ShowTime();

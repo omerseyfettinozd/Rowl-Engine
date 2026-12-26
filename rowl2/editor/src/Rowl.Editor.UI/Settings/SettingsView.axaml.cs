@@ -75,6 +75,14 @@ public sealed partial class SettingsView : UserControl
         });
     }
 
+    private async void OnLicenses(object? sender, VisualTreeAttachmentEventArgs what)
+    {
+        if (sender is Control { DataContext: LicensesPage page })
+        {
+            await page.ReadAsync();
+        }
+    }
+
     private static readonly FilePickerFileType Updates = new("Rowl") { Patterns = ["*.rowlupdate"] };
 
     private async void OnUpdate(object? sender, RoutedEventArgs what)

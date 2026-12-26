@@ -317,10 +317,11 @@ public sealed record PastSteps(int Undo, int Redo, ulong? Trial);
 /// <param name="Index">The place of the line among the others.</param>
 /// <param name="Over">The story has come to its end.</param>
 /// <param name="Stale">Why it does not show the last changes.</param>
+/// <param name="Silent">Nothing can be heard, because the device has no speakers now.</param>
 public sealed record GameState(
     bool Running, string? Error = null, bool Paused = false, string? Stopped = null, double Speed = 1, bool Fullscreen = false,
     string? Screen = null, string? Scene = null, string? Component = null, string? Line = null, int? Index = null, bool Over = false,
-    string? Stale = null)
+    string? Stale = null, bool Silent = false)
 {
     public static readonly GameState None = new(false);
 

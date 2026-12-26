@@ -32,6 +32,7 @@ public sealed partial class MainView : UserControl
     private readonly Look look;
     private readonly LanguageFolder languages;
     private readonly EditorUpdates updates;
+    private readonly Func<Stream?> notices;
     private Control? returnTo;
     private readonly DispatcherTimer saving = new() { Interval = TimeSpan.FromSeconds(1) };
     private DeskView? desk;
@@ -57,7 +58,7 @@ public sealed partial class MainView : UserControl
 
     public MainView(ShellViewModel shell, PanelViewRegistry views, IPlatform platform, SettingsService settings, Look look, LanguageFolder languages, PluginList? plugins = null)
     {
-        (this.languages, this.plugins, updates) = (languages, plugins, platform.Updates);
+        (this.languages, this.plugins, updates, notices) = (languages, plugins, platform.Updates, platform.Notices);
         (this.platform, this.settings, this.look) = (platform, settings, look);
         this.shell = shell;
         this.views = views;
@@ -308,7 +309,7 @@ public sealed partial class MainView : UserControl
     {
         if (Front.Child is null && open is { } page)
         {
-            var model = new SettingsViewModel(settings, () => look.Device, shell.Actions, languages, updates, plugins);
+            var model = new SettingsViewModel(settings, () => look.Device, shell.Actions, languages, updates, plugins, notices);
             model.Page = model.Pages[Math.Min(page, model.Pages.Count - 1)];
             Front.Child = new SettingsView(model, CloseFront);
         }

@@ -1,13 +1,16 @@
 //! Desk and mixer together, without speakers: what comes out is looked at sample by sample.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::channel;
+use std::time::Duration;
 
 use rowl_platform::RandomRead;
 
 use crate::desk::{Desk, Shared, Speeches, playhead};
 use crate::mixer::{Mixer, Numbers, VOICES};
 use crate::order::{Bed, Change, Channel, Duck, Filter, Music, Order, Sound};
+use crate::output::{Message, Report, Service, Then, pretend};
 use crate::wave::wave;
 
 const RATE: u32 = 48_000;
@@ -261,7 +264,6 @@ fn music_without_a_loop_ends() {
         .order(Order::Music(Some(music("what?")), Change::Cut));
     room.hear(0.1);
     assert_eq!(loud(&room.hear(0.1)), 0.0);
-    assert!(!room.desk.wants_speakers());
 }
 
 #[test]
@@ -719,7 +721,6 @@ fn beds_go_around_beside_the_music_and_each_other() {
     assert!(near(*room.hear(0.5).last().unwrap(), 0.1));
     room.desk.order(Order::Stop(Channel::Ambience, 0.1));
     assert!(near(*room.hear(0.5).last().unwrap(), 0.0));
-    assert!(!room.desk.wants_speakers());
 }
 
 #[test]
@@ -729,7 +730,6 @@ fn beds_go_on_with_other_speakers() {
     // Ordered while there are none.
     room.desk.order(lay("", Some(bed("flat", 1.0)), 1.0));
     room.desk.order(lay("bad", Some(bed("missing", 1.0)), 1.0));
-    assert!(room.desk.wants_speakers());
     room.mixer = room.desk.connect(RATE, Arc::clone(&room.numbers));
     assert!(near(*room.hear(0.5).last().unwrap(), 0.5));
     // It plays below the music and does not move its place.
@@ -789,4 +789,45 @@ fn an_hour_of_music_is_not_kept_in_memory() {
     assert!(near(heard, 50.0 * 256.0 / 32_768.0), "{heard}");
     let read = read.load(Ordering::Relaxed);
     assert!(read < 4 << 20, "{read} bytes were read");
+}
+
+#[test]
+fn whoever_plugs_speakers_in_again_hears_them_soon() {
+    static PLUGGED: AtomicBool = AtomicBool::new(true);
+    let (lost, _inbox) = channel();
+    let desk = Desk::new(Box::new(open), Shared::default(), Speeches::default());
+    let report = Arc::<Report>::default();
+    let silent = || report.silent.load(Ordering::Relaxed);
+    let mut service =
+        Service::new(
+            desk,
+            lost,
+            Arc::clone(&report),
+            |desk, report, lost| match PLUGGED.load(Ordering::Relaxed) {
+                true => pretend(desk, report, lost),
+                false => Err("there are no speakers".to_owned()),
+            },
+        );
+    service.turn();
+    assert!(!silent() && report.speakers().is_some());
+
+    // Pulled out, and other ones are there at once.
+    service.take(Message::Lost(1));
+    assert!(report.speakers().is_none());
+    service.turn();
+    assert!(!silent() && report.speakers().is_some());
+
+    PLUGGED.store(false, Ordering::Relaxed);
+    // Those from before were lost already.
+    service.take(Message::Lost(1));
+    assert!(report.speakers().is_some());
+    service.take(Message::Lost(2));
+    let Then::After(wait) = service.turn() else {
+        panic!("nobody would look for them again");
+    };
+    assert!(silent() && wait <= Duration::from_secs(1), "{wait:?}");
+    PLUGGED.store(true, Ordering::Relaxed);
+    std::thread::sleep(wait);
+    service.turn();
+    assert!(!silent() && report.speakers().is_some());
 }

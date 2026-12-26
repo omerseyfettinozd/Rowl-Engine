@@ -100,6 +100,26 @@ public sealed class Thing
         Has(new(1, 1)) && Has(new(width - 1, 1)) && Has(new(width - 1, height - 1)) && Has(new(1, height - 1));
 }
 
+/// <summary>A box in the picture that stands upright.</summary>
+public readonly record struct Box(double Left, double Top, double Right, double Bottom)
+{
+    public double Width => Right - Left;
+
+    public double Height => Bottom - Top;
+
+    public Spot Middle => new((Left + Right) / 2, (Top + Bottom) / 2);
+
+    public IReadOnlyList<Spot> Corners => [new(Left, Top), new(Right, Top), new(Right, Bottom), new(Left, Bottom)];
+
+    public static Box Of(Thing thing) => new(thing.Left, thing.Top, thing.Right, thing.Bottom);
+
+    /// <summary>The one around all of them; there has to be one at least.</summary>
+    public static Box Around(IReadOnlyCollection<Thing> things) =>
+        new(things.Min(one => one.Left), things.Min(one => one.Top), things.Max(one => one.Right), things.Max(one => one.Bottom));
+
+    public bool Meets(Box other) => Left < other.Right && other.Left < Right && Top < other.Bottom && other.Top < Bottom;
+}
+
 /// <summary>Where somebody has taken hold of something.</summary>
 /// <param name="X">-1 at the left edge, 1 at the right one, 0 between them.</param>
 /// <param name="Y">-1 at the upper edge, 1 at the lower one, 0 between them.</param>
@@ -133,10 +153,20 @@ public sealed record Placement(double X, double Y, double Width, double Height, 
     {
         var angle = Rotation + by;
         var quarter = Math.Round(angle / 90) * 90;
-        angle = steps ? Math.Round(angle / 15) * 15 : Math.Abs(angle - quarter) < 3 ? quarter : angle;
-        // From -180 to 180, but what somebody wrote by hand is not changed for that.
-        angle -= Math.Round(angle / 360) * 360;
-        return this with { Rotation = angle };
+        return TurnedTo(steps ? Math.Round(angle / 15) * 15 : Math.Abs(angle - quarter) < 3 ? quarter : angle);
+    }
+
+    /// <summary>From -180 to 180, but what somebody wrote by hand is not changed for that.</summary>
+    private Placement TurnedTo(double angle) => this with { Rotation = angle - (Math.Round(angle / 360) * 360) };
+
+    /// <summary>How much smaller it can still become.</summary>
+    public double Least => Math.Min(Smallest / Math.Max(Math.Min(Width, Height) * Scale, 1e-3), 1);
+
+    /// <summary>One of several that are moved, sized and turned as if they were one picture.</summary>
+    public Placement Together(Spot way, double part, double turned, bool scales)
+    {
+        var sized = part == 1 ? this : Pinched(default, part, 0, scales, turns: false);
+        return (turned == 0 ? sized : sized.TurnedTo(sized.Rotation + turned)).Moved(way);
     }
 
     /// <summary>An edge or a corner is somewhere else now; the one across from it stays where it is.</summary>
@@ -172,7 +202,7 @@ public sealed record Placement(double X, double Y, double Width, double Height, 
     /// <summary>Two fingers: farther apart, turned and somewhere else.</summary>
     public Placement Pinched(Spot way, double part, double turned, bool scales, bool turns)
     {
-        part = Math.Max(part, Smallest / Math.Max(Math.Min(Width, Height) * Scale, 1e-3));
+        part = Math.Max(part, Least);
         var sized = scales
             ? this with { Scale = Scale * part }
             : this with { Width = Width * part, Height = Height * part, X = X + (Width * (1 - part) / 2), Y = Y + (Height * (1 - part) / 2) };
@@ -187,12 +217,13 @@ public readonly record struct Guide(bool IsUpright, double At);
 public static class Snap
 {
     /// <summary>The way that something goes, and the lines it stands at then.</summary>
+    /// <param name="moved">What is moved, as one box.</param>
     /// <param name="reach">How far away a line is still felt.</param>
-    public static (Spot Way, IReadOnlyList<Guide> Guides) To(Thing moved, Spot way, IEnumerable<Thing> others, double width, double height, double reach)
+    public static (Spot Way, IReadOnlyList<Guide> Guides) To(Box moved, Spot way, IEnumerable<Thing> others, double width, double height, double reach)
     {
         List<double> upright = [0, width / 2, width];
         List<double> level = [0, height / 2, height];
-        foreach (var other in others.Where(other => other.IsVisible && other.Id != moved.Id))
+        foreach (var other in others.Where(other => other.IsVisible))
         {
             upright.AddRange([other.Left, (other.Left + other.Right) / 2, other.Right]);
             level.AddRange([other.Top, (other.Top + other.Bottom) / 2, other.Bottom]);

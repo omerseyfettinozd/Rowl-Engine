@@ -246,11 +246,6 @@ impl Desk {
         !self.pending.is_empty()
     }
 
-    /// Whether something plays that would go on with other speakers.
-    pub(crate) fn wants_speakers(&self) -> bool {
-        self.music.is_some() || !self.beds.is_empty()
-    }
-
     pub(crate) fn order(&mut self, order: Order) {
         match order {
             Order::Music(music, change) => {

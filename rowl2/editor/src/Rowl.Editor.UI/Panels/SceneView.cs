@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Rowl.Editor.Core;
+using Rowl.Editor.Core.Stage;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.UI.Theme;
 
@@ -25,8 +26,14 @@ public interface ISceneView
 {
     Control Control { get; }
 
-    /// <summary>Where the picture is on the control.</summary>
+    /// <summary>Where the picture is on the control. When it was made larger, only a part of it is on it.</summary>
     Rect Picture { get; }
+
+    /// <summary>What of the picture is seen.</summary>
+    Lens Lens { get; }
+
+    /// <summary>How much stays free around a picture that is seen as a whole.</summary>
+    double Edge { get; set; }
 
     /// <summary>A new picture will be on the screen with the next frame.</summary>
     event Action? Shown;
@@ -37,6 +44,12 @@ public interface ISceneView
     "Design", "CA1001", Justification = "A control has no end; the last picture goes away with it.")]
 public sealed class CopySceneView : Control, ISceneView
 {
+    /// <summary>
+    /// A picture that is seen larger is also drawn larger, but not more than this: what games are made of has
+    /// no more to show, and somebody who drags something would wait for it.
+    /// </summary>
+    private const double Largest = 2560;
+
     private readonly IPictures model;
     private WriteableBitmap? picture;
 
@@ -47,6 +60,11 @@ public sealed class CopySceneView : Control, ISceneView
         // The game looks the same wherever the editor is read from.
         FlowDirection = FlowDirection.LeftToRight;
         model.PictureReady += Take;
+        Lens.Changed += () =>
+        {
+            Measure();
+            InvalidateVisual();
+        };
         model.PropertyChanged += (_, what) =>
         {
             if (what.PropertyName == nameof(IPictures.Shape))
@@ -60,13 +78,36 @@ public sealed class CopySceneView : Control, ISceneView
 
     public Control Control => this;
 
-    public Rect Picture => Place(Bounds.Size);
+    public Lens Lens { get; } = new();
+
+    public double Edge
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                Measure();
+                InvalidateVisual();
+            }
+        }
+    }
+
+    public Rect Picture
+    {
+        get
+        {
+            var place = Lens.Place(Bounds.Width, Bounds.Height, model.Shape, Edge);
+            return new(place.Left, place.Top, place.Width, place.Height);
+        }
+    }
 
     public override void Render(DrawingContext context)
     {
         if (picture is not null)
         {
-            context.DrawImage(picture, Place(Bounds.Size));
+            context.DrawImage(picture, Picture);
         }
     }
 
@@ -82,19 +123,15 @@ public sealed class CopySceneView : Control, ISceneView
         Measure();
     }
 
-    /// <summary>The largest place in the middle that has the shape of the game.</summary>
-    private Rect Place(Size room)
-    {
-        var width = Math.Min(room.Width, room.Height * model.Shape);
-        return new Rect(room).CenterRect(new Rect(0, 0, width, width / model.Shape));
-    }
-
     private void Measure()
     {
         // Behind another panel nothing has to be drawn.
         if (TopLevel.GetTopLevel(this) is { } window)
         {
-            var place = Place(Bounds.Size).Size * window.RenderScaling;
+            var place = Picture.Size * window.RenderScaling;
+            var longest = Math.Max(place.Width, place.Height);
+            var whole = longest / Lens.Zoom;
+            place *= longest > 0 ? Math.Min(1, Math.Max(whole, Largest) / longest) : 1;
             model.Resize((int)Math.Round(place.Width), (int)Math.Round(place.Height));
         }
     }
@@ -167,6 +204,9 @@ internal sealed class ScenePanel : UserControl
     private readonly Border tools;
     private readonly Button[] sides;
     private readonly Button face = new() { Classes = { "tab" } };
+    private readonly Button lines = new() { Classes = { "tab" } };
+    private readonly Button zoom = new() { Classes = { "ghost" }, MinWidth = 56, HorizontalContentAlignment = HorizontalAlignment.Center };
+    private readonly Border pill;
     private bool showing;
 
     public ScenePanel(SceneViewModel model, ISceneView view)
@@ -214,6 +254,8 @@ internal sealed class ScenePanel : UserControl
             }),
         ];
         face.Click += (_, _) => OfferMenu.Show(face, [.. model.Expressions.Select(one => new Offer(one == model.Expression ? "Check" : "", one, "", () => model.Express(one)))], model.KeysOf);
+        lines.Click += (_, _) => OfferMenu.Show(lines, model.Lines, model.KeysOf);
+        ToolTip.SetTip(lines, Words.Get("Flow.Line"));
         var more = new Button { Content = new Icon("More"), Classes = { "icon" } };
         ToolTip.SetTip(more, Words.Get("Action.menu"));
         AutomationProperties.SetName(more, Words.Get("Action.menu"));
@@ -222,7 +264,7 @@ internal sealed class ScenePanel : UserControl
         {
             Classes = { "box" },
             Padding = new Thickness(4),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { sides[0], sides[1], sides[2], face, more } },
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { sides[0], sides[1], sides[2], face, lines, more } },
         };
         AutomationProperties.SetName(tools, Words.Get("Scene.Place"));
 
@@ -250,6 +292,26 @@ internal sealed class ScenePanel : UserControl
         DockPanel.SetDock(bar, Dock.Top);
         DockPanel.SetDock(notice, Dock.Top);
         DockPanel.SetDock(below, Dock.Bottom);
+        Button Sign(object sign, string action)
+        {
+            var button = new Button { Content = sign, Classes = { "icon" } };
+            ToolTip.SetTip(button, Words.Get($"Action.{action}"));
+            AutomationProperties.SetName(button, Words.Get($"Action.{action}"));
+            button.Click += (_, _) => Do(action);
+            return button;
+        }
+        zoom.Click += (_, _) => Do("fit");
+        ToolTip.SetTip(zoom, Words.Get("Action.fit"));
+        pill = new Border
+        {
+            Classes = { "box" },
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(12),
+            Padding = new Thickness(4),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { Sign("−", "smaller"), zoom, Sign("+", "larger") } },
+        };
+        view.Lens.Changed += ShowZoom;
         // The game looks the same wherever the editor is read from, and so does what lies over it.
         var over = new Canvas { FlowDirection = FlowDirection.LeftToRight, Children = { tools } };
         Content = new DockPanel
@@ -257,7 +319,7 @@ internal sealed class ScenePanel : UserControl
             Children =
             {
                 bar, notice, below,
-                new Panel { ClipToBounds = true, FlowDirection = FlowDirection.LeftToRight, Children = { view.Control, stage, empty, over } },
+                new Panel { ClipToBounds = true, FlowDirection = FlowDirection.LeftToRight, Children = { view.Control, stage, empty, pill, over } },
             },
         };
         var drop = new Border { Classes = { "drop" }, IsVisible = false, IsHitTestVisible = false };
@@ -280,7 +342,7 @@ internal sealed class ScenePanel : UserControl
                 (drop.Width, drop.Height) = (stage.Picture.Width, stage.Picture.Height);
             });
         stage.Offered += (offers, at) => OfferMenu.Show(stage, offers, model.KeysOf, at);
-        view.Control.SizeChanged += (_, _) => Place();
+        view.Control.SizeChanged += (_, _) => ShowZoom();
         tools.SizeChanged += (_, _) => Place();
         SizeChanged += (_, _) => Show();
     }
@@ -313,10 +375,13 @@ internal sealed class ScenePanel : UserControl
         title.Text = model.Title;
         title.IsVisible = wide >= 360;
         line.Text = model.Moment is >= 0 and var at ? Words.Get("Scene.Line", at + 1, model.Moments.Count) : "";
-        hint.IsVisible = wide >= 820 && isOpen;
+        hint.IsVisible = wide >= 900 && isOpen;
         add.Content = wide >= 480 ? DeskView.Labelled("Plus", Words.Get("Scene.New")) : new Icon("Plus");
         add.IsEnabled = isOpen;
-        view.Control.Margin = new Thickness(wide >= 480 ? 28 : 12);
+        view.Edge = wide >= 480 ? 28 : 12;
+        var several = model.Chosen.Count > 1;
+        lines.IsVisible = several;
+        lines.Content = DeskView.Labelled("Layers", Words.Get("Scene.Many", model.Chosen.Count));
 
         var isStrip = high >= Low && model.Moments.Count > 1;
         strip.IsVisible = isStrip;
@@ -354,6 +419,16 @@ internal sealed class ScenePanel : UserControl
         face.IsVisible = model.Expressions.Count > 0;
         face.Content = DeskView.Labelled("Person", model.Expression.Length > 0 ? model.Expression : Words.Get("Scene.Expression"));
         stage.Update();
+        ShowZoom();
+    }
+
+    /// <summary>In a small panel the picture needs the room, but whoever sees only a part of it has to come back.</summary>
+    private void ShowZoom()
+    {
+        pill.IsVisible = model.Title is not null && (Bounds.Width >= 480 || !view.Lens.IsWhole);
+        zoom.Content = Words.Get("Scene.Zoom", Math.Round(stage.Percent));
+        AutomationProperties.SetName(zoom, $"{Words.Get("Action.fit")}: {zoom.Content}");
+        stage.InvalidateVisual();
         Place();
     }
 
@@ -361,7 +436,8 @@ internal sealed class ScenePanel : UserControl
     private void Place()
     {
         var frame = model.IsHeld ? null : stage.Frame();
-        // While something is moved they would only be in the way.
+        // While something is moved they would only be in the way, and so they would be over what is not seen.
+        frame = frame is { } seen && new Rect(stage.Bounds.Size).Intersects(seen.Inflate(1)) ? frame : null;
         tools.IsVisible = frame is not null;
         if (frame is not { } around)
         {
@@ -376,7 +452,7 @@ internal sealed class ScenePanel : UserControl
             top = around.Bottom + 14 + height < room.Height ? around.Bottom + 14 : Math.Max(4, around.Top + 34);
         }
         Canvas.SetLeft(tools, Math.Clamp(around.Center.X - (width / 2), 4, Math.Max(4, room.Width - width - 4)));
-        Canvas.SetTop(tools, top);
+        Canvas.SetTop(tools, Math.Clamp(top, 4, Math.Max(4, room.Height - height - 4)));
     }
 
     private async void Do(string what)
@@ -386,9 +462,18 @@ internal sealed class ScenePanel : UserControl
             case "menu":
                 stage.OpenMenu();
                 break;
+            case "fit":
+                view.Lens.Fit();
+                break;
+            case "larger":
+                stage.ZoomBy(1.25);
+                break;
+            case "smaller":
+                stage.ZoomBy(1 / 1.25);
+                break;
             case "copy" or "cut":
-                var copied = model.Selected?.Id;
-                if (await model.CopyAsync() is { } text && await Board.WriteAsync(this, text, model.Tell) && what == "cut" && copied is not null)
+                var copied = model.Selection;
+                if (await model.CopyAsync() is { } text && await Board.WriteAsync(this, text, model.Tell) && what == "cut")
                 {
                     model.Remove(copied);
                 }

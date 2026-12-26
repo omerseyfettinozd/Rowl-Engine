@@ -717,6 +717,27 @@ fn many_commands_are_one_step_or_none() {
 }
 
 #[test]
+fn what_is_moved_together_bit_by_bit_is_one_step() {
+    let (mut book, _, one, other) = story();
+    let both = |name: &str, join: bool| {
+        let set = |id: &Json| json!({"do": "set", "target": id, "path": "/title", "value": name});
+        json!({"do": "many", "label": "move", "join": join,
+            "commands": [set(&json!(one)), set(&json!(other))]})
+    };
+    let before = title(&mut book, &one);
+    book.run(both("A", false));
+    book.run(both("B", true));
+    book.run(both("C", true));
+    assert_eq!(title(&mut book, &other), "C");
+    // Somebody let go and began again.
+    book.run(both("D", false));
+    book.run(json!({"do": "undo"}));
+    assert_eq!(title(&mut book, &one), "C");
+    book.run(json!({"do": "undo"}));
+    assert_eq!(title(&mut book, &one), before);
+}
+
+#[test]
 fn the_history_can_be_read_and_gone_back_to() {
     let (mut book, _, one, _) = story();
     let point = book.try_run(json!({"do": "point", "name": "ilk"})).unwrap()["moment"].clone();

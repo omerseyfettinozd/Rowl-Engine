@@ -6,6 +6,7 @@ using Rowl.Editor.Core.Flow;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.Stage;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Tests;
 using static Rowl.Editor.Core.Tests.InterfaceThread;

@@ -34,6 +34,9 @@ for system in "${@:-linux}"; do
     --artifacts-path "$work/artifacts" -o "$editor"
   rm -f "$editor"/*.pdb "$editor/createdump" "$editor/createdump.exe"
   cp -r "$players" "$editor/players"
+  # Whoever gets the editor gets the terms of all that is inside of it, among them those of libgit2.
+  cp editor/LICENSE "$editor/LICENSE.txt"
+  cargo xtask notices "$editor/NOTICES.txt" --editor "$editor/rowl-editor.deps.json"
   if [ $system = linux ]; then
     cargo build --locked --release -q -p rowl-ffi -p rowl-start
     strip -o "$editor/librowl_ffi.so" target/release/librowl_ffi.so

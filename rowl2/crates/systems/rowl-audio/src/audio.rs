@@ -8,7 +8,7 @@ use std::thread::{Builder, JoinHandle};
 use crate::desk::{Desk, Playhead, Read, Shared, Speeches, playhead};
 use crate::meter::Levels;
 use crate::order::Order;
-use crate::output::{Message, Report, Service, Speakers, serve};
+use crate::output::{Message, Open, Report, Service, Speakers, pretend, real, serve};
 
 /// Whoever does what [`Order`]s say: the real speakers, or something that only writes them down.
 pub trait Speaker: Send + Sync + 'static {
@@ -26,6 +26,12 @@ pub trait Speaker: Send + Sync + 'static {
     /// How loud it was since this was asked the last time; `None` without speakers.
     fn levels(&self) -> Option<Levels> {
         None
+    }
+
+    /// Whether nothing can be heard because the device has no speakers, or has lost them. As soon as
+    /// there are some again, this is over.
+    fn silent(&self) -> bool {
+        false
     }
 
     /// Whether a sound that [`speaks`](crate::Sound::speaks) is not over yet, from its order on.
@@ -49,6 +55,10 @@ impl Speaker for Box<dyn Speaker> {
 
     fn levels(&self) -> Option<Levels> {
         (**self).levels()
+    }
+
+    fn silent(&self) -> bool {
+        (**self).silent()
     }
 
     fn speaks(&self) -> bool {
@@ -91,15 +101,15 @@ impl Audio {
     /// Takes the speakers that the system uses for everything. `read` gets the files of the game;
     /// it is called on a thread of its own.
     pub fn open(read: Read) -> Self {
-        Self::start(read, true)
+        Self::start(read, real)
     }
 
     /// Takes as long as real speakers and measures the same, but nobody hears anything.
     pub fn pretend(read: Read) -> Self {
-        Self::start(read, false)
+        Self::start(read, pretend)
     }
 
-    fn start(read: Read, real: bool) -> Self {
+    fn start(read: Read, open: Open) -> Self {
         let (messages, inbox) = channel();
         let place = Shared::default();
         let report = Arc::<Report>::default();
@@ -108,12 +118,12 @@ impl Audio {
         let (lost, told) = (messages.clone(), Arc::clone(&report));
         #[cfg(not(target_arch = "wasm32"))]
         let thread = {
-            let work = move || serve(Service::new(desk, lost, told, real), &inbox);
+            let work = move || serve(Service::new(desk, lost, told, open), &inbox);
             let thread = Builder::new().name("rowl-audio".to_owned()).spawn(work);
             thread.inspect_err(|error| tracing::warn!("no sound: {error}"))
         };
         #[cfg(target_arch = "wasm32")]
-        wasm_bindgen_futures::spawn_local(serve(Service::new(desk, lost, told, real), inbox));
+        wasm_bindgen_futures::spawn_local(serve(Service::new(desk, lost, told, open), inbox));
         Self {
             messages,
             place,
@@ -157,6 +167,10 @@ impl Speaker for Audio {
     fn levels(&self) -> Option<Levels> {
         let levels = self.report.numbers.levels();
         self.report.speakers().map(|_| levels)
+    }
+
+    fn silent(&self) -> bool {
+        self.report.silent.load(Ordering::Relaxed)
     }
 
     fn speaks(&self) -> bool {

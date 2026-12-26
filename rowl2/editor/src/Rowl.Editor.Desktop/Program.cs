@@ -74,6 +74,12 @@ internal sealed class DesktopPlatform : IPlatform
     /// <summary>Beside the editor; somebody who works on the editor has them elsewhere.</summary>
     public string Players { get; } = Environment.GetEnvironmentVariable("ROWL_PLAYERS") ?? Path.Combine(AppContext.BaseDirectory, "players");
 
+    public Stream? Notices()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "NOTICES.txt");
+        return File.Exists(file) ? File.OpenRead(file) : null;
+    }
+
     public EditorUpdates Updates { get; } = EditorUpdates.Here();
 
     public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;

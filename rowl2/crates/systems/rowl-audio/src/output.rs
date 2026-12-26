@@ -23,8 +23,8 @@ const REST: Duration = Duration::from_secs(5);
 /// From here on a click and its sound do not belong together any more.
 const LATE: Duration = Duration::from_millis(100);
 /// When the speakers are gone, they are looked for again after this time, then more and more
-/// seldom.
-const LOOK: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(60)];
+/// seldom. Whoever plugs some in does not want to wait long for the sound.
+const LOOK: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(10)];
 
 /// What is known about the speakers.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +50,8 @@ impl Speakers {
 #[derive(Debug, Default)]
 pub(crate) struct Report {
     speakers: Mutex<Option<Speakers>>,
+    /// It was looked for speakers, and there are none.
+    pub(crate) silent: AtomicBool,
     pub(crate) latency_ns: AtomicU64,
     pub numbers: Arc<Numbers>,
     /// Times that the system itself had no sound in time.
@@ -68,6 +70,9 @@ impl Report {
     }
 
     pub(crate) fn set(&self, speakers: Option<Speakers>) {
+        if speakers.is_some() {
+            self.silent.store(false, Ordering::Relaxed);
+        }
         self.latency_ns.store(0, Ordering::Relaxed);
         *self.speakers.lock().unwrap_or_else(PoisonError::into_inner) = speakers;
     }
@@ -81,8 +86,22 @@ pub(crate) enum Message {
     End,
 }
 
+/// Opens the speakers. The number says how many were opened with these; it comes back when they are
+/// lost.
+pub(crate) type Open =
+    fn(&mut Desk, &Arc<Report>, (&Sender<Message>, u64)) -> Result<Stream, String>;
+
+/// Those of this device.
+pub(crate) fn real(
+    desk: &mut Desk,
+    report: &Arc<Report>,
+    lost: (&Sender<Message>, u64),
+) -> Result<Stream, String> {
+    device::open(desk, report, lost).map(Stream::Real)
+}
+
 /// Speakers of a device, or none that only take as long as real ones would.
-enum Stream {
+pub(crate) enum Stream {
     Real(device::Stream),
     Pretended(Pretended),
 }
@@ -101,7 +120,7 @@ impl Stream {
 
 /// Everything is mixed and measured in time, and nobody hears it. Tests need no speakers this way,
 /// and nobody is woken up by them.
-struct Pretended {
+pub(crate) struct Pretended {
     rests: Arc<AtomicBool>,
     /// Gone with this; then the thread ends.
     _alive: Sender<()>,
@@ -137,7 +156,11 @@ impl Pretended {
     }
 }
 
-fn pretend(desk: &mut Desk, report: &Report) -> Result<Stream, String> {
+pub(crate) fn pretend(
+    desk: &mut Desk,
+    report: &Arc<Report>,
+    _: (&Sender<Message>, u64),
+) -> Result<Stream, String> {
     let mixer = desk.connect(Pretended::RATE, Arc::clone(&report.numbers));
     let stream = Pretended::new(mixer)?;
     report.set(Some(Speakers {
@@ -154,7 +177,7 @@ pub(crate) struct Service {
     desk: Desk,
     lost: Sender<Message>,
     report: Arc<Report>,
-    real: bool,
+    open: Open,
     stream: Option<Stream>,
     opened: u64,
     /// When to look for the speakers, and how long to wait after that.
@@ -173,12 +196,12 @@ pub(crate) enum Then {
 }
 
 impl Service {
-    pub(crate) fn new(desk: Desk, lost: Sender<Message>, report: Arc<Report>, real: bool) -> Self {
+    pub(crate) fn new(desk: Desk, lost: Sender<Message>, report: Arc<Report>, open: Open) -> Self {
         Self {
             desk,
             lost,
             report,
-            real,
+            open,
             stream: None,
             opened: 0,
             look: Some((Instant::now(), LOOK[0])),
@@ -224,9 +247,7 @@ impl Service {
             }
         } else if let Some((at, _)) = self.look
             && !self.suspended
-            && self.desk.wants_speakers()
         {
-            // Without them the next sound is soon enough.
             wait = Some(at.saturating_duration_since(Instant::now()));
         }
         wait.map_or(Then::Message, Then::After)
@@ -235,14 +256,8 @@ impl Service {
     fn look_for_speakers(&mut self, pause: Duration) {
         self.look = None;
         self.opened += 1;
-        let found = match self.real {
-            true => {
-                let lost = (&self.lost, self.opened);
-                device::open(&mut self.desk, &self.report, lost).map(Stream::Real)
-            }
-            false => pretend(&mut self.desk, &self.report),
-        };
-        match found {
+        let lost = (&self.lost, self.opened);
+        match (self.open)(&mut self.desk, &self.report, lost) {
             Ok(new) => {
                 self.stream = Some(new);
                 self.resting = false;
@@ -251,6 +266,7 @@ impl Service {
                 if pause == LOOK[0] {
                     tracing::warn!("the game stays silent: {why}");
                 }
+                self.report.silent.store(true, Ordering::Relaxed);
                 let next = Instant::now() + pause;
                 self.look = Some((next, (pause * 2).min(LOOK[1])));
             }

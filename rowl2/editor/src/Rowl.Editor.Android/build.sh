@@ -37,9 +37,17 @@ mkdir -p "$libraries/$abi"
 "$bin/llvm-strip" -o "$libraries/$abi/libc++_shared.so" \
   "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$target/libc++_shared.so"
 # The locks in the repository are for computers; what phones need besides would be added to them.
-DOTNET_ROOT=$(dirname "$dotnet") "$dotnet" build "$here" -c Release -p:RuntimeIdentifier="$rid" \
-  -p:AndroidSdkDirectory="$sdk" -p:JavaSdkDirectory="$jdk" -p:EngineLibraries="$libraries/" \
-  -p:Players="$players" \
-  -p:NuGetLockFilePath=obj/android.lock.json
+export DOTNET_ROOT=$(dirname "$dotnet")
+made=(-p:RuntimeIdentifier="$rid" -p:AndroidSdkDirectory="$sdk" -p:JavaSdkDirectory="$jdk"
+  -p:EngineLibraries="$libraries/" -p:Players="$players" -p:NuGetLockFilePath=obj/android.lock.json)
+"$dotnet" restore "$here" "${made[@]}"
+# The terms of all that is inside of it. The parts of .NET for phones come with the workload.
+newest() { compgen -G "$DOTNET_ROOT/packs/$1/*" | sort -V | tail -1; }
+(cd "$here/../../.." && cargo xtask notices "$here/obj/NOTICES.txt" \
+  --editor "$here/obj/android.lock.json" \
+  "$(newest "Microsoft.NETCore.App.Runtime.Mono.$rid")" \
+  "$(newest "Microsoft.Android.Runtime.*.android")" \
+  "$(newest "Microsoft.Android.Runtime.Mono.*.$rid")")
+"$dotnet" build "$here" -c Release "${made[@]}"
 cp "$here/bin/Release/net10.0-android/$rid/com.rowl.editor-Signed.apk" "$out"
 ls -la "$out"

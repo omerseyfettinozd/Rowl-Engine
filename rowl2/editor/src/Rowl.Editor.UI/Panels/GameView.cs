@@ -186,7 +186,8 @@ public sealed class GameView : UserControl
         language.IsVisible = model.Languages.Count > 1;
         (notice.Text, notice.IsVisible) = (model.Notice, model.Notice is not null);
         var problem = state.Stale is { } old ? Words.Get("Game.Stale", Words.Has($"Game.Stale.{old}") ? Words.Get($"Game.Stale.{old}") : old)
-            : state.Problems is [var first, ..] ? Words.Get("Game.Problems", state.Problems.Count, first) : null;
+            : state.Problems is [var first, ..] ? Words.Get("Game.Problems", state.Problems.Count, first)
+            : state.Silent ? Words.Get("Sound.NoSpeakers") : null;
         (stale.Text, stale.IsVisible) = (problem, problem is not null);
         (danger.Text, danger.IsVisible) = (model.Danger, model.Danger is not null);
         empty.Text = Words.Get(room.IsStarting ? "Game.Starting" : "Game.Empty");

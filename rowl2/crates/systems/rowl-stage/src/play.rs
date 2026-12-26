@@ -535,6 +535,12 @@ impl Play {
         }
     }
 
+    /// Whether nothing can be heard because the device has no speakers now.
+    pub fn silent(&self) -> bool {
+        let mouth = self.runtime.assembly().resources.get();
+        mouth.is_some_and(Mouth::silent)
+    }
+
     /// Whether the line is still being spoken.
     pub fn speaks(&self) -> bool {
         let mouth = self.runtime.assembly().resources.get();

@@ -63,6 +63,9 @@ public static class TestApp
 
         public string Players { get; } = Path.Combine(Path.GetTempPath(), "no-players");
 
+        public Stream Notices() => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+            string.Join('\n', Enumerable.Range(1, 20_000).Select(line => line % 9 == 0 ? "" : $"{line}. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files"))));
+
         public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
     }
 
@@ -2541,6 +2544,156 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_scene_is_seen_larger_and_several_are_selected()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-3").TryRun());
+        window.UpdateLayout();
+        shell.Arrange(desk => desk.Close(BuiltInPanels.Assets));
+        var scene = Panel<SceneViewModel>(BuiltInPanels.Scene);
+        await Until(() => scene.Things.Count == 3 && scene.IsSettled, "the picture");
+        window.UpdateLayout();
+        var (stage, view) = (Named<SceneStage>(), Named<CopySceneView>());
+        var (back, keeper, box) = (scene.Things[0].Id, scene.Things[1].Id, scene.Things[2].Id);
+        Point On(double x, double y) => stage.TranslatePoint(
+            new Point(stage.Picture.X + (x * stage.Picture.Width / 1920), stage.Picture.Y + (y * stage.Picture.Width / 1920)), window)!.Value;
+        async Task Rest()
+        {
+            await Until(() => scene.IsSettled, "rest");
+            Assert.Null(scene.Notice);
+            window.UpdateLayout();
+        }
+        void Press(Point at, RawInputModifiers held = RawInputModifiers.None)
+        {
+            window.MouseMove(at, held);
+            window.MouseDown(at, MouseButton.Left, held);
+            window.MouseUp(at, MouseButton.Left, held);
+        }
+
+        // Shift selects one more, and one less.
+        Press(On(1440, 400));
+        Assert.Equal([keeper], scene.Selection);
+        var words = scene.Things[2].Middle;
+        Press(On(words.X, words.Y), RawInputModifiers.Shift);
+        Assert.Equal([keeper, box], scene.Selection);
+        await Rest();
+        Look("scene-several");
+        // The list shows both.
+        var objects = Panel<ObjectsViewModel>(BuiltInPanels.Objects);
+        Assert.Equal(new[] { keeper, box }.Order(), objects.Rows.Where(row => row.IsChosen).Select(row => row.Id).Order());
+        // They go together, and the background stays.
+        var (left, top) = (scene.Chosen[0].Left, scene.Chosen[1].Left);
+        window.MouseMove(On(1440, 400));
+        window.MouseDown(On(1440, 400), MouseButton.Left);
+        window.MouseMove(On(1300, 400), RawInputModifiers.Control);
+        window.MouseMove(On(1240, 400), RawInputModifiers.Control);
+        Assert.True(scene.IsHeld);
+        window.MouseUp(On(1240, 400), MouseButton.Left);
+        await Rest();
+        Assert.Equal(left - 200, scene.Chosen[0].Left, 3.0);
+        Assert.Equal(top - 200, scene.Chosen[1].Left, 3.0);
+        Assert.Equal(0, scene.Things[0].Left, 0.01);
+        // Only pressed, the one under the mouse is left.
+        Press(On(1240, 400));
+        Assert.Equal([keeper], scene.Selection);
+
+        // A box from the empty sky around the keeper.
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.Empty(scene.Selection);
+        var from = On(200, 100);
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(On(700, 300));
+        window.MouseMove(On(1300, 500));
+        window.CaptureRenderedFrame();
+        window.MouseUp(On(1300, 500), MouseButton.Left);
+        Assert.Equal([keeper], scene.Selection);
+
+        // The wheel makes the picture larger where the mouse is, and grips are still where the object is.
+        var whole = stage.Picture;
+        var at = On(1240, 400);
+        window.MouseMove(at);
+        for (var step = 0; step < 6; step++)
+        {
+            window.MouseWheel(at, new Vector(0, 1));
+        }
+        window.UpdateLayout();
+        Assert.Equal(whole.Width * Math.Pow(1.15, 6), stage.Picture.Width, 0.5);
+        Assert.Equal(0, Point.Distance(at, On(1240, 400)), 0.01);
+        await Rest();
+        Look("scene-larger");
+        Press(at);
+        Assert.Equal([keeper], scene.Selection);
+        // The middle button pulls the picture.
+        var x = stage.Picture.X;
+        window.MouseDown(at, MouseButton.Middle);
+        window.MouseMove(at - new Point(50, 0));
+        window.MouseMove(at - new Point(100, 0));
+        window.MouseUp(at - new Point(100, 0), MouseButton.Middle);
+        Assert.Equal(x - 100, stage.Picture.X, 0.01);
+        Assert.True(shell.Actions.Find("fit").TryRun());
+        Assert.Equal(whole, stage.Picture);
+        Assert.True(shell.Actions.Find("larger").TryRun());
+        Assert.Equal(whole.Width * 1.25, stage.Picture.Width, 0.5);
+        Assert.True(shell.Actions.Find("fit").TryRun());
+
+        // Two fingers beside the selected object make the picture larger, and nothing is changed.
+        await Rest();
+        var before = scene.Selected!.Corners;
+        var (first, second) = (On(200, 200), On(500, 200));
+        var (one, other) = (window.TouchBegin(first), window.TouchBegin(second));
+        window.TouchMove(one, first - new Point(40, 0));
+        window.TouchMove(other, second + new Point(40, 0));
+        window.TouchEnd(one, first - new Point(40, 0));
+        window.TouchEnd(other, second + new Point(40, 0));
+        Assert.True(view.Lens.Zoom > 1.5, $"{view.Lens.Zoom}");
+        // One finger looks around then.
+        var y = stage.Picture.Y;
+        var beside = On(300, 300);
+        one = window.TouchBegin(beside);
+        window.TouchMove(one, beside + new Point(0, 30));
+        window.TouchMove(one, beside + new Point(0, 40));
+        window.TouchEnd(one, beside + new Point(0, 40));
+        Assert.Equal(y + 40, stage.Picture.Y, 0.01);
+        Assert.Equal([keeper], scene.Selection);
+        // Only touched, the sky is selected; and pulled again it still does not go away.
+        one = window.TouchBegin(On(300, 300));
+        window.TouchEnd(one, On(300, 300));
+        Assert.Equal([back], scene.Selection);
+        view.Lens.Fit();
+        await Rest();
+        Assert.Equal(before, scene.Things.Single(thing => thing.Id == keeper).Corners);
+        // Without any key, one after the other.
+        scene.Select(keeper);
+        scene.IsSeveral = true;
+        window.UpdateLayout();
+        one = window.TouchBegin(On(words.X - 200, words.Y));
+        window.TouchEnd(one, On(words.X - 200, words.Y));
+        Assert.Equal([keeper, box], scene.Selection);
+
+        // The same in the list: with a key held, and with the arrows.
+        scene.Select(null);
+        var list = window.GetVisualDescendants().OfType<TreePanel>().Single(panel => panel.DataContext == objects).GetVisualDescendants().OfType<ListBox>().Single();
+        Point Row(string id)
+        {
+            window.UpdateLayout();
+            var item = list.ContainerFromIndex(objects.Rows.ToList().FindIndex(row => row.Id == id))!;
+            return item.TranslatePoint(new Point(60, item.Bounds.Height / 2), window)!.Value;
+        }
+        Press(Row(box));
+        Press(Row(back), RawInputModifiers.Control);
+        Assert.Equal([box, back], scene.Selection);
+        Look("objects-several");
+        Press(Row(back), RawInputModifiers.Control);
+        Assert.Equal([box], scene.Selection);
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+        Assert.Equal([box, keeper, back], scene.Selection);
+        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        Assert.Equal([box, keeper], scene.Selection);
+        await Rest();
+    }
+
+    [AvaloniaFact]
     public async Task A_scene_is_changed_with_mouse_and_fingers()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
@@ -3094,6 +3247,24 @@ public sealed class EditorTests : IDisposable
         Assert.Equal(before, panel());
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Assert.Empty(All<SettingsView>());
+    }
+
+    [AvaloniaFact]
+    public async Task The_licenses_are_read_in_the_settings()
+    {
+        await Open();
+        var settings = await OpenSettings();
+        var page = settings.Pages.OfType<LicensesPage>().Single();
+        settings.Page = page;
+        window.UpdateLayout();
+        await Until(() => page.Lines.Count == 20_000, "the licenses");
+        window.UpdateLayout();
+        Look("settings-licenses");
+        var list = All<ListBox>().Single(one => one.Name == "LicenseLines");
+        // Only what is seen is made, or thousands of lines would take long.
+        Assert.InRange(list.GetVisualDescendants().OfType<ListBoxItem>().Count(), 5, 60);
+        Assert.False(page.IsMissing);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
     }
 
     private async Task<SettingsViewModel> OpenSettings()

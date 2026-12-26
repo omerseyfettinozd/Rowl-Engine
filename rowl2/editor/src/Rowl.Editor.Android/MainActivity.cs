@@ -81,6 +81,18 @@ internal sealed class AndroidPlatform : IPlatform
 
     public Task PreparePlayersAsync() => OwnPlayers.PrepareAsync();
 
+    public Stream? Notices()
+    {
+        try
+        {
+            return global::Android.App.Application.Context.Assets?.Open("NOTICES.txt");
+        }
+        catch (Java.IO.IOException)
+        {
+            return null;
+        }
+    }
+
     public LanguageFolder Languages { get; } = new(Path.Combine(DeviceProjects.Private, "languages"));
 
     public bool IsTouch => true;

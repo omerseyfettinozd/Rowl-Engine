@@ -11,21 +11,9 @@ using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.Stage;
 
 namespace Rowl.Editor.Core.ViewModels;
-
-/// <summary>How several scenes are brought into line.</summary>
-public enum LineUp
-{
-    Left,
-    Middle,
-    Right,
-    Top,
-    Center,
-    Bottom,
-    Across,
-    Down,
-}
 
 /// <summary>
 /// The scenes of the story and the ways between them. What is moved is seen at once; the engine does it
@@ -384,38 +372,15 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
     public void Line(LineUp how)
     {
         var cards = Chosen.ToList();
-        if (cards.Count < 2 || FlowMap.Around([.. cards.Select(card => card.Area)]) is not { } around)
+        if (cards.Count < 2)
         {
             return;
         }
-        if (how is LineUp.Across or LineUp.Down)
+        // They may not have enough room where they are.
+        var ways = LineUps.Ways(how, [.. cards.Select(card => new Box(card.X, card.Y, card.X + FlowCard.Width, card.Y + card.Height))], least: 24);
+        foreach (var (card, way) in cards.Zip(ways))
         {
-            var across = how == LineUp.Across;
-            double Size(FlowCard card) => across ? FlowCard.Width : card.Height;
-            cards = [.. cards.OrderBy(card => across ? card.X : card.Y)];
-            // They may not have enough room where they are.
-            var room = Math.Max(((across ? around.Width : around.Height) - cards.Sum(Size)) / (cards.Count - 1), 24);
-            var at = across ? around.X : around.Y;
-            foreach (var card in cards)
-            {
-                (card.X, card.Y) = across ? (at, card.Y) : (card.X, at);
-                at += Size(card) + room;
-            }
-        }
-        else
-        {
-            foreach (var card in cards)
-            {
-                (card.X, card.Y) = how switch
-                {
-                    LineUp.Left => (around.X, card.Y),
-                    LineUp.Middle => (around.X + ((around.Width - FlowCard.Width) / 2), card.Y),
-                    LineUp.Right => (around.Right - FlowCard.Width, card.Y),
-                    LineUp.Top => (card.X, around.Y),
-                    LineUp.Center => (card.X, around.Y + ((around.Height - card.Height) / 2)),
-                    _ => (card.X, around.Bottom - card.Height),
-                };
-            }
+            (card.X, card.Y) = (card.X + way.X, card.Y + way.Y);
         }
         Place(cards);
     }
@@ -854,11 +819,7 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
                 {
                     all.Add(new Offer("Grid", Words.Get("Flow.Line"), "", null,
                     [
-                        .. new[]
-                        {
-                            (LineUp.Left, "LineLeft"), (LineUp.Middle, "LineMiddle"), (LineUp.Right, "LineRight"), (LineUp.Top, "LineTop"),
-                            (LineUp.Center, "LineCenter"), (LineUp.Bottom, "LineBottom"), (LineUp.Across, "SpreadAcross"), (LineUp.Down, "SpreadDown"),
-                        }.Select(one => new Offer("", Words.Get($"Flow.{one.Item2}"), "", () => Line(one.Item1))),
+                        .. LineUps.All.Select(one => new Offer("", Words.Get(one.Name), "", () => Line(one.How))),
                     ]));
                 }
                 if (!card.IsStart)

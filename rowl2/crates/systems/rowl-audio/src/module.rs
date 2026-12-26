@@ -94,6 +94,11 @@ impl Mouth {
         self.speaker.playhead().filter(|_| self.aside)
     }
 
+    /// Whether nothing can be heard because there are no speakers; see [`Speaker::silent`].
+    pub fn silent(&self) -> bool {
+        self.speaker.silent()
+    }
+
     /// Whether a line is still being spoken.
     pub fn speaks(&self) -> bool {
         self.speaker.speaks()

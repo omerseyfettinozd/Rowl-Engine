@@ -289,6 +289,8 @@ pub enum Command {
     Many {
         label: String,
         commands: Vec<Command>,
+        #[serde(default)]
+        join: bool,
     },
     /// Takes the last step back.
     Undo,
@@ -384,6 +386,7 @@ impl Command {
             Self::Set { join: true, .. }
                 | Self::WriteScript { join: true, .. }
                 | Self::Translate { join: true, .. }
+                | Self::Many { join: true, .. }
         )
     }
 }

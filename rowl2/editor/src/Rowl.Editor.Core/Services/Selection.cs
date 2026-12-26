@@ -6,7 +6,11 @@ public interface ISelectionService
 {
     string? Scene { get; }
 
+    /// <summary>The object that panels show which show only one: the last that was selected.</summary>
     string? Object { get; }
+
+    /// <summary>All selected objects, <see cref="Object"/> as the last of them.</summary>
+    IReadOnlyList<string> Objects { get; }
 
     /// <summary>The line that somebody is at, or the component with the options.</summary>
     string? Line { get; }
@@ -40,6 +44,13 @@ public interface ISelectionService
     void SelectScene(string? scene);
 
     void SelectObject(string? item);
+
+    /// <summary>Selects several; the last one is the one that other panels show.</summary>
+    void SelectObjects(IEnumerable<string> items);
+
+    /// <summary>Selects one more, or one less if it was selected.</summary>
+    void ToggleObject(string item) =>
+        SelectObjects(Objects.Contains(item) ? Objects.Where(one => one != item) : Objects.Append(item));
 }
 
 /// <param name="Id">The id of the file.</param>
@@ -72,7 +83,9 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
 
     public string? Scene { get; private set; }
 
-    public string? Object { get; private set; }
+    public string? Object => Objects.Count > 0 ? Objects[^1] : null;
+
+    public IReadOnlyList<string> Objects { get; private set; } = [];
 
     public string? Line { get; private set; }
 
@@ -123,7 +136,7 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
     {
         if (scene != Scene)
         {
-            (Scene, Object, Line, Subject) = (scene, null, null, null);
+            (Scene, Objects, Line, Subject) = (scene, [], null, null);
             events.Publish(new SelectionChanged(Scene, Object));
         }
         else if (scene is not null)
@@ -132,11 +145,14 @@ public sealed class SelectionService(IEventBus events) : ISelectionService
         }
     }
 
-    public void SelectObject(string? item)
+    public void SelectObject(string? item) => SelectObjects(item is null ? [] : [item]);
+
+    public void SelectObjects(IEnumerable<string> items)
     {
-        if (item != Object || Subject is not null)
+        List<string> all = [.. items.Reverse().Distinct().Reverse()];
+        if (!all.SequenceEqual(Objects) || Subject is not null)
         {
-            (Object, Subject) = (item, null);
+            (Objects, Subject) = (all, null);
             events.Publish(new SelectionChanged(Scene, Object));
         }
     }

@@ -29,10 +29,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <param name="plugins">What others made for the editor; null where nothing can be added.</param>
     public SettingsViewModel(
         SettingsService service, Func<(bool Light, bool HighContrast)> device, ActionRegistry actions, LanguageFolder languages,
-        EditorUpdates? updates = null, PluginList? plugins = null)
+        EditorUpdates? updates = null, PluginList? plugins = null, Func<Stream?>? notices = null)
     {
         this.service = service;
-        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions), new ActivityPage(service), new UpdatePage(updates ?? new EditorUpdates()), .. plugins is null ? [] : new SettingsPage[] { new PluginsPage(plugins) }];
+        Pages = [new AppearancePage(service, device), new ColorsPage(service, device), new LanguagePage(service, languages), new KeysPage(service, actions), new ActivityPage(service), new UpdatePage(updates ?? new EditorUpdates()), .. plugins is null ? [] : new SettingsPage[] { new PluginsPage(plugins) }, new LicensesPage(notices ?? (() => null))];
         Page = Pages[0];
         service.Changed += Refresh;
     }
@@ -199,6 +199,51 @@ public sealed partial class UpdatePage(EditorUpdates updates) : SettingsPage("Up
 
     /// <summary>No file could be chosen.</summary>
     public void Tell(string text) => Notice = Words.Get("Settings.Update.Error.write", text);
+
+    public override void Refresh() => OnPropertyChanged(string.Empty);
+}
+
+/// <summary>What the editor is made of, and the terms of those who made that.</summary>
+/// <param name="notices">Opens the text; null if there is none.</param>
+public sealed partial class LicensesPage(Func<Stream?> notices) : SettingsPage("Licenses", "Book")
+{
+    private bool isAsked;
+
+    /// <summary>The text line by line, as it is long.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Lines { get; private set; } = [];
+
+    /// <summary>There is no text, since this editor was not made to be given to others.</summary>
+    [ObservableProperty]
+    public partial bool IsMissing { get; private set; }
+
+    /// <summary>Reads it once, when somebody wants to see it.</summary>
+    public async Task ReadAsync()
+    {
+        if (isAsked)
+        {
+            return;
+        }
+        isAsked = true;
+        try
+        {
+            Lines = await Task.Run(() =>
+            {
+                using var stream = notices();
+                if (stream is null)
+                {
+                    return [];
+                }
+                using var reader = new StreamReader(stream);
+                return (IReadOnlyList<string>)reader.ReadToEnd().ReplaceLineEndings("\n").Split('\n');
+            });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Lines = [];
+        }
+        IsMissing = Lines.All(string.IsNullOrWhiteSpace);
+    }
 
     public override void Refresh() => OnPropertyChanged(string.Empty);
 }

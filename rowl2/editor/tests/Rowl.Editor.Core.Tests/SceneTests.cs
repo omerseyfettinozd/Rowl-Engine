@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Text.Json.Nodes;
+using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Script;
@@ -137,14 +138,14 @@ public sealed class SceneTests : IDisposable
     {
         var moved = On(new Placement(100, 100, 50, 50));
         var other = new Thing(new PlacedObject("b", [300, 400, 80, 80], [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0], true, true));
-        var (way, guides) = Snap.To(moved, new(154, 30), [moved, other], 1000, 800, 6);
+        var (way, guides) = Snap.To(Box.Of(moved), new(154, 30), [other], 1000, 800, 6);
         // Its right edge is where the other one begins.
         Assert.Equal(new Spot(150, 30), way);
         Assert.Equal([new Guide(true, 300)], guides);
-        (way, guides) = Snap.To(moved, new(-97, -103), [moved, other], 1000, 800, 6);
+        (way, guides) = Snap.To(Box.Of(moved), new(-97, -103), [other], 1000, 800, 6);
         Assert.Equal(new Spot(-100, -100), way);
         Assert.Equal(2, guides.Count);
-        Assert.Equal(new Spot(77, 33), Snap.To(moved, new(77, 33), [moved, other], 1000, 800, 6).Way);
+        Assert.Equal(new Spot(77, 33), Snap.To(Box.Of(moved), new(77, 33), [other], 1000, 800, 6).Way);
         Assert.True(moved.Has(new(120, 120)));
         Assert.False(moved.Has(new(99, 120)));
         Assert.True(On(new Placement(0, 0, 100, 100, 1, 45)).Has(new(50, -15)));
@@ -158,7 +159,170 @@ public sealed class SceneTests : IDisposable
         Assert.False(nothing.Has(new(50, 50)) || nothing.Has(new(400, 20)) || nothing.Covers(1920, 1080));
     }
 
+    [Fact]
+    public void A_place_stays_under_the_hand_while_the_picture_becomes_larger()
+    {
+        var lens = new Lens();
+        // A room of 1000 by 800 with an edge of 20, and a picture that is twice as wide as high.
+        Box Now() => lens.Place(1000, 800, 2, 20);
+        Assert.Equal(new Box(20, 160, 980, 640), Now());
+        Assert.True(lens.IsWhole);
+        var at = new Spot(260, 280);
+        Spot There() => new((at.X - Now().Left) / Now().Width, (at.Y - Now().Top) / Now().Height);
+        var before = There();
+        lens.ZoomTo(3, Now(), at, 1000, 800);
+        Assert.Equal(960 * 3, Now().Width, 1e-6);
+        Assert.Equal(before.X, There().X, 1e-9);
+        Assert.Equal(before.Y, There().Y, 1e-9);
+        var left = Now().Left;
+        lens.Move(new(-50, 0), Now());
+        Assert.Equal(left - 50, Now().Left, 1e-6);
+        // However far somebody pulls, some of it is seen.
+        lens.Move(new(-90000, 90000), Now());
+        Assert.Equal(500, Now().Right, 1e-6);
+        Assert.Equal(400, Now().Top, 1e-6);
+        // Steps there and back end where they began.
+        lens.Fit();
+        foreach (var by in new[] { 1.15, 1.15, 1.15, 1 / 1.15, 1 / 1.15, 1 / 1.15 })
+        {
+            lens.ZoomTo(lens.Zoom * by, Now(), at, 1000, 800);
+        }
+        Assert.True(lens.IsWhole);
+        lens.ZoomTo(1000, Now(), at, 1000, 800);
+        Assert.Equal(Lens.Most, lens.Zoom);
+    }
+
+    [Fact]
+    public void Several_are_brought_into_line()
+    {
+        Box[] boxes = [new(0, 0, 100, 50), new(300, 40, 340, 140), new(120, 10, 200, 20)];
+        double[] Across(LineUp how) => [.. LineUps.Ways(how, boxes, double.NegativeInfinity).Select(way => way.X)];
+        double[] Down(LineUp how) => [.. LineUps.Ways(how, boxes, double.NegativeInfinity).Select(way => way.Y)];
+        Assert.Equal([0, -300, -120], Across(LineUp.Left));
+        Assert.Equal([240, 0, 140], Across(LineUp.Right));
+        Assert.Equal([120, -150, 10], Across(LineUp.Middle));
+        Assert.Equal([90, 0, 120], Down(LineUp.Bottom));
+        Assert.Equal([0, 0, 0], Down(LineUp.Right));
+        // 340 wide with 220 of things: 60 between them.
+        Assert.Equal([0, 0, 40], Across(LineUp.Across));
+        // Those that cover each other cover each other by the same.
+        Assert.Equal([0, 5, 0], LineUps.Ways(LineUp.Across, [new(0, 0, 100, 1), new(50, 0, 150, 1), new(110, 0, 210, 1)], double.NegativeInfinity).Select(way => way.X));
+    }
+
     // --- In a project ---
+
+    [Fact]
+    public void Several_go_together_and_come_back_together() => Stage(async (shell, scene) =>
+    {
+        var (back, keeper, box) = (scene.Things[0], scene.Things[1], scene.Things[2]);
+        string Place(Thing one) => Json(Data(scene, one.Id, "rowl.transform"));
+        var before = (Place(keeper), Place(box));
+        scene.Select(keeper.Id);
+        scene.Toggle(box.Id);
+        Assert.Equal([keeper.Id, box.Id], scene.Chosen.Select(one => one.Id));
+        Assert.Equal(box.Id, scene.Selected!.Id);
+        // A box of texts cannot be turned, so neither can they.
+        Assert.All(scene.Grips, grip => Assert.True(grip is { Kind: GripKind.Size, IsCorner: true }));
+        Assert.Equal(4, scene.Grips.Count);
+
+        Assert.True(scene.Begin(Grip.Move, new(1300, 600)));
+        scene.Drag(new(1200, 560), 0, other: false);
+        scene.End();
+        await Settle(scene);
+        Assert.Equal(keeper.Left - 100, scene.Chosen[0].Left, 0.6);
+        Assert.Equal(keeper.Top - 40, scene.Chosen[0].Top, 0.6);
+        Assert.Equal(box.Left - 100, scene.Chosen[1].Left, 0.6);
+        Assert.Equal(box.Top - 40, scene.Chosen[1].Top, 0.6);
+        async Task Back()
+        {
+            await shell.UndoCommand.ExecuteAsync(null);
+            await Until(() => scene.IsSettled && Math.Abs(scene.Chosen[0].Left - keeper.Left) < 0.01, "the old place");
+            Assert.Equal(before, (Place(keeper), Place(box)));
+        }
+        await Back();
+
+        // Steps with the keys are one step back, also with several.
+        for (var step = 0; step < 4; step++)
+        {
+            scene.Nudge(5, 0);
+        }
+        await Settle(scene);
+        Assert.Equal(keeper.Left + 20, scene.Chosen[0].Left, 0.6);
+        Assert.Equal(box.Left + 20, scene.Chosen[1].Left, 0.6);
+        await Back();
+        Assert.False(shell.UndoCommand.CanExecute(null));
+
+        // Half as large around the corner across from the hand.
+        var around = Box.Around(scene.Chosen);
+        Assert.True(scene.Begin(new Grip(GripKind.Size, 1, 1), new(around.Right, around.Bottom)));
+        scene.Drag(around.Middle, 0, other: false);
+        scene.End();
+        await Settle(scene);
+        var now = Box.Around(scene.Chosen);
+        Assert.Equal(around.Left, now.Left, 1.0);
+        Assert.Equal(around.Top, now.Top, 1.0);
+        Assert.Equal(around.Width / 2, now.Width, 2.0);
+        Assert.Equal(around.Height / 2, now.Height, 2.0);
+        await Back();
+
+        scene.Line(LineUp.Left);
+        await Settle(scene);
+        Assert.Equal(scene.Chosen[0].Left, scene.Chosen[1].Left, 0.6);
+
+        // What is in a box; the background only if somebody means everything.
+        scene.SelectIn(new(0, 0, 1920, 1080), more: false);
+        Assert.Equal([keeper.Id, box.Id], scene.Chosen.Select(one => one.Id));
+        scene.Do("select-all");
+        Assert.Equal([back.Id, keeper.Id, box.Id], scene.Chosen.Select(one => one.Id));
+        Assert.False(scene.Can("move-up"));
+        scene.Select(keeper.Id);
+        scene.Toggle(back.Id);
+        scene.Do("duplicate");
+        await Until(() => scene.IsSettled && scene.Things.Count == 5 && scene.Chosen.Count == 2, "copies");
+        Assert.DoesNotContain(keeper.Id, scene.Selection);
+        scene.Do("remove");
+        await Until(() => scene.IsSettled && scene.Things.Count == 3, "gone");
+        Assert.Empty(scene.Selection);
+    });
+
+    [Fact]
+    public void Several_are_turned_as_one_picture() => Stage(async (shell, scene) =>
+    {
+        var keeper = scene.Things[1];
+        scene.Select(keeper.Id);
+        scene.Do("duplicate");
+        await Until(() => scene.IsSettled && scene.Things.Count == 4 && scene.Selected?.Id != keeper.Id, "a copy");
+        scene.Nudge(-400, 0);
+        await Settle(scene);
+        scene.Toggle(keeper.Id);
+        var before = scene.Chosen;
+        var around = Box.Around(before).Middle;
+        Assert.Contains(Grip.Turn, scene.Grips);
+        Assert.True(scene.Begin(Grip.Turn, around + new Spot(0, -300)));
+        scene.Drag(around + new Spot(300, 0), 0, other: false);
+        scene.End();
+        await Settle(scene);
+        foreach (var was in before)
+        {
+            var now = scene.Things.Single(one => one.Id == was.Id);
+            var goal = around + (was.Middle - around).Turned(90);
+            Assert.Equal(goal.X, now.Middle.X, 1.0);
+            Assert.Equal(goal.Y, now.Middle.Y, 1.0);
+            Assert.Equal(90, (now.Corners[1] - now.Corners[0]).Angle, 0.01);
+        }
+
+        // What is locked stays, and nobody takes hold of a box that it is in.
+        double Left(string id) => scene.Things.Single(one => one.Id == id).Left;
+        var other = before.Single(one => one.Id != keeper.Id).Id;
+        await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "set", ["target"] = keeper.Id, ["path"] = "/locked", ["value"] = true }));
+        await Until(() => scene.IsLocked(keeper.Id) && scene.IsSettled, "locked");
+        Assert.Empty(scene.Grips);
+        var (stays, goes) = (Left(keeper.Id), Left(other));
+        scene.Nudge(10, 0);
+        await Settle(scene);
+        Assert.Equal(stays, Left(keeper.Id), 0.01);
+        Assert.Equal(goes + 10, Left(other), 0.6);
+    });
 
     [Fact]
     public void Somebody_is_moved_and_comes_back() => Stage(async (shell, scene) =>

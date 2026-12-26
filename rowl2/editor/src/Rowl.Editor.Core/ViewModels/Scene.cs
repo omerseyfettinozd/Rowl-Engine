@@ -69,11 +69,18 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
     private Hold? left;
     private int holds;
 
-    /// <summary>Somebody holds an object.</summary>
-    private sealed record Hold(Thing Thing, JsonObject Object, Placement Before, Grip Grip, Spot From)
+    /// <summary>The objects that were moved with the keys the last time, and nothing was done since.</summary>
+    private string? nudged;
+
+    /// <summary>One of the objects that somebody holds.</summary>
+    private sealed record Part(Thing Thing, JsonObject Object, Placement Before)
     {
         public Placement Now { get; set; } = Before;
     }
+
+    /// <summary>Somebody holds objects.</summary>
+    /// <param name="Around">The box around all of them, as it was then.</param>
+    private sealed record Hold(IReadOnlyList<Part> Parts, Box Around, Grip Grip, Spot From);
 
     private sealed record Small(string Key, int Width, int Height, Action<ReadOnlyMemory<byte>> Take);
 
@@ -99,7 +106,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
             {
                 (scene, stale, moment) = (selection.Scene, true, Services.Selection.Line);
                 Cancel();
-                (left, holds) = (null, holds + 1);
+                (left, holds, IsSeveral) = (null, holds + 1, false);
                 trials.Clear();
                 smalls.Clear();
                 (Things, Moments, written) = ([], [], []);
@@ -150,6 +157,24 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
     public IReadOnlyList<Guide> Guides { get; private set; } = [];
 
     public Thing? Selected => Services.Selection.Object is { } id ? Things.LastOrDefault(one => one.Id == id) : null;
+
+    /// <summary>All that is selected and seen here, from back to front.</summary>
+    public IReadOnlyList<Thing> Chosen => [.. Things.Where(one => Services.Selection.Objects.Contains(one.Id))];
+
+    /// <summary>The ids of all that is selected, also of what is not seen.</summary>
+    public IReadOnlyList<string> Selection => Services.Selection.Objects;
+
+    /// <summary>The corners of the selected object, or of the box around several.</summary>
+    public IReadOnlyList<Spot>? Corners => Chosen switch
+    {
+        [] => null,
+        [var only] => only.Corners,
+        var several => Box.Around(several).Corners,
+    };
+
+    /// <summary>With a finger nobody can hold a key, so while this is on every touch selects one more.</summary>
+    [ObservableProperty]
+    public partial bool IsSeveral { get; set; }
 
     public bool IsHeld => held is not null;
 
@@ -391,17 +416,24 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
     private static bool Scales(JsonObject item) => !IsTalk(item)
         && !(PartOf(item, Place)?["data"]?["size"] is JsonArray { Count: 2 } sides && Number(sides[0], 0) > 0 && Number(sides[1], 0) > 0);
 
-    /// <summary>Where the selected object can be taken hold of.</summary>
+    /// <summary>Those of the selected objects that can be changed in the picture.</summary>
+    private List<(Thing Thing, JsonObject Object)> Free =>
+        [.. Chosen.Where(one => !IsLocked(one.Id)).Select(one => (one, ObjectOf(one.Id)!)).Where(one => one.Item2 is not null)];
+
+    /// <summary>Where the selected objects can be taken hold of.</summary>
     public IReadOnlyList<Grip> Grips
     {
         get
         {
-            if (Selected is not { } thing || ObjectOf(thing.Id) is not { } item || IsLocked(thing.Id))
+            var free = Free;
+            if (free.Count == 0 || free.Count < Chosen.Count)
             {
+                // The box would not be around what is changed.
                 return [];
             }
             var grips = new List<Grip>();
-            var corners = Scales(item) || PartOf(item, Character) is not null;
+            // Several keep their shapes, or they would not fit to each other any more.
+            var corners = free.Count > 1 || Scales(free[0].Object) || PartOf(free[0].Object, Character) is not null;
             for (var y = -1; y <= 1; y++)
             {
                 for (var x = -1; x <= 1; x++)
@@ -412,7 +444,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
                     }
                 }
             }
-            if (!IsTalk(item))
+            if (!free.Any(one => IsTalk(one.Object)))
             {
                 grips.Add(Grip.Turn);
             }
@@ -423,7 +455,25 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
     /// <summary>What is at a place of the picture, the front first.</summary>
     public IEnumerable<Thing> At(Spot at) => Things.Reverse().Where(one => one.IsVisible && !IsLocked(one.Id) && one.Has(at));
 
-    public void Select(string? id) => Services.Selection.SelectObject(id);
+    public void Select(string? id)
+    {
+        IsSeveral &= id is not null;
+        Services.Selection.SelectObject(id);
+    }
+
+    /// <summary>Selects one more, or one less.</summary>
+    public void Toggle(string id) => Services.Selection.ToggleObject(id);
+
+    /// <summary>Selects what is in a box of the picture. Backgrounds are in every box, so they are never meant.</summary>
+    /// <param name="more">Whether what was selected stays so.</param>
+    public void SelectIn(Box box, bool more)
+    {
+        var inside = Steps.Where(one => !one.Covers(Game.Width, Game.Height) && Box.Of(one).Meets(box)).Select(one => one.Id).ToList();
+        if (inside.Count > 0)
+        {
+            Services.Selection.SelectObjects(more ? Services.Selection.Objects.Concat(inside) : inside);
+        }
+    }
 
     private List<Thing> Steps => [.. Things.Where(one => one.IsVisible && !IsLocked(one.Id))];
 
@@ -447,18 +497,19 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
         return thing.Area with { Scale = Number(data?["scale"], 1), Rotation = Number(data?["rotation"], 0) };
     }
 
-    /// <summary>Takes hold of the selected object.</summary>
+    /// <summary>Takes hold of the selected objects; those that are locked stay where they are.</summary>
     /// <param name="at">Where, in the picture of the game.</param>
     public bool Begin(Grip grip, Spot at)
     {
         Cancel();
-        if (Selected is not { } thing || ObjectOf(thing.Id) is not { } item || IsLocked(thing.Id))
+        var free = Free;
+        if (free.Count == 0)
         {
             return false;
         }
         holds++;
-        var before = left is { } last && last.Thing.Id == thing.Id ? last.Now : PlacementOf(thing, item);
-        held = new Hold(thing, item, before, grip, at);
+        Placement Before(Thing thing, JsonObject item) => left?.Parts.FirstOrDefault(one => one.Thing.Id == thing.Id)?.Now ?? PlacementOf(thing, item);
+        held = new Hold([.. free.Select(one => new Part(one.Thing, one.Object, Before(one.Thing, one.Object)))], Box.Around([.. free.Select(one => one.Thing)]), grip, at);
         return true;
     }
 
@@ -471,52 +522,91 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
         {
             return;
         }
-        var (thing, way) = (now.Thing, at - now.From);
+        var way = at - now.From;
         Guides = [];
         switch (now.Grip.Kind)
         {
-            case GripKind.Turn:
-                var turned = (at - thing.Middle).Angle - (now.From - thing.Middle).Angle;
-                now.Now = now.Before.Turned(turned, other);
+            case GripKind.Move:
+                Move(now, way, reach, other);
                 break;
-            case GripKind.Size:
-                var keeps = now.Grip.IsCorner && (IsTalk(now.Object) == other || PartOf(now.Object, Character) is not null);
-                now.Now = now.Before.Sized(now.Grip, thing.Camera.Back(way), keeps, Scales(now.Object));
+            case GripKind.Turn when now.Parts is [var one]:
+                one.Now = one.Before.Turned((at - one.Thing.Middle).Angle - (now.From - one.Thing.Middle).Angle, other);
+                break;
+            case GripKind.Turn:
+                var by = new Placement(0, 0, 1, 1).Turned((at - now.Around.Middle).Angle - (now.From - now.Around.Middle).Angle, other).Rotation;
+                Together(now, now.Around.Middle, default, 1, by);
+                break;
+            case GripKind.Size when now.Parts is [var one]:
+                var keeps = now.Grip.IsCorner && (IsTalk(one.Object) == other || PartOf(one.Object, Character) is not null);
+                one.Now = one.Before.Sized(now.Grip, one.Thing.Camera.Back(way), keeps, Scales(one.Object));
                 break;
             default:
-                if (other)
-                {
-                    // Only across or only up and down.
-                    way = Math.Abs(way.X) > Math.Abs(way.Y) ? new(way.X, 0) : new(0, way.Y);
-                }
-                if (reach > 0)
-                {
-                    var (there, guides) = Snap.To(thing, way, Things, Game.Width, Game.Height, reach);
-                    // What may only go one way does not leave it for that.
-                    way = other ? new(way.X == 0 ? 0 : there.X, way.Y == 0 ? 0 : there.Y) : there;
-                    Guides = other ? [] : guides;
-                }
-                now.Now = now.Before.Moved(thing.Camera.Back(way));
+                var (across, down) = (now.Grip.X * now.Around.Width, now.Grip.Y * now.Around.Height);
+                var all = (across * across) + (down * down);
+                var opposite = now.Around.Middle - new Spot(across / 2, down / 2);
+                Together(now, opposite, default, all > 0 ? 1 + (((way.X * across) + (way.Y * down)) / all) : 1, 0);
                 break;
         }
         Try();
     }
 
-    /// <summary>Two fingers on the selected object.</summary>
+    private void Move(Hold now, Spot way, double reach, bool straight)
+    {
+        if (straight)
+        {
+            // Only across or only up and down.
+            way = Math.Abs(way.X) > Math.Abs(way.Y) ? new(way.X, 0) : new(0, way.Y);
+        }
+        if (reach > 0)
+        {
+            var others = Things.Where(one => now.Parts.All(part => part.Thing.Id != one.Id));
+            var (there, guides) = Snap.To(now.Around, way, others, Game.Width, Game.Height, reach);
+            // What may only go one way does not leave it for that.
+            way = straight ? new(way.X == 0 ? 0 : there.X, way.Y == 0 ? 0 : there.Y) : there;
+            Guides = straight ? [] : guides;
+        }
+        foreach (var part in now.Parts)
+        {
+            part.Now = part.Before.Moved(part.Thing.Camera.Back(way));
+        }
+    }
+
+    /// <summary>Sizes and turns all of them around one place, as if they were one picture.</summary>
+    private static void Together(Hold now, Spot around, Spot way, double size, double turned)
+    {
+        // As soon as one of them can become no smaller, none does, or they would not fit to each other.
+        size = Math.Max(size, now.Parts.Max(part => part.Before.Least));
+        foreach (var part in now.Parts)
+        {
+            var from = part.Thing.Middle;
+            var goes = around + ((from - around) * size).Turned(turned) + way - from;
+            part.Now = part.Before.Together(part.Thing.Camera.Back(goes), size, turned, Scales(part.Object));
+        }
+    }
+
+    /// <summary>Two fingers on the selected objects.</summary>
     public void Pinch(Spot way, double part, double turned)
     {
-        if (held is { } now)
+        if (held is not { } now)
         {
-            Guides = [];
-            now.Now = now.Before.Pinched(now.Thing.Camera.Back(way), part, turned, Scales(now.Object), !IsTalk(now.Object));
-            Try();
+            return;
         }
+        Guides = [];
+        if (now.Parts is [var one])
+        {
+            one.Now = one.Before.Pinched(one.Thing.Camera.Back(way), part, turned, Scales(one.Object), !IsTalk(one.Object));
+        }
+        else
+        {
+            Together(now, now.Around.Middle, way, part, now.Parts.Any(own => IsTalk(own.Object)) ? 0 : turned);
+        }
+        Try();
     }
 
     private void Try()
     {
         trials.Clear();
-        trials.AddRange(Written(held!).Tried);
+        trials.AddRange(held!.Parts.SelectMany(part => Written(part).Tried));
         Redraw();
         Changed?.Invoke();
     }
@@ -525,7 +615,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
     /// What is written for the place where it is now; nothing if it is where it was. Only what is different
     /// is written, so that nothing is lost that somebody else changes meanwhile.
     /// </summary>
-    private static (IReadOnlyList<PictureTrial> Tried, JsonArray Commands) Written(Hold hold)
+    private static (IReadOnlyList<PictureTrial> Tried, IReadOnlyList<JsonObject> Commands) Written(Part hold)
     {
         static double Rounded(double value, int digits) => Math.Round(value, digits) + 0.0;
         var (before, now) = (hold.Before, hold.Now);
@@ -577,23 +667,19 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
             return;
         }
         (held, Guides) = (null, []);
-        var (own, commands) = (holds, Written(done).Commands);
+        var (own, commands) = (holds, done.Parts.SelectMany(part => Written(part).Commands).ToList());
         if (commands.Count > 0)
         {
             left = done;
-            if (commands is [JsonObject one])
+            var which = join ? string.Join(' ', done.Parts.Select(part => part.Thing.Id)) : null;
+            var command = commands is [var only] ? only
+                : new JsonObject { ["do"] = "many", ["label"] = "set", ["commands"] = new JsonArray([.. commands]) };
+            if (which is not null && which == nudged)
             {
-                if (join)
-                {
-                    one["join"] = true;
-                }
-                commands.Clear();
-                await RunAsync(one);
+                command["join"] = true;
             }
-            else
-            {
-                await RunAsync(new JsonObject { ["do"] = "many", ["label"] = "set", ["commands"] = commands });
-            }
+            nudged = which;
+            await RunAsync(command);
         }
         if (own == holds)
         {
@@ -616,45 +702,58 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
         }
     }
 
-    /// <summary>Moves the selected object by so many pixels of the game.</summary>
-    public void Nudge(double x, double y)
+    /// <summary>Changes the selected objects at once.</summary>
+    /// <param name="change">Where each of them is afterwards.</param>
+    private void Change(Func<Part, int, Placement> change, bool join = false)
     {
         if (!IsHeld && Begin(Grip.Move, default))
         {
-            // The way that somebody sees, but whole pixels, however near the camera is.
-            var (seen, way) = (new Spot(x, y), held!.Thing.Camera.Back(new(x, y)));
-            held.Now = held.Before.Moved(way.Length > 0 ? way * (seen.Length / way.Length) : seen);
+            foreach (var (part, at) in held!.Parts.Select((part, at) => (part, at)))
+            {
+                part.Now = change(part, at);
+            }
             Try();
-            End(join: true);
+            End(join);
         }
     }
 
-    /// <summary>To the left edge of the picture (-1), its middle (0) or its right edge (1).</summary>
+    /// <summary>Moves the selected objects by so many pixels of the game.</summary>
+    public void Nudge(double x, double y) => Change(
+        (part, _) =>
+        {
+            // The way that somebody sees, but whole pixels, however near the camera is.
+            var (seen, way) = (new Spot(x, y), part.Thing.Camera.Back(new(x, y)));
+            return part.Before.Moved(way.Length > 0 ? way * (seen.Length / way.Length) : seen);
+        },
+        join: true);
+
+    /// <summary>To the left edge of the picture (-1), its middle (0) or its right edge (1). Several stay together.</summary>
     public void Align(int side)
     {
-        if (Selected is { } thing && !IsHeld && Begin(Grip.Move, default))
+        if (Free is { Count: > 0 } free)
         {
-            var (left, right) = (thing.Left, thing.Right);
-            var way = side < 0 ? -left : side > 0 ? Game.Width - right : (Game.Width - left - right) / 2;
-            held!.Now = held.Before.Moved(thing.Camera.Back(new(way, 0)));
-            Try();
-            End();
+            var box = Box.Around([.. free.Select(one => one.Thing)]);
+            var way = side < 0 ? -box.Left : side > 0 ? Game.Width - box.Right : (Game.Width / 2) - box.Middle.X;
+            Change((part, _) => part.Before.Moved(part.Thing.Camera.Back(new(way, 0))));
+        }
+    }
+
+    /// <summary>Brings the selected objects into line with each other.</summary>
+    public void Line(LineUp how)
+    {
+        if (Free is { Count: > 1 } free)
+        {
+            // They may cover each other: people stand in front of people.
+            var ways = LineUps.Ways(how, [.. free.Select(one => Box.Of(one.Thing))], double.NegativeInfinity);
+            Change((part, at) => part.Before.Moved(part.Thing.Camera.Back(ways[at])));
         }
     }
 
     /// <summary>Makes it as large as the picture of the game, as a background is.</summary>
-    public void Fill()
-    {
-        if (Selected is not null && !IsHeld && Begin(Grip.Move, default))
-        {
-            held!.Now = held.Before with { X = 0, Y = 0, Width = Game.Width, Height = Game.Height, Scale = 1, Rotation = 0 };
-            Try();
-            End();
-        }
-    }
+    public void Fill() => Change((part, _) => part.Before with { X = 0, Y = 0, Width = Game.Width, Height = Game.Height, Scale = 1, Rotation = 0 });
 
     /// <summary>Where it stands: at the left edge (-1), in the middle (0), at the right edge (1) or somewhere else.</summary>
-    public int? Side => Selected is not { } thing ? null
+    public int? Side => (Free is { Count: > 0 } free ? Box.Around([.. free.Select(one => one.Thing)]) : (Box?)null) is not { } thing ? null
         : Math.Abs(thing.Left + thing.Right - Game.Width) < 3 ? 0
         : Math.Abs(thing.Left) < 1.5 ? -1
         : Math.Abs(thing.Right - Game.Width) < 1.5 ? 1 : null;
@@ -692,7 +791,7 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
 
     // --- Expressions ---
 
-    private JsonObject? CharacterPart => Selected is { } thing && ObjectOf(thing.Id) is { } item ? PartOf(item, Character) : null;
+    private JsonObject? CharacterPart => Chosen is [var thing] && ObjectOf(thing.Id) is { } item ? PartOf(item, Character) : null;
 
     private string? Definition => CharacterPart?["data"] is JsonObject data ? Text(data, "definition") : null;
 
@@ -786,17 +885,19 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
     {
         var done = new EngineCommand(command);
         var here = scene;
-        if (await RunAsync(done) && done.Made is [var first, ..] && here == scene && !IsClosed)
+        if (await RunAsync(done) && done.Made is { Count: > 0 } made && here == scene && !IsClosed)
         {
-            Select(first);
+            Services.Selection.SelectObjects(made.Skip(1).Append(made[0]));
         }
     }
 
     public bool Can(string what) => scene is not null && what switch
     {
-        "menu" or "paste" => true,
+        "menu" or "paste" or "fit" or "larger" or "smaller" => true,
+        "select-all" => Steps.Count > 0 && !IsHeld,
         "scene-next" or "scene-before" => outline is { Scenes.Count: > 1 },
-        "move-up" or "move-down" or "duplicate" or "remove" or "copy" or "cut" => Services.Selection.Object is not null && !IsHeld,
+        "move-up" or "move-down" => Services.Selection.Objects.Count == 1 && !IsHeld,
+        "duplicate" or "remove" or "copy" or "cut" => Services.Selection.Object is not null && !IsHeld,
         _ => false,
     };
 
@@ -815,10 +916,13 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
                 Bring(-1);
                 break;
             case "duplicate":
-                _ = RunNewAsync(new JsonObject { ["do"] = "duplicate", ["ids"] = new JsonArray(Services.Selection.Object!) });
+                _ = RunNewAsync(new JsonObject { ["do"] = "duplicate", ["ids"] = Ids(Services.Selection.Objects) });
+                break;
+            case "select-all":
+                Services.Selection.SelectObjects(Steps.Select(one => one.Id));
                 break;
             case "remove":
-                Remove(Services.Selection.Object!);
+                Remove(Services.Selection.Objects);
                 break;
             case "scene-next" or "scene-before":
                 var scenes = outline!.Scenes.ToList();
@@ -834,25 +938,33 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
         }
     }
 
-    private void Lock(string id) => Run(IsLocked(id)
-        ? new JsonObject { ["do"] = "unset", ["target"] = id, ["path"] = "/locked" }
-        : new JsonObject { ["do"] = "set", ["target"] = id, ["path"] = "/locked", ["value"] = true });
+    private static JsonArray Ids(IEnumerable<string> ids) => new([.. ids.Select(id => (JsonNode)id)]);
 
-    public void Remove(string id)
+    /// <summary>Locks all of them, or if they all were, none.</summary>
+    private void Lock(IReadOnlyList<string> ids)
     {
-        if (Services.Selection.Object == id)
-        {
-            Select(null);
-        }
-        Run(new JsonObject { ["do"] = "remove", ["ids"] = new JsonArray(id) });
+        var all = ids.All(IsLocked);
+        var commands = ids.Where(id => IsLocked(id) == all).Select(id => all
+            ? new JsonObject { ["do"] = "unset", ["target"] = id, ["path"] = "/locked" }
+            : new JsonObject { ["do"] = "set", ["target"] = id, ["path"] = "/locked", ["value"] = true }).ToList();
+        Run(commands is [var only] ? only : new JsonObject { ["do"] = "many", ["label"] = "set", ["commands"] = new JsonArray([.. commands]) });
     }
 
-    /// <summary>The selected object as a text for the clipboard.</summary>
+    public void Remove(IReadOnlyList<string> ids)
+    {
+        if (Services.Selection.Objects.Intersect(ids).Any())
+        {
+            Services.Selection.SelectObjects(Services.Selection.Objects.Except(ids));
+        }
+        Run(new JsonObject { ["do"] = "remove", ["ids"] = Ids(ids) });
+    }
+
+    /// <summary>The selected objects as a text for the clipboard.</summary>
     public async Task<string?> CopyAsync()
     {
         try
         {
-            return Services.Selection.Object is { } id ? await Services.Project.CopyAsync([id]) : null;
+            return Services.Selection.Objects is { Count: > 0 } ids ? await Services.Project.CopyAsync(ids) : null;
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {
@@ -893,13 +1005,26 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
 
     public Func<string, string> KeysOf => Services.KeysOf;
 
+    /// <summary>How several can be brought into line.</summary>
+    public IReadOnlyList<Offer> Lines => [.. LineUps.All.Select(one => new Offer("", Words.Get(one.Name), "", () => Line(one.How)))];
+
     /// <param name="at">Where the menu was asked for; without it, for the selected object.</param>
     public IReadOnlyList<Offer> Offers(Spot? at)
     {
         Offer Same(string icon, string action, string? name = null, bool isDanger = false) =>
             new(icon, name ?? Words.Get($"Action.{action}"), action, () => Do(action), IsDanger: isDanger);
         var all = new List<Offer>();
-        if (Selected is { } thing && ObjectOf(thing.Id) is { } item)
+        if (Chosen is { Count: > 1 } several)
+        {
+            all.Add(new Offer("Grid", Words.Get("Scene.Place"), "", null,
+                [.. new[] { (-1, "Left"), (0, "Middle"), (1, "Right") }.Select(one =>
+                    new Offer(Side == one.Item1 ? "Check" : "", Words.Get($"Scene.{one.Item2}"), "", () => Align(one.Item1)))]));
+            all.Add(new Offer("Layers", Words.Get("Flow.Line"), "", null, Lines));
+            var ids = several.Select(one => one.Id).ToList();
+            all.Add(new Offer("Lock", Words.Get(ids.All(IsLocked) ? "Objects.Unlock" : "Objects.Lock"), "", () => Lock(ids)));
+            all.AddRange([Same("Plus", "duplicate"), Same("Save", "copy"), Same("Close", "cut")]);
+        }
+        else if (Selected is { } thing && ObjectOf(thing.Id) is { } item)
         {
             all.Add(new Offer("Grid", Words.Get("Scene.Place"), "", null,
             [
@@ -916,10 +1041,12 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
             {
                 all.AddRange([Same("Up", "move-up", Words.Get("Scene.Forward")), Same("Down", "move-down", Words.Get("Scene.Back"))]);
             }
-            all.Add(new Offer("Lock", Words.Get(IsLocked(thing.Id) ? "Objects.Unlock" : "Objects.Lock"), "", () => Lock(thing.Id)));
+            all.Add(new Offer("Lock", Words.Get(IsLocked(thing.Id) ? "Objects.Unlock" : "Objects.Lock"), "", () => Lock([thing.Id])));
             all.AddRange([Same("Plus", "duplicate"), Same("Save", "copy"), Same("Close", "cut")]);
         }
         all.Add(Same("Save", "paste"));
+        all.Add(new Offer(IsSeveral ? "Check" : "", Words.Get("Scene.Several"), "", () => IsSeveral = !IsSeveral));
+        all.Add(Same("", "select-all"));
         all.Add(new Offer("Plus", Words.Get("Scene.New"), "", null, New()));
         if (at is { } place && At(place).ToList() is { Count: > 1 } under)
         {

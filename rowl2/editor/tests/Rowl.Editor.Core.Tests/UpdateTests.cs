@@ -27,6 +27,30 @@ public sealed class UpdateTests : IDisposable
         return settings.Pages.OfType<UpdatePage>().Single();
     }
 
+    [Fact]
+    public async Task The_licenses_are_read_when_somebody_wants_to_see_them()
+    {
+        var asked = 0;
+        var page = new LicensesPage(() =>
+        {
+            asked++;
+            return new MemoryStream("a\r\n\nb"u8.ToArray());
+        });
+        Assert.Equal(0, asked);
+        await page.ReadAsync();
+        await page.ReadAsync();
+        Assert.Equal(1, asked);
+        Assert.Equal(["a", "", "b"], page.Lines);
+        Assert.False(page.IsMissing);
+
+        var none = new LicensesPage(() => null);
+        await none.ReadAsync();
+        Assert.True(none.IsMissing);
+        var broken = new LicensesPage(() => throw new IOException());
+        await broken.ReadAsync();
+        Assert.True(broken.IsMissing);
+    }
+
     /// <summary>Stands for the program that starts the editor.</summary>
     private string Launcher(string body)
     {

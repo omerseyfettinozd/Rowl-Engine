@@ -90,6 +90,10 @@ public sealed partial class SoundRoom : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsLate { get; private set; }
 
+    /// <summary>Nothing can be heard, because the device has no speakers now. They are looked for all the time.</summary>
+    [ObservableProperty]
+    public partial bool IsSilent { get; private set; }
+
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
@@ -295,7 +299,8 @@ public sealed partial class SoundRoom : ObservableObject, IDisposable
         }
         finally
         {
-            isWatching = false;
+            // Nobody looks any more whether that is still so.
+            (isWatching, IsSilent) = (false, false);
         }
     }
 
@@ -306,6 +311,12 @@ public sealed partial class SoundRoom : ObservableObject, IDisposable
         if (now?["speakers"] is { } speakers)
         {
             (Speakers, IsLate) = ((string?)speakers["name"] ?? "", (bool?)speakers["late"] ?? false);
+        }
+        IsSilent = (bool?)now?["silent"] ?? false;
+        if (IsSilent)
+        {
+            // It begins as soon as there are speakers, so it is not the file that is broken.
+            since.Restart();
         }
         if (IsPlaying && !isOld)
         {

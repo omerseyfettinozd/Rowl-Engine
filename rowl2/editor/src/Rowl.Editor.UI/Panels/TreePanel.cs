@@ -103,7 +103,19 @@ public sealed class TreePanel : UserControl
         list.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => hadFocus = hadFocus && (IsNowhere || list.IsKeyboardFocusWithin));
         Show();
 
-        list.AddHandler(PointerPressedEvent, (_, _) => before = model.Selected, RoutingStrategies.Tunnel);
+        list.AddHandler(PointerPressedEvent, (_, pressed) =>
+        {
+            before = model.Selected;
+            var (more, until) = (pressed.KeyModifiers.HasFlag(Keyboard.Command), pressed.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            if (model is ObjectsViewModel objects && (more || until) && pressed.GetCurrentPoint(list).Properties.IsLeftButtonPressed
+                && pressed.Source is Visual on && on.FindAncestorOfType<TextBox>(includeSelf: true) is null && !IsOnButton(on) && RowDrag<TreeRow>.RowOf(pressed.Source) is { } row)
+            {
+                pressed.Handled = true;
+                finish?.Invoke();
+                (more ? (Action<TreeRow>)objects.Mark : objects.Extend)(row);
+                FocusRow();
+            }
+        }, RoutingStrategies.Tunnel);
         drag = new RowDrag<TreeRow>(list, model.Rows, above)
         {
             CanDrop = model.CanDrop,
@@ -143,7 +155,7 @@ public sealed class TreePanel : UserControl
             if (writing is null && what.Source is not TextBox)
             {
                 what.Handled = true;
-                if (RowDrag<TreeRow>.RowOf(what.Source) is { } row)
+                if (RowDrag<TreeRow>.RowOf(what.Source) is { IsChosen: false } row)
                 {
                     model.Selected = row;
                 }
@@ -171,7 +183,9 @@ public sealed class TreePanel : UserControl
     private DockPanel Row(TreeRow row)
     {
         var line = new DockPanel { HorizontalSpacing = 6, Background = Brushes.Transparent, Margin = new Thickness(row.Depth * Indent, 0, 0, 0) };
-        AutomationProperties.SetName(line, row.Name);
+        AutomationProperties.SetName(line, row.IsChosen ? Words.Get("Scene.Selected", row.Name) : row.Name);
+        // The row is as wide as the list, and so is what shows that it is selected with others.
+        line.AttachedToVisualTree += (_, _) => line.FindAncestorOfType<ListBoxItem>()?.Classes.Set("chosen", row.IsChosen);
         Control Before(Control one)
         {
             DockPanel.SetDock(one, Dock.Left);
@@ -280,11 +294,12 @@ public sealed class TreePanel : UserControl
                 list.UpdateLayout();
                 Write(row);
                 break;
-            case "copy" or "cut" when model.Selected is { } row:
+            case "copy" or "cut" when model.Selected is not null:
+                var ids = model.Chosen;
                 // Somebody may select something else before the clipboard has it.
                 if (await model.CopyAsync() is { } text && await Board.WriteAsync(this, text, model.Tell) && what == "cut")
                 {
-                    model.Remove(row.Id);
+                    model.Remove(ids);
                 }
                 break;
             case "paste":
@@ -353,6 +368,16 @@ public sealed class TreePanel : UserControl
         {
             e.Handled = true;
             drag.End();
+            return;
+        }
+        if (e.KeyModifiers == KeyModifiers.Shift && e.Key is (Key.Up or Key.Down) && model is ObjectsViewModel objects && !IsOnButton(e.Source))
+        {
+            e.Handled = true;
+            if (model.Selected is { } last && model.Rows.ElementAtOrDefault(model.Rows.IndexOf(last) + (e.Key == Key.Up ? -1 : 1)) is { } next)
+            {
+                objects.Extend(next);
+                FocusRow();
+            }
             return;
         }
         if (e.KeyModifiers != KeyModifiers.None || IsOnButton(e.Source) || model.Selected is not { } row)

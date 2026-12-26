@@ -30,6 +30,10 @@ impl Speaker for Notes {
             over: false,
         })
     }
+
+    fn silent(&self) -> bool {
+        true
+    }
 }
 
 /// A quarter of a second, as loud as this.
@@ -141,7 +145,10 @@ impl Room {
 fn a_file_is_heard_and_seen() {
     let room = room("file", json!({}));
     let now = room.hear(json!({"hear": "now"})).unwrap();
-    assert_eq!(now, json!({"file": null, "scene": null, "speakers": null}));
+    assert_eq!(
+        now,
+        json!({"file": null, "scene": null, "speakers": null, "silent": false})
+    );
     let asset = "asset:audio/rain.wav";
     room.hear(json!({"hear": "file", "asset": asset, "from": 0.1, "loop": true, "filter": "cave"}))
         .unwrap();
@@ -158,6 +165,8 @@ fn a_file_is_heard_and_seen() {
         now["file"]["music"],
         json!({"asset": asset, "seconds": 1.5, "over": false})
     );
+    // These notes make no noise, and the author hears why.
+    assert_eq!(now["silent"], true);
     room.hear(json!({"hear": "change", "gain": 0.5})).unwrap();
     assert!(matches!(
         room.notes(0)[..],

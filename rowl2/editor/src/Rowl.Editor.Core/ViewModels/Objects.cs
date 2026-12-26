@@ -51,7 +51,7 @@ public sealed class ObjectsViewModel : TreeViewModel
             scene = Services.Selection.Scene;
             Reload();
         }
-        else if (Services.Selection.Object != Selected?.Id)
+        else if (Services.Selection.Object != Selected?.Id || !Rows.Where(row => row.IsChosen).Select(row => row.Id).ToHashSet().SetEquals(Together))
         {
             Shown();
         }
@@ -85,6 +85,28 @@ public sealed class ObjectsViewModel : TreeViewModel
         Fill(Services.Selection.Object ?? "");
     }
 
+    /// <summary>All that are selected, if they are several.</summary>
+    private IReadOnlyList<string> Together => Services.Selection.Objects is { Count: > 1 } several ? several : [];
+
+    public override IReadOnlyList<string> Chosen => Services.Selection.Objects;
+
+    /// <summary>Selects one more, or one less.</summary>
+    public void Mark(TreeRow row) => Services.Selection.ToggleObject(row.Id);
+
+    /// <summary>Selects all rows from the first selected one to this one.</summary>
+    public void Extend(TreeRow row)
+    {
+        var all = Services.Selection.Objects;
+        var (from, to) = (Rows.ToList().FindIndex(one => one.Id == (all.Count > 0 ? all[0] : row.Id)), Rows.IndexOf(row));
+        if (to >= 0)
+        {
+            from = from < 0 ? to : from;
+            var ids = Rows.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1).Select(one => one.Id);
+            // The one it began with stays the first, and this one is the last.
+            Services.Selection.SelectObjects(from <= to ? ids : ids.Reverse());
+        }
+    }
+
     private static bool Has(SceneObject item, string type) => item.Components.Any(part => part.Type == type);
 
     /// <summary>Boxes of texts are in front of all images.</summary>
@@ -108,7 +130,7 @@ public sealed class ObjectsViewModel : TreeViewModel
             .Select(one => one.Item).ToLookup(one => one.Parent is { } parent && known.Contains(parent) ? parent : "");
         var rows = new List<TreeRow>();
         TreeRow Row(SceneObject item, string parent, int depth) =>
-            new(item.Id, item.Name, IconOf(item), depth, parent, inside[item.Id].Count(), IsOn: item.Active, IsLocked: item.Locked);
+            new(item.Id, item.Name, IconOf(item), depth, parent, inside[item.Id].Count(), IsOn: item.Active, IsLocked: item.Locked) { IsChosen = Together.Contains(item.Id) };
         void Add(string parent, int depth)
         {
             foreach (var item in inside[parent])
@@ -194,6 +216,10 @@ public sealed class ObjectsViewModel : TreeViewModel
         {
             return [add, Same("Save", "paste")];
         }
+        if (Together.Count > 0)
+        {
+            return [add, Same("", "select-all"), Same("Plus", "duplicate"), Same("Save", "copy"), Same("Close", "cut"), Same("Save", "paste"), Same("Trash", "remove", isDanger: true)];
+        }
         return
         [
             Same("Edit", "rename"),
@@ -208,7 +234,9 @@ public sealed class ObjectsViewModel : TreeViewModel
     public override bool Can(string what) => !IsWriting && scene is not null && what switch
     {
         "menu" or "paste" => true,
-        "rename" or "remove" or "duplicate" or "copy" or "cut" or "move-up" or "move-down" => Selected is not null,
+        "select-all" => Rows.Count > 0,
+        "remove" or "duplicate" or "copy" or "cut" => Selected is not null,
+        "rename" or "move-up" or "move-down" => Selected is not null && Together.Count == 0,
         _ => false,
     };
 
@@ -229,10 +257,13 @@ public sealed class ObjectsViewModel : TreeViewModel
                 }
                 break;
             case "duplicate":
-                _ = AddAsync(new JsonObject { ["do"] = "duplicate", ["ids"] = new JsonArray(Selected!.Id) });
+                _ = AddAsync(new JsonObject { ["do"] = "duplicate", ["ids"] = Ids(Chosen) });
                 break;
             case "remove":
-                Remove(Selected!.Id);
+                Remove(Chosen);
+                break;
+            case "select-all":
+                Services.Selection.SelectObjects(Rows.Select(row => row.Id));
                 break;
             default:
                 Ask(what);
@@ -243,9 +274,9 @@ public sealed class ObjectsViewModel : TreeViewModel
     private async Task AddAsync(JsonObject command)
     {
         var here = scene;
-        if (await RunAsync(command) is [var made, ..] && here == scene && !IsClosed)
+        if (await RunAsync(command) is { Count: > 0 } made && here == scene && !IsClosed)
         {
-            Services.Selection.SelectObject(made);
+            Services.Selection.SelectObjects(made.Skip(1).Append(made[0]));
         }
     }
 

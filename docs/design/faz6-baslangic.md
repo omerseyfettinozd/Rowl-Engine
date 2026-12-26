@@ -35,8 +35,8 @@
 | 131 ✓ | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
 | 132 ✓ | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
 | 133 ✓ | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
-| 134 | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
-| 135 | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
+| 134 ✓ | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
+| 135 ✓ | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
 | 136 | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
 | 137 | Vitrin oyunu ve yeni şablonlar | `vitrin-oyunu.md` kapsamı; bot bütün sonları gezer, her platformda açılır |
 | 138 | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu, emeklilik için Chaple'a tek sayfa |
@@ -53,7 +53,8 @@
 | 131 | `2031f80` | Açılan sonlar ve bölüm seçme; kapı 17/17 |
 | 132 | `681ee1f` | Blok betik çekirdeği, `rowl.var_change`; kapı 17/17 |
 | 133 | `6caa195` | Blok paneli, bloklarla koşul; kapı 17/17 |
-| 134 | bu commit | Erişilebilirlik: ekran okuyucu, parlama uyarısı, yazıların yeri, editörde klavye turu |
+| 134 | `1a5e048` | Erişilebilirlik: ekran okuyucu, parlama uyarısı, yazıların yeri, editörde klavye turu; kapı 17/17 |
+| 135 | bu commit | Editör cilası: yakınlaştırma, çoklu seçim, ses aygıtı bildirimi, lisans listesi |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -154,3 +155,14 @@
 - **Editör:** F6 ve Shift+F6 görünen paneller arasında gezer. Bütün panellere Tab ile girilip çıkılır; uzun metin kutusunda Tab artık yazı değil geçiştir, sahnede son nesneden sonra dışarı çıkar. Adsız arama kutuları adlandırıldı.
 - **Sınama:** Linux'ta gerçek erişilebilirlik ağacından, Android 9 öykünücüsünde ve Chrome ile Firefox'ta oyun yalnız okuyucu arayüzüyle oynandı. Editör sınaması 27 panelin hepsini iki yönde Tab ile dolaşır.
 - **Sınır:** gerçek Orca, TalkBack, NVDA ve VoiceOver ile denenmedi; Windows, macOS ve iOS yalnız derlendi. Android'de parmakla gezerek keşfetme çalışmayabilir, sırayla gezme çalışır. Betik kodu yazılırken Tab girinti yapar, dışarı F6 ile çıkılır.
+
+### İş 135: editör cilası (2026-12-26)
+
+- **Yakınlaştırma:** sahnede tekerlek imlecin durduğu yere yakınlaştırır (%25 ile 16 kat arası). Shift+tekerlek yana, orta ya da sağ tuşla sürükleme her yöne kaydırır; telefonda iki parmak. Soldaki yüzde düğmesi bütününe döndürür.
+- **Çoklu seçim:** Shift ya da Ctrl ile tıklama, boş yerden kutu çizme, Ctrl+A; Nesneler panelinde Ctrl/Shift ile tıklama ve Shift+ok. Seçilenler tek resim gibi taşınır, boyutlanır, döner, hizalanır, aralıkları eşitlenir, kopyalanır, silinir. Her biri tek geri alma adımıdır.
+- **Motor:** `many` komutu da `join` alır; ok tuşlarıyla art arda kaydırma tek adım olur.
+- **Arka plan:** bütün ekranı kaplayan resim artık yalnız Alt ile sürüklenir, kutuyla seçilmez.
+- **Ses aygıtı:** hoparlör ya da kulaklık yoksa Oyun ve Ses panelleri bunu söyler; takılınca ses kendiliğinden gelir (en geç 10 saniye, önceden 60 idi). `Speaker::silent`, oyun durumunda ve `now` yanıtında `silent`.
+- **Lisanslar:** `cargo xtask notices <dosya> --editor <kitaplık listesi>` editördeki bütün Rust, .NET ve yazı tipi parçalarının koşullarını yazar (libgit2'nin `COPYING` metni içinde). `release.sh` bunu `NOTICES.txt`, editörün kendi lisansını `LICENSE.txt` olarak yanına koyar; Android'de uygulamanın içindedir. Ayarlar → Lisanslar'dan okunur. Lisansı bulunamayan parça yayını durdurur.
+- **Düzeltme:** oyunların `NOTICES.txt` dosyasında yazı tiplerinin lisansı (OFL) eksikti; artık var.
+- **Sınır:** iki parmak yalnız öykünmeyle sınandı. Aygıtı gerçekten çekip takma denenmedi; aygıtsız başlatma ve geri gelme sınandı.

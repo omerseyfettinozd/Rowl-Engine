@@ -61,6 +61,26 @@
                    IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
     </DataTemplate>
+    <DataTemplate x:DataType="vm:LicensesPage">
+      <StackPanel Spacing="12" AttachedToVisualTree="OnLicenses">
+        <TextBlock Text="{ui:Word Settings.Licenses.About}" Classes="quiet" TextWrapping="Wrap" />
+        <TextBlock Text="{ui:Word Settings.Licenses.Missing}" Classes="second" TextWrapping="Wrap" IsVisible="{Binding IsMissing}" />
+        <ListBox x:Name="LicenseLines" ItemsSource="{Binding Lines}" Height="360" IsVisible="{Binding !IsMissing}"
+                 AutomationProperties.Name="{ui:Word Settings.Licenses}">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Padding" Value="8,0" />
+              <Setter Property="MinHeight" Value="0" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate x:DataType="vm:PluginsPage">
       <StackPanel Spacing="16">
         <TextBlock Text="{ui:Word Settings.Plugins.About}" Classes="quiet" TextWrapping="Wrap" />
