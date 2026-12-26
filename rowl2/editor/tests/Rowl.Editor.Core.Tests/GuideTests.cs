@@ -51,7 +51,7 @@ public sealed partial class GuideTests : IDisposable
             var pieces = page.Blocks.SelectMany(one => one.Rows?.SelectMany(row => row.SelectMany(cell => cell)) ?? one.Pieces).ToList();
             Assert.All(pieces, piece => Assert.True(piece.Link is null || book.Find(piece.Link) is not null, $"{page.Id} leads to {piece.Link}"));
             // Signs that were meant to make something bold, or a link that is not one.
-            Assert.All(pieces.Where(one => !one.IsCode), piece => Assert.False(piece.Text.Contains("**", StringComparison.Ordinal) || piece.Text.Contains("](", StringComparison.Ordinal), $"{page.Id}: {piece.Text}"));
+            Assert.All(pieces.Where(one => !one.IsCode), piece => Assert.False(piece.Text.Contains("**", StringComparison.Ordinal) || piece.Text.Contains("](", StringComparison.Ordinal) || piece.Text.Contains('`'), $"{page.Id}: {piece.Text}"));
             Assert.All(page.Blocks.Where(one => one.Rows is not null), table => Assert.All(table.Rows!, row => Assert.True(row.Count == table.Rows![0].Count, $"{page.Id}: {table.Said}")));
         }
     }

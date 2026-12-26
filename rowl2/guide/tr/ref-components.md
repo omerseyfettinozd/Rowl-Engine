@@ -36,10 +36,7 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 
 | Alan | Yazılışı | Tür | Olağan |
 |---|---|---|---|
-| Konum | `position` | `vec2` | `[
-        0,
-        0
-      ]` |
+| Konum | `position` | `vec2` | `[0, 0]` |
 | Yakınlık | `zoom` | `float` 0.1–10 | `1` |
 | Dönüş | `rotation` | `float` | `0` |
 | Kayma süresi | `pan_duration` | `float` ≥ 0 | `0` |
@@ -50,10 +47,7 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 | Sarsıntı › Süre | `shake.duration` | `float` ≥ 0 | `0` |
 | Sarsıntı › Sıklık | `shake.frequency` | `float` ≥ 0 | `25` |
 | Sarsıntı › Sönümleme | `shake.damping` | `float` ≥ 0 | `1` |
-| Sarsıntı › Yön | `shake.direction` | `vec2` | `[
-            1,
-            1
-          ]` |
+| Sarsıntı › Yön | `shake.direction` | `vec2` | `[1, 1]` |
 | Sarsıntı › Kalp atışı gibi | `shake.beats` | `bool` | `false` |
 
 ## Karakter
@@ -204,10 +198,7 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 | Sığdırma | `fit` | `enum`: `cover` (Doldur), `contain` (Sığdır), `stretch` (Uzat) | `cover` |
 | Renk tonu | `tint` | `color` | `#ffffff` |
 | Opaklık | `opacity` | `float` 0–1 | `1` |
-| Derinlik kayması | `parallax` | `vec2` | `[
-        1,
-        1
-      ]` |
+| Derinlik kayması | `parallax` | `vec2` | `[1, 1]` |
 | Kare dizisi | `flipbook` | `struct` |  |
 | Kare dizisi › Sütun | `flipbook.columns` | `int` ≥ 1 | `1` |
 | Kare dizisi › Satır | `flipbook.rows` | `int` ≥ 1 | `1` |
@@ -222,14 +213,8 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 
 | Alan | Yazılışı | Tür | Olağan |
 |---|---|---|---|
-| Konum | `position` | `vec2` | `[
-        0,
-        0
-      ]` |
-| Boyut | `size` | `vec2` | `[
-        0,
-        0
-      ]` |
+| Konum | `position` | `vec2` | `[0, 0]` |
+| Boyut | `size` | `vec2` | `[0, 0]` |
 | Ölçek | `scale` | `float` | `1` |
 | Dönüş | `rotation` | `float` | `0` |
 | Katman | `layer` | `int` | `0` |

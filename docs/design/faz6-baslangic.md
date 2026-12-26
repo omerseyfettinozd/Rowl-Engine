@@ -55,7 +55,7 @@
 | 133 | `6caa195` | Blok paneli, bloklarla koşul; kapı 17/17 |
 | 134 | `1a5e048` | Erişilebilirlik: ekran okuyucu, parlama uyarısı, yazıların yeri, editörde klavye turu; kapı 17/17 |
 | 135 | `4e828aa` | Editör cilası: yakınlaştırma, çoklu seçim, ses aygıtı bildirimi, lisans listesi |
-| 136 | bu commit | Rehberler: yazar, oyuncu, modcu ve başvuru sayfaları; editörde F1 ve `rowl2/guide/` klasöründe; iki dil |
+| 136 | `6b236bd` | Rehberler: yazar, oyuncu, modcu ve başvuru sayfaları; editörde F1 ve `rowl2/guide/` klasöründe; iki dil |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 

@@ -36,10 +36,7 @@ The parts that make an object in a scene. Each one's fields are written with the
 
 | Field | Written as | Type | Default |
 |---|---|---|---|
-| Position | `position` | `vec2` | `[
-        0,
-        0
-      ]` |
+| Position | `position` | `vec2` | `[0, 0]` |
 | Zoom | `zoom` | `float` 0.1–10 | `1` |
 | Rotation | `rotation` | `float` | `0` |
 | Pan duration | `pan_duration` | `float` ≥ 0 | `0` |
@@ -50,10 +47,7 @@ The parts that make an object in a scene. Each one's fields are written with the
 | Shake › Duration | `shake.duration` | `float` ≥ 0 | `0` |
 | Shake › Frequency | `shake.frequency` | `float` ≥ 0 | `25` |
 | Shake › Damping | `shake.damping` | `float` ≥ 0 | `1` |
-| Shake › Direction | `shake.direction` | `vec2` | `[
-            1,
-            1
-          ]` |
+| Shake › Direction | `shake.direction` | `vec2` | `[1, 1]` |
 | Shake › Heartbeat | `shake.beats` | `bool` | `false` |
 
 ## Character
@@ -204,10 +198,7 @@ The parts that make an object in a scene. Each one's fields are written with the
 | Fit | `fit` | `enum`: `cover` (Cover), `contain` (Contain), `stretch` (Stretch) | `cover` |
 | Tint | `tint` | `color` | `#ffffff` |
 | Opacity | `opacity` | `float` 0–1 | `1` |
-| Parallax | `parallax` | `vec2` | `[
-        1,
-        1
-      ]` |
+| Parallax | `parallax` | `vec2` | `[1, 1]` |
 | Picture sequence | `flipbook` | `struct` |  |
 | Picture sequence › Columns | `flipbook.columns` | `int` ≥ 1 | `1` |
 | Picture sequence › Rows | `flipbook.rows` | `int` ≥ 1 | `1` |
@@ -222,14 +213,8 @@ The parts that make an object in a scene. Each one's fields are written with the
 
 | Field | Written as | Type | Default |
 |---|---|---|---|
-| Position | `position` | `vec2` | `[
-        0,
-        0
-      ]` |
-| Size | `size` | `vec2` | `[
-        0,
-        0
-      ]` |
+| Position | `position` | `vec2` | `[0, 0]` |
+| Size | `size` | `vec2` | `[0, 0]` |
 | Scale | `scale` | `float` | `1` |
 | Rotation | `rotation` | `float` | `0` |
 | Layer | `layer` | `int` | `0` |

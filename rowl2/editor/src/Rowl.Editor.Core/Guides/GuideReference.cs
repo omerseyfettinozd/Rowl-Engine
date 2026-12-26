@@ -90,7 +90,7 @@ internal sealed class GuideReference
             var inner = field.TryGetProperty("fields", out var more);
             types.Add(type);
             var usual = field.TryGetProperty("default", out var value) && !inner && value.ValueKind != JsonValueKind.Null && value.GetRawText() is not ("\"\"" or "[]")
-                ? value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText() : null;
+                ? value.ValueKind == JsonValueKind.String ? value.GetString()! : OneLine(value) : null;
             yield return [label, Code(name), Code(type) + Range(field) + ValuesOf(field), usual is null ? "" : Code(usual)];
             foreach (var row in inner ? Fields(more, $"{label} › ", type.StartsWith("list", StringComparison.Ordinal) ? $"{name}[]." : $"{name}.", types) : [])
             {
@@ -98,6 +98,10 @@ internal sealed class GuideReference
             }
         }
     }
+
+    private static string OneLine(JsonElement value) => value.ValueKind == JsonValueKind.Array
+        ? $"[{string.Join(", ", value.EnumerateArray().Select(OneLine))}]"
+        : value.GetRawText();
 
     private static string Range(JsonElement field)
     {
