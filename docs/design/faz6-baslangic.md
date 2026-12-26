@@ -1,0 +1,47 @@
+# Faz 6: cila ve geçiş
+
+- **Durum:** başlıyor (Faz 5'in işleri 2026-12-26'da bitti).
+- **Bağlı:** `ek-icerik.md` (K42), `gorsel-betik.md` (K43), K44 ve karar 36, K40, `vitrin-oyunu.md` (K57), K17, `faz0-yol-haritasi.md` §9–10.
+- **Çıkış ölçütü:** Chaple onayı; eski motor emekli. Yazar, kod yazmadan ilk yayın listesindeki her mekaniği kullanan bir oyunu baştan sona yapıp çıkarabilir.
+
+## 1. Bugün ne var (kodda arandı, 2026-12-26)
+
+| Hazır | Eksik |
+|---|---|
+| Başarımlar: tanım, ekran, bildirim, mağaza arayüzü | Galeri ve müzik odasının yalnız dosya türü var; ekranı, kilidi, paneli yok |
+| Bölümler hikâyede | Bölüm seçme ve açılan sonlar yok |
+| Seçim, değişken, koşul | Zamanlı seçim, tıklanabilir alan, telefon/mesaj ekranı, envanter yok |
+| Luau betiği ve kod editörü | Blok betik yok |
+| Üç başlangıç şablonu, 25 ders, örnek oyun ve mod | Yeni motorun yazar ve oyuncu rehberi, vitrin oyunu yok |
+| Klavye, yazı boyutu, renk ayarları | Ekran okuyucu ve ışığa duyarlılık denetimi yok (OY-36) |
+| Oyunların lisans dosyası | Editörünki yok: libgit2 `COPYING` metni yanında gitmeli |
+
+## 2. Kararlar
+
+1. **Sıra:** önce oyunda eksik olan mekanikler, sonra ek içerik, sonra blok betik; belgeler ve vitrin oyunu bunları kullanacağı için sonda.
+2. **Her mekanik veridir:** betik istemez, iOS'ta çalışır, hikâye botu gezer, kayda ve geri almaya girer, görünüşünü yazar değiştirir.
+3. **Yapay zekâ yardımcısı (K45) bu fazda yapılmaz:** ilk çıkışta kapalı kararı var, ayrı güncellemeyle gelir.
+4. **Eski motorun emekliliği** Chaple'ın onayını bekler; bu fazda yalnız hazırlığı yapılır, hiçbir şey silinmez.
+
+## 3. İşler
+
+| İş | Ne | Bitti sayılır |
+|---|---|---|
+| 126 | Zamanlı seçim | Süre bitince yazarın seçtiği yol açılır; duraklatınca ve menüde süre durur; oyuncu süreyi uzatabilir ya da kapatabilir; bot iki yolu da gezer |
+| 127 | Tıklanabilir alanlar | Yazar sahnede alan çizer; fare, dokunma, klavye ve kumandayla seçilir; koşulla görünür |
+| 128 | Envanter ekranı | Eşya listesi `list<string>` değişkeninde; çanta paneli, eşyayı nesneye sürükleme ve sürüklemeden aynı işi yapma |
+| 129 | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
+| 130 | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
+| 131 | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
+| 132 | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
+| 133 | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
+| 134 | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
+| 135 | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
+| 136 | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
+| 137 | Vitrin oyunu ve yeni şablonlar | `vitrin-oyunu.md` kapsamı; bot bütün sonları gezer, her platformda açılır |
+| 138 | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu, emeklilik için Chaple'a tek sayfa |
+
+## 4. İlerleme
+
+| İş | Commit | Ne oldu |
+|---|---|---|
