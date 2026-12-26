@@ -1848,11 +1848,13 @@ public sealed class EditorTests : IDisposable
         await shell.Services!.Commands.DispatchAsync(title);
         await Until(() => log.Rows.Any(row => row.Detail.Contains("add_scene", StringComparison.Ordinal)), "the change, without anybody asking");
         Rowl.Editor.Core.Services.Activity.Note("error", "editor.crash", ("message", "Deneme"));
-        await Until(() => log.Rows.Any(row => row.Record.Kind == "editor.crash"), "the mistake");
+        // The log is one for the whole program, and other tests have mistakes of their own.
+        static bool IsOurs(LogRow row) => row.Record is { Kind: "editor.crash", Message: "Deneme" };
+        await Until(() => log.Rows.Any(IsOurs), "the mistake");
         window.UpdateLayout();
         var list = Named<ListBox>("LogList");
         // More may have come meanwhile, and only what is on the screen has a row.
-        var crash = log.Rows.ToList().FindLastIndex(row => row.Record.Kind == "editor.crash");
+        var crash = log.Rows.ToList().FindLastIndex(IsOurs);
         list.ScrollIntoView(crash);
         window.UpdateLayout();
         Click(list.ContainerFromIndex(crash)!);
