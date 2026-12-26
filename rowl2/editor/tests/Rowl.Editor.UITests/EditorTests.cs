@@ -1401,6 +1401,29 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_place_to_click_is_drawn_and_dragged()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        window.UpdateLayout();
+        var scene = Panel<SceneViewModel>(BuiltInPanels.Scene);
+        await Until(() => scene.IsSettled && scene.Drawn > 0, "a picture");
+        scene.New().Single(one => one.Icon == "Hotspot").Run!();
+        await Until(() => scene.IsSettled && scene.Spots.Any() && scene.Selected is not null, "a place");
+        window.UpdateLayout();
+        var stage = Named<SceneStage>();
+        var before = scene.Spots.Single();
+        Point At(Spot spot) => stage.TranslatePoint(new Point(stage.Picture.X + (spot.X * stage.Picture.Width / 1920), stage.Picture.Y + (spot.Y * stage.Picture.Height / 1080)), window)!.Value;
+        var from = At(before.Middle);
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(from + new Point(15, 10));
+        window.MouseMove(from + new Point(40, 25));
+        window.MouseUp(from + new Point(40, 25), MouseButton.Left);
+        await Until(() => scene.IsSettled && scene.Spots.Single().Left > before.Left + 20, "it is dragged");
+        window.UpdateLayout();
+        Look("spots");
+    }
+
+    [AvaloniaFact]
     public async Task A_click_on_an_issue_goes_to_its_place()
     {
         Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));

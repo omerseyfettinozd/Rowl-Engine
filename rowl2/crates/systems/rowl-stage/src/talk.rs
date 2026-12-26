@@ -13,12 +13,13 @@ use rowl_util::Id;
 
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
-use crate::motion::Placed;
+use crate::motion::{Found, Motion, Placed};
 use crate::panel::{Fields, Panel, Read, align, fields, image, teller};
 use crate::play::{Blip, Play};
 use crate::rich::rich;
 use crate::screen::ScreenView;
 use crate::settings::Settings;
+use crate::spots::{Eye, Place, around, places};
 
 /// The renderer numbers the images of the scenes from 0 on.
 const LETTERS: u64 = 1 << 32;
@@ -100,8 +101,24 @@ struct Button {
 struct Content {
     speech: Option<Speech>,
     buttons: Vec<Button>,
+    /// Places in the scene that can be chosen as well.
+    spots: Vec<Place>,
     /// The color of the bar that shows how much time is left.
     hurry: Color,
+}
+
+impl Content {
+    /// Whether the player is asked something.
+    fn asks(&self) -> bool {
+        !self.buttons.is_empty() || !self.spots.is_empty()
+    }
+
+    /// How many options can be chosen.
+    fn open(&self) -> usize {
+        let buttons = self.buttons.iter().filter(|own| own.open.is_some());
+        let spots = self.spots.iter().filter(|own| own.open.is_some());
+        buttons.count() + spots.count()
+    }
 }
 
 /// How the player wants to go through the story.
@@ -134,6 +151,12 @@ pub struct Talk {
     speech: Option<TextBlock>,
     speaker: Option<TextBlock>,
     buttons: Vec<TextBlock>,
+    /// The names of the places, and where they are now.
+    names: Vec<TextBlock>,
+    places: Vec<Placed>,
+    /// The place that is pointed at, also one that cannot be chosen, and whether with a key.
+    pointed: Option<usize>,
+    by_key: bool,
     /// Lines that were shown so far, to tell a line from the same one again.
     lines: u64,
     began: Duration,
@@ -164,6 +187,9 @@ pub struct Talk {
     screen: Option<(Screen, ScreenView)>,
     /// What it shows.
     data: Data,
+    /// How wide the picture is, and how much one of the measures for all sizes is on it.
+    wide: f32,
+    unit: f32,
 }
 
 /// What there is at a place of the picture.
@@ -188,6 +214,10 @@ impl Default for Talk {
             speech: None,
             speaker: None,
             buttons: Vec::new(),
+            names: Vec::new(),
+            places: Vec::new(),
+            pointed: None,
+            by_key: false,
             lines: 0,
             began: Duration::ZERO,
             whole: false,
@@ -205,6 +235,8 @@ impl Default for Talk {
             counted: (Duration::ZERO, false),
             screen: None,
             data: Data::new(),
+            wide: 0.0,
+            unit: 1.0,
         }
     }
 }
@@ -394,6 +426,28 @@ fn button(style: &Read<'_>, open: bool, text: &str, size: [f32; 2]) -> Panel {
     }
 }
 
+/// The box with the name of a place in the scene.
+fn name_panel(name: &str, open: bool, size: [f32; 2]) -> Panel {
+    let unit = size[1] / HEIGHT;
+    Panel {
+        area: Rect::default(),
+        fill: [0.06, 0.06, 0.1, 0.92],
+        hover: [0.06, 0.06, 0.1, 0.92],
+        edge: [1.0, 1.0, 1.0, 0.2],
+        ring: unit,
+        radius: 8.0 * unit,
+        image: None,
+        text: name.to_owned(),
+        look: Look {
+            size: (22.0 * unit).max(1.0),
+            color: [1.0, 1.0, 1.0, if open { 1.0 } else { 0.7 }],
+            align: Align::Left,
+            ..Look::default()
+        },
+        space: [14.0 * unit, 8.0 * unit],
+    }
+}
+
 /// Larger letters get higher buttons, which are easier to hit with a finger as well. They grow from
 /// their middle as far as there is room, and stay where the author has put them in all else.
 fn make_room(content: &mut Content, scale: f32, high: f32) {
@@ -510,7 +564,10 @@ fn said_now(play: &Play) -> Content {
     };
     content.hurry = Read(Some(&every)).color("timer_color", "#38BDF8");
     let (mut row, mut open) = (0, 0);
-    for (at, (_, shown)) in options.enumerate() {
+    for (at, (option, shown)) in options.enumerate() {
+        if option.is_spot {
+            continue;
+        }
         let is_open = play.is_open(shown);
         if !is_open && shown != Shown::Locked {
             continue;
@@ -533,6 +590,7 @@ fn said_now(play: &Play) -> Content {
         row += 1;
         open += usize::from(is_open);
     }
+    content.spots = places(play, open);
     content
 }
 
@@ -622,6 +680,8 @@ impl Talk {
             self.screen = None;
         }
         self.settings = play.settings();
+        let [wide, high] = play.size().map(|side| side as f32);
+        (self.wide, self.unit) = (wide, high / HEIGHT);
         if self.lines != play.lines() {
             self.lines = play.lines();
             self.began = now;
@@ -641,13 +701,14 @@ impl Talk {
         // Who changes how long it is did not lose the time before that.
         let same = std::mem::replace(&mut self.limit, limit) == limit;
         let question = play.menus();
-        if content.buttons.is_empty() {
+        if !content.asks() {
             self.asked = None;
         } else if !same || self.asked.is_none_or(|(asked, _)| asked != question) {
             (self.asked, self.late) = (Some((question, now)), false);
         }
-        if content.buttons != self.content.buttons {
-            self.selected = None;
+        if content.buttons != self.content.buttons || content.spots != self.content.spots {
+            (self.selected, self.pointed, self.by_key) = (None, None, false);
+            self.places.clear();
         }
         // A variable in a text may have changed, so everything is laid out again.
         self.content = content;
@@ -670,6 +731,12 @@ impl Talk {
             panel.lay_out(setter, play, room)
         });
         self.buttons = buttons.collect();
+        let size = play.size().map(|side| side as f32);
+        let names = self.content.spots.iter().map(|spot| {
+            let panel = name_panel(&spot.name, spot.open.is_some(), size);
+            panel.lay_out(setter, play, [size[0] * 0.5, size[1]])
+        });
+        self.names = names.collect();
         let over = play.story().is_none_or(Story::is_over);
         if over || !self.may(self.pace) {
             self.pace = Pace::Own;
@@ -684,6 +751,7 @@ impl Talk {
         (self.speech, self.speaker, self.screen) = (None, None, None);
         self.asked = None;
         self.buttons.clear();
+        self.names.clear();
     }
 
     fn refresh_screen(&mut self, play: &Play) {
@@ -754,6 +822,13 @@ impl Talk {
     }
 
     fn fill_screen(&mut self) {
+        // Who finds a hidden one with the pointer is not told.
+        let spot = self.pointed.and_then(|at| {
+            let spot = self.content.spots.get(at)?;
+            let eye = self.eye(at);
+            spot.is_seen(eye).then_some(spot)
+        });
+        let name = spot.map_or("", |spot| spot.name.trim()).to_owned();
         let Some((_, view)) = &mut self.screen else {
             return;
         };
@@ -763,6 +838,9 @@ impl Talk {
         ];
         let pace = pace.map(|(name, on)| (name.to_owned(), Value::Bool(on)));
         self.data.extend(pace);
+        let has = ("has_spot".to_owned(), Value::Bool(!name.is_empty()));
+        self.data
+            .extend([has, ("spot".to_owned(), Value::Text(name))]);
         view.fill(self.data.clone());
         self.mark();
     }
@@ -798,7 +876,7 @@ impl Talk {
 
     /// Whether this line can be gone through like this.
     fn may(&self, pace: Pace) -> bool {
-        let line = self.content.speech.is_some() && self.content.buttons.is_empty();
+        let line = self.content.speech.is_some() && !self.content.asks();
         !pace.skips() || line && (self.known || pace == Pace::SkipAll)
     }
 
@@ -861,7 +939,8 @@ impl Talk {
         if let Some((_, view)) = &self.screen {
             return view.missing();
         }
-        let blocks = self.speech.iter().chain(&self.speaker).chain(&self.buttons);
+        let blocks = self.speech.iter().chain(&self.speaker);
+        let blocks = blocks.chain(&self.buttons).chain(&self.names);
         blocks.flat_map(|block| &block.missing).copied().collect()
     }
 
@@ -894,7 +973,7 @@ impl Talk {
     /// When the story goes on by itself.
     fn auto(&self) -> Option<Duration> {
         let of_author = self.content.speech.as_ref()?.auto;
-        if self.gone_on || !self.content.buttons.is_empty() {
+        if self.gone_on || self.content.asks() {
             return None;
         }
         if self.pace.skips() {
@@ -929,7 +1008,8 @@ impl Talk {
 
     /// How long until something changes by itself.
     pub fn wait(&self, now: Duration) -> Option<Duration> {
-        let blocks = self.speech.iter().chain(&self.speaker).chain(&self.buttons);
+        let blocks = self.speech.iter().chain(&self.speaker);
+        let blocks = blocks.chain(&self.buttons).chain(&self.names);
         let moves = match &self.screen {
             Some((_, view)) => view.moves(),
             None => blocks.into_iter().any(TextBlock::moves),
@@ -959,7 +1039,7 @@ impl Talk {
                     Some(option) => Spot::Open(option),
                     None => Spot::Does(action),
                 },
-                None => Spot::Empty,
+                None => self.place_at(at),
             };
         }
         let mut buttons = self.content.buttons.iter().rev();
@@ -968,32 +1048,97 @@ impl Talk {
                 open: Some(option), ..
             }) => Spot::Open(*option),
             Some(_) => Spot::Locked,
+            None => self.place_at(at),
+        }
+    }
+
+    /// The number of the place in the scene that is seen there.
+    fn over(&self, at: [f32; 2]) -> Option<usize> {
+        let there = |placed: &Placed| {
+            let at = placed.shown.back(at);
+            at.is_some_and(|at| placed.area.contains(at))
+        };
+        let places = self.content.spots.iter().zip(&self.places).enumerate();
+        let found = places.filter(|(_, (_, placed))| there(placed));
+        // The last one of those that are in front.
+        found
+            .max_by_key(|(at, (spot, _))| (spot.sprite.layer, *at))
+            .map(|(at, _)| at)
+    }
+
+    fn place_at(&self, at: [f32; 2]) -> Spot {
+        match self.over(at).map(|at| self.content.spots[at].open) {
+            Some(Some(open)) => Spot::Open(open),
+            Some(None) => Spot::Locked,
             None => Spot::Empty,
         }
+    }
+
+    /// Finds out where the places in the scene are now.
+    pub fn find_places(&mut self, motion: &Motion, image: impl Fn(&str) -> Found) {
+        if self.content.spots.is_empty() {
+            return;
+        }
+        let seen = motion.placed(image);
+        let places = self.content.spots.iter().map(|spot| {
+            let own = |placed: &&Placed| placed.object == spot.object;
+            let placed = seen.iter().find(own).copied();
+            placed.unwrap_or_else(|| motion.place(&spot.sprite, spot.object))
+        });
+        self.places = places.collect();
     }
 
     /// Marks an option.
     pub fn select(&mut self, option: Option<usize>) {
         self.selected = option;
+        let mut spots = self.content.spots.iter();
+        self.point(
+            spots.position(|spot| option.is_some() && spot.open == option),
+            false,
+        );
         self.mark();
+    }
+
+    /// Points at a place of the scene, or at none.
+    fn point(&mut self, spot: Option<usize>, by_key: bool) {
+        let now = (spot, by_key && spot.is_some());
+        let before = (self.pointed, self.by_key);
+        (self.pointed, self.by_key) = now;
+        if before != now {
+            self.fill_screen();
+        }
     }
 
     /// The pointer is at a place of the picture, or nowhere.
     pub fn hover(&mut self, at: Option<[f32; 2]>) {
-        self.select(match at.map(|at| self.spot(at)) {
+        let found = at.map(|at| self.spot(at));
+        self.selected = match found {
             Some(Spot::Open(option)) => Some(option),
             _ => None,
-        });
+        };
+        let button = match (at, &self.screen) {
+            (Some(at), Some((_, view))) => view.button_at(at).map(|(button, _, _)| button),
+            _ => None,
+        };
+        let covers = |at: [f32; 2]| {
+            let mut buttons = self.content.buttons.iter();
+            button.is_some()
+                || self.screen.is_none() && buttons.any(|own| own.panel.area.contains(at))
+        };
+        // One that cannot be chosen is pointed at too, and tells why.
+        let place = at.filter(|at| !covers(*at));
+        let place = place.and_then(|at| self.over(at));
+        let place = place.filter(|_| matches!(found, Some(Spot::Open(_) | Spot::Locked)));
+        self.point(place, false);
+        self.mark();
         if let (None, Some((_, view))) = (self.selected, &mut self.screen) {
-            let button = at.and_then(|at| view.button_at(at));
-            view.mark(button.map(|(button, _, _)| button));
+            view.mark(button);
         }
     }
 
     /// Marks the next option, or the one before; tells whether there are any.
     pub fn select_next(&mut self, back: bool) -> bool {
-        let open = self.content.buttons.iter();
-        let open = open.filter(|button| button.open.is_some()).count();
+        let open = self.content.open();
         if open == 0 {
             return false;
         }
@@ -1003,6 +1148,8 @@ impl Talk {
             (Some(at), false) => (at + 1) % open,
             (Some(at), true) => (at + open - 1) % open,
         });
+        let mut spots = self.content.spots.iter();
+        self.point(spots.position(|spot| spot.open == self.selected), true);
         self.mark();
         true
     }
@@ -1074,6 +1221,7 @@ impl Talk {
     ) {
         let letters = self.letters(now);
         let typing = self.typing(now);
+        self.draw_spots(quads);
         if let Some((_, view)) = &mut self.screen {
             view.type_letters(typing.then_some(letters));
             return view.draw(now, scale, picture, quads);
@@ -1118,6 +1266,67 @@ impl Talk {
             let hovered = button.open.is_some() && button.open == self.selected;
             button.panel.draw(hovered, &picture, quads);
             show.at = [area.x + space[0], middle(area, block)];
+            self.setter.draw(block, show, quads);
+        }
+        self.draw_names(show, quads);
+    }
+
+    fn eye(&self, at: usize) -> Eye {
+        Eye {
+            pointed: self.pointed == Some(at),
+            by_key: self.by_key && self.pointed == Some(at),
+            all: self.settings.show_spots,
+            high_contrast: self.settings.high_contrast,
+        }
+    }
+
+    /// The edges of the places in the scene that are to be seen.
+    fn draw_spots(&self, quads: &mut Vec<Quad>) {
+        for (at, (spot, placed)) in self.content.spots.iter().zip(&self.places).enumerate() {
+            let eye = self.eye(at);
+            if spot.is_seen(eye) {
+                spot.draw(placed, eye, self.unit, quads);
+            }
+        }
+    }
+
+    /// What they are called, next to them.
+    fn draw_names(&mut self, mut show: Show, quads: &mut Vec<Quad>) {
+        let eyes: Vec<_> = (0..self.names.len()).map(|at| self.eye(at)).collect();
+        let all = self.content.spots.iter().zip(&self.places);
+        for (((spot, placed), block), eye) in all.zip(&self.names).zip(eyes) {
+            let is_told = eye.pointed || eye.all;
+            if !is_told || !spot.is_seen(eye) || spot.name.trim().is_empty() {
+                continue;
+            }
+            let high = self.unit * HEIGHT;
+            let around = around(placed.area, placed.shown);
+            let [right, end] = [around.x + around.w, around.y + around.h];
+            if right <= 0.0 || end <= 0.0 || around.x >= self.wide || around.y >= high {
+                continue;
+            }
+            let mut panel = name_panel(&spot.name, spot.open.is_some(), [self.wide, high]);
+            let [w, h] = [0, 1].map(|axis| block.size[axis] + 2.0 * panel.space[axis]);
+            let gap = 10.0 * self.unit;
+            let above = around.y - h - gap;
+            let y = if above >= gap {
+                above
+            } else {
+                around.y + around.h + gap
+            };
+            let x = around.x + (around.w - w) / 2.0;
+            // It never leaves the picture, wherever the camera looks.
+            panel.area = Rect::new(
+                x.clamp(gap, (self.wide - w - gap).max(gap)),
+                y.clamp(gap, (high - h - gap).max(gap)),
+                w,
+                h,
+            );
+            if eye.high_contrast {
+                panel.clear();
+            }
+            panel.draw(false, &|_| None, quads);
+            show.at = [panel.area.x + panel.space[0], panel.area.y + panel.space[1]];
             self.setter.draw(block, show, quads);
         }
     }

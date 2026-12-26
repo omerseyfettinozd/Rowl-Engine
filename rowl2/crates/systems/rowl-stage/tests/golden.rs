@@ -642,3 +642,44 @@ fn a_question_with_a_time_looks_as_it_did() {
     folder.write("ui/talk.screen.json", serde_json::from_str(ready).unwrap());
     compare("timed-screen", &picture());
 }
+
+/// Places in a scene that can be chosen: one always seen, one turned and locked, one hidden.
+#[test]
+fn places_to_choose_look_as_they_did() {
+    let folder = game();
+    let path = folder.0.join("chapters/c/b.scene.json");
+    let mut written: Json = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let spot = |name: &str, place: Json, look: Json| {
+        let mut data = json!({"text": name});
+        let look = look.as_object().unwrap().clone();
+        data.as_object_mut().unwrap().extend(look);
+        object("b", name, &[("transform", place), ("hotspot", data)])
+    };
+    let spots = [
+        spot(
+            "The lighthouse",
+            json!({"position": [270, 160], "size": [180, 300]}),
+            json!({"show": "always"}),
+        ),
+        spot(
+            "chest",
+            json!({"position": [860, 330], "size": [200, 120], "rotation": 20}),
+            json!({"when": "1 > 2", "if_false": "locked", "locked_hint": "It is shut.", "color": "#ffb020"}),
+        ),
+        spot(
+            "A shell",
+            json!({"position": [560, 480], "size": [90, 70], "scale": 0.8}),
+            json!({"show": "never", "radius": 60}),
+        ),
+    ];
+    written["objects"].as_array_mut().unwrap().extend(spots);
+    folder.write("chapters/c/b.scene.json", written);
+    let mut studio = Studio::open().unwrap();
+    let mut picture = |all: bool| {
+        let mut play = start(&folder, &Arc::default(), Some(id("b"))).unwrap();
+        play.set("show_spots", Some(rowl_schema::Value::Bool(all)));
+        studio.png(&play, None, play.size()).unwrap()
+    };
+    compare("spots", &picture(false));
+    compare("spots-all", &picture(true));
+}

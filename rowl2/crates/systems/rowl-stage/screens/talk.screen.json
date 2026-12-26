@@ -137,6 +137,38 @@
             }
           }
         ]
+      },
+      {
+        "id": "7bb5026e-1e2b-4467-820a-1830e803a4ac",
+        "type": "box",
+        "when": "has_spot",
+        "layout": {
+          "left": 0,
+          "right": 0,
+          "top": 8,
+          "align": "center"
+        },
+        "children": [
+          {
+            "id": "6d4fef80-b965-4b9a-81e3-08dedb31993d",
+            "type": "text",
+            "text": "{spot}",
+            "layout": {
+              "padding": [
+                16,
+                5
+              ]
+            },
+            "look": {
+              "background": "#0f0f1ae8",
+              "border": "#ffffff33",
+              "border_width": 1,
+              "radius": 8,
+              "color": "#ffffff",
+              "size": 22
+            }
+          }
+        ]
       }
     ]
   }

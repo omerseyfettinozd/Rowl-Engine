@@ -115,6 +115,7 @@ fn schemas() -> SchemaRegistry {
     for text in [
         include_str!("../../../../schemas/rowl.dialogue.json"),
         include_str!("../../../../schemas/rowl.choice.json"),
+        include_str!("../../../../schemas/rowl.hotspot.json"),
         include_str!("../../../../schemas/rowl.set_variables.json"),
         include_str!("../../../../schemas/rowl.script.json"),
         include_str!("../../../../schemas/rowl.sprite.json"),
@@ -943,4 +944,65 @@ fn a_choice_with_a_time_knows_what_happens_when_it_is_over() {
         assert!(menu(&story).iter().all(|(_, shown)| *shown == Shown::Open));
         assert!(story.book().problems().is_empty());
     }
+}
+
+#[test]
+fn places_in_a_scene_are_options_too() {
+    let spot = |name: &str, to: Json, when: &str| {
+        let to = to.as_str().map(|to| id(to).to_string());
+        component(
+            "rowl.hotspot",
+            name,
+            json!({"text": name, "to": to, "when": when}),
+        )
+    };
+    let menu_of = |name: &str| {
+        component(
+            "rowl.choice",
+            name,
+            json!({"options": [option("talk", "b", "")]}),
+        )
+    };
+    let end = || scene("b", &[lines("d", &["one"])], &[]);
+    let play = |parts: &[Json], next: &[Json]| {
+        let mut story = story(vec![scene("a", parts, next), end()]);
+        story.start();
+        story
+    };
+    let parts = [
+        spot("door", json!("b"), ""),
+        spot("key", json!("b"), "false"),
+        lines("l", &["Look around."]),
+    ];
+    // First everything is said.
+    let mut story = play(&parts, &[]);
+    assert!(story.menu().is_none());
+    story.advance();
+    let expected = [(id("door"), Shown::Open), (id("key"), Shown::Hidden)];
+    assert_eq!(menu(&story), expected);
+    assert_eq!(
+        story.scene().unwrap().choice.as_ref().unwrap().component,
+        id("door")
+    );
+    assert!(!story.choose(id("key")) && story.choose(id("door")));
+    assert_eq!(story.scene().unwrap().id, id("b"));
+    // Together with a menu they come after it, wherever they are in the file.
+    let mut story = play(
+        &[spot("door", Json::Null, ""), menu_of("menu")],
+        &[edge("b", None)],
+    );
+    let expected = [(id("talk"), Shown::Open), (id("door"), Shown::Open)];
+    assert_eq!(menu(&story), expected);
+    let spots: Vec<_> = story
+        .scene()
+        .unwrap()
+        .choice
+        .iter()
+        .flat_map(|own| &own.options)
+        .map(|own| own.is_spot)
+        .collect();
+    assert_eq!(spots, [false, true]);
+    // One that leads nowhere goes the way of the scene.
+    assert!(story.choose(id("door")));
+    assert_eq!(story.scene().unwrap().id, id("b"));
 }

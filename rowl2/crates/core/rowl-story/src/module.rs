@@ -11,9 +11,10 @@ use rowl_util::{Coded, ErrorCode, Id, Severity};
 use crate::book::StoryBook;
 use crate::story::{Story, StoryEvent, StoryScripts};
 
-const SCHEMAS: [&str; 3] = [
+const SCHEMAS: [&str; 4] = [
     include_str!("../../../../schemas/rowl.dialogue.json"),
     include_str!("../../../../schemas/rowl.choice.json"),
+    include_str!("../../../../schemas/rowl.hotspot.json"),
     include_str!("../../../../schemas/rowl.set_variables.json"),
 ];
 

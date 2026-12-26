@@ -125,8 +125,8 @@ fn kind_of(component: &str, name: &str) -> &'static str {
     match (component, name) {
         ("rowl.dialogue", _) => "line",
         ("rowl.choice", "prompt") => "prompt",
-        ("rowl.choice", "locked_hint") => "hint",
-        ("rowl.choice", _) => "option",
+        ("rowl.choice" | "rowl.hotspot", "locked_hint") => "hint",
+        ("rowl.choice" | "rowl.hotspot", _) => "option",
         _ => "text",
     }
 }

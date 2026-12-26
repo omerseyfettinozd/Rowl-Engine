@@ -208,10 +208,15 @@ fn option_name(game: &Game, scene: Id, option: Id) -> String {
         let scene = game.book.scene(scene)?;
         let choice = scene.choice.as_ref()?;
         let at = choice.options.iter().position(|other| other.id == option)?;
-        let components = scene.doc().objects.iter().flat_map(|o| &o.components);
-        let component = components.into_iter().find(|c| c.id == choice.component)?;
+        let is_spot = choice.options[at].is_spot;
+        let holder = if is_spot { option } else { choice.component };
+        let mut components = scene.doc().objects.iter().flat_map(|o| &o.components);
+        let component = components.find(|c| c.id == holder)?;
         let data = serde_json::to_value(&component.data).ok()?;
-        let entry = data.get("options")?.get(at)?;
+        let entry = match is_spot {
+            true => &data,
+            false => data.get("options")?.get(at)?,
+        };
         let names = ["label", "text"]
             .iter()
             .filter_map(|name| entry.get(name)?.as_str());

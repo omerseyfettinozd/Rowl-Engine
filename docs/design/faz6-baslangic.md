@@ -45,6 +45,7 @@
 
 | İş | Commit | Ne oldu |
 |---|---|---|
+| 126 | `a7a0702`, `ec1665a` | Zamanlı seçim, `meter` parçası; kapı 17/17 |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -54,3 +55,11 @@
 - **Görünüş:** stilde `option.timer_color`; yazarın `talk` ekranında `has_time`, `time_left` (1 → 0), `seconds_left`.
 - **Yeni ekran parçası `meter`:** `{"type": "meter", "with": {"value": "{time_left}", "from": 0, "to": 1}}`. Yalnız gösterir; `{var_ad}` ile sevgi, can gibi değişkenleri de gösterir. Renkler `track` ve `fill`.
 - **Bot** görünmeyen geç kalma yolunu da gezer. Hikâye saat tanımaz; süreyi oyuncu katmanı sayar.
+
+### İş 127: tıklanabilir alanlar (2026-12-26)
+
+- **Yazar:** sahneye "Tıklanabilir alan" koyar, sürükler, boyutlar, döndürür. Bileşen `rowl.hotspot`: `text` (adı), `to` (boşsa sahnenin kendi çıkışı), `when`, `if_false` (gizli / kilitli), `locked_hint`, `late` (süreli sahnede), `show` (üstüne gelince / hep / hiç), `color`, `radius`. Görselli bir nesneye eklenirse nesnenin kendisi tıklanır.
+- **Her alan sahnenin sorusuna bir seçenektir** (seçenek kimliği = bileşen kimliği), menüden sonra gelir; menü yoksa soru yalnız alanlardan oluşur. Kayıt, geri alma, süre, kilit, akış haritası, çeviri ve bot bu yüzden ek iş istemez.
+- **Yer:** çizimle aynı dönüşüm (kamera, paralaks, dönme, ölçek); tıklamada tersi alınır. Üst üste gelende öndeki seçilir. Kutu ve düğmeler her zaman öncedir.
+- **Klavye ve kumanda** düğmelerle alanları birlikte gezer; `show: never` olan da klavyeyle gelince görünür, yoksa klavye kullanan onu hiç bulamazdı. Oyuncu ayarı `show_spots` hepsini adlarıyla gösterir (dokunmatikte üstüne gelme yoktur).
+- **Yazarın `talk` ekranı:** `has_spot`, `spot` (üstüne gelinen alanın adı ya da kilit ipucu); `preferences` ekranında `has_spots`.

@@ -248,6 +248,16 @@ pub(crate) fn always(play: &Play) -> Data {
             })),
         ),
         (
+            "has_spots",
+            Value::Bool(story.is_some_and(|story| {
+                let scenes = story.book().scenes();
+                let choices = scenes.filter_map(|scene| scene.choice.as_ref());
+                choices
+                    .into_iter()
+                    .any(|own| own.options.iter().any(|own| own.is_spot))
+            })),
+        ),
+        (
             "has_achievements",
             Value::Bool(play.goals().all().len() > 0),
         ),

@@ -10,7 +10,7 @@ use common::{Folder, Notes, id, line, object, project, scene, start, start_with}
 use rowl_audio::{Channel, Duck, Order};
 use rowl_frame::{Quad, TextureId};
 use rowl_schema::Value;
-use rowl_stage::{Pace, Play, STYLE_PARTS, Settings, Spot, Talk};
+use rowl_stage::{Motion, Pace, Play, STYLE_PARTS, Settings, Spot, Talk};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
@@ -1114,4 +1114,137 @@ fn an_own_screen_shows_how_much_time_is_left() {
     // Nothing starts anew because something else changed.
     talk.refresh(&play, at(7.0));
     assert_eq!(fill(&mut talk, 7.0), Some(280.0));
+}
+
+/// A door, a locked chest that is turned, and an egg that is hard to find.
+fn room(test: &str) -> Folder {
+    let spot = |name: &str, place: Json, more: Json| {
+        let mut data = json!({"text": name, "to": id("b").to_string()});
+        let more = more.as_object().unwrap().clone();
+        data.as_object_mut().unwrap().extend(more);
+        object("a", name, &[("transform", place), ("hotspot", data)])
+    };
+    let parts = [
+        line("a"),
+        spot(
+            "door",
+            json!({"position": [100, 100], "size": [200, 300]}),
+            json!({"show": "always", "color": "#ff0000"}),
+        ),
+        spot(
+            "chest",
+            json!({"position": [600, 100], "size": [200, 100], "rotation": 90, "layer": 2}),
+            json!({"when": "1 > 2", "if_false": "locked", "locked_hint": "It is shut."}),
+        ),
+        spot(
+            "egg",
+            json!({"position": [660, 80], "size": [400, 60]}),
+            json!({"show": "never"}),
+        ),
+        spot(
+            "ghost",
+            json!({"position": [0, 0], "size": [1280, 720], "layer": 9}),
+            json!({"when": "1 > 2"}),
+        ),
+    ];
+    let end = scene("b", &[line("b")], &[]);
+    project(test, vec![scene("a", &parts, &[]), end])
+}
+
+#[test]
+fn places_in_a_scene_are_chosen_where_they_are() {
+    let folder = room("room");
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let mut talk = Talk::default();
+    let mut motion = Motion::default();
+    let mut look = |play: &Play, talk: &mut Talk| {
+        motion.refresh(play, |_| None);
+        motion.draw(at(0.0), |_| None);
+        talk.find_places(&motion, |_| None);
+    };
+    talk.refresh(&play, at(0.0));
+    talk.finish(at(0.0));
+    look(&play, &mut talk);
+    // While somebody speaks there is nothing to choose.
+    assert_eq!(talk.spot([200.0, 200.0]), Spot::Empty);
+    assert!(!talk.select_next(false));
+    next(&mut play, &mut talk, 1.0);
+    look(&play, &mut talk);
+    let there = |talk: &Talk, x: f32, y: f32| talk.spot([x, y]);
+    assert_eq!(there(&talk, 200.0, 200.0), Spot::Open(0));
+    assert_eq!(there(&talk, 320.0, 200.0), Spot::Empty);
+    // It is turned, so it stands from 650 to 750, and from 50 to 250.
+    assert_eq!(there(&talk, 620.0, 150.0), Spot::Empty);
+    assert_eq!(there(&talk, 700.0, 230.0), Spot::Locked);
+    // It is before the other one.
+    assert_eq!(there(&talk, 700.0, 100.0), Spot::Locked);
+    assert_eq!(there(&talk, 900.0, 100.0), Spot::Open(1));
+    let rings = |talk: &mut Talk| {
+        let all = quads(talk, 1.0);
+        let rings = all
+            .iter()
+            .filter(|quad| quad.ring > 0.0 && quad.rect.w >= 200.0 && quad.color[..3] != [0.0; 3]);
+        let rings = rings
+            .map(|quad| quad.rect.x)
+            .filter(|x| [100.0, 600.0, 660.0].contains(x));
+        rings.collect::<Vec<_>>()
+    };
+    let before = letters(&quads(&mut talk, 1.0));
+    assert_eq!(rings(&mut talk), [100.0]);
+    // One that cannot be chosen tells why.
+    talk.hover(Some([700.0, 230.0]));
+    assert_eq!(
+        (talk.selected(), rings(&mut talk)),
+        (None, vec![100.0, 600.0])
+    );
+    let told = letters(&quads(&mut talk, 1.0)) - before;
+    assert_eq!(told, "Itisshut.".len());
+    // Who finds a hidden one with the mouse sees nothing, who uses keys has to.
+    talk.hover(Some([900.0, 100.0]));
+    assert_eq!((talk.selected(), rings(&mut talk)), (Some(1), vec![100.0]));
+    talk.hover(None);
+    assert_eq!(talk.selected(), None);
+    assert!(talk.select_next(true));
+    assert_eq!(
+        (talk.selected(), rings(&mut talk)),
+        (Some(1), vec![100.0, 660.0])
+    );
+    talk.hover(None);
+    play.set("show_spots", Some(Value::Bool(true)));
+    talk.refresh(&play, at(1.0));
+    assert_eq!(rings(&mut talk), [100.0, 600.0, 660.0]);
+    play.choose(1);
+    play.step(0.0);
+    assert_eq!(scene_now(&play), id("b"));
+}
+
+#[test]
+fn an_own_screen_is_told_what_is_pointed_at() {
+    let folder = room("room-screen");
+    let ready = include_str!("../screens/talk.screen.json");
+    folder.write("ui/talk.screen.json", serde_json::from_str(ready).unwrap());
+    let mut play = start(&folder, &Arc::default(), None).unwrap();
+    let (mut talk, mut motion) = (Talk::default(), Motion::default());
+    talk.refresh(&play, at(0.0));
+    talk.finish(at(0.0));
+    next(&mut play, &mut talk, 1.0);
+    motion.refresh(&play, |_| None);
+    motion.draw(at(0.0), |_| None);
+    let told = |talk: &mut Talk, place: Option<[f32; 2]>| {
+        talk.hover(place);
+        talk.lay_out([1280.0, 720.0], |_| None);
+        talk.find_places(&motion, |_| None);
+        letters(&quads(talk, 1.0))
+    };
+    let before = told(&mut talk, None);
+    assert_eq!(told(&mut talk, Some([200.0, 200.0])) - before, "door".len());
+    let shut = "Itisshut.".len();
+    assert_eq!(told(&mut talk, Some([700.0, 230.0])) - before, shut);
+    // Who found the hidden one with the mouse is not told, who came with a key is.
+    assert_eq!(told(&mut talk, Some([900.0, 100.0])), before);
+    assert_eq!(talk.selected(), Some(1));
+    talk.hover(None);
+    talk.select_next(true);
+    talk.lay_out([1280.0, 720.0], |_| None);
+    assert_eq!(letters(&quads(&mut talk, 1.0)) - before, "egg".len());
 }

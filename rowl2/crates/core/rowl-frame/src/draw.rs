@@ -93,6 +93,14 @@ impl Transform {
         let [a, b, c, d, e, f] = self.0;
         [a * x + c * y + e, b * x + d * y + f]
     }
+
+    /// Where a point comes from; `None` when everything lands on one line.
+    pub fn back(&self, [x, y]: [f32; 2]) -> Option<[f32; 2]> {
+        let [a, b, c, d, e, f] = self.0;
+        let (x, y, area) = (x - e, y - f, a * d - b * c);
+        let from = [(d * x - c * y) / area, (a * y - b * x) / area];
+        from.iter().all(|side| side.is_finite()).then_some(from)
+    }
 }
 
 /// How a rectangle is mixed with what is below it.

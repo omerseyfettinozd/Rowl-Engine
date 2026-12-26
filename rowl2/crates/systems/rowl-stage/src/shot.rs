@@ -4,9 +4,12 @@ use std::time::Duration;
 use rowl_frame::{DrawList, Viewport};
 use rowl_render::{Gpu, Images, Painter, Picture, Reading, RenderError};
 
+use rowl_story::Story;
+
 use crate::motion::{Motion, Placed};
 use crate::play::Play;
 use crate::screen::ScreenView;
+use crate::spots::sprites;
 use crate::talk::Talk;
 
 /// Puts what is said over a scene, for a window of a size.
@@ -384,6 +387,15 @@ impl Studio {
         }
         let scene = motion.draw(now, |name| self.images.get(name));
         let mut objects = motion.placed(|name| self.images.get(name));
+        self.talk.find_places(motion, |name| self.images.get(name));
+        // Nothing is seen of a place without an image, but its author wants to take hold of it.
+        let story = play.story();
+        let spots = story.and_then(Story::scene).into_iter().flat_map(sprites);
+        for (object, spot) in spots {
+            if objects.iter().all(|own| own.object != object) {
+                objects.push(motion.place(&spot, object));
+            }
+        }
         objects.extend(self.talk.placed(play));
         if let Some(part) = motion.new_parts() {
             painter.set_part(gpu, &part)?;

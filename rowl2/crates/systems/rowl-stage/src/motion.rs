@@ -24,7 +24,8 @@ const ROUND: u32 = 256;
 /// The time from one picture to the next while something moves.
 const FRAME: Duration = Duration::from_millis(16);
 
-type Found = Option<(TextureId, [u32; 2])>;
+/// The texture of an image, and its size in pixels.
+pub type Found = Option<(TextureId, [u32; 2])>;
 
 /// An object that is there.
 #[derive(Clone, Copy, Debug)]
@@ -699,6 +700,21 @@ impl Motion {
         still.talking = false;
         still.motions.animations.retain(|_, one| !one.is_endless());
         still.draw(self.last, image)
+    }
+
+    /// Where an object is that has no image, only a box.
+    pub(crate) fn place(&self, sprite: &Sprite, object: Id) -> Placed {
+        const NONE: [u32; 2] = [100; 2];
+        let (camera, size) = (self.camera(self.last), self.view.size);
+        let (area, shown) = camera.place(size, sprite, NONE);
+        Placed {
+            object,
+            area,
+            shown,
+            camera: camera.seen(size, sprite.parallax),
+            visible: true,
+            sized: true,
+        }
     }
 
     /// Where the objects are that [`draw`](Self::draw) showed last, from back to front.

@@ -357,7 +357,9 @@ fn in_short(scene: &Scene) -> Json {
         Some(Value::Text(text)) => Some(text.clone()),
         _ => None,
     };
-    let (mut begins, mut lines, mut options) = (None, 0, Vec::new());
+    let (mut begins, mut lines) = (None, 0);
+    // Those in the picture come after the menu, as in the game.
+    let (mut options, mut spots) = (Vec::new(), Vec::new());
     let parts = scene.objects.iter().flat_map(|object| &object.components);
     for part in parts {
         match part.type_name.as_str() {
@@ -375,9 +377,15 @@ fn in_short(scene: &Scene) -> Json {
                         "to": text(option.get("to")), "when": text(option.get("when"))})
                 }));
             }
+            "rowl.hotspot" => {
+                let own = &part.data;
+                spots.push(json!({"id": part.id, "text": text(own.get("text")),
+                    "to": text(own.get("to")), "when": text(own.get("when"))}));
+            }
             _ => {}
         }
     }
+    options.extend(spots);
     let begins: Option<String> = begins.map(|text| text.chars().take(LETTERS).collect());
     let next = scene.flow.next.iter().map(
         |edge| json!({"id": edge.id.to_string(), "to": edge.to.to_string(), "when": edge.when}),
@@ -403,8 +411,11 @@ fn items<'a>(data: &'a BTreeMap<String, Value>, name: &str) -> Vec<&'a BTreeMap<
 fn ways(scene: &Scene) -> impl Iterator<Item = Id> {
     let parts = scene.objects.iter().flat_map(|object| &object.components);
     let options = parts
-        .filter(|part| part.type_name.as_str() == "rowl.choice")
-        .flat_map(|part| items(&part.data, "options"))
+        .flat_map(|part| match part.type_name.as_str() {
+            "rowl.choice" => items(&part.data, "options"),
+            "rowl.hotspot" => vec![&part.data],
+            _ => Vec::new(),
+        })
         .filter_map(|option| match option.get("to") {
             Some(Value::Text(to)) => to.parse().ok(),
             _ => None,

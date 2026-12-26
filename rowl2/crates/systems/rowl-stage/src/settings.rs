@@ -18,6 +18,8 @@ pub struct Settings {
     /// `choice_time`: a choice that has only some seconds waits so many times as long, from 1 to
     /// 10. `choice_forever`: it waits as long as the player wants.
     pub choice_time: Option<f32>,
+    /// `show_spots`: all places in a scene that can be chosen are seen.
+    pub show_spots: bool,
     /// `skip_unread`: skipping does not stop at lines that were never read.
     pub skip_unread: bool,
     /// `reduced_motion`: nothing shakes or flashes, and scenes only fade into each other.
@@ -39,6 +41,7 @@ impl Default for Settings {
             text_at_once: false,
             auto_wait: 1.0,
             choice_time: Some(1.0),
+            show_spots: false,
             skip_unread: false,
             reduced_motion: false,
             text_scale: 1.0,
@@ -74,6 +77,7 @@ impl Settings {
             text_at_once: yes("text_at_once"),
             auto_wait: number("auto_wait", [0.25, 4.0]),
             choice_time: (!yes("choice_forever")).then(|| number("choice_time", [1.0, 10.0])),
+            show_spots: yes("show_spots"),
             skip_unread: yes("skip_unread"),
             reduced_motion: yes("reduced_motion"),
             text_scale: number("text_scale", [0.75, 2.0]),
@@ -90,6 +94,7 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
         text_at_once,
         auto_wait,
         choice_time,
+        show_spots,
         skip_unread,
         reduced_motion,
         text_scale,
@@ -104,6 +109,7 @@ pub(crate) fn known(values: &BTreeMap<String, Value>) -> BTreeMap<String, Value>
             "choice_forever".to_owned(),
             Value::Bool(choice_time.is_none()),
         ),
+        ("show_spots".to_owned(), Value::Bool(show_spots)),
         ("skip_unread".to_owned(), Value::Bool(skip_unread)),
         ("reduced_motion".to_owned(), Value::Bool(reduced_motion)),
         ("text_scale".to_owned(), Value::Float(text_scale.into())),

@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Stage;
 using Rowl.Editor.Core.ViewModels;
@@ -294,6 +295,37 @@ public sealed class SceneTests : IDisposable
             scene.WantSmall(moment.Key, 32, 18, pixels => small += pixels.Length);
         }
         await Until(() => small == scene.Moments.Count * 32 * 18 * 4, "the small pictures");
+    });
+
+    [Fact]
+    public void A_place_to_click_is_put_into_the_picture() => Stage(async (shell, scene) =>
+    {
+        var before = scene.Things.Count;
+        Assert.Empty(scene.Spots);
+        scene.New().Single(one => one.Icon == "Hotspot").Run!();
+        await Until(() => scene.IsSettled && scene.Things.Count == before + 1 && scene.Selected is not null, "a place");
+        var place = Assert.Single(scene.Spots);
+        Assert.Equal(place.Id, scene.Selected!.Id);
+        // It has no image, and still it can be taken hold of.
+        Assert.Equal((768, 378, 384, 324), (Math.Round(place.Left), Math.Round(place.Top), Math.Round(place.Area.Width), Math.Round(place.Area.Height)));
+        Assert.Contains(place, scene.At(place.Middle));
+        Assert.True(scene.Grips.Count >= 8);
+        // The map of the story shows it as a way that can be drawn to a scene.
+        var id = shell.Services!.Selection.Scene!;
+        var flow = await shell.Services!.Project.FlowAsync();
+        var option = Assert.Single(flow.Scenes.Single(one => one.Id == id).Options, one => one.To is null && string.IsNullOrEmpty(one.Text));
+        var other = flow.Scenes.First(one => one.Id != id).Id;
+        var written = (JsonObject)(await shell.Services!.Project.WrittenAsync(id))!;
+        var script = new SceneScript(written);
+        script.Lead(option.Id, other);
+        script.Condition(option.Id, "true", join: false);
+        Assert.Contains(script.Around(), one => one.Icon == "Hotspot");
+        Assert.Equal((other, "true"), (Data()["to"]!.GetValue<string>(), Data()["when"]!.GetValue<string>()));
+        script.Remove(option.Id);
+        Assert.DoesNotContain(script.Around(), one => one.Icon == "Hotspot");
+
+        JsonObject Data() => written["objects"]!.AsArray().SelectMany(item => item!["components"]!.AsArray())
+            .Single(part => part!["id"]!.GetValue<string>() == option.Id)!["data"]!.AsObject();
     });
 
     [Fact]

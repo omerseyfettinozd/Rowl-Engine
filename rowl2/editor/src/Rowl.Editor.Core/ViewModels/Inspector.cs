@@ -384,6 +384,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         "file.part.what" => "Tag",
         "file.part.slides" or "file.part.waiting" or "file.part.ground" => "Sliders",
         "rowl.choice" => "Choice",
+        "rowl.hotspot" => "Hotspot",
         "rowl.music" => "Music",
         "rowl.sound" or "rowl.ambience" => "Sound",
         "rowl.script" => "Code",

@@ -483,6 +483,32 @@
                   }
                 ],
                 "when": "has_timed_choices and not choice_forever"
+              },
+              {
+                "id": "25be91c7-7947-4239-833a-12f8b51bac0a",
+                "type": "check",
+                "do": "set",
+                "with": {
+                  "name": "show_spots",
+                  "value": "{show_spots}"
+                },
+                "text": "{word_show_spots}",
+                "layout": {
+                  "padding": [
+                    12,
+                    0
+                  ],
+                  "min_height": 64,
+                  "shrink": 0
+                },
+                "look": {
+                  "radius": 10,
+                  "hover": {
+                    "background": "#ffffff14",
+                    "radius": 10
+                  }
+                },
+                "when": "has_spots"
               }
             ]
           },

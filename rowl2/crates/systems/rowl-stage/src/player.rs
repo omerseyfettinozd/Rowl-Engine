@@ -745,6 +745,7 @@ impl Player {
         if let Some(eyes) = &self.eyes {
             let talk = &mut self.talk;
             talk.lay_out(size, |name| eyes.images.get(name).map(|(_, size)| size));
+            talk.find_places(&self.motion, |name| eyes.images.get(name));
         }
         let view = Viewport::fit(size, window.size().map(|side| side as f32));
         view.map(|view| view.to_picture(at))
@@ -902,8 +903,9 @@ impl Player {
                 Some(option) => self.play.choose(option),
                 None => self.advance(now),
             },
-            "ArrowDown" | "ArrowUp" => {
-                self.talk.select_next(key.code == "ArrowUp");
+            "ArrowDown" | "ArrowUp" | "ArrowRight" | "ArrowLeft" => {
+                let back = matches!(key.code.as_str(), "ArrowUp" | "ArrowLeft");
+                self.talk.select_next(back);
                 return;
             }
             "Backspace" | "PageUp" => self.play.back(),
@@ -1200,6 +1202,7 @@ impl Player {
                 eyes.painter.remove_image(Motion::BEFORE);
             }
             let (scene, talk) = (&self.scene, &mut self.talk);
+            talk.find_places(&self.motion, |name| eyes.images.get(name));
             let clock = self.paused.unwrap_or(now);
             self.list = compose(scene, talk, clock, window.size(), &eyes.images);
             let mut parts = self.talk.new_parts();

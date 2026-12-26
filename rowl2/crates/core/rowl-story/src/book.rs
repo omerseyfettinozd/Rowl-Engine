@@ -13,6 +13,7 @@ use crate::problem::{StoryError, StoryProblem};
 
 pub(crate) const DIALOGUE: &str = "rowl.dialogue";
 pub(crate) const CHOICE: &str = "rowl.choice";
+pub(crate) const HOTSPOT: &str = "rowl.hotspot";
 pub(crate) const SET_VARIABLES: &str = "rowl.set_variables";
 pub(crate) const SCRIPT: &str = "rowl.script";
 
@@ -65,14 +66,16 @@ pub struct ChoiceOption {
     pub always: bool,
     /// What it is for when time is over.
     pub late: Late,
+    /// It is a place in the scene, whose component has the same id, and not in the menu.
+    pub is_spot: bool,
 }
 
-/// The choice at the end of a scene.
+/// The choice at the end of a scene: a menu, places in the scene, or both.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
-    /// The component that holds it.
+    /// The component that holds it; the first place where there is no menu.
     pub component: Id,
-    /// In the order of the file.
+    /// In the order of the file, first those of the menu.
     pub options: Vec<ChoiceOption>,
     /// The seconds that the player has; `None` for as long as they want.
     pub seconds: Option<f32>,
@@ -401,6 +404,21 @@ impl Reader<'_> {
         for component in active(scene) {
             self.component(component, &mut read);
         }
+        for spot in active(scene).filter(|own| own.type_name.as_str() == HOTSPOT) {
+            let option = self.spot(spot);
+            let choice = read.choice.get_or_insert(Choice {
+                component: spot.id,
+                options: Vec::new(),
+                seconds: None,
+            });
+            choice.options.push(option);
+        }
+        if let Some(choice) = &read.choice {
+            let late = |option: &ChoiceOption| option.late != Late::No;
+            if choice.seconds.is_some() && !choice.options.iter().any(late) {
+                self.report(choice.component, StoryError::NobodyLate);
+            }
+        }
         for edge in &scene.flow.next {
             if let Some(to) = self.target(edge.id, &edge.to.to_string()) {
                 let when = self.when(edge.id, edge.when.as_deref().unwrap_or(""));
@@ -431,16 +449,11 @@ impl Reader<'_> {
             CHOICE => {
                 let options = entries(data, "options");
                 let options = options.map(|(at, option)| self.option(place, at, option));
-                let choice = Choice {
+                scene.choice = Some(Choice {
                     component: place,
                     options: options.collect(),
                     seconds: seconds(data),
-                };
-                let late = |option: &ChoiceOption| option.late != Late::No;
-                if choice.seconds.is_some() && !choice.options.iter().any(late) {
-                    self.report(place, StoryError::NobodyLate);
-                }
-                scene.choice = Some(choice);
+                });
             }
             SET_VARIABLES => {
                 for (_, op) in entries(data, "ops") {
@@ -476,6 +489,19 @@ impl Reader<'_> {
         scene.shows |= !matches!(category, Some("logic" | "audio"));
     }
 
+    /// A place in the scene that can be chosen.
+    fn spot(&mut self, spot: &Component) -> ChoiceOption {
+        let mut data = spot.data.clone();
+        data.insert("id".to_owned(), Value::Text(spot.id.to_string()));
+        let option = self.option(spot.id, 0, &data);
+        ChoiceOption {
+            // Most of them are not to be found before their time.
+            if_false: option.if_false.or(Some(IfFalse::Hidden)),
+            is_spot: true,
+            ..option
+        }
+    }
+
     fn option(&mut self, choice: Id, at: usize, data: &BTreeMap<String, Value>) -> ChoiceOption {
         let own = id(data, "id").unwrap_or_else(|| Id::v5(choice, &format!("option:{at}")));
         let mut when = self.when(own, text(data, "when"));
@@ -502,6 +528,7 @@ impl Reader<'_> {
                 "only" => Late::Only,
                 _ => Late::No,
             },
+            is_spot: false,
         }
     }
 

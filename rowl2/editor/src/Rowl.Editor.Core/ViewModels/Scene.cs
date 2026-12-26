@@ -376,6 +376,9 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
 
     private JsonObject? ObjectOf(string id) => Objects.FirstOrDefault(item => Text(item, "id") == id);
 
+    /// <summary>The places that can be chosen; nothing else shows where they are.</summary>
+    public IEnumerable<Thing> Spots => Things.Where(one => ObjectOf(one.Id) is { } item && PartOf(item, "rowl.hotspot") is not null);
+
     /// <summary>It can only be selected where all objects are listed, and it stays where it is.</summary>
     public bool IsLocked(string id) => ObjectOf(id)?["locked"] is JsonValue value && value.TryGetValue<bool>(out var locked) && locked;
 

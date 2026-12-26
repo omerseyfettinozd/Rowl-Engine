@@ -357,11 +357,13 @@ public sealed partial class GameViewModel : PanelViewModel, IDoes
         var parts = (written?.Written?["objects"] as JsonArray ?? []).SelectMany(item => item?["components"] as JsonArray ?? []);
         var data = parts.FirstOrDefault(part => (string?)part?["id"] == state.Component)?["data"];
         Says = state.Index is { } index && data?["lines"] is JsonArray lines && index < lines.Count ? (string?)lines[index]?["text"] ?? "" : (string?)data?["prompt"] ?? "";
+        // The id of an option in the picture is that of its component.
+        var spots = parts.Where(part => (string?)part?["type"] == "rowl.hotspot").ToLookup(part => (string?)part!["id"], part => part!["data"]);
         var options = data?["options"] as JsonArray ?? [];
         var number = 0;
         Options = [.. state.Options.Select((option, at) => new ShownOption(
             option,
-            (string?)(options.FirstOrDefault(one => (string?)one?["id"] == option.Id) ?? options.ElementAtOrDefault(at))?["text"] is { Length: > 0 } text ? text : Words.Get("Flow.NoText"),
+            (string?)(options.FirstOrDefault(one => (string?)one?["id"] == option.Id) ?? spots[option.Id].FirstOrDefault() ?? options.ElementAtOrDefault(at))?["text"] is { Length: > 0 } text ? text : Words.Get("Flow.NoText"),
             option.Open ? ++number : 0))];
     }
 }

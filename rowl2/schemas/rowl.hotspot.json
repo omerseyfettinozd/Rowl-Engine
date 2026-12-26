@@ -1,0 +1,93 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.hotspot",
+  "version": 1,
+  "label": "Schema.Hotspot",
+  "icon": "hotspot",
+  "category": "story",
+  "fields": [
+    {
+      "name": "text",
+      "type": "text",
+      "label": "Schema.Hotspot.Text",
+      "default": ""
+    },
+    {
+      "name": "content_id",
+      "type": "id",
+      "label": "Schema.Hotspot.ContentId"
+    },
+    {
+      "name": "to",
+      "type": "ref:scene",
+      "label": "Schema.Hotspot.To"
+    },
+    {
+      "name": "when",
+      "type": "string",
+      "label": "Schema.Hotspot.When",
+      "default": "",
+      "inspector": {
+        "source": "condition"
+      }
+    },
+    {
+      "name": "if_false",
+      "type": "enum",
+      "label": "Schema.Hotspot.IfFalse",
+      "default": "hidden",
+      "values": [
+        "hidden",
+        "locked"
+      ]
+    },
+    {
+      "name": "locked_hint",
+      "type": "text",
+      "label": "Schema.Hotspot.LockedHint",
+      "default": ""
+    },
+    {
+      "name": "locked_hint_content_id",
+      "type": "id",
+      "label": "Schema.Hotspot.LockedHintContentId"
+    },
+    {
+      "name": "late",
+      "type": "enum",
+      "label": "Schema.Hotspot.Late",
+      "default": "no",
+      "values": [
+        "no",
+        "too",
+        "only"
+      ]
+    },
+    {
+      "name": "show",
+      "type": "enum",
+      "label": "Schema.Hotspot.Show",
+      "default": "pointed",
+      "values": [
+        "pointed",
+        "always",
+        "never"
+      ]
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "label": "Schema.Hotspot.Color",
+      "default": "#38BDF8"
+    },
+    {
+      "name": "radius",
+      "type": "float",
+      "label": "Schema.Hotspot.Radius",
+      "default": 12,
+      "inspector": {
+        "min": 0
+      }
+    }
+  ]
+}

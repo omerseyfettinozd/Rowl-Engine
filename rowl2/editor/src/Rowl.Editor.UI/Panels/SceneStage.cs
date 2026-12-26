@@ -126,6 +126,10 @@ public sealed class SceneStage : Control
         {
             context.DrawRectangle(new Pen(accent), Picture.Inflate(2));
         }
+        foreach (var spot in model.Spots)
+        {
+            Outline(context, spot, new Pen(accent, 1, DashStyle.Dash));
+        }
         if (hovered is { } id && press is null && id != model.Selected?.Id && model.Things.LastOrDefault(one => one.Id == id) is { } under)
         {
             Outline(context, under, new Pen(accent, 1));

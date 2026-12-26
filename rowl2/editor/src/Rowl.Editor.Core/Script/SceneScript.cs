@@ -59,6 +59,7 @@ public sealed class SceneScript(JsonObject scene)
 {
     private const string Dialogue = "rowl.dialogue";
     private const string Choice = "rowl.choice";
+    private const string Hotspot = "rowl.hotspot";
     private const string Transform = "rowl.transform";
 
     private readonly List<JsonObject> commands = [];
@@ -126,6 +127,7 @@ public sealed class SceneScript(JsonObject scene)
                "rowl.music" or "rowl.ambience" => "Music",
                "rowl.sound" => "Sound",
                "rowl.character" => "Person",
+               Hotspot => "Hotspot",
                _ => null,
            }
            where icon is not null
@@ -184,6 +186,11 @@ public sealed class SceneScript(JsonObject scene)
         {
             Put(option.Json, "when", when);
             commands.Add(Set(option.Component, $"/data/options/{option.At}/when", when, join));
+        }
+        else if (FindSpot(key) is { } spot)
+        {
+            Put(Data(spot), "when", when);
+            commands.Add(Set(key, "/data/when", when, join));
         }
         else if (FindExit(key) is { } exit)
         {
@@ -275,6 +282,10 @@ public sealed class SceneScript(JsonObject scene)
             {
                 RemoveComponent(option.Box);
             }
+        }
+        else if (FindSpot(key) is { } spot)
+        {
+            RemoveComponent(spot);
         }
         else if (FindExit(key) is { } exit)
         {
@@ -369,6 +380,11 @@ public sealed class SceneScript(JsonObject scene)
         {
             Put(option.Json, "to", to);
             Changed(option.Box);
+        }
+        else if (FindSpot(key) is { } spot)
+        {
+            Put(Data(spot), "to", to);
+            commands.Add(Set(key, "/data/to", to));
         }
         else if (FindExit(key) is { } exit && to is not null)
         {
@@ -497,6 +513,9 @@ public sealed class SceneScript(JsonObject scene)
     private Item? Find(string key) => Lines().FirstOrDefault(line => line.Key == key);
 
     private Item? FindOption(string key) => In(Choice, "options", "id").FirstOrDefault(option => option.Key == key);
+
+    /// <summary>A place in the picture that can be chosen; it is known by its component.</summary>
+    private JsonObject? FindSpot(string key) => Components(Hotspot).FirstOrDefault(one => Text(one.Json, "id") == key).Json;
 
     private JsonObject? FindExit(string key) => Items(scene["flow"] as JsonObject, "next").FirstOrDefault(edge => Text(edge, "id") == key);
 
