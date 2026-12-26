@@ -1,0 +1,17 @@
+{
+  "format": "rowl.project/1",
+  "id": "d65534dc-4d22-5cf0-91dc-657604fb8f3c",
+  "name": "Fener",
+  "version": "1.0.0",
+  "start_scene": "0255557b-6629-511d-89d2-75b7509bf469",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "mods": [],
+  "revision": 0
+}

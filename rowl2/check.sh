@@ -30,6 +30,15 @@ play_samples() {
     cargo run --locked -q -p rowl-storybot -- "$name" || return 1
   done
 }
+# The plugin of the sample mod is what its source says.
+check_plugin() {
+  local file
+  file=$(mktemp --suffix .wasm) || return 1
+  samples/signal/plugin/build.sh "$file" && cmp "$file" samples/signal/mod/assets/plugins/morse.wasm
+  local result=$?
+  rm -f "$file"
+  return $result
+}
 # The editor with the engine it runs on; its packages are those of the lock files.
 test_editor() {
   (cd editor && DOTNET_CLI_TELEMETRY_OPTOUT=1 TESTINGPLATFORM_TELEMETRY_OPTOUT=1 \
@@ -45,6 +54,7 @@ step clippy cargo clippy --locked --workspace --all-targets -- -D warnings
 step encoder cargo test --locked -p rowl-basis --features encoder
 step test   cargo test --locked --workspace
 step samples play_samples
+step plugin check_plugin
 step editor test_editor
 for t in wasm32-unknown-unknown x86_64-pc-windows-msvc aarch64-linux-android aarch64-apple-darwin; do
   # Crates that build C code need an SDK of the target; they are checked on real devices instead.

@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "526a147f-c00d-598d-a7dd-a311d164b125",
+      "name": "knows_name",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

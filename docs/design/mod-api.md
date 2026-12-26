@@ -105,6 +105,7 @@
 - Kaynak bir proje klasörü ya da `.rowlpkg` dosyasıdır. `only_own_mods` açık bir paketten mod başlatılamaz.
 - `.rowlmod` dosyasına yalnız farklar girer. Değişkenler, çeviriler ve yönlendirmeler giriş giriş karşılaştırılır; sahne, ekran ve karakter bütün dosya olarak girer.
 - `project.rowl.json` değişiklikleri moda giremez; silinen dosyalar oyunda kalır. Editör ikisini de uyarır.
+- Örnek mod ve eklentisinin kaynağı: `rowl2/samples/signal`.
 - Komut satırı: `rowl-pack <oyun> <klasör> --mod ada.gece --name Gece --author Ada`, sonra `rowl-pack <klasör> <çıktı> --key <anahtar> --for mod`.
 
 ## 7. Ek paket (DLC)

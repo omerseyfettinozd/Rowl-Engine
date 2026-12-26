@@ -1,0 +1,24 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "526a147f-c00d-598d-a7dd-a311d164b125",
+      "name": "knows_name",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "2859c213-9bc1-50de-beb6-12a15156aef7",
+      "name": "signal",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "id": "d7a638eb-f0f8-5c3b-86be-a3377b52a74a",
+      "name": "signal_answered",
+      "type": "bool",
+      "default": false,
+      "scope": "persistent"
+    }
+  ]
+}

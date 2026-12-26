@@ -1,0 +1,88 @@
+{
+  "format": "rowl.scene/1",
+  "id": "b2841e29-9c09-5061-a3a1-c7c579390f4a",
+  "title": "İşaret",
+  "chapter": "baacc857-c255-5d23-8972-f71013809940",
+  "objects": [
+    {
+      "id": "fe60b9d5-2286-5fec-8d7a-09ebc1c41f7d",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "229338b7-4262-5641-891c-98ef27b8e5d5",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "5899a82c-205c-55c4-ab91-77e51a4e4833",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/night.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bdaca1a5-7fa9-5d75-9661-9b61930c4ac5",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "5fdf8760-b9b0-560d-9a61-ae210a24a516",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              800
+            ],
+            "size": [
+              1600,
+              220
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "60697357-1dd0-56f3-99b2-cdc422ec4d2b",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "80544e6d-7ac5-569b-9235-fae1ed2f9b11",
+                "text": "Lambanın önüne elini koyup çektin: {signal}"
+              },
+              {
+                "content_id": "ab88e49c-e394-5201-868a-549257aed98a",
+                "text": "Karanlıkta bir gemi aynı ışıkla karşılık verdi."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "a966d8bb-d35d-5a8b-a0da-b9f8022fa0bf",
+        "to": "d89ba5d5-122b-5072-af63-3e6430a65a75"
+      }
+    ]
+  }
+}

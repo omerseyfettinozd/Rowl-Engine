@@ -1,0 +1,20 @@
+{
+  "id": "sample.signal",
+  "version": "1.0.0",
+  "rowl_api": "^1",
+  "game": "d65534dc-4d22-5cf0-91dc-657604fb8f3c",
+  "name": {
+    "tr": "Fener İşareti",
+    "en": "Signal to the Sea"
+  },
+  "about": {
+    "tr": "Fenerden denize ışıkla yazarsın. Yeni bir yol ve yeni bir son.",
+    "en": "Write to the sea with light. A new way and a new ending."
+  },
+  "author": "Rowl",
+  "permissions": [
+    "persistent_vars"
+  ],
+  "script": "scripts/signal.luau",
+  "plugin": "plugins/morse.wasm"
+}

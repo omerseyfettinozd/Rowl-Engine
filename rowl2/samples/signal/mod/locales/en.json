@@ -1,0 +1,59 @@
+{
+  "format": "rowl.locale/1",
+  "locale": "en",
+  "entries": {
+    "04671606-3859-59cb-980d-5774e28f4bdf": {
+      "text": "What will you do?"
+    },
+    "163ba0cc-56f8-560f-98ec-bbb45c84ca08": {
+      "text": "Go back"
+    },
+    "249d08f0-5657-5c30-ba36-ba498cc28eb8": {
+      "text": "“Robin, let us light it together!”"
+    },
+    "269a423d-268e-532a-8ef0-a05e7f205442": {
+      "text": "Walk to the lighthouse"
+    },
+    "26eb9e30-91e4-544f-9a20-24d55669771a": {
+      "text": "The light spread over the sea. The ships found their way."
+    },
+    "48afaf45-c359-5614-8d78-3341c643dbfa": {
+      "text": "I am Robin. Nobody has asked for years.",
+      "speaker": "Keeper"
+    },
+    "56feecea-7e12-5b42-a45e-a33c2b7eeaf9": {
+      "text": "What will you do?"
+    },
+    "59efa4b4-e140-57c0-978b-ea7fc6b30430": {
+      "text": "When you looked back from the hills, the lighthouse was still dark."
+    },
+    "6a8d6dff-fa2d-556c-a920-00187f4e8c62": {
+      "text": "Robin smiled. From that night on you kept the light together."
+    },
+    "70a400a3-4556-57f4-80fb-5bff04046da0": {
+      "text": "A storm is coming. Will you go to the lighthouse with me?",
+      "speaker": "Keeper"
+    },
+    "80544e6d-7ac5-569b-9235-fae1ed2f9b11": {
+      "text": "You covered the lamp and let it shine again: {signal}"
+    },
+    "849f6fe4-d27d-55d2-9d08-cfda263a9089": {
+      "text": "Light the lamp"
+    },
+    "a3e212ae-d4c1-5a9b-8e99-bbf9e02e0c8c": {
+      "text": "“Tell me your name first.”"
+    },
+    "ab88e49c-e394-5201-868a-549257aed98a": {
+      "text": "In the dark a ship answered with the same light."
+    },
+    "b221a4b5-3cf0-5933-8ca1-437c0b542829": {
+      "text": "At the end of the stairs there is a lamp that has gone out."
+    },
+    "e11e8eb7-8ee9-542b-8bec-4c20e257212c": {
+      "text": "In the morning three ships lay in the harbour. All of them asked for you."
+    },
+    "e1cc601d-2cdb-59bb-9e7c-61ddbfcc4db0": {
+      "text": "Signal to the sea"
+    }
+  }
+}

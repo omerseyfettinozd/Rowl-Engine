@@ -208,3 +208,42 @@ fn it_cannot_get_more_by_a_trick() {
     };
     assert!(why.starts_with("aaa") && why.len() < 1100, "{}", why.len());
 }
+
+/// Made of real Rust and not by hand: the plugin of the sample mod.
+#[test]
+fn the_plugin_of_the_sample_mod_works() {
+    let file = include_bytes!("../../../../samples/signal/mod/assets/plugins/morse.wasm");
+    let plugin = Plugin::new(file, Limits::default()).unwrap();
+    let morse = |text: &str| plugin.call("morse", &[Value::Text(text.to_owned())]);
+    for (text, code) in [
+        ("SOS", "... --- ..."),
+        ("Fener burada", "..-. . -. . .-. / -... ..- .-. .- -.. .-"),
+        (
+            "  çĞıİöşÜ \t\n 09 ",
+            "-.-. --. .. .. --- ... ..- / ----- ----.",
+        ),
+        ("a\"\\/\u{1}🙂b", ".- -..."),
+        ("a\u{c}b\u{a0}c", ".- / -... / -.-."),
+        ("! ?", ""),
+        ("", ""),
+    ] {
+        assert_eq!(morse(text), Ok(Value::Text(code.to_owned())), "{text:?}");
+    }
+    // Every letter and digit has a code of its own.
+    let all: String = ('a'..='z').chain('0'..='9').collect();
+    let Ok(Value::Text(codes)) = morse(&all) else {
+        panic!("no text");
+    };
+    let codes: std::collections::BTreeSet<_> = codes.split(' ').collect();
+    assert_eq!(codes.len(), 36);
+    let wrong = Err(PluginError::Failed(
+        "morse: one text is expected".to_owned(),
+    ));
+    let text = || Value::Text("a".to_owned());
+    for arguments in [vec![], vec![Value::Int(1)], vec![text(), text()]] {
+        assert_eq!(plugin.call("morse", &arguments), wrong, "{arguments:?}");
+    }
+    // The usual limits are enough for several pages.
+    let codes = vec![".-"; 5_000].join(" ");
+    assert_eq!(morse(&"a".repeat(5_000)), Ok(Value::Text(codes)));
+}
