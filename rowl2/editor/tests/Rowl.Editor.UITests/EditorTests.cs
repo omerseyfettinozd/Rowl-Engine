@@ -1852,15 +1852,16 @@ public sealed class EditorTests : IDisposable
         static bool IsOurs(LogRow row) => row.Record is { Kind: "editor.crash", Message: "Deneme" };
         await Until(() => log.Rows.Any(IsOurs), "the mistake");
         window.UpdateLayout();
-        var list = Named<ListBox>("LogList");
-        // More may have come meanwhile, and only what is on the screen has a row.
-        var crash = log.Rows.ToList().FindLastIndex(IsOurs);
-        list.ScrollIntoView(crash);
+        Look("log");
+        // More may come at any time and move the lines, so only this one is left.
+        log.Query = "Deneme";
+        await Until(() => log.Rows.Count == 1 && IsOurs(log.Rows[0]), "what was searched for");
         window.UpdateLayout();
-        Click(list.ContainerFromIndex(crash)!);
+        Click(Named<ListBox>("LogList").ContainerFromIndex(0)!);
         window.UpdateLayout();
         Assert.Contains("message: Deneme", log.Copied(), StringComparison.Ordinal);
-        Look("log");
+        Look("log-found");
+        log.Query = "";
         log.Filter = LogFilter.Everything;
         window.UpdateLayout();
         Look("log-all");
