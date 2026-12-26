@@ -894,6 +894,25 @@
           }
         }
       ]
+    },
+    {
+      "name": "listen",
+      "fields": [
+        {
+          "name": "track",
+          "type": "loose",
+          "inspector": {
+            "optional": true
+          }
+        },
+        {
+          "name": "by",
+          "type": "int",
+          "inspector": {
+            "optional": true
+          }
+        }
+      ]
     }
   ]
 }

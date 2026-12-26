@@ -1,0 +1,345 @@
+{
+  "format": "rowl.screen/1",
+  "id": "4d069502-27da-524a-8e64-4717ff37e7a6",
+  "name": "music_room",
+  "height": 1080,
+  "values": {
+    "then": "next"
+  },
+  "root": {
+    "id": "da356897-3901-55ae-a41f-8bfd7e108503",
+    "type": "box",
+    "layout": {
+      "padding": [
+        "5%",
+        56
+      ],
+      "gap": 24
+    },
+    "look": {
+      "background": "#0b1120f2",
+      "size": 26
+    },
+    "children": [
+      {
+        "id": "9149116a-dce1-5f45-878d-259186dd85b7",
+        "type": "box",
+        "layout": {
+          "direction": "row",
+          "gap": 24,
+          "align": "center",
+          "wrap": true,
+          "shrink": 0
+        },
+        "children": [
+          {
+            "id": "c8c9ad0e-b31d-56f9-954f-09710677c3c5",
+            "type": "text",
+            "text": "{word_music_room}",
+            "layout": {
+              "grow": 1
+            },
+            "look": {
+              "size": 48,
+              "line_height": 1.2
+            }
+          },
+          {
+            "id": "6159f077-2ae1-517c-a64a-8b17b679861f",
+            "type": "text",
+            "text": "{tracks_open} / {tracks_all}",
+            "look": {
+              "size": 30,
+              "line_height": 1.2,
+              "opacity": 0.7
+            }
+          }
+        ]
+      },
+      {
+        "id": "8738e756-c043-5d2f-88e6-0f13f5a53375",
+        "type": "box",
+        "layout": {
+          "scroll": true,
+          "grow": 1
+        },
+        "children": [
+          {
+            "id": "e2f975be-84b7-5f62-9e95-dd2142477c2b",
+            "type": "box",
+            "layout": {
+              "gap": 12,
+              "shrink": 0
+            },
+            "children": [
+              {
+                "id": "d16b4f78-4a70-5d9a-9f3a-25530aaa6e20",
+                "type": "button",
+                "each": "tracks",
+                "do": "listen",
+                "with": {
+                  "track": "{track}"
+                },
+                "enabled": "open",
+                "label": "{name}. {artist}. {text}",
+                "layout": {
+                  "direction": "row",
+                  "gap": 20,
+                  "align": "center",
+                  "padding": [
+                    20,
+                    14
+                  ],
+                  "shrink": 0,
+                  "min_height": 92
+                },
+                "look": {
+                  "background": "#1e293bcc",
+                  "border": "#ffffff26",
+                  "border_width": 1,
+                  "radius": 14,
+                  "hover": {
+                    "background": "#0c4a6e",
+                    "border": "#38bdf8",
+                    "border_width": 3
+                  },
+                  "disabled": {
+                    "opacity": 0.85
+                  },
+                  "align": "left"
+                },
+                "children": [
+                  {
+                    "id": "7a01e8f4-51d3-5cc6-842a-fb73e0f775af",
+                    "type": "image",
+                    "when": "has_icon",
+                    "layout": {
+                      "width": 64,
+                      "height": 64,
+                      "shrink": 0
+                    },
+                    "look": {
+                      "image": "{icon}",
+                      "fit": "cover",
+                      "radius": 8
+                    }
+                  },
+                  {
+                    "id": "d9caf62c-357b-59af-a411-a0e9b4abe7d5",
+                    "type": "box",
+                    "layout": {
+                      "gap": 4,
+                      "grow": 1,
+                      "shrink": 1,
+                      "width": 0
+                    },
+                    "children": [
+                      {
+                        "id": "bdf6747c-501c-528d-9906-8ee6102d69cc",
+                        "type": "text",
+                        "text": "{name}",
+                        "when": "heard",
+                        "look": {
+                          "size": 26,
+                          "line_height": 1.2,
+                          "color": "#7dd3fc"
+                        }
+                      },
+                      {
+                        "id": "6dd435e3-bae7-5422-bc4f-aca60954a8da",
+                        "type": "text",
+                        "text": "{name}",
+                        "when": "open and not heard",
+                        "look": {
+                          "size": 26,
+                          "line_height": 1.2
+                        }
+                      },
+                      {
+                        "id": "398ba74e-f1d1-538e-8acd-5390772f8d34",
+                        "type": "text",
+                        "text": "{name}",
+                        "when": "not open",
+                        "look": {
+                          "size": 26,
+                          "line_height": 1.2,
+                          "opacity": 0.65
+                        }
+                      },
+                      {
+                        "id": "02de9fe7-e403-5567-bf31-cc31ee4d9bbc",
+                        "type": "text",
+                        "text": "{artist}",
+                        "when": "has_artist",
+                        "look": {
+                          "size": 20,
+                          "line_height": 1.2,
+                          "opacity": 0.7
+                        }
+                      },
+                      {
+                        "id": "57fd2bcf-44df-5ad9-9263-7c10bd6f6048",
+                        "type": "text",
+                        "text": "{text}",
+                        "when": "has_text",
+                        "look": {
+                          "size": 20,
+                          "line_height": 1.2,
+                          "opacity": 0.75
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "id": "cd2592df-a01b-5ec2-a4f9-64709d69385c",
+                    "type": "text",
+                    "text": "{word_listen}",
+                    "when": "open and not heard",
+                    "look": {
+                      "size": 20,
+                      "line_height": 1.2,
+                      "opacity": 0.6
+                    }
+                  },
+                  {
+                    "id": "50063fc8-138d-5148-912b-d92fa7d0990c",
+                    "type": "text",
+                    "text": "{word_stop}",
+                    "when": "heard",
+                    "look": {
+                      "size": 20,
+                      "line_height": 1.2,
+                      "color": "#7dd3fc"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "2ca685d1-ec59-5ae0-8ad7-eafccdb12862",
+        "type": "box",
+        "layout": {
+          "direction": "row",
+          "gap": 16,
+          "align": "center",
+          "wrap": true,
+          "shrink": 0
+        },
+        "children": [
+          {
+            "id": "05192bf8-c884-597a-80bc-b576e24a2c2f",
+            "type": "button",
+            "do": "close",
+            "text": "{word_close}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            }
+          },
+          {
+            "id": "6fedd6d5-bfcb-5c26-ad3b-4f21cbc145ff",
+            "type": "box",
+            "layout": {
+              "grow": 1
+            }
+          },
+          {
+            "id": "15fac27c-e4e8-588e-a13a-c6d321f2c31e",
+            "type": "text",
+            "text": "{track_name} · {track_time}",
+            "when": "listening",
+            "look": {
+              "size": 22,
+              "line_height": 1.2
+            }
+          },
+          {
+            "id": "334ca431-7d70-56cc-a6d4-16818eb9c5b1",
+            "type": "button",
+            "do": "listen",
+            "text": "{word_previous}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "by": -1
+            },
+            "enabled": "tracks_open > 0"
+          },
+          {
+            "id": "73c55785-e32b-54db-8258-94a231e8a052",
+            "type": "button",
+            "do": "listen",
+            "text": "{word_next}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 22,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "by": 1
+            },
+            "enabled": "tracks_open > 0"
+          }
+        ]
+      }
+    ]
+  }
+}

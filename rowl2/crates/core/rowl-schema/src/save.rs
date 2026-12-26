@@ -144,6 +144,8 @@ object! {
     Unlock {
         /// UTC time as in [`Save::saved_at`].
         unlocked_at "unlocked_at": String = required,
+        /// The images of an entry of the gallery that the player has seen, if they open one by one.
+        images "images": Vec<String> = omit(Vec::<String>::new()),
     }
 }
 

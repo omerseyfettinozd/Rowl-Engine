@@ -339,15 +339,79 @@ object! {
 }
 
 object! {
-    /// `extras/gallery.json`; its fields are not fixed yet and live in `extra`.
+    /// `extras/gallery.json`: pictures of the story to look at again, in the order the player sees.
     #[derive(Default)]
-    Gallery = Gallery {}
+    Gallery = Gallery {
+        /// All of them.
+        pictures "pictures": Vec<GalleryPicture> = omit(Vec::new()),
+    }
 }
 
 object! {
-    /// `extras/music-room.json`; its fields are not fixed yet and live in `extra`.
+    /// An entry of the gallery. Without `always` and `when` each of its images opens as soon as the
+    /// player has seen it in the story.
+    GalleryPicture {
+        /// Identity of the entry; the profile of a player uses it, and translations of the name.
+        id "id": Id = required,
+        /// What it is called.
+        name "name": String = required,
+        /// What the player reads about it once it is open.
+        text "text": String = omit(String::new()),
+        /// For translations of `text`.
+        text_id "text_content_id": Option<Id> = omit(None),
+        /// The same picture in all its forms, such as `asset:images/beach.png`.
+        images "images": Vec<String> = omit(Vec::<String>::new()),
+        /// It is open from the start.
+        always "always": bool = omit(false),
+        /// It opens when this condition is met, whatever the player has seen.
+        when "when": Option<String> = omit(None),
+        /// The player does not see that there is something until it is open.
+        hidden "hidden": bool = omit(false),
+        /// What the player reads while it is closed.
+        hint "hint": String = omit(String::new()),
+        /// For translations of `hint`.
+        hint_id "hint_content_id": Option<Id> = omit(None),
+    }
+}
+
+object! {
+    /// `extras/music-room.json`: music of the story to hear again, in the order the player sees.
     #[derive(Default)]
-    MusicRoom = MusicRoom {}
+    MusicRoom = MusicRoom {
+        /// All of it.
+        tracks "tracks": Vec<Track> = omit(Vec::new()),
+    }
+}
+
+object! {
+    /// An entry of the music room. Without `always` and `when` it opens as soon as the player has
+    /// heard it in the story.
+    Track {
+        /// Identity of the entry; the profile of a player uses it, and translations of the name.
+        id "id": Id = required,
+        /// What it is called.
+        name "name": String = required,
+        /// Who made it.
+        artist "artist": String = omit(String::new()),
+        /// What the player reads about it once it is open.
+        text "text": String = omit(String::new()),
+        /// For translations of `text`.
+        text_id "text_content_id": Option<Id> = omit(None),
+        /// Its file, such as `asset:audio/theme.ogg`.
+        track "track": String = omit(String::new()),
+        /// Its picture, such as `asset:images/cover.png`.
+        icon "icon": Option<String> = omit(None),
+        /// It is open from the start.
+        always "always": bool = omit(false),
+        /// It opens when this condition is met, whatever the player has heard.
+        when "when": Option<String> = omit(None),
+        /// The player does not see that there is something until it is open.
+        hidden "hidden": bool = omit(false),
+        /// What the player reads while it is closed.
+        hint "hint": String = omit(String::new()),
+        /// For translations of `hint`.
+        hint_id "hint_content_id": Option<Id> = omit(None),
+    }
 }
 
 object! {

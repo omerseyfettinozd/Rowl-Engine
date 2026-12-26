@@ -46,6 +46,8 @@ const WAITS: bool = !cfg!(target_arch = "wasm32");
 const SETTLED: Duration = Duration::from_secs(3);
 /// How soon to ask again for a picture that is on its way.
 const SOON: Duration = Duration::from_millis(30);
+/// How often it is seen what is heard in a music room.
+const BEAT: Duration = Duration::from_millis(200);
 
 /// The slot of the quick save.
 const QUICK: &str = "quick";
@@ -1292,6 +1294,9 @@ impl Player {
         if done && self.reopen.is_some() && self.play.shelf().is_some_and(|shelf| shelf.changed()) {
             self.leave(now);
         }
+        if self.menus.tend(&mut self.play) {
+            self.changed = true;
+        }
         self.fit_letters(window, now);
         if self.pictures == 0 {
             // Nobody could see the first line so far.
@@ -1406,7 +1411,8 @@ impl Player {
             coming = eyes.small.work(&eyes.gpu, &mut eyes.painter, scene);
         }
         let wait = match self.menus.view() {
-            Some(menu) => menu.moves().then_some(FRAME),
+            Some(menu) if menu.moves() => Some(FRAME),
+            Some(_) => self.menus.listens().then_some(BEAT),
             None => {
                 let hud = self.hud.moves().then_some(FRAME);
                 let waits = [self.motion.wait(), self.talk.wait(now), hud];

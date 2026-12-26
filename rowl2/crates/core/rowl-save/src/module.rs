@@ -14,7 +14,7 @@ use rowl_schema::{
     FieldSchema, FieldType, Playing, Position, Profile, ProjectSet, ResumeVia, Save, SaveLabel,
     SavedMod, Scope, Unlock, Value,
 };
-use rowl_story::{FLOW, Goals, Past, Story, start_scene};
+use rowl_story::{ExtraKind, Extras, FLOW, Goals, Past, Story, start_scene};
 use rowl_util::{Coded, Id};
 
 use crate::files::{SaveError, SaveFiles};
@@ -56,9 +56,14 @@ pub struct ReadLines(pub BTreeSet<Id>);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerSettings(pub BTreeMap<String, Value>);
 
-/// What the player has achieved in any save, by the id of the achievement, with the UTC time.
+/// What the player has achieved in any save, by the id of the achievement or of another extra, with
+/// the UTC time.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Unlocked(pub BTreeMap<Id, String>);
+
+/// The images that the player has seen of those entries of the gallery that open image by image.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SeenImages(pub BTreeMap<Id, Vec<String>>);
 
 /// Seconds until a store that could not be reached is asked again.
 const AGAIN: f64 = 30.0;
@@ -70,8 +75,9 @@ const AGAIN: f64 = 30.0;
 /// changes one of the [`PlayerSettings`] to its `value`, or forgets it without one. [`SaveFiles`]
 /// is a service, for showing the slots, and [`ReadLines`] a resource.
 ///
-/// Achievements are noted here as well: `rowl.extra.unlocked` tells of each once, [`Unlocked`] has
-/// them all. A save that somebody changed gives none.
+/// Achievements are noted here as well, and what opens in the gallery and the music room:
+/// `rowl.extra.unlocked` tells of each once, [`Unlocked`] has them all. `rowl.extra.met` tells that
+/// the player sees or hears an `asset`. A save that somebody changed gives none.
 #[derive(Debug)]
 pub struct SaveModule {
     manifest: ModuleManifest,
@@ -149,6 +155,7 @@ impl Module for SaveModule {
         registrar.resource(ReadLines::default())?;
         registrar.resource(PlayerSettings::default())?;
         registrar.resource(Unlocked::default())?;
+        registrar.resource(SeenImages::default())?;
 
         let slot = [("slot", FieldType::Text)];
         let setting = [("name", FieldType::Text), ("value", FieldType::Any)];
@@ -170,8 +177,10 @@ impl Module for SaveModule {
             ("id", FieldType::Id),
             ("name", FieldType::Text),
         ];
+        let met = [("asset", FieldType::Text)];
         let keeper = Keeper {
             goals: None,
+            extras: Extras::default(),
             store: setup.store,
             asked: 0.0,
             files,
@@ -195,6 +204,7 @@ impl Module for SaveModule {
                 loaded: event(registrar, "rowl.save.loaded", &loaded, true)?,
                 failed: event(registrar, "rowl.save.failed", &failed, false)?,
                 unlocked: event(registrar, "rowl.extra.unlocked", &unlocked, true)?,
+                met: event(registrar, "rowl.extra.met", &met, false)?,
                 start: registrar.lookup_event("rowl.story.start")?,
                 enter: registrar.lookup_event("rowl.scene.enter")?,
                 line: registrar.lookup_event("rowl.story.line_shown")?,
@@ -207,9 +217,10 @@ impl Module for SaveModule {
             .writes_res::<NowPlaying>()
             .writes_res::<ReadLines>()
             .writes_res::<PlayerSettings>()
-            .writes_res::<Unlocked>();
+            .writes_res::<Unlocked>()
+            .writes_res::<SeenImages>();
         for kind in [
-            e.write, e.load, e.back, e.flush, e.setting, e.start, e.enter, e.line, e.end,
+            e.write, e.load, e.back, e.flush, e.setting, e.start, e.enter, e.line, e.end, e.met,
         ] {
             access = access.listens(kind);
         }
@@ -233,6 +244,7 @@ struct Events {
     loaded: EventTypeId,
     failed: EventTypeId,
     unlocked: EventTypeId,
+    met: EventTypeId,
     start: EventTypeId,
     enter: EventTypeId,
     line: EventTypeId,
@@ -265,6 +277,7 @@ struct Keeper {
     later: Vec<EventRecord>,
     /// `None` until the first frame.
     goals: Option<Goals>,
+    extras: Extras,
     store: Option<Arc<dyn AchievementSink>>,
     /// Seconds since the store was asked the last time.
     asked: f64,
@@ -312,7 +325,14 @@ impl System for Keeper {
             cx.res.get_mut::<Unlocked>()?.0 = unlocked
                 .map(|(id, unlock)| (*id, unlock.unlocked_at.clone()))
                 .collect();
-            self.goals = Some(Goals::new(&self.project, cx.res.get::<Story>()?.book()));
+            let seen = player.profile.unlocked_extras.iter();
+            let seen = seen.filter(|(_, unlock)| !unlock.images.is_empty());
+            cx.res.get_mut::<SeenImages>()?.0 = seen
+                .map(|(id, unlock)| (*id, unlock.images.clone()))
+                .collect();
+            let book = cx.res.get::<Story>()?.book();
+            self.goals = Some(Goals::new(&self.project, book));
+            self.extras = Extras::new(&self.project, book);
             self.profile = Some(player);
             self.tell_store();
         }
@@ -322,10 +342,16 @@ impl System for Keeper {
         }
         let mut events = std::mem::take(&mut self.later);
         events.extend(cx.events.read());
+        let met = events.iter().filter(|event| event.kind == self.events.met);
+        let met = met.filter_map(|event| match event.data.get("asset") {
+            Some(Value::Text(asset)) => Some(asset.clone()),
+            _ => None,
+        });
+        let met: Vec<String> = met.collect();
         if !events.is_empty() {
             self.handle(cx, events, &mut out)?;
         }
-        self.unlock(cx, &mut out)?;
+        self.unlock(cx, &met, &mut out)?;
         self.asked += cx.time.delta;
         if self.asked >= AGAIN {
             self.tell_store();
@@ -431,43 +457,85 @@ impl Keeper {
         Ok(())
     }
 
-    /// Notes what the player has achieved since the last frame.
-    fn unlock(&mut self, cx: &mut SystemCtx<'_>, out: &mut Out) -> Result<(), SystemError> {
+    /// Notes what the player has achieved since the last frame, and what opened. `met` was seen or
+    /// heard.
+    fn unlock(
+        &mut self,
+        cx: &mut SystemCtx<'_>,
+        met: &[String],
+        out: &mut Out,
+    ) -> Result<(), SystemError> {
         // Before the story begins every variable has its first value, which says nothing.
         let story = cx.res.get::<Story>()?;
         let (Some(goals), Some(player)) = (&self.goals, &mut self.profile) else {
             return Ok(());
         };
-        if self.modified || story.scene().is_none() || goals.all().len() == 0 {
+        if self.modified || story.scene().is_none() {
             return Ok(());
         }
         let there = &mut player.profile.unlocked_extras;
         let new = goals
             .reached(story)
             .filter(|goal| !there.contains_key(&goal.id));
-        let new: Vec<_> = new.map(|goal| (goal.id, goal.name.clone())).collect();
-        if new.is_empty() {
+        let mut new: Vec<_> = new
+            .map(|goal| ("achievement", goal.id, goal.name.clone()))
+            .collect();
+        let goals = new.len();
+        // What opened some other way before stays as open as it was.
+        let reached = self.extras.reached(story);
+        let reached = reached.filter(|own| !there.contains_key(&own.id));
+        new.extend(reached.map(|own| (own.kind.name(), own.id, own.name.clone())));
+        let mut seen: Vec<(Id, &String)> = Vec::new();
+        for asset in met {
+            for own in self.extras.met(asset) {
+                let before = there.get(&own.id);
+                if before.is_none() && new.iter().all(|(_, id, _)| *id != own.id) {
+                    new.push((own.kind.name(), own.id, own.name.clone()));
+                }
+                // An entry without any was opened as a whole, by an older version of the game.
+                let whole = before.is_some_and(|before| before.images.is_empty());
+                let known = before.is_some_and(|before| before.images.contains(asset));
+                if own.kind == ExtraKind::Picture && !whole && !known {
+                    seen.push((own.id, asset));
+                }
+            }
+        }
+        if new.is_empty() && seen.is_empty() {
             return Ok(());
         }
         let now = utc_text((self.clock)());
         let unlocked = cx.res.get_mut::<Unlocked>()?;
-        for (id, name) in new {
+        for (at, (kind, id, name)) in new.into_iter().enumerate() {
             let unlock = Unlock {
                 unlocked_at: now.clone(),
+                images: Vec::new(),
                 extra: BTreeMap::new(),
             };
             there.insert(id, unlock);
-            player.profile.pending_platform_sync.push(id);
+            if at < goals {
+                player.profile.pending_platform_sync.push(id);
+            }
             unlocked.0.insert(id, now.clone());
             let fields = [
-                ("kind", Value::Text("achievement".to_owned())),
+                ("kind", Value::Text(kind.to_owned())),
                 ("id", Value::Text(id.to_string())),
                 ("name", Value::Text(name)),
             ];
             out.push((self.events.unlocked, data(fields)));
         }
+        let images = &mut cx.res.get_mut::<SeenImages>()?.0;
+        for (id, image) in seen {
+            if let Some(unlock) = there.get_mut(&id)
+                && !unlock.images.contains(image)
+            {
+                unlock.images.push(image.clone());
+                images.insert(id, unlock.images.clone());
+            }
+        }
         player.dirty = true;
-        self.tell_store();
+        if goals > 0 {
+            self.tell_store();
+        }
         self.flush("", out);
         Ok(())
     }

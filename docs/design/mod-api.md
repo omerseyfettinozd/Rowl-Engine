@@ -103,7 +103,7 @@
   - `mod.rowl.json`: bildirim.
   - `base.rowl.json`: oyunun başlangıçtaki hâli (hikâye metinleri ve öbür dosyaların blake3 özetleri). Elle değiştirilmez.
 - Kaynak bir proje klasörü ya da `.rowlpkg` dosyasıdır. `only_own_mods` açık bir paketten mod başlatılamaz.
-- `.rowlmod` dosyasına yalnız farklar girer. Değişkenler, çeviriler ve yönlendirmeler giriş giriş karşılaştırılır; sahne, ekran ve karakter bütün dosya olarak girer.
+- `.rowlmod` dosyasına yalnız farklar girer. Değişkenler, çeviriler, yönlendirmeler ve `extras/` (başarımlar, eşyalar, mesajlaşmalar, galeri, müzik odası) giriş giriş karşılaştırılır ve oyunda öyle birleşir; sahne, ekran ve karakter bütün dosya olarak girer.
 - `project.rowl.json` değişiklikleri moda giremez; silinen dosyalar oyunda kalır. Editör ikisini de uyarır.
 - Örnek mod ve eklentisinin kaynağı: `rowl2/samples/signal`.
 - Komut satırı: `rowl-pack <oyun> <klasör> --mod ada.gece --name Gece --author Ada`, sonra `rowl-pack <klasör> <çıktı> --key <anahtar> --for mod`.

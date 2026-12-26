@@ -15,7 +15,7 @@ use common::{Folder, id, object, project, scene, start};
 use rowl_platform::{MemoryStorage, RelPath, Storage};
 use rowl_schema::{Document, Screen, Value};
 use rowl_stage::{Fonts, Menus, ScreenView, Studio, preview, ready_screens};
-use rowl_ui::{Data, Way};
+use rowl_ui::{Action, Data, Way};
 use serde_json::{Value as Json, json};
 
 /// Other graphics cards round otherwise. What is less than this nobody can see.
@@ -550,6 +550,53 @@ fn achievements_look_as_they_did() {
     assert!(complaints.is_empty(), "{complaints:?}");
     let picture = studio.png(&play, Some(&mut view), play.size()).unwrap();
     compare("own-unlocked", &picture);
+}
+
+#[test]
+fn what_the_player_comes_back_to_looks_as_it_did() {
+    let folder = game();
+    let own = |name: &str, title: &str, more: Json| {
+        let mut own = json!({"id": id(name).to_string(), "name": title});
+        let more = more.as_object().unwrap().clone();
+        own.as_object_mut().unwrap().extend(more);
+        own
+    };
+    let (sky, face) = ("asset:images/sky.png", "asset:images/face.png");
+    folder.write(
+        "extras/gallery.json",
+        json!({"format": "rowl.gallery/1", "pictures": [
+            own("p1", "Gökyüzü", json!({"images": [sky, face], "always": true,
+                "text": "İlk sabah. Rüzgâr daha yeni diniyordu."})),
+            own("p2", "Yüz", json!({"images": [face], "always": true})),
+            own("p3", "Son", json!({"images": ["asset:images/none.png"], "hint": "Sona ulaş."})),
+            own("p4", "Başka", json!({"images": ["asset:images/other.png"]}))]}),
+    );
+    folder.write(
+        "extras/music-room.json",
+        json!({"format": "rowl.music-room/1", "tracks": [
+            own("t1", "Sabah", json!({"track": "asset:a.ogg", "artist": "Ada", "icon": sky,
+                "always": true})),
+            own("t2", "Akşam", json!({"track": "asset:b.ogg", "always": true,
+                "text": "Akşam sahnelerinde çalar."})),
+            own("t3", "Gece", json!({"track": "asset:c.ogg", "hint": "Gece dışarı çık."}))]}),
+    );
+    let mut play = start(&folder, &Arc::default(), Some(id("a"))).unwrap();
+    let mut studio = Studio::open().unwrap();
+    let mut menus = Menus::default();
+    for name in ["gallery", "picture", "music_room"] {
+        assert!(menus.show(&play, name));
+        if name == "music_room" {
+            let with = Data::from([("by".to_owned(), Value::Int(1))]);
+            let listen = Action {
+                name: "listen".to_owned(),
+                with,
+            };
+            assert_eq!(menus.act(&mut play, &listen), None);
+        }
+        menus.go(Way::Next);
+        let picture = studio.png(&play, menus.view(), play.size()).unwrap();
+        compare(&format!("own-{name}"), &picture);
+    }
 }
 
 #[test]

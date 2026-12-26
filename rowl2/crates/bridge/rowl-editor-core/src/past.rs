@@ -44,6 +44,8 @@ fn kind_of(file: &ProjectFile) -> &'static str {
         ProjectFile::Variables(_) => "variables",
         ProjectFile::Items(_) => "items",
         ProjectFile::Chats(_) => "chats",
+        ProjectFile::Gallery(_) => "gallery",
+        ProjectFile::MusicRoom(_) => "music_room",
         ProjectFile::Achievements(_) => "achievements",
         ProjectFile::Locale(_) => "locale",
         _ => "other",

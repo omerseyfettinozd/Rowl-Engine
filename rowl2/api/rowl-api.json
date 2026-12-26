@@ -733,6 +733,14 @@
           "type": "loose"
         }
       },
+      "listen": {
+        "by": {
+          "type": "int"
+        },
+        "track": {
+          "type": "loose"
+        }
+      },
       "load": {
         "slot": {
           "type": "loose"

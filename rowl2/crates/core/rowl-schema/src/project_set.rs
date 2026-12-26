@@ -265,8 +265,8 @@ impl ProjectSet {
     /// Loads a project with its mods, the project first and then the mods in load order.
     ///
     /// A file of a mod replaces the one with the same path, and a scene, chapter, character, style
-    /// or screen also the one with the same id at another path. Variables, translations and
-    /// redirects are merged entry by entry. A mod has no `project.rowl.json`, it brings types of
+    /// or screen also the one with the same id at another path. Variables, translations, redirects
+    /// and everything in `extras/` are merged entry by entry. A mod has no `project.rowl.json`, it brings types of
     /// components only under its own name, and cannot take the name of a variable away. The paths
     /// of problems with files of a mod begin with `mods/` and its id.
     pub fn load_with_mods<'a, L>(
@@ -339,13 +339,7 @@ impl ProjectSet {
                         }
                         own.push((layer, path.to_owned()));
                     }
-                    let merges = matches!(
-                        file,
-                        ProjectFile::Variables(_)
-                            | ProjectFile::Locale(_)
-                            | ProjectFile::Redirects(_)
-                    );
-                    if let Some(owner) = owner.filter(|_| !merges) {
+                    if let Some(owner) = owner.filter(|_| !file.merges()) {
                         owners.insert(path.to_owned(), Arc::clone(owner));
                     }
                     match parsed.entry(path.to_owned()) {

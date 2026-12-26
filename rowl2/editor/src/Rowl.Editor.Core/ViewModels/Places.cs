@@ -91,6 +91,10 @@ internal static class Places
         {
             return Bring(services, about, BuiltInPanels.Achievements);
         }
+        if (ExtraCards.KindOf(spot.About ?? "", outline) is { } extra)
+        {
+            return Bring(services, about, extra == ExtraCards.Picture ? BuiltInPanels.Gallery : BuiltInPanels.MusicRoom);
+        }
         if (outline.Chats.Any(one => one.Id == spot.About))
         {
             return Bring(services, about, BuiltInPanels.Chats);

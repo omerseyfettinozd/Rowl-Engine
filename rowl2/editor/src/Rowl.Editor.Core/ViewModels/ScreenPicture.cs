@@ -274,6 +274,27 @@ public sealed partial class ScreensViewModel
             ["first"] = number != 2,
             ["has_picture"] = false,
         };
+        JsonObject Picture(int number) => new()
+        {
+            ["open"] = number < 5,
+            ["name"] = number < 5 ? Words.Get("Usual.Picture", number) : Words.Get("Usual.Locked"),
+            ["has_text"] = number > 5,
+            ["text"] = number > 5 ? Words.Get("Usual.Hint") : "",
+            ["count"] = number == 1 ? 3 : 1,
+            ["many"] = number == 1,
+            ["page"] = number,
+        };
+        JsonObject Track(int number) => new()
+        {
+            ["open"] = number < 4,
+            ["heard"] = number == 2,
+            ["name"] = number < 4 ? Words.Get("Usual.Track", number) : Words.Get("Usual.Locked"),
+            ["has_artist"] = number < 4,
+            ["artist"] = number < 4 ? Words.Get("Usual.Artist") : "",
+            ["has_text"] = number == 5,
+            ["text"] = number == 5 ? Words.Get("Usual.Hint") : "",
+            ["has_icon"] = false,
+        };
         JsonObject Mod(int number) => new()
         {
             ["mod"] = $"mod.{number}",
@@ -303,6 +324,23 @@ public sealed partial class ScreensViewModel
             ["items"] = new JsonArray([.. Enumerable.Range(1, 3).Select(Carried)]),
             ["bag_count"] = 6,
             ["can_use"] = true,
+            ["has_gallery"] = true,
+            ["pictures"] = new JsonArray([.. Enumerable.Range(1, 6).Select(Picture)]),
+            ["pictures_open"] = 4,
+            ["pictures_all"] = 6,
+            ["has_image"] = true,
+            ["image_name"] = Words.Get("Usual.Picture", 1),
+            ["has_image_text"] = true,
+            ["image_text"] = Words.Get("Usual.ItemText"),
+            ["has_music_room"] = true,
+            ["tracks"] = new JsonArray([.. Enumerable.Range(1, 5).Select(Track)]),
+            ["tracks_open"] = 3,
+            ["tracks_all"] = 5,
+            ["listening"] = true,
+            ["track_name"] = Words.Get("Usual.Track", 2),
+            ["has_track_artist"] = true,
+            ["track_artist"] = Words.Get("Usual.Artist"),
+            ["track_time"] = "1:23",
             ["chat"] = Words.Get("Usual.Speaker"),
             ["messages"] = new JsonArray([.. Enumerable.Range(0, 4).Select(Message)]),
             ["has_mods"] = true,

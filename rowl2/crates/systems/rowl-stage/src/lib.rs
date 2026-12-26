@@ -4,6 +4,7 @@
 mod bag;
 mod cast;
 mod chat;
+mod extras;
 mod fonts;
 mod goals;
 mod history;

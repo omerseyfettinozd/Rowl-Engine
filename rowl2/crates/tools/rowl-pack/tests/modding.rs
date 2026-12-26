@@ -69,6 +69,12 @@ fn variables(all: &[Value]) -> Value {
     json!({"format": "rowl.variables/1", "variables": all})
 }
 
+fn items(all: &[&str]) -> Value {
+    let all = all.iter();
+    let all = all.map(|name| json!({"id": id(name), "key": name, "name": name}));
+    json!({"format": "rowl.items/1", "items": all.collect::<Vec<_>>()})
+}
+
 fn scene(name: &str, title: &str) -> Value {
     json!({"format": "rowl.scene/1", "id": id(name), "title": title, "chapter": id("chapter"),
         "objects": [], "flow": {"next": []}})
@@ -95,6 +101,7 @@ fn game() -> Folder {
     }
     let all = variables(&[variable("gold", 1), variable("trust", 2)]);
     game.json("variables.json", &all);
+    game.json("extras/items.json", &items(&["key", "map"]));
     let entry = |text: &str| json!({"text": text});
     let all = locale(&json!({id("x"): entry("bir"), id("y"): entry("iki")}));
     game.json("locales/tr.json", &all);
@@ -158,6 +165,7 @@ fn a_mod_is_what_differs() {
     let entry = |text: &str| json!({"text": text});
     let all = json!({id("x"): entry("bir"), id("y"): entry("çift"), id("z"): entry("üç")});
     own.json("locales/tr.json", &locale(&all));
+    own.json("extras/items.json", &items(&["key", "map", "lamp"]));
     own.write("assets/images/sky.png", png([0, 0, 50, 255]));
     own.write("assets/audio/wind.ogg", "wind");
     let modding = own.look();
@@ -166,6 +174,7 @@ fn a_mod_is_what_differs() {
         "assets/images/sky.png",
         "chapters/c/a.scene.json",
         "chapters/c/new.scene.json",
+        "extras/items.json",
         "locales/tr.json",
         "variables.json",
     ];
@@ -190,14 +199,15 @@ fn a_mod_is_what_differs() {
     let files = Files::open_any(&file).unwrap();
     let paths: Vec<_> = files.paths().unwrap();
     let paths: Vec<_> = paths.iter().map(|path| path.as_str()).collect();
-    assert_eq!(paths[..5], all[..5]);
-    assert_eq!(paths[5..], ["mod.rowl.json", "variables.json"]);
+    assert_eq!(paths[..6], all[..6]);
+    assert_eq!(paths[6..], ["mod.rowl.json", "variables.json"]);
     let read =
         |name: &str| -> Value { serde_json::from_slice(&files.story().unwrap()[name]).unwrap() };
     let new = variables(&[variable("gold", 9), variable("moon", 0)]);
     assert_eq!(read("variables.json"), new);
     let new = json!({id("y"): entry("çift"), id("z"): entry("üç")});
     assert_eq!(read("locales/tr.json"), locale(&new));
+    assert_eq!(read("extras/items.json"), items(&["lamp"]));
 
     // The game plays it.
     let there = ModFiles::package(fs::read(&file).unwrap()).unwrap();

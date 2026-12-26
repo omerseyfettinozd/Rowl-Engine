@@ -3087,3 +3087,54 @@ fn chats_are_made_copied_and_translated() {
     assert_eq!(outline["chats"][0]["id"], json!(second));
     book.check_steps();
 }
+
+#[test]
+fn pictures_and_tracks_are_made_copied_checked_and_translated() {
+    let (mut book, ..) = story();
+    let beach = book.run(json!({"do": "add_picture", "name": " Sahil ",
+        "images": ["asset:images/a.png", "asset:images/b.png"]}));
+    let like = book.run(json!({"do": "add_picture", "name": "Gece", "like": beach}));
+    let song = book.run(json!({"do": "add_track", "name": "Tema", "track": "asset:audio/a.ogg"}));
+    assert_eq!(book.at(&like)["images"], book.at(&beach)["images"]);
+    assert_ne!(
+        book.at(&like)["text_content_id"],
+        book.at(&beach)["text_content_id"]
+    );
+    assert_eq!(book.at(&song)["track"], "asset:audio/a.ogg");
+    let wrong = json!({"do": "add_track", "name": "Olmaz", "like": beach});
+    assert!(book.try_run(wrong).is_err());
+    let outline = book.ask(json!({"ask": "outline"}));
+    assert_eq!(outline["pictures"][0]["name"], "Sahil");
+    assert_eq!(outline["tracks"][0]["id"], json!(song));
+
+    let empty = book.run(json!({"do": "add_picture", "name": "Boş"}));
+    let bad = json!({"do": "set", "target": song, "path": "/when", "value": "kimse == 1"});
+    book.run(bad);
+    let problems = book.ask(json!({"ask": "problems"}));
+    let codes = |about: &Json| {
+        let all = problems.as_array().unwrap().iter();
+        let ours = all.filter(|one| one["spot"]["about"] == *about || one["about"] == *about);
+        let codes: Vec<_> = ours.map(|one| one["code"].clone()).collect();
+        codes
+    };
+    assert!(
+        codes(&json!(empty)).contains(&json!("editor.no_picture")),
+        "{problems}"
+    );
+    assert!(
+        codes(&json!(song)).contains(&json!("story.condition_failed")),
+        "{problems}"
+    );
+
+    let languages = json!({"do": "set", "target": "file:project.rowl.json", "path": "/languages",
+        "value": ["tr", "en"]});
+    book.run(languages);
+    let hint = json!({"do": "set", "target": beach, "path": "/hint", "value": "Denize in."});
+    book.run(hint);
+    let told = book.ask(json!({"ask": "translations", "language": "en"}));
+    let told = told.as_array().unwrap().iter();
+    let ours = told.filter(|one| one["kind"] == "picture" || one["kind"] == "track");
+    let ours: Vec<_> = ours.map(|one| one["own"].clone()).collect();
+    assert_eq!(ours, ["Sahil", "Denize in.", "Gece", "Boş", "Tema"]);
+    book.check_steps();
+}

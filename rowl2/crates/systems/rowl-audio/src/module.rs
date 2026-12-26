@@ -12,6 +12,7 @@ use rowl_story::{Story, start_scene};
 use rowl_util::Id;
 
 use crate::audio::Speaker;
+use crate::desk::Playhead;
 use crate::order::{Bed, Change, Channel, Duck, Filter, Music, Order, Sound};
 
 /// The channel of the music in saves.
@@ -59,12 +60,38 @@ pub struct Mouth {
     speaker: Box<dyn Speaker>,
     /// The music came to its end, and [`NowPlaying`] was told so.
     over: bool,
+    /// Something is heard that does not belong to the story, whose music and beds wait.
+    aside: bool,
 }
 
 impl Mouth {
     /// Whether nothing shall be heard, and nothing go on, for now.
     pub fn rest(&mut self, rest: bool) {
         self.speaker.order(Order::Suspend(rest));
+    }
+
+    /// Plays music that does not belong to the story, such as in a music room. `waits` is what the
+    /// story plays; it is heard again, from where it was, once there is `None` any more.
+    pub fn listen(&mut self, music: Option<Music>, waits: &NowPlaying) {
+        let was = std::mem::replace(&mut self.aside, music.is_some());
+        if music.is_none() && !was {
+            return;
+        }
+        let back = !self.aside;
+        if was != self.aside {
+            for (name, playing) in beds_of(&waits.0) {
+                let bed = back.then(|| bed(&playing));
+                self.speaker.order(Order::Bed(name, bed, RESUMED));
+            }
+        }
+        let own = back.then(|| waits.0.get(MUSIC).map(self::music));
+        self.speaker
+            .order(Order::Music(music.or(own.flatten()), RESUME));
+    }
+
+    /// Where the music of [`Mouth::listen`] is.
+    pub fn heard(&self) -> Option<Playhead> {
+        self.speaker.playhead().filter(|_| self.aside)
     }
 
     /// Whether a line is still being spoken.
@@ -91,6 +118,7 @@ impl Module for AudioModule {
         registrar.resource(Mouth {
             speaker,
             over: false,
+            aside: false,
         })?;
         let mut event = |name: &str, fields: &[EventField], scripts, private: &[&str]| {
             let field = |(name, kind, default): &EventField| {
@@ -243,7 +271,8 @@ impl Clock {
 impl System for Clock {
     fn run(&mut self, cx: &mut SystemCtx<'_>) -> Result<(), SystemError> {
         self.tell(cx)?;
-        let Some(head) = cx.res.get::<Mouth>()?.speaker.playhead() else {
+        let mouth = cx.res.get::<Mouth>()?;
+        let Some(head) = mouth.speaker.playhead().filter(|_| !mouth.aside) else {
             return Ok(());
         };
         let playing = &mut cx.res.get_mut::<NowPlaying>()?.0;
@@ -767,7 +796,20 @@ impl System for Conductor {
         self.live_beds = live_beds;
         self.lay_beds(&beds, &fades, &mut orders);
         if !orders.is_empty() {
-            let speaker = &mut cx.res.get_mut::<Mouth>()?.speaker;
+            let mouth = cx.res.get_mut::<Mouth>()?;
+            if mouth.aside {
+                // It is heard as it stands in `NowPlaying` when the story is heard again.
+                orders.retain(|order| {
+                    !matches!(
+                        order,
+                        Order::Music(..)
+                            | Order::MusicSound { .. }
+                            | Order::Bed(..)
+                            | Order::BedSound(..)
+                    )
+                });
+            }
+            let speaker = &mut mouth.speaker;
             orders.into_iter().for_each(|order| speaker.order(order));
         }
         if now != found {

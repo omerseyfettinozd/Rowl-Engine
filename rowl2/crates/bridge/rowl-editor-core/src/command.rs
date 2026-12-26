@@ -146,6 +146,21 @@ pub enum Command {
         name: String,
         like: Option<Id>,
     },
+    /// An entry of the gallery. `like` is another one that it begins as.
+    AddPicture {
+        id: Option<Id>,
+        name: String,
+        like: Option<Id>,
+        #[serde(default)]
+        images: Vec<String>,
+    },
+    /// An entry of the music room. `like` is another one that it begins as.
+    AddTrack {
+        id: Option<Id>,
+        name: String,
+        like: Option<Id>,
+        track: Option<String>,
+    },
     /// A conversation on the phone of the story. `like` is another one that it begins as.
     AddChat {
         id: Option<Id>,
@@ -323,6 +338,8 @@ impl Command {
             Self::AddAchievement { .. } => "add_achievement",
             Self::AddItem { .. } => "add_item",
             Self::AddChat { .. } => "add_chat",
+            Self::AddPicture { .. } => "add_picture",
+            Self::AddTrack { .. } => "add_track",
             Self::RenameVariable { .. } => "rename_variable",
             Self::AddLanguage { .. } => "add_language",
             Self::RemoveLanguage { .. } => "remove_language",
@@ -619,6 +636,26 @@ impl Work<'_> {
                 self.add_item(id, name.trim(), like)?;
                 done(vec![id], name)
             }
+            Command::AddPicture {
+                id,
+                name,
+                like,
+                images,
+            } => {
+                let id = self.new_id(id)?;
+                self.add_picture(id, name.trim(), like, images)?;
+                done(vec![id], name)
+            }
+            Command::AddTrack {
+                id,
+                name,
+                like,
+                track,
+            } => {
+                let id = self.new_id(id)?;
+                self.add_track(id, name.trim(), like, track)?;
+                done(vec![id], name)
+            }
             Command::AddChat { id, name, like } => {
                 let id = self.new_id(id)?;
                 self.add_chat(id, name.trim(), like)?;
@@ -809,6 +846,14 @@ impl Work<'_> {
             }
             Some(ProjectFile::Achievements(all)) => {
                 let own = all.achievements.iter().find(|own| own.id == id);
+                return own.map_or_else(String::new, |own| own.name.clone());
+            }
+            Some(ProjectFile::Gallery(all)) => {
+                let own = all.pictures.iter().find(|own| own.id == id);
+                return own.map_or_else(String::new, |own| own.name.clone());
+            }
+            Some(ProjectFile::MusicRoom(all)) => {
+                let own = all.tracks.iter().find(|own| own.id == id);
                 return own.map_or_else(String::new, |own| own.name.clone());
             }
             Some(ProjectFile::Chats(all)) => {

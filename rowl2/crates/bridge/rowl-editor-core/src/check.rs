@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rowl_game::{MANIFEST, Manifest, Mistake as Wrong};
 use rowl_schema::{ProjectFile, ProjectSet, kind_of_path};
 use rowl_stage::{Mistake, TextProblem};
-use rowl_story::{EvalError, Goals, StoryBook, StoryError, StoryScene};
+use rowl_story::{EvalError, Extras, GoalProblem, Goals, StoryBook, StoryError, StoryScene};
 use rowl_text::Problem;
 use rowl_util::{Coded, Id, Severity};
 use serde_json::Value as Json;
@@ -91,7 +91,12 @@ impl Model {
         self.wrong_manifest(&mut problems);
         let book = StoryBook::new(&set, &self.types);
         self.story_problems(&book, &mut problems);
-        self.never_achieved(&Goals::new(&set, &book), &mut problems);
+        let goals = Goals::new(&set, &book);
+        let names = goals.all().map(|own| (own.id, own.name.as_str()));
+        self.never_there(goals.problems(), &names.collect(), &mut problems);
+        let extras = Extras::new(&set, &book);
+        let names = extras.all().iter().map(|own| (own.id, own.name.as_str()));
+        self.never_there(extras.problems(), &names.collect(), &mut problems);
         self.same_items(&mut problems);
         self.never_seen(&book, &mut problems);
         self.untranslated(&mut problems);
@@ -303,9 +308,14 @@ impl Model {
         }
     }
 
-    /// Achievements that nobody gets.
-    fn never_achieved(&self, goals: &Goals, problems: &mut Vec<Json>) {
-        for wrong in goals.problems() {
+    /// Achievements that nobody gets, and what never opens in the gallery and the music room.
+    fn never_there(
+        &self,
+        wrong: &[GoalProblem],
+        names: &BTreeMap<Id, &str>,
+        problems: &mut Vec<Json>,
+    ) {
+        for wrong in wrong {
             let Ok(place) = self.place(wrong.id) else {
                 continue;
             };
@@ -323,10 +333,21 @@ impl Model {
                     problem(&spot, &code, what, &error.to_string(), bad)
                 }
                 None => {
-                    let own = goals.all().find(|own| own.id == wrong.id);
-                    let name = own.map_or("", |own| own.name.as_str());
-                    let message = format!("nothing leads to the achievement {name}");
-                    let code = "editor.never_achieved";
+                    let name = names.get(&wrong.id).copied().unwrap_or_default();
+                    let (code, message) = match wrong.field {
+                        "images" => (
+                            "editor.no_picture",
+                            format!("the entry {name} of the gallery has no picture"),
+                        ),
+                        "track" => (
+                            "editor.no_track",
+                            format!("the entry {name} of the music room has no music"),
+                        ),
+                        _ => (
+                            "editor.never_achieved",
+                            format!("nothing leads to the achievement {name}"),
+                        ),
+                    };
                     problem(&spot, code, Some(name), &message, Severity::Warn)
                 }
             });

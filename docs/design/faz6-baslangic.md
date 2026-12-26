@@ -31,7 +31,7 @@
 | 127 ✓ | Tıklanabilir alanlar | Yazar sahnede alan çizer; fare, dokunma, klavye ve kumandayla seçilir; koşulla görünür |
 | 128 ✓ | Envanter ekranı | Eşya listesi `list<string>` değişkeninde; çanta paneli, eşyayı nesneye sürükleme ve sürüklemeden aynı işi yapma |
 | 129 ✓ | Telefon/mesaj ekranı | Konuşma mesaj balonlarıyla akar, seçimle cevap verilir, geçmiş kayıtta kalır |
-| 130 | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
+| 130 ✓ | Galeri ve müzik odası | Tanım, kilit, ekran, editör paneli; mod kendi öğesini ekler |
 | 131 | Açılan sonlar ve bölüm seçme | Yalıtılmış tekrar eski kayıtlara dokunmaz; bölümden yeni oyun başlar |
 | 132 | Blok betik: çekirdek | Bloktan koşul, değişken işlemi ve Luau üretilir; geri alınır |
 | 133 | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
@@ -48,7 +48,8 @@
 | 126 | `a7a0702`, `ec1665a` | Zamanlı seçim, `meter` parçası; kapı 17/17 |
 | 127 | `cae159e` | Tıklanabilir alanlar |
 | 128 | `dbca6a1` | Eşyalar, çanta, hep duran ekran (`hud`); 127 ile birlikte kapı 17/17 |
-| 129 | bu commit | Telefon/mesaj ekranı |
+| 129 | `0288cd1` | Telefon/mesaj ekranı; kapı 17/17 |
+| 130 | bu commit | Galeri ve müzik odası |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -89,3 +90,15 @@
 - **Kaydırma:** hikâye sırasında `talk`/`phone` ekranındaki kayan bölüm artık tekerlek, parmak ve çubukla kayar (önceden tekerlek hep geri alırdı). Yeni mesaj gelince sona döner. Bölümün dışında tekerlek yine geri alır.
 - **Ekran:** `phone`. Veriler: `chat`, `chat_icon`, `messages` (`text`, `mine`, `theirs`, `note`, `first`, `speaker`, `color`, `picture`), `types`, `typing_speaker`; `talk` verileri de vardır. Yazar `phone` için `null` yazarsa mesajlar konuşma kutusunda çıkar.
 - **Uyarı:** `story.unknown_chat`.
+
+### İş 130: galeri ve müzik odası (2026-12-26)
+
+- **Tanım:** `extras/gallery.json` (`name`, `text`, `images`) ve `extras/music-room.json` (`name`, `artist`, `text`, `track`, `icon`). İkisinde de `always`, `when`, `hidden`, `hint` vardır.
+- **Ne zaman açılır:** `always` açıksa baştan. `when` doluysa koşul tutunca. İkisi de yoksa hikâyede görülünce ya da duyulunca; çok resimli öğede her resim ayrı açılır. Yazar olağan durumda hiçbir şey yazmaz.
+- **Nerede durur:** oyuncu profilinde. Kayıt silinse, yeni oyun başlasa da kalır; elle değiştirilmiş kayıtla oynarken yenisi açılmaz.
+- **Ekranlar:** `gallery` (sayfa başına 6), `picture` (tam ekran, önceki/sonraki, "Yalnız resim"), `music_room`. Başlık ve duraklatma menüsündeki düğmeler yalnız oyunda böyle bir içerik varsa görünür. Yazar üçünü de değiştirir. Yeni düğme işi `listen` (`track`, `by`); ekran değeri `then` parça bitince ne olacağını söyler (`next`, `again`, `stop`).
+- **Ses:** oda çalarken hikâyenin müziği ve ortam sesleri bekler, oda kapanınca kaldığı yerden sürer.
+- **Editör:** iki panel. "Ekle" menüsü, hikâyede kullanılan ama daha eklenmemiş dosyaları adlarıyla sunar.
+- **Uyarılar:** `editor.no_picture`, `editor.no_track`; `never_seen` türünden erişilemezlik uyarısı daha yok.
+- **Düzeltilen hata:** modun `extras/*.json` dosyası oyununkinin yerine geçiyordu. Artık öğeler kimlikleriyle birleşir (başarım, eşya, mesajlaşma, galeri, müzik); paketleme yalnız farkı koyar.
+- **Sınır:** galeride serbest yakınlaştırma yok.

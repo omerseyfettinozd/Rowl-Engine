@@ -6,10 +6,10 @@ use crate::condition::{Condition, EvalError};
 use crate::problem::StoryError;
 use crate::story::Story;
 
-/// Something that keeps an achievement from working.
+/// Something that keeps an achievement, or another extra, from working.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GoalProblem {
-    /// The achievement.
+    /// The achievement or the other extra.
     pub id: Id,
     /// `when` or `progress`.
     pub field: &'static str,
@@ -45,6 +45,34 @@ fn number(value: &Value) -> f64 {
     }
 }
 
+/// Reads a condition of an extra, if there is one, and tells what is wrong with it.
+pub(crate) fn condition(
+    id: Id,
+    field: &'static str,
+    source: Option<&str>,
+    book: &StoryBook,
+    problems: &mut Vec<GoalProblem>,
+) -> Option<Condition> {
+    let source = source?.trim();
+    if source.is_empty() {
+        return None;
+    }
+    let mut report = |error| {
+        let error = Some(error);
+        problems.push(GoalProblem { id, field, error });
+    };
+    let condition = Condition::parse(source)
+        .map_err(|error| report(StoryError::Condition(error)))
+        .ok()?;
+    for name in condition.variables() {
+        if !book.knows(name) {
+            let error = EvalError::UnknownVariable(name.to_owned());
+            report(StoryError::Eval(error));
+        }
+    }
+    Some(condition)
+}
+
 impl Goals {
     /// Reads the achievements of a project whose story is `book`.
     pub fn new(project: &ProjectSet, book: &StoryBook) -> Self {
@@ -62,27 +90,7 @@ impl Goals {
     fn read(&mut self, own: &Achievement, book: &StoryBook) {
         let before = self.problems.len();
         let mut condition = |field, source: &Option<String>| {
-            let source = source.as_deref()?.trim();
-            if source.is_empty() {
-                return None;
-            }
-            let mut report = |error| {
-                self.problems.push(GoalProblem {
-                    id: own.id,
-                    field,
-                    error,
-                });
-            };
-            let condition = Condition::parse(source)
-                .map_err(|error| report(Some(StoryError::Condition(error))))
-                .ok()?;
-            for name in condition.variables() {
-                if !book.knows(name) {
-                    let error = EvalError::UnknownVariable(name.to_owned());
-                    report(Some(StoryError::Eval(error)));
-                }
-            }
-            Some(condition)
+            condition(own.id, field, source.as_deref(), book, &mut self.problems)
         };
         let when = condition("when", &own.when);
         let progress = condition("progress", &own.progress);

@@ -338,6 +338,11 @@ fn difference(path: &str, old: &[u8], new: &[u8]) -> Option<Option<Vec<u8>>> {
         Kind::Variables => &["variables"],
         Kind::Locale => &["entries", "words"],
         Kind::Redirects => &["redirects"],
+        Kind::Achievements => &["achievements"],
+        Kind::Items => &["items"],
+        Kind::Chats => &["chats"],
+        Kind::Gallery => &["pictures"],
+        Kind::MusicRoom => &["tracks"],
         _ => return None,
     };
     let old: Map<String, Value> = serde_json::from_slice(old).ok()?;

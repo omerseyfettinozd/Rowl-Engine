@@ -1,4 +1,4 @@
-//! What a player can carry, and who writes on the phone of the story.
+//! What a player can carry, who writes on the phone of the story, the gallery and the music room.
 
 use rowl_schema::ProjectFile;
 use rowl_util::{Id, slug};
@@ -10,8 +10,18 @@ use crate::work::{Target, Work};
 
 const FILE: &str = "extras/items.json";
 const CHATS: &str = "extras/chats.json";
+const GALLERY: &str = "extras/gallery.json";
+const MUSIC_ROOM: &str = "extras/music-room.json";
 /// The variable for the bag, as long as the author names no other one.
 const BAG: &str = "inventory";
+
+fn name_extra(new: &mut Json, id: Id, name: &str) {
+    new["id"] = id.to_string().into();
+    new["name"] = name.into();
+    for text in ["text", "hint"] {
+        new[format!("{text}_content_id")] = Id::new_v7().to_string().into();
+    }
+}
 
 impl Work<'_> {
     pub(crate) fn add_item(
@@ -40,6 +50,36 @@ impl Work<'_> {
         new["id"] = id.to_string().into();
         new["name"] = name.into();
         self.add_entry(CHATS, "chats", &new)
+    }
+
+    pub(crate) fn add_picture(
+        &mut self,
+        id: Id,
+        name: &str,
+        like: Option<Id>,
+        images: Vec<String>,
+    ) -> Result<(), EditError> {
+        let mut new = self.begin_as(GALLERY, like)?;
+        name_extra(&mut new, id, name);
+        if !images.is_empty() {
+            new["images"] = images.into();
+        }
+        self.add_entry(GALLERY, "pictures", &new)
+    }
+
+    pub(crate) fn add_track(
+        &mut self,
+        id: Id,
+        name: &str,
+        like: Option<Id>,
+        track: Option<String>,
+    ) -> Result<(), EditError> {
+        let mut new = self.begin_as(MUSIC_ROOM, like)?;
+        name_extra(&mut new, id, name);
+        if let Some(track) = track {
+            new["track"] = track.into();
+        }
+        self.add_entry(MUSIC_ROOM, "tracks", &new)
     }
 
     /// What a new entry of a file has from another one.

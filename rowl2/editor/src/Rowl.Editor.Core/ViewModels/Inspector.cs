@@ -185,7 +185,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             : Cast.Json.Text(written["format"]) == Screens.ScreenSheet.Format ? await ScreenCards.ReadAsync(Services.Project, subject.Id, written, subject.Part)
             : StyleCards.Is(written) ? StyleCards.Of(subject.Id, written, await Services.Project.StylePartsAsync())
             : VariableCards.Is(written) ? VariableCards.Of(subject.Id, written)
-            : (await Services.Project.OutlineAsync()).Chats.Any(one => one.Id == subject.Id) ? ChatCards.Of(subject.Id, written)
+            : await Services.Project.OutlineAsync() is var outline && outline.Chats.Any(one => one.Id == subject.Id) ? ChatCards.Of(subject.Id, written)
+            : ExtraCards.KindOf(subject.Id, outline) is { } extra ? ExtraCards.Of(subject.Id, written, extra)
             : ItemCards.Is(written) ? ItemCards.Of(subject.Id, written)
             : AchievementCards.Is(written) ? AchievementCards.Of(subject.Id, written)
             : CharacterCards.Of(subject.Id, written, subject.Part, kinds);
@@ -397,6 +398,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         AchievementCards.Whole => "Cup",
         ItemCards.Whole => "Key",
         ChatCards.Whole => "Chat",
+        ExtraCards.Picture => "Image",
+        ExtraCards.Track => "Music",
         "file.style.box" or "file.style.option_ground" => "UiPanel",
         "file.style.letters" or "file.style.option_letters" => "Edit",
         "file.style.speaker" => "Person",

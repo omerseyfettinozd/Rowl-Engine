@@ -225,6 +225,70 @@
             "when": "has_items"
           },
           {
+            "id": "d91c9563-4c4a-5f53-89c5-410628c6fed3",
+            "type": "button",
+            "do": "open",
+            "text": "{word_gallery}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "gallery"
+            },
+            "when": "has_gallery"
+          },
+          {
+            "id": "453e4217-0eb8-54e9-a1d4-42175437e481",
+            "type": "button",
+            "do": "open",
+            "text": "{word_music_room}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#1e293bcc",
+              "border": "#ffffff26",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#38bdf8",
+                "color": "#082f49",
+                "border": "#38bdf8"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "music_room"
+            },
+            "when": "has_music_room"
+          },
+          {
             "id": "ab67eb0a-c654-5ca0-bd59-6d45dc9f9c06",
             "type": "button",
             "do": "open",

@@ -15,6 +15,10 @@ public sealed record ProjectOutline(
     public IReadOnlyList<ItemEntry> Items { get => field ?? []; init; }
 
     public IReadOnlyList<ChatEntry> Chats { get => field ?? []; init; }
+
+    public IReadOnlyList<PictureEntry> Pictures { get => field ?? []; init; }
+
+    public IReadOnlyList<TrackEntry> Tracks { get => field ?? []; init; }
 }
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);
@@ -38,6 +42,12 @@ public sealed record ItemEntry(string Id, string Name, string Key, string? Icon)
 
 /// <summary>A conversation on the phone of the story.</summary>
 public sealed record ChatEntry(string Id, string Name, string? Icon) : INamedEntry;
+
+/// <summary>An entry of the gallery.</summary>
+public sealed record PictureEntry(string Id, string Name, IReadOnlyList<string> Images) : INamedEntry;
+
+/// <summary>An entry of the music room.</summary>
+public sealed record TrackEntry(string Id, string Name, string Artist, string Track, string? Icon) : INamedEntry;
 
 /// <summary>Something that an author calls by a name.</summary>
 public interface INamedEntry

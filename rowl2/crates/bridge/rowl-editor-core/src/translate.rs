@@ -180,6 +180,28 @@ impl Model {
                         told_of_item(file, own, at, &mut told);
                     }
                 }
+                ProjectFile::Gallery(all) => {
+                    for (at, own) in all.pictures.iter().enumerate() {
+                        let texts = [
+                            ("name", "id", Some(own.id), &own.name),
+                            ("text", "text_content_id", own.text_id, &own.text),
+                            ("hint", "hint_content_id", own.hint_id, &own.hint),
+                        ];
+                        let way = [key("pictures"), Step::Item(at)];
+                        told_of_entry("picture", file, &own.name, &way, texts, &mut told);
+                    }
+                }
+                ProjectFile::MusicRoom(all) => {
+                    for (at, own) in all.tracks.iter().enumerate() {
+                        let texts = [
+                            ("name", "id", Some(own.id), &own.name),
+                            ("text", "text_content_id", own.text_id, &own.text),
+                            ("hint", "hint_content_id", own.hint_id, &own.hint),
+                        ];
+                        let way = [key("tracks"), Step::Item(at)];
+                        told_of_entry("track", file, &own.name, &way, texts, &mut told);
+                    }
+                }
                 ProjectFile::Chats(all) => {
                     for (at, own) in all.chats.iter().enumerate() {
                         let name = [("name", "id", Some(own.id), &own.name)];

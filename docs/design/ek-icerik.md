@@ -55,9 +55,11 @@ K22 envanterinde (`docs/design/ozellik-envanteri.md`) ek içerik maddelerinin ç
    - Her girdi bir veya birden çok görseli (`variants[]`, aynı sahnenin farklı ifade/ışık çeşitlemeleri) gruplar.
    - Açılma: `when` koşulu ve/veya `unlock_on_scenes[]` (belirtilen sahneye ilk ulaşıldığında otomatik açılır).
    - Oyuncu arayüzünde ızgara görünümü, tam ekran inceleme, yakınlaştırma ve varyantlar arası geçiş sunulur.
+   - **Gerçekleşen (iş 130):** görseller `images[]`; koşul ve `always` yoksa öğe, resmi hikâyede görülünce açılır, sahne listesi gerekmez. Yakınlaştırma yok.
 2. **Müzik odası (`extras/music-room.json`):**
    - Parça kimliği, ses varlığı (`asset:audio`), ad, sanatçı ve not (`content_id`), başlangıçtan itibaren açılma veya `unlock_on_play: true` (oyunda ilk kez çalındığında otomatik açılır) ile `when` koşulu.
    - Çalma sırasında `rowl-audio` akışlı çözücüyü kullanır; menü müziği duraklatılır, müzik odasından çıkınca menü müziğine dönülür.
+   - **Gerçekleşen (iş 130):** `unlock_on_play` yerine olağan kural budur: koşul ve `always` yoksa parça duyulunca açılır. Ayrıntı `faz6-baslangic.md`.
 3. **Başarımlar (`extras/achievements.json`):**
    - Kimlik, ad, kilitli ve açık açıklamaları (`content_id`), simge (`asset:image`), `secret: bool` (gizli başarım kilitliyken ayrıntıyı gizler).
    - Açılma: `when` koşulu veya sayılan şey (`progress` ifadesi + `target`, ör. `#sonlar` ile "4 farklı son aç"); ikisi de varsa ikisi de tutmalı.

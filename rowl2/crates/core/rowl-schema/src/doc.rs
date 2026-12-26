@@ -87,12 +87,25 @@ impl ProjectFile {
     pub(crate) fn put_over(self, below: &mut ProjectFile) {
         match (self, below) {
             (ProjectFile::Variables(above), ProjectFile::Variables(below)) => {
-                for variable in above.variables {
-                    match below.variables.iter_mut().find(|v| v.id == variable.id) {
-                        Some(old) => *old = variable,
-                        None => below.variables.push(variable),
-                    }
+                put_entries(above.variables, &mut below.variables, |own| own.id);
+            }
+            (ProjectFile::Achievements(above), ProjectFile::Achievements(below)) => {
+                put_entries(above.achievements, &mut below.achievements, |own| own.id);
+            }
+            (ProjectFile::Items(above), ProjectFile::Items(below)) => {
+                put_entries(above.items, &mut below.items, |own| own.id);
+                if !above.variable.is_empty() {
+                    below.variable = above.variable;
                 }
+            }
+            (ProjectFile::Chats(above), ProjectFile::Chats(below)) => {
+                put_entries(above.chats, &mut below.chats, |own| own.id);
+            }
+            (ProjectFile::Gallery(above), ProjectFile::Gallery(below)) => {
+                put_entries(above.pictures, &mut below.pictures, |own| own.id);
+            }
+            (ProjectFile::MusicRoom(above), ProjectFile::MusicRoom(below)) => {
+                put_entries(above.tracks, &mut below.tracks, |own| own.id);
             }
             (ProjectFile::Locale(above), ProjectFile::Locale(below)) => {
                 below.entries.extend(above.entries);
@@ -106,6 +119,21 @@ impl ProjectFile {
             }
             (above, below) => *below = above,
         }
+    }
+
+    /// Whether [`ProjectFile::put_over`] merges it entry by entry.
+    pub(crate) fn merges(&self) -> bool {
+        matches!(
+            self,
+            ProjectFile::Variables(_)
+                | ProjectFile::Locale(_)
+                | ProjectFile::Redirects(_)
+                | ProjectFile::Achievements(_)
+                | ProjectFile::Items(_)
+                | ProjectFile::Chats(_)
+                | ProjectFile::Gallery(_)
+                | ProjectFile::MusicRoom(_)
+        )
     }
 
     /// Every id the file declares, in file order.
@@ -144,6 +172,16 @@ impl ProjectFile {
             | ProjectFile::MusicRoom(_)
             | ProjectFile::EditorLayout(_)
             | ProjectFile::ComponentSchema(_) => Vec::new(),
+        }
+    }
+}
+
+/// Entries with an id that is there take its place, and the others come after all.
+fn put_entries<T>(above: Vec<T>, below: &mut Vec<T>, id: impl Fn(&T) -> Id) {
+    for own in above {
+        match below.iter_mut().find(|old| id(old) == id(&own)) {
+            Some(old) => *old = own,
+            None => below.push(own),
         }
     }
 }

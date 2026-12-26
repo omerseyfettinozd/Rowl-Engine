@@ -5,8 +5,10 @@ use rowl_save::Slot;
 use rowl_schema::{Document, ProjectFile, Screen, Value};
 use rowl_story::INSTALLED_MODS;
 use rowl_ui::{Action, Complaint, Data, Way};
+use rowl_util::Id;
 
 use crate::bag::{self, HUD};
+use crate::extras::{self, Heard, Room};
 use crate::goals;
 use crate::history;
 use crate::mods;
@@ -18,7 +20,7 @@ use crate::talk;
 use crate::words;
 
 /// The engine's own screens. They are files like those of an author, who can replace them all.
-const OWN: [(&str, &str); 19] = [
+const OWN: [(&str, &str); 22] = [
     ("title", include_str!("../screens/title.screen.json")),
     ("pause", include_str!("../screens/pause.screen.json")),
     ("bag", include_str!("../screens/bag.screen.json")),
@@ -29,6 +31,12 @@ const OWN: [(&str, &str); 19] = [
         include_str!("../screens/achievements.screen.json"),
     ),
     ("unlocked", include_str!("../screens/unlocked.screen.json")),
+    ("gallery", include_str!("../screens/gallery.screen.json")),
+    ("picture", include_str!("../screens/picture.screen.json")),
+    (
+        "music_room",
+        include_str!("../screens/music_room.screen.json"),
+    ),
     ("phone", include_str!("../screens/phone.screen.json")),
     ("language", include_str!("../screens/language.screen.json")),
     ("quit", include_str!("../screens/quit.screen.json")),
@@ -102,6 +110,8 @@ pub struct Menus {
     language: String,
     /// Whether the last screen goes away once its slot is written.
     close_then: bool,
+    /// What is heard in the music room.
+    room: Option<Room>,
 }
 
 impl std::fmt::Debug for Menus {
@@ -165,6 +175,7 @@ pub fn preview(
     data.extend(slots);
     data.extend(history::values(play, &own));
     data.extend(goals::values(play));
+    data.extend(extras::values(play, &own, None));
     data.extend(bag::values(play));
     data.extend(mods::values(play, &own));
     data.extend(talk::now(play, &own));
@@ -268,6 +279,14 @@ pub(crate) fn always(play: &Play) -> Data {
         (
             "has_achievements",
             Value::Bool(play.goals().all().len() > 0),
+        ),
+        (
+            "has_gallery",
+            Value::Bool(!play.extras().pictures().is_empty()),
+        ),
+        (
+            "has_music_room",
+            Value::Bool(!play.extras().tracks().is_empty()),
         ),
     ];
     data.extend(known.map(|(name, value)| (name.to_owned(), value)));
@@ -396,6 +415,9 @@ impl Menus {
             return;
         };
         let text = |text: &str| Value::Text(text.to_owned());
+        if let Some(pages) = extras::pages(play, values) {
+            values.insert("pages".to_owned(), Value::Int(pages));
+        }
         let mut data = always(play);
         let word = |name: &str| {
             let word = data.get(&format!("word_{name}")).cloned();
@@ -406,6 +428,7 @@ impl Menus {
         data.extend(slots);
         data.extend(history::values(play, values));
         data.extend(goals::values(play));
+        data.extend(extras::values(play, values, self.room.as_ref()));
         data.extend(bag::values(play));
         data.extend(mods::values(play, values));
         let healthy = self.slots.iter().any(|slot| slot.content.is_ok());
@@ -517,6 +540,16 @@ impl Menus {
                 self.change("page", Value::Int(page));
                 return self.did(play, close);
             }
+            "listen" => {
+                let now = self.room.as_ref().map(|room| room.track);
+                let to = match action.with.get("by") {
+                    Some(Value::Int(by)) => extras::after(play, now, *by),
+                    // The one that is heard stops.
+                    _ => with("track").parse().ok().filter(|to| Some(*to) != now),
+                };
+                self.listen(play, to);
+                return self.did(play, close);
+            }
             "delete" => {
                 let done = play.delete(with("slot"));
                 self.slots = play.saves();
@@ -607,6 +640,61 @@ impl Menus {
             self.fill(play);
         }
         None
+    }
+
+    /// Plays an entry of the music room, or nothing more.
+    fn listen(&mut self, play: &mut Play, to: Option<Id>) {
+        let depth = self.open.len();
+        let was = self.room.take();
+        // Without a screen there is no room, and nobody could stop it.
+        let to = to.filter(|_| depth > 0);
+        self.room = to.and_then(|to| Room::play(play, to, depth));
+        if was.is_some() && self.room.is_none() {
+            play.listen(None);
+        }
+    }
+
+    /// Whether something is heard in the music room.
+    pub(crate) fn listens(&self) -> bool {
+        self.room.is_some()
+    }
+
+    /// Goes on with the music room, to be called again and again while something is heard there.
+    /// Tells whether another entry is heard now.
+    pub fn tend(&mut self, play: &mut Play) -> bool {
+        let Some(room) = &mut self.room else {
+            return false;
+        };
+        if self.open.len() < room.depth {
+            // The player left the room.
+            self.listen(play, None);
+            self.fill(play);
+            return true;
+        }
+        let heard = room.look(play);
+        match heard {
+            Heard::Same => return false,
+            Heard::Later => {}
+            Heard::Over => {
+                let (now, depth) = (room.track, room.depth);
+                let then = self.open.get(depth - 1);
+                let then = match then.and_then(|open| open.values.get("then")) {
+                    Some(Value::Text(then)) => then.as_str(),
+                    _ => "next",
+                };
+                let to = match then {
+                    "stop" => None,
+                    "again" => Some(now),
+                    _ => extras::after(play, Some(now), 1),
+                };
+                self.listen(play, to);
+                if let Some(room) = &mut self.room {
+                    room.depth = depth;
+                }
+            }
+        }
+        self.fill(play);
+        heard == Heard::Over
     }
 
     /// The slot that a button wanted was written, or could not be.

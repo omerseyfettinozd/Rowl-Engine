@@ -169,6 +169,39 @@ public sealed class StylesAndVariablesTests : IDisposable
     });
 
     [Fact]
+    public void A_picture_is_made_named_and_taken_away() => With<GalleryViewModel>(BuiltInPanels.Gallery, async (shell, all, inspector) =>
+    {
+        Do(all.New(), "Gallery.New");
+        await Until(() => all.Selected is not null && inspector.IsSettled && inspector.Components.Count == 2, "it is there");
+        var first = all.Selected!;
+        Assert.Equal(Words.Get("Gallery.Named", Words.Get("Gallery.Called")), inspector.Components[0].Title);
+        Assert.Equal([Words.Get("Extra.Name"), Words.Get("Extra.Images"), Words.Get("Extra.Text")], inspector.Components[0].Fields.Select(field => field.Label));
+        Field(inspector, "Extra.Name").Text = "Sahil";
+        await Until(() => all.Selected?.Name == "Sahil", "its name");
+        all.Do("duplicate");
+        await Until(() => all.Rows.Count == 2 && all.Selected?.Name == "Sahil 2", "another one");
+        all.Do("remove");
+        await Until(() => all.Rows.Count == 1 && all.Rows[0].Id == first.Id, "it is gone");
+    });
+
+    [Fact]
+    public void Music_of_the_story_is_offered_for_the_music_room() => With<MusicRoomViewModel>(BuiltInPanels.MusicRoom, async (shell, all, inspector) =>
+    {
+        var folder = Path.Combine(shell.Services!.Project.Folder!, "assets", "audio");
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Path.Combine(folder, "deniz_sesi.ogg"), "OggS"u8.ToArray());
+        await File.WriteAllBytesAsync(Path.Combine(folder, "kimse.ogg"), "OggS"u8.ToArray());
+        await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "add_object", ["scene"] = GameFolder.Scene, ["name"] = "Müzik", ["components"] = new JsonArray(new JsonObject { ["type"] = "rowl.music", ["data"] = new JsonObject { ["track"] = "asset:audio/deniz_sesi.ogg" } }) }));
+        await Until(() => all.New().Count == 2, "an offer");
+        var offer = Assert.Single(all.New()[1].Inside!);
+        Assert.Equal("deniz_sesi.ogg", offer.Name);
+        offer.Run!();
+        await Until(() => all.Selected?.Name == "Deniz sesi" && inspector.IsSettled && inspector.Components.Count == 2, "it is there");
+        Assert.Equal("asset:audio/deniz_sesi.ogg", Assert.Single((await shell.Services.Project.OutlineAsync()).Tracks).Track);
+        await Until(() => all.New().Count == 1, "it is not offered again");
+    });
+
+    [Fact]
     public void A_chat_is_made_named_and_taken_away() => With<ChatsViewModel>(BuiltInPanels.Chats, async (shell, all, inspector) =>
     {
         Do(all.New(), "Chats.New");

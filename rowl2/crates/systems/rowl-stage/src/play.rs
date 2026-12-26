@@ -6,22 +6,26 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rowl_anim::{AnimModule, Motions};
-use rowl_audio::{AudioModule, Mouth, Read, Silence, Speaker};
+use rowl_audio::{AudioModule, Filter, Mouth, Music, Playhead, Read as Open, Silence, Speaker};
 use rowl_game::{Files, Game, GameError, Shelf};
 use rowl_l10n::{Catalog, Languages};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
 use rowl_platform::{AchievementSink, MemoryStorage, Storage};
 use rowl_render::{RenderModule, SceneView};
 use rowl_runtime::{Runtime, RuntimeBuilder, TelemetryEvents};
-use rowl_save::{PlayerSettings, ReadLines, SaveFiles, SaveSetup, Slot, Unlocked};
+use rowl_save::{
+    NowPlaying, PlayerSettings, ReadLines, SaveFiles, SaveSetup, SeenImages, Slot, Unlocked,
+};
 use rowl_schema::{ProjectSet, SchemaRegistry, Value};
 use rowl_script::Limits;
-use rowl_story::{Goals, Shown, Story, start_scene};
+use rowl_story::{ExtraKind, Extras, Goals, Shown, Story, start_scene};
 use rowl_util::Id;
 
 use crate::cast::images_of;
 use crate::fonts::Fonts;
+use crate::panel::{Read, fields};
 use crate::settings::{Settings, volumes};
+use crate::talk::component;
 
 /// The slot that is written when the player leaves.
 pub(crate) const AUTO: &str = "auto";
@@ -47,7 +51,7 @@ pub struct Setup {
     /// The languages the device is set to, the best first. A player who chose one has that.
     pub languages: Vec<String>,
     /// Makes who plays the sounds, out of what reads their files.
-    pub speaker: Box<dyn FnOnce(Read) -> Box<dyn Speaker>>,
+    pub speaker: Box<dyn FnOnce(Open) -> Box<dyn Speaker>>,
 }
 
 /// Where an author begins to play.
@@ -97,6 +101,9 @@ pub struct Play {
     /// The achievements that the player was not told of yet.
     unlocked: Arc<Mutex<Vec<Id>>>,
     goals: Goals,
+    extras: Extras,
+    /// What was seen or heard and not noted when it was looked at last.
+    met: BTreeSet<String>,
     /// Those that were reached and not noted when they were looked at last.
     reached: Vec<Id>,
     problems: Problems,
@@ -161,7 +168,7 @@ impl EventSink for Listener {
             "rowl.save.written" => {
                 *locked(&self.saves) = Some(text("slot").to_owned());
             }
-            "rowl.extra.unlocked" => {
+            "rowl.extra.unlocked" if text("kind") == "achievement" => {
                 locked(&self.unlocked).extend(text("id").parse::<Id>().ok());
             }
             "rowl.save.loaded" => {
@@ -199,7 +206,7 @@ fn engine(
     game: &Game,
     files: &Files,
     saves: SaveSetup,
-    speaker: Box<dyn FnOnce(Read) -> Box<dyn Speaker>>,
+    speaker: Box<dyn FnOnce(Open) -> Box<dyn Speaker>>,
 ) -> Result<(RuntimeBuilder, [u32; 2]), GameError> {
     let info = game.project().project();
     let size = info.map_or([1920, 1080], |info| info.resolution);
@@ -283,6 +290,7 @@ impl Play {
             "rowl.story.start",
             place.into_iter().flatten().chain([values]),
         );
+        self.forget_met();
         self.step(0.0);
     }
 
@@ -355,13 +363,17 @@ impl Play {
             written,
             unlocked,
             goals: Goals::default(),
+            extras: Extras::default(),
+            met: BTreeSet::new(),
             reached: Vec::new(),
             problems,
             known: false,
             letters: 1.0,
         };
         if let Some(story) = play.story() {
+            let extras = Extras::new(&play.project, story.book());
             play.goals = Goals::new(&play.project, story.book());
+            play.extras = extras;
         }
         // The settings of the player are read before anything is heard.
         play.step(0.0);
@@ -559,13 +571,68 @@ impl Play {
             .into_iter()
             .flat_map(|story| self.goals.reached(story));
         let new = reached.map(|own| own.id);
+        // The gallery and the music room as well.
+        let new = new.chain(
+            self.story()
+                .filter(|story| story.scene().is_some())
+                .into_iter()
+                .flat_map(|story| self.extras.reached(story))
+                .map(|own| own.id),
+        );
         let new: Vec<Id> = new.filter(|id| !unlocked.contains_key(id)).collect();
         // With a save that somebody changed they are never noted; once is enough to find out.
-        let is_new = !new.is_empty() && new != self.reached;
+        let mut is_new = !new.is_empty() && new != self.reached;
         self.reached = new;
+        let met = self.newly_met();
+        if !met.is_empty() && met != self.met {
+            is_new = true;
+            for asset in &met {
+                self.emit("rowl.extra.met", [("asset", Value::Text(asset.clone()))]);
+            }
+        }
+        self.met = met;
         if is_new && let Err(error) = self.runtime.frame(0.0) {
             tracing::error!("the game had to stop: {}", error.message);
         }
+    }
+
+    /// With another story what opens nothing now may open something.
+    fn forget_met(&mut self) {
+        self.reached.clear();
+        self.met.clear();
+    }
+
+    /// What can be seen and heard now, and opens something that is not open yet.
+    fn newly_met(&self) -> BTreeSet<String> {
+        let Some(story) = self.story() else {
+            return BTreeSet::new();
+        };
+        let Some(scene) = story.scene().filter(|_| !self.extras.all().is_empty()) else {
+            return BTreeSet::new();
+        };
+        let mut met: BTreeSet<&str> = self.view().map(SceneView::images).unwrap_or_default();
+        let resources = &self.runtime.assembly().resources;
+        let playing = resources.get::<NowPlaying>();
+        let playing = playing.iter().flat_map(|playing| playing.0.values());
+        met.extend(playing.map(|playing| playing.asset.as_str()));
+        // A picture that somebody sends.
+        met.extend(story.line().and_then(|line| {
+            let (data, _) = component(scene, line.component)?;
+            let line = Read(Some(data)).list("lines").get(line.index);
+            Some(fields(line).text("picture")).filter(|picture| !picture.is_empty())
+        }));
+        let opens = |asset: &&str| {
+            self.extras.met(asset).any(|own| {
+                let seen = self.seen_images(own.id);
+                match own.kind {
+                    ExtraKind::Picture if seen.is_some() => {
+                        seen.is_some_and(|seen| seen.iter().all(|seen| seen != asset))
+                    }
+                    _ => !self.unlocked().contains_key(&own.id),
+                }
+            })
+        };
+        met.into_iter().filter(opens).map(str::to_owned).collect()
     }
 
     fn send(&mut self, event: &str, data: Option<(&str, String)>) {
@@ -681,6 +748,7 @@ impl Play {
     pub fn resume(&mut self, slot: &str) -> bool {
         let before = self.loads.load(Ordering::Relaxed);
         self.load(slot);
+        self.forget_met();
         self.step(0.0);
         self.loads.load(Ordering::Relaxed) != before
     }
@@ -764,7 +832,43 @@ impl Play {
         &self.goals
     }
 
-    /// Those that the player has, with the UTC time.
+    /// The gallery and the music room of the game.
+    pub fn extras(&self) -> &Extras {
+        &self.extras
+    }
+
+    /// The images that the player has seen of an entry of the gallery, if they open one by one.
+    pub(crate) fn seen_images(&self, id: Id) -> Option<&[String]> {
+        let seen = self.runtime.assembly().resources.get::<SeenImages>()?;
+        seen.0.get(&id).map(Vec::as_slice)
+    }
+
+    /// Plays music that does not belong to the story, whose own waits until there is `None`.
+    pub(crate) fn listen(&mut self, asset: Option<String>) {
+        // Where its own music is now is noted in a frame.
+        self.step(0.0);
+        let waits = self.runtime.assembly().resources.get::<NowPlaying>();
+        let waits = waits.cloned().unwrap_or_default();
+        let music = asset.map(|asset| Music {
+            asset,
+            from: 0.0,
+            gain: 1.0,
+            looped: false,
+            filter: Filter::None,
+        });
+        if let Some(mouth) = self.runtime.resource_mut::<Mouth>() {
+            mouth.listen(music, &waits);
+        }
+    }
+
+    /// Where the music of [`Play::listen`] is.
+    pub(crate) fn heard(&self) -> Option<Playhead> {
+        let mouth = self.runtime.assembly().resources.get::<Mouth>()?;
+        mouth.heard()
+    }
+
+    /// Those that the player has, with the UTC time, and what is open in the gallery and the music
+    /// room.
     pub fn unlocked(&self) -> &BTreeMap<Id, String> {
         static NONE: BTreeMap<Id, String> = BTreeMap::new();
         let unlocked = self.runtime.assembly().resources.get::<Unlocked>();
