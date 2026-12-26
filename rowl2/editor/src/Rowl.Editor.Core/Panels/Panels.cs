@@ -61,6 +61,9 @@ public interface IEditorServices
     /// <summary>The keys that an action has now, by its id; people can choose others.</summary>
     Func<string, string> KeysOf { get; }
 
+    /// <summary>Everything that can be done now. Languages, plugins and authors change it.</summary>
+    Func<IReadOnlyList<NamedKeys>> Actions { get; }
+
     /// <summary>What somebody chose for the whole editor; null where nothing is kept.</summary>
     SettingsService? Settings { get; }
 }
@@ -88,6 +91,8 @@ public sealed record EditorServices(
     private ShareRoom? shares;
 
     public ShareRoom Shares => shares ??= new(Project, Events, ShareKeys.Beside(Places.Key));
+
+    public Func<IReadOnlyList<NamedKeys>> Actions { get; init; } = () => [];
 
     public Func<string, string> KeysOf { get; init; } = _ => "";
 

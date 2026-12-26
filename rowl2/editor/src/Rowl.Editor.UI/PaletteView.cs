@@ -147,7 +147,7 @@ public sealed class PaletteView : Panel
     {
         Control icon = item.Picture is null ? new Icon { Kind = item.Icon } : new Thumb(item.Picture, item.Icon) { Width = 34, Height = 26 };
         icon.Margin = new Thickness(0, 0, 10, 0);
-        var keys = new TextBlock { Text = Keyboard.InWords(item.Keys), Classes = { "quiet" }, VerticalAlignment = VerticalAlignment.Center };
+        var keys = new TextBlock { Text = KeyNames.Of(item.Keys), Classes = { "quiet" }, VerticalAlignment = VerticalAlignment.Center };
         var detail = new TextBlock { Text = item.Detail, Classes = { "quiet" }, Margin = new Thickness(12, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(keys, Dock.Right);

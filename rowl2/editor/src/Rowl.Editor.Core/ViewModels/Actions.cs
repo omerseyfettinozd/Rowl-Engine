@@ -34,6 +34,9 @@ public sealed class ActionRegistry
     public IReadOnlyDictionary<string, string> Chosen { get; set; } = new Dictionary<string, string>();
 
     /// <summary>What an action listens to now.</summary>
+    /// <summary>All of them as somebody reads them.</summary>
+    public IReadOnlyList<NamedKeys> Named => [.. All.Select(one => new NamedKeys(one.Id, one.Name, KeysOf(one)))];
+
     public string KeysOf(EditorAction action) => Chosen.GetValueOrDefault(action.Id) ?? action.Keys;
 
     /// <summary>

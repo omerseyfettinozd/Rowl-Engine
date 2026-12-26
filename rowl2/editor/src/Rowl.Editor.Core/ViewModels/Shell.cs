@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Rowl.Bridge;
 using Rowl.Editor.Core.Models;
+using Rowl.Editor.Core.Guides;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Exporting;
@@ -97,10 +98,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void AddActions()
     {
         Actions = new ActionRegistry { Chosen = Actions?.Chosen ?? new Dictionary<string, string>() };
-        foreach (var (id, keys) in new[] { ("palette", "Ctrl+K"), ("open", "Ctrl+O"), ("settings", "Ctrl+OemComma"), ("lessons", "F1") })
+        foreach (var (id, keys) in new[] { ("palette", "Ctrl+K"), ("open", "Ctrl+O"), ("settings", "Ctrl+OemComma"), ("lessons", "Shift+F1") })
         {
             Actions.Add(id, keys, () => Asked?.Invoke(id));
         }
+        Actions.Add("guide", "F1", ShowGuide);
         Actions.Add("home", "", Leave, () => session is not null && Shelf is not null);
         Actions.Add("undo", "Ctrl+Z", () => UndoCommand.Execute(null), () => UndoCommand.CanExecute(null));
         Actions.Add("redo", "Ctrl+Y|Ctrl+Shift+Z", () => RedoCommand.Execute(null), () => RedoCommand.CanExecute(null));
@@ -159,6 +161,21 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var main = BuiltInPanels.MainOf(desk.Now);
         return main is null || desk.Now.Has(panel) ? desk.Open(panel, Room) : desk.OpenIn(panel, main);
     });
+
+    /// <summary>The guide, at what helps where the author is. Without a project there are no panels, so it stands in front.</summary>
+    private void ShowGuide()
+    {
+        if (services is null)
+        {
+            Asked?.Invoke("guide");
+            return;
+        }
+        if (Desk.Now.Focus is { } focus && focus != BuiltInPanels.Guide)
+        {
+            services.Selection.Bring(new Subject(GuideBook.PageOf(focus)), BuiltInPanels.Guide);
+        }
+        ShowBeside(BuiltInPanels.Guide);
+    }
 
     /// <summary>Begins where the author is; a game that runs stands still or goes on.</summary>
     private void PlayOrPause()
@@ -258,6 +275,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Places = Places,
             Settings = Settings,
+            Actions = () => Actions.Named,
             KeysOf = id => Actions.All.FirstOrDefault(one => one.Id == id) is { } action ? Actions.KeysOf(action) : "",
         };
         var issues = services.Issues;
@@ -439,6 +457,7 @@ public static class BuiltInPanels
     public const string Game = "rowl.game";
     public const string Export = "rowl.export";
     public const string Share = "rowl.share";
+    public const string Guide = "rowl.guide";
 
     /// <summary>The panel that a workspace is there for.</summary>
     public static string? MainOf(Workspace one) => Main.FirstOrDefault(one.Has);
@@ -541,5 +560,7 @@ public static class BuiltInPanels
             Share, "Panel.Share", "People", services => new ShareViewModel(services)));
         registry.Add(new PanelDescriptor(
             Log, "Panel.Log", "Terminal", services => new LogViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Guide, "Panel.Guide", "Book", services => new GuidePanelViewModel(services)));
     }
 }

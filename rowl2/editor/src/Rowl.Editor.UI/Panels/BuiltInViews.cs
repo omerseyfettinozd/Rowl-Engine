@@ -34,6 +34,7 @@ public static class BuiltInViews
         views.Add(BuiltInPanels.Share, model => new ShareView((ShareViewModel)model));
         views.Add(BuiltInPanels.Game, model => new GameView((GameViewModel)model));
         views.Add(BuiltInPanels.Log, model => new LogView((LogViewModel)model));
+        views.Add(BuiltInPanels.Guide, model => new GuideView(((GuidePanelViewModel)model).Guide));
         views.Add(BuiltInPanels.Scene, model =>
         {
             var scene = (SceneViewModel)model;

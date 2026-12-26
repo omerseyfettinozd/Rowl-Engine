@@ -99,6 +99,7 @@ public sealed class Icon : Control
         ["Choice"] = new("M3 4h10M3 8h6M3 12h8"),
         ["Close"] = new("M4 4l8 8M12 4l-8 8"),
         ["Code"] = new("M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3.5L7 12.5"),
+        ["Copy"] = new("M6 5.5h7.5v8H6zM10 5.5v-3H2.5v8H6"),
         ["Commit"] = new("M5.5 8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0zM1.5 8h4M10.5 8h4"),
         ["Cond"] = new("M8 2l6 6-6 6-6-6z"),
         ["Desktop"] = new("M2.5 2.5h11a1 1 0 0 1 1 1v6.5a1 1 0 0 1 -1 1h-11a1 1 0 0 1 -1 -1v-6.5a1 1 0 0 1 1 -1zM6 14h4M8 11v3"),

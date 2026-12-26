@@ -37,7 +37,7 @@ public static partial class Words
         {
             Built[Fallback] = Made(Fallback, JsonSerializer.Deserialize(english, WordsJson.Default.DictionaryStringString)!, false);
         }
-        foreach (var file in assembly.GetManifestResourceNames().Where(name => name.EndsWith(".json", StringComparison.Ordinal) && !name.StartsWith("templates", StringComparison.Ordinal)))
+        foreach (var file in assembly.GetManifestResourceNames().Where(name => name.EndsWith(".json", StringComparison.Ordinal) && !name.Contains('/')))
         {
             using var stream = assembly.GetManifestResourceStream(file)!;
             var code = Path.GetFileNameWithoutExtension(file);
@@ -67,6 +67,9 @@ public static partial class Words
 
     /// <summary>Whether there are words for it at all.</summary>
     public static bool Has(string key) => now.All.ContainsKey(key) || Built[Fallback].All.ContainsKey(key);
+
+    /// <summary>The keys that begin like this, such as <c>State.</c>, in the order of the file.</summary>
+    internal static IEnumerable<string> Under(string start) => Built[Fallback].All.Keys.Where(key => key.StartsWith(start, StringComparison.Ordinal));
 
     public static string Get(string key, params object[] parts) =>
         string.Format(CultureInfo.CurrentCulture, Get(key), parts);

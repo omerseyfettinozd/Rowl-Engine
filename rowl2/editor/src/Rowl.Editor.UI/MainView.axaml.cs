@@ -152,7 +152,8 @@ public sealed partial class MainView : UserControl
         menu.Items.Add(DeskView.Item("Search", Words.Get("Action.palette"), "", () => OnAsked("palette")));
         menu.Items.Add(DeskView.Item("Popout", Words.Get("Action.export"), "", () => OnExport(null, what)));
         menu.Items.Add(DeskView.Item("Settings", Words.Get("App.Settings"), "", () => OnAsked("settings")));
-        menu.Items.Add(DeskView.Item("Book", Words.Get("Action.lessons"), "", () => OnAsked("lessons")));
+        menu.Items.Add(DeskView.Item("Book", Words.Get("Action.guide"), "", () => shell.Actions.Find("guide").TryRun()));
+        menu.Items.Add(DeskView.Item("Flag", Words.Get("Action.lessons"), "", () => OnAsked("lessons")));
         menu.ShowAt(More);
     }
 
@@ -333,6 +334,10 @@ public sealed partial class MainView : UserControl
                 returnTo = window?.FocusManager?.GetFocusedElement() as Control;
                 Front.Child = new LessonList(lessons, CloseFront);
                 break;
+            case "guide" when Front.Child is null:
+                returnTo = window?.FocusManager?.GetFocusedElement() as Control;
+                Front.Child = new GuideDialog(new GuideViewModel(() => shell.Actions.Named), CloseFront);
+                break;
             case "palette" when Front.Child is null:
                 returnTo = window?.FocusManager?.GetFocusedElement() as Control;
                 Front.Child = new PaletteView(new PaletteList(shell), CloseFront);
@@ -488,7 +493,9 @@ public sealed partial class MainView : UserControl
     /// </summary>
     private void OnKeyFirst(object? sender, KeyEventArgs what)
     {
-        if ((what.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None && Front.Child is null)
+        // Where nothing has the focus yet, no box is asked, and it would never come here again.
+        var isAlone = what.Source == window;
+        if ((isAlone || (what.KeyModifiers & ~KeyModifiers.Shift) != KeyModifiers.None) && Front.Child is null)
         {
             Run(what);
         }

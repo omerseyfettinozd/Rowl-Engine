@@ -43,6 +43,12 @@ public abstract class MiddleDialog : Panel
         set => dialog.Child = value;
     }
 
+    /// <summary>As high as there is room, whatever stands in it now.</summary>
+    protected bool IsTall
+    {
+        set => dialog.VerticalAlignment = value ? VerticalAlignment.Stretch : VerticalAlignment.Center;
+    }
+
     protected abstract Control First { get; }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

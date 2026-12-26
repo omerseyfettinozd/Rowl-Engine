@@ -3359,6 +3359,95 @@ public sealed class EditorTests : IDisposable
         Assert.True(Named<Button>("Close").Bounds.Height >= 44);
     }
 
+    [AvaloniaFact]
+    public async Task The_guide_helps_where_the_author_is()
+    {
+        void Settle()
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+        }
+        // Without a project there are no panels; it stands in front, and goes with Escape.
+        window.KeyPressQwerty(PhysicalKey.F1, RawInputModifiers.None);
+        Settle();
+        Assert.Single(All<GuideDialog>());
+        Look("guide-home");
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Settle();
+        Assert.Empty(All<GuideDialog>());
+
+        await Open();
+        Click(Tab(BuiltInPanels.Objects));
+        Settle();
+        window.KeyPressQwerty(PhysicalKey.F1, RawInputModifiers.None);
+        Settle();
+        var guide = Panel<GuidePanelViewModel>(BuiltInPanels.Guide).Guide;
+        Assert.Equal("stage", guide.Page.Id);
+        Look("guide-beside");
+
+        // Another panel, another page. The same key while it is in front changes nothing.
+        window.KeyPressQwerty(PhysicalKey.F1, RawInputModifiers.None);
+        Settle();
+        Assert.Equal("stage", guide.Page.Id);
+
+        // A link in the middle of a sentence is a button.
+        var link = All<Button>().First(one => one.Classes.Contains("link"));
+        link.BringIntoView();
+        Settle();
+        Look("guide-link");
+        Click(link);
+        Settle();
+        Assert.NotEqual("stage", guide.Page.Id);
+        Click(Named<Button>("GuideBack"));
+        Settle();
+        Assert.Equal("stage", guide.Page.Id);
+
+        shell.Arrange(desk => desk.GoTo("write"));
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Guide, shell.Room));
+        shell.Actions.Find("full").TryRun();
+        Settle();
+        foreach (var id in new[] { "write", "sound", "variables", "ref-tags", "ref-components", "mod-plugin" })
+        {
+            Assert.True(guide.Go(id));
+            Settle();
+            Look($"guide-{id}");
+        }
+        var search = Named<TextBox>("GuideSearch");
+        Click(search);
+        window.KeyTextInput("zar");
+        Settle();
+        Look("guide-found");
+        Assert.NotEmpty(guide.Found!);
+        window.KeyTextInput(" at");
+        Settle();
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Settle();
+        Assert.Equal(("scripts", ""), (guide.Page.Id, search.Text));
+        // It is at the heading, not at the top.
+        Assert.True(Named<ScrollViewer>("GuidePage").Offset.Y > 100);
+
+        (window.MinWidth, window.Width) = (0, 360);
+        window.Classes.Add("touch");
+        Settle();
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Guide, shell.Room));
+        guide.Go("play");
+        Settle();
+        Look("guide-phone");
+        Named<ScrollViewer>("GuidePage").Offset = new Vector(0, 520);
+        Settle();
+        Look("guide-phone-table");
+        Click(Named<Avalonia.Controls.Primitives.ToggleButton>("GuideContents"));
+        Settle();
+        Look("guide-phone-contents");
+        Assert.False(Named<ScrollViewer>("GuidePage").IsVisible);
+        Click(All<Button>().Single(one => Avalonia.Automation.AutomationProperties.GetName(one) == "Karakterler" && one.Classes.Contains("row")));
+        Settle();
+        Assert.Equal("characters", guide.Page.Id);
+        Assert.True(Named<ScrollViewer>("GuidePage").IsVisible);
+        Assert.All(All<GuideView>().Single().GetVisualDescendants().OfType<TextBlock>().Where(one => one.IsEffectivelyVisible), one => Assert.True(one.TranslatePoint(new Point(one.Bounds.Width, 0), window)!.Value.X <= 361, one.Text));
+    }
+
     /// <summary>How wide something is on the screen.</summary>
     private static double Seen(Visual what)
     {

@@ -55,7 +55,7 @@ public sealed class KeyBox : Button
     private void Listen(bool now)
     {
         listening = now;
-        var words = Keys.Length == 0 ? Words.Get("Settings.Keys.None") : Keyboard.InWords(Keys);
+        var words = Keys.Length == 0 ? Words.Get("Settings.Keys.None") : KeyNames.Of(Keys);
         Content = now ? Words.Get("Settings.Keys.Press") : words;
         Classes.Set("primary", now);
         AutomationProperties.SetName(this, Words.Get("Settings.Keys.Change", (DataContext as KeyRow)?.Name ?? ""));

@@ -60,21 +60,6 @@ public static class Keyboard
         return string.Join('+', parts);
     }
 
-    /// <summary>The keys as they are written on the keyboard.</summary>
-    public static string InWords(string keys) => string.Join(", ", keys.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(one =>
-        string.Join('+', one.Split('+').Select(part => part switch
-        {
-            "Ctrl" when Command == KeyModifiers.Meta => "⌘",
-            "Alt" when Command == KeyModifiers.Meta => "⌥",
-            "Meta" => Command == KeyModifiers.Meta ? "⌃" : "Win",
-            "Space" or "Left" or "Right" or "Up" or "Down" => Words.Get($"Key.{part}"),
-            "OemComma" => ",",
-            "OemPeriod" => ".",
-            "OemPlus" => "+",
-            "OemMinus" => "-",
-            _ => part.StartsWith("Oem", StringComparison.Ordinal) ? part[3..] : part,
-        }))));
-
     /// <summary>On a Mac another key is held for what is held with Ctrl elsewhere.</summary>
     internal static KeyModifiers Command => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 

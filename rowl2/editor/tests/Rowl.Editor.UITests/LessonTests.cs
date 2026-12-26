@@ -434,7 +434,7 @@ public sealed class LessonTests : IDisposable
         // Escape closes it, and its keys open it.
         window.KeyPress(Avalonia.Input.Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Assert.Null(Named<LessonList>());
-        window.KeyPress(Avalonia.Input.Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
+        window.KeyPress(Avalonia.Input.Key.F1, RawInputModifiers.Shift, PhysicalKey.F1, null);
         window.UpdateLayout();
         list = Named<LessonList>()!;
         Click(list.GetVisualDescendants().OfType<Button>().First(one => (Avalonia.Automation.AutomationProperties.GetName(one) ?? "").StartsWith(Words.Get("Lesson.choice"), StringComparison.Ordinal)));

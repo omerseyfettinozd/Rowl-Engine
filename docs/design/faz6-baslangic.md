@@ -37,7 +37,7 @@
 | 133 ✓ | Blok betik: panel | Koşul → eylem satırları, klavye ve dokunma; koda dönüştürme |
 | 134 ✓ | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
 | 135 ✓ | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
-| 136 | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
+| 136 ✓ | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
 | 137 | Vitrin oyunu ve yeni şablonlar | `vitrin-oyunu.md` kapsamı; bot bütün sonları gezer, her platformda açılır |
 | 138 | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu, emeklilik için Chaple'a tek sayfa |
 
@@ -54,7 +54,8 @@
 | 132 | `681ee1f` | Blok betik çekirdeği, `rowl.var_change`; kapı 17/17 |
 | 133 | `6caa195` | Blok paneli, bloklarla koşul; kapı 17/17 |
 | 134 | `1a5e048` | Erişilebilirlik: ekran okuyucu, parlama uyarısı, yazıların yeri, editörde klavye turu; kapı 17/17 |
-| 135 | bu commit | Editör cilası: yakınlaştırma, çoklu seçim, ses aygıtı bildirimi, lisans listesi |
+| 135 | `4e828aa` | Editör cilası: yakınlaştırma, çoklu seçim, ses aygıtı bildirimi, lisans listesi |
+| 136 | bu commit | Rehberler: yazar, oyuncu, modcu ve başvuru sayfaları; editörde F1 ve `rowl2/guide/` klasöründe; iki dil |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -166,3 +167,13 @@
 - **Lisanslar:** `cargo xtask notices <dosya> --editor <kitaplık listesi>` editördeki bütün Rust, .NET ve yazı tipi parçalarının koşullarını yazar (libgit2'nin `COPYING` metni içinde). `release.sh` bunu `NOTICES.txt`, editörün kendi lisansını `LICENSE.txt` olarak yanına koyar; Android'de uygulamanın içindedir. Ayarlar → Lisanslar'dan okunur. Lisansı bulunamayan parça yayını durdurur.
 - **Düzeltme:** oyunların `NOTICES.txt` dosyasında yazı tiplerinin lisansı (OFL) eksikti; artık var.
 - **Sınır:** iki parmak yalnız öykünmeyle sınandı. Aygıtı gerçekten çekip takma denenmedi; aygıtsız başlatma ve geri gelme sınandı.
+
+### İş 136: rehberler (2026-12-27)
+
+- **Nerede:** editörde Rehber paneli; F1 bulunulan panelin sayfasını açar, dersler Shift+F1'e geçti. Proje kapalıyken rehber ana ekranın önünde açılır. Aynı sayfalar `rowl2/guide/{tr,en}/` altında dosya olarak da durur.
+- **Kaynak:** `editor/src/Rowl.Editor.Core/Guides/{tr,en}/*.md`. Düğme, panel ve tuş adları metne yazılmaz, `{{Panel.Scene}}`, `{{key:play}}`, `{{player:save}}` ile konur; adı değişen düğme rehberde de değişir, tuşlar yazarın seçtikleridir.
+- **Üretilen sayfalar:** bileşenler, betik işlevleri, ekran parçaları, dosyalar ve kısayollar `api/rowl-api.json`, `schemas/` ve editörün eylemlerinden yapılır. Her birinin ne işe yaradığı `about.md` içindedir; motora eklenen bir şey orada anlatılmazsa sınama düşer.
+- **Sınamalar (`GuideTests`):** olmayan ad, kırık bağlantı, iki dilin farklı yapısı, eski kalmış `rowl2/guide/` dosyası hata verir. Metin değişince `ROWL_BLESS=1` ile koşulur.
+- **Arama:** sözcüğün başına bakar; Türkçe işaretler yazılmasa da bulur.
+- **Dar ekranda** içindekiler ayrı açılır, üç ve daha çok sütunlu tablolar satır satır yazılır.
+- **Düzeltme:** hiçbir şey seçili değilken tek başına basılan kısayollar (F1 gibi) çalışmıyordu.

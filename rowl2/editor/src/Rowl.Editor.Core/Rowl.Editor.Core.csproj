@@ -4,6 +4,10 @@
     <ProjectReference Include="../Rowl.Bridge/Rowl.Bridge.csproj" />
     <InternalsVisibleTo Include="Rowl.Editor.Core.Tests" />
     <EmbeddedResource Include="Lessons/**/*" LogicalName="lesson/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="Guides/**/*.md" LogicalName="guide/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../api/rowl-api.json" LogicalName="guide/api.json" />
+    <EmbeddedResource Include="../../../schemas/*.json" LogicalName="guide/schemas/%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../crates/systems/rowl-l10n/words/*.json" LogicalName="guide/player/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Strings/*.json" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../../templates/**/*" LogicalName="templates/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
