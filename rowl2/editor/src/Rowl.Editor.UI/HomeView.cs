@@ -13,11 +13,13 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Core.ViewModels.Lessons;
 using Rowl.Editor.UI.Lessons;
+using Rowl.Editor.UI.Panels;
 using Rowl.Editor.UI.Theme;
 
 namespace Rowl.Editor.UI;
@@ -32,6 +34,14 @@ public sealed class HomeView : UserControl
     private readonly TextBox name = new();
     private readonly TextBlock called = new() { Text = Words.Get("Home.Name"), Classes = { "second" } };
     private readonly StackPanel whose = new() { Spacing = 8 };
+    private readonly Border joiner = new() { Name = "Joiner", Classes = { "panel" }, Padding = new Thickness(16) };
+    private readonly ShareFields shared;
+    private readonly ProgressBar coming = new() { Name = "JoinProgress", Minimum = 0, Maximum = 1, Height = 4, MinWidth = 0 };
+    private readonly Button stop = new() { Name = "JoinStop", Content = Words.Get("Share.Stop") };
+    private readonly Button cancel = new() { Name = "JoinCancel", Content = Words.Get("Home.Cancel") };
+    private readonly WrapPanel notice = new() { Name = "HomeNotice", ItemSpacing = 12, LineSpacing = 6 };
+    private readonly TextBlock failed = new() { Name = "JoinFailed", Classes = { "warning" }, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock fetching = new() { Name = "JoinStep", Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
 
     public HomeView(HomeViewModel model, IProjectPicker projects, Action openFolder, LessonRoom lessons, Action showLessons)
     {
@@ -39,12 +49,27 @@ public sealed class HomeView : UserControl
         DataContext = model;
         var open = new Button { Name = "OpenFolder", Content = Words.Get("App.Open"), VerticalAlignment = VerticalAlignment.Top };
         open.Click += (_, _) => openFolder();
-        DockPanel.SetDock(open, Dock.Right);
+        var together = new Button { Name = "OpenShared", Content = Words.Get("Home.Shared"), Command = model.OpenSharedCommand };
+        ToolTip.SetTip(together, Words.Get("Home.SharedHint"));
+        AutomationProperties.SetHelpText(together, Words.Get("Home.SharedHint"));
+        open.HorizontalAlignment = together.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var ways = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Top, Children = { open, together } };
+        DockPanel.SetDock(ways, Dock.Right);
+        shared = new(
+            (nameof(model.ShareAddressText), nameof(model.ShareWho), nameof(model.ShareName), nameof(model.ShareSecret)),
+            projects.IsOpen, "Share.JoinHint", () =>
+            {
+                if (model.JoinCommand.CanExecute(null))
+                {
+                    model.JoinCommand.Execute(null);
+                }
+            }, model.ForgetSecret);
         var head = new DockPanel
         {
+            HorizontalSpacing = 12,
             Children =
             {
-                open,
+                ways,
                 new StackPanel
                 {
                     Spacing = 4,
@@ -56,7 +81,7 @@ public sealed class HomeView : UserControl
                 },
             },
         };
-        all.Children.AddRange([head, Notice(), new LessonOffer(lessons, showLessons), Maker(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates(), OtherGame()]);
+        all.Children.AddRange([head, Notice(), new LessonOffer(lessons, showLessons), Maker(), Joiner(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates(), OtherGame()]);
         Content = new ScrollViewer { Content = all };
     }
 
@@ -66,6 +91,8 @@ public sealed class HomeView : UserControl
         model.PropertyChanged += OnModel;
         model.Refresh();
         ShowMaker();
+        ShowJoiner();
+        ShowNotice();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -82,10 +109,129 @@ public sealed class HomeView : UserControl
 
     private void OnModel(object? sender, PropertyChangedEventArgs what)
     {
-        if (what.PropertyName == nameof(model.IsMaking))
+        switch (what.PropertyName)
         {
-            ShowMaker();
+            case nameof(model.IsMaking):
+                ShowMaker();
+                break;
+            case nameof(model.IsJoining):
+                ShowJoiner();
+                ShowNotice();
+                if (model.IsJoining)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        joiner.BringIntoView();
+                        shared.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.Focus();
+                    });
+                }
+                break;
+            case nameof(model.Notice):
+                ShowNotice();
+                break;
+            case nameof(model.ShareAddressText) or nameof(model.HasSecret) or nameof(model.JoinStep) or nameof(model.JoinProgress) or nameof(model.IsStopping):
+                ShowJoiner();
+                break;
         }
+    }
+
+    /// <summary>What went wrong is said where somebody just pressed.</summary>
+    private void ShowNotice()
+    {
+        (notice.IsVisible, failed.IsVisible) = (model.Notice is not null && !model.IsJoining, model.Notice is not null && model.IsJoining);
+        failed.Text = model.Notice;
+        if (failed.IsVisible)
+        {
+            Dispatcher.UIThread.Post(() => failed.BringIntoView());
+        }
+    }
+
+    private void ShowJoiner()
+    {
+        joiner.IsVisible = model.IsJoining;
+        shared.Show(model.NeedsSecret, model.NeedsShareName, model.HasSecret, model.TokenPage);
+        var busy = model.JoinStep is not null;
+        (coming.IsVisible, stop.IsVisible, cancel.IsVisible, shared.IsEnabled) = (busy, busy, !busy, !busy);
+        stop.IsEnabled = !model.IsStopping;
+        (fetching.Text, fetching.IsVisible) = (model.JoinStep, busy);
+        (coming.IsIndeterminate, coming.Value) = (busy && model.JoinProgress is null, model.JoinProgress ?? 0);
+    }
+
+    /// <summary>Where a project is that others share, and where it goes here.</summary>
+    private Border Joiner()
+    {
+        AutomationProperties.SetLiveSetting(fetching, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(failed, AutomationLiveSetting.Polite);
+        AutomationProperties.SetName(coming, Words.Get("Home.Shared"));
+        stop.Click += (_, _) => _ = model.StopJoiningAsync();
+        cancel.Command = model.CloseSharedCommand;
+        joiner.KeyDown += (_, what) =>
+        {
+            if (what.Key == Key.Escape && model.CloseSharedCommand.CanExecute(null))
+            {
+                what.Handled = true;
+                model.CloseSharedCommand.Execute(null);
+            }
+        };
+        joiner.Child = new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = Words.Get("Home.Shared").TrimEnd('…'), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap },
+                shared,
+                Place(),
+                failed,
+                fetching,
+                coming,
+                new WrapPanel
+                {
+                    ItemSpacing = 8,
+                    LineSpacing = 8,
+                    Children =
+                    {
+                        new Button { Name = "Join", Content = Words.Get("Home.Fetch"), Classes = { "primary" }, Command = model.JoinCommand },
+                        stop,
+                        cancel,
+                    },
+                },
+            },
+        };
+        return joiner;
+    }
+
+    /// <summary>Where the folder of a project goes, and the way to another place.</summary>
+    private DockPanel Place()
+    {
+        var place = new Button { Content = Words.Get("Home.Change") };
+        place.Click += async (_, _) =>
+        {
+            try
+            {
+                if (TopLevel.GetTopLevel(this) is { } window && await projects.PickAsync(window, "Home.Into") is { } folder)
+                {
+                    model.Into = folder;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                model.Tell(error.Message);
+            }
+        };
+        DockPanel.SetDock(place, Dock.Right);
+        return new DockPanel
+        {
+            IsVisible = projects.IsOpen,
+            Children =
+            {
+                place,
+                new TextBlock
+                {
+                    [!TextBlock.TextProperty] = new Binding(nameof(model.Into)) { StringFormat = Words.Get("Home.Into") + ": {0}" },
+                    Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
+                },
+            },
+        };
     }
 
     private void ShowMaker()
@@ -116,17 +262,11 @@ public sealed class HomeView : UserControl
     {
         var text = new TextBlock { [!TextBlock.TextProperty] = new Binding(nameof(model.Notice)), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetLiveSetting(text, AutomationLiveSetting.Polite);
-        return new WrapPanel
-        {
-            ItemSpacing = 12,
-            LineSpacing = 6,
-            [!IsVisibleProperty] = new Binding(nameof(model.Notice)) { Converter = Avalonia.Data.Converters.ObjectConverters.IsNotNull },
-            Children =
-            {
-                text,
-                new Button { Name = "BringBack", Content = Words.Get("Home.BringBack"), Command = model.BringBackCommand, [!IsVisibleProperty] = new Binding(nameof(model.CanBringBack)) },
-            },
-        };
+        notice.Children.AddRange([
+            text,
+            new Button { Name = "BringBack", Content = Words.Get("Home.BringBack"), Command = model.BringBackCommand, [!IsVisibleProperty] = new Binding(nameof(model.CanBringBack)) },
+        ]);
+        return notice;
     }
 
     /// <summary>What a new project needs: a name, and a place where there is more than one.</summary>
@@ -162,22 +302,6 @@ public sealed class HomeView : UserControl
                 model.CancelCommand.Execute(null);
             }
         };
-        var place = new Button { Content = Words.Get("Home.Change") };
-        place.Click += async (_, _) =>
-        {
-            try
-            {
-                if (TopLevel.GetTopLevel(this) is { } window && await projects.PickAsync(window, "Home.Into") is { } folder)
-                {
-                    model.Into = folder;
-                }
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                model.Tell(error.Message);
-            }
-        };
-        DockPanel.SetDock(place, Dock.Right);
         maker.Child = new StackPanel
         {
             Spacing = 8,
@@ -187,19 +311,7 @@ public sealed class HomeView : UserControl
                 called,
                 name,
                 whose,
-                new DockPanel
-                {
-                    IsVisible = projects.IsOpen,
-                    Children =
-                    {
-                        place,
-                        new TextBlock
-                        {
-                            [!TextBlock.TextProperty] = new Binding(nameof(model.Into)) { StringFormat = Words.Get("Home.Into") + ": {0}" },
-                            Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0),
-                        },
-                    },
-                },
+                Place(),
                 new WrapPanel
                 {
                     ItemSpacing = 8,

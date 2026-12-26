@@ -3,11 +3,13 @@ use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Instant;
 
 use rowl_convert::ConvertError;
-use rowl_editor_core::{Ear, EditError, Editor, Exporting, Hear, NewMod, NotBegun, Playing};
+use rowl_editor_core::{
+    Ear, EditError, Editor, Exporting, Getting, Hear, NewMod, NotBegun, Playing, Sharing,
+};
 use rowl_stage::{Area, Frame, Placed};
 use rowl_util::Id;
 use serde::de::DeserializeOwned;
@@ -113,6 +115,7 @@ pub(crate) struct Project {
     ear: Ear,
     playing: Playing,
     exporting: Exporting,
+    sharing: Sharing,
     pub(crate) listeners: Listeners<Listener>,
     /// What could not be shown in the last picture, and where the objects are in it.
     about: Mutex<About>,
@@ -227,11 +230,13 @@ pub(crate) fn open(folder: &str) -> Outcome<u64> {
     let (ear, files) = (editor.ear(), editor.files().clone());
     let editor = Arc::new(Mutex::new(editor));
     let known = Arc::clone(&editor);
+    let sharing = Sharing::new(folder, Arc::clone(&editor));
     let project = Project {
         ear,
         editor,
         playing: Playing::new(files, move || lock(&known).texts().clone()),
         exporting: Exporting::new(folder),
+        sharing,
         listeners: Listeners::new(),
         about: Mutex::default(),
     };
@@ -261,6 +266,13 @@ pub(crate) fn begin_mod(from: &str, to: &str, about: &str) -> Outcome<String> {
     let code = begun.as_ref().err().map(NotBegun::code);
     let text = begun.err().map(|error| error.to_string());
     Ok(serde_json::json!({"error": code, "text": text}).to_string())
+}
+
+/// Brings projects of others here; there is no open project to do it.
+pub(crate) fn get(order: &str) -> Outcome<String> {
+    static GETTING: OnceLock<Getting> = OnceLock::new();
+    let state = GETTING.get_or_init(Getting::default).order(read(order)?);
+    Ok(state?.to_string())
 }
 
 pub(crate) fn close(handle: u64) -> Outcome<()> {
@@ -355,6 +367,16 @@ impl Project {
         let state = self.exporting.order(from(order)?);
         if name != "now" {
             tracing::info!(name: "editor.export", order = name, ok = state.is_ok());
+        }
+        Ok(state?.to_string())
+    }
+
+    pub(crate) fn share(&self, order: &str) -> Outcome<String> {
+        let order: Json = read(order)?;
+        let name = named(&order, "share");
+        let state = self.sharing.order(from(order)?);
+        if name != "now" {
+            tracing::info!(name: "editor.share", order = name, ok = state.is_ok());
         }
         Ok(state?.to_string())
     }

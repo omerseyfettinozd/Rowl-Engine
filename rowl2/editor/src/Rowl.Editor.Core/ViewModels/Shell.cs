@@ -126,7 +126,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             services!.Selection.Bring(new Subject("point"), BuiltInPanels.History);
             services.Events.Publish(new PanelAsked(BuiltInPanels.History));
         }, () => session is not null);
-        Actions.Add("export", "Ctrl+E", ShowExport, () => session is not null);
+        Actions.Add("export", "Ctrl+E", () => ShowBeside(BuiltInPanels.Export), () => session is not null);
+        Actions.Add("share", "", () => ShowBeside(BuiltInPanels.Share), () => session is not null);
         DeskActions.AddTo(Actions, this);
         foreach (var command in Commands)
         {
@@ -150,10 +151,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     } = [];
 
     /// <summary>In the box of whatever this workspace is for: there is room, and it is out of the way afterwards.</summary>
-    private void ShowExport() => Arrange(desk =>
+    private void ShowBeside(string panel) => Arrange(desk =>
     {
         var main = BuiltInPanels.MainOf(desk.Now);
-        return main is null || desk.Now.Has(BuiltInPanels.Export) ? desk.Open(BuiltInPanels.Export, Room) : desk.OpenIn(BuiltInPanels.Export, main);
+        return main is null || desk.Now.Has(panel) ? desk.Open(panel, Room) : desk.OpenIn(panel, main);
     });
 
     /// <summary>Begins where the author is; a game that runs stands still or goes on.</summary>
@@ -428,6 +429,7 @@ public static class BuiltInPanels
     public const string History = "rowl.history";
     public const string Game = "rowl.game";
     public const string Export = "rowl.export";
+    public const string Share = "rowl.share";
 
     /// <summary>The panel that a workspace is there for.</summary>
     public static string? MainOf(Workspace one) => Main.FirstOrDefault(one.Has);
@@ -516,6 +518,8 @@ public static class BuiltInPanels
             History, "Panel.History", "History", services => new HistoryViewModel(services)));
         registry.Add(new PanelDescriptor(
             Export, "Panel.Export", "Popout", services => new ExportViewModel(services)));
+        registry.Add(new PanelDescriptor(
+            Share, "Panel.Share", "People", services => new ShareViewModel(services)));
         registry.Add(new PanelDescriptor(
             Log, "Panel.Log", "Terminal", services => new LogViewModel(services)));
     }

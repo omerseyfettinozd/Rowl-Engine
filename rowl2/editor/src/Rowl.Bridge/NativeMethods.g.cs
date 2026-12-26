@@ -168,6 +168,29 @@ namespace Rowl.Bridge
         internal static extern RowlStatus rowl_export(ulong project, byte* order, nuint length);
 
         /// <summary>
+        ///  Works on a project together with others. `order` is JSON such as
+        ///  `{"share": "send", "who": "Ada", "secret": "…"}`; see `ShareOrder` in `rowl-editor-core` for all of
+        ///  them. It does not wait for the network: how it stands is in `rowl_answer`, with an `error` if
+        ///  something is wrong.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_share", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_share(ulong project, byte* order, nuint length);
+
+        /// <summary>
+        ///  Brings a project here that others share. `order` is JSON such as
+        ///  `{"get": "start", "address": "…", "folder": "…", "who": "Ada"}`; see `GetOrder` in
+        ///  `rowl-editor-core` for all of them. Otherwise it is as `rowl_share`.
+        ///
+        ///  # Safety
+        ///  See the promise of the caller in the description of the library.
+        /// </summary>
+        [DllImport(__DllName, EntryPoint = "rowl_get", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern RowlStatus rowl_get(byte* order, nuint length);
+
+        /// <summary>
         ///  The newest picture of the game that is played: row by row from the top, four bytes for each pixel.
         ///  `about` has three numbers: that of the picture, its width and its height. `Nothing` means that
         ///  there is none after the one with the number `after`.

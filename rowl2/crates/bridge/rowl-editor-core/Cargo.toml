@@ -17,6 +17,7 @@ rowl-platform.workspace = true
 rowl-render.workspace = true
 rowl-schema.workspace = true
 rowl-script.workspace = true
+rowl-share.workspace = true
 rowl-stage.workspace = true
 rowl-storybot.workspace = true
 rowl-story.workspace = true

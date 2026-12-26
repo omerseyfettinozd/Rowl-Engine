@@ -4,6 +4,7 @@ using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.Sharing;
 using Rowl.Editor.Core.Sound;
 
 namespace Rowl.Editor.Core.Panels;
@@ -54,6 +55,9 @@ public interface IEditorServices
     /// <summary>The games that are made for players.</summary>
     ExportRoom Exports { get; }
 
+    /// <summary>Working on the project with others.</summary>
+    ShareRoom Shares { get; }
+
     /// <summary>The keys that an action has now, by its id; people can choose others.</summary>
     Func<string, string> KeysOf { get; }
 }
@@ -78,6 +82,10 @@ public sealed record EditorServices(
 
     public ExportRoom Exports => exports ??= new(Project, Events, Places);
 
+    private ShareRoom? shares;
+
+    public ShareRoom Shares => shares ??= new(Project, Events, ShareKeys.Beside(Places.Key));
+
     public Func<string, string> KeysOf { get; init; } = _ => "";
 
     public void Dispose()
@@ -85,6 +93,7 @@ public sealed record EditorServices(
         issues?.Dispose();
         game?.Dispose();
         exports?.Dispose();
+        shares?.Dispose();
         Sounds.Dispose();
     }
 }

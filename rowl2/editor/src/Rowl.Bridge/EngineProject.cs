@@ -145,6 +145,35 @@ public sealed unsafe class EngineProject : IDisposable
         return Engine.Read(NativeMethods.rowl_answer);
     }
 
+    /// <summary>
+    /// Works on the project with others: <c>{"share": "about"}</c>. The answer is how that stands, as
+    /// JSON; what goes over a network is not waited for.
+    /// </summary>
+    public byte[] Share(string order)
+    {
+        var json = Given(order);
+        fixed (byte* start = json)
+        {
+            Engine.Check(NativeMethods.rowl_share(handle, start, (nuint)Encoding.UTF8.GetByteCount(order)));
+        }
+        return Engine.Read(NativeMethods.rowl_answer);
+    }
+
+    /// <summary>
+    /// Brings a project here that others share: <c>{"get": "start", "address": "…", "folder": "…"}</c>.
+    /// The answer is how that stands, as JSON; it does not wait for the end.
+    /// </summary>
+    public static byte[] Get(string order)
+    {
+        Engine.NeedVersion();
+        var json = Given(order);
+        fixed (byte* start = json)
+        {
+            Engine.Check(NativeMethods.rowl_get(start, (nuint)Encoding.UTF8.GetByteCount(order)));
+        }
+        return Engine.Read(NativeMethods.rowl_answer);
+    }
+
     /// <summary>Takes the newest picture of the game that is played.</summary>
     /// <param name="number">That of the last picture that was taken; it becomes that of this one.</param>
     /// <param name="pixels">Four bytes for each pixel, row by row; another array if this one is too small.</param>

@@ -10,6 +10,7 @@ exempt = ["xtask"]
 [owned]
 bevy_ecs = "rowl-scene"
 cpal = "rowl-audio"
+git2 = "rowl-share"
 mlua = "rowl-script"
 opusic-sys = "rowl-audio"
 glifo = "rowl-text"
@@ -139,7 +140,7 @@ same_layer = ["rowl-runtime", "rowl-game"]
 
 [crates.rowl-editor-core]
 layer = 4
-same_layer = ["rowl-pack", "rowl-storybot"]
+same_layer = ["rowl-pack", "rowl-share", "rowl-storybot"]
 
 [crates.rowl-ffi]
 layer = 4
@@ -166,6 +167,14 @@ layer = 4
 
 [crates.rowl-online]
 layer = 4
+internal = []
+
+[crates.rowl-share]
+layer = 4
+internal = ["rowl-platform", "rowl-util", "rowl-schema", "rowl-online"]
+same_layer = ["rowl-online"]
+# unsafe: settings of libgit2 that count for the whole program
+unsafe_modules = ["src/wire.rs"]
 
 [crates.rowl-player]
 layer = 5

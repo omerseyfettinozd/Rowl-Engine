@@ -26,6 +26,7 @@ public static class BuiltInViews
         views.Add(BuiltInPanels.Issues, model => new IssuesView((IssuesViewModel)model));
         views.Add(BuiltInPanels.History, model => new HistoryView((HistoryViewModel)model));
         views.Add(BuiltInPanels.Export, model => new ExportView((ExportViewModel)model));
+        views.Add(BuiltInPanels.Share, model => new ShareView((ShareViewModel)model));
         views.Add(BuiltInPanels.Game, model => new GameView((GameViewModel)model));
         views.Add(BuiltInPanels.Log, model => new LogView((LogViewModel)model));
         views.Add(BuiltInPanels.Scene, model =>

@@ -483,6 +483,22 @@ impl Editor {
         Ok(json!({"made": [], "about": ""}))
     }
 
+    /// Writes what others did as one step; `None` takes a file away.
+    pub(crate) fn bring(&mut self, files: &Writes) -> Result<(), EditError> {
+        self.refresh()?;
+        for file in files.keys() {
+            self.look_at(file)?;
+        }
+        let act = Act {
+            label: &label("bring", ""),
+            ..Act::default()
+        };
+        if self.history.run(act, files)? {
+            self.read_again(files.keys().cloned().collect())?;
+        }
+        Ok(())
+    }
+
     /// How many steps can be taken back, and how many done again.
     pub fn steps(&self) -> [usize; 2] {
         self.history.steps()

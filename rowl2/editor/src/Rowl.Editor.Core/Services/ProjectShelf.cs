@@ -224,7 +224,7 @@ public sealed class ProjectShelf(string home, string own)
     }
 
     /// <summary>Where nothing is yet.</summary>
-    private static string Free(string into, string name)
+    internal static string Free(string into, string name)
     {
         var wanted = Path.Combine(into, FolderName(name));
         var folder = wanted;

@@ -63,6 +63,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(ChooseCommand), nameof(CancelCommand), nameof(BringBackCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenSharedCommand), nameof(CloseSharedCommand), nameof(JoinCommand))]
     public partial bool IsBusy { get; private set; }
 
     public void Refresh() => Projects = [.. shelf.List().Select(entry => new ProjectCard(this, entry))];
@@ -109,6 +110,7 @@ public sealed partial class HomeViewModel : ObservableObject
             ModOf?.Forget();
         }
         (Chosen, ModOf) = (template, game);
+        IsJoining &= !IsMaking;
         CreateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(MakingWhat));
         OnPropertyChanged(nameof(IsMaking));

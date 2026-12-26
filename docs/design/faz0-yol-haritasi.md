@@ -30,6 +30,7 @@
 4. **Ticari serbestlik (karar 5b):**
    - İzinli kütüphane lisansları: MIT, Apache-2.0, zlib, BSD-2/3, ISC, BSL-1.0, Unicode-3.0, CC0, kamu malı ve MPL-2.0. MPL dosya düzeyinde paylaşım ister; yalnız o kütüphanenin kendi dosyalarını değiştirirsek açarız.
    - GPL ve LGPL elenir.
+   - **Tek istisna: libgit2** (Chaple, 2026-12-26). Lisansı GPLv2 + bağlama istisnasıdır: değiştirilmeden bağlanınca ürünün kodu açılmaz, satılabilir. Yalnız editörde durur (`rowl-share`), oyunculara giden dosyalara girmez. Koşullar: kaynağı değiştirilmez; editör yayımlanırken lisans metni (`COPYING`) yanında gider.
    - Lisansın izinli olması seçim demek değildir: her kütüphane denemeyle ölçülerek seçilir.
 5. **Yerleşik = mod:** Motorun kendi bileşenleri, modlarla aynı şema ve kayıt defterini kullanır.
 6. **Yazar özelleştirir:** Oyuncunun gördüğü arayüz koda gömülmez; yazar editörden değiştirir.

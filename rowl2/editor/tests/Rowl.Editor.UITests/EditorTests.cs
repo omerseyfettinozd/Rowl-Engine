@@ -2600,6 +2600,148 @@ public sealed class EditorTests : IDisposable
         where T : Control => All<T>().Single(control => control.Name == name);
 
     /// <summary>Keeps a picture of the window for people to look at, if they asked for it.</summary>
+    [AvaloniaFact]
+    public async Task Two_authors_work_on_one_game()
+    {
+        (window.Width, window.Height) = (1280, 800);
+        var common = Directory.CreateDirectory(Path.Combine(place, "ortak")).FullName;
+
+        // The home screen asks where the project is.
+        window.UpdateLayout();
+        Click(All<Button>().Single(one => one.Name == "OpenShared"));
+        var home = shell.Home!;
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "ShareAddress" }, "the box for the address");
+        window.KeyTextInput("https://github.com/ada/fener");
+        window.UpdateLayout();
+        Assert.True(home.NeedsSecret);
+        All<Button>().Single(one => one.Name == "Join").BringIntoView();
+        window.UpdateLayout();
+        Look("share-home");
+        window.Width = 390;
+        window.UpdateLayout();
+        Look("share-home-phone");
+        // On a phone the top of the page is far away: what went wrong is said beside the button.
+        home.Tell("Olmadı");
+        await Until(() => All<TextBlock>().Single(one => one.Name == "JoinFailed") is { IsEffectivelyVisible: true, Text: "Olmadı" }, "what went wrong");
+        window.UpdateLayout();
+        var said = All<TextBlock>().Single(one => one.Name == "JoinFailed");
+        Assert.InRange(said.TranslatePoint(default, window)!.Value.Y, 0, window.Height);
+        Assert.False(All<WrapPanel>().Single(one => one.Name == "HomeNotice").IsVisible);
+        Look("share-home-failed");
+        window.Width = 1280;
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.False(home.IsJoining);
+
+        // Ada's game has no common place yet.
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "choice"), "Fener", shelf.Home)));
+        window.UpdateLayout();
+        Assert.True(shell.Actions.Find("share").TryRun());
+        var model = Panel<ShareViewModel>(BuiltInPanels.Share);
+        await Until(() => model.Room.IsKnown, "how it stands");
+        window.UpdateLayout();
+        var view = Named<ShareView>();
+        T Of<T>(string name)
+            where T : Control => view.GetVisualDescendants().OfType<T>().Single(one => one.Name == name);
+        void See(string name)
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Look(name);
+        }
+        void Press(Control what)
+        {
+            what.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Click(what);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        Of<TextBox>("ShareAddress").Text = "https://gitlab.com/ada/fener";
+        See("share-none");
+        Of<TextBox>("ShareAddress").Text = common;
+        Of<TextBox>("ShareWho").Text = "Can";
+        See("share-none-folder");
+        Press(Of<Button>("ShareConnect"));
+        await Until(() => model.IsConnected && !model.Room.IsBusy && model.Room.Coming is not null, "connected");
+        Press(Of<Button>("ShareSend"));
+        await Until(() => !model.Room.IsBusy && model.Room.Last.Count == 1, "sent");
+        See("share-connected");
+
+        // Ada gets it elsewhere, changes it and sends.
+        var other = Path.Combine(place, "ada");
+        static async Task<JsonNode> Ended(Func<JsonObject, byte[]> ask, string kind, JsonObject order)
+        {
+            var state = JsonNode.Parse(ask(order))!;
+            while ((bool?)state["running"] == true)
+            {
+                await Task.Delay(10);
+                state = JsonNode.Parse(ask(new JsonObject { [kind] = "now" }))!;
+            }
+            Assert.Null(state["error"]);
+            return state;
+        }
+        await Ended(order => Bridge.EngineProject.Get(order.ToJsonString()), "get", new JsonObject { ["get"] = "start", ["address"] = common, ["folder"] = other, ["who"] = "Ada" });
+        using var ada = Bridge.EngineProject.Open(other);
+        using var outline = System.Text.Json.JsonDocument.Parse(ada.Outline());
+        var scenes = outline.RootElement.GetProperty("scenes").EnumerateArray().Select(one => one.GetProperty("id").GetString()!).ToList();
+        void Rename(string scene, string title) => ada.Run(new JsonObject { ["do"] = "set", ["target"] = scene, ["path"] = "/title", ["value"] = title }.ToJsonString());
+        Task<JsonNode> AdaSends(string note) => Ended(order => ada.Share(order.ToJsonString()), "share", new JsonObject { ["share"] = "send", ["who"] = "Ada", ["note"] = note });
+        var picture = Path.Combine("assets", "images", "town.jpg");
+        var drawn = File.ReadAllBytes(Path.Combine(other, "assets", "images", "hills.jpg"));
+        Rename(scenes[0], "Sisli liman");
+        Rename(scenes[1], "Fenerin dibinde uzun bir bekleyiş");
+        File.WriteAllBytes(Path.Combine(other, picture), drawn);
+        await AdaSends("Limanı yeniden yazdım, kasabaya yeni resim koydum");
+
+        await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "set", ["target"] = scenes[0], ["path"] = "/title", ["value"] = "Akşam limanı" }));
+        await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "set", ["target"] = scenes[1], ["path"] = "/title", ["value"] = "Kulenin önü" }));
+        File.Copy(Path.Combine(shell.Folder!, "assets", "images", "lighthouse.jpg"), Path.Combine(shell.Folder!, picture), overwrite: true);
+        await Until(() => model.Room.Files > 0, "what waits");
+        Press(Of<Button>("ShareLook"));
+        await Until(() => !model.Room.IsBusy && model.Room.Coming is { Count: 1 }, "what Ada sent");
+        See("share-coming");
+
+        Press(Of<Button>("ShareSend"));
+        await Until(() => !model.Room.IsBusy && model.Rows.Count == 3, "what both changed");
+        Assert.False(Of<Button>("ShareContinue").IsEnabled);
+        Assert.False(Of<Button>("ShareSend").IsEffectivelyVisible);
+        See("share-conflicts");
+        var cards = view.GetVisualDescendants().OfType<ToggleButton>().ToList();
+        var titles = model.Rows.Select((row, at) => (row, at)).Where(one => one.row.Written is not null).Select(one => one.at).ToList();
+        Press(cards.Where(one => one.Name == "ShareTheirs").ElementAt(titles[0]));
+        Press(cards.Where(one => one.Name == "ShareOwn").ElementAt(titles[1]));
+        var written = view.GetVisualDescendants().OfType<TextBox>().Where(one => one.Name == "ShareWritten").ElementAt(titles[1]);
+        written.Focus();
+        written.SelectAll();
+        window.KeyTextInput("Kulenin dibi");
+        Assert.Equal("Kulenin dibi", model.WrittenFor(model.Rows[titles[1]].Key));
+        Assert.Equal(1, model.Left);
+        See("share-conflicts-chosen");
+        (window.Width, window.Height) = (390, 780);
+        shell.Arrange(desk => desk.Open(BuiltInPanels.Share, shell.Room));
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        view = Named<ShareView>();
+        var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Of<Button>("ShareContinue").BringIntoView();
+        See("share-phone-end");
+        scroll.Offset = default;
+        See("share-phone");
+        Assert.True(scroll.Extent.Width <= scroll.Viewport.Width + 0.5, $"{scroll.Extent.Width} > {scroll.Viewport.Width}");
+        Press(Of<Button>("ShareAllMine"));
+        Press(Of<Button>("ShareContinue"));
+        await Until(() => !model.Room.IsBusy && model.Room.Conflicts is null, "decided");
+        See("share-phone-sent");
+
+        Press(Of<ToggleButton>("ShareSettings"));
+        Of<Button>("ShareLeave").BringIntoView();
+        See("share-phone-settings");
+        Press(Of<Button>("ShareLeave"));
+        await Until(() => !model.IsConnected, "left");
+        See("share-phone-left");
+    }
+
     private void Look(string name)
     {
         if (Environment.GetEnvironmentVariable("ROWL_PICTURES") is { Length: > 0 } folder)

@@ -8,8 +8,8 @@
 
 use crate::activity;
 use crate::bridge::{
-    Failure, Listener, Outcome, RowlListener, RowlStatus, begin_mod, close, convert, guarded, keep,
-    kept, last_error, open, project, shut_down, tidied,
+    Failure, Listener, Outcome, RowlListener, RowlStatus, begin_mod, close, convert, get, guarded,
+    keep, kept, last_error, open, project, shut_down, tidied,
 };
 
 /// Longer sides cannot be drawn anywhere.
@@ -303,6 +303,39 @@ pub unsafe extern "C" fn rowl_export(project: u64, order: *const u8, length: usi
         // SAFETY: passed on.
         let order = unsafe { text(order, length)? };
         keep(self::project(project)?.export(order)?);
+        Ok(())
+    })
+}
+
+/// Works on a project together with others. `order` is JSON such as
+/// `{"share": "send", "who": "Ada", "secret": "…"}`; see `ShareOrder` in `rowl-editor-core` for all of
+/// them. It does not wait for the network: how it stands is in `rowl_answer`, with an `error` if
+/// something is wrong.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_share(project: u64, order: *const u8, length: usize) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let order = unsafe { text(order, length)? };
+        keep(self::project(project)?.share(order)?);
+        Ok(())
+    })
+}
+
+/// Brings a project here that others share. `order` is JSON such as
+/// `{"get": "start", "address": "…", "folder": "…", "who": "Ada"}`; see `GetOrder` in
+/// `rowl-editor-core` for all of them. Otherwise it is as `rowl_share`.
+///
+/// # Safety
+/// See the promise of the caller in the description of the library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rowl_get(order: *const u8, length: usize) -> RowlStatus {
+    guarded(|| {
+        // SAFETY: passed on.
+        let order = unsafe { text(order, length)? };
+        keep(get(order)?);
         Ok(())
     })
 }

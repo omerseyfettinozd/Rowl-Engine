@@ -40,6 +40,8 @@ rowl-telemetry = { path = "crates/core/rowl-telemetry" }
 rowl-module = { path = "crates/core/rowl-module" }
 rowl-history = { path = "crates/core/rowl-history" }
 rowl-start = { path = "apps/rowl-start" }
+rowl-online = { path = "crates/tools/rowl-online" }
+rowl-share = { path = "crates/tools/rowl-share" }
 rowl-pack = { path = "crates/tools/rowl-pack" }
 rowl-storybot = { path = "crates/tools/rowl-storybot" }
 rowl-save = { path = "crates/core/rowl-save" }
@@ -50,6 +52,12 @@ rowl-render = { path = "crates/systems/rowl-render" }
 rowl-mods = { path = "crates/core/rowl-mods" }
 rowl-runtime = { path = "crates/systems/rowl-runtime" }
 semver = "1.0.28"
+# Projects that several people work on (K29). Only what is on the disk: the network is rowl-online.
+git2 = { version = "0.22.0", features = ["vendored-libgit2"] }
+# HTTPS with the certificates of the device; ring, because it builds everywhere without more tools.
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
 rowl-vfs = { path = "crates/core/rowl-vfs" }
 rowl-ui = { path = "crates/systems/rowl-ui" }
 rowl-wasm = { path = "crates/systems/rowl-wasm" }

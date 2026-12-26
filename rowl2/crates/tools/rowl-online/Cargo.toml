@@ -1,11 +1,16 @@
 [package]
 name = "rowl-online"
-description = "Reserved place for the online client (K58). Not implemented in phase 1."
+description = "The only way into the network: HTTPS for the editor. The online client (K58) comes here, too."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[dependencies]
+rustls.workspace = true
+rustls-native-certs.workspace = true
+ureq.workspace = true
 
 [lints]
 workspace = true

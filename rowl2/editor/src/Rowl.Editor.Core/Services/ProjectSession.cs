@@ -89,6 +89,12 @@ public interface IProject
     /// <summary>Makes a game that players get, such as <c>{"export": "start", "for": "linux"}</c>. Tells how that stands.</summary>
     Task<JsonNode?> ExportAsync(JsonObject order);
 
+    /// <summary>
+    /// Works on the project with others, such as <c>{"share": "about"}</c>. Tells how that stands. When
+    /// taking or sending is over, everybody hears that the project may be another one now.
+    /// </summary>
+    Task<JsonNode?> ShareAsync(JsonObject order);
+
     /// <summary>Plays the game, and tells how it stands; see <see cref="Playing.GameRoom"/>.</summary>
     Task<JsonNode?> PlayAsync(JsonObject order);
 
@@ -131,6 +137,12 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
     /// <summary>A game takes its time to begin, and nobody else waits for that.</summary>
     private readonly WorkQueue game = new("game");
     private readonly WorkQueue export = new("export");
+
+    /// <summary>Looking at what waits to be sent reads the whole folder.</summary>
+    private readonly WorkQueue share = new("share");
+
+    /// <summary>Something is taken or sent; it may write into the project.</summary>
+    private bool isBringing;
     private volatile EngineProject engine = null!;
     private IDisposable listening = null!;
 
@@ -158,6 +170,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
             session.ears.Dispose();
             session.game.Dispose();
             session.export.Dispose();
+            session.share.Dispose();
             throw;
         }
         return session;
@@ -281,6 +294,37 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         return export.Run(() => JsonNode.Parse(engine.Export(json)));
     }
 
+    public async Task<JsonNode?> ShareAsync(JsonObject order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        var (json, wanted) = (order.ToJsonString(), (string?)order["share"]);
+        var answer = await share.Run(() => JsonNode.Parse(engine.Share(json)));
+        var isRunning = (bool?)answer?["running"] == true;
+        if (wanted is "take" or "send" && isRunning)
+        {
+            isBringing = true;
+        }
+        else if (isBringing && wanted is "now" or "stop" && !isRunning)
+        {
+            isBringing = false;
+            await TakenAsync(answer);
+        }
+        return answer;
+    }
+
+    /// <summary>
+    /// The engine writes what others did by itself and tells nobody. Without a count of files something
+    /// may have been written before it went wrong, such as when it could not be sent afterwards.
+    /// </summary>
+    private Task TakenAsync(JsonNode? answer) => (int?)answer?["files"] == 0 ? Task.CompletedTask : Change(project =>
+    {
+        // This also makes the game that is played read its files again.
+        if (!project.Refresh())
+        {
+            Tell(new ProjectChanged(null));
+        }
+    });
+
     public Task<JsonNode?> PlayAsync(JsonObject order)
     {
         ArgumentNullException.ThrowIfNull(order);
@@ -319,6 +363,7 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
         ears.Dispose();
         game.Dispose();
         export.Dispose();
+        share.Dispose();
     }
 
     private static T Read<T>(byte[] json, JsonTypeInfo<T> type) =>
