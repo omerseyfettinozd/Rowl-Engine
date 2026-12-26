@@ -49,6 +49,18 @@ fn free_path(path: &str) -> bool {
             .any(|taken| path.to_lowercase().starts_with(taken))
 }
 
+/// How the music changes where a component does not say it: what the old player did, and in how
+/// many seconds.
+fn music_default(manifest: &mut Fields, report: &mut Report) -> (&'static str, f64) {
+    let way = match manifest.text(report, "default_bgm_transition").as_deref() {
+        Some("fade") => "fade",
+        Some("crossfade") => "crossfade",
+        _ => "none",
+    };
+    let seconds = manifest.float(report, "default_bgm_transition_duration_seconds");
+    (way, seconds.unwrap_or(1.0).clamp(0.0, 60.0))
+}
+
 /// Converts an old project held in memory, as `path -> bytes` with `/` between folders.
 pub fn convert(files: &BTreeMap<String, Vec<u8>>) -> Result<Conversion, ConvertError> {
     let mut report = Report::default();
@@ -141,10 +153,18 @@ pub fn convert(files: &BTreeMap<String, Vec<u8>>) -> Result<Conversion, ConvertE
         None => manifest.warn(&mut report, "version", "no version, 0.1.0 used"),
     }
     let manifest_start = manifest.number(&mut report, "startNodeId");
-    manifest.ignore(&["engineVersion", "nodeCount"]);
+    manifest.ignore(&["engineVersion", "nodeCount", "createdAt", "savedAt"]);
+    if let Some(count) = manifest.take("save_slot_count") {
+        let message = format!(
+            "the old player never used it, dropped: {}; the `saves` screen says how many there are",
+            show(&count)
+        );
+        manifest.info(&mut report, "save_slot_count", message);
+    }
+    let music = music_default(&mut manifest, &mut report);
 
     let graph = object(graph_path, graph)?;
-    let start = story::convert(graph, project_id, &assets, &mut out, &mut report)?;
+    let start = story::convert(graph, project_id, &assets, music, &mut out, &mut report)?;
     if let Some(named) = manifest_start
         && named != Value::Int(start.node.try_into().unwrap_or(i64::MAX))
     {

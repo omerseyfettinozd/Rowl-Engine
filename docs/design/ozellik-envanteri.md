@@ -357,3 +357,47 @@ Faz 3 satırlarının yeni editördeki karşılığı. Buradaki "var", sınamayl
 | PL-01 Linux x86_64 | Var: gerçek pencerede denendi |
 | PL-02 Linux arm64 | **Yok.** Oyuncu yalnız x86_64 için derlenir; istek olursa eklenir |
 | PL-03 Windows x64 | Var; yalnız Wine'da denendi |
+
+## 13. Geçiş eşitlik turu (2026-12-27, iş 138)
+
+Yukarıdaki iki tabloda olmayan Faz 1, 2, 5 ve 6 satırları. "Var", sınamayla korunan demektir; Faz 2'nin elle oynanan turu `faz2-baslangic.md` "İş 75" altındadır.
+
+| Eski satır | Yeni karşılığı |
+|---|---|
+| OY-01, 02, 03, 04 Konuşma, daktilo, ses taklidi, seslendirme | Var. Satırın kendi ses dosyası (eskide yoktu) ve otomatik modda sesin bitmesini bekleme dahil |
+| OY-05, 06, 07 Seçimler | Var; üstüne gelince, basınca ve kapalıyken görünüş artık oyunda da çalışır (eskide yalnız editörde duruyordu) |
+| OY-08, 09, 10, 11 Kendiliğinden ilerleme, otomatik mod, atlama, okundu | Var, çıkarılan oyunda da |
+| OY-12, 13, 15 Geçmiş, geri sarma | Var; geri sarma belleği sınırlı |
+| OY-14 Geçmişten sesi yeniden dinleme | **Yok** → iş 139 |
+| OY-16, 17, 18, 18b, 19, 21 Kayıtlar | Var. `0`–`9` ile yuva seçme ve proje yuva sayısı ayarı alınmadı: sayıyı yazarın `saves` ekranı söyler |
+| OY-20, 22, 23, 25, 41, 42 Başlık, duraklatma, ayarlar, dil, tema | Var; hepsi yazarın değiştirebildiği ekranlardır, oyunun dilinde yazılır |
+| OY-24, 26 Oyuncu profili, oyun kimliği | Var. Eski profildeki okundu bilgisi ve ses ayarları taşınmaz; eski kayıtlar taşınır |
+| OY-27, 28, 29, 31 Galeri, müzik odası, başarımlar, sonlar ve bölüm seçme | Var (iş 109, 130, 131); eskide hiç yoktu |
+| OY-30, 32 Bölümler, önyükleme | Var: sıradaki resimler oyuncu okurken tek tek hazırlanır ve sınırlı bir bellekte tutulur, büyük sesler akıtılır |
+| OY-33, 34, 35 Yazı boyu, karşıtlık, az hareket | Var |
+| OY-36 Ekran okuyucu, yazının yeri, parlama | Var (iş 134); gerçek okuyucularla denenmedi |
+| OY-37 Klavye ve fare | Var |
+| OY-40 Tuş değiştirme | **Yok** → iş 139. Eskide de oyuncuya açık değildi |
+| OY-43, 44, 45, 46, 47 Arka plan, karakter, katman, vurgu, kare animasyonu | Var; katman sayısı sınırsız, konuşan vurgusu ve ağız oynatma artık veridir |
+| OY-48, 49, 50, 51, 52 Kamera, sarsıntı, geçiş, ekran efekti | Var; kamera dönüşü artık gerçekten döndürür |
+| OY-53 Parçacık ve genel efekt | **Yok** → iş 141. Eskide de yoktu |
+| OY-54, 54b, 55, 57, 58 Zengin metin, şekillendirme, yazı tipi, çeviri | Var; kalın, italik, altı çizili, titreme ve dalga artık çizilir. Sistem yazı tipine düşme bilerek yok |
+| OY-59, 60, 61, 62, 63, 64, 65, 66, 67 Ses | Var; ortam sesi artık bileşendir. Varsayılan müzik geçişi projede değil bileşendedir, dönüştürücü yazar |
+| OY-68 Video | **Yok** → iş 140. Eskide de yoktu |
+| HK-01, 02, 03, 05, 06, 12, 13, 14, 15, 16, 17, 18 Hikâye modeli, değişken, koşul, kimlik, yükleme, geri alma | Var; değişkenlerin türü var, liste ve sözlük de olur |
+| HK-04 `condition` | Bilerek kaldırıldı; yerine `when`. Dönüştürücü çevirir ve söyler |
+| HK-07, 08, 09, 10, 11 Betik | Var (Luau). `on_update` bilerek yok; yerine süreli değişiklik |
+| HK-19, 20, 22 Blok betik, tıkla ve bul, zamanlı seçim, mini oyun | Var (iş 126–128, 132, 133); eskide yoktu |
+| HK-21 Yapay zekâ yardımcısı | **Sonraya kararlı:** ilk çıkışta kapalı (K45) |
+| VP-01, 02, 04, 05, 06 Dosya sistemi, paket, imza, modlar | Var; imza, izinli WASM modları ve mod ekranı yeni |
+| VP-07, 08, 10, 12 Medya türleri, dönüştürme, bellek, kare sayfası | Var; MP3, FLAC, Opus ve WebP doğrudan okunur |
+| VP-09 Dönüştürülmüş dosya rozeti | Gerek kalmadı: dosya dönüştürülmez |
+| ED-10 Varlık mağazası | **Sonraya kararlı:** sunucu ister. Eskide yalnız boş paneldi |
+| PL-07, 08, 09, 11, 12 Platform katmanı, veri klasörü, düşük cihaz, en-boy | Var. PL-11: `--trial` her cihazda hızı ölçer; zorunlu eşik yok |
+| GT-01, 02, 03, 05, 08, 11 Telemetri, sorgu, ölçüm, günlük, kapı, köprü | Var |
+| GT-04 Karşılaştırma ölçümleri | Kısmen: ölçen örnek programlar var (`examples/bench_*`), eski sonuçla kendiliğinden karşılaştıran kapı yok |
+| GT-10, 12 Boru protokolü, eski CI betikleri | Bilerek bırakıldı |
+
+**Sonuç:** eski motorda **çalışan** hiçbir özellik karşılıksız değil. Linux arm64 oyuncusu, `0`–`9` ile yuva seçme ve kendini açan `.sh` bilerek alınmadı. Eskide de olmayan ama Faz 6'ya yazılmış dört iş plana hiç girmemişti; iş 139, 140 ve 141 olarak eklendi.
+
+**Dönüştürücünün son turu:** eski motorun okuduğu 163 alan adından dönüştürücüde geçmeyen 10'u profil ve hata alanıdır. Üç örnek ve Chaple'ın üç kendi projesi dönüştürülüp botla sonuna kadar oynandı, sorun 0, kaynaklar değişmedi. Bulunup düzeltilen: projenin varsayılan müzik geçişi kayboluyordu.

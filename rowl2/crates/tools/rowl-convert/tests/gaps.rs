@@ -681,3 +681,41 @@ fn save_filters_and_thumbnails_are_reported_as_dropped() {
         &["thumbnail_png_base64", "thumbnail is not converted"]
     ));
 }
+
+#[test]
+fn music_changes_as_the_project_said() {
+    let audio = |fields: &str| {
+        format!(
+            r#"{{"id":1,"objects":[{{"id":"o","components":[{{"type":"audio","data":{{"bgm_track":"audio/m.ogg"{fields}}}}}]}}]}}"#
+        )
+    };
+    let music = |manifest: &[(&str, Json)], fields: &str| {
+        let mut files = project(&audio(fields));
+        files.insert("Assets/audio/m.ogg".to_owned(), Vec::new());
+        for (key, value) in manifest {
+            set_manifest_value(&mut files, key, value.clone());
+        }
+        let out = converted(&files);
+        let found = data(&scene(&out, 1), "music").remove(0);
+        (found["transition"].clone(), found["duration"].clone(), out)
+    };
+    // The old player switched at once where nobody said anything.
+    let (way, _, _) = music(&[], "");
+    assert_eq!(way, "none");
+
+    let fade = [
+        ("default_bgm_transition", j!("crossfade")),
+        ("default_bgm_transition_duration_seconds", j!(2.5)),
+        ("save_slot_count", j!(10)),
+        ("createdAt", j!("2026-10-22")),
+        ("savedAt", j!("2026-10-22")),
+    ];
+    let (way, seconds, out) = music(&fade, r#","bgm_transition":"project_default""#);
+    assert_eq!((way, seconds), (j!("crossfade"), j!(2.5)));
+    assert!(!any_line(&warnings(&out), &["project.rowlproj"]));
+    assert!(any_line(&info_lines(&out), &["save_slot_count", "10"]));
+
+    let own = r#","bgm_transition":"fade","bgm_transition_duration_seconds":4"#;
+    let (way, seconds, _) = music(&fade, own);
+    assert_eq!((way, seconds), (j!("fade"), j!(4.0)));
+}

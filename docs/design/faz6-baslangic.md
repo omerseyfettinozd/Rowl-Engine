@@ -39,7 +39,13 @@
 | 135 ✓ | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
 | 136 ✓ | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
 | 137 ✓ | Vitrin oyunu ve yeni şablonlar | `vitrin-oyunu.md` kapsamı; bot bütün sonları gezer, her platformda açılır |
-| 138 | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu, emeklilik için Chaple'a tek sayfa |
+| 138 ✓ | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu |
+| 139 | Tuş değiştirme ve sesli geçmiş (OY-40, OY-14) | Oyuncu klavye ve kumanda düğmelerini ayarlardan değiştirir; geçmişteki satırın sesi yeniden dinlenir |
+| 140 | Video (OY-68, K15) | Ara sahne, arka plan ve saydam karakter animasyonu; kayıt, geri alma, atlama ve bot çalışır; her sistemde |
+| 141 | Parçacık ve ekran efektleri (OY-53, K4) | Yağmur, kar, toz gibi hazırlar ve yazarın kendi ayarları; az hareket açıkken durur |
+| 142 | Emeklilik sayfası | Chaple'a tek sayfa: ne hazır, ne denenmedi, onaylarsa ne olur |
+
+139–141, iş 138'in eşitlik turunda bulundu: envanterde Faz 6'ya yazılmışlardı, bu listeye girmemişlerdi.
 
 ## 4. İlerleme
 
@@ -56,7 +62,8 @@
 | 134 | `1a5e048` | Erişilebilirlik: ekran okuyucu, parlama uyarısı, yazıların yeri, editörde klavye turu; kapı 17/17 |
 | 135 | `4e828aa` | Editör cilası: yakınlaştırma, çoklu seçim, ses aygıtı bildirimi, lisans listesi |
 | 136 | `6b236bd` | Rehberler: yazar, oyuncu, modcu ve başvuru sayfaları; editörde F1 ve `rowl2/guide/` klasöründe; iki dil |
-| 137 | (bu commit) | Örnek oyun "Sessiz Frekans", telefon ve oda şablonları, bot betiklerin okuduğu değişkenleri bilir |
+| 137 | `1d561ef` | Örnek oyun "Sessiz Frekans", telefon ve oda şablonları, bot betiklerin okuduğu değişkenleri bilir |
+| 138 | (bu commit) | Eşitlik tablosu `ozellik-envanteri.md` §13; dönüştürücü varsayılan müzik geçişini de taşır |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -189,3 +196,10 @@
 - **İsim rengi:** stil söylemezse konuşanın adı karakterin kendi rengindedir.
 - **Rehber:** seçeneklerin stil alanları stil dosyasındaki gibi `option.` önekiyle yazılır.
 - **Sınama:** `check.sh` örnek oyunu ve şablonları botla sonuna kadar oynatır; editör her şablonu iki dilde kurup uyarısız olduğuna bakar.
+
+### İş 138: geçiş hazırlığı (2026-12-27)
+
+- **Eşitlik:** eski motorda çalışan hiçbir özellik karşılıksız değil. Satır satır tablo: `ozellik-envanteri.md` §11–13.
+- **Dönüştürücü:** projedeki varsayılan müzik geçişi ve süresi, geçiş söylemeyen her müzik bileşenine yazılır; eskisi gibi hiç söylenmemişse müzik hemen değişir. Eski editörün tarihleri, kurtarma kopyaları ve kullanılmayan yuva sayısı artık uyarı değildir.
+- **Gerçek projeler:** Chaple'ın üç eski projesi ve üç örnek, 0 sorunla sonuna kadar oynandı.
+- **Taşınmayan:** eski oyuncu profili (okundu bilgisi, ses ayarları).

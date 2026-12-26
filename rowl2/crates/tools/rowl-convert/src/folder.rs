@@ -53,6 +53,11 @@ impl Reader {
             if kind.is_symlink() {
                 self.report
                     .warn(&relative, "", "symbolic link, not followed or copied");
+            } else if name == ".gitkeep" {
+                // It only keeps a folder that is empty.
+            } else if name == ".recovery" {
+                let message = "copies that the old editor made for a crash, not needed, not copied";
+                self.report.info(&relative, "", message);
             } else if name.starts_with('.') {
                 self.report.warn(&relative, "", "hidden entry, not copied");
             } else if kind.is_dir() {

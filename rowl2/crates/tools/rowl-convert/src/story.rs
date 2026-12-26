@@ -19,6 +19,8 @@ pub(crate) struct Story<'a> {
     pub(crate) project: Id,
     pub(crate) file: String,
     pub(crate) assets: &'a Assets,
+    /// How the music changes where a component does not say it, and in how many seconds.
+    pub(crate) music: (&'static str, f64),
     pub(crate) nodes: BTreeSet<u64>,
     /// Old variable name to declaration.
     pub(crate) variables: BTreeMap<String, Variable>,
@@ -77,6 +79,7 @@ pub(crate) fn convert(
     mut graph: Fields,
     project: Id,
     assets: &Assets,
+    music: (&'static str, f64),
     out: &mut BTreeMap<String, Vec<u8>>,
     report: &mut Report,
 ) -> Result<Start, ConvertError> {
@@ -141,6 +144,7 @@ pub(crate) fn convert(
         project,
         file: file.clone(),
         assets,
+        music,
         nodes: ids,
         variables: BTreeMap::new(),
         styles: BTreeMap::new(),

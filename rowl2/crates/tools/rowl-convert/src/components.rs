@@ -902,9 +902,10 @@ fn audio(
     let transition = data.text(report, "bgm_transition");
     let duration = data
         .float(report, "bgm_transition_duration_seconds")
-        .unwrap_or(0.0);
+        .filter(|seconds| *seconds > 0.0 && *seconds <= 60.0)
+        .unwrap_or(story.music.1);
     let new_transition = match transition.as_deref() {
-        None | Some("project_default") => "default",
+        None | Some("project_default") => story.music.0,
         Some("instant") => "none",
         Some("fade") => "fade",
         Some("crossfade") => "crossfade",
@@ -929,7 +930,7 @@ fn audio(
         let out = map([
             ("track", track),
             ("transition", text(new_transition)),
-            ("duration", Value::Float(duration.clamp(0.0, 60.0))),
+            ("duration", Value::Float(duration)),
             ("gain", Value::Float(volume)),
             ("dsp_filter", text(dsp)),
         ]);
