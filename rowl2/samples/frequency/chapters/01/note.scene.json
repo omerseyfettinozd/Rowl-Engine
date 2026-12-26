@@ -1,0 +1,118 @@
+{
+  "format": "rowl.scene/1",
+  "id": "110dcc5b-7860-5839-8163-edf30c66e27a",
+  "title": "Kayıt",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "b43fa8cb-9a4a-5a65-aa82-05f1d42373bf",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "21b81929-ea7b-5efd-b01b-b53b72958345",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6ff27484-c9d4-5505-ae65-de389d36ade9",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "8de0c09d-4b3e-5323-a536-363e07ca0fc8",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/logbook.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "85238ab3-3611-54c4-b39b-5a865d1b2ea2",
+      "name": "Ses: click",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "bedb4473-538a-5de8-8015-bec078093732",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/click.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "0cc73d65-58a3-5f05-8273-98c2226764ad",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f928062b-7540-5946-ad74-1893f145a135",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "1e5c8ed1-cf3a-502f-b0ab-3822dc291065",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "8113c847-5bd4-5a36-8311-93011c2a6baa",
+                "text": "“00.07. 4.60 MHz. Mors. Tek kelime, tekrar.” Kalemi bıraktı."
+              },
+              {
+                "content_id": "cdf075f8-e45b-5759-9be4-60e114349dbd",
+                "text": "Bir satır altta, onun yazmadığı bir şey vardı:"
+              },
+              {
+                "content_id": "9aeca938-e199-5485-9f06-de8d356bb1ea",
+                "text": "<i>İyi akşamlar.</i>"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "1e937eeb-2498-5bfd-ac9d-ebedc18c2d26",
+        "to": "cba4e0fa-5416-5ba3-a1f9-dcc2f59cb96d"
+      }
+    ]
+  }
+}

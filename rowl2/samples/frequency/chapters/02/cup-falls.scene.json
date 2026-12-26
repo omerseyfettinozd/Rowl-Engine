@@ -1,0 +1,339 @@
+{
+  "format": "rowl.scene/1",
+  "id": "149cef32-a863-5587-bc2e-49dbcbd30309",
+  "title": "Fincan",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "fce8f0b4-fcbf-5422-b267-f3a8896de485",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "40c8e40f-0ef6-58c1-b8ec-97c45369bc59",
+          "type": "rowl.camera",
+          "enabled": true,
+          "data": {
+            "shake": {
+              "intensity": 9,
+              "duration": 0.35
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "d2152713-8efa-5c4c-87aa-04148fc663d5",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1dcaaecb-5919-5925-b38f-ee2c7c2ee31e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "56ca2646-e84b-5375-abf8-f41f07d6843e",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "1d95c3c2-3aea-5aee-addc-73743b963dbf",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0946e4be-52b9-59f7-ae40-dac63429bdeb",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "4591555c-fce1-58bb-bd99-65024374c795",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "5995959e-a049-52c5-9760-5b210077eee4",
+          "type": "rowl.animation",
+          "enabled": true,
+          "data": {
+            "tracks": [
+              {
+                "channel": "y",
+                "keys": [
+                  {
+                    "at": 0.3,
+                    "value": 0
+                  },
+                  {
+                    "at": 0.95,
+                    "value": 320,
+                    "easing": "ease_in"
+                  }
+                ]
+              },
+              {
+                "channel": "x",
+                "keys": [
+                  {
+                    "at": 0,
+                    "value": 0
+                  },
+                  {
+                    "at": 0.3,
+                    "value": 18
+                  },
+                  {
+                    "at": 0.95,
+                    "value": 60
+                  }
+                ]
+              },
+              {
+                "channel": "rotation",
+                "keys": [
+                  {
+                    "at": 0.2,
+                    "value": 0
+                  },
+                  {
+                    "at": 0.95,
+                    "value": 130
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "840cc0c0-3d55-5685-9002-82d468ce4480",
+      "name": "Ses: tear",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ed9ed599-3b2a-57be-b89e-3325032dc0f2",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/tear.ogg",
+            "delay": 0,
+            "gain": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "id": "4d6ec228-f798-5607-be57-5f3ef865210c",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "49648fe3-cbc9-570e-8265-351ca53b3fc1",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "db8c834d-87ac-543e-8eba-9b184db0f5b4",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.2,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f55de751-6caf-51b1-9ad8-4bf621e1b4ee",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fbc87c65-3010-5c1b-b2b3-dc876846d788",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "90182c83-cf75-5b8d-8bfc-8feaef49738c",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "a6d3efbe-0c62-5f61-999a-7e4ef25db860",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "dinliyor"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e103ed20-0b43-5a50-8106-b7d213d51bec",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6bde5dab-33df-5ce9-bc8b-1a3e4d4bb504",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1140,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "6044a096-faa7-54a2-983d-72d264e5dcbf",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "9f029402-295e-55a7-9a8a-9084bfaaffec",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "geniş"
+          }
+        }
+      ]
+    },
+    {
+      "id": "4f443616-8739-5367-8fd7-8bc0f341b053",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e91b81d9-6c12-5e8a-99e5-6bdd16cc22d6",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              36
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "7cd8d444-b41f-574a-aeaf-67843445dee7",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "66259afb-7ed8-54c4-9f56-f9422260bfdf",
+                "text": "Fincan yere düştü. Üç parça."
+              },
+              {
+                "content_id": "41008e70-d264-5840-b55c-77ebe817ef24",
+                "text": "Ben… Elim kaydı. Elim hiç kaymaz benim.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "geniş"
+              },
+              {
+                "content_id": "81faeb19-0dc2-57b7-847f-88055273d399",
+                "text": "Bunu ben yapmadım. Unutma.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "dinliyor"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "be0ae334-c68a-578e-b868-ba4454f80766",
+        "to": "e847e254-e027-53cd-9418-aa02d054b724"
+      }
+    ]
+  }
+}

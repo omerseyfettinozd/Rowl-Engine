@@ -1,0 +1,57 @@
+{
+  "format": "rowl.character/1",
+  "id": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+  "name": "Aras",
+  "color": "#f4b968",
+  "layers": [
+    {
+      "name": "body",
+      "image": "asset:images/aras-body.png"
+    },
+    {
+      "name": "eyes",
+      "image": "asset:images/aras-eyes-calm.png"
+    },
+    {
+      "name": "mouth",
+      "image": "asset:images/aras-mouth-calm.png",
+      "talk": [
+        "asset:images/aras-mouth-open.png",
+        "asset:images/aras-mouth-calm.png"
+      ],
+      "talk_fps": 7
+    }
+  ],
+  "expressions": {
+    "sakin": {},
+    "geniş": {
+      "eyes": "asset:images/aras-eyes-wide.png",
+      "mouth": "asset:images/aras-mouth-wide.png"
+    },
+    "yorgun": {
+      "eyes": "asset:images/aras-eyes-tired.png",
+      "mouth": "asset:images/aras-mouth-low.png"
+    },
+    "yan": {
+      "eyes": "asset:images/aras-eyes-side.png",
+      "mouth": "asset:images/aras-mouth-calm.png"
+    },
+    "sen": {
+      "eyes": "asset:images/aras-eyes-you.png",
+      "mouth": "asset:images/aras-mouth-calm.png"
+    },
+    "kapalı": {
+      "eyes": "asset:images/aras-eyes-shut.png",
+      "mouth": "asset:images/aras-mouth-low.png"
+    },
+    "gülen": {
+      "eyes": "asset:images/aras-eyes-calm.png",
+      "mouth": "asset:images/aras-mouth-smile.png"
+    }
+  },
+  "quiet": {
+    "tint": "#8a96a0"
+  },
+  "blend": 0.2,
+  "turn": 0.25
+}

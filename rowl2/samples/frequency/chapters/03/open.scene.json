@@ -1,0 +1,139 @@
+{
+  "format": "rowl.scene/1",
+  "id": "71e3c8e7-e3f0-545a-ba02-1ff0b10908d6",
+  "title": "Açık",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "ecdedc44-0dce-521c-8b38-65881653c468",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "9fef8b5a-53c9-5b73-bda7-7a5680b8bc1c",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c952dabd-415a-5b20-9761-f305c98e5cc0",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "800a62ec-134c-5e06-a525-0e60d7ba893f",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/tower.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "50a83f5d-28f5-5757-a17d-1a9b55109cbc",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "316befbc-c3f7-5cdb-8beb-3f46697f8c67",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              60,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "4fb10dab-14b1-5149-bce7-68d72c65c537",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "5f7a0c6f-52df-57b2-8e97-2391c8e6d80f",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ea441021-c2cc-5917-81ce-b1026b24f256",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "b5e8b16b-bc32-5b9a-87f7-e17bc9182764",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "fabb073a-a21a-5d4c-9c6b-e0e591651c0c",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "0efe8748-efd1-59c2-a778-5fe118f806c0",
+                "text": "Aras kapağı kapattı. Şalter yukarıda kaldı."
+              },
+              {
+                "content_id": "e81c7a36-fe08-514c-a8d4-8d423f57835a",
+                "text": "Bir ses açık kalsın. Ne zararı var?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "sakin"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "43f9241f-759d-59d5-a4a2-2bc712cc3f81",
+        "to": "04bcf7cb-14f7-53a1-978c-752789c481db"
+      }
+    ]
+  }
+}

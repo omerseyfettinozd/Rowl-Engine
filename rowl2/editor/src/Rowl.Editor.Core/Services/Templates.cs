@@ -14,7 +14,8 @@ public sealed partial record Template(string Id, string Icon)
 {
     private const string Root = "templates/";
 
-    public static IReadOnlyList<Template> All { get; } = [new("empty", "Plus"), new("novel", "Image"), new("choice", "Choice")];
+    public static IReadOnlyList<Template> All { get; } = [new("empty", "Plus"), new("novel", "Image"), new("choice", "Choice"),
+        new("phone", "Phone"), new("room", "Search"), new("frequency", "Play") { IsSample = true }];
 
     /// <summary>What the lessons begin with: nothing is written yet, but there are images and sounds to use.</summary>
     public static Template Story { get; } = new("empty", "Book") { Others = [$"{Root}choice/assets/", Sounds] };
@@ -23,6 +24,9 @@ public sealed partial record Template(string Id, string Icon)
     public static Template Example { get; } = new("choice", "Book") { Others = [Sounds] };
 
     private const string Sounds = "lesson/assets/";
+
+    /// <summary>Whether it is a whole game to look into, which has its own name and words in two languages.</summary>
+    public bool IsSample { get; private init; }
 
     /// <summary>Folders with files that it has besides its own ones.</summary>
     private IReadOnlyList<string> Others { get; init; } = [];
@@ -37,6 +41,7 @@ public sealed partial record Template(string Id, string Icon)
         var assembly = typeof(Template).Assembly;
         var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var own = $"{Root}{Id}/";
+        var words = IsSample ? SampleWords.Read(Id, Words.Language) : null;
         foreach (var resource in assembly.GetManifestResourceNames())
         {
             var file = resource.Replace('\\', '/');
@@ -53,7 +58,14 @@ public sealed partial record Template(string Id, string Icon)
             if (file.EndsWith(".json", StringComparison.Ordinal))
             {
                 using var reader = new StreamReader(from, Encoding.UTF8);
-                File.WriteAllText(path, Fill(reader.ReadToEnd(), name, ids));
+                var text = reader.ReadToEnd();
+                (path, text) = words?.File(path, text, name) ?? (path, text);
+                File.WriteAllText(path, Fill(text, name, ids));
+            }
+            else if (words is not null && file.EndsWith(".luau", StringComparison.Ordinal))
+            {
+                using var reader = new StreamReader(from, Encoding.UTF8);
+                File.WriteAllText(path, words.Script(reader.ReadToEnd()));
             }
             else
             {

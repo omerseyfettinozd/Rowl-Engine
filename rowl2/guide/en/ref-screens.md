@@ -252,34 +252,34 @@ The fields of a style (`styles/<name>.style.json`).
 
 | Field | Written as | Type |
 |---|---|---|
-| Ground | `background_color` | `color` |
-| Image of the ground | `background_image` | `asset:image` |
-| Border | `border_color` | `color` |
-| Border width | `border_thickness` | `float` |
-| Corner radius | `corner_radius` | `float` |
-| Ground while it cannot be used | `disabled_color` | `color` |
-| Ground while a player is at it | `hover_color` | `color` |
-| Opacity | `opacity` | `float` |
-| Bar of the time left | `timer_color` | `color` |
+| Ground | `option.background_color` | `color` |
+| Image of the ground | `option.background_image` | `asset:image` |
+| Border | `option.border_color` | `color` |
+| Border width | `option.border_thickness` | `float` |
+| Corner radius | `option.corner_radius` | `float` |
+| Ground while it cannot be used | `option.disabled_color` | `color` |
+| Ground while a player is at it | `option.hover_color` | `color` |
+| Opacity | `option.opacity` | `float` |
+| Bar of the time left | `option.timer_color` | `color` |
 
 ### Text of the options
 
 | Field | Written as | Type |
 |---|---|---|
-| Font | `font_family` | `font` |
-| Size | `font_size` | `float` |
-| Alignment | `text_alignment` | `enum`: `left` (Left), `center` (Center), `right` (Right), `justify` (Justify) |
-| Text color | `text_color` | `color` |
+| Font | `option.font_family` | `font` |
+| Size | `option.font_size` | `float` |
+| Alignment | `option.text_alignment` | `enum`: `left` (Left), `center` (Center), `right` (Right), `justify` (Justify) |
+| Text color | `option.text_color` | `color` |
 
 ### Place of the options
 
 | Field | Written as | Type |
 |---|---|---|
-| Gap | `gap` | `float` |
-| Height | `height` | `float` |
-| Width | `width` | `float` |
-| From the left | `x` | `float` |
-| From the top | `y` | `float` |
+| Gap | `option.gap` | `float` |
+| Height | `option.height` | `float` |
+| Width | `option.width` | `float` |
+| From the left | `option.x` | `float` |
+| From the top | `option.y` | `float` |
 
 ### Options that look different
 

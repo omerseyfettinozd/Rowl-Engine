@@ -173,16 +173,16 @@ internal sealed class GuideReference
         write.Block($"## {Word("Panel.Styles")}").Block(About("styles"));
         foreach (var group in screens.GetProperty("styles").EnumerateObject())
         {
-            write.Block($"### {Word($"Style.Group.{group.Name}")}").Table([Word("Guide.Field"), Word("Guide.Code"), Word("Guide.Type")], Plain(group.Value, "Style"));
+            write.Block($"### {Word($"Style.Group.{group.Name}")}").Table([Word("Guide.Field"), Word("Guide.Code"), Word("Guide.Type")], Plain(group.Value, "Style", group.Name.StartsWith("option_", StringComparison.Ordinal) ? "option." : ""));
         }
         return write.ToString();
     }
 
-    private IEnumerable<string[]> Plain(JsonElement fields, string words)
+    private IEnumerable<string[]> Plain(JsonElement fields, string words, string within = "")
     {
         foreach (var field in fields.EnumerateObject())
         {
-            yield return [Word($"{words}.{field.Name}"), Code(field.Name), Code(field.Value.GetProperty("type").GetString()!) + ValuesOf(field.Value)];
+            yield return [Word($"{words}.{field.Name}"), Code(within + field.Name), Code(field.Value.GetProperty("type").GetString()!) + ValuesOf(field.Value)];
         }
     }
 

@@ -1,0 +1,45 @@
+{
+  "format": "rowl.endings/1",
+  "endings": [
+    {
+      "id": "1e2a226a-a740-5453-b7b8-7059450693ce",
+      "name": "Sessizlik",
+      "text_content_id": "7f48b126-88b2-57fe-bcbf-fdf29148450e",
+      "text": "4.60 sustu. Defterde tek satır.",
+      "hint_content_id": "c0c853df-a7f9-5e1b-9e4a-f3245e6ba7a8",
+      "hint": "Nermin'in dediğini yap.",
+      "scene": "e2e9a704-a27e-56a0-8c13-dda4edae0349",
+      "image": "asset:images/room-dawn.jpg"
+    },
+    {
+      "id": "7e538652-86c9-5a11-b6ea-f01947e6b557",
+      "name": "Açık Frekans",
+      "text_content_id": "64f607a1-6ad0-511b-9e08-fb14482058cd",
+      "text": "Biri hâlâ konuşuyor. Dinleyen olursa.",
+      "hint_content_id": "17eef749-3b8d-5814-8674-22a886b39c05",
+      "hint": "Sesi açık bırak.",
+      "scene": "04bcf7cb-14f7-53a1-978c-752789c481db",
+      "image": "asset:images/radio.jpg"
+    },
+    {
+      "id": "4b1c18fb-15bd-57b6-b7f9-a53603598302",
+      "name": "Vardiya Değişimi",
+      "text_content_id": "b0450787-0141-535d-a854-2e65abbee4c8",
+      "text": "Seçen sen değildin. En güzeli buydu.",
+      "hint_content_id": "23c86f59-b92e-5557-9231-fc3687f84db6",
+      "hint": "Fincana dokunma, kaseti dinle, sonra elini çek.",
+      "scene": "50060052-b2f6-59da-ad08-40d97b46e56b",
+      "image": "asset:images/sea.jpg"
+    },
+    {
+      "id": "3f8e0d8d-ca8d-5a80-9c2f-e3e731b8caa8",
+      "name": "Boş Sandalye",
+      "text_content_id": "b356d2db-5a26-5685-84ef-4cd9bcd73e4f",
+      "text": "Hâlâ 05.59.",
+      "hint_content_id": "9b7aa5f1-c204-5d24-8e80-cf938b385cc2",
+      "hint": "Direğin dibinde hiçbir şey yapma.",
+      "scene": "04fd151d-b51c-5829-8f3f-834e3a5fd487",
+      "image": "asset:images/room.jpg"
+    }
+  ]
+}

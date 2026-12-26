@@ -1,0 +1,93 @@
+{
+  "format": "rowl.scene/1",
+  "id": "2ad0a6b8-185d-571a-98f4-580326a31037",
+  "title": "@Template.Outside",
+  "chapter": "e1d6a2e3-3488-5aae-b53e-5f5bdddaac03",
+  "objects": [
+    {
+      "id": "ed237dc6-a2f5-5afc-9380-f7f1243ed0d7",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "420a35cd-bcab-5ebe-a207-1745764223af",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "ccaef6c1-50ba-538b-adb2-b1747d696361",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        },
+        {
+          "id": "f22ff0bd-8750-5d50-a596-8b37657c2559",
+          "type": "rowl.camera",
+          "enabled": true,
+          "data": {
+            "position": [
+              426,
+              0
+            ],
+            "zoom": 1.8,
+            "pan_duration": 1.0,
+            "zoom_duration": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "bf2f2c56-a71c-57ca-a2bf-c46688cfc984",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ad62c0a0-5735-5a48-9ace-cf18fc3fad65",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "494dba7e-4725-5b2c-bf03-9a7ba67dc598",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "99845055-5ebf-5b96-830c-7bcc98942064",
+                "text": "@Template.OutsideText"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

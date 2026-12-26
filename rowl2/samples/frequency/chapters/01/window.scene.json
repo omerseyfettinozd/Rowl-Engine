@@ -1,0 +1,170 @@
+{
+  "format": "rowl.scene/1",
+  "id": "cda6f125-5f98-59a5-bd8c-8ff184d4c4d1",
+  "title": "Pencere",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "c8884dae-366f-58b2-80b0-0b4fe76fffd2",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "5a3843ea-8261-5556-9d6f-93b73bed5e6d",
+          "type": "rowl.camera",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              -221
+            ],
+            "zoom": 1.7,
+            "pan_duration": 1.4,
+            "zoom_duration": 1.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "477f424f-e5cb-57a3-8a26-70e905909026",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "92b6d976-8796-5fec-b44d-d4c91311ea90",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "86c1cb39-6e9c-5424-964f-95f9f3394c07",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "be5e493c-9dac-572f-8e3f-9118bb72082a",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "84688641-4525-5195-9a6f-194cb569077a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "f1f28edf-5706-526b-aa1c-0d3cdca246b4",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bf586f3d-697c-5310-863e-9826ca54968a",
+      "name": "Hatırla",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "92dbe8c4-43b9-5808-8ed6-f3d2ffbf34e8",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "24eecd25-dfb9-5108-9bb7-83d6c31c7945",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c7cbb26b-343a-5575-80ec-4524742f4611",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "39d1cb1b-7f73-575d-951f-60726a5924c3",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "b8f0c772-3d4e-5881-bd44-79955757b899",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "60fe0d31-eb3a-5166-a0b3-e7aef1ca3f95",
+                "text": "Dışarıda direklerin kırmızı ışıkları yanıyor."
+              },
+              {
+                "content_id": "1085f07f-8f30-51a3-b059-03b3414ab4c4",
+                "text": "Camda Aras'ın yansıması var. Onun arkasında da bir şey: bir ışık, dikdörtgen."
+              },
+              {
+                "content_id": "493144fe-0fe4-53dd-8b45-7e4bcfa30c12",
+                "text": "Arkamda pencere yok ki.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "58972c52-779b-5e5d-8fb9-d040c6cdbe23",
+        "to": "0a822355-8778-50e9-9394-a5eedc25f635"
+      }
+    ]
+  }
+}

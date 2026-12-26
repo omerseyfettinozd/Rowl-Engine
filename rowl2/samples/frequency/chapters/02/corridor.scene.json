@@ -1,0 +1,229 @@
+{
+  "format": "rowl.scene/1",
+  "id": "c65fad34-e96d-52a0-9f72-b5f62cac026c",
+  "title": "Koridor",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "c29fec1a-70d2-5fb4-878c-5ef639ca70f6",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2db7d327-61ac-5dd4-b3f9-33e511596cc9",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "dissolve",
+            "duration": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "a60d8645-9b42-598c-aa3d-08a06bcd0f59",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "080d2bc9-7daf-5e96-9e24-7048cf3f8c31",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "07fb7903-36da-56a1-9e6b-00cc118883a3",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/corridor.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "34e09433-ff6a-5db4-8c83-e15076915fcf",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "98013894-917e-57b1-84c2-1ad929f10791",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 0.3,
+            "track": "asset:audio/wind.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "058c0586-028c-5fbe-9b2a-f1628d68c7cf",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3c672d82-f7c7-5ac7-adca-3f118e4fafdb",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              860
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "695d1de1-322b-5b79-80b3-46fcea26256d",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "beccc478-a124-5ba9-9c10-9828aa6df0b9",
+                "text": "Solda raflar dolusu kaset. Sağda sigorta kutusu; bir yuvası boş."
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "8cb76434-0010-5e5f-94b5-b0c15eb6ecbc",
+      "name": "Yer: raf",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "27e39d10-95d0-500e-918e-ff7fe63fc346",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              520
+            ],
+            "size": [
+              690,
+              330
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "faa627d6-8853-5c7f-9224-d19fc7f4293d",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Alt raf",
+            "content_id": "1dae1469-a226-50ea-8907-bd7ee3d7b326",
+            "color": "#f4b968",
+            "gives": "a2e5b77a-cd48-5442-a075-65517c87d840",
+            "stays": true,
+            "to": "c65fad34-e96d-52a0-9f72-b5f62cac026c"
+          }
+        }
+      ]
+    },
+    {
+      "id": "19a70b7d-9ca1-5bc8-88fa-1ab246e13cd4",
+      "name": "Yer: kasetler",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f7ec281c-1da0-5e42-904f-6869382fb811",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              100
+            ],
+            "size": [
+              690,
+              400
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "69a85a79-6db4-5ff2-8a13-2be8f748aa15",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Etiketler",
+            "content_id": "9841d835-e769-5f73-b410-7142d2d985a0",
+            "color": "#f4b968",
+            "to": "1948d95f-7923-56ba-a493-7044305f0f78"
+          }
+        }
+      ]
+    },
+    {
+      "id": "30d06808-6965-5144-b2b9-96765d43b4ce",
+      "name": "Yer: kutu",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e493f964-84e2-53c4-9262-79fc1e8031bc",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1430,
+              222
+            ],
+            "size": [
+              340,
+              560
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "33331088-f347-587f-be33-73ff13dbf311",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Sigorta kutusu",
+            "content_id": "e1d66b8e-5eb1-58b1-88a6-698d75105ead",
+            "color": "#f4b968",
+            "item": "a2e5b77a-cd48-5442-a075-65517c87d840",
+            "takes": true,
+            "if_false": "locked",
+            "locked_hint": "Boş yuvaya bir sigorta gerek. Bulduysan çantandan seç.",
+            "show": "always",
+            "to": "ba415051-08d5-518b-8e0a-c1fc72c47eb0",
+            "locked_hint_content_id": "a57b273a-6ede-51c9-bf9f-bbfcb3849930"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

@@ -1,0 +1,283 @@
+{
+  "format": "rowl.scene/1",
+  "id": "07299ade-5396-554f-bfab-72e23a0ae6ed",
+  "title": "Varda",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "21496bbc-8eb8-52b3-af61-d162bea9589f",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "98f116d0-1061-54b7-ac5a-10352c2edaff",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ad59be58-5dfb-5d40-bfa5-aa2c113a3ace",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "a9d34ffd-68f5-580f-aad0-8b9bff0fa9fe",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/radio.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "875cb275-c80a-59e1-8f32-5a7276e15976",
+      "name": "Hatırla",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "abb08ecd-ea50-5ae5-9fc5-b1ac79ee544c",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "dea47cdb-4f66-51a7-ab42-c085ac896591",
+                "op": "set",
+                "value": true
+              },
+              {
+                "var": "e7b61ec1-4c48-5f07-b32e-3f3a229fbda2",
+                "op": "set",
+                "value": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a0fdf2fe-b3a7-5a58-a0d1-5def156fb636",
+      "name": "Ses: caught",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "47032afb-ff44-5c6a-9bf9-8370f7b72993",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/caught.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "db5f8cd5-529c-5355-9fd0-8ea40665829b",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fc8341b4-def9-53d3-b7c4-2acf12fce4ff",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "83d3f09a-25c7-52a8-97c2-8e7798246fe9",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.05,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "4a26c9d2-4927-5ade-bcce-23fe4a9073e6",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a905f2e4-4b87-5d0c-9fe7-a5e1967b6e5b",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "7c1376cf-ec3c-58a6-ba18-f02aa201f77b",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "7525d2ac-e318-5743-bc3b-c903fdf56375",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "yakın"
+          }
+        }
+      ]
+    },
+    {
+      "id": "db197daa-297f-50e0-962d-c9f4dee50b64",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2ae73979-a748-5a0c-ac0f-0d3b594a8030",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1240,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "2039d38d-1bad-5691-aa2f-809b84ed1ede",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "fbe934c5-f2e4-599f-bf5b-e2aa40c8a9c4",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cdb44b84-3d3c-5362-8e3c-be9ab417a650",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ea03c68f-12aa-57de-a998-4d42ba9a571e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "e48ff484-d3e3-55d3-82cf-b3db734c0559",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "92a220d1-2d1d-5941-a57a-7486c8b82c34",
+                "text": "Varda.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "yakın"
+              },
+              {
+                "content_id": "bd5cd73a-2afa-5502-bb6a-54adc4b99a4f",
+                "text": "Denizcilerin seslenişi. “Dikkat et, yol ver” demek.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "sakin"
+              },
+              {
+                "content_id": "feb18f62-74be-5838-afe9-4833d4071070",
+                "text": "Bana bir ad gerekmiyordu. Ama artık var. Adımı sen söyledin.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "sakin"
+              },
+              {
+                "content_id": "d3b2ecc1-6710-5317-bc39-d3de8c714c92",
+                "text": "Seni uyarıyordum, Aras. Ona karşı. Sonra anladım ki onu da sana karşı uyarmam gerek.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "yakın"
+              },
+              {
+                "content_id": "6bd2157d-0151-5b1a-8b27-88157e76fc94",
+                "text": "İnsan, kendisini dinleyen birini bulunca bırakmak istemez.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "yakın"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "cdf1b543-b9bb-5347-8f42-0d8eb2a7ce8f",
+        "to": "4791bbb6-6712-5bd2-a7db-77e563d86210"
+      }
+    ]
+  }
+}

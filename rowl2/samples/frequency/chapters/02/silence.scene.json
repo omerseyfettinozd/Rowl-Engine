@@ -1,0 +1,225 @@
+{
+  "format": "rowl.scene/1",
+  "id": "19f3dacc-31cf-5ed7-b681-aaba9a2e295f",
+  "title": "Sessizlik",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "36fcb4c1-1562-56a0-8596-d588b394699c",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "89a177e1-7878-5be7-a987-f058cdf231bf",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4471b101-a9d5-5251-a312-ec2ab4320db8",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "a8c9e9da-cf62-5051-a463-ea2809af9851",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/radio.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2c105765-9d30-5928-9447-af2fb4aa6eaf",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1cebb815-d4c4-5655-9933-93fea7aa1a01",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "c63cb0d7-d168-5d9a-8a33-2ebb927c38ec",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.1,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c2c572d5-fb2f-5509-93a0-2a6148270b42",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4022e8c8-e080-50e2-9232-8061ef314c71",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "7c6abd33-e0df-5789-af1e-95a7e0e235cd",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "1f7338cd-9893-51d7-996f-f75d08c52446",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "dinliyor"
+          }
+        }
+      ]
+    },
+    {
+      "id": "96e6b16a-c9d7-5e60-bfc1-457c750df682",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "da772bd3-68ad-5144-a462-9ab4df23bebd",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1240,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "1d0c73b9-5ba9-5930-8f15-3100c6c26fd4",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "0254a3cd-9208-504c-b045-168a3dd18843",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "yan"
+          }
+        }
+      ]
+    },
+    {
+      "id": "04a8304e-7f76-5f20-b7d1-977534cfde64",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9ab95448-6f8b-57d1-9f25-296e0cab49ba",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "82152cd3-0b91-50fb-87ce-4b6c910712f2",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "777795b0-fda2-54ef-b86b-a739aa1605d2",
+                "text": "Susmak da bir cevap. Deftere de öyle yazılır: “duyulan yok”.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "dinliyor"
+              },
+              {
+                "content_id": "d1e94dc6-6310-54ec-8ffd-e7887447d0fd",
+                "text": "Ama ben senin sustuğunu duydum.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "yakın"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "54bcb9e7-e091-5785-ae08-0bdc10adbaf1",
+        "to": "a54b44e4-4cac-54e2-860b-901e4f37c5e9",
+        "when": "last_night ~= \"\""
+      },
+      {
+        "id": "1ed566da-0692-5387-9003-594d4a3a8217",
+        "to": "87751097-d660-58e2-8b3a-d42fadfdf31f"
+      }
+    ]
+  }
+}

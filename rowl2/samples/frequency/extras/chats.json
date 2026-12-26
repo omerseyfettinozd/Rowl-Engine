@@ -1,0 +1,11 @@
+{
+  "format": "rowl.chats/1",
+  "chats": [
+    {
+      "id": "3e7d9612-ea69-5be4-b51a-9978a8fb8a8b",
+      "name": "Nermin (gündüz vardiyası)",
+      "icon": "asset:images/nermin.png",
+      "me": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+    }
+  ]
+}

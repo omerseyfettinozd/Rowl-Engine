@@ -1,0 +1,46 @@
+{
+  "format": "rowl.achievements/1",
+  "achievements": [
+    {
+      "id": "16b33f00-a900-5cec-81a4-760e47e6201a",
+      "name": "Burası Kara Burun",
+      "text_content_id": "4076340f-b7f0-50cf-a6a1-f785ac8dbdee",
+      "text": "4.60'a cevap ver.",
+      "when": "answered",
+      "icon": "asset:images/icon.png"
+    },
+    {
+      "id": "d0d84f01-0670-5cfe-a2d7-50cb415d41c7",
+      "name": "Varda",
+      "text_content_id": "9aaf1dd9-b371-5fab-a81e-1b4d54588ec6",
+      "text": "Sesin gönderdiği kelimeyi bul.",
+      "when": "said_name",
+      "icon": "asset:images/icon.png"
+    },
+    {
+      "id": "9fafc68d-c0fc-5c48-b386-e1119835296e",
+      "name": "On birinci gece",
+      "text_content_id": "6d6ba494-fb79-592f-8dc2-35bef11067e6",
+      "text": "Çekmecedeki kaseti dinle.",
+      "when": "heard_tape",
+      "icon": "asset:images/tape.png"
+    },
+    {
+      "id": "9d2f9c1b-8ba0-52c7-b540-bbf804bab49e",
+      "name": "Kapat yazan yer",
+      "text_content_id": "917f6c4c-3c12-5fbb-9973-0bd9a2bab246",
+      "text": "Çalışmayan bir düğmeye bas.",
+      "when": "pressed_close",
+      "icon": "asset:images/icon.png",
+      "secret": true
+    },
+    {
+      "id": "9ddb29a0-4133-5bc8-bf6d-32df646552f6",
+      "name": "Dört sabah",
+      "text_content_id": "b55c7405-21e0-564f-a334-6c97c1eec4af",
+      "text": "Bütün sonları gör.",
+      "when": "saw_cut and saw_open and saw_sea and saw_chair",
+      "icon": "asset:images/sea.jpg"
+    }
+  ]
+}

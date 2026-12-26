@@ -1,0 +1,278 @@
+{
+  "format": "rowl.scene/1",
+  "id": "e2e9a704-a27e-56a0-8c13-dda4edae0349",
+  "title": "Son: Sessizlik",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "cdd34d04-9dd1-5460-88bd-72716d3cd1a5",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "660a60c5-ecb3-5617-9285-990d23d7a23b",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 3.0,
+            "gain": 0.5,
+            "track": "asset:audio/morning.ogg"
+          }
+        },
+        {
+          "id": "0a979af6-76c5-59d3-bc2e-7b9e471338ed",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "fade",
+            "duration": 2,
+            "color": "#000000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0893f9de-447d-58fd-b67a-57bee76f4fb8",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9d389f3e-a6ee-5f95-b90f-a74ae25923c9",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "aa99cd73-afb3-5200-a256-c97667b0e177",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room-dawn.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0f2baf72-2f39-588e-8f63-baf65dd2bab2",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fafba41e-ed20-5b2e-9ec9-91a6187c463a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "3831246b-c5c3-56c4-991b-813a79cc1547",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "e4394bbe-3bfe-54f7-a772-69b01c6b2e0f",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dd68c452-91a9-5ec6-bcd2-1070785676e8",
+      "name": "Hatırla",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9ec5917a-b6f0-5272-8ad7-0648747888ad",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "052f7f9d-fcb3-537b-8470-670f683b58ae",
+                "op": "set",
+                "value": "cut"
+              },
+              {
+                "var": "e5652ee0-ca8a-50a6-a0c4-d203acb59e76",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "1a7cc36d-7e0a-511f-88ae-08ec0bc1fa1c",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "84834c0c-d24d-5d45-b579-a472e00e5889",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "722a19d5-1685-5d14-b501-58d5e7119ae7",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "bbf684a5-6b3e-5870-816b-352ae586d056",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "yok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7a880765-561b-53bf-be65-4b2d3e136294",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f33cf387-bac0-5553-824e-b1d137bd338e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1140,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "1021537c-1417-5247-b6b1-a2055b1fa17e",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "0e9b9967-ee09-506d-924e-e4c8e22d15e0",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "yorgun"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bce5cea3-cda0-5b85-ac2f-b1a727bbc7d0",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "60ad7cbb-5dd5-5b97-9efe-22a5137618ee",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "4ef2fb74-80d3-55b6-9585-531afc7fc9af",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "c1676e22-5396-5a65-aea4-b33f3028af36",
+                "text": "“06.00. 4.60 MHz. Duyulan yok.”"
+              },
+              {
+                "content_id": "3f0f2ab5-8b9f-5e99-b205-41c32353e2cc",
+                "text": "Bitti. Temiz. Tekneye yetişirim.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "yorgun"
+              },
+              {
+                "content_id": "21be448f-d506-555c-a3fd-0efe51bd3bc1",
+                "text": "Bir şey eksik ama. Bir söz vardı dilimin ucunda…",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "yan"
+              },
+              {
+                "content_id": "f1183416-3df2-536a-b088-839db0339700",
+                "text": "Radyonun camında düz bir çizgi. Artık oradan kimse sana bakmıyor."
+              },
+              {
+                "content_id": "f5183b06-3e92-5aa6-ba78-e8c8b0cc8a7c",
+                "text": "<b>SESSİZLİK</b>"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

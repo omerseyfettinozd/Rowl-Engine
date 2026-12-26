@@ -1,0 +1,342 @@
+{
+  "format": "rowl.scene/1",
+  "id": "ba415051-08d5-518b-8e0a-c1fc72c47eb0",
+  "title": "Işık",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "b93b6712-fdaa-5982-97dc-2c12178479fe",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "15202628-8c0d-5358-85f2-cb1a4de81353",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 3.0,
+            "gain": 0.4,
+            "track": "asset:audio/closer.ogg"
+          }
+        },
+        {
+          "id": "f8d3105d-4702-5175-b4de-c61b5128773d",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "fade",
+            "duration": 1,
+            "color": "#000000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ee185b5e-903c-5921-bc00-e315bd9eac31",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a7fa2b7f-dbf9-5a0b-91d1-8e42c9a7eb18",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "665673c4-02c5-5b1f-9ade-077368fa2e96",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cbb49ab8-e198-5fb7-adc6-7538be2a2ad4",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e5762054-341d-59b2-83bd-eef48c6e7a27",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "d2357958-9e59-5ed6-81bb-de8f41f516ee",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "ef7b1c3a-d57e-5b11-94c4-deab6daa5aa7",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "88d426a4-f98b-5787-a7ef-0637b88e100a",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "bc36fb64-30f8-5784-8cfe-40da8320ef98",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 0.35,
+            "track": "asset:audio/wind.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e49f5b5a-94b9-555a-8436-43e5f80b6724",
+      "name": "Ortam: hiss",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "d209b493-e22e-54a7-9535-226d33c35095",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "hiss",
+            "duration": 1.5,
+            "gain": 0.1,
+            "track": "asset:audio/hiss.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "6f206aa5-13fa-5ff3-8bd6-d4ea322012d3",
+      "name": "Ses: click",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c647c785-af1d-57b6-aa4f-160df1decb02",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/click.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e84207dd-2a65-5a77-8adb-bdb65b0b2d17",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4d6fb341-3e9b-581e-a265-074812bca9e4",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "0140c7a3-36c4-5fd2-8523-c72f8d541bdf",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.2,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "3cc755ad-f362-5450-bdcd-b73f6f681323",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2c3bc035-8b27-5e1b-8fef-374dc2e14da5",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "37097637-2bb4-5bab-b026-f7339bc36bee",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "2d08889d-e3ab-5962-9cb9-30bd7d237741",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "dinliyor"
+          }
+        }
+      ]
+    },
+    {
+      "id": "941af66f-ac5a-5835-93c0-3729b93c4be7",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6eb9bd51-cc0c-51f0-932e-6ca4985c230f",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1140,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "d3b91080-94fc-5135-9d46-86bd24fa5de9",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "00d5cfd2-9417-572a-8161-f389f1b6b12e",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "yorgun"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ac956d17-60ea-5a41-b5df-46c56a12c909",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "86a138d5-ff31-5745-b9f3-eefc84bb0a17",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "445e410d-8c3c-52c7-a398-15c403eec9ae",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "0fb50fe3-d8fa-500c-988b-491868ec7f29",
+                "text": "Işıklar geldi. Saat 04.02."
+              },
+              {
+                "content_id": "32ad00a9-0e54-55bb-9de6-85c18e90357d",
+                "text": "İki saat. Koridor on adım.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "yorgun"
+              },
+              {
+                "content_id": "917927c8-4961-5959-b862-07caaf3d2134",
+                "text": "Kimse okumayınca zaman öyle geçiyor.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "dinliyor"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "a79cf2a8-419d-5144-bbcf-3d4e638eeb51",
+        "to": "4791bbb6-6712-5bd2-a7db-77e563d86210"
+      }
+    ]
+  }
+}

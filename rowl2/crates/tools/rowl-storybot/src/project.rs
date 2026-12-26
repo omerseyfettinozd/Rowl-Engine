@@ -21,7 +21,7 @@ const SCRIPT_TIME: Duration = Duration::from_millis(100);
 
 /// The files of a project and what they say.
 pub struct Game {
-    files: BTreeMap<String, Vec<u8>>,
+    pub(crate) files: BTreeMap<String, Vec<u8>>,
     mods: Mods,
     game: rowl_game::Game,
     pub(crate) project: Arc<ProjectSet>,

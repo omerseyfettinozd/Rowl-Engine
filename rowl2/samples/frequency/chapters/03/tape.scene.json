@@ -1,0 +1,349 @@
+{
+  "format": "rowl.scene/1",
+  "id": "c7a7c5e2-82a0-594d-a22a-3b35ff36c08c",
+  "title": "On birinci gece",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "36f5ce4b-cdeb-5a34-8c6d-154b3160a148",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e99d9081-2b62-55a0-afc6-00529170bfa9",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 1.5,
+            "gain": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "b0748e1b-88c4-57e9-a66d-901e710fe659",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "087ebb8a-fb7a-52a1-8eba-98097690096e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "82bb58b1-af8a-5c01-8464-27cb0235c39f",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e2fab721-9579-5f99-93ce-58d72d604885",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0f4f4223-f92b-5709-9177-94de5bed1740",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "ad274ad5-821d-5b79-8cd0-1a4f2336cad2",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "06b83257-412a-5443-b8a3-03730e903526",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "276c6c5b-915e-587a-ab7e-05cd07bc1e03",
+      "name": "Hatırla",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2016a790-d0b0-545e-b6fc-ecca6cb17406",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "2a165990-568b-5f45-9d38-bc6bee1e4278",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "68ff2de5-98c6-5e17-af58-b5a1ba8117d3",
+      "name": "Ses: click",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "d08df36f-4e18-5eb4-90c0-4cca33f79306",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/click.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c9848674-d519-54eb-b947-0dc9cc81172c",
+      "name": "Ses: morse",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c9085fe0-38de-570e-911b-f96fd061470f",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/morse.ogg",
+            "delay": 1.0,
+            "gain": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "4ccecc8a-3e2a-5a63-be99-c573b40101b9",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "19e57e99-b89f-50b5-81a3-91bf87bc82c4",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "10274919-2f93-5415-8ac3-823a4b320167",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.1,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c0fa0b75-00cb-5e61-becf-e3f9885e78ae",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "b8368e22-ff93-5621-843c-0e5be1d52c85",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "b4d9a6ad-8693-592a-a6ca-b1d7d7e010d5",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "174c7db4-6461-5973-8058-1cc772d5d3c3",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "korkmuş"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f9211aa4-25e4-5ab6-8550-b1af72ad554d",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1c733f52-eb69-508b-9da2-27465f80c4f0",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1140,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "151a3b9b-8158-5684-8c44-a0dca5327796",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "11899bad-841a-5371-ab8b-dfd1babd379e",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "geniş"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f8a5d9e4-4b87-5393-9584-d2fab79e8563",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6709fccc-68f2-5f27-bd32-c38241f80af9",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "5330c167-4a74-5803-811e-4d4c41ed25bd",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "c8cc273f-a934-5615-8d71-94bc69ac3fc7",
+                "text": "Kaset dönmeye başladı. Önce hışırtı, sonra bir nefes, sonra bir ses."
+              },
+              {
+                "content_id": "6abd1ba8-81bb-56ea-911c-a8aecbf8a3c3",
+                "text": "<i>“On birinci gece. Ben Aras. Bunu bulursan sen de Aras'sın.”</i>"
+              },
+              {
+                "content_id": "1600858d-aa83-5085-9a2f-64f751b4c24f",
+                "text": "Bu benim sesim.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "geniş"
+              },
+              {
+                "content_id": "60cc7b4a-07ce-54bf-bd20-1d205d61872a",
+                "text": "<i>“Gece bitince unutuyoruz. Arkamızdaki yeniden başlatıyor, biz yeniden oturuyoruz.”</i>"
+              },
+              {
+                "content_id": "78dc8e5c-50e4-5842-885f-7670999523eb",
+                "text": "<i>“4.60'taki düşman değil. O bizden kalan. Arkamızdaki de kötü değil. Belki yalnızca söylemek gerek:”</i>"
+              },
+              {
+                "content_id": "5a3d0cb2-c49e-5a7a-9a47-89386e426f6d",
+                "text": "<i>“Bir kez de bana bırak.”</i>"
+              },
+              {
+                "content_id": "f8ebe6a3-ce77-5061-82b7-85b36d5492c0",
+                "text": "…Duydun mu?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "sen"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "a1a33efa-1bcf-5f2c-90dc-0606bbcb6204",
+        "to": "4791bbb6-6712-5bd2-a7db-77e563d86210"
+      }
+    ]
+  }
+}

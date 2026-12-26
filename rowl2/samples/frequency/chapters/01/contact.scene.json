@@ -1,0 +1,305 @@
+{
+  "format": "rowl.scene/1",
+  "id": "c35290a4-1395-5211-881b-32014580cb15",
+  "title": "Üç kısa, bir uzun",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "7ab185e5-4625-5ca1-9d14-ab1306285325",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0a166793-5271-5afe-b274-618f25599865",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 2,
+            "gain": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "3e8dcd81-de44-529b-a2f7-68aad8144bb4",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6b57b68b-a5c8-5509-80a1-53ead3e606dc",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "73f5fe7a-a4b5-5c5b-8e8e-50a40006f09a",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/radio.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "4f9d588a-a66d-5862-a5f9-289f2c01b278",
+      "name": "Ortam: hiss",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1edb7078-bbf3-53fc-a42e-b7e8965e318f",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "hiss",
+            "duration": 1.5,
+            "gain": 0.12,
+            "track": "asset:audio/hiss.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d8dfe74f-39d0-5986-9484-c2d9d6e238c5",
+      "name": "Ses: morse",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "45bbf8ef-83c9-5afd-b6c2-cc1c06f1bdfe",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/morse.ogg",
+            "delay": 0.4,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "79fe0c99-f8af-5c6a-bb9f-68af41a5654a",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1520a4e9-2319-5959-bb5c-f821b8a3b45e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "67ef2de3-41dd-5c4a-9471-a11893515f76",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.15,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "3b5bb2ba-0c16-587f-9fae-2f979bc46c28",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c78e8731-1c4d-5668-aa51-7aa96f6f44de",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "ff5d67b3-8efd-5255-b413-a12fc95f17c4",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "4ba1dc1e-7fb4-5a89-abd4-bea634361f66",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "dinliyor"
+          }
+        }
+      ]
+    },
+    {
+      "id": "95ec9825-3e33-5d66-b88a-668766277507",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f8c05ad0-b54a-5f9a-a2c4-944334c187ec",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1240,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "a87a1183-ee35-57d4-806e-9244c430f834",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "9d0971ef-9508-5003-af3f-bff8637fd86b",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "71d27cc7-569b-5bea-bb12-b02f67b94002",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6a958e9e-a357-57cb-b519-88082c37d8fa",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "26e7dd09-63a2-544d-a05f-483ad67967af",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "a24c89f1-48e0-58ba-85c5-6418c5a62440",
+                "text": "Üç kısa, bir uzun. V. Sonra A, R… Hep aynı kelime. Bir daha, bir daha.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "yan"
+              },
+              {
+                "content_id": "59b1697b-4c9e-5fd8-a144-6701d24712d1",
+                "text": "Kural iki: burada durma. Kural bir: ne duyarsan yaz.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "sakin"
+              },
+              {
+                "content_id": "b7a1da52-f7dc-573e-bddc-f076e990acbf",
+                "text": "…Hangisine uyayım?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "sen"
+              },
+              {
+                "content_id": "ef1523e0-b36b-5180-bc19-d3ef451c67c3",
+                "text": "Bunu kime sorduğunu kendisi de bilmiyordu."
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "24b8411e-d86b-501e-9f36-34703e5fe822",
+      "name": "Seçim",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cc883d4e-a27a-57f6-9c42-1796c5a25208",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "42df06e3-42a8-56a4-8c24-afc17fd9f8cf",
+                "content_id": "42df06e3-42a8-56a4-8c24-afc17fd9f8cf",
+                "text": "Mikrofonu açsın, cevap versin",
+                "to": "bdd97fe0-39a7-5b59-b7f3-21a4dee39c2c"
+              },
+              {
+                "id": "af471d6e-9665-5151-a3e9-187e0366e5df",
+                "content_id": "af471d6e-9665-5151-a3e9-187e0366e5df",
+                "text": "Yalnızca deftere yazsın",
+                "to": "110dcc5b-7860-5839-8163-edf30c66e27a"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed",
+            "prompt_content_id": "ec528596-6895-59e6-af14-780dc9fb56eb",
+            "prompt": "Aras bekliyor."
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

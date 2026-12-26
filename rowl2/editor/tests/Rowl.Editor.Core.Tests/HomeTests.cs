@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Rowl.Bridge;
 using Rowl.Editor.Core.Models;
@@ -79,6 +80,24 @@ public sealed class HomeTests : IDisposable
             Assert.Empty((await session.DrawAsync(PictureView.Of(scene.Id), 64, 36, new byte[64 * 36 * 4])).Problems);
         }
         Assert.Contains($"\"{language}\"", All(one), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void The_sample_is_in_the_language_of_whoever_opens_it() => Run(() =>
+    {
+        Words.Language = "en";
+        var template = Template.All.Single(one => one.IsSample);
+        var folder = ProjectShelf.Make(template, template.Name, shelf.Home);
+        var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(one => Path.GetExtension(one) is ".json" or ".luau").ToList();
+        var turkish = files.Single(one => Path.GetFileName(one) == "tr.json");
+        Assert.DoesNotContain(files, one => Path.GetFileName(one) == "en.json");
+        foreach (var file in files.Where(one => one != turkish))
+        {
+            Assert.DoesNotMatch("[çğışöüÇĞİŞÖÜ]", File.ReadAllText(file));
+        }
+        var title = JsonNode.Parse(File.ReadAllText(turkish))!["entries"]!.AsObject().Select(one => one.Value!).Single(one => (string?)one["source"] == template.Name);
+        Assert.Equal("Sessiz Frekans", (string?)title["text"]);
+        return Task.CompletedTask;
     });
 
     [Theory]

@@ -1,0 +1,181 @@
+{
+  "format": "rowl.scene/1",
+  "id": "387c0b67-4d05-5293-99fd-a12c44ed68db",
+  "title": "Nermin'den",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "d38fb162-5409-5039-b67b-23fce4c8e47d",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "b1bbd74f-8b08-5ca8-8a8a-1b09f4eae6a4",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a9f6674e-8953-526a-8f3a-4ae2730a6b5c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "ea3e3cd8-d3bd-51b7-93ce-82486c80b832",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room-dark.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "15759832-efb0-5245-b572-74c3ab1b9abb",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4fe96b7d-7911-5fba-8bbb-7f8c17157648",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "805d97eb-abe3-5d2c-9a47-0cfd0fc86c56",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png",
+            "tint": "#70403c"
+          }
+        },
+        {
+          "id": "7ffba0df-16a1-50cf-ac4f-714ccc711321",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "93ecce6d-cc9f-5a44-9662-4277d4e1e22a",
+      "name": "Ses: buzz",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c1a61533-ae12-5d00-924e-a0b7e8d1192d",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/buzz.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "90bea4b0-eea4-5967-9ef1-02441fba6dbd",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f0c85093-66f1-5f37-ae27-f7e9c8519644",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "82721f6a-aa1f-56ac-a8d3-76551f9fa381",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "c77badeb-9907-57dc-8e61-7e58b4d92bd3",
+                "text": "02.14"
+              },
+              {
+                "content_id": "95de6b41-4147-56e2-aa33-8f2fe678b7a3",
+                "text": "Elektrik gitti, değil mi?",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "54ebdbe4-def0-52a7-9285-71fd375037b9",
+                "text": "Nereden bildin?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              },
+              {
+                "content_id": "c1454ae5-7760-5c3b-aa19-d3d47def421a",
+                "text": "Hep 02.14'te gider.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "0877d897-d2a1-5fe9-bb99-d3913773e6e3",
+                "text": "Sigortayı tak. Sonra direğin yanına git, ana şalteri indir. 4.60 sussun, sabah olsun.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "e0e6dec5-eb14-54be-b8b4-174cefb8b077",
+                "text": "Bir de arkandakine söyle: bu sefer acele etmesin.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "ef565e77-a805-5511-9fe7-d6f4a5892459",
+                "text": "Sen de mi?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              }
+            ],
+            "chat": "3e7d9612-ea69-5be4-b51a-9978a8fb8a8b"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "586f54c4-b3ab-5a53-b825-85b7136a169a",
+        "to": "c65fad34-e96d-52a0-9f72-b5f62cac026c"
+      }
+    ]
+  }
+}

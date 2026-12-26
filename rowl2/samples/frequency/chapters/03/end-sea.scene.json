@@ -1,0 +1,192 @@
+{
+  "format": "rowl.scene/1",
+  "id": "50060052-b2f6-59da-ad08-40d97b46e56b",
+  "title": "Son: Vardiya Değişimi",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "d6e39113-f5f0-58b6-8b62-c64e2e088b92",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ad4a9412-b25e-52f6-b9b2-25cb1c5aa3b6",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 3.0,
+            "gain": 0.8,
+            "track": "asset:audio/morning.ogg"
+          }
+        },
+        {
+          "id": "d4869654-b219-5395-915c-f4095547286b",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "fade",
+            "duration": 2.5,
+            "color": "#f7d9a8"
+          }
+        }
+      ]
+    },
+    {
+      "id": "286bcac0-0a16-50d7-84b7-613632cc13a3",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "b16bcb74-be32-5d67-a48c-ac8ed787e341",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "ffc0e431-4706-57b5-ad52-b1725ec3c7be",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/sea.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0c18d1db-c600-5c18-9a03-7aa206dd33d3",
+      "name": "Hatırla",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "78102b28-5dc4-5a69-ac6d-c6c5a380b849",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "052f7f9d-fcb3-537b-8470-670f683b58ae",
+                "op": "set",
+                "value": "sea"
+              },
+              {
+                "var": "3fd000cc-1948-5490-9972-391f512c81c4",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "59a9934b-40cc-5a3a-a674-c8b54755c24a",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "5b2f79ec-0a0d-5e50-aa9f-feb1bc957306",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "12e13b23-1cc6-51da-8062-6174dca527ef",
+      "name": "Ortam: sea",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9263d9ce-536e-5e75-b765-089b2af3a6a3",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "sea",
+            "duration": 1.5,
+            "gain": 0.8,
+            "track": "asset:audio/waves.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f5335af7-9504-5e1f-8ca7-c0557675b5b1",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4269440d-e44c-56e4-984a-226317cea854",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "e0d7e8d2-da28-5173-a121-9d54a49c9174",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "43c3460a-141c-5dfb-b8c4-f48a061bb13f",
+                "text": "06.20. Teknede küçük bir el radyosu. 4.60'a ayarlı, sesi kısık."
+              },
+              {
+                "content_id": "9aac4757-e560-5a4a-995c-661efb7b40d9",
+                "text": "Deniz böyle mi ses çıkarıyormuş? Not almayacağım. Bir kez de öylece dinleyeyim.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              },
+              {
+                "content_id": "9757f1be-04cb-561e-91d6-b4dacb242f7f",
+                "text": "Varda, Aras. Yol açık.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd"
+              },
+              {
+                "content_id": "b373e0be-4d0e-5a53-a412-6b29b3c39e0f",
+                "text": "Sen. Arkadaki. Nöbet bitti. Sen de git, hava güzel.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              },
+              {
+                "content_id": "d755dcd9-e2ff-55b0-ad24-d40791d5ea07",
+                "text": "<b>VARDİYA DEĞİŞİMİ</b>"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

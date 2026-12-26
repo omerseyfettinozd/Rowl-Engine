@@ -1,0 +1,35 @@
+{
+  "format": "rowl.character/1",
+  "id": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+  "name": "Ses",
+  "color": "#8ff0d2",
+  "layers": [
+    {
+      "name": "wave",
+      "image": "asset:images/voice-calm.png"
+    }
+  ],
+  "expressions": {
+    "sakin": {},
+    "dinliyor": {
+      "wave": "asset:images/voice-listens.png"
+    },
+    "yakın": {
+      "wave": "asset:images/voice-near.png"
+    },
+    "kızgın": {
+      "wave": "asset:images/voice-angry.png"
+    },
+    "korkmuş": {
+      "wave": "asset:images/voice-afraid.png"
+    },
+    "yok": {
+      "wave": "asset:images/voice-gone.png"
+    }
+  },
+  "quiet": {
+    "opacity": 0.55
+  },
+  "blend": 0.3,
+  "turn": 0.25
+}

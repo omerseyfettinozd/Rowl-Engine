@@ -1,0 +1,59 @@
+{
+  "format": "rowl.gallery/1",
+  "pictures": [
+    {
+      "id": "84aec89e-fc6a-599c-91cf-e85b7fe01924",
+      "name": "Kara Burun",
+      "images": [
+        "asset:images/outside.jpg"
+      ]
+    },
+    {
+      "id": "e1f1b4eb-01f8-54e9-b2c1-d8a34c6b9a6b",
+      "name": "Nöbet odası",
+      "images": [
+        "asset:images/room.jpg",
+        "asset:images/room-dark.jpg",
+        "asset:images/room-dawn.jpg",
+        "asset:images/torn.jpg"
+      ]
+    },
+    {
+      "id": "ee3c4eb9-bdb1-514e-94d3-dc0c6a6f5e42",
+      "name": "4.60 MHz",
+      "images": [
+        "asset:images/radio.jpg"
+      ]
+    },
+    {
+      "id": "c0213511-082a-5fe6-9817-7678b9fd24e0",
+      "name": "Nöbet defteri",
+      "images": [
+        "asset:images/logbook.jpg"
+      ]
+    },
+    {
+      "id": "1862434c-e928-546d-ac08-5cc88dd36d0c",
+      "name": "Koridor",
+      "images": [
+        "asset:images/corridor.jpg"
+      ]
+    },
+    {
+      "id": "2144c326-7521-5b42-9eb4-7329ae198e6a",
+      "name": "Direk",
+      "images": [
+        "asset:images/tower.jpg"
+      ]
+    },
+    {
+      "id": "90b56d73-fcb8-5c85-b9e1-8b3d232845bb",
+      "name": "Deniz",
+      "hint_content_id": "9d2e058f-52a6-568f-9f71-0eedee48c77b",
+      "hint": "Bir kez de Aras seçsin.",
+      "images": [
+        "asset:images/sea.jpg"
+      ]
+    }
+  ]
+}

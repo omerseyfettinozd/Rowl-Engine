@@ -141,7 +141,7 @@ pub fn explore_while(game: &Game, limits: Limits, goes_on: &dyn Fn() -> bool) ->
     let mut search = Search {
         game,
         per_scene_limit: per_scene,
-        live: live_variables(&game.book),
+        live: live_variables(&game.book, &game.files),
         walk: Walk {
             complete: true,
             ..Walk::default()

@@ -1,0 +1,209 @@
+{
+  "format": "rowl.scene/1",
+  "id": "084c822e-8f4e-5d49-bce7-5191b292493d",
+  "title": "Üç kural",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "abce98bb-574f-59bc-99cc-aab3aca1259c",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3062d200-aa97-531c-a30e-831d520dcbd0",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "fade",
+            "duration": 1.2,
+            "color": "#000000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e54c9b26-07c5-5151-8cf4-8000ccb5acf8",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9373e150-86be-5161-af52-5db436efbec2",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "7c434545-613e-5d0f-9700-7b776c530ad8",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "8269e21f-bc30-5c9b-a9fb-310fe8dd9822",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "676b94dd-bc8b-5c0c-ad63-59d743234f98",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "cd7ac44c-43ed-5023-9b7e-a6f88edc130f",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "136e4f85-7e00-503f-b995-4d300cba639a",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "d98386ed-aebd-5215-9d5c-416befb1d4e6",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 0.35,
+            "track": "asset:audio/wind.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2dcb1f69-ef17-5887-8d96-70abd7294d7a",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f86c9cf8-db6b-5d95-8615-85b468c90b65",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "dadf1323-99a1-5dde-a0e9-57529bdf95b1",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "46951c2f-237c-58e0-85fe-6c875c875e2c",
+                "text": "22.58"
+              },
+              {
+                "content_id": "218fedcb-dc56-5000-80b6-66e4d5886892",
+                "text": "Geldin mi?",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "136a922b-be3f-55c6-8674-8370b505d457",
+                "text": "Geldim. Soba yanıyor, çay var. Beklediğimden iyi.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              },
+              {
+                "content_id": "9a8f2e45-c25c-5641-9bd0-65f8c27e08d4",
+                "text": "Üç kural var. Defterde de yazıyor ama sen buradan da oku.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "c1a2eeca-e56f-5087-ba14-0a916a72a536",
+                "text": "Bir: Ne duyarsan deftere yaz.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "5e3afc31-4f36-5d02-bee6-76ebd62a1e63",
+                "text": "İki: 4.60'ta durma.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "c08aeb6d-3f6c-5a4f-9c52-e5c7e51de51d",
+                "text": "Üç: Elektrik giderse sigorta koridorda, rafta.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              }
+            ],
+            "chat": "3e7d9612-ea69-5be4-b51a-9978a8fb8a8b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "94b756ad-5494-5f60-a72f-9f2151c6aa07",
+      "name": "Seçim",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "098f6858-9416-590b-b3cf-08a897f0fd83",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "4d8b43e3-8c9a-5623-8e0e-f70ab64afc40",
+                "content_id": "4d8b43e3-8c9a-5623-8e0e-f70ab64afc40",
+                "text": "4.60'ta ne var?",
+                "to": "3d6d5d56-f236-50d8-98f1-365f7792a977"
+              },
+              {
+                "id": "c8c88f5b-521a-505d-b91a-2ebf5c2d7042",
+                "content_id": "c8c88f5b-521a-505d-b91a-2ebf5c2d7042",
+                "text": "Anlaşıldı.",
+                "to": "054cd2fc-86a1-5dd2-99c0-94d7e0fa5bc4"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

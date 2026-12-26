@@ -1,0 +1,278 @@
+{
+  "format": "rowl.scene/1",
+  "id": "87751097-d660-58e2-8b3a-d42fadfdf31f",
+  "title": "Kanıt",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "bcc9e161-d8a7-534d-970d-7a18ff6238eb",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "36161466-cc31-59c4-9291-66d87beff936",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "dissolve",
+            "duration": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "90c36f66-778c-5c63-bbf5-a23936572db3",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "74cffd9a-4c92-5427-88a4-d7dee2d18457",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "02366648-31d4-5c8f-8d93-47561825b0aa",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cb858a11-dc00-51b6-b8d7-7c3c9f5fc302",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "23c4ca5d-9ccd-508c-b8bb-f4f174469d87",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "280921a7-310f-51dd-8580-724f51e89e6c",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fd7bfd52-122b-5002-818d-9bd6294fbc05",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "d5005868-465f-5a97-b836-f9d438da9d2a",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 0.3,
+            "track": "asset:audio/wind.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "148ce2ef-beaa-5b0c-9c5f-bd337198eae2",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ff3c42d7-9067-5fcf-ab66-b38374524ce0",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "51fdac9e-bf52-5b4d-9a10-1baa426bcd60",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.2,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "d338ff08-ad4b-5405-8f72-057b12edb214",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fef54d69-de6c-58de-b0aa-02857800ac38",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "db54c9a1-a78c-5e48-b606-51e2407af2f1",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "8034e96e-9aba-5320-bbd1-2c418c039010",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "279fefbb-ae67-520b-9146-25cf82d0bbc2",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9558a129-89cf-5ddb-88a1-f005172de07c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              36
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "d4fbb7c0-76a7-56c0-9be7-53d82eac42bf",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "64aa077e-c900-5fbe-89be-84ec430045f0",
+                "text": "Yeter. Orada biri varsa kanıtla.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              },
+              {
+                "content_id": "13a58c8c-67fd-5515-aa28-785a6cb82936",
+                "text": "Kanıtlayacak olan ben değilim.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "sakin"
+              },
+              {
+                "content_id": "f4c02c25-a2eb-5e6e-b6e4-065074f40f55",
+                "text": "Masadaki kırmızı fincan. Annesinden kalmış. İstersen eli kayar, sen istediğin için.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "yakın"
+              },
+              {
+                "content_id": "cacd33dd-dc4f-5f71-921e-9964c8fc8f14",
+                "text": "İstemezsen kaymaz. İkisinde de kendi yaptı sanır.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "yakın"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3ce1700a-5cb0-528e-8dc5-1acbfd9c30df",
+      "name": "Seçim",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "827ab41a-9c85-55f0-95e0-3e4dbcca6b24",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "82f5258a-fbf0-5e35-a635-e0cb4c3efe6b",
+                "content_id": "82f5258a-fbf0-5e35-a635-e0cb4c3efe6b",
+                "text": "Eli kaysın",
+                "to": "149cef32-a863-5587-bc2e-49dbcbd30309"
+              },
+              {
+                "id": "fcdbf830-b028-5efc-93ac-affd7fda7d41",
+                "content_id": "fcdbf830-b028-5efc-93ac-affd7fda7d41",
+                "text": "Fincana dokunma",
+                "to": "56e253db-c1b6-59b9-aa10-b27577a6c210"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed",
+            "prompt_content_id": "6c685384-9480-5fb6-a1bc-803534480b06",
+            "prompt": "Fincan masanın kenarında."
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

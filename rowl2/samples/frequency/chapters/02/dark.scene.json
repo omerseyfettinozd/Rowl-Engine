@@ -1,0 +1,235 @@
+{
+  "format": "rowl.scene/1",
+  "id": "c68c4eda-1013-5592-a2de-e75844a799fa",
+  "title": "Karanlık",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "e0409b0c-508c-5e0d-8f91-4eb70b422c82",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2f693f63-ce46-5483-8997-7f1431810732",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "fade",
+            "duration": 0.8,
+            "color": "#000000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "eef821a2-277b-590d-bc82-ef02e386d93d",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8fa5b5eb-3b4a-5bc7-ba8b-0dc4b172fd68",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "d68fb142-b61d-555c-a566-4d6639e8c705",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room-dark.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "13bf0871-6318-53f1-b50f-7cd2fe2e9ba0",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "07528304-3cb5-571c-86ce-6a88dcf6ee6c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "5135ed19-c186-5a10-9c12-f55669997e92",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png",
+            "tint": "#70403c"
+          }
+        },
+        {
+          "id": "3a3d51fe-e96f-50b7-80b8-810933a2bd7e",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a67f7d8d-434c-5550-8dc9-45d350ce7f4d",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "91de4cc7-cabb-57ed-8976-ef9af9c94542",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 0.7,
+            "track": "asset:audio/wind.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "874f11cf-d914-5def-ae88-fec6128fee1f",
+      "name": "Ses: power",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fde7f1bc-0111-5d82-8fff-cbb51f96f346",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/power.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e29b272-31d5-5f8d-bb11-c233d4381438",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "226cbdbf-5cc7-574b-87d2-c2c5c087a115",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1140,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "c4b617dc-7bc9-5df0-b5f8-5b8f6cb871eb",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain",
+            "tint": "#70403c"
+          }
+        },
+        {
+          "id": "0c627e63-22b5-56f8-8b39-ee3b7a2b9e4f",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "geniş"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cd0dec07-bfa6-5a39-8b3a-6c80beb8b7dd",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8939a238-c311-5d29-90ff-b2c71587b15b",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "d10b5040-5865-5b9a-b936-610109ef7a9b",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "4d5a2357-5e87-5127-b54f-ad27d55309da",
+                "text": "Elektrik gitti. Oda, acil durum lambasının kırmızısında kaldı."
+              },
+              {
+                "content_id": "7ed72d4f-f9c9-538a-8efa-dbc9ccaea143",
+                "text": "Kural üç. Sigorta koridorda. Rafta.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "geniş"
+              },
+              {
+                "content_id": "f4ec7346-d078-5271-9b23-37ae8c150e97",
+                "text": "Telefon çekiyor. Bu iyi. Bu… normal.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "yan"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "48ec9c06-37ef-581b-ab0d-d1c56cec3f85",
+        "to": "387c0b67-4d05-5293-99fd-a12c44ed68db"
+      }
+    ]
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "format": "rowl.scene/1",
+  "id": "34f1b057-8dca-5f36-9e24-5d1591a9699b",
+  "title": "Çekmece",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "cde8aa55-8a10-56cc-99db-b8b31c534b35",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fe41f2c0-1436-57c5-ba4c-b03afceed404",
+          "type": "rowl.camera",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              139
+            ],
+            "zoom": 1.35,
+            "pan_duration": 1.2,
+            "zoom_duration": 1.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "95fa7bb0-586d-5b55-8ee2-096b2aaa5cc2",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "5642928c-ea0e-5ce4-a4f8-551c4903213a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "2708c8cd-996e-56c3-acf6-2651aecfd2ae",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5dc99b34-5848-523b-abda-f9bb7f10d71f",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0c2cfed4-605c-537a-9499-2f3301c7d841",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "41215d23-5f36-52cd-8fcb-ba691a7bab84",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "40aee7ec-1a49-545f-a6b3-8dacf76cedba",
+      "name": "Ses: click",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fa411e37-e22c-5bf4-9624-c52d62a94930",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/click.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "8628ba9b-5837-5c0a-ace4-170bd81485d5",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9f3e4352-a296-5079-a4f9-70bdea98433a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              36
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "766e47e9-2ac2-578e-a4ea-0a87160cfab8",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "ac9daa8b-24a0-5139-990f-cad70f9c1ddf",
+                "text": "Çekmecede bir kaset var. Etiketinde tek kelime: “Dinleme.”"
+              },
+              {
+                "content_id": "980e495f-1ccf-51cc-8124-bd436654a4c3",
+                "text": "Dinleme… işin adı mı, yoksa uyarı mı?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a9a7f3c1-179e-50a4-bbb7-f7430f88da2e",
+      "name": "Seçim",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "7c849f6c-0826-56a8-a97e-d18d9122168a",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "e069a0d5-a970-5f07-b344-ecb4cd3b4126",
+                "content_id": "e069a0d5-a970-5f07-b344-ecb4cd3b4126",
+                "text": "Kaseti cebine koysun",
+                "to": "d9ff381c-d36d-5952-a167-3735d3d66cc7"
+              },
+              {
+                "id": "2da34c77-8741-5c24-b35e-4a6de636036a",
+                "content_id": "2da34c77-8741-5c24-b35e-4a6de636036a",
+                "text": "Yerinde bıraksın",
+                "to": "0a822355-8778-50e9-9394-a5eedc25f635"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

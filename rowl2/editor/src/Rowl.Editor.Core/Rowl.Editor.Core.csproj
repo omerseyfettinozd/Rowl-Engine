@@ -9,6 +9,8 @@
     <EmbeddedResource Include="../../../schemas/*.json" LogicalName="guide/schemas/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="../../../crates/systems/rowl-l10n/words/*.json" LogicalName="guide/player/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Strings/*.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../samples/frequency/**/*" LogicalName="templates/frequency/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="../../../samples/frequency-art/names.en.json" LogicalName="sample/frequency.json" WithCulture="false" />
     <EmbeddedResource Include="../../../templates/**/*" LogicalName="templates/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>

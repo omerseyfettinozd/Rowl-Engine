@@ -1,0 +1,301 @@
+{
+  "format": "rowl.scene/1",
+  "id": "56e253db-c1b6-59b9-aa10-b27577a6c210",
+  "title": "Dokunulmayan",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "44bcb860-abba-517f-b4be-150949dc854d",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "30ccfd12-6283-5d3e-8f93-b501c7570f76",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "b953e258-b2a2-515f-9096-5ffb05d6bed8",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "7f15cb8d-6519-5daa-acac-197196c7e555",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7af56382-6740-51da-9290-26878e7af17f",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "550da0af-28f2-5416-8dac-6b0af1068d9d",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "b20031dc-e5ef-58fd-8d3e-9b266df31725",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "0832bae4-d637-523b-86d4-447086e65f4a",
+          "type": "rowl.animation",
+          "enabled": true,
+          "data": {
+            "tracks": [
+              {
+                "channel": "x",
+                "keys": [
+                  {
+                    "at": 0.5,
+                    "value": 0
+                  },
+                  {
+                    "at": 1.5,
+                    "value": 90,
+                    "easing": "ease_in_out"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "713e2920-96b9-5847-ba06-a2ccf57cfac2",
+      "name": "Hatırla",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "949edff0-68c4-5b73-8f7f-7d90d0ee07c6",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "a2586c6a-881d-5cb2-9e25-4dc0f22ce2dd",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7af12653-4149-51aa-8598-2daa684b25cf",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4c7f0a7c-9299-5df9-9b9f-8dcf99899b70",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "38a4ad18-9edf-5c5f-adf5-bf5ad585ad84",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.2,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bab32da4-5058-5ca9-b34c-b91e739b4fb3",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2fac607a-ef5b-5848-b15e-7b538360198b",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "13482f2c-48a2-5268-afb2-564a08b62071",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "13b66403-7c4e-50fd-9dd7-99903e8ed213",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "109b5607-5d14-5de1-9c36-255af8101027",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c18f5378-f449-590b-80bc-80a8d1248df0",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1140,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "0f99ce9f-42af-56b6-a12e-88db63fe2c2f",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "1f5ef657-c676-51c9-8744-8f049bc605f5",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "1db94888-cb48-53d0-9265-4cd06f0ba258",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1c47d60e-2caa-5e50-8e49-aca8db25893c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              36
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "f7ebde5d-4c86-5799-87b8-6b5d98457691",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "bc99da16-bc13-556f-8592-c482cbd869a1",
+                "text": "Aras elini uzattı, durdu, fincanı kenardan içeri aldı."
+              },
+              {
+                "content_id": "a9fd0c0c-947b-5f94-89cd-4d83a5199c7a",
+                "text": "Az kalsın düşüyordu.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "gülen"
+              },
+              {
+                "content_id": "1c6bf4bb-6ee0-5534-822d-827377a58936",
+                "text": "Gördün mü? Az kalsın. Sen “az kalsın”ın kendisisin.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "sakin"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "eec39ddd-66b2-53cf-82de-1332c865e2f4",
+        "to": "e847e254-e027-53cd-9418-aa02d054b724"
+      }
+    ]
+  }
+}

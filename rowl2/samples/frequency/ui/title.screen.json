@@ -1,0 +1,372 @@
+{
+  "format": "rowl.screen/1",
+  "id": "c985e6b0-085d-59ba-b0c5-2503094b8ae9",
+  "name": "title",
+  "height": 1080,
+  "root": {
+    "id": "db8987de-ac1e-505c-851a-7be22333739c",
+    "type": "box",
+    "layout": {
+      "padding": [
+        "7%",
+        80
+      ],
+      "justify": "center",
+      "align": "end",
+      "gap": 26
+    },
+    "look": {
+      "background": "#050912"
+    },
+    "children": [
+      {
+        "id": "d6417f13-74d1-53da-ae54-c60a9f6bc80e",
+        "type": "image",
+        "layout": {
+          "left": 0,
+          "top": 0,
+          "width": "100%",
+          "height": "100%"
+        },
+        "look": {
+          "image": "asset:images/outside.jpg",
+          "fit": "cover"
+        }
+      },
+      {
+        "id": "0effa93e-c99a-53af-a619-0d24c0c17069",
+        "type": "text",
+        "text": "{title}",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 92,
+          "line_height": 1.15,
+          "align": "right"
+        }
+      },
+      {
+        "id": "c1775253-d9de-5df9-b517-153e7b09088b",
+        "type": "text",
+        "text": "Bu gece uzun sürmesin.",
+        "when": "var_last_night == \"\"",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 26,
+          "color": "#8ff0d2",
+          "align": "right"
+        }
+      },
+      {
+        "id": "69c40df6-96b0-594c-b175-00a727c03a3d",
+        "type": "text",
+        "text": "4.60 MHz. Duyulan yok.",
+        "when": "var_last_night == \"cut\"",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 26,
+          "color": "#8ff0d2",
+          "align": "right"
+        }
+      },
+      {
+        "id": "86876ea8-5c84-5e82-bb83-3276ae69a0c1",
+        "type": "text",
+        "text": "Seni duyuyorum. Hâlâ buradayım.",
+        "when": "var_last_night == \"open\"",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 26,
+          "color": "#8ff0d2",
+          "align": "right"
+        }
+      },
+      {
+        "id": "d8990f80-2212-5c92-af61-8d655f5ea3e9",
+        "type": "text",
+        "text": "Oda boş. Yol açık.",
+        "when": "var_last_night == \"sea\"",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 26,
+          "color": "#8ff0d2",
+          "align": "right"
+        }
+      },
+      {
+        "id": "640a048a-95d7-5774-9439-25aaacb3eecc",
+        "type": "text",
+        "text": "05.59",
+        "when": "var_last_night == \"chair\"",
+        "layout": {
+          "shrink": 0
+        },
+        "look": {
+          "size": 26,
+          "color": "#8ff0d2",
+          "align": "right"
+        }
+      },
+      {
+        "id": "1f80db2a-ecc8-5bb5-a816-a6e56ee9e42e",
+        "type": "box",
+        "layout": {
+          "gap": 14,
+          "width": "30%",
+          "min_width": 320,
+          "scroll": true
+        },
+        "children": [
+          {
+            "id": "783b5c11-275e-547a-97e4-1f39a5a3de06",
+            "type": "button",
+            "do": "continue",
+            "text": "{word_continue}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#0a1316d9",
+              "border": "#3d7a6b",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#1f4a43",
+                "color": "#e8eee9",
+                "border": "#8ff0d2"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "when": "can_continue"
+          },
+          {
+            "id": "7fd44d60-5873-5046-a814-4fb80db38140",
+            "type": "button",
+            "do": "start",
+            "text": "{word_start}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#0a1316d9",
+              "border": "#3d7a6b",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#1f4a43",
+                "color": "#e8eee9",
+                "border": "#8ff0d2"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            }
+          },
+          {
+            "id": "94bbb20d-63d1-5368-bb9e-4dd292bb9a79",
+            "type": "button",
+            "do": "open",
+            "text": "{word_load}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#0a1316d9",
+              "border": "#3d7a6b",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#1f4a43",
+                "color": "#e8eee9",
+                "border": "#8ff0d2"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "when": "has_saves",
+            "with": {
+              "screen": "saves",
+              "mode": "load"
+            }
+          },
+          {
+            "id": "95fff952-31f1-5998-843f-bfc03f52372f",
+            "type": "button",
+            "do": "open",
+            "text": "{word_extras}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#0a1316d9",
+              "border": "#3d7a6b",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#1f4a43",
+                "color": "#e8eee9",
+                "border": "#8ff0d2"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "extras"
+            },
+            "when": "has_extras"
+          },
+          {
+            "id": "51af022c-fb78-5fd8-81e1-8c28351816c6",
+            "type": "button",
+            "do": "open",
+            "text": "{word_mods}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#0a1316d9",
+              "border": "#3d7a6b",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#1f4a43",
+                "color": "#e8eee9",
+                "border": "#8ff0d2"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "mods"
+            },
+            "when": "has_mods"
+          },
+          {
+            "id": "823dfda8-b078-51c0-bc0c-2d8d3f234ae0",
+            "type": "button",
+            "do": "open",
+            "text": "{word_preferences}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#0a1316d9",
+              "border": "#3d7a6b",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#1f4a43",
+                "color": "#e8eee9",
+                "border": "#8ff0d2"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "preferences"
+            }
+          },
+          {
+            "id": "03e0d892-3439-5238-8a55-965acda8ab1b",
+            "type": "button",
+            "do": "open",
+            "text": "{word_quit}",
+            "layout": {
+              "padding": [
+                28,
+                14
+              ],
+              "shrink": 0
+            },
+            "look": {
+              "background": "#0a1316d9",
+              "border": "#3d7a6b",
+              "border_width": 1,
+              "radius": 12,
+              "size": 28,
+              "hover": {
+                "background": "#1f4a43",
+                "color": "#e8eee9",
+                "border": "#8ff0d2"
+              },
+              "disabled": {
+                "color": "#ffffff59"
+              }
+            },
+            "with": {
+              "screen": "quit"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ef628b58-1569-5e14-b4ae-15f8df5b6896",
+        "type": "text",
+        "text": "{problem}",
+        "when": "has_problem",
+        "look": {
+          "size": 22,
+          "color": "#fca5a5"
+        }
+      },
+      {
+        "id": "90d9fa8f-d39b-5451-9c2c-9cc22fb6f0bc",
+        "type": "text",
+        "text": "{version}",
+        "layout": {
+          "right": 28,
+          "bottom": 20
+        },
+        "look": {
+          "size": 18,
+          "opacity": 0.5
+        }
+      }
+    ]
+  }
+}

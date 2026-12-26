@@ -1,0 +1,120 @@
+{
+  "format": "rowl.scene/1",
+  "id": "1948d95f-7923-56ba-a493-7044305f0f78",
+  "title": "Etiketler",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "61e6b335-8d35-5ba7-bd18-fcdf427d63a5",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "29af4493-1410-50cf-b499-b025a2dfeab1",
+          "type": "rowl.camera",
+          "enabled": true,
+          "data": {
+            "position": [
+              -359,
+              -60
+            ],
+            "zoom": 1.6,
+            "pan_duration": 1.5,
+            "zoom_duration": 1.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "1e09284d-f3df-530b-a412-4715af93ffa9",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "80867def-5147-5265-91cf-1c0fcc918721",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "98db0b6e-5bac-5d02-b116-278cec8ff910",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/corridor.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "c9eca2c7-de77-5c5b-944f-d5674e4b5590",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4d250e47-dedc-595d-a219-9e8219637210",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "e1451882-2c4f-5616-ad5e-8e1f1dc3acf2",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "6fda84e7-1da3-5d8a-a939-3f6495716e67",
+                "text": "Aras feneri etiketlere tuttu."
+              },
+              {
+                "content_id": "758e3046-1f66-5451-9eaa-eee511e1337a",
+                "text": "“Aras, gece 1.” “Aras, gece 2.” “Aras, gece 3.”"
+              },
+              {
+                "content_id": "e910254c-084b-5d61-adf8-7ea11d465233",
+                "text": "Raf bitene kadar böyle gidiyordu. Hepsinin üstünde aynı el yazısı vardı."
+              },
+              {
+                "content_id": "9dc34427-7762-5ab7-a10f-8d9449b4829d",
+                "text": "Bu benim ilk gecem.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "550af716-23a7-5d0b-86f6-6561ca1b28e8",
+        "to": "c65fad34-e96d-52a0-9f72-b5f62cac026c"
+      }
+    ]
+  }
+}

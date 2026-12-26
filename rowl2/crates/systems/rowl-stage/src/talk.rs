@@ -363,10 +363,12 @@ fn font(style: &Read<'_>, name: &str) -> String {
     }
 }
 
-fn badge(style: &Read<'_>, below: &Panel, name: &str, unit: f32) -> Panel {
+/// The badge with the name of who speaks. `own` is the color of the character, for a style that has
+/// none.
+fn badge(style: &Read<'_>, below: &Panel, name: &str, own: Option<&str>, unit: f32) -> Panel {
     let size = style.number("speaker_font_size", 20.0 * unit).max(1.0);
     let high = size * 1.4 + 12.0 * unit;
-    let fill = style.color("speaker_color", "#38BDF8");
+    let fill = style.color("speaker_color", own.unwrap_or("#38BDF8"));
     // Dark letters on a light badge and light ones on a dark one.
     let light = fill[0] * 0.299 + fill[1] * 0.587 + fill[2] * 0.114;
     let letters = if light > 0.6 { 0.08 } else { 1.0 };
@@ -599,7 +601,10 @@ fn said_now(play: &Play, hand: Option<&str>) -> Content {
         let text = fields(data.list("lines").get(line.index)).text("text");
         panel.text = play.told(line.id, text);
         let speaker = speaker(play, &data, line);
-        let speaker = (!speaker.trim().is_empty()).then(|| badge(&look, &panel, &speaker, unit));
+        let who = teller(&data, line.index).id("speaker_character");
+        let own = chat::color(play, who);
+        let speaker = (!speaker.trim().is_empty())
+            .then(|| badge(&look, &panel, &speaker, own.as_deref(), unit));
         let mut speed = match data.yes("typewriter_enabled", true) {
             true => data.number("text_speed", 30.0),
             false => 0.0,

@@ -1,0 +1,188 @@
+{
+  "format": "rowl.scene/1",
+  "id": "00243f1d-624c-539e-a322-588b6f460c5d",
+  "title": "@Template.Room",
+  "chapter": "e1d6a2e3-3488-5aae-b53e-5f5bdddaac03",
+  "objects": [
+    {
+      "id": "daccffe6-7b28-5664-9754-16550d958d7e",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f468658b-5651-5bc2-9670-b9d5c502cfb3",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "b0873596-c7b0-5872-978b-c99ebefc936f",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ab790cc5-0263-5e14-bf91-c40b06f4588c",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3469bee2-18d3-5f33-8470-4e93169c1b9a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "4ddce7ab-d181-5d6c-b70b-bda55602b6ca",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "fed0fb0b-e3ad-5550-b046-5146b9d3e2d4",
+                "text": "@Template.RoomLook"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6163938f-32f0-5163-9021-bbe0fbc82f5b",
+      "name": "@Template.Drawers",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "7edfc815-06bb-5c24-b456-3a57d0919907",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              690,
+              570
+            ],
+            "size": [
+              440,
+              290
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "c546b3fe-3273-5938-a092-ba5f346dffca",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "@Template.DrawersOpen",
+            "content_id": "def2d05b-e17e-5e8f-bedc-0653a979820d",
+            "gives": "a2cf6376-0741-59c6-997a-f01aa5541d3b",
+            "stays": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "1b5a3287-a1fa-56dc-be96-49935e65ec2c",
+      "name": "@Template.Plant",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8116c31c-13e0-564c-b166-8e23aa3cbb32",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              250,
+              320
+            ],
+            "size": [
+              340,
+              480
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "138bef65-d518-5cb7-b432-f625603ed581",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "@Template.PlantLook",
+            "content_id": "eafed3ee-f647-5bde-afcc-b5199b018bc5",
+            "to": "eaf6730b-3376-54fe-9e98-9d2f51cc7eb6"
+          }
+        }
+      ]
+    },
+    {
+      "id": "9fd3307e-8578-5b57-ac24-d25ca82a5d64",
+      "name": "@Template.Door",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cfc525a1-dc9c-5e30-835f-51a58043d118",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1330,
+              216
+            ],
+            "size": [
+              324,
+              590
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "0cbbf412-8de7-5ab5-ae0d-ca316e0f1f40",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "@Template.DoorOpen",
+            "content_id": "ee79db37-33db-5c86-a030-4f054ef743d8",
+            "to": "2ad0a6b8-185d-571a-98f4-580326a31037",
+            "item": "a2cf6376-0741-59c6-997a-f01aa5541d3b",
+            "takes": true,
+            "if_false": "locked",
+            "locked_hint": "@Template.DoorLocked",
+            "locked_hint_content_id": "fd2c0653-652a-5ba9-8850-1b9f1260c692",
+            "show": "always"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

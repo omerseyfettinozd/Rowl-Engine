@@ -1,0 +1,341 @@
+{
+  "format": "rowl.scene/1",
+  "id": "04fd151d-b51c-5829-8f3f-834e3a5fd487",
+  "title": "Son: Boş Sandalye",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "dbad2017-49da-5a43-9a18-10d8a7816dc6",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "7ca8e0e4-3027-5726-bddb-2d676299c6c5",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 3.0,
+            "gain": 0.5,
+            "track": "asset:audio/night.ogg"
+          }
+        },
+        {
+          "id": "6695cff4-5c1a-592c-9784-9cecc919aefa",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "fade",
+            "duration": 2,
+            "color": "#000000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d5c5c9bd-ba69-5af4-a8c5-e092d600bdfe",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8bd2db8b-bfc2-58fc-ad7a-8171711a3030",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "5277abdf-a4e8-59e7-bce5-1bf6d092b769",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "99197d7c-7d09-5636-a3fc-89475af0d549",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "94f51af7-6dc2-5a4e-a710-5316e62df0d6",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "7bfc7655-f014-5f6d-bf0e-4abddce91143",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "84714f7f-837f-50fa-b35f-c1356b28d1e9",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5546f59b-1fa9-5d71-b237-b3307b534447",
+      "name": "Hatırla",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a1e4f34e-7d28-5053-8428-ec81ee50b369",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "052f7f9d-fcb3-537b-8470-670f683b58ae",
+                "op": "set",
+                "value": "chair"
+              },
+              {
+                "var": "59dda7e6-79a6-5708-ac4b-9e212cd2b3b1",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "f77a1bf1-8c98-5eee-8728-194bf2272f21",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f2d60a95-2f56-577f-b475-e8ae5fee4ecb",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 0.3,
+            "track": "asset:audio/wind.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "352a5f52-eca9-5eca-ae0f-6543cf58b310",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8d501dd9-86dd-5dd7-a584-de81ea80038f",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "1ff96820-f8ed-5286-88f0-377d62cd4a14",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.15,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "25034d45-7e61-5b47-bb88-ba59dfd223f5",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cab34b2f-bbf6-5015-9145-279a1b18bcd5",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "3c36a361-9828-5ba8-95e5-bc5f3850d15a",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "6a007e8e-b363-54c8-97c0-b23fc9dc6376",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "aa03e971-218b-54ce-a8cf-c0e1fb5e0341",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cc87170d-616e-5307-8809-43145d8b9d24",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1140,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "d27fb98b-4c00-552a-8625-4fdb535a18b1",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "f0ace48f-5b00-5610-8d88-50915a3bc768",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "gülen"
+          }
+        }
+      ]
+    },
+    {
+      "id": "345a06d9-62dc-5d25-83e1-a7caf289addb",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4c5ecaa5-650c-5d58-ae03-3d91a6001fd5",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "03d054e1-9c0a-5a43-9292-2c5afed70a6e",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "7c365376-7325-5bc4-935c-5c1c27fb8fc6",
+                "text": "İçeri girdi, sobaya odun attı, iki çay koydu."
+              },
+              {
+                "content_id": "ba0c7e8a-19dd-52c3-b1d0-26fadb73a48a",
+                "text": "Saat kaç?",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "sakin"
+              },
+              {
+                "content_id": "59827f5f-f0e1-5d60-a0f8-0f1c0a675e4c",
+                "text": "05.59.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "gülen"
+              },
+              {
+                "content_id": "84ba7f7f-ea10-5217-932d-e6b78fc8d53b",
+                "text": "Güzel saat.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "sakin"
+              },
+              {
+                "content_id": "8fc5fd5e-95ca-595b-9934-88bd02186a59",
+                "text": "Sabah gelmedi. Kimse de gelsin demedi."
+              },
+              {
+                "content_id": "5b9b72a9-c9b6-5e3a-b97b-b5d3721d9a22",
+                "text": "<b>BOŞ SANDALYE</b>"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

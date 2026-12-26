@@ -1,0 +1,81 @@
+{
+  "format": "rowl.scene/1",
+  "id": "5df1c824-1e3b-53d2-aa01-dc614c677826",
+  "title": "@Template.PhoneStaying",
+  "chapter": "afa3ab3a-03a3-5c19-b48e-01bc3f67d9f8",
+  "objects": [
+    {
+      "id": "e062a2fe-b8e3-58d1-bd00-9b5677daab63",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "86feabe8-48a9-5429-9ad6-ff75bd9c02ac",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "ef91334e-ec77-5f2a-b7c1-957cc963811c",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/town.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "03861988-92f4-58a4-9228-96200fe3c37f",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "dd6bee65-1d8e-5daf-aeee-ed683cddfb72",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "1f47ebe3-71e1-5d9b-9edd-a199c96f02c1",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "b2602be3-e9b7-574e-b6d3-4f9ab9686bf0",
+                "text": "@Template.PhoneNight",
+                "speaker_character": "54cf6b4b-f1c5-53ad-a668-b03a3ca45b66"
+              }
+            ],
+            "chat": "bc5adbe3-c332-5085-95d4-6386a7f329ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

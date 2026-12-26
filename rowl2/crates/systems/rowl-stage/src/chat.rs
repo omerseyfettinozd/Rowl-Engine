@@ -60,7 +60,8 @@ struct Message {
     picture: Option<String>,
 }
 
-fn color(play: &Play, who: Option<Id>) -> Option<String> {
+/// The color of a character, if it has one of its own.
+pub(crate) fn color(play: &Play, who: Option<Id>) -> Option<String> {
     let project = play.project();
     match project.file(project.path_of(who?)?)? {
         ProjectFile::Character(known) => match known.extra.get("color") {

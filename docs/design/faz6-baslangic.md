@@ -38,7 +38,7 @@
 | 134 ✓ | Erişilebilirlik denetimi | Ekran okuyucu, altyazı konumu, ışık parlaması uyarısı; editörün klavye turu |
 | 135 ✓ | Editör cilası | Sahnede yakınlaştırma ve çoklu seçim, ses aygıtı düşünce bildirim, editörün lisans dosyası |
 | 136 ✓ | Rehberler | Yazar ve oyuncu rehberi, modcu API belgesi motordan üretilir; Türkçe ve İngilizce |
-| 137 | Vitrin oyunu ve yeni şablonlar | `vitrin-oyunu.md` kapsamı; bot bütün sonları gezer, her platformda açılır |
+| 137 ✓ | Vitrin oyunu ve yeni şablonlar | `vitrin-oyunu.md` kapsamı; bot bütün sonları gezer, her platformda açılır |
 | 138 | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu, emeklilik için Chaple'a tek sayfa |
 
 ## 4. İlerleme
@@ -56,6 +56,7 @@
 | 134 | `1a5e048` | Erişilebilirlik: ekran okuyucu, parlama uyarısı, yazıların yeri, editörde klavye turu; kapı 17/17 |
 | 135 | `4e828aa` | Editör cilası: yakınlaştırma, çoklu seçim, ses aygıtı bildirimi, lisans listesi |
 | 136 | `6b236bd` | Rehberler: yazar, oyuncu, modcu ve başvuru sayfaları; editörde F1 ve `rowl2/guide/` klasöründe; iki dil |
+| 137 | (bu commit) | Örnek oyun "Sessiz Frekans", telefon ve oda şablonları, bot betiklerin okuduğu değişkenleri bilir |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -177,3 +178,14 @@
 - **Arama:** sözcüğün başına bakar; Türkçe işaretler yazılmasa da bulur.
 - **Dar ekranda** içindekiler ayrı açılır, üç ve daha çok sütunlu tablolar satır satır yazılır.
 - **Düzeltme:** hiçbir şey seçili değilken tek başına basılan kısayollar (F1 gibi) çalışmıyordu.
+
+### İş 137: örnek oyun ve yeni şablonlar (2026-12-27)
+
+- **Sessiz Frekans** (`rowl2/samples/frequency`): dördüncü duvarı yıkan kısa bir gerilim; 45 sahne, 3 bölüm, 4 son, Türkçe ve İngilizce. Telefon, çanta, tıklanan yerler, süreli seçim, iki mini oyun (biri Luau ile), kalıcı değişken, galeri, müzik odası, başarımlar ve kendi ana ekranı vardır.
+- **Kendi üretimimiz:** resimleri ve sesleri `samples/frequency-art` içindeki `art.py` ve `sound.py` yapar; dışarıdan parça yoktur. Künye `CREDITS.md`.
+- **Editörde:** ana ekranda "Sessiz Frekans" seçilince oyunun bir kopyası proje olarak açılır. Editör Türkçe değilse oyunun ilk dili İngilizce olur, Türkçesi çeviriye geçer (`SampleWords`); nesne ve ifade adları `names.en.json`'dan gelir.
+- **Yeni şablonlar:** `phone` (telefonda konuşma, resimli mesaj, iki son) ve `room` (tıklanan oda, çantaya giren anahtar, kilitli kapı).
+- **Hikâye botu:** betiklerin hangi değişkenleri okuduğunu bilir, okunmayan değişken durum sayısını çoğaltmaz; örnek oyun 152 bin yerine 1101 durumda, eksiksiz gezilir. Ad düz yazılmamışsa bütün değişkenler canlı sayılır.
+- **İsim rengi:** stil söylemezse konuşanın adı karakterin kendi rengindedir.
+- **Rehber:** seçeneklerin stil alanları stil dosyasındaki gibi `option.` önekiyle yazılır.
+- **Sınama:** `check.sh` örnek oyunu ve şablonları botla sonuna kadar oynatır; editör her şablonu iki dilde kurup uyarısız olduğuna bakar.

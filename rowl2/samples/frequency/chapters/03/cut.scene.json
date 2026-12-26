@@ -1,0 +1,172 @@
+{
+  "format": "rowl.scene/1",
+  "id": "66be104e-40e9-55a7-a343-91f6d829f160",
+  "title": "Şalter",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "7a8c78b3-6d25-5ee0-9673-81138a685af1",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "d39b56fc-35cd-5542-ad80-ed5281aaee8c",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 1,
+            "gain": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ff7f6cfa-cd64-5d89-8feb-d5da702b0f62",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3c8fd4bd-506f-53d4-bdb3-958f0dc06bd4",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "e4791055-a153-5cb0-8376-439b3e8b4138",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/tower.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0b2f9d72-c30e-5c00-a56e-987934cc08c5",
+      "name": "Ses: power",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "85389ff4-f4d6-58cb-a809-72f1816e1765",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/power.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "2cf653dd-1233-5d05-850a-6dbb5084efc9",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "b5592180-2910-54d3-a8ab-e67d6669c53d",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              60,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "d90c48da-5e27-5b39-93c9-2efcc342f945",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "edf83734-0d77-52b1-9982-3aed515bb8da",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "kapalı"
+          }
+        }
+      ]
+    },
+    {
+      "id": "33aaeb12-8f0b-5978-a90f-2f99395b15e7",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cb3fe6df-0b2b-5c27-88ad-a46c76dd0fe0",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "df734ff4-9dea-5f2a-bda5-5e83556683c1",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "1d6f6107-c620-5904-be75-0dcd577cf518",
+                "text": "Şalter indi. Direğin kırmızı ışığı söndü. Uğultu kesildi."
+              },
+              {
+                "content_id": "c3919bd0-b329-59df-b255-5331b5abbfd9",
+                "text": "Duyuyorum. Onun eli değil bu. Senin elin.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd"
+              },
+              {
+                "content_id": "f2b726b9-4452-5c31-becf-3b22ceda92b7",
+                "text": "Olsun. İyi geceler. İyi ge",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "42cc52cb-cc01-51ca-b82f-3d29ae4695b5",
+        "to": "e2e9a704-a27e-56a0-8c13-dda4edae0349"
+      }
+    ]
+  }
+}

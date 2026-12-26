@@ -1,0 +1,100 @@
+{
+  "format": "rowl.scene/1",
+  "id": "31d6bf85-c01d-5075-8572-949db73fb0ad",
+  "title": "Kapıda",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "46c5cb56-f280-568c-8fc5-65b1992890d7",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "508a9344-bc25-56f2-81c5-a137aa6c2b52",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9519d343-45a1-529e-9cff-39f585d258e5",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "a6d765a9-00ae-58f8-844c-2b0d6219d1ab",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/outside.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "8eae392a-e47b-5b18-b2e8-d90059236f36",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "4c9d8c88-ec1c-512d-91df-956e18fa69dd",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "17f1debb-e8b3-58b5-8623-3ff3562fd65e",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "43f0fa2f-c5e0-506c-ab96-615a973d59fc",
+                "text": "Aras kapının önünde durdu. Kilit ters döner; bunu kimse ona söylemedi."
+              },
+              {
+                "content_id": "922cbcef-7182-5857-9b7e-7b9dfd695a87",
+                "text": "Yine de anahtarı ilk seferde doğru yana çevirdi."
+              },
+              {
+                "content_id": "87e4a9dd-e1c2-5f90-829f-0a0b3581c991",
+                "text": "İlk gecesiydi. Öyle biliyordu."
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "18846d76-df45-576a-9324-d9d3ea39e780",
+        "to": "084c822e-8f4e-5d49-bce7-5191b292493d"
+      }
+    ]
+  }
+}

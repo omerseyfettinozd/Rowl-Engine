@@ -1,0 +1,26 @@
+{
+  "format": "rowl.music-room/1",
+  "tracks": [
+    {
+      "id": "3f43a30c-de88-532f-b670-2dc2963532df",
+      "name": "Gece Vardiyası",
+      "track": "asset:audio/night.ogg",
+      "artist": "Rowl Engine",
+      "icon": "asset:images/outside.jpg"
+    },
+    {
+      "id": "6a4a11e4-f61d-52d8-9373-7918aab3f1fe",
+      "name": "4.60",
+      "track": "asset:audio/closer.ogg",
+      "artist": "Rowl Engine",
+      "icon": "asset:images/radio.jpg"
+    },
+    {
+      "id": "48db8dc4-fa56-5b7d-b128-9d39d2a5df4c",
+      "name": "Tekne Altıda",
+      "track": "asset:audio/morning.ogg",
+      "artist": "Rowl Engine",
+      "icon": "asset:images/sea.jpg"
+    }
+  ]
+}

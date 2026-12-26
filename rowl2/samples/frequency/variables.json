@@ -1,0 +1,100 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "e3d0df34-09ea-58e9-a827-b814cab7488c",
+      "name": "read_book",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "24eecd25-dfb9-5108-9bb7-83d6c31c7945",
+      "name": "saw_window",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "33725f1d-9c1d-5175-8be7-3a1cc3b6d5a2",
+      "name": "answered",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "a2586c6a-881d-5cb2-9e25-4dc0f22ce2dd",
+      "name": "kept_cup",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "dea47cdb-4f66-51a7-ab42-c085ac896591",
+      "name": "said_name",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "2a165990-568b-5f45-9d38-bc6bee1e4278",
+      "name": "heard_tape",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "7f18278f-4f17-505f-8480-76f541f44b70",
+      "name": "pressed_close",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "0be45cd5-a6b6-5760-bd12-378cd5ecf90f",
+      "name": "inventory",
+      "type": "list<string>",
+      "default": []
+    },
+    {
+      "id": "e25ed76b-f0b0-5b18-a73d-d9a93fe8451d",
+      "name": "dial",
+      "type": "int",
+      "default": 2
+    },
+    {
+      "id": "e7b61ec1-4c48-5f07-b32e-3f3a229fbda2",
+      "name": "letters",
+      "type": "int",
+      "default": 0
+    },
+    {
+      "id": "052f7f9d-fcb3-537b-8470-670f683b58ae",
+      "name": "last_night",
+      "type": "string",
+      "default": "",
+      "scope": "persistent"
+    },
+    {
+      "id": "e5652ee0-ca8a-50a6-a0c4-d203acb59e76",
+      "name": "saw_cut",
+      "type": "bool",
+      "default": false,
+      "scope": "persistent"
+    },
+    {
+      "id": "93dcce24-eb46-58c6-bfe6-0dbd16e6ac62",
+      "name": "saw_open",
+      "type": "bool",
+      "default": false,
+      "scope": "persistent"
+    },
+    {
+      "id": "3fd000cc-1948-5490-9972-391f512c81c4",
+      "name": "saw_sea",
+      "type": "bool",
+      "default": false,
+      "scope": "persistent"
+    },
+    {
+      "id": "59dda7e6-79a6-5708-ac4b-9e212cd2b3b1",
+      "name": "saw_chair",
+      "type": "bool",
+      "default": false,
+      "scope": "persistent"
+    }
+  ]
+}

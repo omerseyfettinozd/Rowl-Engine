@@ -1,0 +1,275 @@
+{
+  "format": "rowl.scene/1",
+  "id": "50683d22-da67-5399-95ee-f1a6fec31717",
+  "title": "Kelime",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "1f9407fc-0738-5626-a8df-0521b2bd2414",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0616552e-5b6e-50d1-9ba1-b88a480d6607",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 3.0,
+            "gain": 0.3,
+            "track": "asset:audio/closer.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fcb9a125-440d-56ba-b708-362c31bfb3c1",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ef9fa928-9cbe-5523-82d7-41afe3190554",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "caa9333a-0e7b-589d-afff-cb6b2d0f132e",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/radio.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ab210e84-a4d6-5892-b752-02af1cd33fdc",
+      "name": "Ses: morse",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "512c2ce2-4ad9-5d00-be60-00dcbde25f66",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/morse.ogg",
+            "delay": 0.3,
+            "gain": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1ef2b04-c81e-5241-a999-1012913e1dd3",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c50ebc0c-01c6-5ef8-af52-b1954838cadc",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "b4f2ab7c-fc34-5a7b-b16e-da8f45b63cbf",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.1,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "f491fcd3-8675-5639-8dbc-f715a9e0b81b",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "5a6342b7-96c1-5654-8d5b-4bbba06ffe8a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "99fae059-bad5-527e-9501-917d28986df0",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "8bd3d10c-538f-599f-80b6-0500d7783b6d",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "dinliyor"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5cecda96-1abc-5303-a776-709253a01d08",
+      "name": "Betik",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c4583854-08b2-598a-9270-61abb02ddf2a",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "code": "-- The word is spelled letter by letter. A wrong one begins it anew.\nlocal LETTERS = { \"A\", \"D\", \"E\", \"R\", \"V\" }\nlocal WORD = \"VARDA\"\n\nfunction on_choice(option)\n  local letter = LETTERS[option]\n  if not letter then\n    return\n  end\n  local at = rowl.var_get(\"letters\")\n  if string.sub(WORD, at + 1, at + 1) == letter then\n    rowl.var_set(\"letters\", at + 1)\n    rowl.play(\"audio/caught.ogg\", { pitch = 0.8 + at * 0.1 })\n  else\n    rowl.var_set(\"letters\", 0)\n    rowl.play(\"audio/tear.ogg\", { gain = 0.5 })\n  end\nend\n"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f7db6ab5-94ca-577f-8d3b-6465080c95ea",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0390a9ca-c5b4-5261-b772-2b61f0919122",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "6d424e07-3742-5afb-a79b-cb65721c7ec4",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "981a77bd-eae1-51e0-83bc-ed65afaf8586",
+                "text": "{ $letters -> [0] Bütün gece aynı kelimeyi gönderdim. Harf harf söyle. <br><b>_ _ _ _ _</b> [1] <b>V _ _ _ _</b> [2] <b>V A _ _ _</b> [3] <b>V A R _ _</b> [4] <b>V A R D _</b> *[other] <b>V A R D A</b> }",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "dinliyor"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed",
+            "text_speed": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "b3d2037c-96aa-5f4f-912c-1f68551a746c",
+      "name": "Seçim",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6d89ef8a-0bf9-50a5-9db0-6a2169e6244f",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "4cc2fd4c-6d5f-5bd2-a7e4-dcf71349acb1",
+                "content_id": "4cc2fd4c-6d5f-5bd2-a7e4-dcf71349acb1",
+                "text": "A   · —"
+              },
+              {
+                "id": "b91485de-cdbe-5724-84bf-1d8280146086",
+                "content_id": "b91485de-cdbe-5724-84bf-1d8280146086",
+                "text": "D   — · ·"
+              },
+              {
+                "id": "d8f981b2-88c6-524d-a5c5-74794ce72424",
+                "content_id": "d8f981b2-88c6-524d-a5c5-74794ce72424",
+                "text": "E   ·"
+              },
+              {
+                "id": "c18b21cd-ffb9-58b8-8343-d1cc46f4e9c8",
+                "content_id": "c18b21cd-ffb9-58b8-8343-d1cc46f4e9c8",
+                "text": "R   · — ·"
+              },
+              {
+                "id": "52c33bb2-8464-523a-927d-f552af0e066c",
+                "content_id": "52c33bb2-8464-523a-927d-f552af0e066c",
+                "text": "V   · · · —"
+              },
+              {
+                "id": "7f10e28b-cbfe-56d1-b7d8-fddcef4b97e4",
+                "content_id": "7f10e28b-cbfe-56d1-b7d8-fddcef4b97e4",
+                "text": "Şimdi değil",
+                "to": "4791bbb6-6712-5bd2-a7db-77e563d86210",
+                "always": true
+              }
+            ],
+            "box_style": "ec553364-d562-58df-af40-0d6e9ab28611"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "e53edae0-05d4-5c3c-9060-e4b7fc10829d",
+        "to": "07299ade-5396-554f-bfab-72e23a0ae6ed",
+        "when": "letters >= 5"
+      },
+      {
+        "id": "fc94e365-92c1-501e-bc82-2345538e8f79",
+        "to": "50683d22-da67-5399-95ee-f1a6fec31717"
+      }
+    ]
+  }
+}

@@ -1,0 +1,265 @@
+{
+  "format": "rowl.scene/1",
+  "id": "98bc409c-ea7c-5f3a-a589-d39ab8fce5d4",
+  "title": "Kadran",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "ac7471a5-60b2-5136-96c2-92a66b137b5e",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c9dd713e-fb74-553e-9cff-2c76a6307a20",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 3.0,
+            "gain": 0.35,
+            "track": "asset:audio/night.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "810d1ff4-2f12-54de-a193-ec8def519ccf",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "d7010fb8-9e3e-525e-b933-6f2962dc6b0a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "a4feefd7-8a98-5060-a966-e8ab775d9288",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/radio.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "b02bba07-77db-5137-84ab-efb34052e3fe",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9f14b7e7-8e1f-5c4b-b250-debbab6c2c47",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "7ffb52e7-a349-5e21-bc06-65e286834e24",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.8,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "659b52a9-a114-54ae-845e-2cf0b30de949",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "74f997c5-f90b-51aa-9304-de0c1b3eec7c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "2cf142ea-787d-5bf9-89aa-1aaae3fff901",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "59e32f5a-2568-5fc4-804c-68ea90088c83",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "yok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3283ef51-8ecb-51c3-80ca-9b2d54a18a03",
+      "name": "Betik",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "edfe5744-d4ea-51e4-b65c-05d6e1b411a6",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "code": "-- The dial goes from 0 to 9: 4.00 to 4.90 MHz. What is heard gets clearer the nearer it is to 6.\nlocal function show()\n  local dial = rowl.var_get(\"dial\")\n  local far = math.abs(dial - 6)\n  rowl.set(\"İbre\", \"transform.position\", { 240 + dial * 140, 736 }, 0.35, \"ease_out\")\n  rowl.set(\"Karıncalanma\", \"sprite.opacity\", math.min(0.9, 0.12 + far * 0.2))\n  rowl.play(\"audio/hiss.ogg\", { channel = \"ambience\", bed = \"hiss\", gain = math.min(1, 0.15 + far * 0.2), seconds = 0.4, loop = true })\nend\n\nfunction on_enter()\n  show()\nend\n\nfunction on_choice(option)\n  local dial = rowl.var_get(\"dial\")\n  if option == 1 then\n    rowl.var_set(\"dial\", math.max(0, dial - 1))\n    rowl.play(\"audio/click.ogg\")\n  elseif option == 2 then\n    rowl.var_set(\"dial\", math.min(9, dial + 1))\n    rowl.play(\"audio/click.ogg\")\n  end\nend\n"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5154518f-a0ba-5524-8917-6d43d4f2fff5",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3d468eaa-7f4d-5a81-b1c3-49e615245cc6",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              896
+            ],
+            "size": [
+              1520,
+              150
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "83f996bf-6b09-540e-92a7-e7b85824a255",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "423272ea-7b5c-5d94-9fc3-57a6869e1bb0",
+                "text": "<b>4.{$dial}0 MHz.</b> { $dial -> [4] Cızırtı. Çok altta bir vuruş var sanki. [5] Cızırtının altında bir ritim: üç kısa, bir uzun. [6] Cızırtı kesildi. Üç kısa, bir uzun. Yakında biri var. [7] Cızırtının altında bir ritim: üç kısa, bir uzun. [8] Cızırtı. Çok altta bir vuruş var sanki. *[other] Cızırtı. Yalnızca cızırtı. }"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed",
+            "text_speed": 60
+          }
+        }
+      ]
+    },
+    {
+      "id": "3b4a205a-c2d5-54ee-abcb-c2ad18aee91d",
+      "name": "Seçim",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a361de83-84be-5a8d-97f2-a96265390618",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "adfb4776-51df-5408-a1cd-14a1d0f73bcb",
+                "content_id": "adfb4776-51df-5408-a1cd-14a1d0f73bcb",
+                "text": "Düğmeyi sola çevir",
+                "to": "98bc409c-ea7c-5f3a-a589-d39ab8fce5d4"
+              },
+              {
+                "id": "2a978473-60ed-5a51-91c9-0b1b812a304d",
+                "content_id": "2a978473-60ed-5a51-91c9-0b1b812a304d",
+                "text": "Düğmeyi sağa çevir",
+                "to": "98bc409c-ea7c-5f3a-a589-d39ab8fce5d4"
+              },
+              {
+                "id": "420e20d6-c97d-5b41-8abd-fb05466db727",
+                "content_id": "420e20d6-c97d-5b41-8abd-fb05466db727",
+                "text": "Burada dur ve dinle",
+                "to": "c35290a4-1395-5211-881b-32014580cb15",
+                "when": "dial == 6"
+              }
+            ],
+            "box_style": "ec553364-d562-58df-af40-0d6e9ab28611"
+          }
+        }
+      ]
+    },
+    {
+      "id": "b183607b-556c-5576-99ab-9672cf9f0e60",
+      "name": "İbre",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "38216a67-7f24-5069-a3fc-54fd0baa9aaf",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              520,
+              736
+            ],
+            "size": [
+              40,
+              140
+            ],
+            "layer": 4
+          }
+        },
+        {
+          "id": "8fdc02f7-847f-5f11-8a28-1241cdd5d0db",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/needle.png",
+            "fit": "contain"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

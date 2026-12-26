@@ -1,0 +1,177 @@
+{
+  "format": "rowl.scene/1",
+  "id": "d9ff381c-d36d-5952-a167-3735d3d66cc7",
+  "title": "Kaset",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "60c69517-ed1b-5299-8183-1060bb097bfb",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "152df542-9035-53fc-8710-d0e153a9303d",
+          "type": "rowl.camera",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              139
+            ],
+            "zoom": 1.35
+          }
+        }
+      ]
+    },
+    {
+      "id": "be6cc1fb-3dfe-5983-86be-e93af4ad0e39",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8e6ad6b7-6c27-5735-b22c-90191cdf5391",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "1d1ed31a-8731-5502-bc0c-18949d22ba40",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "425682a9-903a-5d63-b2ec-594a927d9c35",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e09c65ce-a328-5cf0-9578-e06419b5a3aa",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "0ed010ac-6e20-5827-8bd3-9f865039941b",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a36c022b-3eac-5004-a83c-f8ddf8b43498",
+      "name": "Ses: click",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ff9f2102-42cd-5292-9503-a8d4f11f368c",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/click.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "b0fdfc92-68e8-5c10-a6a9-c8c784957ed7",
+      "name": "Çantaya",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3e004358-6066-5dec-a685-587efca60330",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "0be45cd5-a6b6-5760-bd12-378cd5ecf90f",
+                "op": "push",
+                "value": "tape"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a08e49c8-d535-5f16-b731-a398d87dadb8",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "909d4533-3296-5135-8367-a01136a7f9b3",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              36
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "93e89c83-0a43-5106-b69b-62f10a5e1c85",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "58f46756-5226-57a7-982f-415b2c63bd8f",
+                "text": "Kaset ceketinin iç cebine tam oturdu. Sanki yeri orasıymış gibi."
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "80b5fde8-33c4-515f-8018-709fc2c2deb1",
+        "to": "0a822355-8778-50e9-9394-a5eedc25f635"
+      }
+    ]
+  }
+}

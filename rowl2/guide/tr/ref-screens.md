@@ -252,34 +252,34 @@ Bir stilin (`styles/<ad>.style.json`) alanları.
 
 | Alan | Yazılışı | Tür |
 |---|---|---|
-| Zemin | `background_color` | `color` |
-| Zemin görseli | `background_image` | `asset:image` |
-| Çerçeve | `border_color` | `color` |
-| Çerçeve kalınlığı | `border_thickness` | `float` |
-| Köşe yuvarlaklığı | `corner_radius` | `float` |
-| Kullanılamazken zemin | `disabled_color` | `color` |
-| Üzerindeyken zemin | `hover_color` | `color` |
-| Opaklık | `opacity` | `float` |
-| Kalan süre çubuğu | `timer_color` | `color` |
+| Zemin | `option.background_color` | `color` |
+| Zemin görseli | `option.background_image` | `asset:image` |
+| Çerçeve | `option.border_color` | `color` |
+| Çerçeve kalınlığı | `option.border_thickness` | `float` |
+| Köşe yuvarlaklığı | `option.corner_radius` | `float` |
+| Kullanılamazken zemin | `option.disabled_color` | `color` |
+| Üzerindeyken zemin | `option.hover_color` | `color` |
+| Opaklık | `option.opacity` | `float` |
+| Kalan süre çubuğu | `option.timer_color` | `color` |
 
 ### Seçeneklerin yazısı
 
 | Alan | Yazılışı | Tür |
 |---|---|---|
-| Yazı tipi | `font_family` | `font` |
-| Boyut | `font_size` | `float` |
-| Hiza | `text_alignment` | `enum`: `left` (Sol), `center` (Ortada), `right` (Sağ), `justify` (İki yana yasla) |
-| Yazı rengi | `text_color` | `color` |
+| Yazı tipi | `option.font_family` | `font` |
+| Boyut | `option.font_size` | `float` |
+| Hiza | `option.text_alignment` | `enum`: `left` (Sol), `center` (Ortada), `right` (Sağ), `justify` (İki yana yasla) |
+| Yazı rengi | `option.text_color` | `color` |
 
 ### Seçeneklerin yeri
 
 | Alan | Yazılışı | Tür |
 |---|---|---|
-| Aralık | `gap` | `float` |
-| Yükseklik | `height` | `float` |
-| Genişlik | `width` | `float` |
-| Soldan | `x` | `float` |
-| Üstten | `y` | `float` |
+| Aralık | `option.gap` | `float` |
+| Yükseklik | `option.height` | `float` |
+| Genişlik | `option.width` | `float` |
+| Soldan | `option.x` | `float` |
+| Üstten | `option.y` | `float` |
 
 ### Farklı görünen seçenekler
 

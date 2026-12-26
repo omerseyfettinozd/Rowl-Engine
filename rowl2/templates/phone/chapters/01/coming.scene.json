@@ -1,0 +1,86 @@
+{
+  "format": "rowl.scene/1",
+  "id": "121c3915-8b76-5e0d-937b-f5c786fc2daa",
+  "title": "@Template.PhoneComing",
+  "chapter": "afa3ab3a-03a3-5c19-b48e-01bc3f67d9f8",
+  "objects": [
+    {
+      "id": "d7f0c516-a3b4-5dfd-b614-035884f1fbd0",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e756fb37-81b1-5ee1-a8ac-e1fa18dc69d6",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "a88af3f5-f6f6-5feb-944b-c790edb5b8fd",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/town.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a284ae13-0a54-5355-b3bf-b3b22bc25086",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ce567955-a93b-5dff-8418-6e7eb5747613",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "7ed95510-d1c0-54f7-bd32-efb1474aba15",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "39de77da-3fc6-581e-988d-5163aad5a87c",
+                "text": "@Template.PhoneWait",
+                "speaker_character": "54cf6b4b-f1c5-53ad-a668-b03a3ca45b66"
+              }
+            ],
+            "chat": "bc5adbe3-c332-5085-95d4-6386a7f329ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "e545a203-7189-5920-b3ec-ee5134cf2ae5",
+        "to": "7489deec-f329-5aa6-8c3d-bd1a6f932544"
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "format": "rowl.items/1",
+  "items": [
+    {
+      "id": "7993d3df-f752-59fe-bb5f-ca46ca51ba85",
+      "name": "Kaset",
+      "text_content_id": "8a7ed5a5-2270-519b-9883-e90d19316bda",
+      "text": "Etiketinde “Dinleme” yazıyor. Radyonun solunda bir yuva var.",
+      "key": "tape",
+      "icon": "asset:images/tape.png"
+    },
+    {
+      "id": "a2e5b77a-cd48-5442-a075-65517c87d840",
+      "name": "Sigorta",
+      "text_content_id": "8d5cb35a-60c4-50fc-b67b-0d53606b4c1a",
+      "text": "10 amper. Koridordaki kutuya uyar.",
+      "key": "fuse",
+      "icon": "asset:images/fuse.png"
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "format": "rowl.scene/1",
+  "id": "1df39702-5141-5b60-9ed2-cd47df408eab",
+  "title": "Son mesaj",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "238f0a84-1560-5bee-b2cf-486d71c67c4c",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "9d68f4d4-3d33-57eb-ae45-e0481b548ef6",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a190a35b-d9e6-576b-8205-bdab48afa047",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "25416cb0-ce51-58b5-a4b3-29704b746bac",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5ddea72b-09de-55ae-9d18-d724bc19c3ac",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ea170e91-4056-5442-a90e-e839df3247a4",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "28292f2f-bcd4-5380-b253-d2628b8ad1de",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "4d9b816a-fe69-51b2-8b03-30fcfdb642d6",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "de2c70ff-88ca-5e0e-89b6-1b765dd394e2",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "399c08ea-32cc-588a-82c7-35df8abeff32",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "1a4b5c92-ecab-53ef-96e2-e458ff16ca16",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "7407316d-18ee-548c-88b0-fd75f0444d09",
+                "text": "05.21"
+              },
+              {
+                "content_id": "edb666bb-0cef-50c3-a764-0d0998e6499c",
+                "text": "Hava açılıyor. Direğin yanına git.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "16b1649f-46c1-5f1c-952a-83d3d7cc135e",
+                "text": "Şalteri indir, 4.60 sussun. Tekne altıda.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "ad1f0714-b014-52a7-8bfb-e594cadd0a79",
+                "text": "Ya indirmezsem?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820"
+              },
+              {
+                "content_id": "a9971060-ca6f-5194-bf48-5a9aca7bc25c",
+                "text": "O zaman yarın yine “geldin mi” yazarım.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              }
+            ],
+            "chat": "3e7d9612-ea69-5be4-b51a-9978a8fb8a8b"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "e7e010fc-39e8-5578-8d8e-6da7a5f57555",
+        "to": "fae9b807-9167-56b1-9198-d7a514ca7863"
+      }
+    ]
+  }
+}

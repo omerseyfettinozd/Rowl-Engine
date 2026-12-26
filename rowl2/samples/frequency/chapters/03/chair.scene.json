@@ -1,0 +1,149 @@
+{
+  "format": "rowl.scene/1",
+  "id": "731aba48-d06e-547b-b81d-0b357866683a",
+  "title": "05.59",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "bee8e5fa-8392-5386-bda9-ef0d0c0b2603",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "0e8020da-5e76-52f6-a031-36d5e9000f01",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "75056d08-0acf-50df-8a93-70fef31b0932",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "834ed990-9815-5407-89c9-1267ddfd5c3a",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/tower.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "edae77ed-c305-5353-8628-c184b924004a",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a1ae0afe-4625-54f8-8f13-718b92dcdb3d",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              60,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "1cb86345-c784-5d06-8338-a8ffa22bf4d3",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "2f8603b6-28f3-5659-be2a-f4456e99100b",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "50807601-2be3-53df-85bb-c4ec6fbb193e",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f2ec0384-5c95-5c4a-98a8-e35160344ba6",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "b7d2580e-1628-5cb6-b7ab-929c04e777c9",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "95836ee4-d791-5894-9d02-53edf7da76ed",
+                "text": "05.59."
+              },
+              {
+                "content_id": "c9fd425f-703c-5478-9492-f5679be58535",
+                "text": "Bekliyorum.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "yan"
+              },
+              {
+                "content_id": "6f309345-a9b5-5ec0-a0c9-bfaeb7a3898e",
+                "text": "05.59."
+              },
+              {
+                "content_id": "b85cad3d-c2bb-53c0-bd0c-e75043001000",
+                "text": "Demek böyle oluyor. Kimse itmeyince.",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "sakin"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "bb474c13-2df1-58ab-a295-7a08970f4b39",
+        "to": "04fd151d-b51c-5829-8f3f-834e3a5fd487"
+      }
+    ]
+  }
+}

@@ -1,0 +1,333 @@
+{
+  "format": "rowl.scene/1",
+  "id": "0a822355-8778-50e9-9394-a5eedc25f635",
+  "title": "Nöbet odası",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "406b4d62-9462-5efa-ae77-505849561831",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "43f113c8-8133-5d78-8a33-349eb952b923",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "dissolve",
+            "duration": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "827c6049-dc13-5ab4-9d16-7200058ff5a1",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a6d87c39-0c87-5b5d-a8a0-e28220e0eb73",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "ca31b90e-b953-5397-b29e-f42a267c8f9e",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "b4d9031a-49fd-5d31-8aa7-8a292c91eadc",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "92753786-2cbb-56d2-9b6e-a1de8c79c244",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "1dca63dd-06fc-56ad-933e-180aed03d679",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "5b704ca4-c7b7-5b3d-86ca-c89d8b85b656",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9aed67c3-3a01-5d42-90df-00b5d49f71ce",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 0.35,
+            "track": "asset:audio/wind.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "8c34ce77-6b8c-5933-ae6f-06d833536f5e",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2a371871-b719-5255-b2c4-9761b8dd1575",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "23b7a949-1745-57ed-8b5d-e796848c489d",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "ce76b5b9-94fb-54d3-8285-a7804af1f5e9",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "yok"
+          }
+        }
+      ]
+    },
+    {
+      "id": "af74ef36-41f8-5b6f-a07b-690b7eb95e86",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c9f1c0a9-55cb-5f98-8ac2-a3bfdca05dac",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              36
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "9d0108bf-cd18-5a56-b588-f2ec17bb957f",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "0284a188-7114-5cec-85c9-b76b68219237",
+                "text": "Radyo, defter, çekmece, pencere. Gece uzun; acele yok."
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "8a1fb02f-18de-5332-bfe4-4da8357f129c",
+      "name": "Yer: defter",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f7545f54-ce63-56be-be09-e6081fe1ca64",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              140,
+              780
+            ],
+            "size": [
+              360,
+              180
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "a7b754b5-8ce1-5c8c-81d4-9406450ad684",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Nöbet defteri",
+            "content_id": "3d2f7297-64da-52e6-be70-5aecba64c390",
+            "color": "#f4b968",
+            "when": "not read_book",
+            "to": "72468095-bfa7-5838-9db1-a57eaffd249f"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e0be51e8-51be-5f85-9c92-2d99056374b8",
+      "name": "Yer: çekmece",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "70b46566-3eed-5cc7-9891-da00d6d55f73",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              800,
+              960
+            ],
+            "size": [
+              330,
+              120
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "497fb266-b8b4-5416-baa8-7eac8588737d",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Çekmece",
+            "content_id": "a9ec119c-d934-59b7-b7b0-29ae294b808f",
+            "color": "#f4b968",
+            "when": "not has(inventory, \"tape\")",
+            "to": "34f1b057-8dca-5f36-9e24-5d1591a9699b"
+          }
+        }
+      ]
+    },
+    {
+      "id": "770e5ab8-8134-521b-bd91-a51be6a02cbb",
+      "name": "Yer: pencere",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cb8426c1-239f-5cad-9525-28199ef74d4e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              560,
+              215
+            ],
+            "size": [
+              800,
+              190
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "fd955901-071f-5a7d-b01e-76e61fcd051d",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Pencere",
+            "content_id": "f67e8bf5-a6b0-544e-9689-3208348efdef",
+            "color": "#f4b968",
+            "when": "not saw_window",
+            "to": "cda6f125-5f98-59a5-bd8c-8ff184d4c4d1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "72d33645-76d9-515a-b090-44743683dfd0",
+      "name": "Yer: radyo",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "03721018-c8ad-5446-8a30-2e17c777fe06",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              540,
+              415
+            ],
+            "size": [
+              840,
+              345
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "3b1b3795-2f5c-567b-9619-f39173d462b2",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Radyoyu aç",
+            "content_id": "f6bb7fca-b9f2-51ab-8175-703507be2c2b",
+            "color": "#f4b968",
+            "show": "always",
+            "to": "98bc409c-ea7c-5f3a-a589-d39ab8fce5d4"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

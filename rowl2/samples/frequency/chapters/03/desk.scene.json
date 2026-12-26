@@ -1,0 +1,321 @@
+{
+  "format": "rowl.scene/1",
+  "id": "4791bbb6-6712-5bd2-a7db-77e563d86210",
+  "title": "Masa",
+  "chapter": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "objects": [
+    {
+      "id": "ddc32ad8-01a6-502f-9111-a3869703e0ed",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "3ec7bda5-b4f0-52e8-9d1a-5a34eb18d4eb",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6922471f-a08c-5e6e-adca-a8af77e8a9c1",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "c0818038-3b64-5e38-836d-b86036603c5d",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "28ccb004-1bf7-55de-8af5-fad3ee21dbfe",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cc887754-1fd0-512a-a9dd-b3e585857ed3",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "8c499db6-d90d-5efe-b39d-124b5cb24573",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        },
+        {
+          "id": "50498041-eebf-53b7-8ee9-4b7a15fb6c26",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "asset:scripts/cup.luau"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2ff34fd3-b4fa-5cbf-8523-ffca44fb9d83",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "51a0d081-dc38-5aa0-9298-b4ee1ae5dbd4",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "fc470ec4-cba3-5771-b6fd-b8ae7439bd16",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.2,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "33ab2681-bb65-562b-b91a-702b39680499",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "44ad5485-5d4e-5f69-a262-bee3bf739e21",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "8fc0a2a1-ebe1-5586-a92c-b359f841496e",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "812fa482-f7f6-5d00-8e92-d516ec32a322",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "215f6f05-27cd-5e6b-bb60-a8531bd4650a",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "b8b2a9d6-1d96-5618-bfac-7ab607ca40a2",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              410,
+              36
+            ],
+            "size": [
+              1100,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "7ddf2994-993f-5a52-a3ae-209b29fc4bb4",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "a5c72ada-c55e-55c5-a6e6-8aeac7bbd4d6",
+                "text": "Sabaha az kaldı. Yapacak bir şeyin varsa şimdi yap.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "sakin"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    },
+    {
+      "id": "09ff20d2-2a83-5f8b-b7fa-5b315309f368",
+      "name": "Yer: kaset",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0a23e769-440f-5be6-852c-dd40c9a0d98f",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              580,
+              440
+            ],
+            "size": [
+              220,
+              240
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "1cfc3e4f-649e-5161-b1d1-943b9d3ea2e4",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Kaset yuvası",
+            "content_id": "3ab0a1a1-ad38-53a5-877c-3905f4bc5374",
+            "color": "#f4b968",
+            "item": "7993d3df-f752-59fe-bb5f-ca46ca51ba85",
+            "takes": true,
+            "when": "not heard_tape",
+            "if_false": "locked",
+            "locked_hint": "Yuva boş. Kasetin varsa çantandan seç.",
+            "to": "c7a7c5e2-82a0-594d-a22a-3b35ff36c08c",
+            "locked_hint_content_id": "788cc79a-e19a-55c5-bbaa-6ff48d04f7f1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "df007dcc-bc49-5d5d-a016-8dd87667239b",
+      "name": "Yer: cam",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fb121be4-09f4-5d51-afcd-f90325e129d1",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              842,
+              442
+            ],
+            "size": [
+              236,
+              236
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "d0baf8ab-f876-555f-8943-d8d20bf022ff",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Sesle konuş",
+            "content_id": "7b3ffe45-475d-5e92-bf54-c27063be1381",
+            "color": "#f4b968",
+            "when": "not said_name",
+            "to": "50683d22-da67-5399-95ee-f1a6fec31717"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f3d24995-88ea-53bb-9b3c-acdc48b69ac0",
+      "name": "Yer: telefon",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "61e612fc-0847-5ca4-b092-9357b0984b28",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1350,
+              820
+            ],
+            "size": [
+              160,
+              180
+            ],
+            "layer": 5
+          }
+        },
+        {
+          "id": "bb9bb19f-8289-54ed-9d3c-8dd1fec9c3e6",
+          "type": "rowl.hotspot",
+          "enabled": true,
+          "data": {
+            "text": "Telefon",
+            "content_id": "586ec0a5-aeed-5981-bd27-e1efd6c1d611",
+            "color": "#f4b968",
+            "show": "always",
+            "to": "1df39702-5141-5b60-9ed2-cd47df408eab"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

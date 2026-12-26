@@ -1,0 +1,23 @@
+{
+  "format": "rowl.chapter/1",
+  "id": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "title": "İkinci bölüm: Ses",
+  "start_scene": "cba4e0fa-5416-5ba3-a1f9-dcc2f59cb96d",
+  "order": 1,
+  "selectable": true,
+  "text": "4.60'ta biri iyi akşamlar diyor.",
+  "text_content_id": "ec9ef8b7-58ae-5224-b2ab-9ec1406ecf63",
+  "image": "asset:images/radio.jpg",
+  "values": [
+    {
+      "var": "e25ed76b-f0b0-5b18-a73d-d9a93fe8451d",
+      "value": 6
+    },
+    {
+      "var": "0be45cd5-a6b6-5760-bd12-378cd5ecf90f",
+      "value": [
+        "tape"
+      ]
+    }
+  ]
+}

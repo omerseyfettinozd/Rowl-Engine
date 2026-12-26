@@ -1,0 +1,28 @@
+{
+  "format": "rowl.style/1",
+  "id": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed",
+  "name": "Frekans",
+  "border_thickness": 1,
+  "border_color": "#2f6b5c",
+  "box_color": "#0a1316",
+  "box_opacity": 0.9,
+  "corner_radius": 14,
+  "font_size": 34,
+  "text_color": "#e8eee9",
+  "speaker_font_size": 26,
+  "option": {
+    "background_color": "#0f1d21",
+    "hover_color": "#1f4a43",
+    "border_color": "#3d7a6b",
+    "border_thickness": 1,
+    "corner_radius": 12,
+    "text_color": "#e8eee9",
+    "timer_color": "#f4b968",
+    "opacity": 0.95,
+    "disabled_color": "#0a1316",
+    "font_size": 28,
+    "height": 70,
+    "width": 760,
+    "y": 486
+  }
+}

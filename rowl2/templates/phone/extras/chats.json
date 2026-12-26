@@ -1,0 +1,11 @@
+{
+  "format": "rowl.chats/1",
+  "chats": [
+    {
+      "id": "bc5adbe3-c332-5085-95d4-6386a7f329ed",
+      "name": "@Template.Ada",
+      "icon": "asset:images/ada.png",
+      "me": "18dac43a-9a34-51c8-bc23-1eddb24245ef"
+    }
+  ]
+}

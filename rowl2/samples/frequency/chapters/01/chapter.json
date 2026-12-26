@@ -1,0 +1,11 @@
+{
+  "format": "rowl.chapter/1",
+  "id": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "title": "Birinci bölüm: Vardiya",
+  "start_scene": "42fde0ae-cb4e-5837-9f52-5f8396bbb9ec",
+  "order": 0,
+  "selectable": true,
+  "text": "Üç kural, bir radyo, uzun bir gece.",
+  "text_content_id": "cbd0c046-1867-5de2-8a8d-22120b46cfa0",
+  "image": "asset:images/outside.jpg"
+}

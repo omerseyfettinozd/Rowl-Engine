@@ -1,0 +1,130 @@
+{
+  "format": "rowl.scene/1",
+  "id": "054cd2fc-86a1-5dd2-99c0-94d7e0fa5bc4",
+  "title": "Anlaşıldı",
+  "chapter": "ba456289-5d86-5913-9a43-98ad4d13067f",
+  "objects": [
+    {
+      "id": "ec96b9e1-c4bd-5c6f-bcc8-b0c5467e9401",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "c7909dc7-7abf-5906-b2bd-23af20b50a2c",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "00b70bb6-9b2e-52c4-9446-f69828881e36",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "33dd123d-6f5c-5ea1-a071-d163c71b79ec",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2e8e6578-0ab9-5a99-9b4c-390c4b1dd552",
+      "name": "Fincan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1d987b37-e2e9-53c5-9a65-82298cfaa0de",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              610,
+              836
+            ],
+            "size": [
+              120,
+              100
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "8e79784e-2f59-5ecc-8646-eddfe7970594",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/cup.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "4ef6c15b-a0f4-5996-b41c-21dfbc2e30e5",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "873af56c-93c9-53cc-9060-497421f48f61",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "6be4943c-0eb2-526c-b504-687e34f82fd8",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "32791f56-98c6-5fd7-bc4d-90f2333b99a0",
+                "text": "Güzel. Bu gece uzun sürmesin.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              },
+              {
+                "content_id": "d734a82a-c828-5475-bc50-eb6e2e4a7d86",
+                "text": "İyi nöbetler. Yine.",
+                "speaker_character": "ceb80170-98b1-5ff1-b10e-f5923eec60d1"
+              }
+            ],
+            "chat": "3e7d9612-ea69-5be4-b51a-9978a8fb8a8b"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "75fcf40c-e28f-5691-95fa-981966adad21",
+        "to": "0a822355-8778-50e9-9394-a5eedc25f635"
+      }
+    ]
+  }
+}

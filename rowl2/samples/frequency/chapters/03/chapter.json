@@ -1,0 +1,27 @@
+{
+  "format": "rowl.chapter/1",
+  "id": "9707629e-29e9-52ab-a092-0394a8f12acc",
+  "title": "Üçüncü bölüm: Sabaha Karşı",
+  "start_scene": "ba415051-08d5-518b-8e0a-c1fc72c47eb0",
+  "order": 2,
+  "selectable": true,
+  "text": "Işık geldi. Saat 04.02.",
+  "text_content_id": "727b73d7-5c23-5020-9a6f-39e4742dd515",
+  "image": "asset:images/tower.jpg",
+  "values": [
+    {
+      "var": "e25ed76b-f0b0-5b18-a73d-d9a93fe8451d",
+      "value": 6
+    },
+    {
+      "var": "0be45cd5-a6b6-5760-bd12-378cd5ecf90f",
+      "value": [
+        "tape"
+      ]
+    },
+    {
+      "var": "a2586c6a-881d-5cb2-9e25-4dc0f22ce2dd",
+      "value": true
+    }
+  ]
+}

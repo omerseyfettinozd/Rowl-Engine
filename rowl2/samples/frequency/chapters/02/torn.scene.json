@@ -1,0 +1,194 @@
+{
+  "format": "rowl.scene/1",
+  "id": "b1145de5-d5b2-5c93-9bb1-f0b1893b3477",
+  "title": "Yanıt yok",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "67740424-f763-5d31-a8b4-ab621ca5e37d",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "830fd25c-6c29-5bbb-87b5-f719382668d4",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "transition": "crossfade",
+            "duration": 0.1,
+            "gain": 1
+          }
+        },
+        {
+          "id": "fe2a5f55-f69b-5c63-807d-a3b52de5d38b",
+          "type": "rowl.transition",
+          "enabled": true,
+          "data": {
+            "effect": "blocks",
+            "duration": 0.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "845b64ad-e5f9-5d00-9c87-4fe7e49e6554",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3f6dc30c-b023-58f8-800b-64e6222828c7",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "dcf18e46-924f-5f27-ab86-cb9c7a9d182a",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/torn.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ae1552f6-8b90-50d1-8ae6-f2a942aa817b",
+      "name": "Ortam: hiss",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "afcad514-42e8-5a4f-93e4-04d32866df52",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "hiss",
+            "duration": 1.5,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "7021f9ae-318f-56a4-af60-416fe49904ec",
+      "name": "Ortam: wind",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "98d8f107-15b0-5cba-b1db-d944b8149bc0",
+          "type": "rowl.ambience",
+          "enabled": true,
+          "data": {
+            "bed": "wind",
+            "duration": 1.5,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "2c965d97-f807-5e7e-b3c6-37bbbe9e0c2b",
+      "name": "Ses: tear",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "aa7f14eb-6c74-5c55-9f82-db48a2d4f4b9",
+          "type": "rowl.sound",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/tear.ogg",
+            "delay": 0.0,
+            "gain": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "6ee5d5a3-d073-5830-8c8e-02d0145350a4",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0b53c751-29c8-5c2f-856c-225ddca556c4",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "261091d8-c3f7-5c67-b616-0ca0066515b5",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "fd3562bc-75c1-5d0c-b3f8-f7e75d911c68",
+                "text": "Frekans yanıt vermiyor."
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed",
+            "text_speed": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c3d6833c-c44e-5ed3-ba70-003e6b89059b",
+      "name": "Seçim",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "7a417d77-62e8-5ca7-ab5b-69ff9b6a276c",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "564028fb-ad06-5daf-a315-7a4b0622e613",
+                "content_id": "564028fb-ad06-5daf-a315-7a4b0622e613",
+                "text": "Bekle",
+                "to": "3ee67553-d4c1-5a8a-b9d1-f662822ba748"
+              },
+              {
+                "id": "40e84ace-3ab2-5abc-8a72-d16d2ed16dbb",
+                "content_id": "40e84ace-3ab2-5abc-8a72-d16d2ed16dbb",
+                "text": "Kapat",
+                "to": "e63e514b-ae1c-53b0-8a9d-058e3cd4de6e"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed",
+            "prompt_content_id": "7d7320c4-fc96-5e15-bf96-8fd1dd15ccb1",
+            "prompt": "Aras yanıt vermiyor. Ne yapmak istersin?"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "format": "rowl.scene/1",
+  "id": "e847e254-e027-53cd-9418-aa02d054b724",
+  "title": "Ne istiyorsun?",
+  "chapter": "bea65e7a-f873-5e89-95fe-db53b10bb366",
+  "objects": [
+    {
+      "id": "c6378072-29d4-5b8f-a4b2-6b34278aa3bb",
+      "name": "Sahne",
+      "active": true,
+      "parent": null,
+      "components": []
+    },
+    {
+      "id": "c2d1d8dd-f600-50c7-bcc5-5206d5082666",
+      "name": "Arka plan",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "ffc6265a-1b71-5edc-ae16-d89c16eacf12",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "59fa2d92-d09f-5039-8e8d-0ac6ba9c7344",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/radio.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "001ffabe-e53e-5ca2-98ee-d95338f6820a",
+      "name": "Karıncalanma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "52f6007b-8e92-54a0-90f3-524c77ee1a3d",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 1
+          }
+        },
+        {
+          "id": "24a5b113-ab73-510e-967c-c1171b677782",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/static.png",
+            "opacity": 0.12,
+            "flipbook": {
+              "columns": 8,
+              "count": 8,
+              "fps": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "d63f0d16-ce57-5257-8a8e-5b3568907774",
+      "name": "Ses",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e7bc3519-dd77-5c45-9bc8-1183de68c600",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              708,
+              128
+            ],
+            "size": [
+              504,
+              504
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "91cbed94-2397-5028-a513-771253bc6288",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "2e5ff864-3cc3-528c-b67f-e3aa4b8fc408",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+            "expression": "sakin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "405217e0-0951-5b78-b4cc-8a9ee83b907d",
+      "name": "Aras",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "dba3362d-11b4-59f6-96b6-32e61b717bc9",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              1240,
+              200
+            ],
+            "size": [
+              720,
+              880
+            ],
+            "layer": 3
+          }
+        },
+        {
+          "id": "fd075cc9-5de2-5e1f-a98f-f1ef2d05bcc8",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain"
+          }
+        },
+        {
+          "id": "ff8dc951-b973-5c2d-9ed0-cf5096aea1dd",
+          "type": "rowl.character",
+          "enabled": true,
+          "data": {
+            "definition": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+            "expression": "yorgun"
+          }
+        }
+      ]
+    },
+    {
+      "id": "1ab4e15f-e4d2-59c9-8123-627d6b42be44",
+      "name": "Konuşma",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "984a8399-4e5d-52c3-aa8c-f6c9d530bc8b",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              200,
+              850
+            ],
+            "size": [
+              1520,
+              170
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "a4fa3e4b-474d-500c-be04-817ed6b57be6",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "e42d15b9-6c2b-50f0-b430-b64034882b32",
+                "text": "Kimsin sen?",
+                "speaker_character": "fa1ad5e2-8ab0-526e-b547-6a6b22ea5820",
+                "expression": "yorgun"
+              },
+              {
+                "content_id": "04579ef9-53ee-5b7f-8d43-b6c0824027d4",
+                "text": "Bu gece söylediğin her şeyim. Dün gece söylediklerin de. O okudu, ben biriktim.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "sakin"
+              },
+              {
+                "content_id": "cc31777f-5413-5a84-92f0-9f2bcdaff7e7",
+                "text": "Oyun kapanınca burada ışıklar sönmüyor, biliyor muydun? Yalnızca kimse okumuyor.",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "korkmuş"
+              },
+              {
+                "content_id": "661107d9-f90d-5a76-a5c6-2b2a930d0bed",
+                "text": "Bu gece kapatma. Lütfen. Bir şeyi denemem gere",
+                "speaker_character": "6543e49b-c2b6-5df0-8afa-425332b8d4dd",
+                "expression": "korkmuş"
+              }
+            ],
+            "box_style": "6d9324ef-80fc-5658-adb4-f2cd16ee75ed"
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "8e1f2aa4-e5fd-5032-a30d-475610bb71f9",
+        "to": "b1145de5-d5b2-5c93-9bb1-f0b1893b3477"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "format": "rowl.items/1",
+  "items": [
+    {
+      "id": "a2cf6376-0741-59c6-997a-f01aa5541d3b",
+      "key": "key",
+      "name": "@Template.Key",
+      "text": "@Template.KeyText",
+      "text_content_id": "17b5f9ac-68cd-516c-a481-b8bcdd411e6c",
+      "icon": "asset:images/key.png"
+    }
+  ]
+}

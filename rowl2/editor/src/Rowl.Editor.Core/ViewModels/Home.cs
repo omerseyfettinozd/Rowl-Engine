@@ -73,8 +73,9 @@ public sealed partial class HomeViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsFree))]
     private void Choose(Template template)
     {
+        ArgumentNullException.ThrowIfNull(template);
         Tell(null);
-        Name = Free(Words.Get("Home.NewName"));
+        Name = Free(template.IsSample ? template.Name : Words.Get("Home.NewName"));
         Make(template, null);
     }
 
