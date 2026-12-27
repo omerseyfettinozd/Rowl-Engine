@@ -409,7 +409,7 @@ impl Studio {
             }
         }
         objects.extend(self.talk.placed(play));
-        if let Some(part) = motion.new_parts() {
+        for part in motion.new_parts() {
             painter.set_part(gpu, &part)?;
         }
         if !matches!(when, When::Still) && !motion.changes() {
@@ -418,6 +418,7 @@ impl Studio {
         if !live {
             // There is one vignette for all.
             self.motion.round = None;
+            self.motion.shapes = false;
         }
         let (talk, images) = (&mut self.talk, &self.images);
         let mut list = compose(&scene, talk, spoken, size, images);
@@ -455,6 +456,7 @@ mod tests {
         DrawList {
             size: [160.0, 90.0],
             quads: vec![Quad::plain(Rect::new(0.0, 0.0, 160.0, 90.0), color)],
+            filter: None,
         }
     }
 

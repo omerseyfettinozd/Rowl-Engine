@@ -14,6 +14,7 @@
 - [Sound](sound.md)
 - [Video](video.md)
 - [Animation](motion.md)
+- [Rain, snow and filters](effects.md)
 - [Variables and conditions](variables.md)
 - [Clickable areas and items](places.md)
 - [Phone messages](phone.md)

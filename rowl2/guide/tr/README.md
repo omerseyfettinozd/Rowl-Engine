@@ -14,6 +14,7 @@
 - [Ses](sound.md)
 - [Video](video.md)
 - [Animasyon](motion.md)
+- [Yağmur, kar ve filtreler](effects.md)
 - [Değişkenler ve koşullar](variables.md)
 - [Tıklanabilir alanlar ve eşyalar](places.md)
 - [Telefon mesajları](phone.md)

@@ -60,6 +60,9 @@ Nesnenin yeri, boyu, dönüşü, önde mi arkada mı olduğu, sahneye nasıl gel
 ## component.video
 Nesnenin resmi bir videoysa: sesi, döngüsü, atlanıp atlanamayacağı ve bitince ne olacağı.
 
+## component.particles
+Nesnenin yerinde çok sayıda küçük şey: yağmur, kar, toz, kıvılcım ya da kendi resmin.
+
 ## type.any
 Herhangi bir değer; türü değişkeninkiyle aynı olmalı.
 

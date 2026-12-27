@@ -466,9 +466,9 @@ impl Player {
         if !WAITS {
             return eyes.small.png();
         }
-        if let Some(part) = self.motion.new_parts() {
+        for part in self.motion.new_parts() {
             let set = eyes.painter.set_part(&eyes.gpu, &part);
-            set.inspect_err(|error| tracing::warn!("no vignette: {error}"))
+            set.inspect_err(|error| tracing::warn!("no picture for an effect: {error}"))
                 .ok();
         }
         let scene = self.motion.still(|name| eyes.images.get(name));

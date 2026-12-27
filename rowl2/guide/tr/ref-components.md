@@ -151,6 +151,22 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 | Ses düzeyi | `gain` | `float` 0–1 | `1` |
 | Süzgeç | `dsp_filter` | `string` |  |
 
+## Parçacıklar
+
+`rowl.particles`: Nesnenin yerinde çok sayıda küçük şey: yağmur, kar, toz, kıvılcım ya da kendi resmin.
+
+| Alan | Yazılışı | Tür | Olağan |
+|---|---|---|---|
+| Tür | `kind` | `enum`: `rain`, `snow`, `dust`, `leaves`, `petals`, `sparks`, `smoke`, `fog`, `bubbles`, `stars`, `own` | `rain` |
+| Miktar | `amount` | `float` ≥ 0 | `1` |
+| Hız | `speed` | `float` | `1` |
+| Boy | `size` | `float` ≥ 0 | `1` |
+| Rüzgâr | `wind` | `vec2` | `[0, 0]` |
+| Salınım | `sway` | `float` ≥ 0 | `1` |
+| Dönme | `spin` | `float` | `1` |
+| Yer | `reach` | `enum`: `kind`, `within`, `from` | `kind` |
+| Karışım | `blend` | `enum`: `kind`, `normal`, `add` (Artır), `multiply` | `kind` |
+
 ## Betik
 
 `rowl.script`: Sahneye bağlı Luau betiği: bir dosya ya da burada yazılan kod.
@@ -251,6 +267,12 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 | Kenar karartma › Renk | `vignette.color` | `color` | `#000000` |
 | Kenar karartma › Şiddet | `vignette.intensity` | `float` 0–1 | `0` |
 | Kenar karartma › Yarıçap | `vignette.radius` | `float` 0–1 | `0.75` |
+| Filtre | `filter` | `struct` |  |
+| Filtre › Siyah beyaz | `filter.gray` | `float` 0–1 | `0` |
+| Filtre › Eski fotoğraf | `filter.sepia` | `float` 0–1 | `0` |
+| Filtre › Bulanıklık | `filter.blur` | `float` 0–200 | `0` |
+| Filtre › Parlaklık | `filter.brightness` | `float` 0–4 | `1` |
+| Filtre › Karşıtlık | `filter.contrast` | `float` 0–4 | `1` |
 
 ## Video
 

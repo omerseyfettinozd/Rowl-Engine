@@ -6,9 +6,9 @@ use std::f32::consts::PI;
 use std::time::Duration;
 
 use rowl_anim::{
-    Change, Direction, Effect, Flipbook, Glide, Motions, Part, Pose, Repeat, Vignette,
+    Change, Direction, Effect, Flipbook, Glide, Motions, Part, Particles, Pose, Repeat, Vignette,
 };
-use rowl_frame::{Blend, Color, DrawList, ImagePart, Quad, Rect, TextureId, Transform};
+use rowl_frame::{Blend, Color, DrawList, Filter, ImagePart, Quad, Rect, TextureId, Transform};
 use rowl_render::{Camera, SceneView, Sprite};
 use rowl_util::Id;
 
@@ -17,6 +17,7 @@ use rowl_video::is_video;
 use crate::cast::{AHEAD, Cast, Look, Manner, Voice, files, held, now as spoken};
 use crate::films::Showing;
 use crate::play::Play;
+use crate::specks;
 
 /// How many blocks a picture falls into, sideways and down.
 const BLOCKS: [u32; 2] = [32, 18];
@@ -92,6 +93,8 @@ struct Piece {
     cell: Option<(Flipbook, u32)>,
     /// In how many seconds there will be another one.
     next: Option<f32>,
+    /// It is not one image, but many small ones.
+    many: Option<Particles>,
 }
 
 /// An object that is not there any more, but still seen.
@@ -159,6 +162,10 @@ pub struct Motion {
     last: Duration,
     /// The vignette whose picture was made last.
     pub(crate) round: Option<f32>,
+    /// The shapes of the particles were given to the graphics card.
+    pub(crate) shapes: bool,
+    /// What the scene before was seen through.
+    through: Filter,
 }
 
 fn after(since: Option<Duration>, now: Duration) -> f32 {
@@ -197,6 +204,7 @@ impl Motion {
     /// The number of the picture of the scene before, see [`refresh`](Self::refresh).
     pub const BEFORE: TextureId = TextureId(4 << 32);
     const VIGNETTE: TextureId = TextureId((4 << 32) + 1);
+    const SHAPES: TextureId = TextureId((4 << 32) + 2);
 
     /// Takes over what the scene shows now. When it takes the place of another one, this gives the
     /// picture of that one: whoever draws has to keep it as [`BEFORE`](Self::BEFORE), or else to
@@ -224,8 +232,13 @@ impl Motion {
                 None => self.still(&image),
             };
             before.size = view.size;
+            // The new scene is seen through it as well, for as long as both are there.
+            before.filter = None;
             before
         });
+        if new {
+            self.through = self.motions.filter;
+        }
 
         let camera = self.camera(self.last);
         if new {
@@ -537,6 +550,7 @@ impl Motion {
             sprite,
             cell: None,
             next: None,
+            many: None,
         };
         let Some(id) = sprite.object else {
             return vec![plain(sprite.clone())];
@@ -557,8 +571,16 @@ impl Motion {
                 sprite: Sprite { image, ..sprite },
                 cell: book.is_sheet().then_some((*book, frame)),
                 next: book.next(time).filter(|_| !over),
+                many: None,
             }
         };
+        if let Some(particles) = self.motions.particles.get(&id) {
+            let book = self.motions.flipbooks.get(&id);
+            return vec![Piece {
+                many: Some(*particles),
+                ..shown(sprite.clone(), book)
+            }];
+        }
         let mut pieces = Vec::new();
         let actor = self.actors.get(&id);
         let mut base = sprite.clone();
@@ -682,8 +704,15 @@ impl Motion {
             bobs || actor.part(now) < 1.0 || actor.blended(now) < 1.0
         };
         let acts = self.actors.values().any(acts);
+        let floats = |sprite: &Sprite| {
+            let particles = |id| self.motions.particles.get(&id);
+            let particles = sprite.object.and_then(particles);
+            particles.is_some_and(Particles::moves) && sprite.color[3] > 0.0
+        };
+        let floats = !self.quiet && self.view.sprites.iter().any(floats);
         self.changes
             || acts
+            || floats
             || once
             || slides
             || looks
@@ -745,6 +774,7 @@ impl Motion {
         let mut still = self.clone();
         still.finish();
         still.talking = false;
+        still.quiet = true;
         still.motions.animations.retain(|_, one| !one.is_endless());
         still.draw(self.last, image)
     }
@@ -773,6 +803,18 @@ impl Motion {
         let placed = |sprite: &Sprite| {
             let object = sprite.object?;
             let sprite = &self.slid(sprite, now);
+            let many = self.motions.particles.contains_key(&object);
+            if many && specks::whole(sprite) {
+                // They are everywhere, but whoever points there means what is behind them.
+                return Some(Placed {
+                    object,
+                    area: Rect::new(0.0, 0.0, size[0], size[1]),
+                    shown: Transform::IDENTITY,
+                    camera: Transform::IDENTITY,
+                    visible: false,
+                    sized: true,
+                });
+            }
             let time = self.age(object, now);
             let pose = self.motions.animations.get(&object);
             let pose = pose.map(|one| match one.is_endless() {
@@ -790,7 +832,10 @@ impl Motion {
                 )
             });
             let shown = piece.map_or(posed, |piece| piece.sprite);
-            let pixels = pixels.unwrap_or(NONE);
+            let pixels = match many {
+                true => size.map(|side| (side as u32).max(1)),
+                false => pixels.unwrap_or(NONE),
+            };
             let (area, _) = camera.place(size, sprite, pixels);
             // It may be drawn beside the place where it was put.
             let (moved, way) = camera.place(size, &shown, pixels);
@@ -842,7 +887,36 @@ impl Motion {
         let camera = self.camera(now);
         let mut quads = Vec::new();
         let mut next: Option<f32> = None;
+        // Players who do not want things to move see all of them, but at rest.
+        let moment = if self.quiet { 0.0 } else { now.as_secs_f64() };
         let mut draw = |piece: &Piece, camera: &Camera, effect: Option<(Change, f32)>| {
+            if let Some(particles) = &piece.many {
+                let sprite = &piece.sprite;
+                let own = image(&sprite.image).map(|(texture, pixels)| {
+                    let cell = piece.cell.map(|(book, frame)| book.cell(frame, pixels));
+                    let (cell, size) = cell.unwrap_or((Rect::FULL, pixels));
+                    (texture, cell, size)
+                });
+                // An image of the author that is not there yet is waited for.
+                if own.is_none() && !sprite.image.is_empty() {
+                    return;
+                }
+                let mut sprite = sprite.clone();
+                sprite.color[3] *= effect.map_or(1.0, |(_, part)| part);
+                quads.extend(specks::draw(
+                    particles,
+                    moment,
+                    &sprite,
+                    camera,
+                    size,
+                    Self::SHAPES,
+                    own,
+                ));
+                if sprite.color[3] > 0.0 {
+                    next = [next, piece.next].into_iter().flatten().reduce(f32::min);
+                }
+                return;
+            }
             if let Some((texture, pixels)) = image(&piece.sprite.image) {
                 let cell = piece.cell.map(|(book, frame)| book.cell(frame, pixels));
                 let pixels = cell.map_or(pixels, |(_, size)| size);
@@ -907,9 +981,13 @@ impl Motion {
                 ..Quad::image(whole, Self::VIGNETTE)
             });
         }
+        let mut filter = self.motions.filter;
         if let Some(change) = change {
-            quads = replace(quads, whole, &change, change.at(since));
+            let part = change.at(since);
+            quads = replace(quads, whole, &change, part);
+            filter = self.through.toward(filter, part);
         }
+        let filter = (filter != Filter::NONE).then_some((filter, quads.len()));
         let flash = self.motions.flash.filter(|_| !self.flash.over);
         let since = after(self.flash.since, now);
         if let Some(flash) = flash
@@ -917,11 +995,23 @@ impl Motion {
         {
             quads.push(Quad::plain(whole, faded(flash.color, flash.at(since))));
         }
-        DrawList { size, quads }
+        DrawList {
+            size,
+            quads,
+            filter,
+        }
     }
 
     /// Pictures that have to be on the graphics card before the list is drawn.
-    pub fn new_parts(&mut self) -> Option<ImagePart> {
+    pub fn new_parts(&mut self) -> Vec<ImagePart> {
+        let many = !self.motions.particles.is_empty();
+        let shapes = many && !self.shapes;
+        self.shapes |= many;
+        let shapes = shapes.then(|| specks::shapes(Self::SHAPES));
+        shapes.into_iter().chain(self.new_vignette()).collect()
+    }
+
+    fn new_vignette(&mut self) -> Option<ImagePart> {
         let radius = self.motions.vignette?.radius;
         if self.round.replace(radius) == Some(radius) {
             return None;
@@ -946,6 +1036,7 @@ impl Motion {
     /// The graphics card has lost everything, the picture of the scene before as well.
     pub fn forget(&mut self) {
         self.round = None;
+        self.shapes = false;
         self.changes = false;
     }
 }

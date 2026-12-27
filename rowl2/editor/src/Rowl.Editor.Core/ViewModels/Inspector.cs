@@ -391,6 +391,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         "rowl.choice" => "Choice",
         "rowl.hotspot" => "Hotspot",
         "rowl.video" => "Film",
+        "rowl.particles" => "Snow",
         "rowl.music" => "Music",
         "rowl.sound" or "rowl.ambience" => "Sound",
         "rowl.script" => "Code",

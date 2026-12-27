@@ -130,6 +130,7 @@ public sealed class SceneScript(JsonObject scene)
                "rowl.sprite" => "Image",
                "rowl.music" or "rowl.ambience" => "Music",
                "rowl.video" => "Film",
+               "rowl.particles" => "Snow",
                "rowl.sound" => "Sound",
                "rowl.character" => "Person",
                Hotspot => "Hotspot",

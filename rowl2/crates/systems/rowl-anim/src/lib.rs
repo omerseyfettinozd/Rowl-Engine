@@ -7,12 +7,14 @@
 mod curve;
 mod flipbook;
 mod module;
+mod particles;
 mod shake;
 mod track;
 
 pub use curve::Curve;
 pub use flipbook::{Blink, Flipbook};
 pub use module::AnimModule;
+pub use particles::{Kind, Particles, Reach, Shape, Space, Speck};
 pub use shake::Shake;
 pub use track::{Animation, Channel, Key, Pose, Repeat, Track};
 

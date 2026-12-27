@@ -164,6 +164,71 @@
         }
       ],
       "saved": true
+    },
+    {
+      "name": "filter",
+      "type": "struct",
+      "label": "Schema.Transition.Filter",
+      "default": {
+        "blur": 0,
+        "brightness": 1,
+        "contrast": 1,
+        "gray": 0,
+        "sepia": 0
+      },
+      "fields": [
+        {
+          "name": "gray",
+          "type": "float",
+          "label": "Schema.Transition.Filter.Gray",
+          "default": 0,
+          "inspector": {
+            "max": 1,
+            "min": 0
+          }
+        },
+        {
+          "name": "sepia",
+          "type": "float",
+          "label": "Schema.Transition.Filter.Sepia",
+          "default": 0,
+          "inspector": {
+            "max": 1,
+            "min": 0
+          }
+        },
+        {
+          "name": "blur",
+          "type": "float",
+          "label": "Schema.Transition.Filter.Blur",
+          "default": 0,
+          "inspector": {
+            "max": 200,
+            "min": 0
+          }
+        },
+        {
+          "name": "brightness",
+          "type": "float",
+          "label": "Schema.Transition.Filter.Brightness",
+          "default": 1,
+          "inspector": {
+            "max": 4,
+            "min": 0
+          }
+        },
+        {
+          "name": "contrast",
+          "type": "float",
+          "label": "Schema.Transition.Filter.Contrast",
+          "default": 1,
+          "inspector": {
+            "max": 4,
+            "min": 0
+          }
+        }
+      ],
+      "saved": true
     }
   ]
 }

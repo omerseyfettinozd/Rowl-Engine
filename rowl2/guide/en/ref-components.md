@@ -151,6 +151,22 @@ The parts that make an object in a scene. Each one's fields are written with the
 | Volume | `gain` | `float` 0–1 | `1` |
 | Filter | `dsp_filter` | `string` |  |
 
+## Particles
+
+`rowl.particles`: Many small things in place of the object: rain, snow, dust, sparks or an image of your own.
+
+| Field | Written as | Type | Default |
+|---|---|---|---|
+| Kind | `kind` | `enum`: `rain`, `snow`, `dust`, `leaves`, `petals`, `sparks`, `smoke`, `fog`, `bubbles`, `stars`, `own` | `rain` |
+| Amount | `amount` | `float` ≥ 0 | `1` |
+| Speed | `speed` | `float` | `1` |
+| Size | `size` | `float` ≥ 0 | `1` |
+| Wind | `wind` | `vec2` | `[0, 0]` |
+| Sway | `sway` | `float` ≥ 0 | `1` |
+| Spin | `spin` | `float` | `1` |
+| Where | `reach` | `enum`: `kind`, `within`, `from` | `kind` |
+| Blend | `blend` | `enum`: `kind`, `normal`, `add` (Add), `multiply` | `kind` |
+
 ## Script
 
 `rowl.script`: A Luau script tied to the scene: a file, or code written here.
@@ -251,6 +267,12 @@ The parts that make an object in a scene. Each one's fields are written with the
 | Vignette › Color | `vignette.color` | `color` | `#000000` |
 | Vignette › Intensity | `vignette.intensity` | `float` 0–1 | `0` |
 | Vignette › Radius | `vignette.radius` | `float` 0–1 | `0.75` |
+| Filter | `filter` | `struct` |  |
+| Filter › Black and white | `filter.gray` | `float` 0–1 | `0` |
+| Filter › Old photograph | `filter.sepia` | `float` 0–1 | `0` |
+| Filter › Blur | `filter.blur` | `float` 0–200 | `0` |
+| Filter › Brightness | `filter.brightness` | `float` 0–4 | `1` |
+| Filter › Contrast | `filter.contrast` | `float` 0–4 | `1` |
 
 ## Video
 

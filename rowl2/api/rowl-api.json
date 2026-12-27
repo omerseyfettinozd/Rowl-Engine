@@ -373,6 +373,62 @@
       },
       "version": 1
     },
+    "rowl.particles": {
+      "fields": {
+        "amount": {
+          "type": "float"
+        },
+        "blend": {
+          "type": "enum",
+          "values": [
+            "kind",
+            "normal",
+            "add",
+            "multiply"
+          ]
+        },
+        "kind": {
+          "type": "enum",
+          "values": [
+            "rain",
+            "snow",
+            "dust",
+            "leaves",
+            "petals",
+            "sparks",
+            "smoke",
+            "fog",
+            "bubbles",
+            "stars",
+            "own"
+          ]
+        },
+        "reach": {
+          "type": "enum",
+          "values": [
+            "kind",
+            "within",
+            "from"
+          ]
+        },
+        "size": {
+          "type": "float"
+        },
+        "speed": {
+          "type": "float"
+        },
+        "spin": {
+          "type": "float"
+        },
+        "sway": {
+          "type": "float"
+        },
+        "wind": {
+          "type": "vec2"
+        }
+      },
+      "version": 1
+    },
     "rowl.script": {
       "fields": {
         "code": {
@@ -626,6 +682,26 @@
             "blocks",
             "shrink"
           ]
+        },
+        "filter": {
+          "fields": {
+            "blur": {
+              "type": "float"
+            },
+            "brightness": {
+              "type": "float"
+            },
+            "contrast": {
+              "type": "float"
+            },
+            "gray": {
+              "type": "float"
+            },
+            "sepia": {
+              "type": "float"
+            }
+          },
+          "type": "struct"
         },
         "flash": {
           "fields": {

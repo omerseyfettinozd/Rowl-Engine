@@ -1,0 +1,113 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.particles",
+  "version": 1,
+  "label": "Schema.Particles",
+  "icon": "particles",
+  "category": "scene",
+  "requires": [
+    "rowl.transform",
+    "rowl.sprite"
+  ],
+  "fields": [
+    {
+      "name": "kind",
+      "type": "enum",
+      "label": "Schema.Particles.Kind",
+      "default": "rain",
+      "values": [
+        "rain",
+        "snow",
+        "dust",
+        "leaves",
+        "petals",
+        "sparks",
+        "smoke",
+        "fog",
+        "bubbles",
+        "stars",
+        "own"
+      ],
+      "saved": true
+    },
+    {
+      "name": "amount",
+      "type": "float",
+      "label": "Schema.Particles.Amount",
+      "default": 1,
+      "saved": true,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "speed",
+      "type": "float",
+      "label": "Schema.Particles.Speed",
+      "default": 1,
+      "saved": true
+    },
+    {
+      "name": "size",
+      "type": "float",
+      "label": "Schema.Particles.Size",
+      "default": 1,
+      "saved": true,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "wind",
+      "type": "vec2",
+      "label": "Schema.Particles.Wind",
+      "default": [
+        0,
+        0
+      ],
+      "saved": true
+    },
+    {
+      "name": "sway",
+      "type": "float",
+      "label": "Schema.Particles.Sway",
+      "default": 1,
+      "saved": true,
+      "inspector": {
+        "min": 0
+      }
+    },
+    {
+      "name": "spin",
+      "type": "float",
+      "label": "Schema.Particles.Spin",
+      "default": 1,
+      "saved": true
+    },
+    {
+      "name": "reach",
+      "type": "enum",
+      "label": "Schema.Particles.Reach",
+      "default": "kind",
+      "values": [
+        "kind",
+        "within",
+        "from"
+      ],
+      "saved": true
+    },
+    {
+      "name": "blend",
+      "type": "enum",
+      "label": "Schema.Particles.Blend",
+      "default": "kind",
+      "values": [
+        "kind",
+        "normal",
+        "add",
+        "multiply"
+      ],
+      "saved": true
+    }
+  ]
+}

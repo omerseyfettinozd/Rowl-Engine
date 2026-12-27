@@ -380,7 +380,7 @@ Yukarıdaki iki tabloda olmayan Faz 1, 2, 5 ve 6 satırları. "Var", sınamayla 
 | OY-40 Tuş değiştirme | Var (iş 139): klavye ve kumanda ayrı. Eskide oyuncuya açık değildi |
 | OY-43, 44, 45, 46, 47 Arka plan, karakter, katman, vurgu, kare animasyonu | Var; katman sayısı sınırsız, konuşan vurgusu ve ağız oynatma artık veridir |
 | OY-48, 49, 50, 51, 52 Kamera, sarsıntı, geçiş, ekran efekti | Var; kamera dönüşü artık gerçekten döndürür |
-| OY-53 Parçacık ve genel efekt | **Yok** → iş 141. Eskide de yoktu |
+| OY-53 Parçacık ve genel efekt | **Var** (iş 141): parçacık ve ekran filtresi. Eskide yoktu. Yazarın kendi gölgelendiricisi yok |
 | OY-54, 54b, 55, 57, 58 Zengin metin, şekillendirme, yazı tipi, çeviri | Var; kalın, italik, altı çizili, titreme ve dalga artık çizilir. Sistem yazı tipine düşme bilerek yok |
 | OY-59, 60, 61, 62, 63, 64, 65, 66, 67 Ses | Var; ortam sesi artık bileşendir. Varsayılan müzik geçişi projede değil bileşendedir, dönüştürücü yazar |
 | OY-68 Video | **Var** (iş 140). Eskide yoktu |

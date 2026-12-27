@@ -178,6 +178,51 @@ pub struct ImagePart {
     pub rgba: Vec<u8>,
 }
 
+/// Changes the colours of a whole picture and makes it less sharp.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Filter {
+    /// How much of the colours is lost, from 0 to 1.
+    pub gray: f32,
+    /// How much it looks like an old photograph, from 0 to 1.
+    pub sepia: f32,
+    /// 1 changes nothing, 0 is black.
+    pub brightness: f32,
+    /// 1 changes nothing, 0 is all the same grey.
+    pub contrast: f32,
+    /// How far every point is spread, in pixels of the project's picture.
+    pub blur: f32,
+}
+
+impl Default for Filter {
+    fn default() -> Self {
+        Self::NONE
+    }
+}
+
+impl Filter {
+    /// Changes nothing.
+    pub const NONE: Self = Self {
+        gray: 0.0,
+        sepia: 0.0,
+        brightness: 1.0,
+        contrast: 1.0,
+        blur: 0.0,
+    };
+
+    /// So far on the way from this one to another, from 0 to 1.
+    #[must_use]
+    pub fn toward(self, to: Self, part: f32) -> Self {
+        let mix = |from: f32, to: f32| from + (to - from) * part;
+        Self {
+            gray: mix(self.gray, to.gray),
+            sepia: mix(self.sepia, to.sepia),
+            brightness: mix(self.brightness, to.brightness),
+            contrast: mix(self.contrast, to.contrast),
+            blur: mix(self.blur, to.blur),
+        }
+    }
+}
+
 /// What one frame shows, from back to front.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DrawList {
@@ -185,4 +230,6 @@ pub struct DrawList {
     pub size: [f32; 2],
     /// Drawn in this order.
     pub quads: Vec<Quad>,
+    /// What the first quads, so many of them, are seen through. The others are over it.
+    pub filter: Option<(Filter, usize)>,
 }

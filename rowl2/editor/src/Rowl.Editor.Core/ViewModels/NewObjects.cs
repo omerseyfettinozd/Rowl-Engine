@@ -27,6 +27,7 @@ internal sealed class NewObjects(IEditorServices services, Action<string> tell, 
         new Offer("Image", Words.Get("Scene.NewImage"), "", PickImage),
         .. (outline?.Characters ?? []).Select(one => new Offer("Person", Words.Get("Scene.NewCharacter", one.Name), "", () => AddCharacter(one))),
         .. hasTalk ? Array.Empty<Offer>() : [new Offer("Talk", Words.Get("Scene.NewTalk"), "", AddTalk)],
+        new Offer("Snow", Words.Get("Scene.NewParticles"), "", AddParticles),
         new Offer("Hotspot", Words.Get("Scene.NewSpot"), "", AddSpot),
         new Offer("Grid", Words.Get("Scene.NewEmpty"), "", () => Add(Words.Get("Scene.Object"), [], null)),
     ];
@@ -100,6 +101,9 @@ internal sealed class NewObjects(IEditorServices services, Action<string> tell, 
 
     private void AddTalk() => Add(Words.Get("Template.Dialogue"), [Part(Talk)], ground =>
         [ground.Width * 0.05, ground.Height * 0.76, ground.Width * 0.9, ground.Height * 0.19]);
+
+    /// <summary>Rain in the whole picture; what it is instead is chosen in its component.</summary>
+    private void AddParticles() => Add(Words.Get("Schema.Particles"), [Part(Sprite), Part("rowl.particles")], _ => [0, 0, 0, 0]);
 
     /// <summary>A place that can be chosen, in the middle of the picture.</summary>
     private void AddSpot() => Add(Words.Get("Scene.NewSpot"), [Part("rowl.hotspot", ("text", ""))], ground =>

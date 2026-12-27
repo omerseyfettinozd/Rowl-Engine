@@ -42,7 +42,7 @@
 | 138 ✓ | Geçiş hazırlığı | Dönüştürücünün son turu, eşitlik tablosu |
 | 139 ✓ | Tuş değiştirme ve sesli geçmiş (OY-40, OY-14) | Oyuncu klavye ve kumanda düğmelerini ayarlardan değiştirir; geçmişteki satırın sesi yeniden dinlenir |
 | 140 ✓ | Video (OY-68, K15) | Ara sahne, arka plan ve saydam karakter animasyonu; kayıt, geri alma, atlama ve bot çalışır; her sistemde |
-| 141 | Parçacık ve ekran efektleri (OY-53, K4) | Yağmur, kar, toz gibi hazırlar ve yazarın kendi ayarları; az hareket açıkken durur |
+| 141 ✓ | Parçacık ve ekran efektleri (OY-53, K4) | Yağmur, kar, toz gibi hazırlar ve yazarın kendi ayarları; az hareket açıkken durur |
 | 142 | Emeklilik sayfası | Chaple'a tek sayfa: ne hazır, ne denenmedi, onaylarsa ne olur |
 
 139–141, iş 138'in eşitlik turunda bulundu: envanterde Faz 6'ya yazılmışlardı, bu listeye girmemişlerdi.
@@ -65,7 +65,8 @@
 | 137 | `1d561ef` | Örnek oyun "Sessiz Frekans", telefon ve oda şablonları, bot betiklerin okuduğu değişkenleri bilir |
 | 138 | `4665b6a` | Eşitlik tablosu `ozellik-envanteri.md` §13; dönüştürücü varsayılan müzik geçişini de taşır |
 | 139 | `8655729` | Oyuncu klavye ve kumanda tuşlarını değiştirir; geçmişte sesi olan satır yeniden dinlenir |
-| 140 | (bu commit) | Video: ara sahne, hareketli resim, saydam karakter; editör her videoyu çevirerek alır |
+| 140 | `3e4865e` | Video: ara sahne, hareketli resim, saydam karakter; editör her videoyu çevirerek alır |
+| 141 | (bu commit) | Parçacıklar (on hazır tür, yazarın resmi ve ayarları) ve bütün sahneye filtre |
 
 ### İş 126: zamanlı seçim (2026-12-26)
 
@@ -222,3 +223,12 @@
 - **Yavaş cihaz:** yetişilmeyen kareler atlanır, gerekirse sonraki anahtar kareye geçilir; saniyede en az on kare görünür. Açılamayan ara sahne beklenmeden geçilir.
 - **Editör:** `FilmMaker` yazarın bilgisayarındaki `ffmpeg` ile çevirir; editöre ffmpeg konmadı.
 - **Denendi:** Linux penceresi, Chrome, Firefox; çözücünün ARM kodu Android 16 emülatörünün çevirisinde. **Denenmedi:** gerçek telefonda hız, Safari, Windows, Mac.
+
+### İş 141: parçacık ve ekran efektleri (2026-12-27)
+
+- **Parçacık:** `rowl.particles` bileşeni, `rowl.sprite` olan nesneye konur. On hazır tür ve sade bir tür var. Resim, renk, saydamlık ve katman nesnenin kendisinden gelir; bu yüzden giriş/çıkış ve yavaş değişim de çalışır (giriş/çıkış efekti hep solmadır).
+- **Yer:** boyu sıfır olan nesne bütün resme yayılır; boyu varsa kutusunda kalır ya da kutudan çıkıp dağılır.
+- **Zamanın işlevi:** hiçbir şey saklanmaz (`rowl-anim/src/particles.rs`). Kayıt büyümez, geri almada ve aynı ayarlı sonraki sahnede kesilmez. Menüde durur. Az hareket açıkken görünür ama kıpırdamaz.
+- **Filtre:** `rowl.transition.filter`: siyah beyaz, eski fotoğraf, bulanıklık, parlaklık, karşıtlık. Konuşma ve menü etkilenmez; geçiş süresince yavaşça gelir. Filtre yoksa ek geçiş ve bellek yoktur (`rowl-render/src/filter.rs`).
+- **Sınır:** bir nesnede en çok 4000 parçacık. Yazarın kendi gölgelendiricisi yok.
+- **Denendi:** Linux penceresi, Chrome, Firefox; editöre ekleme ve tıklama otomatik sınamayla. **Denenmedi:** editörde elle kullanım, gerçek telefonda hız, Safari, Windows, Mac.

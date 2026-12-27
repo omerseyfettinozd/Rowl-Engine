@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
-use rowl_frame::Color;
+use rowl_frame::{Color, Filter};
 use rowl_util::Id;
 
 use crate::curve::Curve;
 use crate::flipbook::Flipbook;
+use crate::particles::Particles;
 use crate::shake::Shake;
 use crate::track::Animation;
 
@@ -250,6 +251,8 @@ pub struct Motions {
     pub tint: Option<Tint>,
     /// Darker edges.
     pub vignette: Option<Vignette>,
+    /// The whole scene is seen through this.
+    pub filter: Filter,
     /// How the camera moves.
     pub camera: CameraMove,
     /// How objects come.
@@ -262,6 +265,8 @@ pub struct Motions {
     pub flipbooks: BTreeMap<Id, Flipbook>,
     /// Objects with a video that is not just a picture that moves.
     pub videos: BTreeMap<Id, Video>,
+    /// Objects that are many small things.
+    pub particles: BTreeMap<Id, Particles>,
     /// Objects that are characters.
     pub characters: BTreeMap<Id, Role>,
     /// What scripts changed in this scene and since the last frames. Only a new one, by its

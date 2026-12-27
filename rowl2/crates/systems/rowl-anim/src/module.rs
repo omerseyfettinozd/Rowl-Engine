@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use rowl_frame::{Color, color};
+use rowl_frame::{Blend, Color, Filter, color};
 use rowl_module::{
     Access, EventTypeId, Module, ModuleKind, ModuleManifest, RegisterErrorKind, Registrar,
     SetupCtx, Stage, System, SystemCtx, SystemDesc, SystemError,
@@ -15,6 +15,7 @@ use crate::flipbook::Flipbook;
 use crate::motions::{
     CameraMove, Change, Direction, Effect, Flash, Glide, Motions, Part, Role, Tint, Video, Vignette,
 };
+use crate::particles::{Kind, Particles, Reach};
 use crate::shake::Shake;
 use crate::track::{Animation, Channel, Key, Repeat, Track};
 
@@ -62,6 +63,7 @@ impl Module for AnimModule {
             "rowl.sprite",
             "rowl.character",
             "rowl.video",
+            "rowl.particles",
         ];
         let [
             transform,
@@ -71,6 +73,7 @@ impl Module for AnimModule {
             sprite,
             character,
             video,
+            particles,
         ] = names;
         let fields = Fields {
             enter: registrar.field(transform, "enter")?,
@@ -98,8 +101,18 @@ impl Module for AnimModule {
             gain: registrar.field(video, "gain")?,
             end: registrar.field(video, "end")?,
             skip: registrar.field(video, "skip")?,
+            filter: registrar.field(transition, "filter")?,
+            kind: registrar.field(particles, "kind")?,
+            amount: registrar.field(particles, "amount")?,
+            fast: registrar.field(particles, "speed")?,
+            size: registrar.field(particles, "size")?,
+            sway: registrar.field(particles, "sway")?,
+            spin: registrar.field(particles, "spin")?,
+            wind: registrar.field(particles, "wind")?,
+            reach: registrar.field(particles, "reach")?,
+            blend: registrar.field(particles, "blend")?,
         };
-        let mut kinds = [None; 7];
+        let mut kinds = [None; 8];
         let mut access = Access::new().writes_res::<Motions>();
         for (kind, name) in kinds.iter_mut().zip(names) {
             let found = registrar.lookup(name)?;
@@ -155,10 +168,20 @@ struct Fields {
     gain: Field<f64>,
     end: Field<String>,
     skip: Field<bool>,
+    filter: Field<Value>,
+    kind: Field<String>,
+    amount: Field<f64>,
+    fast: Field<f64>,
+    size: Field<f64>,
+    sway: Field<f64>,
+    spin: Field<f64>,
+    wind: Field<[f64; 2]>,
+    reach: Field<String>,
+    blend: Field<String>,
 }
 
 struct Collect {
-    /// Transform, animation, camera, transition, sprite, character and video, each with its query.
+    /// Transform, animation, camera, transition, sprite, character, video and particles, each with its query.
     kinds: Vec<ComponentTypeId>,
     queries: Vec<PreparedQuery>,
     fields: Fields,
@@ -411,6 +434,47 @@ impl Fields {
             color,
             radius: vignette.number("radius", 0.75).clamp(0.0, 1.0),
         });
+        let filter = Inner::of(data.json(self.filter));
+        motions.filter = Filter {
+            gray: filter.number("gray", 0.0).clamp(0.0, 1.0),
+            sepia: filter.number("sepia", 0.0).clamp(0.0, 1.0),
+            brightness: filter.number("brightness", 1.0).clamp(0.0, 4.0),
+            contrast: filter.number("contrast", 1.0).clamp(0.0, 4.0),
+            blur: filter.number("blur", 0.0).clamp(0.0, 200.0),
+        };
+    }
+
+    fn particles(&self, data: ComponentRef<'_>) -> Particles {
+        let times = |field, least: f32| {
+            let times = real(data.read(field)).unwrap_or(1.0);
+            times.clamp(least, 1000.0)
+        };
+        let wind = data.read(self.wind).unwrap_or_default();
+        let wind = wind.map(|side| real(Some(side)).unwrap_or(0.0).clamp(-1e5, 1e5));
+        Particles {
+            kind: data
+                .read(self.kind)
+                .and_then(Kind::read)
+                .unwrap_or_default(),
+            amount: times(self.amount, 0.0),
+            speed: times(self.fast, -1000.0),
+            size: times(self.size, 0.0),
+            sway: times(self.sway, 0.0),
+            spin: times(self.spin, -1000.0),
+            wind,
+            reach: match data.read(self.reach) {
+                Some("within") => Reach::Within,
+                Some("from") => Reach::From,
+                _ => Reach::Kind,
+            },
+            blend: match data.read(self.blend) {
+                Some("normal") => Some(Blend::Normal),
+                Some("add") => Some(Blend::Add),
+                Some("multiply") => Some(Blend::Multiply),
+                _ => None,
+            },
+            seed: 0,
+        }
     }
 }
 
@@ -482,6 +546,12 @@ impl System for Collect {
                         // What never ends has no end to go on from.
                         let goes_on = video.goes_on && !video.looped;
                         motions.videos.insert(id, Video { goes_on, ..video });
+                    }
+                    7 => {
+                        let mut found = fields.particles(data);
+                        let same = motions.particles.values();
+                        found.seed = same.filter(|one| one.kind == found.kind).count() as u64;
+                        motions.particles.insert(id, found);
                     }
                     _ => {
                         let role = Role {

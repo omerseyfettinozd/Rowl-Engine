@@ -493,6 +493,23 @@ public sealed class SceneTests : IDisposable
     });
 
     [Fact]
+    public void Rain_is_everywhere_and_stands_in_nobodys_way() => Stage(async (shell, scene) =>
+    {
+        var before = scene.Things.Count;
+        var middle = new Spot(960, 200);
+        var under = scene.At(middle).Select(one => one.Id).ToList();
+        scene.New().Single(one => one.Icon == "Snow").Run!();
+        await Until(() => scene.IsSettled && scene.Things.Count == before + 1 && scene.Selected is not null, "the rain");
+        var rain = scene.Selected!;
+        Assert.Equal((0, 0, 1920, 1080), (rain.Area.X, rain.Area.Y, rain.Area.Width, rain.Area.Height));
+        // A click still takes what is behind it.
+        Assert.Equal(under, scene.At(middle).Select(one => one.Id));
+        var made = (await shell.Services!.Project.SceneAsync(shell.Services.Selection.Scene!)).Objects.Single(one => one.Id == rain.Id);
+        Assert.Equal(["rowl.transform", "rowl.sprite", "rowl.particles"], made.Components.Select(one => one.Type));
+        Assert.Contains(new SceneScript((JsonObject)(await shell.Services.Project.WrittenAsync(shell.Services.Selection.Scene!))!).Around(), one => one.Icon == "Snow");
+    });
+
+    [Fact]
     public void New_things_come_into_the_picture() => Stage(async (shell, scene) =>
     {
         var before = scene.Things.Count;

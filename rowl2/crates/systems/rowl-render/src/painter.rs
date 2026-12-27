@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_basis::{Level, Target};
-use rowl_frame::{Blend, DrawList, ImagePart, TextureId};
+use rowl_frame::{Blend, DrawList, ImagePart, TextureId, Viewport};
 
 use crate::error::RenderError;
+use crate::filter::Glasses;
 use crate::gpu::Gpu;
 use crate::mesh::{Mesh, Vertex};
 use crate::picture::Picture;
@@ -57,6 +58,8 @@ pub struct Painter {
     partial: BTreeMap<TextureId, wgpu::Texture>,
     vertices: wgpu::Buffer,
     mesh: Mesh,
+    /// Made when a scene is seen through a filter for the first time.
+    glasses: Option<Glasses>,
 }
 
 impl Painter {
@@ -103,6 +106,7 @@ impl Painter {
             partial: BTreeMap::new(),
             vertices: vertex_buffer(device, 1024),
             mesh: Mesh::default(),
+            glasses: None,
             layout,
             sampler,
         })
@@ -225,8 +229,6 @@ impl Painter {
         size: [u32; 2],
         list: &DrawList,
     ) -> Painted {
-        let pipelines = self.pipelines(gpu, format);
-        let pipelines = &self.pipelines[pipelines];
         let images = &self.images;
         self.mesh.build(list, size, |id| {
             images.get(&id).map_or([1.0, 1.0], |image| image.filled)
@@ -242,50 +244,131 @@ impl Painter {
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("frame"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            pass.set_vertex_buffer(0, self.vertices.slice(..));
-            for batch in &self.mesh.batches {
-                let image = match batch.texture {
-                    None => &self.white,
-                    Some(id) => match self.images.get(&id) {
-                        Some(image) => &image.group,
-                        None => {
-                            painted.missing.insert(id);
-                            continue;
-                        }
-                    },
-                };
-                pass.set_pipeline(match batch.blend {
-                    Blend::Normal => &pipelines.normal,
-                    Blend::Add => &pipelines.add,
-                    Blend::Multiply => &pipelines.multiply,
-                });
-                let [x, y, w, h] = batch.clip;
-                pass.set_scissor_rect(x, y, w, h);
-                pass.set_bind_group(0, image, &[]);
-                pass.draw(batch.vertices.clone(), 0..1);
-                painted.calls += 1;
-            }
-            // `wgpu` shows a picture in a browser with the last area that was drawn, and what is
-            // outside of it would be black.
-            pass.set_scissor_rect(0, 0, size[0], size[1]);
+        if self.paint_filtered(gpu, &mut encoder, target, format, size, list, &mut painted) {
+            gpu.queue.submit([encoder.finish()]);
+            return painted;
         }
+        let pipelines = self.pipelines(gpu, format);
+        let mut pass = begin(&mut encoder, target);
+        let all = 0..self.mesh.batches.len();
+        self.batches(&mut pass, all, pipelines, size, &mut painted);
+        drop(pass);
         gpu.queue.submit([encoder.finish()]);
         painted
     }
+
+    /// Draws a list with a filter. Does nothing when there is none, or no memory for it.
+    #[allow(clippy::too_many_arguments, reason = "it is a part of `paint_on`")]
+    fn paint_filtered(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        format: wgpu::TextureFormat,
+        size: [u32; 2],
+        list: &DrawList,
+        painted: &mut Painted,
+    ) -> bool {
+        let view = Viewport::fit(list.size, size.map(|side| side as f32));
+        let Some(((filter, _), view)) = list.filter.zip(view) else {
+            if let Some(glasses) = &mut self.glasses {
+                glasses.rest();
+            }
+            return false;
+        };
+        let sets = [Picture::FORMAT, format].map(|format| self.pipelines(gpu, format));
+        let mut glasses = match self.glasses.take() {
+            Some(glasses) => glasses,
+            None => Glasses::new(gpu, &self.layout),
+        };
+        let images = (&self.layout, &self.sampler);
+        let area = [view.area.x, view.area.y, view.area.w, view.area.h];
+        let filtered = self.mesh.filtered;
+        let done = glasses.begin(gpu, images, size).and_then(|scene| {
+            let mut pass = begin(encoder, &scene);
+            self.batches(&mut pass, 0..filtered, sets[0], size, painted);
+            drop(pass);
+            let last = glasses.show(gpu, images, encoder, format, &filter, (area, view.scale))?;
+            let mut pass = begin(encoder, target);
+            let edge = |at: f32, most: u32| (at.round().max(0.0) as u32).min(most);
+            let (x, y) = (edge(area[0], size[0]), edge(area[1], size[1]));
+            let (right, bottom) = (area[0] + area[2], area[1] + area[3]);
+            let (right, bottom) = (edge(right, size[0]), edge(bottom, size[1]));
+            if right > x && bottom > y {
+                pass.set_scissor_rect(x, y, right - x, bottom - y);
+                last.draw(&mut pass);
+                painted.calls += last.calls;
+            }
+            let over = filtered..self.mesh.batches.len();
+            self.batches(&mut pass, over, sets[1], size, painted);
+            Ok(())
+        });
+        self.glasses = Some(glasses);
+        match done {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!("the scene is shown without its filter: {error}");
+                false
+            }
+        }
+    }
+
+    fn batches(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        which: std::ops::Range<usize>,
+        pipelines: usize,
+        size: [u32; 2],
+        painted: &mut Painted,
+    ) {
+        let pipelines = &self.pipelines[pipelines];
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        for batch in &self.mesh.batches[which] {
+            let image = match batch.texture {
+                None => &self.white,
+                Some(id) => match self.images.get(&id) {
+                    Some(image) => &image.group,
+                    None => {
+                        painted.missing.insert(id);
+                        continue;
+                    }
+                },
+            };
+            pass.set_pipeline(match batch.blend {
+                Blend::Normal => &pipelines.normal,
+                Blend::Add => &pipelines.add,
+                Blend::Multiply => &pipelines.multiply,
+            });
+            let [x, y, w, h] = batch.clip;
+            pass.set_scissor_rect(x, y, w, h);
+            pass.set_bind_group(0, image, &[]);
+            pass.draw(batch.vertices.clone(), 0..1);
+            painted.calls += 1;
+        }
+        // `wgpu` shows a picture in a browser with the last area that was drawn, and what is
+        // outside of it would be black.
+        pass.set_scissor_rect(0, 0, size[0], size[1]);
+    }
+}
+
+/// A pass that draws on a target, over black.
+fn begin<'a>(
+    encoder: &'a mut wgpu::CommandEncoder,
+    target: &wgpu::TextureView,
+) -> wgpu::RenderPass<'a> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("frame"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: target,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    })
 }
 
 fn vertex_buffer(device: &wgpu::Device, vertices: usize) -> wgpu::Buffer {
@@ -297,7 +380,7 @@ fn vertex_buffer(device: &wgpu::Device, vertices: usize) -> wgpu::Buffer {
     })
 }
 
-fn bind(
+pub(crate) fn bind(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     sampler: &wgpu::Sampler,

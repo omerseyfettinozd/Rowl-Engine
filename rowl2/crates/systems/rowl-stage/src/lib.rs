@@ -23,6 +23,7 @@ mod screen;
 mod settings;
 mod shot;
 mod slots;
+mod specks;
 mod spots;
 mod surface;
 mod talk;

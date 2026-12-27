@@ -380,16 +380,16 @@ fn colours_lie_over_the_scene() {
     assert!(!motion.moves());
 
     // The picture of the vignette is clear in the middle and is made once.
-    let part = motion.new_parts().unwrap();
+    let part = motion.new_parts().pop().unwrap();
     assert_eq!(list.quads[2].texture, Some(part.image));
     let [wide, high] = part.image_size;
     let solid = |x: u32, y: u32| part.rgba[((y * wide + x) * 4) as usize];
     assert_eq!((solid(wide / 2, high / 2), solid(0, 0)), (0, 255));
     assert_eq!(solid(wide / 2, high / 4 + 2), 0);
     assert!(solid(wide / 2, high / 8) > 5 && solid(wide / 2, 0) < 255);
-    assert_eq!(motion.new_parts(), None);
+    assert!(motion.new_parts().is_empty());
     motion.forget();
-    assert!(motion.new_parts().is_some());
+    assert!(!motion.new_parts().is_empty());
 }
 
 /// One that left earlier from the front does not hide behind what left later from the back.
@@ -449,4 +449,118 @@ fn an_unseen_scene_is_whole() {
 fn a_studio_goes_to_other_threads() {
     fn sent<T: Send>() {}
     sent::<rowl_stage::Studio>();
+}
+
+fn weather(scene: &str, place: Json, picture: Json, data: Json) -> Json {
+    let parts = [
+        ("transform", place),
+        ("sprite", picture),
+        ("particles", data),
+    ];
+    object(scene, "weather", &parts)
+}
+
+#[test]
+fn particles_move_by_themselves_and_rest_for_who_wants_it() {
+    let rain = |scene: &str| weather(scene, json!({"layer": 5}), json!({}), json!({}));
+    let folder = project(
+        "weather",
+        vec![
+            scene("a", &[sky("a"), line("a"), rain("a")], &["b"]),
+            scene("b", &[sky("b"), line("b"), rain("b")], &["c"]),
+            scene("c", &[sky("c"), line("c")], &[]),
+        ],
+    );
+    let (mut play, mut motion) = open(&folder);
+    assert!(motion.images(at(0.0)).is_empty());
+    let first = draw(&mut motion, 7.0);
+    assert!(first.quads.len() > 100, "{}", first.quads.len());
+    assert!(motion.moves() && motion.wait().is_some());
+    let shapes = motion.new_parts().pop().expect("the shapes");
+    assert_eq!(first.quads[9].texture, Some(shapes.image));
+    assert!(motion.new_parts().is_empty());
+    assert_ne!(draw(&mut motion, 7.1), first);
+    // The picture for a save does not depend on the time.
+    let still = motion.still(image);
+    draw(&mut motion, 9.0);
+    assert_eq!(motion.still(image), still);
+
+    // It goes on raining where it was, in the next scene and on the way back.
+    next(&mut play);
+    motion.refresh(&play, image);
+    assert_eq!(draw(&mut motion, 7.0), first);
+    back(&mut play);
+    motion.refresh(&play, image);
+    assert_eq!(draw(&mut motion, 7.0), first);
+
+    play.set("reduced_motion", Some(Value::Bool(true)));
+    motion.refresh(&play, image);
+    let rest = draw(&mut motion, 7.0);
+    assert_eq!(rest.quads.len(), still.quads.len());
+    assert_eq!(draw(&mut motion, 8.0), rest);
+    assert!(!motion.moves());
+    next(&mut play);
+    next(&mut play);
+    motion.refresh(&play, image);
+    assert_eq!(draw(&mut motion, 9.0).quads.len(), 1);
+}
+
+#[test]
+fn particles_take_the_box_the_image_and_the_colour_of_their_object() {
+    let place = json!({"position": [200, 100], "size": [400, 300]});
+    let picture = json!({"image": "asset:face.png", "tint": "#0000ff", "opacity": 0.5});
+    let data = json!({"kind": "own", "amount": 10, "reach": "within", "blend": "add"});
+    let gone = json!({"position": [0, 0], "size": [9, 9]});
+    let gone = weather("a", gone, json!({"image": "asset:none.png"}), json!({}));
+    let folder = project(
+        "faces",
+        vec![
+            scene(
+                "a",
+                &[line("a"), weather("a", place, picture, data)],
+                &["b"],
+            ),
+            scene("b", &[line("b"), gone], &[]),
+        ],
+    );
+    let (mut play, mut motion) = open(&folder);
+    let list = draw(&mut motion, 3.0);
+    assert!(list.quads.len() > 40);
+    for quad in &list.quads {
+        assert_eq!(quad.texture, Some(TextureId(2)));
+        assert_eq!(quad.color[..3], [0.0, 0.0, 1.0]);
+        assert!(quad.color[3] <= 0.5 && quad.blend == rowl_frame::Blend::Add);
+        let [x, y] = quad.transform.apply([0.0, 0.0]);
+        assert!((200.0..=600.0).contains(&x) && (100.0..=400.0).contains(&y));
+    }
+    // An image that is not there is waited for.
+    next(&mut play);
+    motion.refresh(&play, image);
+    assert!(draw(&mut motion, 3.0).quads.is_empty());
+}
+
+#[test]
+fn a_filter_comes_with_the_change_of_the_scene() {
+    let old = json!({"effect": "dissolve", "duration": 2, "filter": {"sepia": 1, "blur": 8}});
+    let folder = project(
+        "memory",
+        vec![
+            scene("a", &[sky("a"), line("a")], &["b"]),
+            scene("b", &[sky("b"), line("b"), transition("b", old)], &["c"]),
+            scene("c", &[sky("c"), line("c")], &[]),
+        ],
+    );
+    let (mut play, mut motion) = open(&folder);
+    assert_eq!(draw(&mut motion, 0.0).filter, None);
+    next(&mut play);
+    assert_eq!(motion.refresh(&play, image).unwrap().filter, None);
+    assert_eq!(draw(&mut motion, 1.0).filter, None);
+    let (filter, quads) = draw(&mut motion, 2.0).filter.unwrap();
+    assert_eq!((filter.sepia, filter.blur, quads), (0.5, 4.0, 2));
+    let (filter, quads) = draw(&mut motion, 3.0).filter.unwrap();
+    assert_eq!((filter.sepia, filter.blur, quads), (1.0, 8.0, 1));
+    // Without a change it is gone at once.
+    next(&mut play);
+    motion.refresh(&play, image);
+    assert_eq!(draw(&mut motion, 4.0).filter, None);
 }

@@ -6,6 +6,7 @@
 
 mod choice;
 mod error;
+mod filter;
 mod gpu;
 mod images;
 mod mesh;

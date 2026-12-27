@@ -63,6 +63,7 @@ impl Module for RenderModule {
             registrar.lookup(camera)?,
         ];
         let character = registrar.lookup("rowl.character")?;
+        let particles = registrar.lookup("rowl.particles")?;
         registrar.resource(SceneView {
             size: self.size,
             ..SceneView::default()
@@ -72,12 +73,14 @@ impl Module for RenderModule {
             .reads(sprite)
             .reads(camera)
             .reads(character)
+            .reads(particles)
             .writes_res::<SceneView>();
         let system = Collect {
             transform,
             sprite,
             camera,
             character,
+            particles,
             fields,
             sprites: None,
             cameras: None,
@@ -111,6 +114,7 @@ struct Collect {
     sprite: ComponentTypeId,
     camera: ComponentTypeId,
     character: ComponentTypeId,
+    particles: ComponentTypeId,
     fields: Fields,
     sprites: Option<PreparedQuery>,
     cameras: Option<PreparedQuery>,
@@ -143,8 +147,11 @@ impl System for Collect {
             let character = cx.scene.get(object, self.character)?;
             let hidden = |data: ComponentRef<'_>| data.read(fields.visible) == Some(false);
             let image = sprite.read(fields.image).flatten().unwrap_or_default();
-            // The layers of a character are pictures too.
-            if character.is_some_and(hidden) || (character.is_none() && image.is_empty()) {
+            // The layers of a character are pictures too, and particles need no image.
+            let shows = !image.is_empty()
+                || character.is_some()
+                || cx.scene.get(object, self.particles)?.is_some();
+            if character.is_some_and(hidden) || !shows {
                 continue;
             }
             let mut color = sprite.read(fields.tint).and_then(color).unwrap_or([1.0; 4]);

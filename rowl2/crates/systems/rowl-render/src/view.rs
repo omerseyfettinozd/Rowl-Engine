@@ -102,6 +102,7 @@ impl SceneView {
         DrawList {
             size: self.size,
             quads: quads.collect(),
+            filter: None,
         }
     }
 }

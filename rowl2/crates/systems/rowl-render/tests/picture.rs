@@ -1,7 +1,7 @@
 //! Real pictures from the graphics card, looked at pixel by pixel.
 #![deny(unsafe_code)]
 
-use rowl_frame::{Blend, DrawList, ImagePart, Quad, Rect, TextureId, Transform};
+use rowl_frame::{Blend, DrawList, Filter, ImagePart, Quad, Rect, TextureId, Transform};
 use rowl_render::{Gpu, Images, Painted, Painter, Picture, RenderError};
 
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
@@ -9,12 +9,17 @@ const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 struct Bench {
     gpu: Gpu,
     painter: Painter,
+    filter: Option<(Filter, usize)>,
 }
 
 fn bench() -> Bench {
     let gpu = pollster::block_on(Gpu::without_window()).unwrap();
     let painter = Painter::new(&gpu).unwrap();
-    Bench { gpu, painter }
+    Bench {
+        gpu,
+        painter,
+        filter: None,
+    }
 }
 
 impl Bench {
@@ -28,6 +33,7 @@ impl Bench {
         let list = DrawList {
             size: [100.0, 50.0],
             quads,
+            filter: self.filter,
         };
         let painted = self.painter.paint(&self.gpu, &picture, &list);
         let pixels = picture.read(&self.gpu).unwrap();
@@ -444,6 +450,7 @@ fn a_picture_is_read_without_waiting_for_it() {
     let list = DrawList {
         size: [30.0, 7.0],
         quads: vec![Quad::plain(Rect::new(0.0, 0.0, 30.0, 7.0), RED)],
+        filter: None,
     };
     bench.painter.paint(&bench.gpu, &picture, &list);
     let reading = picture.read_later(&bench.gpu).unwrap();
@@ -460,4 +467,74 @@ fn a_picture_is_read_without_waiting_for_it() {
     assert!(reading.done(&bench.gpu).is_none());
     let file = rowl_render::png(picture.size(), &pixels).unwrap();
     assert_eq!(file, picture.png(&bench.gpu).unwrap());
+}
+
+#[test]
+fn a_filter_changes_the_scene_but_not_what_is_over_it() {
+    let mut bench = bench();
+    let left = Quad::plain(Rect::new(0.0, 0.0, 50.0, 50.0), RED);
+    let right = Quad::plain(Rect::new(50.0, 0.0, 50.0, 50.0), [0.0, 0.0, 1.0, 1.0]);
+    let over = Quad::plain(Rect::new(0.0, 0.0, 20.0, 50.0), RED);
+    let quads = vec![left, right, over];
+    let gray = Filter {
+        gray: 1.0,
+        ..Filter::NONE
+    };
+    bench.filter = Some((gray, 2));
+    // With black bars above and below.
+    let (_, at) = bench.draw([100, 100], quads.clone());
+    near(at(10, 50), [255, 0, 0, 255]);
+    near(at(35, 50), [76, 76, 76, 255]);
+    near(at(80, 50), [29, 29, 29, 255]);
+    near(at(35, 10), [0, 0, 0, 255]);
+
+    let dark = Filter {
+        brightness: 0.5,
+        ..Filter::NONE
+    };
+    bench.filter = Some((dark, 2));
+    let (_, at) = bench.draw([100, 100], quads.clone());
+    near(at(35, 50), [128, 0, 0, 255]);
+    let flat = Filter {
+        contrast: 0.0,
+        ..Filter::NONE
+    };
+    bench.filter = Some((flat, 3));
+    let (_, at) = bench.draw([100, 100], quads.clone());
+    near(at(10, 50), [128, 128, 128, 255]);
+    let old = Filter {
+        sepia: 1.0,
+        ..Filter::NONE
+    };
+    bench.filter = Some((old, 2));
+    let (_, at) = bench.draw([100, 100], quads);
+    near(at(35, 50), [100, 89, 69, 255]);
+}
+
+#[test]
+fn a_blur_spreads_the_scene_and_leaves_its_edges_bright() {
+    let mut bench = bench();
+    let white = Quad::plain(Rect::new(0.0, 0.0, 50.0, 50.0), [1.0; 4]);
+    for (blur, size) in [(4.0, [100, 100]), (20.0, [100, 100]), (12.0, [401, 303])] {
+        let filter = Filter {
+            blur,
+            ..Filter::NONE
+        };
+        bench.filter = Some((filter, 1));
+        let (_, at) = bench.draw(size, vec![white.clone()]);
+        let middle = size[1] / 2;
+        let bright = |part: f32| at((size[0] as f32 * part) as u32, middle)[0];
+        // The edge is between two pixels, or in the middle of one.
+        let beside = [(size[0] - 1) / 2, size[0] / 2].map(|x| u32::from(at(x, middle)[0]));
+        let edge = (beside[0] + beside[1]) / 2;
+        assert!(edge.abs_diff(128) < 6, "{blur}: {edge}");
+        let aside = blur / 200.0;
+        let (more, less) = (bright(0.5 - aside), bright(0.5 + aside));
+        assert!((190..=232).contains(&more), "{blur}: {more}");
+        assert!((23..=66).contains(&less), "{blur}: {less}");
+        // Nothing of the black around it comes in.
+        assert!(bright(0.0) > 250, "{blur}: {}", bright(0.0));
+        let top = (size[1] - size[0] / 2) / 2 + 2;
+        assert!(at(2, top)[0] > 250, "{blur}: {:?}", at(2, top));
+    }
 }

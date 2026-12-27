@@ -25,6 +25,8 @@ pub(crate) struct Batch {
 pub(crate) struct Mesh {
     pub(crate) vertices: Vec<Vertex>,
     pub(crate) batches: Vec<Batch>,
+    /// So many of them are seen through the filter.
+    pub(crate) filtered: usize,
 }
 
 impl Mesh {
@@ -37,11 +39,16 @@ impl Mesh {
     ) {
         self.vertices.clear();
         self.batches.clear();
+        self.filtered = 0;
+        let filtered = list.filter.map_or(0, |(_, quads)| quads);
         let window = target.map(|side| side as f32);
         let Some(view) = Viewport::fit(list.size, window) else {
             return;
         };
-        for quad in list.quads.iter().take(MAX_QUADS) {
+        for (number, quad) in list.quads.iter().take(MAX_QUADS).enumerate() {
+            if number == filtered {
+                self.filtered = self.batches.len();
+            }
             let whole = Rect::new(0.0, 0.0, list.size[0], list.size[1]);
             let Some(clip) = pixels(&view, &quad.clip.unwrap_or(whole), target) else {
                 continue;
@@ -90,9 +97,11 @@ impl Mesh {
             self.vertices
                 .extend([0, 1, 2, 2, 1, 3].map(|corner| corners[corner]));
             let end = self.vertices.len() as u32;
+            let alike = self.batches.len() > self.filtered;
             match self.batches.last_mut() {
                 Some(last)
-                    if last.texture == quad.texture
+                    if alike
+                        && last.texture == quad.texture
                         && last.blend == quad.blend
                         && last.clip == clip =>
                 {
@@ -105,6 +114,9 @@ impl Mesh {
                     vertices: start..end,
                 }),
             }
+        }
+        if list.quads.len().min(MAX_QUADS) <= filtered {
+            self.filtered = self.batches.len();
         }
     }
 }
@@ -135,6 +147,7 @@ mod tests {
         DrawList {
             size: [200.0, 100.0],
             quads,
+            filter: None,
         }
     }
 

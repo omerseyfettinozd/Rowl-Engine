@@ -60,6 +60,9 @@ The move from the previous scene to this one, a light flash, a color tint, and d
 ## component.video
 When the image of the object is a video: its sound, whether it loops or can be skipped, and what happens at its end.
 
+## component.particles
+Many small things in place of the object: rain, snow, dust, sparks or an image of your own.
+
 ## type.any
 Any value; its type must be the same as the variable's.
 
