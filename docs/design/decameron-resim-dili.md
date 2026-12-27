@@ -1,36 +1,50 @@
 # Decameron: resim dili
 
-Karar (Chaple, 27 Aralık 2026): her şey çizim olacak ve veba döneminin kendi üslubuyla, kendi perspektifiyle yapılacak. Gerçekçi yüz, gravür, 1900'ler kitap resmi ve çizgi roman tarzı yok. Çocuksu da değil.
+Karar (Chaple, 27 Aralık 2026): bütün çizimler yalnız **siyah ve beyaz**, karakalem ve mürekkep manga paneli; Miura'nın yöntemine yakın, karanlık ve ağır. Yüzler kusursuz olmayacak. Çocuksu değil.
 
-## Kaynak alınan eserler
+Aynı gün denenip bırakılanlar: gerçekçi resim, gravür, 1900'ler kitap resmi, renkli 14. yüzyıl minyatürü ("karakteristik tarzı yok") ve temiz yüzlü manga ("AI gibi", "çok kusursuz").
 
-| Eser | Nerede, ne zaman | Ne alıyoruz |
-|---|---|---|
-| Giovanni Villani, *Nuova Cronica*, Vatikan Chigi L VIII 296 | Floransa, 14. yüzyıl | **Ana üslup.** Mürekkep kontur, düz boya, kırmızı çerçeve, boş parşömen |
-| Buffalmacco, *Ölümün Zaferi* | Pisa, 1336–41 | Ölüm sahneleri; bahçede oturan gençler, on anlatıcının bahçesi için örnek |
-| Andrea di Bonaiuto, İspanyol Şapeli | Santa Maria Novella, 1365–67 | Kalabalıklar, giysiler, kilisenin kendisi |
-| Gilles li Muisis, KBR 13076-77, y. 24v | Tournai, yaklaşık 1349–53 | Veba ölülerinin gömülmesi ([kayıt](https://utpictura18.univ-amu.fr/en/node/25209)) |
-| Decameron, BnF Italien 482 | Floransa, yaklaşık 1360 | Eserin resimli en eski kopyası; görüntülerine henüz ulaşılamadı ([BnF](https://www.bnf.fr/fr/mediatheque/les-plus-anciens-temoins-illustres-du-decameron-de-boccace)) |
-
-İlk üçünün görüntüleri Wikimedia Commons'tan, kamu malı olanlardan alındı ve oyun klasöründe `cizim/ornek` altında duruyor. Oyuna girmezler, yalnız çizime kaynak olurlar.
+Miura'nın panelleri kopyalanmaz ve kaynak resim olarak kullanılmaz; yalnız yöntem alınır.
 
 ## Kurallar
 
-1. **Ekran bir kitap sayfasıdır.** Minyatür üstte, yazı altında, başında süslü harf. Yazı resmi örtmez.
-2. **Kaçış noktası yok.** Doğrusal perspektif 15. yüzyılın işidir. Binalar köşeden, iki yüzü birden görünür; oyuncak kadar küçüktür.
-3. **İç mekân ön duvarı kaldırılmış bir kutudur.** Çatısı ve çan kulesi de görünür.
-4. **Boyut önem gösterir.** Konuşan kişi büyüktür, çerçeveyi aşabilir. İnsanlar kapı boyundadır.
-5. **Gökyüzü boş parşömendir**, zemin tek renk bir şerittir. Yere düşen gölge yok.
-6. **Yüz birkaç çizgidir:** uzun oval, tek çizgi burun, badem göz, küçük ağız. Duyguyu kaş, ağız ve **el** anlatır.
-7. **Boyalar:** vermilyon, azurit mavisi, toprak yeşili, aşı boyası, kurşun beyazı, kömür siyahı, altın.
-8. **Kalabalık üst üste dizilen başlardır.**
-9. **Giysi:** düz uzun kıvrımlar; kadında toplanmış örgü ve ince örtü, yasta siyah. Düğmeli korse, kabarık kürk gibi sonraki yüzyılların eşyası yok.
+1. **Yalnız iki ton:** mürekkep ve kâğıt. Yumuşak gri yok.
+2. **Çevre yoğun, yüz açık.** Taş, kumaş ve tahta biçimi izleyen sık taramayla; yüzün ışık alan yanı boş kâğıt.
+3. **Yüzler eğridir:** kemerli ya da kırık burun, farklı yükseklikte gözler, çukur göz altı, çarpık ağız, yara izi, düzensiz diş.
+4. **Herkes ayrı bir insandır.** Kemik yapısı, burun, çene ve yaş her kişide ayrı yazılır.
+5. **Kimse karşıdan, simetrik ve poz verir gibi durmaz.**
+6. **Kadın karakterler genç ve kadınsıdır ama güzellenmez.** Kitapta yedi kadın 18–28 yaşındadır; yaşlı ya da çocuk çizilmez.
+7. **Kara kütle:** yas giysileri tek kara leke olur, içinden yüz ve el çıkar.
+8. **Dönem 1348:** kaba dokuma, pelerin, örtü, ip kuşak. Düğme, fermuar, gömlek yakası, yağmur borusu, panjur yok.
+9. **Panel düzeni:** oluklar eğik, bir büyük panel, küçük yakın planlar.
 10. **Metinden taşmaz:** resimde yalnız kitabın anlattığı olur.
 
-2, 3, 4, 5, 6 ve 8 yukarıdaki eserlere bakılarak çıkarıldı. Dönemin yüz boyama usulü (yeşil toprak alt boya, üstüne üç kademe ten) Cennini'nin [el kitabında](https://noteaccess.com/Texts/Cennini/3.htm) yazılıdır; modelde denendiğinde yüzler yemyeşil çıktı, bu yüzden istemde kullanılmıyor.
+## Yüzler nasıl bozuluyor (tarif)
 
-Vebanın resmi sertleştirdiği savı (Meiss, 1951) [tartışmalıdır](https://www.oneonta.edu/faculty/farberas/arth/Arth213/blackdeath.html); üslubu ona dayandırmıyoruz.
+Model kendi başına hep simetrik ve düzgün yüz çiziyor; istemde "çirkin" demek yetmiyor. Dördü birlikte işe yarıyor:
 
-## Nasıl üretiliyor
+1. **Kaynak resim gerçek bir insanın çizimi olsun** (`-r`). Kadınlar için Dürer, *Sanatçının annesi*, 1514; erkekler için Hollar'ın Leonardo'dan grotesk başları, Met [360781](https://www.metmuseum.org/art/collection/search/360781) ve [360756](https://www.metmuseum.org/art/collection/search/360756). Hepsi kamu malı.
+2. **Küçük çiz:** yakın plan 640–768 piksel, sahne 1024x800 ya da 1408x704. Büyük çizilince çizgi incelir, yüz pürüzsüzleşir.
+3. **Kusurları tek tek yaz:** "long crooked nose with a bump, one eye lower than the other, sunken dark sockets, wide cracked mouth pulled to one side". Kadınlarda buna "young, feminine but gaunt" eklenir; yoksa yaşlı ve erkeksi çıkıyor.
+4. **`murekkep.py --boz 1.5`:** grileri atar, çizgiyi titretir, yüz oranlarını hafifçe yamultur. Onaylanan üst sınır belli olana kadar değer 1,5.
 
-FLUX.2 klein 4B, gerçek minyatür kaynak gösterilerek (`-r`). Önce kompozisyon, sonra "aynı elden, yıpranmış" diye ikinci geçiş. Yeni kişi ve yer, onaylanmış bir sayfa kaynak gösterilerek çizilir ki hepsi aynı elden çıksın. Yüz ifadesi, kişinin asıl resmi kaynak gösterilerek değiştirilir. İstemler ve kaynaklar oyun klasöründe: `cizim/kaynak`; kırpma ve kesme: `cizim/yerlestir.sh`, `cizim/kes.py`.
+Aynı kişinin yeni resmi, o kişinin onaylı **ham** resmi kaynak gösterilerek çizilir (mürekkepten geçmiş hâli değil).
+
+### Tuzaklar
+
+- "manga panel" yazınca resim ikiye bölünür: "one drawing, no frame" de.
+- "different skull" yazınca gerçekten iskelet çizer.
+- "biting her lip" ağza parmak, "big ears" elf kulağı çizdirir.
+- Resmin kenarında bazen beyaz pay ve çerçeve çizgisi olur; `panel.py` kırpar (%3,5; gerekirse %9,5).
+
+## Araçlar
+
+Model FLUX.2 klein 4B (Apache 2.0). Betikler, kaynak resimler, istemler ve ham çizimler oyun klasöründe `cizim/manga` altında: `uret.sh` (kart serbest, işlemci boost kapalı, fan son hız), `ciz.sh`, `murekkep.py`, `panel.py`, `kaynak/`, `istem/` (y4.sh en yeni), `ham/`. Örnek sayfa: `cizim/manga/sayfa.jpg`.
+
+```bash
+uret.sh bash istem/y4.sh
+murekkep.py ham/k6.png k6-m.png --boz 1.5
+panel.py sayfa.jpg
+```
+
+Dayanaklar: [manga kalemleri ve çizgi](https://www.tcj.com/the-artists-touch-and-drawing-tools-a-history-of-changes-in-manga-expression/), [Miura'nın tarama ve beyaz kullanımı](https://madegooddesigns.com/kentaro-miura/) (ikinci el), [Inoue'de ifade](https://www.yokogaomag.com/editorial/vagabond-takehiko-inoues-mastery-of-expression).

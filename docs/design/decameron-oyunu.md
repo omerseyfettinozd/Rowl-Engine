@@ -25,7 +25,7 @@ Chaple'ın kararı (2026-12-27): kitaptaki hikâyeler kullanılır, yorum katıl
 Karanlık, yetişkin bir el yazması. Çocuksu değil.
 
 - **Çerçeve, süslü harf, simge, eşya:** Inkloop Rune'un kalemi (MIT), koyulaştırılmış renklerle. Onun insan ve köy çizimleri kullanılmaz.
-- **Karakter ve arka plan:** FLUX.2 klein 4B (Apache 2.0). Üslup veba döneminin kendi el yazmaları; bkz. [resim dili](decameron-resim-dili.md).
+- **Karakter ve arka plan:** FLUX.2 klein 4B (Apache 2.0). Üslup siyah-beyaz, karanlık manga paneli; bkz. [resim dili](decameron-resim-dili.md).
 - **Her güne bir renk:** 1 kemik, 2 deniz mavisi, 3 yosun, 4 kan kızılı, 5 altın, 6 terakota, 7 gece laciverti, 8 toprak, 9 mor, 10 fildişi ve altın.
 
 ## Vitrin
