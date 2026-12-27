@@ -11,6 +11,9 @@ public sealed record ImportAnswer(IReadOnlyList<string> Assets, IReadOnlyList<st
 {
     /// <summary>What the file of each asset was called outside, where names may have any letter.</summary>
     public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Why videos were refused, in words; null when there is nothing to say about them.</summary>
+    public string? Reason { get; init; }
 }
 
 /// <summary>Takes files from anywhere on the device into the project.</summary>
@@ -22,9 +25,30 @@ public static class AssetImport
     /// <summary>All of them in one step that can be taken back; when some of them cannot be used, the others still come.</summary>
     /// <param name="paths">Files, and folders with all that is in them.</param>
     /// <param name="folder">Where they go, such as <c>images/town</c>; empty for the folder of their kind.</param>
-    public static async Task<ImportAnswer> RunAsync(ICommandBus commands, IReadOnlyList<string> paths, string folder)
+    /// <param name="tell">Hears what is going on when it takes longer.</param>
+    public static async Task<ImportAnswer> RunAsync(ICommandBus commands, IReadOnlyList<string> paths, string folder, Action<string>? tell = null)
     {
-        var files = await Task.Run(() => paths.SelectMany(path => Find(path, folder)).ToList());
+        var found = await Task.Run(() => paths.SelectMany(path => Find(path, folder)).ToList());
+        using var films = new FilmMaker();
+        var (files, refused) = (new List<(string Path, string Folder)>(), new List<string>());
+        string? reason = null;
+        foreach (var (path, into) in found)
+        {
+            var film = await films.ReadyAsync(path, tell);
+            if (film.File is { } ready)
+            {
+                files.Add((ready, into));
+                continue;
+            }
+            refused.Add(Path.GetFileName(path));
+            reason ??= film.Reason;
+        }
+        var done = await SendAsync(commands, files);
+        return done with { Refused = [.. refused, .. done.Refused], Reason = reason };
+    }
+
+    private static async Task<ImportAnswer> SendAsync(ICommandBus commands, List<(string Path, string Folder)> files)
+    {
         var names = new Dictionary<string, string>();
         if (files.Count == 0)
         {

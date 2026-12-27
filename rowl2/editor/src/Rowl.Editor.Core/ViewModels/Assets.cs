@@ -27,6 +27,7 @@ public sealed record AssetTile(string Asset, string Name, string Kind, long Size
         "folder" => "Folder",
         "image" => "Image",
         "audio" => "Sound",
+        "video" => "Film",
         "script" => "Code",
         "font" => "Edit",
         _ => "Save",
@@ -38,7 +39,7 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
 {
     public const string Prefix = "asset:";
     private static readonly SearchValues<char> Forbidden = SearchValues.Create("/\\:*?\"<>|");
-    private static readonly string[] Known = ["image", "audio", "font", "script", "other"];
+    private static readonly string[] Known = ["image", "audio", "video", "font", "script", "other"];
 
     private readonly NewObjects maker;
     private readonly HashSet<string> chosen = [];
@@ -334,7 +335,7 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
         Notice = null;
         try
         {
-            var done = await AssetImport.RunAsync(Services.Commands, paths, folder);
+            var done = await AssetImport.RunAsync(Services.Commands, paths, folder, text => Notice = text);
             Notice = InWords(done);
             if (done.Assets.Count > 0 && !IsClosed)
             {
@@ -360,7 +361,8 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
 
     /// <summary>What did not come in; null if everything did.</summary>
     public static string? InWords(ImportAnswer done) => done.Refused.Count == 0 ? null
-        : Words.Get("Assets.NotTaken", done.Refused.Count, string.Join(", ", done.Refused.Take(3)) + (done.Refused.Count > 3 ? "…" : ""));
+        : Words.Get("Assets.NotTaken", done.Refused.Count, string.Join(", ", done.Refused.Take(3)) + (done.Refused.Count > 3 ? "…" : ""))
+            + (done.Reason is { } reason ? $" {reason}" : "");
 
     public void Tell(Exception error) => Notice = error.Message;
 
@@ -414,8 +416,27 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
         }, () => { })));
     }
 
-    public Task ReplaceAsync(AssetTile tile, string path) =>
-        RunAsync(new JsonObject { ["do"] = "replace_asset", ["asset"] = tile.Asset, ["from"] = path });
+    public async Task ReplaceAsync(AssetTile tile, string path)
+    {
+        using var films = new FilmMaker();
+        IsBusy = true;
+        try
+        {
+            var film = await films.ReadyAsync(path, text => Notice = text);
+            if (film.File is { } ready)
+            {
+                await RunAsync(new JsonObject { ["do"] = "replace_asset", ["asset"] = tile.Asset, ["from"] = ready });
+            }
+            else
+            {
+                Notice = film.Reason;
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     /// <summary>What used them uses nothing then. It can be taken back.</summary>
     public async void Remove()
@@ -505,6 +526,14 @@ public sealed partial class AssetsViewModel : PanelViewModel, IDoes
                 if (tile.Kind == "image")
                 {
                     offers.Add(new Offer("Stage", Words.Get("Assets.ToScene"), "", () => maker.AddImage(entry)));
+                }
+                else if (tile.Kind == "video")
+                {
+                    offers.Add(new Offer("Stage", Words.Get("Assets.ToScene"), "", null,
+                    [
+                        new Offer("Image", Words.Get("Assets.AsPicture"), "", () => maker.AddImage(entry)),
+                        new Offer("Film", Words.Get("Assets.AsCutscene"), "", () => maker.AddFilm(entry)),
+                    ]));
                 }
                 else if (tile.Kind == "audio")
                 {

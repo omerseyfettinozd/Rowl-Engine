@@ -7,15 +7,17 @@ use rowl_platform::input::{Button, Gesture, Gestures, PointerKind, Settings};
 use rowl_platform::reader::{Ask, Part, Told, Wanted};
 use rowl_platform::window::{Key as Pressed, Next, Window, WindowApp, WindowInput};
 use rowl_platform::{FileSource, RandomRead};
-use rowl_render::{Gpu, GpuWish, Images, Painter, RenderError, Shown};
+use rowl_render::{Gpu, GpuWish, Painter, RenderError, Shown};
 
 use rowl_game::GameError;
 use rowl_schema::Value;
 use rowl_story::Story;
 use rowl_ui::{Action, Key, Way};
+use rowl_util::Id;
 
 use crate::aloud::{self, Goal, Heard};
 use crate::bag::{Hud, has_items, takes_out};
+use crate::films::{Pictures, Showing, Tracks};
 use crate::goals::Card;
 use crate::keys::{self, Does};
 use crate::menus::{Menus, Wish};
@@ -61,7 +63,7 @@ const FULLSCREEN: &str = "fullscreen";
 struct Eyes {
     gpu: Gpu,
     painter: Painter,
-    images: Images,
+    images: Pictures,
     /// `None` while the system has taken the window away.
     canvas: Option<Canvas>,
     small: SmallAhead,
@@ -73,7 +75,7 @@ impl Eyes {
         tracing::info!("drawing with {}", gpu.name);
         Ok(Self {
             painter: Painter::new(&gpu)?,
-            images: Images::new(IMAGE_BUDGET),
+            images: Pictures::new(IMAGE_BUDGET),
             canvas: Some(canvas),
             small: SmallAhead::default(),
             gpu,
@@ -104,6 +106,14 @@ pub struct Player {
     film: Duration,
     /// When that clock was last looked at.
     filmed: Duration,
+    /// The videos that are seen, and when there will be another picture of one.
+    films: Vec<Showing>,
+    /// The scene that they belong to, by its numbers.
+    films_scene: [u64; 2],
+    films_wait: Option<Duration>,
+    /// Those of the scene whose end the story went on from.
+    films_over: BTreeSet<Id>,
+    tracks: Tracks,
     wish: GpuWish,
     eyes: Option<Eyes>,
     gestures: Gestures,
@@ -236,6 +246,11 @@ impl Player {
             motion: Motion::default(),
             film: Duration::ZERO,
             filmed: Duration::ZERO,
+            films: Vec::new(),
+            films_scene: [0; 2],
+            films_wait: None,
+            films_over: BTreeSet::new(),
+            tracks: Tracks::default(),
             wish,
             eyes: None,
             gestures: Gestures::new(Settings::default()),
@@ -361,6 +376,8 @@ impl Player {
         self.talk = Talk::default();
         self.card = Card::default();
         self.motion = Motion::default();
+        self.films.clear();
+        self.films_over.clear();
         self.menus = Menus::default();
         self.ahead.clear();
         self.forget_images();
@@ -504,6 +521,8 @@ impl Player {
                 }
                 self.talk = Talk::default();
                 self.motion = Motion::default();
+                self.films.clear();
+                self.films_over.clear();
                 self.talk.refresh(&self.play, now);
                 self.told = now;
                 self.wheel = 0.0;
@@ -858,6 +877,8 @@ impl Player {
         if self.talk.typing(now) {
             self.talk.finish(now);
             self.motion.finish();
+        } else if self.films_waited_for().any(|one| !one.video.skip) {
+            // Its author wants it to be seen to its end.
         } else if !self.play.story().is_none_or(Story::is_over) {
             self.play.advance();
         } else if self.play.replays() {
@@ -866,6 +887,43 @@ impl Player {
             self.leave(now);
         } else {
             self.play.advance();
+        }
+    }
+
+    /// The videos that the story waits for.
+    fn films_waited_for(&self) -> impl Iterator<Item = &Showing> {
+        let eyes = self.eyes.as_ref();
+        let eyes = eyes.filter(|_| self.films_scene == self.play.scenes());
+        eyes.into_iter().flat_map(|eyes| {
+            let films = self.films.iter();
+            films.filter(|one| one.video.goes_on && !eyes.images.is_over(one))
+        })
+    }
+
+    /// Whether the story may go on by itself, as far as the videos are concerned.
+    fn films_let_go(&self) -> bool {
+        let skips = self.talk.pace().skips();
+        // What is said over a video goes on, but not into the next scene.
+        let story = self.play.story();
+        let more = story.is_some_and(|story| {
+            let last = story.scene().and_then(|scene| scene.lines.last());
+            story.line().is_some_and(|line| Some(line) != last)
+        });
+        let holds = |one: &Showing| !(more || skips && one.video.skip);
+        !self.films_waited_for().any(holds)
+    }
+
+    /// The story goes on at the end of a video, once for each.
+    fn follow_films(&mut self, now: Duration) {
+        let eyes = self.eyes.as_ref();
+        let Some(eyes) = eyes.filter(|_| self.films_scene == self.play.scenes()) else {
+            return;
+        };
+        let over = self.films.iter();
+        let mut over = over.filter(|one| one.video.goes_on && eyes.images.is_over(one));
+        if over.any(|one| self.films_over.insert(one.object)) {
+            self.play.advance();
+            self.step(now);
         }
     }
 
@@ -1477,9 +1535,12 @@ impl Player {
         let seen = self.shown.as_ref() == Some(&self.list) && !self.hidden;
         let paused = self.still || self.menus.name().is_some();
         self.talk.listen(self.play.speaks(), now);
-        if seen && !paused && self.talk.is_due(now) {
+        if seen && !paused && self.films_let_go() && self.talk.is_due(now) {
             self.play.advance();
             self.step(now);
+        }
+        if seen && !paused {
+            self.follow_films(now);
         }
         self.talk.count(seen && !paused, now);
         if seen && !paused && self.talk.is_late(now) {
@@ -1515,7 +1576,8 @@ impl Player {
             self.opened(window);
         }
         // A pause does not count, and neither does the time that images took to load.
-        let most = self.motion.wait().unwrap_or_default() + STRIDE;
+        let most = self.motion.wait().into_iter().chain(self.films_wait).min();
+        let most = most.unwrap_or_default() + STRIDE;
         let time = now.saturating_sub(self.filmed).min(most);
         self.filmed = now;
         if !paused {
@@ -1529,6 +1591,29 @@ impl Player {
         let eyes = self.eyes.as_ref();
         if eyes.is_some_and(|eyes| self.motion.lacks(self.film, |name| eyes.images.knows(name))) {
             self.load(None);
+        }
+        self.films = self.motion.films(self.film);
+        let scene = self.play.scenes();
+        if std::mem::replace(&mut self.films_scene, scene) != scene {
+            self.films_over.clear();
+        }
+        if let Some(eyes) = &mut self.eyes {
+            let played = eyes
+                .images
+                .play(&eyes.gpu, &mut eyes.painter, &self.films, false, None);
+            self.films_wait = played.wait;
+            for (name, why) in played.failed {
+                tracing::warn!("{name} cannot be shown: {why}");
+            }
+            if played.changed {
+                self.shown = None;
+            }
+            // Nobody understands what rushes by.
+            let heard = !paused && !self.hidden && !self.talk.pace().skips();
+            let heard = eyes.images.heard(&self.films).filter(|_| heard);
+            let play = &mut self.play;
+            self.tracks
+                .follow(now, heard, |slot, sound| play.accompany(slot, sound));
         }
         if let Some(eyes) = &mut self.eyes {
             self.scene = self.motion.draw(self.film, |name| eyes.images.get(name));
@@ -1586,7 +1671,17 @@ impl Player {
             Some(_) => self.menus.listens().then_some(BEAT),
             None => {
                 let hud = self.hud.moves().then_some(FRAME);
-                let waits = [self.motion.wait(), self.talk.wait(now), hud];
+                let over = |eyes: &Eyes| {
+                    let mut films = self.films.iter().filter(|one| one.video.goes_on);
+                    films.any(|one| {
+                        eyes.images.is_over(one) && !self.films_over.contains(&one.object)
+                    })
+                };
+                // The story goes on as soon as the end was seen.
+                let over = self.eyes.as_ref().is_some_and(over);
+                let films = if over { Some(FRAME) } else { self.films_wait };
+                let films = films.filter(|_| !paused);
+                let waits = [self.motion.wait(), self.talk.wait(now), hud, films];
                 waits.into_iter().flatten().min()
             }
         };

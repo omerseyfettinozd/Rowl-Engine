@@ -140,6 +140,8 @@ pub struct Sound {
     pub pitch: f32,
     /// Seconds until it begins.
     pub delay: f32,
+    /// Seconds from the beginning of its file to start at.
+    pub from: f64,
     /// The music goes down as long as it is heard.
     pub speaks: bool,
     /// Only one sound of each slot is heard: a new one takes the place of the old one.
@@ -169,6 +171,8 @@ pub enum Order {
     Play(Sound),
     /// Silence in a channel, within so many seconds.
     Stop(Channel, f32),
+    /// Silence in a slot of a channel, at once.
+    Hush(Channel, u32),
     /// Sounds that still wait for their beginning never come.
     DropWaiting,
     /// How loud a channel is, or everything, from 0 to 1.

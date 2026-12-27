@@ -208,7 +208,7 @@ public sealed class AssetsView : UserControl
         {
             search.Text = model.Query;
         }
-        (notice.Text, notice.IsVisible) = (model.IsBusy ? Words.Get("Assets.Busy") : model.Notice, model.IsBusy || model.Notice is not null);
+        (notice.Text, notice.IsVisible) = (model.Notice ?? (model.IsBusy ? Words.Get("Assets.Busy") : null), model.IsBusy || model.Notice is not null);
         (empty.Text, empty.IsVisible) = (Words.Get(model.IsEmpty ? "Assets.Empty" : "Assets.Nothing"), model.IsSettled && model.Tiles.Count == 0);
         filter.Classes.Set("on", model.Kind is not null || model.OnlyUnused);
         var steps = model.Path;

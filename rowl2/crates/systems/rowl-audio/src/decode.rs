@@ -78,6 +78,8 @@ struct Opened {
     rate: u32,
     /// Frames before the sound that the decoder needs to begin with.
     before: usize,
+    /// How many of them the times in the file count.
+    counted: usize,
 }
 
 /// Unpacks a sound bit by bit, as stereo at the rate of the speakers.
@@ -106,21 +108,32 @@ impl Opened {
         let sound = track.codec_params.as_ref().and_then(|codec| codec.audio());
         let sound = sound.ok_or("it holds no sound")?;
         let channels = sound.channels.as_ref();
-        let (codec, rate, before) = if sound.codec == CODEC_ID_OPUS {
+        let (codec, rate, before, counted) = if sound.codec == CODEC_ID_OPUS {
             if channels.is_some_and(|channels| channels.count() > 2) {
                 return Err("Opus with more than two channels cannot be played".to_owned());
             }
             let opus = Opus::new().ok_or("there is no memory for it")?;
             // Symphonia leaves these to whoever decodes.
-            let before = track.delay.unwrap_or(0) as usize;
-            (Codec::Opus(opus), opus::RATE, before)
+            let told = track.delay.map(|delay| delay as usize);
+            // In a video only the head of the sound tells, and its first times are below zero.
+            let head = sound.extra_data.as_deref();
+            let head = head.filter(|head| head.starts_with(b"OpusHead"));
+            let head = head.and_then(|head| Some([*head.get(10)?, *head.get(11)?]));
+            let before = told.or(head.map(|two| u16::from_le_bytes(two).into()));
+            let before = before.unwrap_or(0);
+            (Codec::Opus(opus), opus::RATE, before, told.unwrap_or(0))
         } else {
             let codecs = symphonia::default::get_codecs();
             let codec = codecs.make_audio_decoder(sound, &AudioDecoderOptions::default());
             let codec = codec.map_err(|error| error.to_string())?;
             let rate = sound.sample_rate;
             let rate = rate.filter(|rate| (4_000..=384_000).contains(rate));
-            (Codec::Other(codec), rate.ok_or("its rate is not known")?, 0)
+            (
+                Codec::Other(codec),
+                rate.ok_or("its rate is not known")?,
+                0,
+                0,
+            )
         };
         let (track, base) = (track.id, track.time_base);
         Ok(Self {
@@ -130,6 +143,7 @@ impl Opened {
             codec,
             rate,
             before,
+            counted,
         })
     }
 }
@@ -263,7 +277,7 @@ impl Decoder {
             return self.again();
         }
         let now = &mut self.now;
-        let seconds = seconds + now.before as f64 / f64::from(now.rate);
+        let seconds = seconds + now.counted as f64 / f64::from(now.rate);
         let early = match now.codec {
             Codec::Opus(_) => OPUS_ROLL,
             Codec::Other(_) => 0.0,

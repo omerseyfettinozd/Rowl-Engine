@@ -12,6 +12,7 @@
 - [Sahneyi kurmak](stage.md)
 - [Karakterler](characters.md)
 - [Ses](sound.md)
+- [Video](video.md)
 - [Animasyon](motion.md)
 - [Değişkenler ve koşullar](variables.md)
 - [Tıklanabilir alanlar ve eşyalar](places.md)

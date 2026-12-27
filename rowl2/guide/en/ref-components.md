@@ -252,13 +252,24 @@ The parts that make an object in a scene. Each one's fields are written with the
 | Vignette › Intensity | `vignette.intensity` | `float` 0–1 | `0` |
 | Vignette › Radius | `vignette.radius` | `float` 0–1 | `0.75` |
 
+## Video
+
+`rowl.video`: When the image of the object is a video: its sound, whether it loops or can be skipped, and what happens at its end.
+
+| Field | Written as | Type | Default |
+|---|---|---|---|
+| Loop | `loop` | `bool` | `false` |
+| Volume | `gain` | `float` 0–1 | `1` |
+| At the end | `end` | `enum`: `next`, `stay` | `next` |
+| Can be skipped | `skip` | `bool` | `true` |
+
 ## Types
 
 | Type | What |
 |---|---|
 | `any` | Any value; its type must be the same as the variable's. |
 | `asset:audio` | A sound in the project: `asset:audio/rain.ogg` |
-| `asset:image` | An image in the project: `asset:images/town.png` |
+| `asset:image` | An image in the project: `asset:images/town.png` or a video: `asset:videos/opening.webm` |
 | `asset:script` | A script in the project: `asset:scripts/shop.luau` |
 | `bool` | `true` or `false` |
 | `color` | Color: `#RRGGBB`; two more digits at the end are opacity |

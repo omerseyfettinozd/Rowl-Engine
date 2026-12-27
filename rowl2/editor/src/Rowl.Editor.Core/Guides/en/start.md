@@ -23,6 +23,6 @@ If you open a project made with an old version of Rowl, a converted copy is made
 ## Where to continue
 
 - Writing the story: [Writing](write.md) and [Scenes and paths](flow.md)
-- Image and sound: [Setting up the scene](stage.md), [Characters](characters.md), [Sound](sound.md)
+- Image and sound: [Setting up the scene](stage.md), [Characters](characters.md), [Sound](sound.md), [Video](video.md)
 - What the game remembers: [Variables and conditions](variables.md)
 - Giving the game to players: [Export](export.md)

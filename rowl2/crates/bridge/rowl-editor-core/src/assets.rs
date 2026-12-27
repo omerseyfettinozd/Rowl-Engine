@@ -21,16 +21,27 @@ fn invalid<T>(why: impl Into<String>) -> Result<T, EditError> {
     Err(EditError::Invalid(why.into()))
 }
 
-/// What a file is by the ending of its name: `image`, `audio`, `font`, `script` or `other`.
+/// What a file is by the ending of its name: `image`, `audio`, `video`, `font`, `script` or
+/// `other`.
 pub(crate) fn kind_of_name(name: &str) -> &'static str {
     let ending = name.rsplit_once('.').map(|(_, ending)| ending);
     match ending.unwrap_or_default().to_ascii_lowercase().as_str() {
         "png" | "jpg" | "jpeg" | "webp" => "image",
         "ogg" | "opus" | "mp3" | "wav" | "flac" => "audio",
+        "webm" => "video",
         "ttf" | "otf" | "ttc" => "font",
         "luau" | "lua" => "script",
         _ => "other",
     }
+}
+
+/// Whether a Matroska file has a video that the engine can show with a sound that it can play.
+/// The names of what they are packed with are near the beginning.
+fn is_film(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(1 << 16)];
+    let has = |name: &[u8]| head.windows(name.len()).any(|there| there == name);
+    let others: [&[u8]; 6] = [b"A_AAC", b"A_AC3", b"A_EAC3", b"A_DTS", b"A_PCM", b"A_MPEG"];
+    bytes.starts_with(b"\x1a\x45\xdf\xa3") && has(b"V_AV1") && !others.into_iter().any(has)
 }
 
 /// The folder and the endings of something that the engine can use, by what is in it. A wrong
@@ -48,6 +59,7 @@ fn kind_of_bytes(name: &str, bytes: &[u8]) -> Option<(&'static str, &'static [&'
         () if starts(&[b"ID3", b"\xff\xfb", b"\xff\xfa", b"\xff\xf3", b"\xff\xf2"]) => {
             ("audio", &["mp3"])
         }
+        () if is_film(bytes) => ("videos", &["webm"]),
         () if starts(&[b"\0\x01\0\0", b"true"]) => ("fonts", &["ttf"]),
         () if starts(&[b"OTTO"]) => ("fonts", &["otf"]),
         () if starts(&[b"ttcf"]) => ("fonts", &["ttc"]),
@@ -555,6 +567,9 @@ mod tests {
             (b"\0\x01\0\0", Some("fonts")),
             (b"OTTO", Some("fonts")),
             (b"GIF89a", None),
+            (b"\x1a\x45\xdf\xa3 webm V_AV1 A_OPUS", Some("videos")),
+            (b"\x1a\x45\xdf\xa3 webm V_VP9 A_OPUS", None),
+            (b"\x1a\x45\xdf\xa3 matroska V_AV1 A_AAC", None),
             (b"", None),
         ] {
             assert_eq!(folder("a.png", bytes), expected, "{bytes:?}");

@@ -84,6 +84,11 @@ internal sealed class NewObjects(IEditorServices services, Action<string> tell, 
     public void AddImage(AssetEntry image, Spot? middle = null) =>
         AddSeen(Path.GetFileNameWithoutExtension(image.Name), [Part(Sprite, ("image", image.Asset), ("fit", "contain"))], stands: false, middle);
 
+    /// <summary>A video that fills the picture, and with whose end the story goes on.</summary>
+    public void AddFilm(AssetEntry film) =>
+        Add(Path.GetFileNameWithoutExtension(film.Name), [Part(Sprite, ("image", film.Asset), ("fit", "contain")), Part("rowl.video")], ground =>
+            [0, 0, ground.Width, ground.Height]);
+
     /// <summary>A sound has no place, so it is only an object with the component that plays it.</summary>
     /// <param name="type">Such as <c>rowl.music</c>.</param>
     public void AddSound(AssetEntry sound, string type) =>

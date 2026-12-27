@@ -221,6 +221,7 @@ mod tests {
                 gain: 1.0,
                 pitch: 1.0,
                 delay: 0.0,
+                from: 0.0,
                 speaks,
                 slot: None,
             })

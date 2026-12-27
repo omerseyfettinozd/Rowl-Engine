@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rowl_anim::{AnimModule, Motions};
-use rowl_audio::{AudioModule, Filter, Mouth, Music, Playhead, Read as Open, Silence, Speaker};
+use rowl_audio::{
+    AudioModule, Filter, Mouth, Music, Playhead, Read as Open, Silence, Sound, Speaker,
+};
 use rowl_game::{Files, Game, GameError, Shelf};
 use rowl_l10n::{Catalog, Languages};
 use rowl_module::{EventRecord, EventSink, EventTypeDesc};
@@ -543,6 +545,13 @@ impl Play {
     pub fn rest(&mut self, rest: bool) {
         if let Some(mouth) = self.runtime.resource_mut::<Mouth>() {
             mouth.rest(rest);
+        }
+    }
+
+    /// Lets the sound of a video be heard; see [`Mouth::accompany`].
+    pub(crate) fn accompany(&mut self, slot: u32, sound: Option<Sound>) {
+        if let Some(mouth) = self.runtime.resource_mut::<Mouth>() {
+            mouth.accompany(slot, sound);
         }
     }
 

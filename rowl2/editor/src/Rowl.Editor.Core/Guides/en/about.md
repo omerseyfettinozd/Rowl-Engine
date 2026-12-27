@@ -57,6 +57,9 @@ The object's place, size, rotation, whether it is in front or in back, and how i
 ## component.transition
 The move from the previous scene to this one, a light flash, a color tint, and darkening at the edges.
 
+## component.video
+When the image of the object is a video: its sound, whether it loops or can be skipped, and what happens at its end.
+
 ## type.any
 Any value; its type must be the same as the variable's.
 
@@ -64,7 +67,7 @@ Any value; its type must be the same as the variable's.
 A sound in the project: `asset:audio/rain.ogg`
 
 ## type.asset:image
-An image in the project: `asset:images/town.png`
+An image in the project: `asset:images/town.png` or a video: `asset:videos/opening.webm`
 
 ## type.asset:script
 A script in the project: `asset:scripts/shop.luau`

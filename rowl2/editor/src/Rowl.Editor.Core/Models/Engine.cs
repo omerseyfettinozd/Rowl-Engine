@@ -93,6 +93,11 @@ public sealed record AssetEntry(string Asset, string? Kind, long Size, int Uses)
     public static string FileOf(string folder, string asset) =>
         Path.Combine(folder, "assets", asset["asset:".Length..].Replace('/', Path.DirectorySeparatorChar));
 
+    public static bool IsFilm(string asset) => asset.EndsWith(".webm", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether something of this kind can be where a type such as <c>asset:image</c> is wanted. A video is a picture that moves.</summary>
+    public static bool Fits(string? kind, string type) => type == $"asset:{kind}" || (type == "asset:image" && kind == "video");
+
     /// <summary>Where it is among the others.</summary>
     public string Folder => Asset.LastIndexOf('/') is > 0 and var end ? Asset["asset:".Length..end] : "";
 }

@@ -12,6 +12,7 @@
 - [Setting up the scene](stage.md)
 - [Characters](characters.md)
 - [Sound](sound.md)
+- [Video](video.md)
 - [Animation](motion.md)
 - [Variables and conditions](variables.md)
 - [Clickable areas and items](places.md)

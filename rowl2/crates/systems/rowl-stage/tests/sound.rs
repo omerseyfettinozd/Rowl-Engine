@@ -123,6 +123,7 @@ fn voice(asset: &str) -> Order {
         gain: 1.0,
         pitch: 1.0,
         delay: 0.0,
+        from: 0.0,
         speaks: true,
         slot: None,
     })
@@ -159,6 +160,7 @@ fn a_scene_is_heard_when_it_begins() {
         gain: 0.5,
         pitch: 1.5,
         delay: 2.0,
+        from: 0.0,
         speaks: false,
         slot: Some(3),
     });
@@ -422,6 +424,7 @@ fn letters_are_heard_while_they_appear() {
         gain: 0.5,
         pitch: 2.0,
         delay: 0.0,
+        from: 0.0,
         speaks: false,
         slot: Some(1),
     });

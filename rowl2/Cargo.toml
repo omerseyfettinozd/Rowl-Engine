@@ -59,6 +59,7 @@ git2 = { version = "0.22.0", features = ["vendored-libgit2"] }
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8"
+rowl-video = { path = "crates/systems/rowl-video" }
 rowl-vfs = { path = "crates/core/rowl-vfs" }
 rowl-ui = { path = "crates/systems/rowl-ui" }
 rowl-wasm = { path = "crates/systems/rowl-wasm" }
@@ -80,7 +81,10 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 cpal = { version = "=0.18.2", features = ["realtime"] }
 opusic-sys = "=0.7.9"
 rtrb = "0.4.1"
-symphonia = { version = "0.6.1", default-features = false, features = ["ogg", "vorbis", "wav", "pcm", "flac", "mp3"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["ogg", "vorbis", "wav", "pcm", "flac", "mp3", "mkv"] }
+# Video (K15). Without its assembly, which needs another program to build. Not for browsers.
+rav1d = { version = "=1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+matroska-demuxer = "0.8.3"
 # Text (ADR 0004). glifo calls itself experimental and changes often.
 parley = { version = "=0.14.0", default-features = false, features = ["std"] }
 glifo = "=0.6.0"
@@ -165,6 +169,9 @@ debug = "line-tables-only"
 # Scripts have a time limit, which unoptimised Luau would miss.
 [profile.dev.package]
 mlua-sys.opt-level = 3
+# Every pixel of a video, many times a second.
+rav1d = { opt-level = 3, debug-assertions = false, overflow-checks = false }
+rowl-video.opt-level = 3
 blake3.opt-level = 3
 curve25519-dalek.opt-level = 3
 # Two large primes are looked for.

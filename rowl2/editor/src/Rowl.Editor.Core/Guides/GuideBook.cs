@@ -28,7 +28,7 @@ public sealed partial class GuideBook
         ("start", ["start", "editor"]),
         ("author",
         [
-            "write", "flow", "stage", "characters", "sound", "motion", "variables", "places", "phone", "extras", "screens", "scripts",
+            "write", "flow", "stage", "characters", "sound", "video", "motion", "variables", "places", "phone", "extras", "screens", "scripts",
             "translate", "everyone", "test", "together", "export", "trouble",
         ]),
         ("player", ["play", "play-settings", "play-mods", "play-trouble"]),

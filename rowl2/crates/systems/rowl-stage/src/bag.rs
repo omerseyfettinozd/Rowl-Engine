@@ -4,12 +4,12 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use rowl_frame::{DrawList, ImagePart};
-use rowl_render::Images;
 use rowl_schema::{Screen, Value};
 use rowl_story::Story;
 use rowl_ui::{Action, Data};
 
 use crate::aloud::{self, Goal, Heard};
+use crate::films::Pictures;
 use crate::fonts::Fonts;
 use crate::menus::{always, find};
 use crate::play::Play;
@@ -185,7 +185,7 @@ impl Hud {
         list: &mut DrawList,
         now: Duration,
         size: [u32; 2],
-        images: &Images,
+        images: &Pictures,
     ) {
         if let Some(view) = self.view() {
             overlay(list, view, now, size, images);

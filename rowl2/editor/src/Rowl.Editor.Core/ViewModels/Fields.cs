@@ -518,11 +518,14 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
     /// <summary>The kind of assets that can be put here; null if none can.</summary>
     public string? Takes() => Kind != FieldKind.Pick ? null : schema.Type == "font" ? "font" : schema.Type.StartsWith("asset:", StringComparison.Ordinal) ? schema.Type["asset:".Length..] : null;
 
+    /// <summary>Whether an asset of this kind can be put here.</summary>
+    public bool Takes(string? kind) => Takes() is { } own && (own == kind || AssetEntry.Fits(kind, schema.Type));
+
     /// <summary>The sound that is chosen here, and where it is heard.</summary>
     public (SoundRoom Room, string Asset)? Sound => Takes() == "audio" && Text.StartsWith("asset:", StringComparison.Ordinal) ? (host.Sounds, Text) : null;
 
     /// <summary>The image that is chosen here, as a file.</summary>
-    public string? Picture => Takes() == "image" && Text.StartsWith("asset:", StringComparison.Ordinal) ? host.FileOf(Text) : null;
+    public string? Picture => Takes() == "image" && Text.StartsWith("asset:", StringComparison.Ordinal) && !AssetEntry.IsFilm(Text) ? host.FileOf(Text) : null;
 
     /// <summary>Takes a file into the project and puts it here.</summary>
     public async Task TakeFileAsync(string file)

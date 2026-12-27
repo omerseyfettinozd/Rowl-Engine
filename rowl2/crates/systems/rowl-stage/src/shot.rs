@@ -2,10 +2,11 @@ use std::fmt;
 use std::time::Duration;
 
 use rowl_frame::{DrawList, Viewport};
-use rowl_render::{Gpu, Images, Painter, Picture, Reading, RenderError};
+use rowl_render::{Gpu, Painter, Picture, Reading, RenderError};
 
 use rowl_story::Story;
 
+use crate::films::Pictures;
 use crate::motion::{Motion, Placed};
 use crate::play::Play;
 use crate::screen::ScreenView;
@@ -13,12 +14,12 @@ use crate::spots::sprites;
 use crate::talk::Talk;
 
 /// Puts what is said over a scene, for a window of a size.
-pub fn compose(
+pub(crate) fn compose(
     scene: &DrawList,
     talk: &mut Talk,
     now: Duration,
     size: [u32; 2],
-    images: &Images,
+    images: &Pictures,
 ) -> DrawList {
     let mut list = scene.clone();
     if let Some(view) = Viewport::fit(scene.size, size.map(|side| side as f32)) {
@@ -29,12 +30,12 @@ pub fn compose(
 }
 
 /// Puts a screen of the player over everything else.
-pub fn overlay(
+pub(crate) fn overlay(
     list: &mut DrawList,
     screen: &mut ScreenView,
     now: Duration,
     size: [u32; 2],
-    images: &Images,
+    images: &Pictures,
 ) {
     if let Some(view) = Viewport::fit(list.size, size.map(|side| side as f32)) {
         screen.lay_out(list.size, |name| images.get(name).map(|(_, size)| size));
@@ -46,7 +47,7 @@ pub fn overlay(
 const SMALL: u32 = 480;
 
 /// A small picture of a scene for its save, as a PNG file.
-pub fn small_picture(
+pub(crate) fn small_picture(
     gpu: &Gpu,
     painter: &mut Painter,
     scene: &DrawList,
@@ -119,7 +120,7 @@ impl SmallAhead {
 }
 
 /// Keeps the picture of the scene before, as large as it is seen in a window of `size`.
-pub fn keep_before(
+pub(crate) fn keep_before(
     gpu: &Gpu,
     painter: &mut Painter,
     before: &DrawList,
@@ -136,12 +137,15 @@ pub fn keep_before(
 /// Pictures that are not shown may take so much memory of the graphics card.
 const IMAGE_BUDGET: u64 = 256 << 20;
 
+/// How long a picture waits for the videos in it.
+const PATIENCE: Duration = Duration::from_secs(10);
+
 /// Makes pictures of games without a window, one after the other. What several of them show is
 /// kept, so the next picture of the same game is made quickly.
 pub struct Studio {
     gpu: Gpu,
     painter: Painter,
-    images: Images,
+    images: Pictures,
     talk: Talk,
     /// For [`Studio::moment`].
     motion: Motion,
@@ -188,7 +192,7 @@ impl Studio {
         tracing::info!("drawing with {}", gpu.name);
         Ok(Self {
             painter: Painter::new(&gpu)?,
-            images: Images::new(IMAGE_BUDGET),
+            images: Pictures::new(IMAGE_BUDGET),
             talk: Talk::default(),
             motion: Motion::default(),
             picture: None,
@@ -344,6 +348,8 @@ impl Studio {
             let shown = shown.chain(more.iter().map(String::as_str));
             // What is wrong with that scene is told where it is shown itself.
             self.images.prepare(gpu, painter, shown, before.images());
+            let films = motion.films(Duration::ZERO);
+            self.images.play(gpu, painter, &films, true, Some(PATIENCE));
             motion.draw(Duration::ZERO, |name| self.images.get(name));
             motion.leave();
         }
@@ -383,7 +389,12 @@ impl Studio {
                 .chain(more.iter().map(String::as_str));
             let shown = shown.chain(screen.iter().flat_map(|screen| screen.images()));
             let failed = self.images.prepare(gpu, painter, shown, read);
-            let failed = failed.into_iter();
+            let films = motion.films(now);
+            let still = matches!(when, When::Still);
+            // Whoever sees one picture after the other does not wait for each.
+            let patience = (!live).then_some(PATIENCE);
+            let played = self.images.play(gpu, painter, &films, still, patience);
+            let failed = failed.into_iter().chain(played.failed);
             problems.extend(failed.map(|(name, why)| format!("{name} cannot be shown: {why}")));
         }
         let scene = motion.draw(now, |name| self.images.get(name));

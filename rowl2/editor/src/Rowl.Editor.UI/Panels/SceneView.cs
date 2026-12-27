@@ -327,7 +327,7 @@ internal sealed class ScenePanel : UserControl
         Carried.Accept(
             stage,
             _ => model.Title is not null,
-            tiles => tiles is [{ Kind: "image" }],
+            tiles => tiles is [{ Kind: "image" or "video" }],
             (at, tiles) => model.AddImage(new(tiles[0].Asset, tiles[0].Kind, tiles[0].Size, tiles[0].Count), stage.InGame(at)),
             at =>
             {

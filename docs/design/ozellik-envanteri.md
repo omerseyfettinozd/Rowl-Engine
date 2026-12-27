@@ -383,7 +383,7 @@ Yukarıdaki iki tabloda olmayan Faz 1, 2, 5 ve 6 satırları. "Var", sınamayla 
 | OY-53 Parçacık ve genel efekt | **Yok** → iş 141. Eskide de yoktu |
 | OY-54, 54b, 55, 57, 58 Zengin metin, şekillendirme, yazı tipi, çeviri | Var; kalın, italik, altı çizili, titreme ve dalga artık çizilir. Sistem yazı tipine düşme bilerek yok |
 | OY-59, 60, 61, 62, 63, 64, 65, 66, 67 Ses | Var; ortam sesi artık bileşendir. Varsayılan müzik geçişi projede değil bileşendedir, dönüştürücü yazar |
-| OY-68 Video | **Yok** → iş 140. Eskide de yoktu |
+| OY-68 Video | **Var** (iş 140). Eskide yoktu |
 | HK-01, 02, 03, 05, 06, 12, 13, 14, 15, 16, 17, 18 Hikâye modeli, değişken, koşul, kimlik, yükleme, geri alma | Var; değişkenlerin türü var, liste ve sözlük de olur |
 | HK-04 `condition` | Bilerek kaldırıldı; yerine `when`. Dönüştürücü çevirir ve söyler |
 | HK-07, 08, 09, 10, 11 Betik | Var (Luau). `on_update` bilerek yok; yerine süreli değişiklik |

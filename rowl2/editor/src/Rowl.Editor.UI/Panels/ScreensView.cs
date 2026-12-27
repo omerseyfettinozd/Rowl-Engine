@@ -73,7 +73,7 @@ public sealed class ScreensView : UserControl
         stage.Offered += (offers, at) => OfferMenu.Show(stage, offers, model.KeysOf, at);
         var drop = new Border { Classes = { "drop" }, IsVisible = false, IsHitTestVisible = false };
         Carried.Accept(
-            stage, _ => model.IsOwn, tiles => tiles.All(tile => tile.Kind == "image"),
+            stage, _ => model.IsOwn, tiles => tiles.All(tile => tile.Kind is "image" or "video"),
             (at, tiles) => { _ = model.AddImagesAsync([.. tiles.Select(tile => tile.Asset)]); },
             _ => paths => model.ImportAsync(paths),
             isOver => drop.IsVisible = isOver);

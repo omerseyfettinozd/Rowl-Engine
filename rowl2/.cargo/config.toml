@@ -1,2 +1,10 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# See vendor/rav1d/ROWL.md.
+[env]
+CPATH = { value = "vendor/rav1d", relative = true }
+
+# The assembly of rav1d takes its own tables to be in the same library, whoever else has such names.
+[target.'cfg(all(target_arch = "aarch64", any(target_os = "android", target_os = "linux")))']
+rustflags = ["-Clink-arg=-Wl,-Bsymbolic"]

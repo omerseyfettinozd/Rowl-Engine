@@ -41,7 +41,8 @@ fn tone(hertz: f32, size: f32, seconds: f32) -> Vec<u8> {
     wav((0..frames).map(move |at| [one(at); 2]))
 }
 
-/// `low` and `high` are tones, `flat` is always 0.5, `count` tells its time, `none` is empty.
+/// `low` and `high` are tones, `flat` is always 0.5, `count` tells its time, `none` is empty,
+/// `film` is a video with a tone.
 fn read(name: &str) -> Result<Vec<u8>, String> {
     let flat = |frames: usize| wav((0..frames).map(|_| [0.5, 0.25]));
     Ok(match name {
@@ -53,6 +54,7 @@ fn read(name: &str) -> Result<Vec<u8>, String> {
         "short" => flat(1000),
         "tiny" => flat(100),
         "none" => flat(0),
+        "film" => include_bytes!("../../rowl-video/tests/videos/clear.webm").to_vec(),
         "count" => wav((0..48_000).map(|at| [at as f32 / 48_000.0; 2])),
         _ => return Err("there is no such file".to_owned()),
     })
@@ -125,6 +127,7 @@ fn sound(asset: &str) -> Sound {
         gain: 1.0,
         pitch: 1.0,
         delay: 0.0,
+        from: 0.0,
         speaks: false,
         slot: None,
     }
@@ -626,6 +629,7 @@ fn whatever_is_ordered_it_never_clicks_or_breaks() {
                 channel: Channel::ALL[random(5) as usize],
                 pitch: 1.0,
                 delay: seconds,
+                from: 0.0,
                 slot: (random(2) == 0).then_some(random(3) as u32),
                 gain: gain / 4.0,
                 speaks: random(2) == 0,
@@ -830,4 +834,44 @@ fn whoever_plugs_speakers_in_again_hears_them_soon() {
     std::thread::sleep(wait);
     service.turn();
     assert!(!silent() && report.speakers().is_some());
+}
+
+/// Videos have their sound in the same file. It begins where the picture is.
+#[test]
+fn the_sound_of_a_video_is_heard_from_any_time_on() {
+    let film = |from| {
+        Order::Play(Sound {
+            from,
+            slot: Some(7),
+            ..sound("film")
+        })
+    };
+    let mut room = Room::new();
+    room.desk.order(film(0.0));
+    let whole = room.hear(1.5);
+    let last = |heard: &[f32]| heard.iter().rposition(|one| one.abs() > 0.01).unwrap();
+    let long = last(&whole) as f32 / RATE as f32;
+    assert!((0.98..1.05).contains(&long), "{long}");
+    room.desk.order(film(0.6));
+    let rest = room.hear(1.0);
+    let long = last(&rest) as f32 / RATE as f32;
+    assert!((0.38..0.45).contains(&long), "{long}");
+    let at = |seconds: f32| (seconds * RATE as f32) as usize;
+    // Such files tell the time in thousandths.
+    let apart = |shift: usize| {
+        let pairs = whole[at(0.649) + shift..at(0.9)]
+            .iter()
+            .zip(&rest[at(0.05)..]);
+        let apart = pairs.map(|(one, other)| (one - other).abs());
+        apart.fold(0.0, f32::max)
+    };
+    let apart = (0..at(0.002)).map(apart).fold(1.0, f32::min);
+    assert!(apart < 0.02, "it is another place: {apart}");
+    // Only its own slot falls silent.
+    room.desk.order(film(0.0));
+    room.desk.order(Order::Hush(Channel::Voice, 7));
+    assert!(loud(&room.hear(0.2)) > 0.02);
+    room.desk.order(Order::Hush(Channel::Sound, 7));
+    room.hear(0.05);
+    assert_eq!(loud(&room.hear(0.2)), 0.0);
 }

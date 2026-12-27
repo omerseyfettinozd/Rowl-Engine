@@ -1,0 +1,50 @@
+{
+  "format": "rowl.component-schema/1",
+  "type": "rowl.video",
+  "version": 1,
+  "label": "Schema.Video",
+  "icon": "video",
+  "category": "scene",
+  "requires": [
+    "rowl.transform",
+    "rowl.sprite"
+  ],
+  "fields": [
+    {
+      "name": "loop",
+      "type": "bool",
+      "label": "Schema.Video.Loop",
+      "default": false,
+      "saved": true
+    },
+    {
+      "name": "gain",
+      "type": "float",
+      "label": "Schema.Video.Gain",
+      "default": 1,
+      "saved": true,
+      "inspector": {
+        "max": 1,
+        "min": 0
+      }
+    },
+    {
+      "name": "end",
+      "type": "enum",
+      "label": "Schema.Video.End",
+      "default": "next",
+      "values": [
+        "next",
+        "stay"
+      ],
+      "saved": true
+    },
+    {
+      "name": "skip",
+      "type": "bool",
+      "label": "Schema.Video.Skip",
+      "default": true,
+      "saved": true
+    }
+  ]
+}

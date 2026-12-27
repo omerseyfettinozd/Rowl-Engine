@@ -213,6 +213,31 @@ pub struct Role {
     pub expression: String,
 }
 
+/// How the video of an object is played.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Video {
+    /// It begins again at its end.
+    pub looped: bool,
+    /// How loud its sound is, from 0 to 1.
+    pub gain: f32,
+    /// The story goes on when it is over.
+    pub goes_on: bool,
+    /// The player may go on before.
+    pub skip: bool,
+}
+
+impl Default for Video {
+    /// As a picture that moves: without a word of its author, it is a part of the scene.
+    fn default() -> Self {
+        Self {
+            looped: true,
+            gain: 0.0,
+            goes_on: false,
+            skip: true,
+        }
+    }
+}
+
 /// What moves in the scene that is shown. A resource that [`AnimModule`](crate::AnimModule)
 /// keeps.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -235,6 +260,8 @@ pub struct Motions {
     pub animations: BTreeMap<Id, Animation>,
     /// Objects whose image is one of several.
     pub flipbooks: BTreeMap<Id, Flipbook>,
+    /// Objects with a video that is not just a picture that moves.
+    pub videos: BTreeMap<Id, Video>,
     /// Objects that are characters.
     pub characters: BTreeMap<Id, Role>,
     /// What scripts changed in this scene and since the last frames. Only a new one, by its

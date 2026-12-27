@@ -19,6 +19,8 @@ use crate::order::{Bed, Change, Channel, Duck, Filter, Music, Order, Sound};
 const MUSIC: &str = "music";
 /// Before the name of a bed of ambience in saves.
 const BED: &str = "ambience/";
+/// The first slot for the sounds of videos. No author counts that far.
+const VIDEOS: u32 = 0xf000_0000;
 /// Seconds in which a voice goes when the line is over.
 const CUT_OFF: f32 = 0.05;
 /// How the music changes when an old game goes on.
@@ -87,6 +89,18 @@ impl Mouth {
         let own = back.then(|| waits.0.get(MUSIC).map(self::music));
         self.speaker
             .order(Order::Music(music.or(own.flatten()), RESUME));
+    }
+
+    /// Lets the sound of a video be heard, in a slot of its own, or no longer.
+    pub fn accompany(&mut self, slot: u32, sound: Option<Sound>) {
+        let slot = VIDEOS.saturating_add(slot);
+        self.speaker.order(match sound {
+            Some(sound) => Order::Play(Sound {
+                slot: Some(slot),
+                ..sound
+            }),
+            None => Order::Hush(Channel::Sound, slot),
+        });
     }
 
     /// Where the music of [`Mouth::listen`] is.
@@ -438,6 +452,7 @@ fn sound(data: &Read<'_>, asset: &str) -> Sound {
         gain: data.number("gain", 1.0) as f32,
         pitch: data.number("pitch", 1.0) as f32,
         delay: data.number("delay", 0.0) as f32,
+        from: 0.0,
         speaks: false,
         slot,
     }

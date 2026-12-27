@@ -7,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Rowl.Editor.Core;
+using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 
 namespace Rowl.Editor.UI.Panels;
@@ -106,7 +107,7 @@ internal static class Carried
         return button;
     }
 
-    public static FilePickerFileType Images => new(Words.Get("Assets.Kind.image")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"], MimeTypes = ["image/*"] };
+    public static FilePickerFileType Images => new(Words.Get("Assets.Kind.image")) { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp", .. FilmMaker.Endings.Select(one => $"*{one}")], MimeTypes = ["image/*", "video/*"] };
 
     public static FilePickerFileType Audio => new(Words.Get("Assets.Kind.audio")) { Patterns = ["*.ogg", "*.opus", "*.mp3", "*.wav", "*.flac"], MimeTypes = ["audio/*", "application/ogg"] };
 

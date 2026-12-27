@@ -668,6 +668,27 @@
         }
       },
       "version": 1
+    },
+    "rowl.video": {
+      "fields": {
+        "end": {
+          "type": "enum",
+          "values": [
+            "next",
+            "stay"
+          ]
+        },
+        "gain": {
+          "type": "float"
+        },
+        "loop": {
+          "type": "bool"
+        },
+        "skip": {
+          "type": "bool"
+        }
+      },
+      "version": 1
     }
   },
   "files": {

@@ -478,9 +478,9 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
         var entry = Entry;
         try
         {
-            var done = await AssetImport.RunAsync(Services.Commands, paths, "");
+            var done = await AssetImport.RunAsync(Services.Commands, paths, "", text => Notice = text);
             var told = AssetsViewModel.InWords(done);
-            var images = (await Services.Project.AssetsAsync()).Where(one => one.Kind == "image").Select(one => one.Asset).ToHashSet();
+            var images = (await Services.Project.AssetsAsync()).Where(one => one.Kind is "image" or "video").Select(one => one.Asset).ToHashSet();
             if (Entry?.Id == entry?.Id)
             {
                 await AddImagesAsync([.. done.Assets.Where(images.Contains)]);

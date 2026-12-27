@@ -246,6 +246,7 @@ fn a_script_is_heard_once() {
         gain: 1.0,
         pitch: 2.0,
         delay: 0.0,
+        from: 0.0,
         speaks: false,
         slot: None,
     });

@@ -57,6 +57,9 @@ Nesnenin yeri, boyu, dönüşü, önde mi arkada mı olduğu, sahneye nasıl gel
 ## component.transition
 Önceki sahneden buna geçiş, ışık parlaması, renk tonu ve kenar karartma.
 
+## component.video
+Nesnenin resmi bir videoysa: sesi, döngüsü, atlanıp atlanamayacağı ve bitince ne olacağı.
+
 ## type.any
 Herhangi bir değer; türü değişkeninkiyle aynı olmalı.
 
@@ -64,7 +67,7 @@ Herhangi bir değer; türü değişkeninkiyle aynı olmalı.
 Projedeki bir ses: `asset:audio/rain.ogg`
 
 ## type.asset:image
-Projedeki bir resim: `asset:images/town.png`
+Projedeki bir resim: `asset:images/town.png` ya da bir video: `asset:videos/opening.webm`
 
 ## type.asset:script
 Projedeki bir betik: `asset:scripts/shop.luau`

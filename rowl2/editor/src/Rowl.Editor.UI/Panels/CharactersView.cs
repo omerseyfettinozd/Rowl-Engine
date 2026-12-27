@@ -309,7 +309,7 @@ public sealed class CharactersView : UserControl
         var frame = new Border { Classes = { "drop" }, IsVisible = false, IsHitTestVisible = false };
         var box = new Panel { Background = Brushes.Transparent, Children = { inside, frame } };
         Carried.Accept(
-            box, _ => true, tiles => tiles.All(tile => tile.Kind == "image"),
+            box, _ => true, tiles => tiles.All(tile => tile.Kind is "image" or "video"),
             (at, tiles) => { _ = model.UseAsync([.. tiles.Select(tile => tile.Asset)], where); },
             _ => paths => model.ImportAsync(paths, where),
             isOver => frame.IsVisible = isOver);

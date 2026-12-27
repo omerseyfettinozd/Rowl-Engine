@@ -12,7 +12,10 @@ use rowl_frame::{Blend, Color, DrawList, ImagePart, Quad, Rect, TextureId, Trans
 use rowl_render::{Camera, SceneView, Sprite};
 use rowl_util::Id;
 
+use rowl_video::is_video;
+
 use crate::cast::{AHEAD, Cast, Look, Manner, Voice, files, held, now as spoken};
+use crate::films::Showing;
 use crate::play::Play;
 
 /// How many blocks a picture falls into, sideways and down.
@@ -34,6 +37,8 @@ struct Birth {
     since: Option<Duration>,
     /// It was there all along, for all the player knows.
     old: bool,
+    /// It really was: the player came back to it.
+    past: bool,
 }
 
 /// Something that happens once. It begins when it is seen for the first time.
@@ -148,6 +153,8 @@ pub struct Motion {
     voice: Voice,
     /// In how many seconds an image is followed by the next one.
     next: Option<f32>,
+    /// Nothing moves without need.
+    quiet: bool,
     /// When it was drawn last.
     last: Duration,
     /// The vignette whose picture was made last.
@@ -197,6 +204,7 @@ impl Motion {
     pub fn refresh(&mut self, play: &Play, image: impl Fn(&str) -> Found) -> Option<DrawList> {
         let mut motions = play.motions().cloned().unwrap_or_default();
         let quiet = play.settings().reduced_motion;
+        self.quiet = quiet;
         if quiet {
             calm(&mut motions);
         }
@@ -278,6 +286,7 @@ impl Motion {
             let birth = Birth {
                 since: None,
                 old: again,
+                past: again,
             };
             self.born.entry(id).or_insert(birth);
         }
@@ -442,6 +451,44 @@ impl Motion {
     /// Whether the scene before is still seen.
     pub fn changes(&self) -> bool {
         self.changes
+    }
+
+    /// The videos that are seen, from back to front.
+    pub(crate) fn films(&self, now: Duration) -> Vec<Showing> {
+        let mut films = Vec::new();
+        for sprite in &self.view.sprites {
+            let known = sprite.object.and_then(|id| Some((id, self.born.get(&id)?)));
+            let slid = self.slid(sprite, now);
+            let Some((object, birth)) = known.filter(|_| slid.color[3] > 0.0) else {
+                continue;
+            };
+            let time = birth
+                .since
+                .map_or(Duration::ZERO, |since| now.saturating_sub(since));
+            for piece in self.pieces(&slid, now) {
+                let image = piece.sprite.image;
+                if !is_video(&image) {
+                    continue;
+                }
+                let own = self.motions.videos.get(&object);
+                let own = own.filter(|_| image == sprite.image);
+                let video = own.copied().unwrap_or_default();
+                // Whoever comes back to a video that the story waits for sees it again.
+                let over = birth.past && !video.looped && !video.goes_on;
+                films.push(Showing {
+                    image,
+                    object,
+                    time: if over {
+                        f64::INFINITY
+                    } else {
+                        time.as_secs_f64()
+                    },
+                    held: self.quiet && video.looped,
+                    video,
+                });
+            }
+        }
+        films
     }
 
     /// Images that are seen now or will be soon, but are not in the view of the scene.

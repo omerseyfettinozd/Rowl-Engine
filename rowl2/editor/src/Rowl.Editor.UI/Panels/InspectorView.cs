@@ -395,7 +395,7 @@ public sealed class FieldView : UserControl
                 row.Children.Add(hear);
                 Follow(field, nameof(field.Text), hear.Refresh);
             }
-            Carried.Accept(row, _ => true, tiles => tiles is [var one] && one.Kind == kind, (_, tiles) => field.Take(tiles[0].Asset), _ => paths => field.TakeFileAsync(paths[0]));
+            Carried.Accept(row, _ => true, tiles => tiles is [var one] && field.Takes(one.Kind), (_, tiles) => field.Take(tiles[0].Asset), _ => paths => field.TakeFileAsync(paths[0]));
         }
         row.Children.Add(pick);
         return row;

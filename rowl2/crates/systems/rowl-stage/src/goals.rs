@@ -5,11 +5,11 @@ use std::time::Duration;
 
 use rowl_frame::DrawList;
 use rowl_platform::local_time;
-use rowl_render::Images;
 use rowl_schema::{Achievement, Value};
 use rowl_ui::Data;
 use rowl_util::Id;
 
+use crate::films::Pictures;
 use crate::menus::{always, find};
 use crate::play::Play;
 use crate::screen::ScreenView;
@@ -159,7 +159,7 @@ impl Card {
         list: &mut DrawList,
         now: Duration,
         size: [u32; 2],
-        images: &Images,
+        images: &Pictures,
     ) {
         let Some(shown) = &mut self.shown else {
             return;

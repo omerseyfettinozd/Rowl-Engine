@@ -426,9 +426,9 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         IsBusy = true;
         try
         {
-            var done = await AssetImport.RunAsync(Services.Commands, paths, "");
+            var done = await AssetImport.RunAsync(Services.Commands, paths, "", text => Notice = text);
             var told = AssetsViewModel.InWords(done);
-            var images = (await Services.Project.AssetsAsync()).Where(one => one.Kind == "image").ToDictionary(one => one.Asset);
+            var images = (await Services.Project.AssetsAsync()).Where(one => one.Kind is "image" or "video").ToDictionary(one => one.Asset);
             await UseAsync([.. done.Assets.Where(images.ContainsKey)], where, done.Names, sheet, layer);
             Notice ??= told;
         }

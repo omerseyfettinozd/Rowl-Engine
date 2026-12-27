@@ -23,6 +23,6 @@ Rowl'un eski sürümüyle yapılmış bir projeyi açarsan dönüştürülmüş 
 ## Nereden devam etmeli
 
 - Hikâyeyi yazmak: [Yazmak](write.md) ve [Sahneler ve yollar](flow.md)
-- Görüntü ve ses: [Sahneyi kurmak](stage.md), [Karakterler](characters.md), [Ses](sound.md)
+- Görüntü ve ses: [Sahneyi kurmak](stage.md), [Karakterler](characters.md), [Ses](sound.md), [Video](video.md)
 - Oyunun hatırlaması: [Değişkenler ve koşullar](variables.md)
 - Oyunu vermek: [Dışa aktarma](export.md)

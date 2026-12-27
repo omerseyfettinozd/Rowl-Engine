@@ -62,6 +62,60 @@ public sealed class AssetTests : IDisposable
 
     private static async Task Becomes(AssetsViewModel assets, string seen) => await Until(() => Seen(assets) == seen, $"{seen}, and not {Seen(assets)}");
 
+    /// <summary>A video of one second, as other programs make them.</summary>
+    private string Film(string name, params string[] how)
+    {
+        var path = Path.Combine(outside, name);
+        var start = new System.Diagnostics.ProcessStartInfo("ffmpeg", ["-v", "error", "-y", .. how, path]) { RedirectStandardError = true };
+        using var program = System.Diagnostics.Process.Start(start)!;
+        var said = program.StandardError.ReadToEnd();
+        program.WaitForExit();
+        Assert.True(program.ExitCode == 0, said);
+        return path;
+    }
+
+    [Fact]
+    public void Videos_of_any_kind_become_those_that_every_device_can_show() => With(async (shell, assets) =>
+    {
+        string[] steps = ["-f", "lavfi", "-i", "testsrc=s=320x180:d=1:r=10"];
+        string[] clear = ["-f", "lavfi", "-i", "color=red:s=96x64:d=1:r=10,format=yuva420p,geq=lum='p(X,Y)':cb='p(X,Y)':cr='p(X,Y)':a='if(lt(X,48),255,0)'"];
+        await assets.ImportAsync(
+        [
+            Film("Açılış.mp4", [.. steps, "-f", "lavfi", "-i", "sine=d=1", "-c:v", "mpeg4", "-c:a", "aac"]),
+            Film("ghost.webm", [.. clear, "-c:v", "libvpx-vp9"]),
+            Film("wave.gif", [.. steps]),
+            Film("only-sound.mp4", ["-f", "lavfi", "-i", "sine=d=1", "-c:a", "aac"]),
+            Write("broken.mov", "x"u8.ToArray()),
+        ]);
+        await Until(() => assets.IsSettled && assets.Current is not null, "the first one is selected");
+        Assert.Equal("videos", assets.Folder);
+        Assert.Equal(["acilis.webm", "ghost.webm", "wave.webm"], assets.Tiles.Select(tile => tile.Name).Order());
+        Assert.All(assets.Tiles, tile => Assert.Equal(("video", "Film"), (tile.Kind, tile.Icon)));
+        Assert.Contains("only-sound.mp4", assets.Notice);
+        Assert.Contains("broken.mov", assets.Notice);
+        Assert.EndsWith(Words.Get("Film.Broken"), assets.Notice);
+        string Inside(string name) => System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(assets.FileOf(Tile(assets, name).Asset)));
+        Assert.Contains("A_OPUS", Inside("acilis.webm"));
+        Assert.DoesNotContain("ROWL_ALPHA", Inside("acilis.webm"));
+        Assert.Contains("ROWL_ALPHA", Inside("ghost.webm"));
+
+        // What is ready stays as it is, byte for byte.
+        var many = assets.Tiles.Count;
+        await assets.ImportAsync([assets.FileOf(Tile(assets, "ghost.webm").Asset)]);
+        await Until(() => assets.IsSettled, "the answer");
+        Assert.Null(assets.Notice);
+        Assert.Equal(many, assets.Tiles.Count);
+
+        // As a cutscene it fills the picture.
+        assets.Choose([Tile(assets, "acilis.webm")]);
+        var offer = assets.Offers().Single(one => one.Name == Words.Get("Assets.ToScene")).Inside!.Single(one => one.Name == Words.Get("Assets.AsCutscene"));
+        offer.Run!();
+        await Until(() => shell.Services!.Selection.Object is not null, "the new object");
+        var scene = await shell.Services!.Project.SceneAsync(GameFolder.Scene);
+        var made = scene.Objects.Single(one => one.Id == shell.Services.Selection.Object);
+        Assert.Equal(["rowl.transform", "rowl.sprite", "rowl.video"], made.Components.Select(one => one.Type));
+    });
+
     [Fact]
     public void Files_come_in_one_step_and_are_seen_at_once() => With(async (shell, assets) =>
     {

@@ -13,7 +13,7 @@ use rowl_util::Id;
 use crate::curve::Curve;
 use crate::flipbook::Flipbook;
 use crate::motions::{
-    CameraMove, Change, Direction, Effect, Flash, Glide, Motions, Part, Role, Tint, Vignette,
+    CameraMove, Change, Direction, Effect, Flash, Glide, Motions, Part, Role, Tint, Video, Vignette,
 };
 use crate::shake::Shake;
 use crate::track::{Animation, Channel, Key, Repeat, Track};
@@ -61,8 +61,17 @@ impl Module for AnimModule {
             "rowl.transition",
             "rowl.sprite",
             "rowl.character",
+            "rowl.video",
         ];
-        let [transform, animation, camera, transition, sprite, character] = names;
+        let [
+            transform,
+            animation,
+            camera,
+            transition,
+            sprite,
+            character,
+            video,
+        ] = names;
         let fields = Fields {
             enter: registrar.field(transform, "enter")?,
             exit: registrar.field(transform, "exit")?,
@@ -85,8 +94,12 @@ impl Module for AnimModule {
             flipbook: registrar.field(sprite, "flipbook")?,
             definition: registrar.field(character, "definition")?,
             expression: registrar.field(character, "expression")?,
+            again: registrar.field(video, "loop")?,
+            gain: registrar.field(video, "gain")?,
+            end: registrar.field(video, "end")?,
+            skip: registrar.field(video, "skip")?,
         };
-        let mut kinds = [None; 6];
+        let mut kinds = [None; 7];
         let mut access = Access::new().writes_res::<Motions>();
         for (kind, name) in kinds.iter_mut().zip(names) {
             let found = registrar.lookup(name)?;
@@ -138,10 +151,14 @@ struct Fields {
     flipbook: Field<Value>,
     definition: Field<Option<Id>>,
     expression: Field<String>,
+    again: Field<bool>,
+    gain: Field<f64>,
+    end: Field<String>,
+    skip: Field<bool>,
 }
 
 struct Collect {
-    /// Transform, animation, camera, transition, sprite and character, each with its query.
+    /// Transform, animation, camera, transition, sprite, character and video, each with its query.
     kinds: Vec<ComponentTypeId>,
     queries: Vec<PreparedQuery>,
     fields: Fields,
@@ -453,6 +470,18 @@ impl System for Collect {
                     4 => {
                         let book = data.json(fields.flipbook).and_then(Flipbook::read);
                         motions.flipbooks.extend(book.map(|book| (id, book)));
+                    }
+                    6 => {
+                        let gain = real(data.read(fields.gain)).unwrap_or(1.0);
+                        let video = Video {
+                            looped: data.read(fields.again).unwrap_or(false),
+                            gain: gain.clamp(0.0, 1.0),
+                            goes_on: data.read(fields.end) != Some("stay"),
+                            skip: data.read(fields.skip).unwrap_or(true),
+                        };
+                        // What never ends has no end to go on from.
+                        let goes_on = video.goes_on && !video.looped;
+                        motions.videos.insert(id, Video { goes_on, ..video });
                     }
                     _ => {
                         let role = Role {

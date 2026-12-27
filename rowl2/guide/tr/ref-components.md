@@ -252,13 +252,24 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 | Kenar karartma › Şiddet | `vignette.intensity` | `float` 0–1 | `0` |
 | Kenar karartma › Yarıçap | `vignette.radius` | `float` 0–1 | `0.75` |
 
+## Video
+
+`rowl.video`: Nesnenin resmi bir videoysa: sesi, döngüsü, atlanıp atlanamayacağı ve bitince ne olacağı.
+
+| Alan | Yazılışı | Tür | Olağan |
+|---|---|---|---|
+| Döngü | `loop` | `bool` | `false` |
+| Ses düzeyi | `gain` | `float` 0–1 | `1` |
+| Bitince | `end` | `enum`: `next`, `stay` | `next` |
+| Atlanabilir | `skip` | `bool` | `true` |
+
 ## Türler
 
 | Tür | Ne |
 |---|---|
 | `any` | Herhangi bir değer; türü değişkeninkiyle aynı olmalı. |
 | `asset:audio` | Projedeki bir ses: `asset:audio/rain.ogg` |
-| `asset:image` | Projedeki bir resim: `asset:images/town.png` |
+| `asset:image` | Projedeki bir resim: `asset:images/town.png` ya da bir video: `asset:videos/opening.webm` |
 | `asset:script` | Projedeki bir betik: `asset:scripts/shop.luau` |
 | `bool` | `true` ya da `false` |
 | `color` | Renk: `#RRGGBB`; sona eklenen iki hane opaklıktır |

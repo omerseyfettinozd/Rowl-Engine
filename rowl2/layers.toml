@@ -122,6 +122,10 @@ layer = 2
 
 [crates.rowl-video]
 layer = 2
+engine_names = []
+internal = []
+# unsafe: calls rav1d through the interface it has for C
+unsafe_modules = ["src/av1.rs"]
 
 [crates.rowl-a11y]
 layer = 2

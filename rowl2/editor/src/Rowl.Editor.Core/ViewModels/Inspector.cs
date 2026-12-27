@@ -114,13 +114,13 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     {
         try
         {
-            var done = await AssetImport.RunAsync(Services.Commands, [path], "");
+            var done = await AssetImport.RunAsync(Services.Commands, [path], "", text => Notice = text);
             Notice = AssetsViewModel.InWords(done);
             if (done.Assets is not [var asset] || IsClosed)
             {
                 return null;
             }
-            var fits = (await Services.Project.AssetsAsync()).Any(one => one.Asset == asset && (one.Kind == type || $"asset:{one.Kind}" == type));
+            var fits = (await Services.Project.AssetsAsync()).Any(one => one.Asset == asset && (one.Kind == type || AssetEntry.Fits(one.Kind, type)));
             Notice = fits ? Notice : Words.Get("Inspector.OtherKind");
             return fits ? asset : null;
         }
@@ -390,6 +390,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         "file.part.slides" or "file.part.waiting" or "file.part.ground" => "Sliders",
         "rowl.choice" => "Choice",
         "rowl.hotspot" => "Hotspot",
+        "rowl.video" => "Film",
         "rowl.music" => "Music",
         "rowl.sound" or "rowl.ambience" => "Sound",
         "rowl.script" => "Code",
@@ -478,7 +479,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                 "font" => FontNames.All(await Services.Project.AssetsAsync()).Select(name => ("Edit", name, name, "")),
                 "ref:scene" => outline?.Scenes.Select(one => ("Image", one.Id, one.Title, outline.Chapters.FirstOrDefault(chapter => chapter.Id == one.Chapter)?.Title ?? "")) ?? [],
                 var type when type.StartsWith("asset:", StringComparison.Ordinal) => (await Services.Project.AssetsAsync())
-                    .Where(one => one.Kind == type["asset:".Length..]).Select(one => (IconOfAsset(one.Kind), one.Asset, one.Name, one.Folder)),
+                    .Where(one => AssetEntry.Fits(one.Kind, type)).Select(one => (IconOfAsset(one.Kind), one.Asset, one.Name, one.Folder)),
                 _ => [],
             };
         }
@@ -505,12 +506,12 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             query => list.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase))
                 .Select(one => new PaletteItem(one.Icon, one.Name, one.Detail, "", () => Take(one.Value))
                 {
-                    Picture = field.Type == "asset:image" ? AssetEntry.FileOf(Services.Project.Folder, one.Value) : null,
+                    Picture = field.Type == "asset:image" && !AssetEntry.IsFilm(one.Value) ? AssetEntry.FileOf(Services.Project.Folder, one.Value) : null,
                 }),
             () => { })));
     }
 
-    private static string IconOfAsset(string? kind) => kind switch { "audio" => "Sound", "script" => "Code", _ => "Image" };
+    private static string IconOfAsset(string? kind) => kind switch { "audio" => "Sound", "video" => "Film", "script" => "Code", _ => "Image" };
 }
 
 /// <summary>One component: its name and all values in it, those deep inside too.</summary>

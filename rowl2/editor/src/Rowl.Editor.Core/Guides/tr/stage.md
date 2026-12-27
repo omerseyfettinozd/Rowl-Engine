@@ -7,6 +7,7 @@
 Artı düğmesine bas ya da dosyayı sahneye bırak. Bilgisayarından sürüklediğin dosya önce projeye kopyalanır. Tanınan biçimler:
 
 - Resim: PNG, JPEG, WebP
+- Video: MP4, MOV, MKV, WebM, GIF ve ötekiler, bkz. [Video](video.md)
 - Ses: Ogg Vorbis, Opus, MP3, WAV, FLAC
 - Yazı tipi: TTF, OTF, TTC
 

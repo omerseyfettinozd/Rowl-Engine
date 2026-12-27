@@ -18,5 +18,5 @@ pub use track::{Animation, Channel, Key, Pose, Repeat, Track};
 
 mod motions;
 pub use motions::{
-    CameraMove, Change, Direction, Effect, Flash, Glide, Motions, Part, Role, Tint, Vignette,
+    CameraMove, Change, Direction, Effect, Flash, Glide, Motions, Part, Role, Tint, Video, Vignette,
 };

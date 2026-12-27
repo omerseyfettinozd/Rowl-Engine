@@ -1,11 +1,34 @@
 [package]
 name = "rowl-video"
-description = "Cutscene video."
+description = "Videos as pictures that change: cutscenes, backgrounds and characters."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[features]
+default = ["av1"]
+# The decoder for everything but browsers. Without it a game shows its videos nowhere else.
+av1 = ["dep:rav1d"]
+# Several times as fast on x86, but whoever builds it needs the program nasm. On ARM the usual C
+# compiler is enough, so there it is always on.
+nasm = ["av1", "rav1d/asm"]
+
+[dependencies]
+matroska-demuxer.workspace = true
+tracing.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rav1d = { workspace = true, optional = true }
+
+[target.'cfg(all(target_arch = "aarch64", not(windows)))'.dependencies]
+rav1d = { workspace = true, optional = true, features = ["asm", "asm_arm64_dotprod", "asm_arm64_i8mm"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "Document", "HtmlCanvasElement", "HtmlMediaElement", "HtmlVideoElement", "ImageData", "MediaError", "Url", "Window"] }
 
 [lints]
 workspace = true

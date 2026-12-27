@@ -340,7 +340,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         try
         {
-            var done = await AssetImport.RunAsync(open.Commands, paths, "");
+            var done = await AssetImport.RunAsync(open.Commands, paths, "", text => Notice = text);
             Notice = AssetsViewModel.InWords(done) ?? Words.Get("Assets.Taken", done.Assets.Count);
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)

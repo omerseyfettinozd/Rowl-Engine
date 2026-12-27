@@ -54,7 +54,7 @@ internal static class UsesList
     /// <summary>Lets somebody choose an image of the project.</summary>
     public static async Task PickImageAsync(IEditorServices services, Func<bool> isClosed, Action<string> tell, Action<AssetEntry> take)
     {
-        var images = (await services.Project.AssetsAsync()).Where(one => one.Kind == "image").ToList();
+        var images = (await services.Project.AssetsAsync()).Where(one => one.Kind is "image" or "video").ToList();
         if (isClosed())
         {
             return;
@@ -67,7 +67,7 @@ internal static class UsesList
         services.Events.Publish(new PickAsked(new ChoiceList(
             Words.Get("Scene.PickImage"),
             query => images.Where(one => one.Asset.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-                .Select(one => new PaletteItem("Image", one.Name, one.Folder, "", () => take(one)) { Picture = AssetEntry.FileOf(services.Project.Folder, one.Asset) }),
+                .Select(one => new PaletteItem(AssetTile.IconOf(one.Kind), one.Name, one.Folder, "", () => take(one)) { Picture = AssetEntry.IsFilm(one.Asset) ? null : AssetEntry.FileOf(services.Project.Folder, one.Asset) }),
             () => { })));
     }
 }

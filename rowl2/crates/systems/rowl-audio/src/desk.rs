@@ -305,6 +305,7 @@ impl Desk {
                     stream.channel == channel && channel != Channel::Music
                 });
             }
+            Order::Hush(channel, slot) => self.hush(channel, slot),
             Order::DropWaiting => self.leave(0.0, false, |stream| {
                 stream.waits && stream.feed.played.load(Ordering::Relaxed) == 0
             }),
@@ -400,6 +401,7 @@ impl Desk {
             gain: bed.gain,
             pitch: 1.0,
             delay: 0.0,
+            from: 0.0,
             speaks: false,
             slot: None,
         };
@@ -456,6 +458,7 @@ impl Desk {
             gain: music.gain,
             pitch: 1.0,
             delay: 0.0,
+            from: 0.0,
             speaks: false,
             slot: None,
         };
@@ -468,9 +471,7 @@ impl Desk {
 
     fn play(&mut self, sound: &Sound) {
         if let Some(slot) = sound.slot {
-            let same =
-                |stream: &Stream| stream.slot == Some(slot) && stream.channel == sound.channel;
-            self.leave(SOFT, false, same);
+            self.hush(sound.channel, slot);
         }
         // More would not be heard anyway.
         if self.streams.len() >= VOICES {
@@ -479,10 +480,16 @@ impl Desk {
         }
         let entry = Entry {
             wait: sound.delay,
-            fade: 0.0,
+            // In the middle of a file it would begin with a click.
+            fade: if sound.from > 0.0 { SOFT } else { 0.0 },
             equal: false,
         };
-        self.start(sound, None, &entry);
+        self.start_at(sound, None, &entry, sound.from, true);
+    }
+
+    fn hush(&mut self, channel: Channel, slot: u32) {
+        let same = |stream: &Stream| stream.slot == Some(slot) && stream.channel == channel;
+        self.leave(SOFT, false, same);
     }
 
     fn file(&mut self, asset: &str) -> Result<File, String> {
@@ -515,7 +522,7 @@ impl Desk {
         self.start_at(sound, long, entry, 0.0, true)
     }
 
-    /// Makes a voice; tells its id. A long one has a filter, begins at any time, and may go around.
+    /// Makes a voice; tells its id. A long one has a filter and may go around.
     fn start_at(
         &mut self,
         sound: &Sound,
@@ -545,11 +552,12 @@ impl Desk {
         let ahead = AHEAD[usize::from(long.is_none())];
         let (ring, heard) = RingBuffer::new(frames(ahead, rate) as usize * 2);
         let feed = Arc::<Feed>::default();
-        let mut from = 0.0;
+        let from = if at > 0.0 && decoder.jump(at) {
+            at
+        } else {
+            0.0
+        };
         if is_music {
-            if at > 0.0 && decoder.jump(at) {
-                from = at;
-            }
             let place = Place {
                 asset: sound.asset.clone(),
                 feed: Arc::clone(&feed),

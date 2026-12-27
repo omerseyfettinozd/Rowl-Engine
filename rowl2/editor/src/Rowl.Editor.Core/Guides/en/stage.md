@@ -7,6 +7,7 @@ The {{Panel.Scene}} panel shows the scene as the player sees it. A picture, a ch
 Press the plus button or drop a file onto the scene. A file you drag from your computer is copied into the project first. Accepted formats:
 
 - Picture: PNG, JPEG, WebP
+- Video: MP4, MOV, MKV, WebM, GIF, and others, see [Video](video.md)
 - Sound: Ogg Vorbis, Opus, MP3, WAV, FLAC
 - Font: TTF, OTF, TTC
 
