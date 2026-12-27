@@ -22,7 +22,7 @@ Chaple'ın kararı (2026-12-27): kitaptaki hikâyeler kullanılır, yorum katıl
 
 ## Görünüş
 
-Karanlık, yetişkin bir el yazması. Çocuksu değil.
+Karanlık, yetişkin, siyah-beyaz bir manga. Çocuksu değil.
 
 - **Çerçeve, süslü harf, simge, eşya:** Inkloop Rune'un kalemi (MIT), koyulaştırılmış renklerle. Onun insan ve köy çizimleri kullanılmaz.
 - **Karakter ve arka plan:** FLUX.2 klein 4B (Apache 2.0). Üslup siyah-beyaz, karanlık manga paneli; bkz. [resim dili](decameron-resim-dili.md).

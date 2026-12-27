@@ -26,7 +26,7 @@ Model kendi başına hep simetrik ve düzgün yüz çiziyor; istemde "çirkin" d
 1. **Kaynak resim gerçek bir insanın çizimi olsun** (`-r`). Kadınlar için Dürer, *Sanatçının annesi*, 1514; erkekler için Hollar'ın Leonardo'dan grotesk başları, Met [360781](https://www.metmuseum.org/art/collection/search/360781) ve [360756](https://www.metmuseum.org/art/collection/search/360756). Hepsi kamu malı.
 2. **Küçük çiz:** yakın plan 640–768 piksel, sahne 1024x800 ya da 1408x704. Büyük çizilince çizgi incelir, yüz pürüzsüzleşir.
 3. **Kusurları tek tek yaz:** "long crooked nose with a bump, one eye lower than the other, sunken dark sockets, wide cracked mouth pulled to one side". Kadınlarda buna "young, feminine but gaunt" eklenir; yoksa yaşlı ve erkeksi çıkıyor.
-4. **`murekkep.py --boz 1.5`:** grileri atar, çizgiyi titretir, yüz oranlarını hafifçe yamultur. Onaylanan üst sınır belli olana kadar değer 1,5.
+4. **`murekkep.py --boz 1.5`:** grileri atar, çizgiyi titretir, yüz oranlarını hafifçe yamultur. Chaple bu değeri onayladı (27 Aralık 2026).
 
 Aynı kişinin yeni resmi, o kişinin onaylı **ham** resmi kaynak gösterilerek çizilir (mürekkepten geçmiş hâli değil).
 
@@ -39,12 +39,8 @@ Aynı kişinin yeni resmi, o kişinin onaylı **ham** resmi kaynak gösterilerek
 
 ## Araçlar
 
-Model FLUX.2 klein 4B (Apache 2.0). Betikler, kaynak resimler, istemler ve ham çizimler oyun klasöründe `cizim/manga` altında: `uret.sh` (kart serbest, işlemci boost kapalı, fan son hız), `ciz.sh`, `murekkep.py`, `panel.py`, `kaynak/`, `istem/` (y4.sh en yeni), `ham/`. Örnek sayfa: `cizim/manga/sayfa.jpg`.
+Model FLUX.2 klein 4B (Apache 2.0). Betikler, bütün istemler, kaynak resimler ve ham çizimler: [decameron-cizim](decameron-cizim/README.md). `sayfa.sh` onaylı örnek sayfayı sıfırdan üretir.
 
-```bash
-uret.sh bash istem/y4.sh
-murekkep.py ham/k6.png k6-m.png --boz 1.5
-panel.py sayfa.jpg
-```
+![Onaylı örnek sayfa](decameron-cizim/ornek-sayfa.jpg)
 
 Dayanaklar: [manga kalemleri ve çizgi](https://www.tcj.com/the-artists-touch-and-drawing-tools-a-history-of-changes-in-manga-expression/), [Miura'nın tarama ve beyaz kullanımı](https://madegooddesigns.com/kentaro-miura/) (ikinci el), [Inoue'de ifade](https://www.yokogaomag.com/editorial/vagabond-takehiko-inoues-mastery-of-expression).
