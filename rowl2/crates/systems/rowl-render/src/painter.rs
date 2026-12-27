@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_basis::{Level, Target};
-use rowl_frame::{Blend, DrawList, ImagePart, TextureId, Viewport};
+use rowl_frame::{Blend, DrawList, ImagePart, Quad, Rect, TextureId, Viewport};
 
 use crate::error::RenderError;
 use crate::filter::Glasses;
@@ -60,6 +60,8 @@ pub struct Painter {
     mesh: Mesh,
     /// Made when a scene is seen through a filter for the first time.
     glasses: Option<Glasses>,
+    /// What came of asking for the format of large images.
+    small: Option<Option<Target>>,
 }
 
 impl Painter {
@@ -107,6 +109,7 @@ impl Painter {
             vertices: vertex_buffer(device, 1024),
             mesh: Mesh::default(),
             glasses: None,
+            small: None,
             layout,
             sampler,
         })
@@ -125,6 +128,55 @@ impl Painter {
         self.hold(gpu, id, &view, [1.0, 1.0]);
         self.partial.remove(&id);
         Ok(())
+    }
+
+    /// The format in which large images take a quarter of the memory, if there is one that works.
+    pub(crate) fn small_images(&mut self, gpu: &Gpu) -> Option<Target> {
+        if let Some(known) = self.small {
+            return known;
+        }
+        let found = gpu.small_images().find(|target| {
+            let works = !gpu.may_lie() || self.shows(gpu, *target);
+            if !works {
+                tracing::warn!("the driver does not know {target:?}, but says it does");
+            }
+            works
+        });
+        *self.small.insert(found)
+    }
+
+    /// Draws a white image of this format and looks whether it is seen.
+    fn shows(&mut self, gpu: &Gpu, target: Target) -> bool {
+        const TRIAL: TextureId = TextureId(u64::MAX);
+        let white: [u8; 16] = match target {
+            // Every pixel of the block has the colour behind these two bytes.
+            Target::Astc => {
+                let mut block = [255; 16];
+                block[0] = 252;
+                block[1] = 253;
+                block
+            }
+            // Solid, then two white halves.
+            Target::Etc2 => [255, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0],
+            Target::Bc7 | Target::Rgba => return true,
+        };
+        let size = [4; 2];
+        let level = (size, white.to_vec());
+        let seen = self
+            .set_ready(gpu, TRIAL, target, &[level], size)
+            .and_then(|()| {
+                let picture = Picture::new(gpu, size)?;
+                let whole = Rect::new(0.0, 0.0, 4.0, 4.0);
+                let list = DrawList {
+                    size: [4.0; 2],
+                    quads: vec![Quad::image(whole, TRIAL)],
+                    filter: None,
+                };
+                self.paint(gpu, &picture, &list);
+                picture.read(gpu)
+            });
+        self.remove_image(TRIAL);
+        seen.is_ok_and(|pixels| pixels.iter().all(|part| *part > 200))
     }
 
     /// Adds an image that is ready for the card, of which only `shown` pixels are the picture.
@@ -455,4 +507,25 @@ fn pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_format_that_works_is_found_to_work() {
+        let gpu = pollster::block_on(Gpu::without_window()).unwrap();
+        let mut painter = Painter::new(&gpu).unwrap();
+        for target in gpu.small_images() {
+            assert!(painter.shows(&gpu, target), "{target:?}");
+        }
+        assert_eq!(painter.small_images(&gpu), gpu.small_images().next());
+        // One that the card was not asked for is refused, and black.
+        for target in [Target::Astc, Target::Etc2] {
+            if gpu.small_images().all(|known| known != target) {
+                assert!(!painter.shows(&gpu, target), "{target:?}");
+            }
+        }
+    }
 }

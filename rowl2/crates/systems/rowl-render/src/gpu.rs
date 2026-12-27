@@ -152,12 +152,19 @@ impl Gpu {
         })
     }
 
-    /// The format in which large images take a quarter of the memory, if the card knows one.
-    pub(crate) fn small_images(&self) -> Option<Target> {
+    /// The formats in which large images take a quarter of the memory, as far as the driver says
+    /// that it knows them, best first.
+    pub(crate) fn small_images(&self) -> impl Iterator<Item = Target> + use<> {
         let known = self.device.features();
-        let mut all = small_images().into_iter();
-        all.find(|(kind, _)| known.contains(*kind))
+        let all = small_images().into_iter();
+        all.filter(move |(kind, _)| known.contains(*kind))
             .map(|(_, target)| target)
+    }
+
+    /// Whether the driver may say more than is true. With OpenGL ES nobody checks it, and an image
+    /// that it refuses is black without a word.
+    pub(crate) fn may_lie(&self) -> bool {
+        cfg!(not(target_arch = "wasm32")) && self.adapter.get_info().backend == wgpu::Backend::Gl
     }
 
     pub(crate) fn longest_side(&self) -> u32 {

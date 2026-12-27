@@ -136,7 +136,7 @@ impl Images {
             }
         }
         let new = Vec::from_iter(new);
-        let (small, most) = (gpu.small_images(), gpu.longest_side());
+        let (small, most) = (painter.small_images(gpu), gpu.longest_side());
         let read = |name: &&str| read(name).and_then(|file| unpack(&file, small, most));
         let mut failed = Vec::new();
         for (name, ready) in new.iter().zip(in_parallel(&new, read)) {
