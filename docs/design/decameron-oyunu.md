@@ -6,7 +6,7 @@
 
 Floransa, 1348. Veba şehri boşaltıyor. Yedi kadın ve üç erkek Santa Maria Novella'da buluşup tepedeki bir villaya kaçıyor; on gün boyunca her gün on hikâye anlatıyorlar.
 
-- **Defter ana menüdür.** 10 gün, 100 sayfa. Oynanan hikâyenin sayfası süslenir, boyanır ve altın varaklanır.
+- **Defter ana menüdür.** 10 gün, 100 sayfa. Oynanan hikâyenin sayfası karakalem taslaktan mürekkepli çizime döner.
 - **Her hikâye ayrı bir oyundur:** kendi oyun türü ve motorun öne çıkan bir özelliği. Uzunluğu hikâye belirler; kısaltma yapılmaz.
 - **Çerçeve hikâye kitaptaki gibi ilerler:** her günün kralı ya da kraliçesi, konusu, şarkısı ve sonunda Floransa'ya dönüş.
 
