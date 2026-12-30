@@ -11,6 +11,7 @@
 | Android'de gezinme çubuğu açık kalıyordu | Oyun ekranın bir şeridini kaybediyordu |
 | Başka sürümden kalma oynatıcıyla oyun çıkarılıyordu | Yağmur gibi yeni özellikler oyunda sessizce eksik kalıyordu |
 | Sahne önizlemesi başka sahneye giden seçenekleri göstermiyordu | Yazar seçeneklerini eksik görüyordu |
+| Linux'ta `~/.config` ya da `Belgeler` klasörü henüz yoksa editör yanlış yere yazıyordu | Ayarlar, editörün başlatıldığı klasöre düşüyordu |
 | Duraklatma menüsünde "Çıkış" kesiliyordu | Son düğme yarım görünüyordu |
 | Projeden çıkınca kartının resmi yenilenmiyordu | Ana sayfada eski resim kalıyordu |
 | Yazı kutusu ve kaydırma çubuğu menüleri İngilizceydi | Türkçe editörde Cut / Copy / Paste |

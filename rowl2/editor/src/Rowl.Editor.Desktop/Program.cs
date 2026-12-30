@@ -67,7 +67,7 @@ internal sealed class DesktopPlatform : IPlatform
     public bool IsTouch => false;
 
     public IProjectPicker Projects { get; } = new FolderPicker(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Rowl"));
+        Path.Combine(Folder(Environment.SpecialFolder.MyDocuments), "Rowl"));
 
     public string Own => Home;
 
@@ -84,7 +84,14 @@ internal sealed class DesktopPlatform : IPlatform
 
     public IEnumerable<IStyle> Styles => AvaloniaEditHost.Styles;
 
-    private static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "rowl-editor");
+    private static string Home => Path.Combine(Folder(Environment.SpecialFolder.ApplicationData), "rowl-editor");
+
+    /// <summary>
+    /// The path also when nobody has made the folder yet, as for a new user on Linux. Without this it is
+    /// empty there, and everything would land in the folder that the editor was started in.
+    /// </summary>
+    private static string Folder(Environment.SpecialFolder folder) =>
+        Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
 
     private static TextFile Kept(string name) => new(Path.Combine(Home, name));
 }
