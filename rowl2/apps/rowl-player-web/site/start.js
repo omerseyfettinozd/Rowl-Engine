@@ -6,6 +6,7 @@
     en: {
       file: "A browser plays this game only from a web server. Upload this folder to a site.",
       old: "This browser is too old for the game. Update it, or try another one.",
+      draw: "This browser cannot use the graphics card. Turn on hardware acceleration in its settings, or try another browser.",
       load: "The game could not be loaded. Look whether you are connected, and try again.",
       broke: "The game has stopped. What you reached was kept.",
       over: "The game is over.",
@@ -16,6 +17,7 @@
     tr: {
       file: "Tarayıcı bu oyunu yalnız bir web sunucusundan oynatır. Bu klasörü bir siteye yükle.",
       old: "Bu tarayıcı oyun için fazla eski. Güncelle ya da başka bir tarayıcı dene.",
+      draw: "Bu tarayıcı ekran kartını kullanamıyor. Ayarlarından donanım hızlandırmayı aç ya da başka bir tarayıcı dene.",
       load: "Oyun yüklenemedi. Bağlantına bakıp yeniden dene.",
       broke: "Oyun durdu. Geldiğin yer saklandı.",
       over: "Oyun kapandı.",
@@ -96,6 +98,14 @@
     window.rowlSay("old");
     return;
   }
+  // It knows how to draw, but may not on this device.
+  var card = document.createElement("canvas").getContext("webgl2");
+  if (!card) {
+    window.rowlSay("draw", "retry");
+    return;
+  }
+  var free = card.getExtension("WEBGL_lose_context");
+  if (free) free.loseContext();
   var script = document.createElement("script");
   script.type = "module";
   script.src = here + "rowl.js";
