@@ -856,7 +856,20 @@ impl Editor {
         };
         let texts = model.texts.iter().filter(|(path, _)| needed(path));
         let texts = texts.map(|(path, bytes)| (path.clone(), bytes.clone()));
-        let mut texts = texts.collect();
+        let mut texts: BTreeMap<_, _> = texts.collect();
+        if !shown.flow.next.is_empty() {
+            // The picture never leaves the scene.
+            let mut alone = shown.clone();
+            alone.flow.next.clear();
+            texts.insert(place.file.clone(), alone.to_json());
+        }
+        // An option whose scene is nowhere cannot be chosen, so these scenes are there by name.
+        for to in model.reached(&place.file) {
+            let other =
+                json!({"format": "rowl.scene/1", "id": to, "title": "", "chapter": shown.chapter});
+            let path = format!("chapters/{to}/{to}.scene.json");
+            texts.insert(path, other.to_string().into_bytes());
+        }
         let mut setup = Self::setup(files, Some(scene), speaker);
         speak(view.language.as_deref(), &mut texts, &mut setup)?;
         let play = Play::with_story(&texts, setup);

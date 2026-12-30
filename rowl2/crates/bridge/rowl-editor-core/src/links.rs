@@ -1,5 +1,5 @@
 //! What in a file is known by an id, and what points to something else.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rowl_schema::{FieldSchema, FieldType, ProjectFile, Value};
 use rowl_util::Id;
@@ -198,6 +198,29 @@ impl Model {
             _ => {}
         }
         links
+    }
+
+    /// The other scenes that something in a scene leads to, also through redirects.
+    pub(crate) fn reached(&self, file: &str) -> BTreeSet<Id> {
+        let links = self.read.get(file).map(|scene| self.links(scene));
+        let mut open: Vec<Id> = links.into_iter().flatten().map(|link| link.to).collect();
+        let (mut seen, mut scenes) = (BTreeSet::new(), BTreeSet::new());
+        while let Some(id) = open.pop() {
+            if !seen.insert(id) {
+                continue;
+            }
+            match self.scene(id) {
+                Ok((path, _)) if path == file => {}
+                Ok(_) => {
+                    scenes.insert(id);
+                }
+                Err(_) => open.extend(self.read.values().filter_map(|file| match file {
+                    ProjectFile::Redirects(all) => all.redirects.get(&id).copied(),
+                    _ => None,
+                })),
+            }
+        }
+        scenes
     }
 
     /// Every id that belongs to a file, those of its lines and options among them.

@@ -409,6 +409,44 @@ fn a_picture_shows_the_line_that_is_asked_for() {
     assert!(editor.picture(&view, size).is_ok());
 }
 
+/// Options that lead to other scenes are seen like those that lead nowhere yet.
+#[test]
+fn a_picture_shows_every_option_wherever_it_leads() {
+    const ASKS: &str = "00000000-0000-7000-8000-0000000000d1";
+    let folder = project("options");
+    let shot = |to: [Option<&str>; 2]| {
+        let option = |at: usize| {
+            let mut option = json!({"id": format!("00000000-0000-7000-8000-0000000000f{at}"),
+                "content_id": format!("00000000-0000-7000-8000-0000000001f{at}"),
+                "text": format!("Seçenek {at}")});
+            if let Some(to) = to[at] {
+                option["to"] = json!(to);
+            }
+            option
+        };
+        let mut scene: Json = serde_json::from_str(TEXT).unwrap();
+        scene["objects"].as_array_mut().unwrap().push(json!({
+            "id": "00000000-0000-7000-8000-0000000000d0", "name": "Seçim",
+            "components": [{"id": ASKS, "type": "rowl.choice",
+                "data": {"options": [option(0), option(1)]}}]}));
+        folder.write(FILE, &scene.to_string());
+        let mut view = View::of(id(SCENE));
+        view.line = Some(id(ASKS));
+        folder.open().picture(&view, [640, 360]).unwrap()
+    };
+    let free = shot([None, None]);
+    assert!(shot([Some(OTHER), None]).rgba == free.rgba);
+    assert!(shot([None, Some(OTHER)]).rgba == free.rgba);
+    assert!(shot([Some(OTHER), Some(OTHER)]).rgba == free.rgba);
+    // A scene that is not there cannot be reached in the game either.
+    let gone = "00000000-0000-7000-8000-00000000dead";
+    assert!(shot([Some(gone), None]).rgba != free.rgba);
+    // Through a redirect it is.
+    let redirects = json!({"format": "rowl.redirects/1", "redirects": {gone: OTHER}});
+    folder.write("redirects.json", &redirects.to_string());
+    assert!(shot([Some(gone), None]).rgba == free.rgba);
+}
+
 #[test]
 fn a_picture_tells_where_the_objects_are_and_tries_other_places() {
     let folder = project("place");
