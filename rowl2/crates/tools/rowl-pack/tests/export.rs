@@ -645,6 +645,25 @@ fn a_key_is_only_made_for_a_game_that_can_be_made() {
     assert!(matches!(missing, Err(ExportError::NoProject)));
 }
 
+/// A game made with it would leave out what the older engine does not know, and nobody would say so.
+#[test]
+fn a_player_of_another_version_is_not_taken() {
+    let desk = Desk::new("old-player");
+    let players = desk.0.join("players");
+    let game = project(|_| {});
+    desk.player("linux-x86_64/rowl-player", b"runs");
+    desk.player("windows-x86_64/rowl-player.exe", b"runs");
+    desk.player("windows-x86_64/rowl-setup.exe", b"installs");
+    let api = include_bytes!("../../../../api/rowl-api.json");
+    desk.player("linux-x86_64.api.json", api);
+    desk.player("windows-x86_64.api.json", b"{}");
+    assert!(ready(&game, Target::Linux, &players).is_ok());
+    for to in [Target::Windows, Target::Setup] {
+        let old = ready(&game, to, &players);
+        assert!(matches!(old, Err(ExportError::OldPlayer(of)) if of == to));
+    }
+}
+
 #[test]
 fn the_key_stays_the_same() {
     let desk = Desk::new("key");

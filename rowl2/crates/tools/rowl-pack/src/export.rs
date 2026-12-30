@@ -131,6 +131,15 @@ impl Target {
             && (self.base() == self || self.base().is_there(players))
     }
 
+    /// Whether the player is known to be of another version of the engine: `players.sh` leaves
+    /// beside each what the engine could do then.
+    fn is_old(self, players: &Path) -> bool {
+        let system = self.player().and_then(|player| player.split('/').next());
+        let then =
+            system.and_then(|system| fs::read(players.join(format!("{system}.api.json"))).ok());
+        then.is_some_and(|then| then != API)
+    }
+
     /// The one whose player this brings to somebody.
     fn base(self) -> Self {
         match self {
@@ -141,6 +150,9 @@ impl Target {
     }
 }
 
+/// What this engine can do; a file for people, but one that changes with the engine.
+const API: &[u8] = include_bytes!("../../../../api/rowl-api.json");
+
 /// Why no game was made.
 #[derive(Debug)]
 pub enum ExportError {
@@ -150,6 +162,9 @@ pub enum ExportError {
     NoProject,
     /// The engine was put together without the player for this system.
     NoPlayer(Target),
+    /// The player was made by another version of the engine, and would leave out what it does not
+    /// know.
+    OldPlayer(Target),
     /// The player is not what the engine makes.
     BadPlayer(Target),
     /// Phones do not take this name for a program.
@@ -180,6 +195,11 @@ impl fmt::Display for ExportError {
             Self::Pack(error) => write!(f, "{error}"),
             Self::NoProject => write!(f, "there is no project that can be read"),
             Self::NoPlayer(target) => write!(f, "there is no player for {}", target.name()),
+            Self::OldPlayer(target) => write!(
+                f,
+                "the player for {} is not of this version of the engine",
+                target.name()
+            ),
             Self::BadPlayer(target) => write!(f, "the player for {} is damaged", target.name()),
             Self::AppId(id) => write!(f, "`{id}` is no name such as com.example.game"),
             Self::Page => write!(f, "web/index.html has no {{{{engine}}}} or no {{{{game}}}}"),
@@ -265,11 +285,13 @@ pub fn ready(project: &Arc<dyn Storage>, to: Target, players: &Path) -> Result<(
     if is_mod(&**project) != (to == Target::Mod) {
         return Err(ExportError::NoSuch(to));
     }
-    if to.is_there(players) {
-        Ok(())
-    } else {
-        Err(ExportError::NoPlayer(to))
+    if !to.is_there(players) {
+        return Err(ExportError::NoPlayer(to));
     }
+    if to.is_old(players) || to.base().is_old(players) {
+        return Err(ExportError::OldPlayer(to));
+    }
+    Ok(())
 }
 
 /// Makes a game of the project in the folder `out`, and tells its file. `players` is the folder

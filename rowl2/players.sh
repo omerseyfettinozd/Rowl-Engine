@@ -53,6 +53,9 @@ for system in "${@:-linux}"; do
     ios) apps/rowl-player-ios/build.sh "$folder/ios" ;;
     *) echo "unknown: $system" >&2; exit 2 ;;
   esac
+  # What the engine can do now; the editor does not take a player that could do less.
+  case $system in linux | windows) made=$system-x86_64 ;; *) made=$system ;; esac
+  cp api/rowl-api.json "$folder/$made.api.json"
 done
 cargo xtask notices "$folder/NOTICES.txt"
 du -sh "$folder"/*

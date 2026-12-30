@@ -1965,6 +1965,7 @@
   "Export.Error.picture": "An image cannot be read: {0}",
   "Export.Error.write": "The file cannot be written: {0}",
   "Export.Error.project": "The project cannot be read: {0}",
+  "Export.Error.old_player": "The part for this system is from another version of the editor, so the game would lack something. Get the editor again; if you build it yourself, run players.sh",
   "Export.Error.player": "The part for this system did not come with the editor or is damaged",
   "Export.Error.app_id": "The id on phones has to look like “com.example.game”: words with dots between them that begin with a letter and have only plain letters, digits and _",
   "Export.Error.icon": "The icon cannot be used: {0}",

@@ -1965,6 +1965,7 @@
   "Export.Error.picture": "Bir görsel okunamadı: {0}",
   "Export.Error.write": "Dosya yazılamadı: {0}",
   "Export.Error.project": "Proje okunamadı: {0}",
+  "Export.Error.old_player": "Bu sistemin parçası editörün başka bir sürümünden kalma; oyunda bir şeyler eksik kalırdı. Editörü yeniden indir; kendin derliyorsan players.sh betiğini çalıştır",
   "Export.Error.player": "Bu sistemin parçası editörle birlikte gelmemiş ya da bozuk",
   "Export.Error.app_id": "Telefondaki kimlik “com.ornek.oyun” gibi olmalı: noktalarla ayrılmış, harfle başlayan, Türkçe harf içermeyen sözcükler",
   "Export.Error.icon": "Simge kullanılamadı: {0}",

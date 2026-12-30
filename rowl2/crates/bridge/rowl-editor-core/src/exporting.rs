@@ -118,6 +118,7 @@ fn code(error: &ExportError) -> &'static str {
         ExportError::Pack(_) | ExportError::Write(_) => "write",
         ExportError::NoProject => "project",
         ExportError::NoPlayer(_) | ExportError::BadPlayer(_) => "player",
+        ExportError::OldPlayer(_) => "old_player",
         ExportError::AppId(_) => "app_id",
         ExportError::Icon(_) => "icon",
         ExportError::Page => "page",
