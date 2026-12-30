@@ -58,7 +58,16 @@ public sealed class TreePanel : UserControl
             }
         };
         Button? add = null;
-        add = Rows.Small("Plus", model.NewName, () => OfferMenu.Show(add!, model.New(), model.KeysOf));
+        add = Rows.Small("Plus", model.NewName, () =>
+        {
+            // A menu of one thing is no choice.
+            if (model.New() is [{ Run: { } make, Inside: null }])
+            {
+                make();
+                return;
+            }
+            OfferMenu.Show(add!, model.New(), model.KeysOf);
+        });
         DockPanel.SetDock(add, Dock.Right);
         var head = new DockPanel { Margin = new Thickness(8, 6), HorizontalSpacing = 6, Children = { add, search } };
         var notice = new TextBlock { Classes = { "mistake" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4) };

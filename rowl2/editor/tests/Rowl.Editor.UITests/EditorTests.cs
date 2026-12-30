@@ -2994,6 +2994,16 @@ public sealed class EditorTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Controls_speak_the_language_of_the_editor()
+    {
+        await Open();
+        string? Said(string name) => window.TryFindResource(name, out var word) ? word as string : null;
+        Assert.Equal("Kes", Said("StringTextFlyoutCutText"));
+        Assert.Equal("Yapıştır", Said("StringTextFlyoutPasteText"));
+        Assert.Equal("Buraya kaydır", Said("StringScrollBarScrollHere"));
+    }
+
+    [AvaloniaFact]
     public async Task Whoever_reads_from_the_right_sees_everything_the_other_way_round()
     {
         Words.Add("""{"Language.Code": "ar", "Language.Name": "العربية", "App.Open": "فتح مشروع", "Panel.Scenes": "المشاهد", "Panel.Inspector": "المفتش"}""");

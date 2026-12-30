@@ -63,6 +63,7 @@ public sealed partial class MainView : UserControl
         this.shell = shell;
         this.views = views;
         DataContext = shell;
+        ControlWords.Speak(Application.Current!);
         InitializeComponent();
         shell.Settings ??= settings;
         shell.Lessons ??= new LessonRoom(shell, settings);
