@@ -364,7 +364,13 @@ impl<A: WindowApp> ApplicationHandler<Sent> for Runner<A> {
         self.close();
     }
 
-    fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+    #[cfg_attr(not(target_os = "android"), allow(unused_variables))]
+    fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        #[cfg(target_os = "android")]
+        if event == WindowEvent::Focused(true) {
+            use winit::platform::android::ActiveEventLoopExtAndroid;
+            crate::android::whole_screen(events.android_app());
+        }
         let Some(window) = &self.window else {
             return;
         };

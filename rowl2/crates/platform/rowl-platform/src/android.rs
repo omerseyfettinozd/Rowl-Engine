@@ -81,6 +81,49 @@ pub fn share(app: &AndroidApp, text: &str) -> Result<(), jni::errors::Error> {
     })
 }
 
+/// Takes the whole screen: the bars of the system come back for a moment when somebody swipes from
+/// the edge. Other programs and the keyboard end it, so it is asked for whenever the game is in
+/// front again.
+pub(crate) fn whole_screen(app: &AndroidApp) {
+    // The names in `android.view.View`: IMMERSIVE_STICKY, FULLSCREEN, HIDE_NAVIGATION, and the
+    // same places for what is drawn whether the bars are there or not.
+    const LOOK: i32 = 0x1000 | 0x4 | 0x2 | 0x100 | 0x200 | 0x400;
+    let of = app.clone();
+    // Views may only be touched where they were made.
+    app.run_on_java_main_thread(Box::new(move || {
+        // SAFETY: as in `share`.
+        let machine = unsafe { JavaVM::from_raw(of.vm_as_ptr().cast()) };
+        let activity = of.activity_as_ptr();
+        let done = machine.attach_current_thread(|env: &mut Env<'_>| {
+            // SAFETY: as in `share`.
+            let activity = unsafe { JObject::from_raw(env, activity.cast()) };
+            let activity = std::mem::ManuallyDrop::new(activity);
+            let window = env.call_method(
+                &*activity,
+                jni_str!("getWindow"),
+                jni_sig!("()Landroid/view/Window;"),
+                &[],
+            )?;
+            let view = env.call_method(
+                &window.l()?,
+                jni_str!("getDecorView"),
+                jni_sig!("()Landroid/view/View;"),
+                &[],
+            )?;
+            env.call_method(
+                &view.l()?,
+                jni_str!("setSystemUiVisibility"),
+                jni_sig!("(I)V"),
+                &[JValue::Int(LOOK)],
+            )?;
+            Ok::<_, jni::errors::Error>(())
+        });
+        if let Err(error) = done {
+            tracing::warn!(%error, "the bars of the system stay");
+        }
+    }));
+}
+
 /// Lets a program that reads the screen aloud ask what there is in the view of the activity.
 pub(crate) fn reader(
     app: &AndroidApp,
