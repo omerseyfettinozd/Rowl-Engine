@@ -96,6 +96,7 @@ impl AndroidApp {
                     jvm: jvm.clone(),
                     main_looper,
                     main_callbacks,
+                    hidden: std::sync::atomic::AtomicBool::new(false),
                     app_asset_manager,
                     native_activity,
                     activity,
@@ -137,6 +138,9 @@ pub(crate) struct AndroidAppInner {
     activity: jni::refs::Global<jni::objects::JObject<'static>>,
 
     main_callbacks: MainCallbacks,
+
+    /// Rowl: the activity stopped with its window still there, and the app was told that it went.
+    hidden: std::sync::atomic::AtomicBool,
 
     /// Looper associated with the Rust `android_main` thread
     looper: ndk::looper::ForeignLooper,
@@ -279,6 +283,21 @@ impl AndroidAppInner {
                                     LOOPER_ID_INPUT,
                                 );
 
+                                // Rowl: some versions of Android keep the window of a stopped
+                                // activity until it starts again.
+                                use std::sync::atomic::Ordering;
+                                match ipc_cmd {
+                                    glue::AppCmd::InitWindow | glue::AppCmd::TermWindow => {
+                                        self.hidden.store(false, Ordering::Relaxed);
+                                    }
+                                    glue::AppCmd::GainedFocus
+                                        if self.hidden.swap(false, Ordering::Relaxed) =>
+                                    {
+                                        callback(PollEvent::Main(MainEvent::InitWindow {}));
+                                    }
+                                    _ => {}
+                                }
+
                                 if let Some(main_cmd) = main_cmd {
                                     if matches!(main_cmd, MainEvent::ConfigChanged { .. }) {
                                         crate::init::refresh_configuration(
@@ -289,6 +308,10 @@ impl AndroidAppInner {
                                     }
                                     trace!("Invoking callback for ID_MAIN command = {main_cmd:?}");
                                     callback(PollEvent::Main(main_cmd));
+                                }
+                                if ipc_cmd == glue::AppCmd::Stop && self.native_window().is_some() {
+                                    self.hidden.store(true, Ordering::Relaxed);
+                                    callback(PollEvent::Main(MainEvent::TerminateWindow {}));
                                 }
 
                                 trace!("Calling post_exec_cmd({ipc_cmd:#?})");
