@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use rowl_audio::{Order, Playhead, Silence, Speaker, Speakers};
 use rowl_game::{Files, GameError};
 use rowl_platform::{MemoryStorage, Storage};
-use rowl_stage::{Play, Setup};
+use rowl_render::{Gpu, GpuWish, RenderError};
+use rowl_stage::{Canvas, Play, Setup, Sheet, Surface};
 use rowl_util::Id;
 use serde_json::{Value as Json, json};
 
@@ -154,4 +155,32 @@ pub fn start_with(
         scene,
         speaker: Box::new(|_| speaker),
     })
+}
+
+/// A window without a screen.
+#[derive(Default)]
+#[allow(dead_code)]
+pub struct Wall(pub Sheet);
+
+impl Surface for Wall {
+    fn size(&self) -> [u32; 2] {
+        [320, 180]
+    }
+    fn scale(&self) -> f64 {
+        1.0
+    }
+    fn held(&self) -> bool {
+        false
+    }
+    fn redraw(&self) {}
+    fn fullscreen(&self) -> bool {
+        false
+    }
+    fn set_fullscreen(&self, _: bool) {}
+    fn open(&self, _: &GpuWish) -> Result<(Gpu, Canvas), RenderError> {
+        Canvas::open_memory(self.size(), self.0.clone())
+    }
+    fn again(&self, _: &Gpu) -> Result<Canvas, RenderError> {
+        Ok(Canvas::memory(self.size(), self.0.clone()))
+    }
 }

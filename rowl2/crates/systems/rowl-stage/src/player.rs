@@ -129,6 +129,8 @@ pub struct Player {
     wheel: f32,
     /// Where a finger that moves over the story began, and where it is.
     swipe: Option<[[f32; 2]; 2]>,
+    /// When the player was last at a place that was kept, and which one that is.
+    kept: (Duration, Option<Reached>),
     /// When the game was last told the time.
     told: Duration,
     /// The game could not be opened anew.
@@ -160,6 +162,20 @@ pub struct Player {
     report: Option<Box<dyn Fn()>>,
     /// How many pictures were shown.
     pictures: u64,
+}
+
+/// So much of the game is lost at most when the device goes off or the game breaks.
+const KEEP: Duration = Duration::from_secs(60);
+/// The same for a place where the player has to choose. Some choose very often.
+const KEEP_CHOICE: Duration = Duration::from_secs(10);
+
+/// How far the player is.
+#[derive(Clone, Debug, PartialEq)]
+struct Reached {
+    /// See [`Play::scenes`].
+    scenes: [u64; 2],
+    line: Option<Id>,
+    chooses: bool,
 }
 
 /// What a finger does with the story, as with a page of a book.
@@ -260,6 +276,7 @@ impl Player {
             shift: false,
             wheel: 0.0,
             swipe: None,
+            kept: (Duration::ZERO, None),
             told: Duration::ZERO,
             stays_shut: false,
             opened: Duration::ZERO,
@@ -482,6 +499,28 @@ impl Player {
     pub fn save_for_later(&mut self) {
         let picture = self.small_picture();
         self.play.save_for_later(picture.as_deref());
+    }
+
+    /// Keeps what was reached also when the player does not leave as they should.
+    fn keep(&mut self, now: Duration) {
+        let Some(story) = self.play.story() else {
+            return;
+        };
+        let reached = Reached {
+            scenes: self.play.scenes(),
+            line: story.line().and_then(|line| line.id),
+            chooses: story.menu().is_some(),
+        };
+        let pause = if reached.chooses { KEEP_CHOICE } else { KEEP };
+        let (then, last) = &self.kept;
+        if now.saturating_sub(*then) < pause || last.as_ref() == Some(&reached) {
+            return;
+        }
+        self.kept = (now, Some(reached));
+        // The one that waits below it was kept when this began.
+        if !self.play.replays() {
+            self.save_for_later();
+        }
     }
 
     /// The game runs, so its mods do not break it.
@@ -1541,6 +1580,7 @@ impl Player {
         }
         if seen && !paused {
             self.follow_films(now);
+            self.keep(now);
         }
         self.talk.count(seen && !paused, now);
         if seen && !paused && self.talk.is_late(now) {

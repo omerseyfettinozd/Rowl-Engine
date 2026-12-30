@@ -7,44 +7,18 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::{Folder, Notes, id, line, object, project, scene, start, start_with};
+use common::{Folder, Notes, Wall, id, line, object, project, scene, start, start_with};
 use rowl_audio::{Channel, Order};
 use rowl_platform::window::{Key, Next, WindowInput};
-use rowl_render::{Gpu, GpuWish, RenderError};
+use rowl_render::GpuWish;
 use rowl_schema::Value;
-use rowl_stage::{Canvas, Play, Player, Sheet, Studio, Surface};
+use rowl_stage::{Play, Player, Studio};
 use serde_json::{Value as Json, json};
 
 /// One second; each of the ten pictures is brighter than the one before.
 const STEPS: &[u8] = include_bytes!("../../rowl-video/tests/videos/steps.webm");
 /// One second with a sound; red on the left, and clear on the right.
 const CLEAR: &[u8] = include_bytes!("../../rowl-video/tests/videos/clear.webm");
-
-#[derive(Default)]
-struct Wall(Sheet);
-
-impl Surface for Wall {
-    fn size(&self) -> [u32; 2] {
-        [320, 180]
-    }
-    fn scale(&self) -> f64 {
-        1.0
-    }
-    fn held(&self) -> bool {
-        false
-    }
-    fn redraw(&self) {}
-    fn fullscreen(&self) -> bool {
-        false
-    }
-    fn set_fullscreen(&self, _: bool) {}
-    fn open(&self, _: &GpuWish) -> Result<(Gpu, Canvas), RenderError> {
-        Canvas::open_memory(self.size(), self.0.clone())
-    }
-    fn again(&self, _: &Gpu) -> Result<Canvas, RenderError> {
-        Ok(Canvas::memory(self.size(), self.0.clone()))
-    }
-}
 
 struct Seat {
     player: Player,
