@@ -238,6 +238,24 @@ public sealed class ProjectSession : IProject, ICommandBus, IDisposable
             return Read(project.SnapshotAbout(), EngineJson.Default.PictureAbout);
         });
 
+    /// <summary>
+    /// The first scene in RGBA pixels, or nothing when there is none. It is one question, so that it is
+    /// still answered when the project is closed right after it.
+    /// </summary>
+    public Task<(int Height, byte[] Pixels)?> CoverAsync(int width) =>
+        Ask<(int, byte[])?>(project =>
+        {
+            var about = Read(project.Outline(), EngineJson.Default.ProjectOutline).Project;
+            if (about?.StartScene is not { } scene || about.Resolution is not [> 0 and var wide, > 0 and var high])
+            {
+                return null;
+            }
+            var height = Math.Clamp((int)((long)width * high / wide), 1, 2 * width);
+            var pixels = new byte[width * height * 4];
+            project.Snapshot(JsonSerializer.Serialize(PictureView.Of(scene), EngineJson.Default.PictureView), width, height, pixels);
+            return (height, pixels);
+        });
+
     public Task<IReadOnlyList<ScreenEntry>> ScreensAsync() =>
         Ask(project => Read(project.Ask("""{"ask": "screens"}"""), EngineJson.Default.IReadOnlyListScreenEntry));
 

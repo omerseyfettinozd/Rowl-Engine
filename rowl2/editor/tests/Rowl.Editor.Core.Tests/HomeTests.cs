@@ -134,6 +134,8 @@ public sealed class HomeTests : IDisposable
         var folder = shell.Folder!;
         await Until(() => shelf.List()[0].Cover is not null, "the cover");
         Assert.Equal("480x270", File.ReadAllText(shelf.List()[0].Cover!));
+        // Whoever leaves gets a new one: the first scene may look different now.
+        File.Delete(shelf.List()[0].Cover!);
         Assert.True(shell.Actions.Find("home").TryRun());
         Assert.Null(shell.Panels);
         Assert.False(shell.Actions.Find("home").CanRun());

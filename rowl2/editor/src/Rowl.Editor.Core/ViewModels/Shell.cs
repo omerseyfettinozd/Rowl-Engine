@@ -312,12 +312,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         try
         {
-            var outline = await project.OutlineAsync();
-            if (outline.Project?.StartScene is { } scene && outline.Project.Resolution is [> 0 and var wide, > 0 and var high])
+            if (await project.CoverAsync(Width) is var (height, pixels))
             {
-                var height = Math.Clamp((int)((long)Width * high / wide), 1, 2 * Width);
-                var pixels = new byte[Width * height * 4];
-                await project.DrawAsync(PictureView.Of(scene), Width, height, pixels);
                 await Task.Run(() => shelf.Picture(project.Folder, Width, height, pixels));
                 if (session is null)
                 {
