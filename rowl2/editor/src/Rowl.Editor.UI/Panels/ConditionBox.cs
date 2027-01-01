@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.ViewModels;
 
@@ -21,6 +22,7 @@ internal sealed class ConditionBox : UserControl
     private readonly Button other;
     private readonly TextBlock notice = new() { TextWrapping = TextWrapping.Wrap };
     private bool isCode;
+    private bool wantsFocus;
 
     /// <param name="name">What it is a condition of.</param>
     /// <param name="text">Where its text is written; it belongs to whoever made it.</param>
@@ -43,6 +45,13 @@ internal sealed class ConditionBox : UserControl
         text.GotFocus += (_, _) => Show();
         text.LostFocus += (_, _) => Show();
         phrase.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>Somebody wants to go on in it, as soon as it can be seen.</summary>
+    public void Enter()
+    {
+        wantsFocus = true;
+        Show();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -96,5 +105,11 @@ internal sealed class ConditionBox : UserControl
         (notice.Text, notice.IsVisible) = (words, words is not null);
         notice.Classes.Set("mistake", model.Broken is not null);
         notice.Classes.Set("warning", model.Broken is null);
+        if (wantsFocus && (isText || phrase.IsVisible))
+        {
+            wantsFocus = false;
+            // It is drawn first.
+            Dispatcher.UIThread.Post(() => _ = isText ? text.Focus() : phrase.Enter(), DispatcherPriority.Input);
+        }
     }
 }

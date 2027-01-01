@@ -138,10 +138,15 @@ public sealed class LessonTests : IDisposable
         await Task.Delay(60);
     }
 
-    private async Task PlayToTheEnd()
+    private Task PlayToTheEnd() => Play(first: false);
+
+    /// <summary>Plays until the step is done.</summary>
+    /// <param name="first">What is chosen, the first option or the last.</param>
+    private async Task Play(bool first)
     {
-        var game = Services.Game;
-        for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromMinutes(1) && !game.State.Over && room.Step?.Id == "end";)
+        var (game, step) = (Services.Game, room.Step);
+        await Until(() => game.State.Running, () => "the game");
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromSeconds(40) && !game.State.Over && room.Step == step && !room.IsDone;)
         {
             if (game.State.Screen is ("pause" or "saves") and var screen)
             {
@@ -149,7 +154,7 @@ public sealed class LessonTests : IDisposable
                 // Once more, before the game has told that it is closed, would open it again.
                 await Until(() => game.State.Screen != screen, () => $"{screen} closes");
             }
-            else if (game.State.Options.FirstOrDefault(one => one.Open) is { } option)
+            else if ((first ? game.State.Options.FirstOrDefault(one => one.Open) : game.State.Options.LastOrDefault(one => one.Open)) is { } option)
             {
                 game.Choose(option);
                 await Task.Delay(60);
@@ -230,6 +235,11 @@ public sealed class LessonTests : IDisposable
         ["panels.open"] = () => Arrange(desk => desk.Open(BuiltInPanels.Log, shell.Room)),
         ["panels.close"] = () => Arrange(desk => desk.Close(BuiltInPanels.Log)),
         ["panels.find"] = () => Run(() => shell.Actions.Find("palette").TryRun()),
+        ["panels.guide"] = () => Run(() =>
+        {
+            window.KeyPress(Avalonia.Input.Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.True(shell.Actions.Find("guide").TryRun());
+        }),
         ["panels.back"] = async () =>
         {
             window.KeyPress(Avalonia.Input.Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
@@ -244,13 +254,77 @@ public sealed class LessonTests : IDisposable
         ["sound.music"] = async () => await AddToScene("rowl.music", $$"""{"track": "{{await Asset("night", "audio")}}"}"""),
         ["sound.mix"] = () => Mix("music", 0.6),
         ["sound.play"] = Start,
-        ["variables.make"] = () => Do("""{"do": "add_variable", "name": "altin", "type": "int"}"""),
-        ["variables.pick"] = Pick,
+        ["variables.make"] = () => Do("""{"do": "add_variable", "name": "kapi_acik", "type": "bool"}"""),
+        ["variables.pick"] = async () =>
+        {
+            var id = (await Outline()).Scenes[1].Id;
+            Services.Selection.SelectScene(id);
+            Services.Selection.SelectObject((string)(await Services.Project.WrittenAsync(id))!["objects"]![0]!["id"]!);
+        },
         ["variables.set"] = async () => await Do($$"""{"do": "add_component", "object": "{{Services.Selection.Object}}", "component": {"type": "rowl.set_variables", "data": {} } }"""),
-        ["variables.value"] = async () => await Set("rowl.set_variables", "/data/ops", $$"""[{"var": "{{(await Outline()).Variables[0].Id}}", "op": "add", "value": 1}]"""),
-        ["variables.when"] = () => Write(script => script.Condition(script.Parts().First(one => one.Kind == PartKind.Option).Key, "altin >= 1", false)),
+        ["variables.value"] = async () => await Set("rowl.set_variables", "/data/ops", $$"""[{"var": "{{(await Outline()).Variables[0].Id}}", "op": "set", "value": true}]"""),
         ["variables.play"] = Start,
+        ["variables.watch"] = () => Play(first: true),
+        ["condition.back"] = async () =>
+        {
+            var to = (await Outline()).Scenes[0].Id;
+            await Write(script => script.AddExit(to, SceneScript.NewId()), at: 1);
+        },
+        ["condition.option"] = async () =>
+        {
+            await Write(script => script.AddOption(null, SceneScript.NewId(), SceneScript.NewId()));
+            await Write(script => script.Write(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "İçeri gir", false));
+        },
+        ["condition.when"] = () => Write(script => script.Condition(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "kapi_acik", false)),
+        ["condition.closed"] = async () =>
+        {
+            await Start();
+            await Play(first: true);
+        },
+        ["condition.open"] = () => Play(first: true),
+        ["condition.lock"] = async () =>
+        {
+            var last = (await Scene()).Script.Parts().Count(one => one.Kind == PartKind.Option) - 1;
+            await Set("rowl.choice", $"/data/options/{last}/if_false", "\"locked\"");
+            await Set("rowl.choice", $"/data/options/{last}/locked_hint", "\"Kapı kapalı.\"");
+        },
+        ["repair.way"] = async () => await Set("rowl.choice", "/data/options/1/to", $"\"{(await Outline()).Scenes.Single(one => one.Title == Words.Get("Template.Repair.Garden")).Id}\""),
+        ["repair.picture"] = async () => await Set("rowl.sprite", "/data/image", $"\"{await Asset("background-1", "image")}\""),
+        ["repair.name"] = async () =>
+        {
+            var room = (await Outline()).Scenes.Single(one => one.Title == Words.Get("Template.Repair.Room")).Id;
+            await Do($$"""{"do": "set", "target": "{{room}}", "path": "/flow/next/0/when", "value": "kapi_acik"}""");
+        },
+        ["repair.play"] = Start,
+        ["repair.end"] = PlayToTheEnd,
+        ["endings.add"] = async () =>
+        {
+            foreach (var scene in (await Outline()).Scenes.Take(2))
+            {
+                await Do($$"""{"do": "add_ending", "scene": "{{scene.Id}}", "name": "{{scene.Title}}"}""");
+            }
+        },
+        ["endings.name"] = async () => await Do($$"""{"do": "set", "target": "{{(await Outline()).Endings[0].Id}}", "path": "/hint", "value": "Kapıyı aç."}"""),
+        ["endings.play"] = Start,
+        ["endings.end"] = PlayToTheEnd,
+        ["endings.show"] = async () =>
+        {
+            await Key("Escape");
+            foreach (var key in new[] { "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter" })
+            {
+                await Key(key);
+            }
+            await Until(() => Services.Game.State.Screen == "extras", () => $"the extras, not {Services.Game.State.Screen}");
+            await Key("ArrowDown");
+            await Key("Enter");
+        },
         ["screens.take"] = () => Do("""{"do": "add_screen", "name": "title", "like": "title"}"""),
+        ["screens.pick"] = async () =>
+        {
+            var screens = (ScreensViewModel)shell.Panels!.Get(BuiltInPanels.Screens);
+            await Until(() => screens is { IsOwn: true, IsSettled: true }, () => "the screen");
+            screens.Selected = screens.Rows.First(row => row.Icon == "Bolt" && row.IsOn);
+        },
         ["screens.change"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Services.Project.ScreensAsync()).First(one => one.Id is not null).Id!, "/root/opacity", "0.9")),
         ["saves.start"] = Start,
         ["saves.pause"] = async () =>
@@ -320,7 +394,7 @@ public sealed class LessonTests : IDisposable
         ["settings.close"] = () => Run(() => window.KeyPress(Avalonia.Input.Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null)),
         ["settings.own"] = () => Arrange(desk => desk.AddWorkspace("Benim")),
         ["template.play"] = Start,
-        ["template.end"] = PlayToTheEnd,
+        ["template.choose"] = () => Play(first: true),
         ["template.stop"] = Stop,
     };
 
@@ -343,7 +417,8 @@ public sealed class LessonTests : IDisposable
 
     private async Task Expression(string name)
     {
-        var id = (await Outline()).Characters[0].Id;
+        // For who speaks first, because that line is where it is used.
+        var id = (await Scene()).Script.Parts().First(one => one.Kind == PartKind.Line && !one.Who.IsNobody).Who.Character!;
         await Services.Commands.DispatchAsync(new SetFieldCommand(id, $"/expressions/{name}", "{}"));
     }
 
@@ -364,7 +439,9 @@ public sealed class LessonTests : IDisposable
         var layer = window.GetVisualDescendants().OfType<LessonLayer>().Single();
         var deeds = Deeds;
         List<string> wrong = [];
-        foreach (var lesson in LessonBook.All)
+        // Somebody who works on a few lessons need not wait for all.
+        var only = Environment.GetEnvironmentVariable("ROWL_LESSONS")?.Split(' ');
+        foreach (var lesson in LessonBook.All.Where(one => only is null || only.Contains(one.Id)))
         {
             room.Choose(lesson);
             window.UpdateLayout();
@@ -383,6 +460,12 @@ public sealed class LessonTests : IDisposable
                 await Until(() => room.Step == step, () => $"{name}, instead of {room.Step?.Id}");
                 await Task.Delay(130);
                 window.UpdateLayout();
+                // A long panel is moved to what is wanted, and that takes a moment.
+                for (var look = 0; look < 10 && step.At is not null && layer.Ring is null && room.Front is null; look++)
+                {
+                    await Task.Delay(100);
+                    window.UpdateLayout();
+                }
                 Dispatcher.UIThread.RunJobs();
                 if (Named<Button>("LessonShow") is { } show)
                 {
@@ -399,6 +482,19 @@ public sealed class LessonTests : IDisposable
                 }
                 Look($"lesson-{width}-{name}");
                 Check(layer, step, name, wrong);
+                if (step.Guess is { } guess)
+                {
+                    Click(Named<Button>($"Answer{(guess.Right + 1) % guess.Count}")!);
+                    await Until(() => room.Answer is not null, () => $"{name} is answered");
+                    window.UpdateLayout();
+                    Look($"lesson-{width}-{name}-why");
+                    Check(layer, step, name, wrong);
+                }
+                if (step.Goals.Count > 0)
+                {
+                    await Accomplish(lesson, step, name, width, wrong);
+                    continue;
+                }
                 if (step.Done is null || (step.IsOptional && !deeds.ContainsKey(name)))
                 {
                     Click(Named<Button>("LessonForward")!);
@@ -430,6 +526,53 @@ public sealed class LessonTests : IDisposable
         }
         Assert.Equal(LessonBook.All.Count, room.DoneCount);
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    /// <summary>Does all of a mission but what makes a file for players, which takes long and is tried elsewhere.</summary>
+    private async Task Accomplish(Lesson lesson, LessonStep step, string name, double width, List<string> wrong)
+    {
+        var open = step.Goals.Where(one => one.Id is not "made").Select(one => one.Id).ToList();
+        if (Named<WrapPanel>("LessonGoals") is null)
+        {
+            // There is little room, so the list is opened only when somebody wants to see it.
+            Click(Named<Border>("LessonCard")!.GetVisualDescendants().OfType<Button>().First(one => ToolTip.GetTip(one) as string == Words.Get("Lesson.Unfold")));
+            window.UpdateLayout();
+        }
+        Click(Named<Button>("Goal-made")!);
+        window.UpdateLayout();
+        Look($"lesson-{width}-{name}-hint");
+        Assert.Contains(lesson.HintOf(step.Goals.Single(one => one.Id == "made")), Named<TextBlock>("LessonHint")!.Text, StringComparison.Ordinal);
+        if (lesson.Id == "third")
+        {
+            await Write(script => script.AddOption(null, SceneScript.NewId(), SceneScript.NewId()));
+            await Write(script => script.Write(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "Bekle", false));
+            await Do($$"""{"do": "add_scene", "title": "İskele", "chapter": "{{(await Outline()).Chapters[0].Id}}"}""");
+            await ((CharactersViewModel)shell.Panels!.Get(BuiltInPanels.Characters)).AddCharacterAsync();
+            var outline = await Outline();
+            await Write(script => script.Lead(script.Parts().Last(one => one.Kind == PartKind.Option).Key, outline.Scenes[2].Id));
+            await AddLine("Geç kaldın.", new Teller(outline.Characters[1].Id, ""), at: 2);
+            await AddLine("Fırtına geliyor.", at: 2);
+            await Until(() => room.Reached.Count == 3, () => $"{name}: {string.Join(' ', room.Reached)}");
+            await Start();
+            await PlayToTheEnd();
+        }
+        else
+        {
+            Assert.DoesNotContain("given", room.Reached);
+            Click(Named<Button>("Goal-given")!);
+        }
+        try
+        {
+            await Until(() => open.All(room.Reached.Contains), () => $"{name}: only {string.Join(' ', room.Reached)}; {string.Join(", ", Services.Issues.All?.Select(one => one.InWords) ?? [])}");
+        }
+        catch (Xunit.Sdk.XunitException error)
+        {
+            wrong.Add(error.Message);
+        }
+        window.UpdateLayout();
+        Look($"lesson-{width}-{name}-there");
+        Assert.False(room.IsDone);
+        room.Forward();
     }
 
     [AvaloniaFact]

@@ -35,13 +35,16 @@ public sealed class LessonList : MiddleDialog
         };
         DockPanel.SetDock(head, Dock.Top);
         var all = new StackPanel { Spacing = 4, Margin = new Thickness(12, 0, 12, 16) };
-        foreach (var level in LessonBook.All.GroupBy(one => one.Level))
+        foreach (var way in LessonBook.Ways)
         {
-            var heading = Said(Words.Get($"Lesson.Level{level.Key}"), "heading");
+            var heading = Said(Words.Get($"Lesson.Way.{way}"), "heading");
             heading.Margin = new Thickness(8, 12, 8, 4);
             AutomationProperties.SetHeadingLevel(heading, 2);
             all.Children.Add(heading);
-            foreach (var one in level)
+            var about = Said(Words.Get($"Lesson.Way.{way}.About"), "quiet");
+            about.Margin = new Thickness(8, 0, 8, 4);
+            all.Children.Add(about);
+            foreach (var one in LessonBook.All.Where(one => one.Way == way))
             {
                 var row = RowOf(one, room);
                 row.Click += (_, _) =>
@@ -58,11 +61,14 @@ public sealed class LessonList : MiddleDialog
 
     protected override Control First => first!;
 
+    /// <summary>What it is stands before it, if it is no lesson like most.</summary>
+    internal static string TitleOf(Lesson one) => one.Kind == LessonKind.Steps ? one.Title : $"{Words.Get($"Lesson.{one.Kind}")}: {one.Title}";
+
     private static Button RowOf(Lesson one, LessonRoom room)
     {
         var isDone = room.IsLearned(one);
         var state = isDone ? Words.Get("Lesson.Done") : room.Progress.GetValueOrDefault(one.Id) > 0 ? Words.Get("Lesson.Halfway") : Words.Get("Lesson.Minutes", one.Minutes);
-        var icon = new Icon { Kind = isDone ? "Check" : "Book", Size = 18, Margin = new Thickness(0, 2, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+        var icon = new Icon { Kind = isDone ? "Check" : one.Kind switch { LessonKind.Mission => "Flag", LessonKind.Repair => "Warn", _ => "Book" }, Size = 18, Margin = new Thickness(0, 2, 12, 0), VerticalAlignment = VerticalAlignment.Top };
         var said = new TextBlock { Text = state, Classes = { "quiet" }, Margin = new Thickness(12, 1, 0, 0) };
         DockPanel.SetDock(icon, Dock.Left);
         DockPanel.SetDock(said, Dock.Right);
@@ -82,14 +88,14 @@ public sealed class LessonList : MiddleDialog
                         Spacing = 2,
                         Children =
                         {
-                            new TextBlock { Text = one.Title, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap },
+                            new TextBlock { Text = TitleOf(one), FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap },
                             new TextBlock { Text = one.About, Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap },
                         },
                     },
                 },
             },
         };
-        AutomationProperties.SetName(row, $"{one.Title}, {state}");
+        AutomationProperties.SetName(row, $"{TitleOf(one)}, {state}");
         AutomationProperties.SetHelpText(row, one.About);
         return row;
     }
@@ -103,6 +109,7 @@ public sealed class LessonOffer : Border
 
     private readonly LessonRoom room;
     private readonly TextBlock about = new() { Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
+    private readonly Button straight = new() { Name = "FirstMission", Content = Words.Get("Lesson.Straight") };
     private readonly Button next = new() { Name = "NextLesson" };
 
     public LessonOffer(LessonRoom room, Action all)
@@ -117,6 +124,7 @@ public sealed class LessonOffer : Border
                 room.Choose(one);
             }
         };
+        straight.Click += (_, _) => room.Choose(LessonBook.Find("third")!);
         var list = new Button { Name = "AllLessons", Content = Words.Get("Lesson.AllOfThem") };
         list.Click += (_, _) => all();
         var hide = Rows.Small("Close", Words.Get("Lesson.Hide"), () => room.IsOffered = false);
@@ -134,7 +142,7 @@ public sealed class LessonOffer : Border
                     Children =
                     {
                         new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = Words.Get("Lesson.Offer"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, about } },
-                        new WrapPanel { ItemSpacing = 8, LineSpacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { next, list } },
+                        new WrapPanel { ItemSpacing = 8, LineSpacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { next, straight, list } },
                     },
                 },
             },
@@ -160,8 +168,10 @@ public sealed class LessonOffer : Border
     private void Show()
     {
         IsVisible = room.IsOffered;
-        about.Text = Words.Get("Lesson.OfferAbout", LessonBook.All.Count, room.DoneCount);
-        next.Content = room.Progress.Count == 0 ? Words.Get("Lesson.FirstGame") : $"{Words.Get("Lesson.NextOne")}: {LessonBook.After(room.Progress)?.Title}";
+        var isNew = room.Progress.Count == 0;
+        about.Text = isNew ? Words.Get("Lesson.OfferNew") : Words.Get("Lesson.OfferAbout", LessonBook.All.Count, room.DoneCount);
+        straight.IsVisible = isNew;
+        next.Content = isNew ? Words.Get("Lesson.FirstGame") : $"{Words.Get("Lesson.NextOne")}: {LessonBook.After(room.Progress)?.Title}";
         next.IsVisible = LessonBook.After(room.Progress) is not null;
     }
 }

@@ -150,10 +150,11 @@ public sealed partial class LessonTests : IDisposable
             Assert.Equal(LessonBook.All.Count, LessonBook.All.Select(one => one.Id).Distinct().Count());
             foreach (var lesson in LessonBook.All)
             {
-                Assert.InRange(lesson.Steps.Count, 4, 8);
+                Assert.InRange(lesson.Steps.Count, lesson.Kind == LessonKind.Mission ? 1 : 4, 9);
+                Assert.All(lesson.After, one => Assert.NotNull(LessonBook.Find(one)));
                 Assert.Equal(lesson.Steps.Count, lesson.Steps.Select(one => one.Id).Distinct().Count());
                 Assert.Equal(3, lesson.Learned.Count);
-                List<string> keys = [$"Lesson.{lesson.Id}", $"Lesson.{lesson.Id}.About", $"Lesson.{lesson.Id}.Learned", $"Lesson.{lesson.Id}.Try", $"Lesson.Level{lesson.Level}"];
+                List<string> keys = [$"Lesson.{lesson.Id}", $"Lesson.{lesson.Id}.About", $"Lesson.{lesson.Id}.Learned", $"Lesson.{lesson.Id}.Try", $"Lesson.Way.{lesson.Way}", $"Lesson.Way.{lesson.Way}.About"];
                 foreach (var step in lesson.Steps)
                 {
                     keys.Add($"Lesson.{lesson.Id}.{step.Id}");
@@ -162,6 +163,17 @@ public sealed partial class LessonTests : IDisposable
                     if (step.Done is not null)
                     {
                         keys.Add(task);
+                    }
+                    if (step.Guess is { } guess)
+                    {
+                        keys.AddRange([$"Lesson.{lesson.Id}.{step.Id}.Answers", $"Lesson.{lesson.Id}.{step.Id}.Why"]);
+                        Assert.Equal(guess.Count, lesson.AnswersOf(step).Count);
+                        Assert.InRange(guess.Right, 0, guess.Count - 1);
+                    }
+                    foreach (var goal in step.Goals)
+                    {
+                        keys.AddRange([$"Lesson.{lesson.Id}.{goal.Id}", $"Lesson.{lesson.Id}.{goal.Id}.Hint"]);
+                        Assert.DoesNotContain('{', lesson.TextOf(goal) + lesson.HintOf(goal));
                     }
                     Assert.DoesNotContain('{', lesson.TextOf(step));
                     Assert.DoesNotContain('{', lesson.TaskOf(step) ?? "");
@@ -290,7 +302,12 @@ public sealed partial class LessonTests : IDisposable
                 shell.Leave();
                 room.Choose(lesson);
                 await room.BeginAsync(at);
-                Assert.Equal(at, room.At);
+                // Nobody begins within a game that does not run yet.
+                Assert.Equal(lesson.Steps[at].Panel == BuiltInPanels.Game && at > 0, room.At < at);
+                while (room.At < at)
+                {
+                    room.Forward();
+                }
                 for (var waited = 0; !room.IsWatching && waited < 500; waited++)
                 {
                     await Task.Delay(10);
@@ -303,7 +320,7 @@ public sealed partial class LessonTests : IDisposable
             }
         }
         // These ask how something is, and not whether it became different.
-        Assert.Equal("play.stop play.redo panels.back tryout.stop settings.close template.stop", string.Join(' ', done));
+        Assert.Equal("play.stop play.redo panels.back template.stop tryout.stop settings.close", string.Join(' ', done));
     }, pause: 5000);
 
     [Fact]

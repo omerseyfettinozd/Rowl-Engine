@@ -21,12 +21,24 @@ public sealed partial record Template(string Id, string Icon)
     public static Template Story { get; } = new("empty", "Book") { Others = [$"{Root}choice/assets/", Sounds] };
 
     /// <summary>For whoever begins in the middle of the lessons.</summary>
-    public static Template Example { get; } = new("choice", "Book") { Others = [Sounds] };
+    public static Template Example { get; } = new("door", "Book") { Others = [$"{Root}choice/assets/", Sounds] };
+
+    /// <summary>The same, and the game already remembers something.</summary>
+    public static Template Remembers { get; } = new("door-known", "Book") { Below = "door", Others = [$"{Root}choice/assets/", Sounds] };
+
+    /// <summary>Three things in it are broken, for the lesson in which they are found.</summary>
+    public static Template Broken { get; } = new("repair", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>The whole game that one can look into.</summary>
+    public static Template Sample => All.Single(one => one.IsSample);
 
     private const string Sounds = "lesson/assets/";
 
     /// <summary>Whether it is a whole game to look into, which has its own name and words in two languages.</summary>
     public bool IsSample { get; private init; }
+
+    /// <summary>The template whose files it has as well, but for those that it has itself.</summary>
+    private string? Below { get; init; }
 
     /// <summary>Folders with files that it has besides its own ones.</summary>
     private IReadOnlyList<string> Others { get; init; } = [];
@@ -42,10 +54,13 @@ public sealed partial record Template(string Id, string Icon)
         var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var own = $"{Root}{Id}/";
         var words = IsSample ? SampleWords.Read(Id, Words.Language) : null;
-        foreach (var resource in assembly.GetManifestResourceNames())
+        var all = assembly.GetManifestResourceNames();
+        var files = all.Select(one => one.Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
+        foreach (var resource in all)
         {
             var file = resource.Replace('\\', '/');
             var place = file.StartsWith(own, StringComparison.Ordinal) ? file[own.Length..]
+                : Below is not null && file.StartsWith($"{Root}{Below}/", StringComparison.Ordinal) && file[(Root.Length + Below.Length + 1)..] is var shared && !files.Contains(own + shared) ? shared
                 : Others.FirstOrDefault(one => file.StartsWith(one, StringComparison.Ordinal)) is { } other ? $"assets/{file[other.Length..]}"
                 : null;
             if (place is null)

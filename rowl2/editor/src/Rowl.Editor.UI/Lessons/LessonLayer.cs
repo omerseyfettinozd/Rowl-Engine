@@ -48,7 +48,22 @@ public sealed class LessonLayer : Panel
     }
 
     /// <summary>There is no room beside what the lesson is about.</summary>
-    public bool IsDocked
+    public bool IsNarrow
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                card.IsNarrow = value;
+                Show();
+            }
+        }
+    }
+
+    /// <summary>The card has a row of its own. A mission is there for long, and may be about every panel, so it lies on none.</summary>
+    private bool IsDocked
     {
         get;
         set
@@ -67,7 +82,6 @@ public sealed class LessonLayer : Panel
                     Children.Insert(1, card);
                 }
                 card.IsDocked = value;
-                Show();
             }
         }
     }
@@ -162,7 +176,10 @@ public sealed class LessonLayer : Panel
         places.AddRange([At(right, bottom), At(0, bottom), At(right, 0), At(0, 0)]);
         double Covers(Rect place, Rect? what) => what is { } there && place.Intersect(there) is var both && both is { Width: > 0, Height: > 0 } ? both.Width * both.Height : 0;
         // What is used counts most, then a dialog, then the panel around it; the first of equals is the nearest.
-        return places.MinBy(place => (Covers(place, ring) * 1000) + (Covers(place, dialog) * 100) + Covers(place, hole));
+        var best = places.MinBy(place => (Covers(place, ring) * 1000) + (Covers(place, dialog) * 100) + Covers(place, hole));
+        // A panel that fills the window is covered anywhere. What it is called and begins with is above and on the left.
+        var corner = At(right, bottom);
+        return Covers(best, hole) > card.Width * card.Height / 2 && Covers(corner, ring) == 0 && Covers(corner, dialog) <= Covers(best, dialog) ? corner : best;
     }
 
     private void OnRoom(object? sender, PropertyChangedEventArgs what) => Show();
@@ -170,6 +187,7 @@ public sealed class LessonLayer : Panel
     private void Show()
     {
         var isOn = room.Phase == LessonPhase.Steps;
+        IsDocked = IsNarrow || (isOn && room.Step?.Goals.Count > 0);
         card.IsVisible = isOn;
         card.Show();
         hint.IsVisible = hints.Panel is not null;
@@ -192,27 +210,33 @@ public sealed class LessonLayer : Panel
         var panel = hints.Panel;
         if (room is { Phase: LessonPhase.Steps, Step: { } step } && this.IsAttachedToVisualTree())
         {
-            panel = step.Panel;
+            panel = room.Place;
             var box = BoxOf(panel);
             Control scope = front.Child is not null ? front : box is not null ? box : everything;
             if (step.At is { } names && !room.IsDone && Find(scope, names.Split('|')) is { } found)
             {
                 ring = AreaOf(found)?.Inflate(3);
-                // Until it was seen once: afterwards somebody may want to see something else.
+                // Until it was seen for a moment, because what was selected for the step may still be on its way: afterwards somebody may want to see something else.
                 // But when the card grows, the panel gets smaller, and nobody wanted that.
-                var now = (step, scope.Bounds.Size);
+                // What is wanted next, such as what has just been opened, is brought again.
+                var now = (step, scope.Bounds.Size, AutomationProperties.GetName(found));
                 if (brought != now)
                 {
-                    (brought, tries) = (now, 5);
+                    (brought, tries) = (now, 8);
                 }
-                tries = ring is null ? tries - 1 : 0;
-                if (tries > 0)
+                if (tries > 0 && room.HasShown)
                 {
-                    found.BringIntoView();
+                    tries--;
+                    if (ring is null)
+                    {
+                        // With a little of what comes below it, which is often what is needed next.
+                        found.BringIntoView(new Rect(0, 0, found.Bounds.Width, found.Bounds.Height + Math.Min(scope.Bounds.Height / 3, 140)));
+                    }
                 }
             }
         }
         card.IsElsewhere = front.Child is null && room.IsElsewhere;
+        card.IsRepairing = panel is not null && panel != room.Step?.Panel;
         hole = front.Child is null && BoxOf(panel) is { } there && AreaOf(there) is { } area ? area : null;
         if (panel is null && front.Child is null)
         {
@@ -224,19 +248,20 @@ public sealed class LessonLayer : Panel
         {
             used = (at, seen);
         }
-        if (hole != shade.Hole || ring != shade.Ring || dims != shade.Dims)
+        var also = hole is not null && room.Step?.Beside is { } beside && BoxOf(beside) is { } other ? AreaOf(other) : null;
+        if (hole != shade.Hole || also != shade.Also || ring != shade.Ring || dims != shade.Dims)
         {
-            (shade.Hole, shade.Ring, shade.Dims) = (hole, ring, dims);
+            (shade.Hole, shade.Also, shade.Ring, shade.Dims) = (hole, also, ring, dims);
             InvalidateArrange();
             shade.InvalidateVisual();
         }
     }
 
     /// <summary>There is only something to read, and nothing to look at meanwhile.</summary>
-    private bool IsAlone => room is { Phase: LessonPhase.Steps, Step: { Panel: null, At: null, Done: null } } && front.Child is null;
+    private bool IsAlone => room is { Phase: LessonPhase.Steps, Step: { Panel: null, At: null, Done: null, Goals.Count: 0 } } && front.Child is null;
 
-    /// <summary>The step whose control was brought to where it can be seen, and how large its panel was.</summary>
-    private (LessonStep, Size)? brought;
+    /// <summary>The step whose control was brought to where it can be seen, how large its panel was, and which one it was.</summary>
+    private (LessonStep, Size, string?)? brought;
 
     private int tries;
 
@@ -279,16 +304,22 @@ public sealed class LessonLayer : Panel
     /// </summary>
     private (Control? Found, int Rank) Find(Control scope, string name)
     {
+        // Of several that are alike, the newest item of a list is below the others.
+        var wantsLast = name.EndsWith('#');
+        name = name.TrimEnd('#');
         var word = Words.Has(name) ? Words.Get(name) : null;
         (Control? Found, int Rank) best = (null, int.MaxValue);
         foreach (var one in scope.GetVisualDescendants().OfType<Control>())
         {
-            if (RankOf(one, name, word) is not { } rank || one is not { IsEffectivelyVisible: true, Bounds: { Width: > 0, Height: > 0 } })
+            if (RankOf(one, name, word) is not { } rank || one is not { IsEffectivelyVisible: true, Bounds: { Width: > 0, Height: > 0 } }
+                // What is only seen under the pointer is not there for somebody who looks for it.
+                || one.GetSelfAndVisualAncestors().TakeWhile(above => above != scope).Any(above => above.Opacity == 0))
             {
                 continue;
             }
-            rank += AreaOf(one) is null ? Hidden : 0;
-            if (rank < best.Rank)
+            // The last one is wanted whether it is seen or not.
+            rank += AreaOf(one) is null && !wantsLast ? Hidden : 0;
+            if (rank < best.Rank || (wantsLast && rank == best.Rank))
             {
                 best = (one, rank);
             }
@@ -314,6 +345,11 @@ public sealed class LessonLayer : Panel
             return null;
         }
         var said = AutomationProperties.GetName(one);
+        if (said?.TrimStart([.. "0123456789"]) is { } rest && rest.Length < said.Length && rest.StartsWith(". ", StringComparison.Ordinal))
+        {
+            // What belongs to an item has its number before it.
+            said = rest[2..];
+        }
         return one switch
         {
             Button { Content: string text } when text == word => 0,
@@ -338,6 +374,9 @@ public sealed class LessonLayer : Panel
 
         public Rect? Hole { get; set; }
 
+        /// <summary>Where somebody sees what they do.</summary>
+        public Rect? Also { get; set; }
+
         public Rect? Ring { get; set; }
 
         public bool Dims { get; set; }
@@ -347,7 +386,11 @@ public sealed class LessonLayer : Panel
             if (Dims)
             {
                 var all = new RectangleGeometry(new Rect(Bounds.Size));
-                Geometry around = Hole is { } hole ? new CombinedGeometry(GeometryCombineMode.Exclude, all, new RectangleGeometry(hole, 10, 10)) : all;
+                Geometry around = all;
+                foreach (var one in new[] { Hole, Also })
+                {
+                    around = one is { } hole ? new CombinedGeometry(GeometryCombineMode.Exclude, around, new RectangleGeometry(hole, 10, 10)) : around;
+                }
                 context.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x8c, 0, 0, 0)), null, around);
             }
             if (Ring is { } ring && this.TryFindResource("Rowl.Accent", ActualThemeVariant, out var found) && found is IBrush brush)
@@ -375,6 +418,18 @@ internal sealed class LessonCard : Border
     private readonly Button skip;
     private readonly Button forward = new() { Name = "LessonForward" };
     private readonly DockPanel buttons;
+    private readonly StackPanel answers = new() { Name = "LessonAnswers", Spacing = 6 };
+    private readonly TextBlock why = new() { Name = "LessonWhy", TextWrapping = TextWrapping.Wrap };
+    private readonly WrapPanel goals = new() { Name = "LessonGoals", ItemSpacing = 6, LineSpacing = 6 };
+    private readonly TextBlock help = new() { Name = "LessonHint", TextWrapping = TextWrapping.Wrap };
+    private readonly Button fold;
+
+    /// <summary>The part of the mission that somebody wants to know more about.</summary>
+    private LessonGoal? asked;
+
+    /// <summary>What of a mission there is to do is not shown, so that there is room for the work.</summary>
+    private bool isFolded;
+    private LessonStep? shown;
     private readonly Button show = new() { Name = "LessonShow", Content = Words.Get("Lesson.Show"), IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
 
     public LessonCard(LessonRoom room)
@@ -389,17 +444,34 @@ internal sealed class LessonCard : Border
         DockPanel.SetDock(skip, Dock.Right);
         back = new Button { Name = "LessonBack", Content = Words.Get("Lesson.Back"), Classes = { "ghost" } };
         back.Click += (_, _) => room.Back();
-        forward.Click += (_, _) => room.Forward();
+        forward.Click += (_, _) =>
+        {
+            if (room is { Step.Goals.Count: > 0, IsDone: false })
+            {
+                // What is there stays; the rest waits for another time.
+                room.Leave();
+                return;
+            }
+            room.Forward();
+        };
         DockPanel.SetDock(mark, Dock.Left);
         DockPanel.SetDock(back, Dock.Left);
         forward.HorizontalAlignment = HorizontalAlignment.Right;
         todo.Child = new DockPanel { Children = { mark, task } };
         show.Click += (_, _) => room.ShowPanel();
         buttons = new DockPanel { Children = { back, forward } };
+        fold = Rows.Small("Up", Words.Get("Lesson.Fold"), () =>
+        {
+            isFolded = !isFolded;
+            Show();
+        });
+        DockPanel.SetDock(fold, Dock.Right);
+        AutomationProperties.SetLiveSetting(why, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(help, AutomationLiveSetting.Polite);
         // It is told to whoever does not see it; the keyboard stays with what they do.
         AutomationProperties.SetLiveSetting(text, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(task, AutomationLiveSetting.Polite);
-        Child = new StackPanel { Spacing = 8, Children = { new DockPanel { Children = { leave, skip, step } }, progress, text, todo, show, buttons } };
+        Child = new StackPanel { Spacing = 8, Children = { new DockPanel { Children = { leave, skip, fold, step } }, progress, text, answers, why, goals, help, todo, show, buttons } };
         Fit();
     }
 
@@ -412,6 +484,14 @@ internal sealed class LessonCard : Border
             field = value;
             Fit();
         }
+    }
+
+    public bool IsNarrow { get; set; }
+
+    /// <summary>Whoever went to a mistake finds the way back to the list.</summary>
+    public bool IsRepairing
+    {
+        set => show.Content = Words.Get(value ? "Lesson.ShowIssues" : "Lesson.Show");
     }
 
     /// <summary>What it is about cannot be seen now.</summary>
@@ -437,6 +517,10 @@ internal sealed class LessonCard : Border
             return;
         }
         AutomationProperties.SetName(this, Words.Get("Lesson.Card", lesson.Title));
+        if (shown != now)
+        {
+            (shown, asked, isFolded) = (now, null, IsNarrow);
+        }
         step.Text = $"{lesson.Title} · {Words.Get("Lesson.StepOf", room.At + 1, lesson.Steps.Count)}";
         (progress.Maximum, progress.Value) = (lesson.Steps.Count, room.At + (room.IsDone || now.Done is null ? 1 : 0));
         text.Text = lesson.TextOf(now);
@@ -454,6 +538,113 @@ internal sealed class LessonCard : Border
         progress.IsVisible = !IsShort;
         buttons.IsVisible = !IsShort || isReady;
         skip.IsVisible = !buttons.IsVisible;
+        ShowGuess(lesson, now);
+        ShowGoals(lesson, now);
+    }
+
+    private void ShowGuess(Lesson lesson, LessonStep now)
+    {
+        answers.Children.Clear();
+        answers.IsVisible = now.Guess is not null;
+        why.IsVisible = now.Guess is not null && room.Answer is not null;
+        if (now.Guess is not { } guess)
+        {
+            return;
+        }
+        var all = lesson.AnswersOf(now);
+        for (var i = 0; i < all.Count; i++)
+        {
+            var at = i;
+            var isRight = room.Answer is not null && i == guess.Right;
+            var label = new TextBlock { Text = all[i], TextWrapping = TextWrapping.Wrap };
+            var icon = new Icon { Kind = isRight ? "Check" : "Circle", Size = 14, Margin = new Thickness(0, 2, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(icon, Dock.Left);
+            var button = new Button
+            {
+                Name = $"Answer{i}",
+                Content = new DockPanel { Children = { icon, label } },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                // What was thought stays to be seen, beside what is right.
+                IsEnabled = room.Answer is null || i == room.Answer || isRight,
+                IsHitTestVisible = room.Answer is null,
+            };
+            AutomationProperties.SetName(button, all[i]);
+            button.Click += (_, _) => room.Think(at);
+            answers.Children.Add(button);
+        }
+        why.Text = room.Answer is null ? null : lesson.WhyOf(now);
+        // Who has not said anything yet may still go on.
+        forward.Content = Words.Get(room.Answer is null ? "Lesson.Skip" : "Lesson.Forward");
+        forward.Classes.Set("primary", room.Answer is not null);
+        forward.Classes.Set("ghost", room.Answer is null);
+    }
+
+    private LessonStep? goalsOf;
+    private IReadOnlyList<string> drawn = [];
+
+    private void ShowGoals(Lesson lesson, LessonStep now)
+    {
+        var isMission = now.Goals.Count > 0;
+        goals.IsVisible = isMission && !isFolded;
+        help.IsVisible = isMission && !isFolded;
+        fold.IsVisible = isMission;
+        if (!isMission)
+        {
+            (goalsOf, drawn) = (null, []);
+            goals.Children.Clear();
+            return;
+        }
+        ((Icon)fold.Content!).Kind = isFolded ? "Down" : "Up";
+        var name = Words.Get(isFolded ? "Lesson.Unfold" : "Lesson.Fold");
+        AutomationProperties.SetName(fold, name);
+        ToolTip.SetTip(fold, name);
+        var count = Words.Get("Lesson.GoalCount", now.Goals.Count(one => room.Reached.Contains(one.Id)), now.Goals.Count);
+        step.Text = $"{Words.Get("Lesson.Mission")}: {lesson.Title} · {count}";
+        (progress.Maximum, progress.Value) = (now.Goals.Count, room.Reached.Count);
+        // The same buttons stay, or a click would be lost when something changes meanwhile.
+        var isNew = goalsOf != now || !drawn.SequenceEqual(room.Reached);
+        if (isNew)
+        {
+            (goalsOf, drawn) = (now, [.. room.Reached]);
+            goals.Children.Clear();
+        }
+        foreach (var goal in isNew ? now.Goals : [])
+        {
+            var (isDone, said) = (room.Reached.Contains(goal.Id), lesson.TextOf(goal));
+            var chip = new Button
+            {
+                Name = $"Goal-{goal.Id}",
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 6,
+                    Children = { new Icon { Kind = isDone ? "Check" : "Circle", Size = 14 }, new TextBlock { Text = said, Opacity = isDone ? 0.7 : 1 } },
+                },
+            };
+            AutomationProperties.SetName(chip, Words.Get(isDone ? "Lesson.GoalDone" : "Lesson.GoalOpen", said));
+            chip.Click += (_, _) =>
+            {
+                if (goal.Done is null)
+                {
+                    room.Tick(goal);
+                }
+                else if (!isDone)
+                {
+                    room.Help();
+                }
+                asked = goal;
+                Show();
+            };
+            goals.Children.Add(chip);
+        }
+        help.Text = asked is { } wanted ? $"{lesson.TextOf(wanted)}: {lesson.HintOf(wanted)}" : Words.Get("Lesson.AskHint");
+        help.Classes.Set("quiet", asked is null);
+        text.IsVisible = !isFolded;
+        buttons.IsVisible = !isFolded || room.IsDone;
+        forward.Content = Words.Get(room.IsDone ? "Lesson.Finish" : "Lesson.Later");
+        forward.Classes.Set("primary", room.IsDone);
+        forward.Classes.Set("ghost", !room.IsDone);
     }
 
     private void Fit()

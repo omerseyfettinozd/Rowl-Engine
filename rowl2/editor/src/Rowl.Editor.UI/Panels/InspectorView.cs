@@ -41,15 +41,32 @@ public sealed class InspectorView : UserControl
         model.PropertyChanged += (_, _) => Show();
         Show();
         void Go(FieldViewModel field) => Dispatcher.UIThread.Post(() => Bring(field), DispatcherPriority.Input);
-        AttachedToVisualTree += (_, _) => model.Went += Go;
-        DetachedFromVisualTree += (_, _) => model.Went -= Go;
+        // All of it if there is room, and in any case its beginning.
+        void Come(FieldViewModel first, FieldViewModel last) => Dispatcher.UIThread.Post(() =>
+        {
+            Seen(last)?.BringIntoView();
+            UpdateLayout();
+            Seen(first)?.BringIntoView();
+        }, DispatcherPriority.Input);
+        AttachedToVisualTree += (_, _) =>
+        {
+            model.Went += Go;
+            model.Came += Come;
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            model.Went -= Go;
+            model.Came -= Come;
+        };
         Content = new ScrollViewer { Content = new StackPanel { Children = { notice, cards, add } } };
     }
+
+    private FieldView? Seen(FieldViewModel field) => this.GetVisualDescendants().OfType<FieldView>().FirstOrDefault(one => one.Field == field);
 
     /// <summary>Somebody can write there at once.</summary>
     private void Bring(FieldViewModel field)
     {
-        if (this.GetVisualDescendants().OfType<FieldView>().FirstOrDefault(one => one.Field == field) is { } view)
+        if (Seen(field) is { } view)
         {
             view.BringIntoView();
             view.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(one => one is { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus();

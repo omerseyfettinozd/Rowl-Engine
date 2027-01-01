@@ -112,6 +112,9 @@ public sealed class ScriptView : UserControl
             list.UpdateLayout();
             if (list.ContainerFromIndex(index) is null)
             {
+                // With what comes after it, such as the place for another option.
+                list.ScrollIntoView(Math.Min(index + 1, model.Rows.Count - 1));
+                list.UpdateLayout();
                 list.ScrollIntoView(index);
                 list.UpdateLayout();
             }
@@ -208,6 +211,7 @@ internal sealed class ScriptRowView : UserControl
     private readonly Border mark;
     private Action refresh = () => { };
     private Action catchWhen = () => { };
+    private ConditionBox? condition;
     private string shown = "";
 
     public ScriptRowView(ScriptRow row, ScriptViewModel script)
@@ -357,6 +361,10 @@ internal sealed class ScriptRowView : UserControl
             {
                 box.SelectAll();
             }
+        }
+        if (at == ScriptViewModel.InCondition)
+        {
+            condition?.Enter();
         }
     }
 
@@ -700,8 +708,13 @@ internal sealed class ScriptRowView : UserControl
         {
             before();
             var name = script.TitleOf(row.Part.To);
-            to.Content = new TextBlock { Text = name ?? Words.Get(row.Kind == PartKind.Option ? "Script.GoesOn" : "Script.NoTarget"), TextTrimming = TextTrimming.CharacterEllipsis, Opacity = name is null ? 0.7 : 1 };
-            AutomationProperties.SetName(to, $"{Words.Get("Script.Leads")}: {name ?? Words.Get("Script.GoesOn")}");
+            // It led to a scene that somebody has removed.
+            var isGone = name is null && !string.IsNullOrEmpty(row.Part.To);
+            var text = name ?? Words.Get(isGone ? "Script.SceneGone" : row.Kind == PartKind.Option ? "Script.GoesOn" : "Script.NoTarget");
+            var label = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = name is null && !isGone ? 0.7 : 1 };
+            label.Classes.Set("mistake", isGone);
+            to.Content = label;
+            AutomationProperties.SetName(to, $"{Words.Get("Script.Leads")}: {text}");
         };
         return to;
     }
@@ -726,7 +739,8 @@ internal sealed class ScriptRowView : UserControl
         var label = Label("Cond", Words.Get("Script.When"));
         label.Margin = new Thickness(0, 0, 8, 0);
         DockPanel.SetDock(label, Dock.Left);
-        var line = new DockPanel { Margin = new Thickness(0, 6, 0, 2), Children = { label, new ConditionBox(row.AsCondition(), Words.Get("Script.When"), when) } };
+        condition = new ConditionBox(row.AsCondition(), Words.Get("Script.When"), when);
+        var line = new DockPanel { Margin = new Thickness(0, 6, 0, 2), Children = { label, condition } };
         var before = refresh;
         refresh = () =>
         {

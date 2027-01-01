@@ -287,7 +287,20 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                 Components.Add(new ComponentViewModel(card, rows, isOpen, IconOf(content.Type), this));
             }
         }
+        if (expected is var (owner, path) && Components.FirstOrDefault(one => one.Id == owner) is { } component
+            && component.Fields.Where(one => one.Path == path || one.Path.StartsWith(path + "/", StringComparison.Ordinal)).ToList() is [var first, ..] item)
+        {
+            expected = null;
+            Came?.Invoke(first, item[^1]);
+        }
     }
+
+    private (string Owner, string Path)? expected;
+
+    void IFieldHost.Expect(string owner, string path) => expected = (owner, path);
+
+    /// <summary>A new item is there, from this field to that one.</summary>
+    public event Action<FieldViewModel, FieldViewModel>? Came;
 
     /// <summary>Somebody is brought to a value.</summary>
     public event Action<FieldViewModel>? Went;
@@ -474,7 +487,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             {
                 "ref:character" => outline?.Characters.Select(one => ("Person", one.Id, one.Name, "")) ?? [],
                 "ref:style" => outline?.Styles.Select(one => ("Sliders", one.Id, one.Name, "")) ?? [],
-                "ref:variable" => outline?.Variables.Select(one => ("Var", one.Id, one.Name, one.Type)) ?? [],
+                "ref:variable" => outline?.Variables.Select(one => ("Var", one.Id, one.Name, Words.Get($"Value.{one.Type}"))) ?? [],
                 "ref:chat" => outline?.Chats.Select(one => ("Chat", one.Id, one.Name, "")) ?? [],
                 "ref:item" => outline?.Items.Select(one => ("Key", one.Id, one.Name, one.Key)) ?? [],
                 "font" => FontNames.All(await Services.Project.AssetsAsync()).Select(name => ("Edit", name, name, "")),

@@ -116,6 +116,9 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
     /// <summary>For <see cref="Went"/>: all letters are selected.</summary>
     public const int All = -2;
 
+    /// <summary>For <see cref="Went"/>: to its condition.</summary>
+    public const int InCondition = -3;
+
     /// <summary>A line that nobody has written anything in yet.</summary>
     /// <param name="After">The line before it, or what <see cref="SceneScript.InsertLine"/> takes for that.</param>
     private sealed record Draft(string Key, string? After, Teller Who);
@@ -1094,7 +1097,8 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
     {
         var key = row.Part.Key;
         Edit("condition", script => script.Condition(key, when, join: false));
-        Go(key, -1);
+        // A new one is empty, and whoever asked for it wants to choose it now.
+        Go(key, when is null ? -1 : InCondition);
     }
 
     /// <summary>Somebody new says this line.</summary>

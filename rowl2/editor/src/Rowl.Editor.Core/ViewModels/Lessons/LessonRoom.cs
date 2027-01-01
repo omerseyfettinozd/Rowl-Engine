@@ -44,6 +44,19 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     /// <summary>The furthest step; what is before it was done, or somebody did not want to do it.</summary>
     private int reached;
 
+    /// <summary>What the step is about is still to be selected.</summary>
+    private bool wantsFocus;
+
+    /// <summary>What the step is about was selected, if it asks for that.</summary>
+    public bool HasShown => !wantsFocus;
+
+    /// <summary>Where the game was since it was started, and how often the player chose.</summary>
+    private readonly List<string> seen = [];
+
+    private int chosen;
+
+    private GameState game = GameState.None;
+
     /// <summary>Counts what changes in the story.</summary>
     private int changes;
 
@@ -77,6 +90,14 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     /// <summary>What is to be done here is done.</summary>
     [ObservableProperty]
     public partial bool IsDone { get; private set; }
+
+    /// <summary>The answer that somebody thinks is right, from 0; null until they have said so.</summary>
+    [ObservableProperty]
+    public partial int? Answer { get; private set; }
+
+    /// <summary>What of a mission is there.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Reached { get; private set; } = [];
 
     /// <summary>A project is opened for it.</summary>
     [ObservableProperty]
@@ -146,6 +167,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         }
         var own = ++turn;
         IsBusy = true;
+        isAgain = at == 0;
         try
         {
             var isThere = await OpenAsync(lesson, own);
@@ -157,6 +179,15 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             {
                 Phase = LessonPhase.None;
                 return;
+            }
+            // A game that still runs from before would do what the lesson is about to ask for.
+            shell.Actions.Find("play-stop").TryRun();
+            // The inspector does not go on showing what the lesson before was about.
+            services?.Selection.SelectSubject(null);
+            while (at > 0 && at < lesson.Steps.Count && lesson.Steps[at].Panel == BuiltInPanels.Game)
+            {
+                // Nobody can go on in a game that has to be started first.
+                at--;
             }
             reached = at;
             isLent = false;
@@ -182,6 +213,70 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Somebody knows this already, and goes on to what comes after it.</summary>
+    public void Know()
+    {
+        if (Now is { } lesson)
+        {
+            Remember(lesson, lesson.Steps.Count);
+            if (Next is { } next)
+            {
+                Choose(next);
+            }
+            else
+            {
+                Leave();
+            }
+        }
+    }
+
+    /// <summary>What somebody thinks. Whether it is right only matters to them.</summary>
+    public void Think(int answer)
+    {
+        if (Step?.Guess is not null && Answer is null)
+        {
+            Answer = answer;
+        }
+    }
+
+    /// <summary>Only the author knows whether this is done.</summary>
+    public void Tick(LessonGoal goal)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        if (goal.Done is null && Now is { } lesson)
+        {
+            Keep(lesson, goal.Id, !Reached.Contains(goal.Id));
+            Reached = Reached.Contains(goal.Id) ? [.. Reached.Where(one => one != goal.Id)] : [.. Reached, goal.Id];
+            Count();
+        }
+    }
+
+    /// <summary>Somebody wants to know how a part of the mission is done.</summary>
+    public void Help()
+    {
+        if (Now is { } lesson)
+        {
+            Keep(lesson, Helped, true);
+        }
+    }
+
+    private const string Helped = "?";
+
+    private void Keep(Lesson lesson, string what, bool isThere)
+    {
+        var key = $"{lesson.Id}.{what}";
+        if (settings.Now.LessonGoals.Contains(key) != isThere)
+        {
+            settings.Change(now => now with { LessonGoals = isThere ? [.. now.LessonGoals, key] : [.. now.LessonGoals.Where(one => one != key)] });
+            settings.Save();
+        }
+    }
+
+    private bool IsKept(Lesson lesson, string what) => settings.Now.LessonGoals.Contains($"{lesson.Id}.{what}");
+
+    /// <summary>A mission is done when all of it is there; it is not done any more when something went away again.</summary>
+    private void Count() => IsDone = Step is { Goals: { Count: > 0 } goals } && goals.All(one => Reached.Contains(one.Id));
+
     /// <summary>To the next step, whether this one is done or not.</summary>
     public void Forward()
     {
@@ -196,6 +291,14 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         }
         turn++;
         Remember(lesson, lesson.Steps.Count);
+        if (lesson.Kind == LessonKind.Mission && IsDone && !IsKept(lesson, Helped))
+        {
+            // Who does all of it alone need not be shown how.
+            foreach (var known in LessonBook.All.Where(one => one.Way == lesson.Way && !IsLearned(one)).ToList())
+            {
+                Remember(known, known.Steps.Count);
+            }
+        }
         Phase = LessonPhase.End;
         shell.TakeBack();
         OnPropertyChanged(nameof(Next));
@@ -214,7 +317,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     {
         turn++;
         Phase = LessonPhase.None;
-        (Now, then, IsDone) = (null, null, false);
+        (Now, then, IsDone, Answer, Reached) = (null, null, false, null, []);
         shell.TakeBack();
     }
 
@@ -229,10 +332,15 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     /// <summary>The panel of the step is somewhere else, because somebody went away from it.</summary>
     public bool IsElsewhere => Step?.Panel is { } panel && (!shell.Desk.IsSeen(panel) || (ShowsOne && shell.Desk.Now.Focus != panel));
 
+    /// <summary>Where the step is done: a mistake brings whoever repairs it to another panel.</summary>
+    public string? Place => Repairs && shell.Desk.Now.Focus is { } focus && Now!.Brings.Contains(focus) && shell.Desk.IsSeen(focus) ? focus : Step?.Panel;
+
+    private bool Repairs => Now?.Kind == LessonKind.Repair && Step?.Panel == BuiltInPanels.Issues;
+
     /// <summary>Goes to the panel that the step is about.</summary>
     public void ShowPanel()
     {
-        if (IsElsewhere)
+        if (IsElsewhere || Repairs)
         {
             services?.Events.Publish(new PanelAsked(Step!.Panel!));
         }
@@ -245,7 +353,9 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         // All that follows makes it look, and the story that it knows can be an old one.
         wantsStory = true;
         reached = Math.Max(reached, at);
-        (then, IsDone) = (null, at < reached);
+        (then, Answer, wantsFocus) = (null, null, true);
+        IsDone = at < reached && lesson.Steps[at].Goals.Count == 0;
+        Reached = [.. lesson.Steps[at].Goals.Where(one => IsKept(lesson, one.Id)).Select(one => one.Id)];
         At = at;
         OnPropertyChanged(nameof(Step));
         // Somebody who learns it again does not have to begin again if they stop.
@@ -282,6 +392,10 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     /// </summary>
     private async Task<bool> OpenAsync(Lesson lesson, int own)
     {
+        if (lesson.Template is { } only)
+        {
+            return await OpenOwnAsync(lesson, only, own);
+        }
         var known = settings.Now.LessonStories.Where(ProjectShelf.IsProject).ToList();
         foreach (var folder in known)
         {
@@ -304,13 +418,35 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             return shell.Folder is not null && await FitsAsync(lesson);
         }
         var isFirst = known.Count == 0 && lesson.Needs is LessonNeeds.None or LessonNeeds.Images or LessonNeeds.Sounds;
-        var (template, name) = isFirst ? (Template.Story, "Lesson.Story") : (Template.Example, "Lesson.Example");
+        var (template, name) = isFirst ? (Template.Story, "Lesson.Story")
+            : (lesson.Needs.HasFlag(LessonNeeds.Variable) ? Template.Remembers : Template.Example, "Lesson.Example");
         var made = await Task.Run(() => ProjectShelf.Make(template, Words.Get(name), shelf.Home));
         settings.Change(now => now with { LessonStories = [.. known, made] });
         settings.Save();
         // Whoever left meanwhile stays where they are; the story is there for the next time.
         return own == turn && await shell.OpenAsync(made);
     }
+
+    /// <summary>A lesson with a project of its own; whoever repairs it again gets it broken again.</summary>
+    private async Task<bool> OpenOwnAsync(Lesson lesson, Template template, int own)
+    {
+        var known = settings.Now.LessonProjects.GetValueOrDefault(lesson.Id);
+        if (known is not null && ProjectShelf.IsProject(known) && !(isAgain && lesson.Kind == LessonKind.Repair))
+        {
+            return shell.Folder == known || await shell.OpenAsync(known);
+        }
+        if (shell.Shelf is not { } shelf)
+        {
+            return shell.Folder is not null;
+        }
+        var made = await Task.Run(() => ProjectShelf.Make(template, Words.Get("Lesson.Copy", template.Name), shelf.Home));
+        settings.Change(now => now with { LessonProjects = new Dictionary<string, string>(now.LessonProjects) { [lesson.Id] = made } });
+        settings.Save();
+        return own == turn && await shell.OpenAsync(made);
+    }
+
+    /// <summary>It begins at the first step, although it was left at a later one.</summary>
+    private bool isAgain;
 
     private async Task<bool> FitsAsync(Lesson lesson) =>
         shell.Services is { } open && (await StorySight.OfAsync(open.Project)).Has(lesson.Needs);
@@ -341,6 +477,8 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         Unfollow();
         services = shell.Panels is null ? null : shell.Services;
         story = StorySight.Nothing;
+        (game, chosen) = (GameState.None, 0);
+        seen.Clear();
         if (services is null)
         {
             return;
@@ -353,6 +491,8 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         listening.Add(services.Events.Subscribe<HistoryChanged>(_ => Look(story: true)));
         listening.Add(services.Events.Subscribe<SelectionChanged>(_ => Look(story: false)));
         listening.Add(services.Events.Subscribe<GameMoved>(_ => Look(story: false)));
+        listening.Add(services.Events.Subscribe<LineChanged>(_ => Look(story: false)));
+        services.Issues.Changed += OnIssues;
         services.Game.PropertyChanged += OnRoom;
         services.Sounds.PropertyChanged += OnRoom;
         services.Exports.PropertyChanged += OnRoom;
@@ -364,6 +504,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         listening.Clear();
         if (services is { } old)
         {
+            old.Issues.Changed -= OnIssues;
             old.Game.PropertyChanged -= OnRoom;
             old.Sounds.PropertyChanged -= OnRoom;
             old.Exports.PropertyChanged -= OnRoom;
@@ -371,7 +512,35 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         services = null;
     }
 
-    private void OnRoom(object? sender, PropertyChangedEventArgs what) => Look(story: false);
+    private void OnRoom(object? sender, PropertyChangedEventArgs what)
+    {
+        if (what.PropertyName == nameof(GameRoom.State) && services is { } open && ReferenceEquals(sender, open.Game))
+        {
+            Travel(open.Game.State);
+        }
+        Look(story: false);
+    }
+
+    private void OnIssues() => Look(story: false);
+
+    /// <summary>Remembers where the player was.</summary>
+    private void Travel(GameState now)
+    {
+        if (now.Running && !game.Running)
+        {
+            seen.Clear();
+            chosen = 0;
+        }
+        if (now.Scene is { } scene && (seen.Count == 0 || seen[^1] != scene))
+        {
+            seen.Add(scene);
+        }
+        if (now.Running && game.Options.Count > 0 && now.Options.Count == 0)
+        {
+            chosen++;
+        }
+        game = now;
+    }
 
     /// <summary>Looks whether the step is done. Whatever changes meanwhile is looked at right after.</summary>
     private async void Look(bool story)
@@ -409,8 +578,21 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
                     continue;
                 }
                 var now = Sight(open);
+                if (wantsFocus)
+                {
+                    wantsFocus = false;
+                    if (step.Shows?.Invoke(now) is { } focus)
+                    {
+                        Select(open.Selection, focus, step.Panel);
+                        now = Sight(open);
+                    }
+                }
                 then ??= now;
-                if (!IsDone && step.Done?.Invoke(now, then) == true)
+                if (step.Goals.Count > 0)
+                {
+                    Judge(step, now, then);
+                }
+                else if (!IsDone && step.Done?.Invoke(now, then) == true)
                 {
                     IsDone = true;
                     _ = GoOnAsync(own);
@@ -427,8 +609,66 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Only shows something; whoever has selected the right thing keeps it.</summary>
+    private static void Select(ISelectionService selection, LessonFocus focus, string? panel)
+    {
+        if (focus.Scene is { } scene)
+        {
+            selection.SelectScene(scene);
+        }
+        if (focus.Object is { } item)
+        {
+            selection.SelectObject(item);
+        }
+        if (focus.Line is { } line)
+        {
+            var isIn = selection.Line == line;
+            selection.SelectLine(line);
+            if (panel == BuiltInPanels.Script && !isIn)
+            {
+                // A long scene is moved to where the line is. Whoever is in it already may still write.
+                selection.Bring(new Subject(line), panel);
+            }
+        }
+        if (focus.File is { } file)
+        {
+            selection.SelectSubject(new Subject(file));
+        }
+    }
+
+    /// <summary>What of the mission is there now.</summary>
+    private void Judge(LessonStep step, LessonSight now, LessonSight before)
+    {
+        var there = new List<string>();
+        foreach (var goal in step.Goals)
+        {
+            var isHere = goal.Done?.Invoke(now, before) == true;
+            if (goal.Stays && isHere)
+            {
+                Keep(Now!, goal.Id, true);
+            }
+            if (isHere || ((goal.Stays || goal.Done is null) && Reached.Contains(goal.Id)))
+            {
+                there.Add(goal.Id);
+            }
+        }
+        if (!there.SequenceEqual(Reached))
+        {
+            Reached = there;
+        }
+        Count();
+    }
+
     private LessonSight Sight(IEditorServices open) => new(
-        story, shell.Desk, settings.Now, open.Game.State, open.Game.IsOn, open.Game.StopCount > 0, open.Sounds.IsPlaying || open.Sounds.Scene is not null, open.Exports.Made.Count, Front, open.Selection.Scene, open.Selection.Object);
+        story, shell.Desk, settings.Now, open.Game.State, open.Game.IsOn, open.Game.StopCount > 0, open.Sounds.IsPlaying || open.Sounds.Scene is not null, open.Exports.Made.Count, Front, open.Selection.Scene, open.Selection.Object)
+    {
+        Line = open.Selection.Line,
+        File = open.Selection.Subject?.Id,
+        Part = open.Selection.Subject?.Part,
+        Issues = open.Issues.All,
+        Seen = [.. seen],
+        Chosen = chosen,
+    };
 
     private async Task GoOnAsync(int own)
     {

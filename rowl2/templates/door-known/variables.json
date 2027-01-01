@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "d5f645bf-a36f-516d-a785-d94297cf7361",
+      "name": "@Template.Door.Variable",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

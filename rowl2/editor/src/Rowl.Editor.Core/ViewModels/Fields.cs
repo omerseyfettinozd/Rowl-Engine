@@ -319,6 +319,11 @@ internal interface IFieldHost
     /// <summary>Opens or closes the rows below a heading.</summary>
     void Open(string owner, string path, bool open);
 
+    /// <summary>A new item comes here soon, and whoever asked for it wants to see it.</summary>
+    void Expect(string owner, string path)
+    {
+    }
+
     /// <summary>Shows what is in the project now.</summary>
     void Read();
 
@@ -567,7 +572,15 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
         }
     }
 
-    public void Toggle() => host.Open(owner, path, !IsOpen);
+    public void Toggle()
+    {
+        if (!IsOpen)
+        {
+            // What was opened at the lower end is there to be seen.
+            host.Expect(owner, path);
+        }
+        host.Open(owner, path, !IsOpen);
+    }
 
     /// <summary>Shows also the items that were too many at first.</summary>
     public void ShowAll() => host.Open(owner, $"{path}/*", true);
@@ -588,6 +601,7 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
         };
         host.Open(owner, path, true);
         host.Open(owner, $"{path}/{now.Count}", true);
+        host.Expect(owner, $"{path}/{now.Count}");
         host.Run(new JsonObject { ["do"] = "insert", ["target"] = target, ["path"] = path, ["value"] = value });
     }
 

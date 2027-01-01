@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Panels;
+using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Tests;
@@ -141,15 +142,17 @@ public sealed class IssueTests : IDisposable
     });
 
     [Fact]
-    public void A_way_that_leads_nowhere_is_found_in_the_flow() => With(async (shell, issues) =>
+    public void A_way_that_leads_nowhere_is_found_where_it_is_written() => With(async (shell, issues) =>
     {
         game.SceneText = game.SceneText.Replace("\"objects\"", $$"""
             "flow": {"next": [{"id": "00000000-0000-7000-8000-0000000000e1", "to": "{{Nobody}}"}]}, "objects"
             """, StringComparison.Ordinal);
         await shell.ReturnAsync();
+        var script = (ScriptViewModel)shell.Panels!.Get(BuiltInPanels.Script);
         await issues.GoAsync(await Found(issues, "schema.missing_target"));
         Assert.Equal(GameFolder.Scene, shell.Services!.Selection.Scene);
-        Assert.Equal(BuiltInPanels.Flow, shell.Desk.Now.Focus);
+        Assert.Equal(BuiltInPanels.Script, shell.Desk.Now.Focus);
+        await Until(() => script.Current?.Kind == PartKind.Exit, "the way");
     });
 
     [Fact]

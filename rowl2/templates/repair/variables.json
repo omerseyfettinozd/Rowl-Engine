@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "9e92e076-f2ff-56c1-bcea-865d665d5dc3",
+      "name": "@Template.Repair.Variable",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

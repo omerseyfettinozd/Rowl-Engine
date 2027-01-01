@@ -22,6 +22,12 @@ public sealed class StorySight
 
     public IReadOnlyList<ScriptPart> Parts { get; private init; } = [];
 
+    /// <summary>The same, scene by scene.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<ScriptPart>> PartsOf { get; private init; } = new Dictionary<string, IReadOnlyList<ScriptPart>>();
+
+    /// <summary>The endings as they are written.</summary>
+    public IReadOnlyList<JsonObject> Endings { get; private init; } = [];
+
     public IReadOnlyList<AssetEntry> Assets { get; private init; } = [];
 
     public IReadOnlyList<ScriptEntry> Scripts { get; private init; } = [];
@@ -68,13 +74,24 @@ public sealed class StorySight
         {
             screens[screen.Name] = await As(screen.Id!);
         }
+        var endings = new List<JsonObject>();
+        foreach (var one in outline.Endings)
+        {
+            if (await project.WrittenAsync(one.Id) is JsonObject written)
+            {
+                endings.Add(written);
+            }
+        }
+        var parts = scenes.ToDictionary(scene => (string)scene["id"]!, scene => (IReadOnlyList<ScriptPart>)[.. new SceneScript(scene).Parts()]);
         var languages = (await project.LanguagesAsync()).Languages.Where(one => !one.IsFirst).ToList();
         return new StorySight
         {
             Outline = outline,
             Flow = await project.FlowAsync(),
             Scenes = scenes,
-            Parts = [.. scenes.SelectMany(scene => new SceneScript(scene).Parts())],
+            Parts = [.. scenes.SelectMany(scene => parts[(string)scene["id"]!])],
+            PartsOf = parts,
+            Endings = endings,
             Assets = await project.AssetsAsync(),
             Scripts = await project.ScriptsAsync(),
             Translated = (languages.Count, languages.Sum(one => one.Done)),
@@ -110,6 +127,27 @@ public sealed class StorySight
         where (string?)part?["type"] == type
         select part["data"] as JsonObject ?? [];
 
+    /// <summary>The object that has a component of a kind, and its scene; the last one, which is the newest.</summary>
+    public LessonFocus? Where(string type) =>
+        (from scene in Scenes
+         from one in scene["objects"] as JsonArray ?? []
+         where (one?["components"] as JsonArray ?? []).Any(part => (string?)part?["type"] == type)
+         select new LessonFocus((string?)scene["id"], Object: (string?)one?["id"])).LastOrDefault();
+
+    /// <summary>The last line of this kind, and its scene.</summary>
+    public LessonFocus? Where(Func<ScriptPart, bool> what) =>
+        (from scene in PartsOf from part in scene.Value where what(part) select new LessonFocus(scene.Key, Line: part.Key)).LastOrDefault();
+
+    /// <summary>The choice that the game begins with.</summary>
+    public IReadOnlyList<ScriptPart> FirstOptions =>
+        Start is { } start && PartsOf.TryGetValue(start, out var parts) ? [.. parts.Where(part => part.Kind == PartKind.Option && part.Text.Trim().Length > 0)] : [];
+
+    /// <summary>The options of choices as they are written.</summary>
+    public IEnumerable<JsonObject> Choices => Of("rowl.choice").SelectMany(one => one["options"] as JsonArray ?? []).OfType<JsonObject>();
+
+    /// <summary>The ids of options with a condition.</summary>
+    public IEnumerable<string> Guarded => Choices.Where(one => !string.IsNullOrWhiteSpace((string?)one["when"])).Select(one => (string?)one["id"] ?? "");
+
     public int Count(string type) => Of(type).Count();
 
     /// <summary>The same for all of a kind, to see whether one of them is different.</summary>
@@ -120,6 +158,7 @@ public sealed class StorySight
         && (!needs.HasFlag(LessonNeeds.Scenes) || Scenes.Count > 1)
         && (!needs.HasFlag(LessonNeeds.Choice) || Options.Any())
         && (!needs.HasFlag(LessonNeeds.Images) || Assets.Any(one => one.Kind == "image"))
+        && (!needs.HasFlag(LessonNeeds.Variable) || (Outline?.Variables.Any(one => one.Type == "bool") == true && Count("rowl.set_variables") > 0))
         && (!needs.HasFlag(LessonNeeds.Sounds) || Assets.Any(one => one.Kind == "audio"));
 
     /// <summary>How often something is written in the texts, such as <c>&lt;b&gt;</c>.</summary>
@@ -133,4 +172,28 @@ public sealed class StorySight
 /// <param name="Object">What is selected in the scene.</param>
 /// <param name="Made">How many finished games there are since the project was opened.</param>
 public sealed record LessonSight(
-    StorySight Story, Desk Desk, EditorSettings Settings, GameState Game, bool Plays, bool IsMarked, bool Hears, int Made, string? Front, string? Scene, string? Object);
+    StorySight Story, Desk Desk, EditorSettings Settings, GameState Game, bool Plays, bool IsMarked, bool Hears, int Made, string? Front, string? Scene, string? Object)
+{
+    /// <summary>The line that somebody is at.</summary>
+    public string? Line { get; init; }
+
+    /// <summary>A file of its own that is selected, such as a character.</summary>
+    public string? File { get; init; }
+
+    /// <summary>What of that file is selected, such as a button of a screen.</summary>
+    public string? Part { get; init; }
+
+    /// <summary>What is not right in the project; null until somebody has looked.</summary>
+    public IReadOnlyList<Issue>? Issues { get; init; }
+
+    /// <summary>The scenes that the game came through since it was started.</summary>
+    public IReadOnlyList<string> Seen { get; init; } = [];
+
+    /// <summary>How often the player chose something since then.</summary>
+    public int Chosen { get; init; }
+
+    public bool HasIssue(params string[] codes) => Issues?.Any(one => codes.Contains(one.Code)) != false;
+
+    /// <summary>An option with a condition, as the player has it now: one that is open or one that is not.</summary>
+    public bool Offers(bool open) => Game.Options.Any(one => one.Open == open && Story.Guarded.Contains(one.Id));
+}

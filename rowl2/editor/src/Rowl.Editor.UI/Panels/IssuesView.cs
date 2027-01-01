@@ -108,6 +108,7 @@ public sealed class IssuesView : UserControl
         DockPanel.SetDock(icon, Dock.Left);
         var panel = new DockPanel
         {
+            Name = row.Issue.Code,
             HorizontalSpacing = 8,
             Margin = new Thickness(0, 5),
             // All of the row can be clicked.

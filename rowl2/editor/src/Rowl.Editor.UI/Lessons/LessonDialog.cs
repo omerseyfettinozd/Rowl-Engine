@@ -125,8 +125,22 @@ public sealed class LessonDialog : MiddleDialog
         {
             row.Children.Add(Other("Lesson.Again", () => _ = room.BeginAsync()));
         }
+        else if (!room.IsLearned(Lesson))
+        {
+            row.Children.Add(Other("Lesson.Know", room.Know));
+        }
         row.Children.Add(Other("Lesson.Later", room.Leave));
-        return All("ayaz-selam", Said(Lesson.Title, "title"), Said(Lesson.About, "second"), Said($"{Words.Get("Lesson.Minutes", Lesson.Minutes)} · {Words.Get("Lesson.Level" + Lesson.Level)}", "quiet"), row);
+        var about = new List<Control>
+        {
+            Said(LessonList.TitleOf(Lesson), "title"), Said(Lesson.About, "second"),
+            Said($"{Words.Get("Lesson.Minutes", Lesson.Minutes)} · {Words.Get("Lesson.Way." + Lesson.Way)}", "quiet"),
+        };
+        var before = Lesson.After.Select(LessonBook.Find).OfType<Lesson>().Where(one => !room.IsLearned(one)).Select(one => one.Title).ToList();
+        if (before.Count > 0)
+        {
+            about.Add(Said(Words.Get("Lesson.Before", string.Join(", ", before)), "quiet"));
+        }
+        return All("ayaz-selam", [.. about, row]);
     }
 
     private StackPanel End()
@@ -156,7 +170,7 @@ public sealed class LessonDialog : MiddleDialog
             go.Content = Words.Get("Lesson.Close");
             go.Click += (_, _) => room.Leave();
         }
-        return All("duman-sevin", Said($"{Lesson.Title}: {Words.Get("Lesson.Done")}", "title"), learned, alone, row);
+        return All("duman-sevin", Said($"{Lesson.Title}: {Words.Get(Lesson.Kind == LessonKind.Mission ? "Lesson.MissionDone" : "Lesson.Done")}", "title"), learned, alone, row);
     }
 
     private static Button Other(string word, Action run)

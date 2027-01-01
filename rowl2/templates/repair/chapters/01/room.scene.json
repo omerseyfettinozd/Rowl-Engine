@@ -1,0 +1,99 @@
+{
+  "format": "rowl.scene/1",
+  "id": "70a1e10c-9f4a-5b12-a4ac-c0809ed99878",
+  "title": "@Template.Repair.Room",
+  "chapter": "87f73bfa-2c15-5e14-bf61-0a67ab0852f6",
+  "objects": [
+    {
+      "id": "dcd81ab5-cb99-5263-b430-0f978cbd93c8",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "775d47b6-4007-5d1f-a813-f72705008f8d",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "d040ccaa-1d1b-577f-9910-f1f31d2a03e8",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-2.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a3dc6c84-895d-5c29-85fa-0322f6724689",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "6174207e-1101-54d8-9384-d7c327dad6f8",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              800
+            ],
+            "size": [
+              1600,
+              220
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "36cb0f7b-5194-554b-9966-39c7b7b75f69",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "4e731f97-fa0a-5fac-a475-6224bc25c127",
+                "text": "@Template.Repair.2"
+              }
+            ]
+          }
+        },
+        {
+          "id": "1e90a0e1-cd1b-5e70-9adb-53119a5dc0da",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "9e92e076-f2ff-56c1-bcea-865d665d5dc3",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "c405846a-04ec-51e2-8317-e4619af6d6e6",
+        "to": "90b07bb6-0f64-519a-99ea-94323c50b3be",
+        "when": "@Template.Repair.Typo"
+      }
+    ]
+  }
+}

@@ -72,6 +72,12 @@ public sealed record EditorSettings
     /// <summary>The folders of the projects that the lessons are about.</summary>
     public IReadOnlyList<string> LessonStories { get; set; } = [];
 
+    /// <summary>The project of each lesson that has one of its own.</summary>
+    public IReadOnlyDictionary<string, string> LessonProjects { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>What of the missions was done once, such as <c>third.played</c>.</summary>
+    public IReadOnlyList<string> LessonGoals { get; set; } = [];
+
     /// <summary>The list of projects does not tell of the lessons.</summary>
     public bool HidesLessons { get; set; }
 
@@ -124,6 +130,8 @@ public sealed record EditorSettings
                 Keys = read.Keys ?? new Dictionary<string, string>(),
                 Lessons = read.Lessons ?? new Dictionary<string, int>(),
                 LessonStories = read.LessonStories ?? [],
+                LessonProjects = read.LessonProjects ?? new Dictionary<string, string>(),
+                LessonGoals = read.LessonGoals ?? [],
                 SeenHints = read.SeenHints ?? [],
                 Plugins = read.Plugins ?? [],
             };

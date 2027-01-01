@@ -513,7 +513,7 @@ public sealed partial class MainView : UserControl
     {
         base.OnSizeChanged(e);
         FitScale();
-        lesson.IsDocked = IsNarrow(e.NewSize);
+        lesson.IsNarrow = IsNarrow(e.NewSize);
         lesson.IsLow = e.NewSize.Height < 480;
         if (narrow != IsNarrow(e.NewSize))
         {

@@ -35,7 +35,11 @@ internal static class Places
         services.Selection.SelectScene(scene);
         if (content.Objects.FirstOrDefault(one => one.Id == spot.About || one.Components.Any(part => part.Id == spot.About)) is not { } item)
         {
-            // Its ways to other scenes, or the scene itself.
+            if (spot.About != scene)
+            {
+                // A way to another scene is written with its condition below the lines.
+                return Bring(services, new Subject(spot.About), BuiltInPanels.Script);
+            }
             return Ask(services, BuiltInPanels.Flow);
         }
         if (item.Components.FirstOrDefault(part => part.Id == spot.About) is { } found)
