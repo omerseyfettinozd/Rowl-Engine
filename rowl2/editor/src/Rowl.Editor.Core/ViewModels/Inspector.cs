@@ -526,7 +526,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             }
         }
         Services.Events.Publish(new PickAsked(new ChoiceList(
-            list.Count > 0 ? field.Name : Words.Get(field.Type switch { "ref:item" => "Inspector.NoItems", "ref:chat" => "Inspector.NoChats", _ => "Inspector.NothingToPick" }),
+            list.Count > 0 ? field.Name : Words.Get(field.Type switch { "ref:item" => "Inspector.NoItems", "ref:chat" => "Inspector.NoChats", "ref:variable" => "Inspector.NoVariables", _ => "Inspector.NothingToPick" }),
             query => list.Where(one => one.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || one.Detail.Contains(query, StringComparison.CurrentCultureIgnoreCase))
                 .Select(one => new PaletteItem(one.Icon, one.Name, one.Detail, "", () => Take(one.Value))
                 {

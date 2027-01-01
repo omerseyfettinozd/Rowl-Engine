@@ -148,6 +148,9 @@ public sealed class ObjectsViewModel : TreeViewModel
 
     protected override void OnSelected(TreeRow? row) => Services.Selection.SelectObject(row?.Id);
 
+    /// <summary>The inspector may show something else by now, such as a variable; if several are selected they all stay.</summary>
+    public override void Again(TreeRow row) => Services.Selection.SelectSubject(null);
+
     public override void Rename(TreeRow row, string name)
     {
         if (name.Trim() is { Length: > 0 } called && called != row.Name)

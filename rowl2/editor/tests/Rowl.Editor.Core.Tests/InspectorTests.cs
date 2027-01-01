@@ -67,6 +67,32 @@ public sealed class InspectorTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_has_no_variable_yet_reads_where_to_make_one() => With(async (shell, inspector) =>
+    {
+        shell.Services!.Selection.SelectObject(GameFolder.Object);
+        await Until(() => inspector.IsSettled && inspector.HasObject, "the object");
+        await Do(shell, $$"""{"do": "add_component", "object": "{{GameFolder.Object}}", "component": {"type": "rowl.set_variables", "data": {"ops": [{}]} } }""");
+        await Until(() => inspector.IsSettled && inspector.Components.Count > 1, "the component");
+        Open(inspector);
+        Fields(inspector).First(field => field.Path.EndsWith("/var", StringComparison.Ordinal)).Pick();
+        await Until(() => asked is not null, "a list");
+        Assert.Equal(Words.Get("Inspector.NoVariables"), asked!.Hint);
+    });
+
+    [Fact]
+    public void An_object_that_is_clicked_again_is_shown_again_after_a_variable() => With(async (shell, inspector) =>
+    {
+        await Do(shell, """{"do": "set", "target": "file:variables.json", "path": "/variables", "value": [{"id": "00000000-0000-7000-8000-0000000000f1", "name": "para", "type": "int", "default": 0}]}""");
+        var objects = (ObjectsViewModel)shell.Panels!.Get(BuiltInPanels.Objects);
+        shell.Services!.Selection.SelectObject(GameFolder.Object);
+        await Until(() => inspector.IsSettled && inspector.HasObject && objects.Selected is not null, "the object");
+        shell.Services.Selection.SelectSubject(new Subject("00000000-0000-7000-8000-0000000000f1"));
+        await Until(() => inspector.IsSettled && !inspector.HasObject, "the variable");
+        objects.Again(objects.Selected!);
+        await Until(() => inspector.IsSettled && inspector.HasObject, "the object again");
+    });
+
+    [Fact]
     public void Every_value_of_every_component_can_be_changed() => With(async (shell, inspector) =>
     {
         // Something to choose for every kind of thing that can be chosen.

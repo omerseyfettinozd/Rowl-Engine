@@ -393,7 +393,8 @@ public sealed class FieldView : UserControl
             text.Classes.Set("quiet", isEmpty);
             clear.IsVisible = !isEmpty;
             AutomationProperties.SetName(pick, $"{field.Name}: {text.Text}");
-            ToolTip.SetTip(pick, isEmpty ? null : field.Text);
+            // Of a file it is good to see where it is; the id of something says nothing to anybody.
+            ToolTip.SetTip(pick, isEmpty ? null : field.Text.StartsWith("asset:", StringComparison.Ordinal) ? field.Text : field.Summary);
         });
         var row = new DockPanel { HorizontalSpacing = 6, Children = { clear } };
         if (field.Takes() is { } kind)
