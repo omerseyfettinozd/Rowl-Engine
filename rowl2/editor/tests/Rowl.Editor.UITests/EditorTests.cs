@@ -23,6 +23,7 @@ using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Stage;
+using Rowl.Editor.Core.Theme;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Desktop;
 using Rowl.Editor.UI;
@@ -2290,6 +2291,25 @@ public sealed class EditorTests : IDisposable
         return Color.FromRgb(at[0], at[1], at[2]);
     }
 
+    /// <summary>The panel goes while its box for the name has the keyboard.</summary>
+    [AvaloniaFact]
+    public async Task Who_goes_away_while_a_name_is_written_keeps_it()
+    {
+        Assert.True(await shell.OpenAsync(ProjectShelf.Make(Template.All.Single(one => one.Id == "novel"), "Fener", shelf.Home)));
+        Assert.True(shell.Actions.Find("workspace-4").TryRun());
+        window.UpdateLayout();
+        var cast = Panel<CharactersViewModel>(BuiltInPanels.Characters);
+        await Until(() => cast.IsSettled, "the characters");
+        await cast.AddCharacterAsync();
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "Rename" }, "the box");
+        window.KeyTextInput("Nuri");
+        shell.Arrange(desk => desk.GoTo("write"));
+        window.UpdateLayout();
+        Assert.Contains(window.GetVisualDescendants().OfType<BoxView>(), one => one.Front == BuiltInPanels.Script);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<BoxView>(), one => one.Front == BuiltInPanels.Characters);
+        await Until(() => cast.Characters.Any(one => one.Name == "Nuri"), "the name");
+    }
+
     [AvaloniaFact]
     public async Task A_character_is_made_from_images()
     {
@@ -3250,6 +3270,19 @@ public sealed class EditorTests : IDisposable
             Directory.CreateDirectory(folder);
             window.CaptureRenderedFrame()!.Save(Path.Combine(folder, $"{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         }
+    }
+
+    /// <summary>A character has no color at first; whoever chooses one wants to see it.</summary>
+    [AvaloniaFact]
+    public void A_color_that_is_chosen_where_there_was_none_is_seen()
+    {
+        var box = new ColorBox { Label = "Renk", Color = new Rgba(0, 0, 0, 0) };
+        var window = new Window { Content = box };
+        window.Show();
+        box.GetVisualDescendants().OfType<TextBox>().Single().Text = "#F6D98E";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new Rgba(0xf6, 0xd9, 0x8e, 1), box.Color);
+        window.Close();
     }
 
     [AvaloniaFact]

@@ -25,9 +25,27 @@ public sealed record LessonStep(string Id, string? Panel, string? At, Func<Lesso
     public bool IsOptional { get; init; }
 }
 
+/// <summary>Where the panels are while a lesson is taken.</summary>
+public enum LessonPlace
+{
+    /// <summary>Only what the lesson needs.</summary>
+    Calm,
+
+    /// <summary>As the editor comes, for lessons about the panels themselves.</summary>
+    Usual,
+
+    /// <summary>As the author has them, because what is done with them is to stay.</summary>
+    Own,
+}
+
 /// <param name="Level">From 1, the first steps, to 4.</param>
 public sealed partial record Lesson(string Id, int Level, int Minutes, LessonNeeds Needs, IReadOnlyList<LessonStep> Steps)
 {
+    public LessonPlace Place { get; init; }
+
+    /// <summary>Panels that no step is about, but without which nobody would see what they do.</summary>
+    public IReadOnlyList<string> Brings { get; init; } = [];
+
     public string Title => Words.Get($"Lesson.{Id}");
 
     public string About => Words.Get($"Lesson.{Id}.About");

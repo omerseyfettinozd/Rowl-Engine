@@ -112,6 +112,30 @@ public sealed class DeskView : Panel
     public void Show(Desk desk)
     {
         var before = shown;
+        isBuilding = true;
+        try
+        {
+            Build(desk);
+        }
+        finally
+        {
+            isBuilding = false;
+        }
+        // Who drags an edge does not wait until everything is drawn.
+        Place(Room);
+        InvalidateMeasure();
+        InvalidateArrange();
+        if (before is not null && before.Now.Focus != desk.Now.Focus)
+        {
+            Focus(desk.Now.Focus);
+        }
+    }
+
+    /// <summary>Only some boxes are those of the new desk; a panel that goes or comes can ask where it is meanwhile.</summary>
+    private bool isBuilding;
+
+    private void Build(Desk desk)
+    {
         shown = desk;
         var now = desk.Now;
         fold = FoldOf(now, Room);
@@ -173,17 +197,9 @@ public sealed class DeskView : Panel
         }
         ShowEdges(narrow || now.Full is not null ? null : fold.Rest as SplitLayout);
         ShowEmpty(boxes.Count == 0);
-        // Who drags an edge does not wait until everything is drawn.
-        Place(Room);
         foreach (var above in new[] { mark, hint }.Where(above => !Children.Contains(above)))
         {
             Children.Add(above);
-        }
-        InvalidateMeasure();
-        InvalidateArrange();
-        if (before is not null && before.Now.Focus != now.Focus)
-        {
-            Focus(now.Focus);
         }
     }
 
@@ -261,6 +277,10 @@ public sealed class DeskView : Panel
 
     private void Place(Area room)
     {
+        if (isBuilding)
+        {
+            return;
+        }
         places.Clear();
         if (shown?.Now is not { } now)
         {

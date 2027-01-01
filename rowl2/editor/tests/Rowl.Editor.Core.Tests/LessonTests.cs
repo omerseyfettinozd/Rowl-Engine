@@ -46,6 +46,88 @@ public sealed partial class LessonTests : IDisposable
         await test(shell, room, settings);
     });
 
+    [Fact]
+    public void A_lesson_shows_only_what_it_needs()
+    {
+        foreach (var lesson in LessonBook.All.Where(one => one.Place == LessonPlace.Calm))
+        {
+            var desk = LessonDesk.Of(lesson)!;
+            foreach (var step in lesson.Steps.Where(one => one.Panel is not null))
+            {
+                Assert.True(desk.Workspaces.Any(one => one.Has(step.Panel!)), $"{lesson.Id}.{step.Id}: {step.Panel} has no place");
+            }
+            var room = new Area(0, 0, 1180, 660);
+            foreach (var one in desk.Workspaces)
+            {
+                Assert.True(one.Tiles!.Boxes(room).Count() <= 4, $"{lesson.Id}: {one.Id} is crowded");
+                // What the player sees is large whenever it is what the step is about.
+                foreach (var step in lesson.Steps.Where(step => step.Panel is BuiltInPanels.Scene or BuiltInPanels.Game && one.Has(step.Panel)))
+                {
+                    var seen = LessonDesk.For(desk.GoTo(one.Id).FocusOn(step.Panel!), lesson, step).Now.Tiles!.Boxes(room).First(box => box.Box.Front == step.Panel).Area;
+                    Assert.True(seen.Width >= 560 && seen.Height >= 450, $"{lesson.Id}.{step.Id} in {one.Id}: {seen}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void A_lesson_stays_in_one_place_while_it_can() => With(async (shell, room, _) =>
+    {
+        foreach (var lesson in LessonBook.All.Where(one => one.Place == LessonPlace.Calm))
+        {
+            room.Choose(lesson);
+            await room.BeginAsync();
+            for (var at = 0; at < lesson.Steps.Count; at++, room.Forward())
+            {
+                var panel = room.Step!.Panel;
+                Assert.False(room.IsElsewhere, $"{lesson.Id}.{room.Step.Id}");
+                var before = shell.Desk.Current;
+                // Backwards it is the same.
+                if (at > 0)
+                {
+                    room.Back();
+                    var there = shell.Desk.Current;
+                    room.Forward();
+                    Assert.Equal(before, shell.Desk.Current);
+                    Assert.True(panel is null || there == before || !LessonDesk.Of(lesson)!.Workspaces.First(one => one.Id == there).Has(panel), $"{lesson.Id}.{room.Step.Id}: from {there} to {before}");
+                }
+            }
+            room.Leave();
+        }
+    });
+
+    [Fact]
+    public void The_author_gets_their_own_panels_back() => With(async (shell, room, _) =>
+    {
+        shell.Arrange(_ => new Desk(new Workspace("write", new TabsLayout(BuiltInPanels.Log))).SetApart(BuiltInPanels.Scene, new Area(0, 0, 400, 300)));
+        var own = shell.Desk;
+        room.Choose(Of("first"));
+        Assert.Equal(own, shell.Desk);
+        await room.BeginAsync();
+        Assert.False(room.IsElsewhere);
+        Assert.Empty(shell.Desk.Apart);
+        Assert.False(shell.Desk.Now.Has(BuiltInPanels.Log));
+
+        // Who makes a workspace meanwhile keeps it.
+        shell.Arrange(desk => desk.AddWorkspace("Benim"));
+        room.Leave();
+        Assert.Equal(own.Current, shell.Desk.Current);
+        Assert.Equal(own.Apart, shell.Desk.Apart);
+        Assert.Equal(["write", "own-1"], shell.Desk.Workspaces.Select(one => one.Id));
+        Assert.Equal(own.Workspaces[0], shell.Desk.Workspaces[0]);
+
+        // And at the end of a lesson it is the same.
+        own = shell.Desk;
+        await room.BeginAsync();
+        room.Choose(Of("choice"));
+        await room.BeginAsync(Of("choice").Steps.Count - 1);
+        Assert.NotEqual(own, shell.Desk);
+        room.Forward();
+        Assert.Equal(LessonPhase.End, room.Phase);
+        Assert.Equal(own.Current, shell.Desk.Current);
+        Assert.Equal(own.Workspaces, shell.Desk.Workspaces);
+    });
+
     private static Lesson Of(string id) => LessonBook.Find(id)!;
 
     private static async Task Rename(ShellViewModel shell, string title)
@@ -209,7 +291,11 @@ public sealed partial class LessonTests : IDisposable
                 room.Choose(lesson);
                 await room.BeginAsync(at);
                 Assert.Equal(at, room.At);
-                await Task.Delay(60);
+                for (var waited = 0; !room.IsWatching && waited < 500; waited++)
+                {
+                    await Task.Delay(10);
+                }
+                Assert.True(room.IsWatching);
                 if (room.IsDone)
                 {
                     done.Add($"{lesson.Id}.{lesson.Steps[at].Id}");

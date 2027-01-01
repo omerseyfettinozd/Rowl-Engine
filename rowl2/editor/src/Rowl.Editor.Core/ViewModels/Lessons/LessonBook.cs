@@ -31,7 +31,7 @@ public static class LessonBook
             Do("make", Panel.Characters, "Character.New", (now, then) => now.Story.Outline?.Characters.Count > then.Story.Outline?.Characters.Count),
             Do("name", Panel.Inspector, "Character.Name", (now, then) => Names(now) != Names(then)),
             Do("color", Panel.Inspector, "Character.Color", (now, then) => Colors(now) != Colors(then)),
-            Do("say", Panel.Script, "Script.Speaker|Script.End", (now, then) => now.Story.Lines(spoken: true) > then.Story.Lines(spoken: true)),
+            Do("say", Panel.Script, "Script.End", (now, then) => now.Story.Lines(spoken: true) > then.Story.Lines(spoken: true)),
             Look("see", Panel.Scene),
         ]),
         new("scenes", 1, 6, LessonNeeds.None,
@@ -39,17 +39,18 @@ public static class LessonBook
             Look("why"),
             Do("make", Panel.Scenes, "Scenes.New", (now, then) => now.Story.Scenes.Count > then.Story.Scenes.Count),
             Do("write", Panel.Script, "Script.Line|Script.End", (now, then) => now.Story.Lines() > then.Story.Lines()),
+            Do("return", Panel.Scenes, "FirstScene", (now, _) => now.Scene is { } scene && scene == now.Story.Start),
             Do("link", Panel.Script, "Script.End", (now, then) => now.Story.Ways > then.Story.Ways),
             Look("flow", Panel.Flow),
-        ]),
+        ]) { Brings = [Panel.Scene] },
         new("choice", 1, 6, LessonNeeds.None,
         [
             Look("why"),
             Do("add", Panel.Script, "Script.End", (now, then) => now.Story.Count("rowl.choice") > then.Story.Count("rowl.choice")),
-            Do("options", Panel.Script, "Script.AddOption|Script.OptionHint", (now, then) => Written(now) >= Written(then) + 2),
-            Do("lead", Panel.Script, "Script.Leads", (now, then) => Led(now) >= Led(then) + 2),
+            Do("options", Panel.Script, "Script.OptionHint|Script.AddOption", (now, then) => Written(now) >= Written(then) + 2),
+            Do("lead", Panel.Script, "Script.GoesOn|Script.Leads", (now, then) => Led(now) >= Led(then) + 2),
             Look("flow", Panel.Flow),
-        ]),
+        ]) { Brings = [Panel.Scene] },
         new("play", 1, 5, LessonNeeds.None,
         [
             Do("start", null, "Play", (now, _) => now.Game.Running),
@@ -68,7 +69,7 @@ public static class LessonBook
             Do("close", null, "Panel.More", (now, then) => PanelsOf(now) < PanelsOf(then)),
             Do("find", null, "Search|More", (now, _) => now.Front == "palette"),
             Do("back", null, "Workspaces|Places", (now, _) => now.Front is null && now.Desk.Current == "write"),
-        ]),
+        ]) { Place = LessonPlace.Usual },
 
         // A game that others would like to play.
         new("assets", 2, 5, LessonNeeds.Images,
@@ -77,7 +78,7 @@ public static class LessonBook
             Do("place", Panel.Assets, "Tiles", (now, then) => now.Story.Count("rowl.sprite") > then.Story.Count("rowl.sprite")),
             Do("behind", Panel.Scene, null, (now, then) => Places(now) != Places(then)),
             Look("see", Panel.Scene),
-        ]),
+        ]) { Brings = [Panel.Objects] },
         new("stage", 2, 6, LessonNeeds.Images,
         [
             Look("why", Panel.Scene),
@@ -111,7 +112,7 @@ public static class LessonBook
             Do("take", Panel.Screens, "Screens.Take", (now, then) => now.Story.Screens.Count > then.Story.Screens.Count),
             Do("change", Panel.Screens, null, (now, then) => string.Concat(now.Story.Screens.Values) != string.Concat(then.Story.Screens.Values)),
             Look("back", Panel.Screens, "Screens.Menu"),
-        ]),
+        ]) { Brings = [Panel.Inspector] },
         new("saves", 2, 5, LessonNeeds.None,
         [
             Look("why"),
@@ -136,14 +137,14 @@ public static class LessonBook
             Do("ready", Panel.Motion, "Motion.Add", (now, then) => now.Story.Count("rowl.animation") > then.Story.Count("rowl.animation")),
             Look("play", Panel.Motion, "Motion.Play"),
             Do("change", Panel.Motion, null, (now, then) => now.Story.As("rowl.animation") != then.Story.As("rowl.animation")),
-        ]),
+        ]) { Brings = [Panel.Objects] },
         new("expressions", 3, 5, LessonNeeds.Character | LessonNeeds.Images,
         [
             Look("why", Panel.Characters),
-            Do("make", Panel.Characters, "Character.Expressions|Character.NewExpression", (now, then) => Expressions(now) > Expressions(then)),
+            Do("make", Panel.Characters, "Character.NewExpression|Character.Expressions", (now, then) => Expressions(now) > Expressions(then)),
             Do("layer", Panel.Characters, "Character.Layers|Character.NewLayer", (now, then) => now.Story.Cast != then.Story.Cast),
             Do("use", Panel.Script, "Script.Expression", (now, then) => Faces(now) != Faces(then)),
-        ]),
+        ]) { Brings = [Panel.Assets] },
         new("transition", 3, 5, LessonNeeds.Scenes,
         [
             Look("why"),
@@ -151,7 +152,7 @@ public static class LessonBook
             Do("change", Panel.Motion, null, (now, then) => now.Story.As("rowl.transition") != then.Story.As("rowl.transition")),
             Do("camera", Panel.Motion, "Motion.Add", (now, then) => now.Story.Count("rowl.camera") > then.Story.Count("rowl.camera")),
             Do("zoom", Panel.Motion, null, (now, then) => now.Story.As("rowl.camera") != then.Story.As("rowl.camera")),
-        ]),
+        ]) { Brings = [Panel.Objects] },
         new("richtext", 3, 4, LessonNeeds.None,
         [
             Look("why"),
@@ -182,7 +183,7 @@ public static class LessonBook
             Look("text", Panel.Code, "Blocks|Code.Editor"),
             Look("insert", Panel.Code, "Code.Insert"),
             Do("use", Panel.Code, "Action.menu", (now, then) => Uses(now) > Uses(then)),
-        ]),
+        ]) { Brings = [Panel.Scene] },
         new("history", 3, 5, LessonNeeds.None,
         [
             Look("why", Panel.History),
@@ -212,7 +213,7 @@ public static class LessonBook
             Do("theme", null, null, (now, then) => Looks(now) != Looks(then)),
             Do("close", null, "App.Close", (now, _) => now.Front is null),
             Do("own", null, "Workspace.New|Places", (now, then) => now.Desk.Workspaces.Count > then.Desk.Workspaces.Count),
-        ]),
+        ]) { Place = LessonPlace.Own },
 
         // Kinds of games.
         new("template", 4, 4, LessonNeeds.Character | LessonNeeds.Scenes | LessonNeeds.Choice,

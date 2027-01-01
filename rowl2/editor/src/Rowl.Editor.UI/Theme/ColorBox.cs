@@ -50,11 +50,11 @@ public sealed class ColorBox : UserControl
         AutomationProperties.SetName(hue, Words.Get("Color.Hue"));
         AutomationProperties.SetName(solid, Words.Get("Color.Solid"));
         Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { swatch, code } };
-        plane.Chosen += () => Choose(Rgba.FromHsv(hue.Share * 360, plane.At.X, 1 - plane.At.Y, Color.Solid));
+        plane.Chosen += () => Choose(Rgba.FromHsv(hue.Share * 360, plane.At.X, 1 - plane.At.Y, Solid));
         hue.Chosen += () =>
         {
             plane.Hue = hue.Share * 360;
-            Choose(Rgba.FromHsv(plane.Hue, plane.At.X, 1 - plane.At.Y, Color.Solid));
+            Choose(Rgba.FromHsv(plane.Hue, plane.At.X, 1 - plane.At.Y, Solid));
         };
         solid.Chosen += () => Choose(Color.With(Math.Round(solid.Share, 2)));
         code.TextChanged += (_, _) =>
@@ -102,8 +102,11 @@ public sealed class ColorBox : UserControl
         }
     }
 
+    /// <summary>Whoever chooses a shade wants to see it, also where there was no color before.</summary>
+    private double Solid => Color.Solid > 0 ? Color.Solid : 1;
+
     /// <summary>A code without the last two digits does not say how solid the color is.</summary>
-    private Rgba Kept(Rgba written) => (code.Text ?? "").Trim().TrimStart('#').Length is 3 or 6 ? written.With(Color.Solid) : written;
+    private Rgba Kept(Rgba written) => (code.Text ?? "").Trim().TrimStart('#').Length is 3 or 6 ? written.With(Solid) : written;
 
     private void Finish()
     {

@@ -188,8 +188,14 @@ public sealed class LessonTests : IDisposable
         ["character.name"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Characters[0].Id, "/name", "\"Nuri\"")),
         ["character.color"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Characters[0].Id, "/color", "\"#f6d98e\"")),
         ["character.say"] = async () => await AddLine("Kim var orada?", new Teller((await Outline()).Characters[0].Id, "")),
-        ["scenes.make"] = async () => await Do($$"""{"do": "add_scene", "title": "Kıyı", "chapter": "{{(await Outline()).Chapters[0].Id}}"}"""),
+        ["scenes.make"] = async () =>
+        {
+            await Do($$"""{"do": "add_scene", "title": "Kıyı", "chapter": "{{(await Outline()).Chapters[0].Id}}"}""");
+            // The panel opens what was made with it.
+            Services.Selection.SelectScene((await Outline()).Scenes[1].Id);
+        },
         ["scenes.write"] = () => AddLine("Kıyıda kimse yok.", at: 1),
+        ["scenes.return"] = async () => Services.Selection.SelectScene((await Outline()).Scenes[0].Id),
         ["scenes.link"] = async () =>
         {
             var to = (await Outline()).Scenes[1].Id;
@@ -341,10 +347,17 @@ public sealed class LessonTests : IDisposable
         await Services.Commands.DispatchAsync(new SetFieldCommand(id, $"/expressions/{name}", "{}"));
     }
 
-    [AvaloniaTheory]
-    [InlineData(1400, 860)]
-    [InlineData(390, 780)]
-    public async Task Every_lesson_can_be_taken_from_its_beginning_to_its_end(double width, double height)
+    // One test for each size, so that they can run beside each other.
+    [AvaloniaFact]
+    public Task Every_lesson_can_be_taken_in_a_usual_window() => TakeAll(1400, 860);
+
+    [AvaloniaFact]
+    public Task Every_lesson_can_be_taken_in_a_small_window() => TakeAll(1280, 720);
+
+    [AvaloniaFact]
+    public Task Every_lesson_can_be_taken_on_a_phone() => TakeAll(390, 780);
+
+    private async Task TakeAll(double width, double height)
     {
         (window.Width, window.Height) = (width, height);
         window.UpdateLayout();
@@ -499,6 +512,8 @@ public sealed class LessonTests : IDisposable
         }
     }
 
+    private bool IsUsual(LessonStep step) => room.Now is { Place: not LessonPlace.Calm } lesson && lesson.Steps.Contains(step);
+
     private void Check(LessonLayer layer, LessonStep step, string name, List<string> wrong)
     {
         var width = window.Bounds.Width;
@@ -517,6 +532,19 @@ public sealed class LessonTests : IDisposable
         if (step.Panel is { } panel && (width < 600 ? shell.Desk.Now.Focus != panel : !shell.Desk.IsSeen(panel)))
         {
             wrong.Add($"{name}: {panel} is not open");
+        }
+        if (width >= 600 && !IsUsual(step))
+        {
+            // Only what the lesson is about, and that large enough to work in.
+            var boxes = window.GetVisualDescendants().OfType<BoxView>().Where(one => one.IsEffectivelyVisible).ToList();
+            if (boxes.Count > 4)
+            {
+                wrong.Add($"{name}: {boxes.Count} panels at once: {string.Join(", ", boxes.Select(one => one.Front))}");
+            }
+            if (boxes.FirstOrDefault(one => one.Front == step.Panel) is { } box && (box.Bounds.Width < 250 || box.Bounds.Height < 200))
+            {
+                wrong.Add($"{name}: {step.Panel} is only {box.Bounds.Size}");
+            }
         }
         if (layer.Ring is { } ring && ring.Intersect(area) is { Width: > 1, Height: > 1 })
         {

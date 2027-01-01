@@ -38,6 +38,9 @@ public sealed class StorySight
     /// <summary>The file of the project itself, with its volumes and its first scene.</summary>
     public string Project { get; private init; } = "";
 
+    /// <summary>The scene that the game begins with.</summary>
+    public string? Start => Outline?.Project?.StartScene ?? (Outline?.Scenes is [var first, ..] ? first.Id : null);
+
     public int Named { get; private init; }
 
     public PastSteps? Steps { get; private init; }
@@ -126,7 +129,8 @@ public sealed class StorySight
 /// <summary>All that a lesson can ask about.</summary>
 /// <param name="Front">What covers the panels: <c>palette</c>, <c>settings</c>, or null.</param>
 /// <param name="Hears">Whether a sound is played in the editor.</param>
+/// <param name="Scene">The scene that is open.</param>
 /// <param name="Object">What is selected in the scene.</param>
 /// <param name="Made">How many finished games there are since the project was opened.</param>
 public sealed record LessonSight(
-    StorySight Story, Desk Desk, EditorSettings Settings, GameState Game, bool Plays, bool IsMarked, bool Hears, int Made, string? Front, string? Object);
+    StorySight Story, Desk Desk, EditorSettings Settings, GameState Game, bool Plays, bool IsMarked, bool Hears, int Made, string? Front, string? Scene, string? Object);

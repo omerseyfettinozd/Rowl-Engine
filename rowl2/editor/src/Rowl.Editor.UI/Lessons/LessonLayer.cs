@@ -124,7 +124,10 @@ public sealed class LessonLayer : Panel
         shade.Arrange(new Rect(finalSize));
         if (!IsDocked)
         {
-            card.Arrange(Place(card.DesiredSize, finalSize, shade.Ring, shade.Hole, Dialog()));
+            var wanted = card.DesiredSize;
+            card.Arrange(IsAlone
+                ? new Rect(Math.Max((finalSize.Width - wanted.Width) / 2, 0), Math.Max((finalSize.Height - wanted.Height) / 2, 0), wanted.Width, wanted.Height)
+                : Place(wanted, finalSize, shade.Ring ?? (used?.Step == room.Step ? used?.Ring : null), shade.Hole, Dialog()));
         }
         var box = shade.Hole ?? new Rect(finalSize);
         var size = hint.DesiredSize;
@@ -141,6 +144,11 @@ public sealed class LessonLayer : Panel
         var (right, bottom) = (Math.Max(room.Width - card.Width - Edge, 0), Math.Max(room.Height - card.Height - Edge, 0));
         Rect At(double x, double y) => new(Math.Clamp(x, Math.Min(Edge, right), right), Math.Clamp(y, Math.Min(Edge, bottom), bottom), card.Width, card.Height);
         var places = new List<Rect>();
+        if (hole is { } panel && ring is { } used)
+        {
+            // Beside the panel, as high as what is used: near it, and always on the same side.
+            places.AddRange([At(panel.Right + Gap, used.Y), At(panel.X - Gap - card.Width, used.Y)]);
+        }
         foreach (var one in new[] { ring, hole, dialog })
         {
             if (one is { } about)
@@ -187,33 +195,35 @@ public sealed class LessonLayer : Panel
             panel = step.Panel;
             var box = BoxOf(panel);
             Control scope = front.Child is not null ? front : box is not null ? box : everything;
-            if (step.At is { } names && !room.IsDone)
+            if (step.At is { } names && !room.IsDone && Find(scope, names.Split('|')) is { } found)
             {
-                foreach (var name in names.Split('|'))
+                ring = AreaOf(found)?.Inflate(3);
+                // Until it was seen once: afterwards somebody may want to see something else.
+                // But when the card grows, the panel gets smaller, and nobody wanted that.
+                var now = (step, scope.Bounds.Size);
+                if (brought != now)
                 {
-                    if (Find(scope, name) is { } found)
-                    {
-                        ring = AreaOf(found)?.Inflate(3);
-                        // Until it was seen once: afterwards somebody may want to see something else.
-                        // But when the card grows, the panel gets smaller, and nobody wanted that.
-                        var now = (step, scope.Bounds.Size);
-                        if (brought != now)
-                        {
-                            (brought, tries) = (now, 5);
-                        }
-                        tries = ring is null ? tries - 1 : 0;
-                        if (tries > 0)
-                        {
-                            found.BringIntoView();
-                        }
-                        break;
-                    }
+                    (brought, tries) = (now, 5);
+                }
+                tries = ring is null ? tries - 1 : 0;
+                if (tries > 0)
+                {
+                    found.BringIntoView();
                 }
             }
         }
         card.IsElsewhere = front.Child is null && room.IsElsewhere;
         hole = front.Child is null && BoxOf(panel) is { } there && AreaOf(there) is { } area ? area : null;
-        var dims = room.Phase == LessonPhase.Steps && hole is not null && !IsDocked;
+        if (panel is null && front.Child is null)
+        {
+            // It is not about a panel, but about something above or beside them.
+            hole = ring;
+        }
+        var dims = room.Phase == LessonPhase.Steps && !IsDocked && (hole is not null || IsAlone);
+        if (ring is { } seen && room.Step is { } at)
+        {
+            used = (at, seen);
+        }
         if (hole != shade.Hole || ring != shade.Ring || dims != shade.Dims)
         {
             (shade.Hole, shade.Ring, shade.Dims) = (hole, ring, dims);
@@ -222,10 +232,16 @@ public sealed class LessonLayer : Panel
         }
     }
 
+    /// <summary>There is only something to read, and nothing to look at meanwhile.</summary>
+    private bool IsAlone => room is { Phase: LessonPhase.Steps, Step: { Panel: null, At: null, Done: null } } && front.Child is null;
+
     /// <summary>The step whose control was brought to where it can be seen, and how large its panel was.</summary>
     private (LessonStep, Size)? brought;
 
     private int tries;
+
+    /// <summary>What was pointed at last. The card stays there when it is done, and does not jump away under the pointer.</summary>
+    private (LessonStep Step, Rect Ring)? used;
 
     private BoxView? BoxOf(string? panel) => panel is null ? null : desk()?.Boxes.FirstOrDefault(one => one.Front == panel && one.IsEffectivelyVisible);
 
@@ -250,29 +266,64 @@ public sealed class LessonLayer : Panel
         return area is { Width: >= 4, Height: >= 4 } ? area : null;
     }
 
-    /// <summary>The first control that has this name, or what this word stands on; best one that is seen now.</summary>
-    private Control? Find(Control scope, string name)
+    /// <summary>The first of these that can be used; if there is none, whatever comes closest.</summary>
+    private Control? Find(Control scope, IReadOnlyList<string> names)
     {
-        Control? hidden = null;
+        var all = names.Select(name => Find(scope, name)).Where(one => one.Found is not null).ToList();
+        return (all.Any(one => one.Rank < Weak) ? all.First(one => one.Rank < Weak) : all.OrderBy(one => one.Rank).FirstOrDefault()).Found;
+    }
+
+    /// <summary>
+    /// The control that has this name, or what this word stands on. One that is seen now is better than one that
+    /// is not, and what is used is better than what only stands beside it, such as its label.
+    /// </summary>
+    private (Control? Found, int Rank) Find(Control scope, string name)
+    {
         var word = Words.Has(name) ? Words.Get(name) : null;
+        (Control? Found, int Rank) best = (null, int.MaxValue);
         foreach (var one in scope.GetVisualDescendants().OfType<Control>())
         {
-            var said = AutomationProperties.GetName(one);
-            var isIt = one.Name == name
-                || (word is not null && ((said is not null && (said == word || said.StartsWith(word + ":", StringComparison.Ordinal) || said.EndsWith(": " + word, StringComparison.Ordinal)))
-                    || (one is ContentControl { Content: string text } && text == word)
-                    || (ToolTip.GetTip(one) is string tip && tip == word)
-                    || (one is TextBox { PlaceholderText: { } wanted } && wanted == word)));
-            if (isIt && one is { IsEffectivelyVisible: true, Bounds: { Width: > 0, Height: > 0 } })
+            if (RankOf(one, name, word) is not { } rank || one is not { IsEffectivelyVisible: true, Bounds: { Width: > 0, Height: > 0 } })
             {
-                if (AreaOf(one) is not null)
-                {
-                    return one;
-                }
-                hidden ??= one;
+                continue;
+            }
+            rank += AreaOf(one) is null ? Hidden : 0;
+            if (rank < best.Rank)
+            {
+                best = (one, rank);
             }
         }
-        return hidden;
+        return best;
+    }
+
+    /// <summary>From here on it only stands beside what is meant, or was used already.</summary>
+    private const int Weak = 3;
+
+    /// <summary>It has to be brought to where it is seen.</summary>
+    private const int Hidden = 10;
+
+    /// <summary>How well it is what is meant, 0 for best; null if it is something else.</summary>
+    private static int? RankOf(Control one, string name, string? word)
+    {
+        if (one.Name == name)
+        {
+            return 0;
+        }
+        if (word is null)
+        {
+            return null;
+        }
+        var said = AutomationProperties.GetName(one);
+        return one switch
+        {
+            Button { Content: string text } when text == word => 0,
+            TextBox { PlaceholderText: { } wanted } box when wanted == word => string.IsNullOrEmpty(box.Text) ? 0 : Weak,
+            _ when said == word => 1,
+            _ when said is not null && (said.StartsWith(word + ":", StringComparison.Ordinal) || said.EndsWith(": " + word, StringComparison.Ordinal)) => 2,
+            ContentControl { Content: string label } when label == word => Weak,
+            _ when ToolTip.GetTip(one) is string tip && tip == word => Weak,
+            _ => null,
+        };
     }
 
     /// <summary>Makes darker what the lesson is not about.</summary>
@@ -293,10 +344,11 @@ public sealed class LessonLayer : Panel
 
         public override void Render(DrawingContext context)
         {
-            if (Dims && Hole is { } hole)
+            if (Dims)
             {
-                var around = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(Bounds.Size)), new RectangleGeometry(hole, 10, 10));
-                context.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x4c, 0, 0, 0)), null, around);
+                var all = new RectangleGeometry(new Rect(Bounds.Size));
+                Geometry around = Hole is { } hole ? new CombinedGeometry(GeometryCombineMode.Exclude, all, new RectangleGeometry(hole, 10, 10)) : all;
+                context.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x8c, 0, 0, 0)), null, around);
             }
             if (Ring is { } ring && this.TryFindResource("Rowl.Accent", ActualThemeVariant, out var found) && found is IBrush brush)
             {

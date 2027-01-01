@@ -30,14 +30,15 @@ internal sealed class InlineName(Canvas above)
         var own = new TextBox { Text = name, Name = "Rename" };
         AutomationProperties.SetName(own, Words.Get("Action.rename"));
         box = own;
-        void End(bool keep)
+        void End(bool keep, bool goesOn = false)
         {
             if (box != own)
             {
                 return;
             }
             (box, finish) = (null, null);
-            var isHere = own.IsKeyboardFocusWithin;
+            // Who goes on to something else is not brought back.
+            var isHere = !goesOn && own.IsKeyboardFocusWithin;
             above.Children.Remove(own);
             if (keep)
             {
@@ -54,7 +55,7 @@ internal sealed class InlineName(Canvas above)
                 End(keep: pressed.Key != Key.Escape);
             }
         };
-        finish = () => End(keep: true);
+        finish = () => End(keep: true, goesOn: true);
         above.Children.Add(own);
         (own.Width, own.MinHeight) = (Math.Min(width, Math.Max(above.Bounds.Width - 8, 80)), Least);
         own.UpdateLayout();

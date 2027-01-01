@@ -232,6 +232,7 @@ public sealed class TreePanel : UserControl
         }
         if (row.IsStart)
         {
+            line.Name = "FirstScene";
             var flag = new Icon { Kind = "Flag", Size = 13, VerticalAlignment = VerticalAlignment.Center };
             flag[!Avalonia.Controls.Documents.TextElement.ForegroundProperty] = new DynamicResourceExtension("Rowl.Accent");
             ToolTip.SetTip(flag, Words.Get("Scenes.IsStart"));

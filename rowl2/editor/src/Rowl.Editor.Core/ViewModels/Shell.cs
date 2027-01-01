@@ -8,6 +8,7 @@ using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Exporting;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.ViewModels.Lessons;
 
 namespace Rowl.Editor.Core.ViewModels;
 
@@ -208,7 +209,27 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public void Tell(string notice) => Notice = notice;
 
     /// <summary>Phones end programs without telling them, so this is done whenever nobody looks.</summary>
-    public void SaveLayout() => store.Write(Desk.Save());
+    public void SaveLayout() => store.Write((own ?? Desk).Save());
+
+    /// <summary>What the author arranged, while a lesson arranges the panels.</summary>
+    private Desk? own;
+
+    /// <summary>Other panels for a while. What the author arranged is kept, also when the editor ends meanwhile.</summary>
+    public void Lend(Desk desk)
+    {
+        own ??= Desk;
+        Desk = desk;
+    }
+
+    /// <summary>Everything is again where the author had it.</summary>
+    public void TakeBack()
+    {
+        if (own is { } before)
+        {
+            own = null;
+            Desk = LessonDesk.Back(before, Desk);
+        }
+    }
 
     /// <summary>Opens the folder of a project; the one before is closed if that worked.</summary>
     public async Task<bool> OpenAsync(string folder)

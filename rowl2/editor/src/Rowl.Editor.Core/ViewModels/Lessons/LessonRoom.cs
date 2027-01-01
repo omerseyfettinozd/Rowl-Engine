@@ -38,6 +38,9 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     private bool wantsStory;
     private bool wantsLook;
 
+    /// <summary>The panels are arranged for the lesson.</summary>
+    private bool isLent;
+
     /// <summary>The furthest step; what is before it was done, or somebody did not want to do it.</summary>
     private int reached;
 
@@ -156,6 +159,12 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
                 return;
             }
             reached = at;
+            isLent = false;
+            if (LessonDesk.Of(lesson) is { } desk)
+            {
+                shell.Lend(desk);
+                isLent = true;
+            }
             Phase = LessonPhase.Steps;
             GoTo(Math.Clamp(at, 0, lesson.Steps.Count - 1));
         }
@@ -188,6 +197,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         turn++;
         Remember(lesson, lesson.Steps.Count);
         Phase = LessonPhase.End;
+        shell.TakeBack();
         OnPropertyChanged(nameof(Next));
     }
 
@@ -205,6 +215,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         turn++;
         Phase = LessonPhase.None;
         (Now, then, IsDone) = (null, null, false);
+        shell.TakeBack();
     }
 
     public void Dispose()
@@ -243,7 +254,16 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             Remember(lesson, at);
         }
         // Whoever writes somewhere else keeps the keyboard, unless they would not see what this is about.
+        if (isLent && !ShowsOne)
+        {
+            // What went away for the last step is there again, or it would be looked for in another workspace.
+            shell.Arrange(desk => LessonDesk.For(desk, lesson, null));
+        }
         ShowPanel();
+        if (isLent && !ShowsOne)
+        {
+            shell.Arrange(desk => LessonDesk.For(desk, lesson, lesson.Steps[at]));
+        }
         Look(story: true);
     }
 
@@ -408,7 +428,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     }
 
     private LessonSight Sight(IEditorServices open) => new(
-        story, shell.Desk, settings.Now, open.Game.State, open.Game.IsOn, open.Game.StopCount > 0, open.Sounds.IsPlaying || open.Sounds.Scene is not null, open.Exports.Made.Count, Front, open.Selection.Object);
+        story, shell.Desk, settings.Now, open.Game.State, open.Game.IsOn, open.Game.StopCount > 0, open.Sounds.IsPlaying || open.Sounds.Scene is not null, open.Exports.Made.Count, Front, open.Selection.Scene, open.Selection.Object);
 
     private async Task GoOnAsync(int own)
     {
