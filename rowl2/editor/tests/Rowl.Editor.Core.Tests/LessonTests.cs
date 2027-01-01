@@ -254,6 +254,18 @@ public sealed partial class LessonTests : IDisposable
     }, pause: 500);
 
     [Fact]
+    public void What_came_of_the_last_step_can_be_looked_at() => With(async (shell, room, _) =>
+    {
+        room.Choose(Of("panels"));
+        await room.BeginAsync(Of("panels").Steps.Count - 1);
+        await Until(() => room.IsDone, "the last step");
+        await Task.Delay(200);
+        Assert.Equal((LessonPhase.Steps, "back"), (room.Phase, room.Step?.Id));
+        room.Forward();
+        Assert.Equal(LessonPhase.End, room.Phase);
+    });
+
+    [Fact]
     public void A_lesson_goes_on_where_it_was_left() => With(async (shell, room, settings) =>
     {
         room.Choose(Of("first"));

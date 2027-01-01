@@ -299,6 +299,8 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
                 Remember(known, known.Steps.Count);
             }
         }
+        // Its panel goes with the desk of the lesson, and nobody would see it run on.
+        shell.Actions.Find("play-stop").TryRun();
         Phase = LessonPhase.End;
         shell.TakeBack();
         OnPropertyChanged(nameof(Next));
@@ -680,7 +682,8 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             await Task.Delay(Pause);
         }
         while (seen != changes && own == turn);
-        if (own == turn && IsDone)
+        // What came of the last step is there to be looked at, for as long as anybody likes.
+        if (own == turn && IsDone && At < Now?.Steps.Count - 1)
         {
             Forward();
         }

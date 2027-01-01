@@ -141,7 +141,7 @@ public sealed class LessonLayer : Panel
             var wanted = card.DesiredSize;
             card.Arrange(IsAlone
                 ? new Rect(Math.Max((finalSize.Width - wanted.Width) / 2, 0), Math.Max((finalSize.Height - wanted.Height) / 2, 0), wanted.Width, wanted.Height)
-                : Place(wanted, finalSize, shade.Ring ?? (used?.Step == room.Step ? used?.Ring : null), shade.Hole, Dialog()));
+                : Place(wanted, finalSize, shade.Ring ?? (used?.Step == room.Step ? used?.Ring : null), shade.Hole, Dialog(), shade.Also));
         }
         var box = shade.Hole ?? new Rect(finalSize);
         var size = hint.DesiredSize;
@@ -153,7 +153,7 @@ public sealed class LessonLayer : Panel
     }
 
     /// <summary>Where the card covers nothing that is needed: beside the panel, else beside what is used in it.</summary>
-    internal static Rect Place(Size card, Size room, Rect? ring, Rect? hole, Rect? dialog)
+    internal static Rect Place(Size card, Size room, Rect? ring, Rect? hole, Rect? dialog, Rect? also = null)
     {
         var (right, bottom) = (Math.Max(room.Width - card.Width - Edge, 0), Math.Max(room.Height - card.Height - Edge, 0));
         Rect At(double x, double y) => new(Math.Clamp(x, Math.Min(Edge, right), right), Math.Clamp(y, Math.Min(Edge, bottom), bottom), card.Width, card.Height);
@@ -163,7 +163,7 @@ public sealed class LessonLayer : Panel
             // Beside the panel, as high as what is used: near it, and always on the same side.
             places.AddRange([At(panel.Right + Gap, used.Y), At(panel.X - Gap - card.Width, used.Y)]);
         }
-        foreach (var one in new[] { ring, hole, dialog })
+        foreach (var one in new[] { ring, hole, dialog, also })
         {
             if (one is { } about)
             {
@@ -176,7 +176,7 @@ public sealed class LessonLayer : Panel
         places.AddRange([At(right, bottom), At(0, bottom), At(right, 0), At(0, 0)]);
         double Covers(Rect place, Rect? what) => what is { } there && place.Intersect(there) is var both && both is { Width: > 0, Height: > 0 } ? both.Width * both.Height : 0;
         // What is used counts most, then a dialog, then the panel around it; the first of equals is the nearest.
-        var best = places.MinBy(place => (Covers(place, ring) * 1000) + (Covers(place, dialog) * 100) + Covers(place, hole));
+        var best = places.MinBy(place => (Covers(place, ring) * 1000) + (Covers(place, dialog) * 100) + Covers(place, hole) + Covers(place, also));
         // A panel that fills the window is covered anywhere. What it is called and begins with is above and on the left.
         var corner = At(right, bottom);
         return Covers(best, hole) > card.Width * card.Height / 2 && Covers(corner, ring) == 0 && Covers(corner, dialog) <= Covers(best, dialog) ? corner : best;
@@ -309,7 +309,9 @@ public sealed class LessonLayer : Panel
         name = name.TrimEnd('#');
         var word = Words.Has(name) ? Words.Get(name) : null;
         (Control? Found, int Rank) best = (null, int.MaxValue);
-        foreach (var one in scope.GetVisualDescendants().OfType<Control>())
+        // Every panel has some controls that are alike: those of the one that is used come first.
+        var near = scope == everything && BoxOf(desk()?.Focused) is { } inUse ? inUse.GetVisualDescendants() : [];
+        foreach (var one in near.Concat(scope.GetVisualDescendants()).OfType<Control>())
         {
             if (RankOf(one, name, word) is not { } rank || one is not { IsEffectivelyVisible: true, Bounds: { Width: > 0, Height: > 0 } }
                 // What is only seen under the pointer is not there for somebody who looks for it.

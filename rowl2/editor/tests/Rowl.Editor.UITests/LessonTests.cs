@@ -507,6 +507,12 @@ public sealed class LessonTests : IDisposable
                 {
                     await deeds[name]();
                     await Until(() => room.Step != step || room.IsDone, () => name);
+                    if (step == lesson.Steps[^1])
+                    {
+                        // The end comes when the author wants it to.
+                        window.UpdateLayout();
+                        Click(Named<Button>("LessonForward")!);
+                    }
                 }
                 catch (Exception error) when (error is Xunit.Sdk.XunitException or Rowl.Bridge.BridgeException)
                 {
@@ -643,6 +649,9 @@ public sealed class LessonTests : IDisposable
     public void The_card_is_beside_what_it_is_about(double x, double y, double width, double height, double left, double top, double wide, double high)
     {
         var (ring, card) = (new Rect(x, y, width, height), new Size(320, 180));
+        // Where somebody sees what they do is not covered either, if there is any other place.
+        var beside = LessonLayer.Place(new Size(320, 180), new Size(1600, 900), new Rect(1360, 280, 190, 36), new Rect(1220, 46, 372, 846), null, new Rect(420, 46, 792, 846));
+        Assert.True(beside.Right <= 420);
         var place = LessonLayer.Place(card, new Size(1400, 860), ring, new Rect(left, top, wide, high), null);
         Assert.True(new Rect(0, 0, 1400, 860).Contains(place));
         if (width < 1400)

@@ -91,6 +91,9 @@ public sealed class DeskView : Panel
 
     internal IEnumerable<BoxView> Boxes => boxes;
 
+    /// <summary>The panel that somebody uses now.</summary>
+    internal string? Focused => shell.Desk.Now.Focus;
+
     internal Area Room => new(0, 0, Bounds.Width, Bounds.Height);
 
     internal Area PlaceOf(BoxView box) => places[box];

@@ -88,7 +88,7 @@ public static class LessonBook
             Do("open", null, "AddPanel|Chooser", (now, then) => PanelsOf(now) > PanelsOf(then)),
             Do("close", null, "Panel.More", (now, then) => PanelsOf(now) < PanelsOf(then)),
             Do("find", null, "Search|More", (now, _) => now.Front == "palette"),
-            Do("guide", null, null, (now, _) => now.Desk.IsSeen(Panel.Guide)),
+            Do("guide", null, "Search|More", (now, _) => now.Desk.IsSeen(Panel.Guide)),
             Do("back", null, "Workspaces|Places", (now, _) => now.Front is null && now.Desk.Current == "write"),
         ]) { Place = LessonPlace.Usual, After = ["play"] },
         new("assets", "2", 5, LessonNeeds.Images,
@@ -103,7 +103,7 @@ public static class LessonBook
             Look("why", Panel.Scene),
             Do("add", Panel.Scene, "Scene.New", (now, then) => now.Story.Objects > then.Story.Objects),
             Do("move", Panel.Scene, null, (now, then) => Places(now) != Places(then)) with { Shows = Picture },
-            Do("inspector", Panel.Inspector, null, (now, then) => Places(now) != Places(then)) with { Beside = Panel.Scene, Shows = Picture },
+            Do("inspector", Panel.Inspector, "Schema.Transform.Position", (now, then) => Places(now) != Places(then)) with { Beside = Panel.Scene, Shows = Picture },
             Look("objects", Panel.Objects),
         ]) { After = ["assets"] },
         new("sound", "2", 6, LessonNeeds.Sounds,
@@ -165,8 +165,8 @@ public static class LessonBook
         new("endings", "2", 5, LessonNeeds.Scenes,
         [
             Look("why", Panel.Endings),
-            Do("add", Panel.Endings, "Endings.New", (now, _) => now.Story.Endings.Count > 1),
-            Do("name", Panel.Inspector, null, (now, _) => now.Story.Endings.Any(one => !string.IsNullOrWhiteSpace((string?)one["hint"]))) with { Shows = Ending },
+            Do("add", Panel.Endings, "Endings.New", (now, _) => Ends(now) > 0),
+            Do("name", Panel.Inspector, "Extra.Hint", (now, _) => now.Story.Endings.Any(one => !string.IsNullOrWhiteSpace((string?)one["hint"]))) with { Shows = Ending },
             Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
             Do("end", Panel.Game, null, (now, _) => now.Game.Over),
             Do("show", Panel.Game, null, (now, _) => now.Game.Screen == "endings"),
@@ -178,7 +178,7 @@ public static class LessonBook
                 new("picture", (now, _) => now.Story.Of("rowl.sprite").Any(one => !string.IsNullOrEmpty((string?)one["image"]))),
                 new("music", (now, _) => now.Story.Count("rowl.music") > 0),
                 new("memory", (now, _) => Sets(now) > 0 && now.Story.Conditions > 0),
-                new("endings", (now, _) => now.Story.Endings.Count > 1),
+                new("endings", (now, _) => Ends(now) > 1),
                 new("issues", (now, _) => now.Issues?.Any(one => one.IsMistake) == false),
                 new("made", (now, then) => now.Made > then.Made, Stays: true),
                 new("given", null)),
@@ -314,6 +314,9 @@ public static class LessonBook
     // --- What has to be selected, so that a step shows what it is about ---
 
     private static LessonFocus? Cast(LessonSight now) => now.Story.Outline?.Characters is not [.., var last] || now.Story.Outline.Characters.Any(one => one.Id == now.File) ? null : new(File: last.Id);
+
+    /// <summary>The endings that a player can come to: one without a scene never opens.</summary>
+    private static int Ends(LessonSight now) => now.Story.Endings.Select(one => (string?)one["scene"]).Where(one => !string.IsNullOrEmpty(one)).Distinct().Count();
 
     private static LessonFocus? Ending(LessonSight now) => now.Story.Outline?.Endings is not [.., var last] || now.Story.Outline.Endings.Any(one => one.Id == now.File) ? null : new(File: last.Id);
 
