@@ -332,10 +332,67 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
     </Style>
   </Style>
-  <Style Selector="Border.workspaces">
-    <Setter Property="Background" Value="{DynamicResource Rowl.Panel}" />
+  <!-- The ways beside the projects, and rows of things to choose from -->
+  <Style Selector="Button.link, Button.row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="CornerRadius" Value="8" />
-    <Setter Property="Padding" Value="2" />
+    <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.LineThin}" />
+    </Style>
+    <Style Selector="^.front /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
+    </Style>
+  </Style>
+  <Style Selector="Button.link">
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="Padding" Value="11,0" />
+    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.link /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Rowl.TextSecond}" />
+  </Style>
+  <Style Selector="Button.link.front /template/ ContentPresenter#PART_ContentPresenter, Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
+  </Style>
+  <Style Selector="Button.row">
+    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.row.front /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <!-- Seen when the mouse is on the row or the keyboard on the button; there is still a way without it. -->
+  <Style Selector="Button.onhover">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector=":is(Panel).project:pointerover Button.onhover, Button.onhover:focus">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="IsHitTestVisible" Value="True" />
+  </Style>
+  <!-- Looks like a box to write in, and opens the list with everything -->
+  <Style Selector="Button.finder">
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Width" Value="320" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Rowl.Panel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Line}" />
+      <Setter Property="Foreground" Value="{DynamicResource Rowl.TextQuiet}" />
+    </Style>
+    <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource Rowl.LineStrong}" />
+    </Style>
   </Style>
   <!-- The workspaces of a phone, where the thumb is -->
   <Style Selector="Border.places">
@@ -361,6 +418,24 @@
       <Setter Property="Background" Value="{DynamicResource Rowl.AccentSoft}" />
       <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
     </Style>
+  </Style>
+  <!-- The workspaces beside the panels -->
+  <Style Selector="Border.workspaces">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Border.workspaces Button.place">
+    <Setter Property="MinHeight" Value="54" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="2,0" />
+    <Setter Property="CornerRadius" Value="8" />
+  </Style>
+  <Style Selector="Button.place:not(.front):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Rowl.LineThin}" />
+    <Setter Property="Foreground" Value="{DynamicResource Rowl.Text}" />
+  </Style>
+  <Style Selector="Button.place.target /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Rowl.AccentDrop}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Rowl.Accent}" />
   </Style>
   <Style Selector="Button.place.low">
     <Setter Property="MinHeight" Value="44" />

@@ -29,12 +29,30 @@ public sealed class HomeView : UserControl
 {
     private readonly HomeViewModel model;
     private readonly IProjectPicker projects;
-    private readonly StackPanel all = new() { Spacing = 14, MaxWidth = 992, Margin = new Thickness(24, 20, 24, 40) };
-    private readonly Border maker = new() { Classes = { "panel" }, Padding = new Thickness(16) };
+    private readonly StackPanel all = new() { Spacing = 14 };
+    private readonly DockPanel side = new() { Name = "HomeMenu", Width = 220, LastChildFill = false };
+    private readonly WrapPanel ways = new() { Name = "HomeWays", ItemSpacing = 8, LineSpacing = 8 };
+    private readonly List<Button> links = [];
+    private readonly DockPanel frame = new();
+    private readonly Border page = new() { Classes = { "panel" }, ClipToBounds = true };
+    private readonly Grid columns = Row();
+    private readonly WrapPanel tools = new() { ItemSpacing = 8, LineSpacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly DockPanel head = new() { HorizontalSpacing = 12, VerticalSpacing = 10 };
+    private readonly Panel front = new() { Name = "HomeFront", IsVisible = false };
+    private readonly TextBlock refused = new() { Name = "MakeFailed", Classes = { "warning" }, TextWrapping = TextWrapping.Wrap };
+    private readonly Image preview = new() { Stretch = Stretch.UniformToFill };
+    private readonly Border shownPicture;
+    private readonly TextBlock chosenAbout = new() { Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
+    private readonly Grid makerParts = new();
+    private readonly StackPanel makerForm = new() { Spacing = 8 };
+    private ItemsControl? choices;
+    private bool narrow;
+    private bool made;
+    private readonly Border maker = new() { Classes = { "dialog" }, Padding = new Thickness(20), Margin = new Thickness(12), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox name = new();
     private readonly TextBlock called = new() { Text = Words.Get("Home.Name"), Classes = { "second" } };
     private readonly StackPanel whose = new() { Spacing = 8 };
-    private readonly Border joiner = new() { Name = "Joiner", Classes = { "panel" }, Padding = new Thickness(16) };
+    private readonly Border joiner = new() { Name = "Joiner", Classes = { "dialog" }, Padding = new Thickness(20), Margin = new Thickness(12), MaxWidth = 560, VerticalAlignment = VerticalAlignment.Center };
     private readonly ShareFields shared;
     private readonly ProgressBar coming = new() { Name = "JoinProgress", Minimum = 0, Maximum = 1, Height = 4, MinWidth = 0 };
     private readonly Button stop = new() { Name = "JoinStop", Content = Words.Get("Share.Stop") };
@@ -43,18 +61,11 @@ public sealed class HomeView : UserControl
     private readonly TextBlock failed = new() { Name = "JoinFailed", Classes = { "warning" }, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock fetching = new() { Name = "JoinStep", Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
 
-    public HomeView(HomeViewModel model, IProjectPicker projects, Action openFolder, LessonRoom lessons, Action showLessons)
+    public HomeView(HomeViewModel model, IProjectPicker projects, Action openFolder, LessonRoom lessons, Action showLessons, Action showSettings, string? version)
     {
         (this.model, this.projects) = (model, projects);
         DataContext = model;
-        var open = new Button { Name = "OpenFolder", Content = Words.Get("App.Open"), VerticalAlignment = VerticalAlignment.Top };
-        open.Click += (_, _) => openFolder();
-        var together = new Button { Name = "OpenShared", Content = Words.Get("Home.Shared"), Command = model.OpenSharedCommand };
-        ToolTip.SetTip(together, Words.Get("Home.SharedHint"));
-        AutomationProperties.SetHelpText(together, Words.Get("Home.SharedHint"));
-        open.HorizontalAlignment = together.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var ways = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Top, Children = { open, together } };
-        DockPanel.SetDock(ways, Dock.Right);
+        shownPicture = new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, Child = preview, FlowDirection = FlowDirection.LeftToRight };
         shared = new(
             (nameof(model.ShareAddressText), nameof(model.ShareWho), nameof(model.ShareName), nameof(model.ShareSecret)),
             projects.IsOpen, "Share.JoinHint", () =>
@@ -64,25 +75,149 @@ public sealed class HomeView : UserControl
                     model.JoinCommand.Execute(null);
                 }
             }, model.ForgetSecret);
-        var head = new DockPanel
+
+        var here = Link("Folder", "Home.Title", () => { });
+        here.Classes.Add("front");
+        AutomationProperties.SetItemStatus(here, Words.Get("Panel.Front"));
+        var together = Link("People", "Home.Shared", null);
+        (together.Name, together.Command) = ("OpenShared", model.OpenSharedCommand);
+        ToolTip.SetTip(together, Words.Get("Home.SharedHint"));
+        AutomationProperties.SetHelpText(together, Words.Get("Home.SharedHint"));
+        var sample = Link("Play", "Home.Sample", null);
+        (sample.Name, sample.Command, sample.CommandParameter) = ("Sample", model.ChooseCommand, Core.Services.Template.All.First(one => one.IsSample));
+        var learn = Link("Book", "Action.lessons", showLessons);
+        learn.Name = "Lessons";
+        var set = Link("Settings", "App.SettingsShort", showSettings);
+        set.Name = "HomeSettings";
+        links.AddRange([here, learn, sample, together, OtherGame(), set]);
+        AutomationProperties.SetName(side, Words.Get("Home.Menu"));
+
+        var brand = new StackPanel
         {
-            HorizontalSpacing = 12,
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Margin = new Thickness(10, 12, 0, 20),
             Children =
             {
-                ways,
-                new StackPanel
-                {
-                    Spacing = 4,
-                    Children =
-                    {
-                        Heading("Home.Title", "title"),
-                        new TextBlock { Text = Words.Get("Home.About"), Classes = { "second" }, TextWrapping = TextWrapping.Wrap },
-                    },
-                },
+                new Image { Source = Pictures.Own("Theme/logo.png"), Width = 32, Height = 32 },
+                new TextBlock { Text = "Rowl", FontSize = 17, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
             },
         };
-        all.Children.AddRange([head, Notice(), new LessonOffer(lessons, showLessons), Maker(), Joiner(), Heading("Home.Recent", "heading"), Projects(), Heading("Home.Start", "heading"), Templates(), OtherGame()]);
-        Content = new ScrollViewer { Content = all };
+        DockPanel.SetDock(brand, Dock.Top);
+        side.Children.Add(brand);
+        if (version is not null)
+        {
+            var said = new TextBlock { Text = version, Classes = { "quiet" }, Margin = new Thickness(12, 4, 0, 8) };
+            DockPanel.SetDock(said, Dock.Bottom);
+            side.Children.Add(said);
+        }
+
+        var search = new TextBox { Name = "HomeSearch", PlaceholderText = Words.Get("Home.Search"), Width = 220, MaxLength = 200, InnerLeftContent = new Icon { Kind = "Search", Margin = new Thickness(9, 0, 0, 0), Opacity = 0.6 } };
+        search.Bind(TextBox.TextProperty, new Binding(nameof(model.Wanted)) { Mode = BindingMode.TwoWay });
+        search.Bind(IsVisibleProperty, new Binding($"!{nameof(model.IsEmpty)}"));
+        AutomationProperties.SetName(search, Words.Get("Home.Search"));
+        var open = new Button { Name = "OpenFolder", Content = DeskView.Labelled("Folder", Words.Get("App.Open").TrimEnd('…')), MinHeight = 32 };
+        open.Click += (_, _) => openFolder();
+        var start = New("NewGame");
+        // Without projects the same button is in the middle.
+        start.Bind(IsVisibleProperty, new Binding($"!{nameof(model.IsEmpty)}"));
+        tools.Children.AddRange([search, open, start]);
+        var title = Heading("Home.Title", "title");
+        title.FontSize = 22;
+        title.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.AddRange([title, tools]);
+        all.Children.AddRange([ways, head, Notice(), new LessonOffer(lessons, showLessons), Projects()]);
+        page.Child = new ScrollViewer { Content = all };
+        DockPanel.SetDock(side, Dock.Left);
+        frame.Children.AddRange([side, page]);
+
+        var behind = new Border { Background = new SolidColorBrush(Color.FromArgb(0x90, 0, 0, 0)) };
+        behind.PointerPressed += (_, _) => Leave();
+        front.Children.AddRange([behind, Maker(), Joiner()]);
+        KeyboardNavigation.SetTabNavigation(front, KeyboardNavigationMode.Cycle);
+        Content = new Panel { Children = { frame, front } };
+        Fit(isNarrow: false);
+    }
+
+    /// <summary>One way to somewhere else, beside the projects or above them on a phone.</summary>
+    private static Button Link(string icon, string word, Action? run)
+    {
+        var button = new Button
+        {
+            Classes = { "link" },
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 11,
+                Children = { new Icon { Kind = icon, Size = 17 }, new TextBlock { Text = Words.Get(word), VerticalAlignment = VerticalAlignment.Center } },
+            },
+        };
+        AutomationProperties.SetName(button, Words.Get(word));
+        if (run is not null)
+        {
+            button.Click += (_, _) => run();
+        }
+        return button;
+    }
+
+    private Button New(string called) => new()
+    {
+        Name = called,
+        Content = DeskView.Labelled("Plus", Words.Get("Home.New")),
+        Classes = { "primary" },
+        MinHeight = 32,
+        Command = model.ChooseCommand,
+        CommandParameter = Core.Services.Template.All.First(one => one.Id == "novel"),
+    };
+
+    /// <summary>A click beside the dialog closes it, but not while something is made.</summary>
+    private void Leave()
+    {
+        if (model.IsMaking && model.CancelCommand.CanExecute(null))
+        {
+            model.CancelCommand.Execute(null);
+        }
+        else if (model.IsJoining && model.CloseSharedCommand.CanExecute(null))
+        {
+            model.CloseSharedCommand.Execute(null);
+        }
+    }
+
+    private void Fit(bool isNarrow)
+    {
+        narrow = isNarrow;
+        (side.IsVisible, ways.IsVisible, columns.IsVisible) = (!narrow, narrow, !narrow && !model.IsEmpty);
+        foreach (var link in links)
+        {
+            (link.Parent as Panel)?.Children.Remove(link);
+        }
+        foreach (var (link, at) in links.Select((link, at) => (link, at)))
+        {
+            if (narrow)
+            {
+                // Where the author is needs no button there.
+                if (at > 0)
+                {
+                    ways.Children.Add(link);
+                }
+                continue;
+            }
+            DockPanel.SetDock(link, at == links.Count - 1 ? Dock.Bottom : Dock.Top);
+            side.Children.Add(link);
+        }
+        // On a phone there is no room for all of it beside each other.
+        DockPanel.SetDock(head.Children[0], narrow ? Dock.Top : Dock.Left);
+        tools.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        all.Margin = narrow ? new Thickness(10, 10, 10, 32) : new Thickness(28, 24, 28, 40);
+        // On a phone the choices are above what is asked, and beside it elsewhere.
+        makerParts.ColumnDefinitions = new ColumnDefinitions(narrow ? "*" : "*,300");
+        makerParts.RowDefinitions = new RowDefinitions(narrow ? "Auto,Auto" : "Auto");
+        makerParts.ColumnSpacing = 20;
+        makerParts.RowSpacing = 14;
+        Grid.SetColumn(makerForm, narrow ? 0 : 1);
+        Grid.SetRow(makerForm, narrow ? 1 : 0);
+        shownPicture.IsVisible = chosenAbout.IsVisible = !narrow;
+        ShowMaker();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -104,15 +239,22 @@ public sealed class HomeView : UserControl
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        all.Margin = e.NewSize.Width < 600 ? new Thickness(8, 8, 8, 32) : new Thickness(24, 20, 24, 40);
+        if (narrow != e.NewSize.Width < 700)
+        {
+            Fit(!narrow);
+            model.Refresh();
+        }
     }
 
     private void OnModel(object? sender, PropertyChangedEventArgs what)
     {
         switch (what.PropertyName)
         {
-            case nameof(model.IsMaking):
+            case nameof(model.IsMaking) or nameof(model.MakingWhat):
                 ShowMaker();
+                break;
+            case nameof(model.IsEmpty):
+                columns.IsVisible = !narrow && !model.IsEmpty;
                 break;
             case nameof(model.IsJoining):
                 ShowJoiner();
@@ -138,8 +280,9 @@ public sealed class HomeView : UserControl
     /// <summary>What went wrong is said where somebody just pressed.</summary>
     private void ShowNotice()
     {
-        (notice.IsVisible, failed.IsVisible) = (model.Notice is not null && !model.IsJoining, model.Notice is not null && model.IsJoining);
-        failed.Text = model.Notice;
+        (notice.IsVisible, failed.IsVisible) = (model.Notice is not null && !model.IsJoining && !model.IsMaking, model.Notice is not null && model.IsJoining);
+        failed.Text = refused.Text = model.Notice;
+        refused.IsVisible = model.Notice is not null && model.IsMaking;
         if (failed.IsVisible)
         {
             Dispatcher.UIThread.Post(() => failed.BringIntoView());
@@ -149,6 +292,7 @@ public sealed class HomeView : UserControl
     private void ShowJoiner()
     {
         joiner.IsVisible = model.IsJoining;
+        front.IsVisible = model.IsJoining || model.IsMaking;
         shared.Show(model.NeedsSecret, model.NeedsShareName, model.HasSecret, model.TokenPage);
         var busy = model.JoinStep is not null;
         (coming.IsVisible, stop.IsVisible, cancel.IsVisible, shared.IsEnabled) = (busy, busy, !busy, !busy);
@@ -173,7 +317,7 @@ public sealed class HomeView : UserControl
                 model.CloseSharedCommand.Execute(null);
             }
         };
-        joiner.Child = new StackPanel
+        joiner.Child = new ScrollViewer { Content = new StackPanel
         {
             Spacing = 12,
             Children =
@@ -196,7 +340,7 @@ public sealed class HomeView : UserControl
                     },
                 },
             },
-        };
+        } };
         return joiner;
     }
 
@@ -236,19 +380,58 @@ public sealed class HomeView : UserControl
 
     private void ShowMaker()
     {
+        var began = model.IsMaking && !made;
+        made = model.IsMaking;
         maker.IsVisible = model.IsMaking;
+        front.IsVisible = model.IsJoining || model.IsMaking;
+        frame.IsEnabled = !front.IsVisible;
+        var chosen = model.Chosen;
         whose.IsVisible = model.ModOf is not null;
+        maker.MaxWidth = model.ModOf is null ? 880 : 480;
+        if (choices is not null)
+        {
+            choices.IsVisible = model.ModOf is null;
+            foreach (var tile in choices.GetVisualDescendants().OfType<Button>())
+            {
+                tile.Classes.Set("front", tile.CommandParameter == (object?)chosen);
+                AutomationProperties.SetItemStatus(tile, tile.CommandParameter == (object?)chosen ? Words.Get("Panel.Front") : null);
+            }
+        }
+        if (!narrow)
+        {
+            makerParts.ColumnDefinitions[0].Width = model.ModOf is null ? GridLength.Star : new GridLength(0);
+            makerParts.ColumnDefinitions[1].Width = model.ModOf is null ? new GridLength(300) : GridLength.Star;
+            makerParts.ColumnSpacing = model.ModOf is null ? 20 : 0;
+        }
+        shownPicture.IsVisible = chosenAbout.IsVisible = !narrow && chosen is not null;
+        if (chosen is not null)
+        {
+            (preview.Source, chosenAbout.Text) = (PreviewOf(chosen), chosen.About);
+        }
         called.Text = Words.Get(model.ModOf is null ? "Home.Name" : "Home.ModName");
         AutomationProperties.SetName(name, called.Text);
-        if (maker.IsVisible)
+        ShowNotice();
+        if (began)
         {
             Dispatcher.UIThread.Post(() =>
             {
-                maker.BringIntoView();
+                ShowMaker();
                 name.Focus();
                 name.SelectAll();
             });
         }
+    }
+
+    private static readonly Dictionary<string, Bitmap?> Previews = [];
+
+    /// <summary>What a template looks like; they are only read once.</summary>
+    private static Bitmap? PreviewOf(Template template)
+    {
+        if (!Previews.TryGetValue(template.Id, out var picture))
+        {
+            Previews[template.Id] = picture = Pictures.Own($"Templates/{template.Id}.png") ?? Pictures.Own($"Templates/{template.Id}.jpg");
+        }
+        return picture;
     }
 
     private static TextBlock Heading(string key, string kind)
@@ -302,52 +485,87 @@ public sealed class HomeView : UserControl
                 model.CancelCommand.Execute(null);
             }
         };
-        maker.Child = new StackPanel
+        choices = Templates();
+        shownPicture.Height = 169;
+        makerForm.Children.AddRange([
+            shownPicture,
+            new TextBlock { [!TextBlock.TextProperty] = new Binding(nameof(model.MakingWhat)), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap },
+            chosenAbout,
+            called,
+            name,
+            whose,
+            Place(),
+            refused,
+        ]);
+        AutomationProperties.SetLiveSetting(refused, AutomationLiveSetting.Polite);
+        makerParts.Children.AddRange([choices, makerForm]);
+        var title = Heading("Home.New", "title");
+        title.Margin = new Thickness(0, 0, 0, 14);
+        DockPanel.SetDock(title, Dock.Top);
+        var buttons = new WrapPanel
         {
-            Spacing = 8,
+            ItemSpacing = 8,
+            LineSpacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 16, 0, 0),
             Children =
             {
-                new TextBlock { [!TextBlock.TextProperty] = new Binding(nameof(model.MakingWhat)), Classes = { "heading" }, TextWrapping = TextWrapping.Wrap },
-                called,
-                name,
-                whose,
-                Place(),
-                new WrapPanel
-                {
-                    ItemSpacing = 8,
-                    LineSpacing = 8,
-                    Margin = new Thickness(0, 4, 0, 0),
-                    Children =
-                    {
-                        new Button { Name = "Create", Content = Words.Get("Home.Create"), Classes = { "primary" }, Command = model.CreateCommand },
-                        new Button { Content = Words.Get("Home.Cancel"), Command = model.CancelCommand },
-                    },
-                },
+                new Button { Content = Words.Get("Home.Cancel"), MinHeight = 32, Command = model.CancelCommand },
+                new Button { Name = "Create", Content = Words.Get("Home.Create"), MinHeight = 32, Classes = { "primary" }, Command = model.CreateCommand },
             },
         };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        maker.Child = new DockPanel { Children = { title, buttons, new ScrollViewer { Content = makerParts } } };
         return maker;
     }
 
-    private static ItemsControl Wrapped(IDataTemplate template) => new()
-    {
-        ItemsPanel = new FuncTemplate<Panel?>(() => new Cards()),
-        ItemTemplate = template,
-    };
+    /// <summary>What stands where in a row: picture and name, scenes, when it was open, and what can be done.</summary>
+    internal static Grid Row() => new() { ColumnDefinitions = new ColumnDefinitions("*,80,160,92,36"), ColumnSpacing = 12 };
 
-    private Panel Projects()
+    private StackPanel Projects()
     {
-        var cards = Wrapped(new FuncDataTemplate<ProjectCard>((card, _) => card is null ? null : new ProjectTile(card, model, projects)));
-        cards.Name = "Projects";
-        cards.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(model.Projects)));
-        var empty = new TextBlock { Text = Words.Get("Home.Empty"), Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
+        columns.Margin = new Thickness(12, 4, 12, 0);
+        foreach (var (word, at) in new[] { ("Home.ColumnName", 0), ("Home.ColumnScenes", 1), ("Home.ColumnOpened", 2) })
+        {
+            var text = new TextBlock { Text = Words.Get(word), Classes = { "quiet" } };
+            Grid.SetColumn(text, at);
+            columns.Children.Add(text);
+        }
+        var rows = new ItemsControl
+        {
+            Name = "Projects",
+            ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = 2 }),
+            ItemTemplate = new FuncDataTemplate<ProjectCard>((card, _) => card is null ? null : new ProjectRow(card, model, projects, narrow)),
+        };
+        rows.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(model.Shown)));
+        var missing = new TextBlock { Classes = { "second" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 8) };
+        missing.Bind(TextBlock.TextProperty, new Binding(nameof(model.Wanted)) { StringFormat = Words.Get("Home.NotFound") });
+        missing.Bind(IsVisibleProperty, new Binding(nameof(model.IsNotFound)));
+        var begin = New("FirstGame");
+        begin.HorizontalAlignment = HorizontalAlignment.Center;
+        begin.Margin = new Thickness(0, 10, 0, 0);
+        var empty = new StackPanel
+        {
+            Spacing = 6,
+            Margin = new Thickness(0, 72, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Children =
+            {
+                new Image { Source = Pictures.Own("Lessons/ayaz-selam.png"), Height = 132, Margin = new Thickness(0, 0, 0, 10) },
+                new TextBlock { Text = Words.Get("Home.EmptyTitle"), Classes = { "title" }, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = Words.Get("Home.Empty"), Classes = { "second" }, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+                begin,
+            },
+        };
         empty.Bind(IsVisibleProperty, new Binding(nameof(model.IsEmpty)));
-        return new Panel { Children = { empty, cards } };
+        return new StackPanel { Spacing = 8, Children = { columns, rows, missing, empty } };
     }
 
     /// <summary>A mod of a game that somebody else made.</summary>
     private Button OtherGame()
     {
-        var button = new Button { Name = "ModOfFile", Content = Words.Get("Home.ModOfFile"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };
+        var button = Link("Puzzle", "Home.ModOfFile", null);
+        button.Name = "ModOfFile";
         ToolTip.SetTip(button, Words.Get("Home.ModOfFileHint"));
         AutomationProperties.SetHelpText(button, Words.Get("Home.ModOfFileHint"));
         button.Click += async (_, _) =>
@@ -413,44 +631,59 @@ public sealed class HomeView : UserControl
         }
     }
 
-    private ItemsControl Templates()
+    private ItemsControl Templates() => new()
     {
-        var cards = Wrapped(new FuncDataTemplate<Template>((template, _) =>
+        Name = "Templates",
+        ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = 2 }),
+        ItemsSource = Core.Services.Template.All,
+        ItemTemplate = new FuncDataTemplate<Template>((template, _) =>
         {
             if (template is null)
             {
                 return null;
             }
+            var picture = new Border
+            {
+                Width = 107,
+                Height = 60,
+                CornerRadius = new CornerRadius(6),
+                ClipToBounds = true,
+                FlowDirection = FlowDirection.LeftToRight,
+                Child = new Image { Source = PreviewOf(template), Stretch = Stretch.UniformToFill },
+            };
+            DockPanel.SetDock(picture, Dock.Left);
             var tile = new Button
             {
-                Classes = { "tile" },
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch,
+                Classes = { "row" },
                 Command = model.ChooseCommand,
                 CommandParameter = template,
-                Content = new StackPanel
+                Content = new DockPanel
                 {
-                    Spacing = 6,
-                    Margin = new Thickness(6),
+                    HorizontalSpacing = 14,
                     Children =
                     {
-                        new Icon { Kind = template.Icon, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) },
-                        new TextBlock { Text = template.Name, FontWeight = FontWeight.SemiBold },
-                        new TextBlock { Text = template.About, Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap },
+                        picture,
+                        new StackPanel
+                        {
+                            Spacing = 3,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Children =
+                            {
+                                new TextBlock { Text = template.Name, FontWeight = FontWeight.SemiBold },
+                                new TextBlock { Text = template.About, Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap },
+                            },
+                        },
                     },
                 },
             };
             AutomationProperties.SetName(tile, template.Name);
             AutomationProperties.SetHelpText(tile, template.About);
             return tile;
-        }));
-        cards.Name = "Templates";
-        cards.ItemsSource = Core.Services.Template.All;
-        return cards;
-    }
+        }),
+    };
 
     /// <summary>One project: a picture and its name to open it, and a menu for the rest.</summary>
-    private sealed class ProjectTile : Panel
+    private sealed class ProjectRow : Panel
     {
         private readonly ProjectCard card;
         private readonly HomeViewModel home;
@@ -459,64 +692,104 @@ public sealed class HomeView : UserControl
         private readonly TextBox box = new() { MaxLength = 200, IsVisible = false };
         private readonly TextBlock title;
 
-        public ProjectTile(ProjectCard card, HomeViewModel home, IProjectPicker projects)
+        public ProjectRow(ProjectCard card, HomeViewModel home, IProjectPicker projects, bool narrow)
         {
             (this.card, this.home, this.projects) = (card, home, projects);
             cover = Pictures.Load(card.Cover);
-            title = new TextBlock { Text = card.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            title = new TextBlock { Text = card.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             var picture = new Border
             {
-                Height = 122,
-                CornerRadius = new CornerRadius(7, 7, 0, 0),
+                Width = narrow ? 96 : 128,
+                Height = narrow ? 54 : 72,
+                CornerRadius = new CornerRadius(7),
                 ClipToBounds = true,
                 // The picture is the same from whichever side somebody reads.
                 FlowDirection = FlowDirection.LeftToRight,
                 Child = cover is null
-                    ? new Icon { Kind = "Image", Width = 24, Height = 24, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+                    ? new TextBlock
+                    {
+                        Text = card.Name,
+                        FontSize = 12,
+                        FontWeight = FontWeight.SemiBold,
+                        Margin = new Thickness(8),
+                        MaxLines = 2,
+                        TextWrapping = TextWrapping.Wrap,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        TextAlignment = TextAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    }
                     : new Image { Source = cover, Stretch = Stretch.UniformToFill },
             };
-            picture.Bind(Border.BackgroundProperty, picture.GetResourceObservable("Rowl.Canvas"));
-            var open = new Button
+            picture.Bind(Border.BackgroundProperty, picture.GetResourceObservable(cover is null ? "Rowl.AccentSoft" : "Rowl.Canvas"));
+            DockPanel.SetDock(picture, Dock.Left);
+            var about = card.Entry.IsMod ? $"{Words.Get("Home.IsMod")}, {card.Entry.Folder}" : card.Entry.Folder;
+            var who = new DockPanel
             {
-                Classes = { "tile" },
-                Padding = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Command = card.OpenCommand,
-                IsEnabled = card.IsThere,
-                Content = new StackPanel
+                HorizontalSpacing = 14,
+                Children =
                 {
-                    Children =
+                    picture,
+                    new StackPanel
                     {
-                        picture,
-                        new StackPanel
-                        {
-                            Spacing = 3,
-                            // The menu is to the right of it.
-                            Margin = new Thickness(12, 10, 44, 12),
-                            Children = { title, new TextBlock { Text = card.Detail, Classes = { "quiet" }, TextTrimming = TextTrimming.CharacterEllipsis } },
-                        },
+                        Spacing = 3,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Children = { title, new TextBlock { Text = narrow ? card.Detail : about, Classes = { "quiet" }, TextTrimming = TextTrimming.CharacterEllipsis } },
                     },
                 },
             };
+            Control inside = who;
+            if (narrow)
+            {
+                // The menu is to the right of it.
+                who.Margin = new Thickness(0, 0, 40, 0);
+            }
+            else
+            {
+                var row = Row();
+                row.Children.Add(who);
+                foreach (var (text, at) in new[] { (card.IsThere ? card.Entry.Scenes.ToString(System.Globalization.CultureInfo.CurrentCulture) : "", 1), (card.When, 2) })
+                {
+                    var said = new TextBlock { Text = text, Classes = { "second" }, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+                    Grid.SetColumn(said, at);
+                    row.Children.Add(said);
+                }
+                inside = row;
+            }
+            var open = new Button { Classes = { "row" }, Command = card.OpenCommand, IsEnabled = card.IsThere, Content = inside };
             AutomationProperties.SetName(open, Words.Get("Home.Open", card.Name));
             AutomationProperties.SetHelpText(open, card.Detail);
-            ToolTip.SetTip(open, card.Entry.Folder);
             var more = new Button
             {
                 Classes = { "icon" },
                 HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 6, 10),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 12, 0),
                 Content = new Icon { Kind = "More" },
                 Flyout = Menu(),
             };
             AutomationProperties.SetName(more, Words.Get("Home.More", card.Name));
-            box.VerticalAlignment = VerticalAlignment.Bottom;
-            box.Margin = new Thickness(6, 0, 6, 10);
+            box.VerticalAlignment = VerticalAlignment.Center;
+            box.Margin = new Thickness(narrow ? 114 : 148, 0, 60, 0);
             AutomationProperties.SetName(box, Words.Get("Home.Rename"));
             box.KeyDown += OnKey;
             box.LostFocus += (_, _) => Finish();
-            Children.AddRange([open, more, box]);
+            Children.AddRange([open, more]);
+            if (!narrow && card.IsThere)
+            {
+                var play = new Button
+                {
+                    Classes = { "onhover" },
+                    Content = DeskView.Labelled("Play", Words.Get("Home.Play")),
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 56, 0),
+                    Command = card.PlayCommand,
+                };
+                AutomationProperties.SetName(play, Words.Get("Home.PlayThis", card.Name));
+                Children.Add(play);
+            }
+            Classes.Add("project");
+            Children.Add(box);
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -623,50 +896,5 @@ public sealed class HomeView : UserControl
                 home.Tell(Words.Get("App.CopyFailed", error.Message));
             }
         }
-    }
-}
-
-/// <summary>Cards in columns that share the width; those beside each other are equally high.</summary>
-internal sealed class Cards : Panel
-{
-    private const double Gap = 12;
-    private const double Wide = 232;
-
-    /// <summary>On a phone there are still two of them side by side.</summary>
-    private const double Slim = 150;
-
-    private static (int Count, double Width) Columns(double room)
-    {
-        var least = room < (2 * Wide) + Gap ? Slim : Wide;
-        var count = Math.Max((int)((room + Gap) / (least + Gap)), 1);
-        return (count, Math.Max((room - ((count - 1) * Gap)) / count, 0));
-    }
-
-    protected override Size MeasureOverride(Size availableSize)
-    {
-        var room = double.IsFinite(availableSize.Width) ? availableSize.Width : Wide;
-        var (count, width) = Columns(room);
-        foreach (var child in Children)
-        {
-            child.Measure(new Size(width, double.PositiveInfinity));
-        }
-        var rows = Children.Chunk(count).Select(row => row.Max(child => child.DesiredSize.Height)).ToList();
-        return new Size(room, rows.Sum() + (Math.Max(rows.Count - 1, 0) * Gap));
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        var (count, width) = Columns(finalSize.Width);
-        var y = 0.0;
-        foreach (var row in Children.Chunk(count))
-        {
-            var height = row.Max(child => child.DesiredSize.Height);
-            for (var at = 0; at < row.Length; at++)
-            {
-                row[at].Arrange(new Rect(at * (width + Gap), y, width, height));
-            }
-            y += height + Gap;
-        }
-        return finalSize;
     }
 }

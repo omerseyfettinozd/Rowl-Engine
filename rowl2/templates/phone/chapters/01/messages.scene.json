@@ -30,7 +30,7 @@
           "type": "rowl.sprite",
           "enabled": true,
           "data": {
-            "image": "asset:images/town.jpg"
+            "image": "asset:images/background-1.jpg"
           }
         }
       ]
@@ -81,7 +81,7 @@
                 "content_id": "43e4d89d-63a0-56ca-a069-e02ac9b89edd",
                 "text": "@Template.PhoneLook",
                 "speaker_character": "54cf6b4b-f1c5-53ad-a668-b03a3ca45b66",
-                "picture": "asset:images/town.jpg"
+                "picture": "asset:images/background-1.jpg"
               },
               {
                 "content_id": "91e24b85-f09c-53c5-b327-369badcdc191",

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Rowl.Editor.Core;
+using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Core.ViewModels.Lessons;
 using Rowl.Editor.UI.Panels;
 using Rowl.Editor.UI.Theme;
@@ -127,7 +128,8 @@ public sealed class LessonLayer : Panel
         }
         var box = shade.Hole ?? new Rect(finalSize);
         var size = hint.DesiredSize;
-        hint.Arrange(new Rect(
+        // Who plays wants to see the game, so what is said about it stands beside it.
+        hint.Arrange(hints.Panel == BuiltInPanels.Game ? Place(size, finalSize, null, shade.Hole, null) : new Rect(
             Math.Clamp(box.Right - size.Width - Gap, 0, Math.Max(finalSize.Width - size.Width, 0)),
             Math.Clamp(box.Bottom - size.Height - Gap, 0, Math.Max(finalSize.Height - size.Height, 0)), size.Width, size.Height));
         return finalSize;

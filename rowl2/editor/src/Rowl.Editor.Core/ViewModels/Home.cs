@@ -13,6 +13,7 @@ public sealed partial class HomeViewModel : ObservableObject
     private readonly ShellViewModel shell;
     private readonly ProjectShelf shelf;
     private PutAway? away;
+    private string? offered;
 
     public HomeViewModel(ShellViewModel shell, ProjectShelf shelf)
     {
@@ -22,10 +23,20 @@ public sealed partial class HomeViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(Shown), nameof(IsNotFound))]
     public partial IReadOnlyList<ProjectCard> Projects { get; private set; } = [];
 
     public bool IsEmpty => Projects.Count == 0;
+
+    /// <summary>Only projects with this in their name are shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shown), nameof(IsNotFound))]
+    public partial string Wanted { get; set; } = "";
+
+    public IReadOnlyList<ProjectCard> Shown => string.IsNullOrWhiteSpace(Wanted) ? Projects
+        : [.. Projects.Where(one => one.Name.Contains(Wanted.Trim(), StringComparison.CurrentCultureIgnoreCase))];
+
+    public bool IsNotFound => !IsEmpty && Shown.Count == 0;
 
     /// <summary>What the new project begins with; null while nobody makes one.</summary>
     [ObservableProperty]
@@ -75,7 +86,11 @@ public sealed partial class HomeViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(template);
         Tell(null);
-        Name = Free(template.IsSample ? template.Name : Words.Get("Home.NewName"));
+        // Who has written a name already keeps it while looking at the others.
+        if (Chosen is null || Name == offered)
+        {
+            Name = offered = Free(template.IsSample ? template.Name : Words.Get("Home.NewName"));
+        }
         Make(template, null);
     }
 
@@ -206,6 +221,16 @@ public sealed partial class HomeViewModel : ObservableObject
 
     internal Task OpenAsync(ProjectCard card) => WorkAsync(() => Open(card.Entry.Folder));
 
+    /// <summary>Opens it and begins to play at once.</summary>
+    internal async Task PlayAsync(ProjectCard card)
+    {
+        await OpenAsync(card);
+        if (shell.Folder == card.Entry.Folder)
+        {
+            shell.Actions.Find("play-start").TryRun();
+        }
+    }
+
     internal Task RenameAsync(ProjectCard card, string name) => WorkAsync(async () =>
     {
         await Task.Run(() => ProjectShelf.Rename(card.Entry.Folder, name));
@@ -309,10 +334,13 @@ public sealed partial class ProjectCard(HomeViewModel home, ShelfEntry entry) : 
     public bool IsThere => Entry.IsThere;
 
     /// <summary>When it was open last, or why it cannot be opened.</summary>
-    public string Detail => !Entry.IsThere ? Words.Get("Home.Missing") : Entry.IsMod ? $"{Words.Get("Home.IsMod")} · {When}" : When;
+    public string Detail => !Entry.IsThere ? Words.Get("Home.Missing") : Entry.IsMod ? $"{Words.Get("Home.IsMod")} · {Opened}" : Opened;
 
-    private string When => Entry.Opened is { } opened ? Words.Get("Home.Opened", opened.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
+    private string Opened => Entry.Opened is { } opened ? Words.Get("Home.Opened", opened.LocalDateTime.ToString("g", CultureInfo.CurrentCulture))
         : Words.Get("Home.NeverOpened");
+
+    /// <summary>The same in a column that says already what it is.</summary>
+    public string When => !Entry.IsThere ? Words.Get("Home.Missing") : Entry.Opened is { } opened ? opened.LocalDateTime.ToString("g", CultureInfo.CurrentCulture) : Words.Get("Home.NeverOpened");
 
     /// <summary>Whether a mod of it can be made.</summary>
     public bool CanBeModded => Entry is { IsThere: true, IsMod: false };
@@ -327,6 +355,9 @@ public sealed partial class ProjectCard(HomeViewModel home, ShelfEntry entry) : 
 
     [RelayCommand]
     private Task OpenAsync() => Entry.IsThere ? home.OpenAsync(this) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task PlayAsync() => Entry.IsThere ? home.PlayAsync(this) : Task.CompletedTask;
 
     [RelayCommand]
     private void Remove() => home.Remove(this);

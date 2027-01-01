@@ -30,7 +30,7 @@
           "type": "rowl.sprite",
           "enabled": true,
           "data": {
-            "image": "asset:images/town.jpg"
+            "image": "asset:images/background-1.jpg"
           }
         }
       ]

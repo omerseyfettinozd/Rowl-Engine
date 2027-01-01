@@ -13,17 +13,17 @@ using Rowl.Editor.UI.Theme;
 
 namespace Rowl.Editor.UI.Panels;
 
-/// <summary>The workspaces side by side, and a button for one more. Panels can be let go of here.</summary>
+/// <summary>The workspaces below each other beside the panels, and a button for one more. Panels can be let go of here.</summary>
 public sealed class WorkspaceBar : Border
 {
-    private readonly StackPanel all = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private readonly StackPanel all = new() { Spacing = 2 };
     private ShellViewModel? shell;
 
     public WorkspaceBar()
     {
         Classes.Add("workspaces");
-        // On a phone there may be more of them than fit beside each other.
-        Child = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        // There may be more of them than fit below each other.
+        Child = new ScrollViewer { Content = all, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
         AutomationProperties.SetName(this, Words.Get("Workspace.All"));
     }
 
@@ -35,15 +35,15 @@ public sealed class WorkspaceBar : Border
     {
         shell = model;
         var desk = model.Desk;
-        if (!all.Children.OfType<Button>().SkipLast(1).Select(button => (button.Tag, button.Content)).SequenceEqual(
-            desk.Workspaces.Select(one => ((object?)one.Id, (object?)NameOf(one)))))
+        if (!all.Children.OfType<Button>().SkipLast(1).Select(button => (button.Tag, button.DataContext)).SequenceEqual(
+            desk.Workspaces.Select(one => ((object?)one.Id, (object?)(PhoneBar.IconOf(model, one), NameOf(one))))))
         {
             all.Children.Clear();
             foreach (var one in desk.Workspaces)
             {
                 all.Children.Add(Choice(one));
             }
-            var add = new Button { Classes = { "icon", "small" }, Content = new Icon { Kind = "Plus", Size = 14 } };
+            var add = new Button { Classes = { "icon" }, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4), Content = new Icon { Kind = "Plus" } };
             ToolTip.SetTip(add, Words.Get("Workspace.New"));
             AutomationProperties.SetName(add, Words.Get("Workspace.New"));
             add.Click += (_, _) => model.Arrange(WithOneMore);
@@ -86,7 +86,11 @@ public sealed class WorkspaceBar : Border
 
     private Button Choice(Workspace one)
     {
-        var button = new Button { Classes = { "tab" }, Tag = one.Id, Content = NameOf(one) };
+        var (icon, name) = (PhoneBar.IconOf(shell!, one), NameOf(one));
+        var button = new Button { Classes = { "place" }, Tag = one.Id, DataContext = (icon, name), Content = PhoneBar.FaceOf(icon, name, 4) };
+        // Long names do not fit.
+        ToolTip.SetTip(button, name);
+        AutomationProperties.SetName(button, name);
         button.Click += (_, _) => shell!.Arrange(desk => desk.GoTo(one.Id));
         button.DoubleTapped += (_, _) => Rename(button, one, shell!);
         button.ContextFlyout = MenuOf(button, one, shell!);

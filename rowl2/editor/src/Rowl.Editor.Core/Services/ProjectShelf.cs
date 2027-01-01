@@ -17,6 +17,9 @@ public sealed record ShelfEntry(string Folder, string Name, DateTimeOffset? Open
 {
     /// <summary>Whether it is a mod or an additional package of a game.</summary>
     public bool IsMod { get; init; }
+
+    /// <summary>How many scenes it has.</summary>
+    public int Scenes { get; init; }
 }
 
 /// <summary>What was put away and can still be brought back.</summary>
@@ -61,9 +64,23 @@ public sealed class ProjectShelf(string home, string own)
                     File.Exists(CoverOf(folder)) ? CoverOf(folder) : null)
                 {
                     IsMod = there && ModFile.IsMod(folder),
+                    Scenes = there ? ScenesIn(folder) : 0,
                 };
             }).OrderByDescending(one => one.IsThere).ThenByDescending(one => one.Opened ?? DateTimeOffset.MinValue).ThenBy(one => one.Name, StringComparer.CurrentCultureIgnoreCase),
         ];
+    }
+
+    private static int ScenesIn(string folder)
+    {
+        try
+        {
+            var chapters = Path.Combine(folder, "chapters");
+            return Directory.Exists(chapters) ? Directory.EnumerateFiles(chapters, "*.scene.json", SearchOption.AllDirectories).Count() : 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
     }
 
     public static bool IsProject(string folder) => File.Exists(Path.Combine(folder, ProjectFile));

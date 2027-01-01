@@ -75,15 +75,7 @@ public sealed class PhoneBar : Border
             if (!Equals(button.Tag, face))
             {
                 button.Tag = face;
-                button.Content = new StackPanel
-                {
-                    Spacing = 2,
-                    Children =
-                    {
-                        new Icon { Kind = icon, Size = 18, HorizontalAlignment = HorizontalAlignment.Center },
-                        new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center },
-                    },
-                };
+                button.Content = FaceOf(icon, name, 2);
                 AutomationProperties.SetName(button, name);
                 button.ContextFlyout = desk.Workspaces.FirstOrDefault(one => one.Id == id) is { } there ? WorkspaceBar.MenuOf(button, there, shell) : null;
             }
@@ -94,8 +86,19 @@ public sealed class PhoneBar : Border
         Fit();
     }
 
+    /// <summary>A picture, and its name below it.</summary>
+    internal static StackPanel FaceOf(string icon, string name, double spacing) => new()
+    {
+        Spacing = spacing,
+        Children =
+        {
+            new Icon { Kind = icon, Size = 18, HorizontalAlignment = HorizontalAlignment.Center },
+            new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center },
+        },
+    };
+
     /// <summary>What the panel looks like that the workspace is there for.</summary>
-    private static string IconOf(ShellViewModel shell, Workspace one) =>
+    internal static string IconOf(ShellViewModel shell, Workspace one) =>
         (BuiltInPanels.MainOf(one) ?? one.Panels.FirstOrDefault()) is { } panel && shell.Registry.Find(panel) is { } known ? known.Icon : "Layout";
 
     private void Fit() => (all.Rows, all.Columns) = isUpright ? (1, all.Children.Count) : (all.Children.Count, 1);

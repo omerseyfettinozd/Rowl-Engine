@@ -26,6 +26,18 @@ public static class Pictures
         }
     }
 
+    /// <summary>One that the editor brings along; null if there is none.</summary>
+    public static Bitmap? Own(string path)
+    {
+        var place = new Uri($"avares://Rowl.Editor.UI/{path}");
+        if (!AssetLoader.Exists(place))
+        {
+            return null;
+        }
+        using var file = AssetLoader.Open(place);
+        return new Bitmap(file);
+    }
+
     /// <summary>Reads one; null if there is none, or it is broken.</summary>
     public static Bitmap? Load(string? path)
     {

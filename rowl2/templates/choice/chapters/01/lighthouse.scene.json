@@ -30,7 +30,7 @@
           "type": "rowl.sprite",
           "enabled": true,
           "data": {
-            "image": "asset:images/lighthouse.jpg"
+            "image": "asset:images/background-2.jpg"
           }
         }
       ]

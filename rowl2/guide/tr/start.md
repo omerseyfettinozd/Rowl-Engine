@@ -4,7 +4,7 @@ Rowl ile kod yazmadan hikâyeli oyun yaparsın: sahneleri yazar, resimleri ve se
 
 ## İlk oyun
 
-1. Ana ekranda bir şablon seç, oyuna ad ver ve **Oluştur** düğmesine bas.
+1. Ana ekranda **Yeni oyun** de, bir şablon seç, oyuna ad ver ve **Oluştur** düğmesine bas.
 2. **Yaz** panelinde bir satıra tıkla ve yaz. Enter yeni satır açar.
 3. Boş bir satırda `/` yaz: karakter, seçim, yeni sahne ve ötekiler listeden gelir.
 4. `F5` ile oyna. Oynarken yazdığın değişiklik oyunda hemen görünür.

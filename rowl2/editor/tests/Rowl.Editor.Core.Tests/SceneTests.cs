@@ -328,7 +328,7 @@ public sealed class SceneTests : IDisposable
     public void Somebody_is_moved_and_comes_back() => Stage(async (shell, scene) =>
     {
         var keeper = scene.Things[1];
-        Assert.Equal(["Bekçi"], new[] { scene.NameOf(keeper.Id) });
+        Assert.Equal(["Karakter"], new[] { scene.NameOf(keeper.Id) });
         Assert.True(scene.Things[0].Covers(1920, 1080));
         scene.Select(keeper.Id);
         var before = Json(Data(scene, keeper.Id, "rowl.transform"));

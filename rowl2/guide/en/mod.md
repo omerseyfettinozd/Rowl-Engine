@@ -5,7 +5,7 @@ A mod is a single `.rowlmod` file added to a game or changing something in it. I
 ## Starting
 
 - For your own game: choose **Make a mod or additional package** in the project menu on the main screen.
-- For another person's game: choose **Make a mod of another game** and select the `game.rowlpkg` file in the game's folder.
+- For another person's game: choose **Make a mod** and select the `game.rowlpkg` file in the game's folder.
 
 A working copy of the game opens. Change what you want: add a scene, change an image, make translations. All panels work as usual.
 

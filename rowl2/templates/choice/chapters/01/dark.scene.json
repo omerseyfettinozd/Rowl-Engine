@@ -30,7 +30,7 @@
           "type": "rowl.sprite",
           "enabled": true,
           "data": {
-            "image": "asset:images/hills.jpg"
+            "image": "asset:images/background-3.jpg"
           }
         }
       ]

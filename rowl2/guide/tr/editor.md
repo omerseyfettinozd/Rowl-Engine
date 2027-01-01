@@ -4,7 +4,7 @@ Editör panellerden oluşur. Her panel bir iş içindir; istediğini açar, kapa
 
 ## Çalışma alanları
 
-Yukarıdaki alanlar hazır düzenlerdir: **Yaz**, **Akış**, **Sahne**, **Karakterler**, **Ses**, **Animasyon**, **Ekranlar**, **Çeviri**. Birine tıkla ya da `Alt` ile sayısına bas. Kendi alanını da ekleyebilirsin.
+Soldaki alanlar hazır düzenlerdir: **Yaz**, **Akış**, **Sahne**, **Karakterler**, **Ses**, **Animasyon**, **Ekranlar**, **Çeviri**. Birine tıkla ya da `Alt` ile sayısına bas. Kendi alanını da ekleyebilirsin.
 
 ## Panelleri düzenlemek
 

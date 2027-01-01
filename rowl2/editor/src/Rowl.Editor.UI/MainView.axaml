@@ -13,29 +13,29 @@
         <DockPanel x:Name="Everything">
           <p:PhoneBar x:Name="Places" DockPanel.Dock="Bottom" IsVisible="False" />
           <p:ToolRow x:Name="Tools" DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4" Margin="12,8">
-            <Button x:Name="Home" Classes="icon" Click="OnHome" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
+            <Button x:Name="Home" Classes="ghost" Padding="4,0,8,0" Click="OnHome" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
                     ToolTip.Tip="{ui:Word Action.home}" AutomationProperties.Name="{ui:Word Action.home}">
-              <t:Icon Kind="Folder" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Image x:Name="Logo" Width="24" Height="24" />
+                <TextBlock x:Name="ProjectName" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </StackPanel>
             </Button>
-            <Button x:Name="Undo" Classes="icon" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding UndoCommand}"
+            <Button x:Name="Undo" Classes="icon" Command="{Binding UndoCommand}" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
                     ToolTip.Tip="{ui:Word App.Undo}" AutomationProperties.Name="{ui:Word App.Undo}">
               <t:Icon Kind="Undo" />
             </Button>
-            <Button x:Name="Redo" Classes="icon" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}" Command="{Binding RedoCommand}"
+            <Button x:Name="Redo" Classes="icon" Command="{Binding RedoCommand}" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}"
                     ToolTip.Tip="{ui:Word App.Redo}" AutomationProperties.Name="{ui:Word App.Redo}">
               <t:Icon Kind="Redo" />
             </Button>
-            <Button x:Name="Play" Classes="icon" Click="OnPlay" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <t:Icon x:Name="PlayIcon" Kind="Play" />
-            </Button>
-            <Button x:Name="Export" Classes="icon" Click="OnExport"
-                    ToolTip.Tip="{ui:Word Action.export}" AutomationProperties.Name="{ui:Word Action.export}">
-              <t:Icon Kind="Popout" />
-            </Button>
-            <p:WorkspaceBar x:Name="Workspaces" />
-            <Button x:Name="AddPanel" Classes="icon" Click="OnPanels"
-                    ToolTip.Tip="{ui:Word Panel.All}" AutomationProperties.Name="{ui:Word Panel.All}">
-              <t:Icon Kind="Layout" />
+            <TextBlock x:Name="Notice" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Classes="second" VerticalAlignment="Center" Margin="8,0"
+                       TextWrapping="Wrap" />
+            <Button x:Name="Search" Classes="finder" Click="OnSearch" ToolTip.Tip="{ui:Word Action.palette}" AutomationProperties.Name="{ui:Word Action.palette}">
+              <DockPanel HorizontalSpacing="8">
+                <t:Icon Kind="Search" />
+                <TextBlock x:Name="SearchKeys" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="11" />
+                <TextBlock Text="{ui:Word App.SearchHint}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </DockPanel>
             </Button>
             <Button x:Name="Mistakes" Classes="icon" Click="OnMistakes">
               <StackPanel Orientation="Horizontal" Spacing="4">
@@ -43,21 +43,34 @@
                 <TextBlock Text="{Binding MistakeCount}" Classes="mistake" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button x:Name="Settings" Classes="icon" Click="OnSettings"
-                    ToolTip.Tip="{ui:Word App.Settings}" AutomationProperties.Name="{ui:Word App.Settings}">
-              <t:Icon Kind="Settings" />
+            <Button x:Name="AddPanel" Classes="icon" Click="OnPanels" 
+                    ToolTip.Tip="{ui:Word Panel.All}" AutomationProperties.Name="{ui:Word Panel.All}">
+              <t:Icon Kind="Layout" />
             </Button>
-            <Button x:Name="Search" Classes="icon" Click="OnSearch"
-                    ToolTip.Tip="{ui:Word Action.palette}" AutomationProperties.Name="{ui:Word Action.palette}">
-              <t:Icon Kind="Search" />
+            <Button x:Name="Export" Click="OnExport" ToolTip.Tip="{ui:Word Action.export}" AutomationProperties.Name="{ui:Word Action.export}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <t:Icon Kind="Popout" />
+                <TextBlock Text="{ui:Word App.ExportShort}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="Play" Classes="primary" Click="OnPlay" IsVisible="{Binding Panels, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <t:Icon x:Name="PlayIcon" Kind="Play" />
+                <TextBlock x:Name="PlayText" VerticalAlignment="Center" />
+              </StackPanel>
             </Button>
             <Button x:Name="More" Classes="icon" Click="OnMore" IsVisible="False"
                     ToolTip.Tip="{ui:Word App.More}" AutomationProperties.Name="{ui:Word App.More}">
               <t:Icon Kind="More" />
             </Button>
-            <TextBlock x:Name="Notice" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Classes="second" VerticalAlignment="Center" Margin="8,0"
-                       TextWrapping="Wrap" />
           </p:ToolRow>
+          <DockPanel x:Name="Rail" DockPanel.Dock="Left" Width="76" Margin="4,0,-4,8" IsVisible="False">
+            <Button x:Name="Settings" DockPanel.Dock="Bottom" Classes="icon" HorizontalAlignment="Center" Click="OnSettings"
+                    ToolTip.Tip="{ui:Word App.Settings}" AutomationProperties.Name="{ui:Word App.Settings}">
+              <t:Icon Kind="Settings" Size="18" />
+            </Button>
+            <p:WorkspaceBar x:Name="Workspaces" />
+          </DockPanel>
           <Decorator x:Name="Place" Margin="8,0,8,8" />
         </DockPanel>
         <Decorator x:Name="Front" />

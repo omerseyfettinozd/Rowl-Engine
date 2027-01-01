@@ -30,7 +30,7 @@
           "type": "rowl.sprite",
           "enabled": true,
           "data": {
-            "image": "asset:images/keeper.jpg"
+            "image": "asset:images/background-4.jpg"
           }
         }
       ]

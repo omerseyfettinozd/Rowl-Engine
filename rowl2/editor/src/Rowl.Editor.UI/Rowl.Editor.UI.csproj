@@ -7,6 +7,8 @@
   <ItemGroup>
     <AvaloniaResource Include="Fonts/*.ttf" />
     <AvaloniaResource Include="Lessons/*.png" />
+    <AvaloniaResource Include="Templates/*" />
+    <AvaloniaResource Include="Theme/logo.png" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <ProjectReference Include="../Rowl.Editor.Core/Rowl.Editor.Core.csproj" />

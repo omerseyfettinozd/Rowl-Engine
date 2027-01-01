@@ -4,7 +4,7 @@ The editor is made up of panels. Each panel is for one job; you open, close, and
 
 ## Workspaces
 
-The workspaces above are ready layouts: **Write**, **Flow**, **Scene**, **Characters**, **Sound**, **Animation**, **Screens**, **Translation**. Click one, or press its number with `Alt`. You can also add your own workspace.
+The workspaces on the left are ready layouts: **Write**, **Flow**, **Scene**, **Characters**, **Sound**, **Animation**, **Screens**, **Translation**. Click one, or press its number with `Alt`. You can also add your own workspace.
 
 ## Arranging panels
 

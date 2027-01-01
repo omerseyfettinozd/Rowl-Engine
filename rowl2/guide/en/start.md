@@ -4,7 +4,7 @@ With Rowl, you make story games without writing code: you write scenes, place pi
 
 ## Your first game
 
-1. On the main screen, pick a template, name the game, and press the **Create** button.
+1. On the main screen, press **New game**, pick a template, name the game, and press the **Create** button.
 2. In the **Write** panel, click a line and type. Enter opens a new line.
 3. Type `/` on an empty line: character, choice, new scene, and the rest come from the list.
 4. Press `F5` to play. Changes you write while playing show in the game right away.

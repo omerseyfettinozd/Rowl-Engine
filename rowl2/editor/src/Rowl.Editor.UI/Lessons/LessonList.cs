@@ -103,7 +103,7 @@ public sealed class LessonOffer : Border
 
     private readonly LessonRoom room;
     private readonly TextBlock about = new() { Classes = { "second" }, TextWrapping = TextWrapping.Wrap };
-    private readonly Button next = new() { Name = "NextLesson", Classes = { "primary" } };
+    private readonly Button next = new() { Name = "NextLesson" };
 
     public LessonOffer(LessonRoom room, Action all)
     {

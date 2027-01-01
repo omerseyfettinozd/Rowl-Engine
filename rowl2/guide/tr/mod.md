@@ -5,7 +5,7 @@ Mod, bir oyuna eklenen ya da onda bir şeyi değiştiren tek bir `.rowlmod` dosy
 ## Başlamak
 
 - Kendi oyununa: ana ekranda projenin menüsünden **Mod ya da ek paket yap**.
-- Başkasının oyununa: **Başka bir oyuna mod yap** de ve oyunun klasöründeki `game.rowlpkg` dosyasını seç.
+- Başkasının oyununa: **Mod yap** de ve oyunun klasöründeki `game.rowlpkg` dosyasını seç.
 
 Oyunun çalışan bir kopyası açılır. Ne istersen değiştir: sahne ekle, resim değiştir, çeviri yap. Bütün paneller her zamanki gibi çalışır.
 

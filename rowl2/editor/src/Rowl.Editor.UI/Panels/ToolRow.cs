@@ -21,6 +21,9 @@ public sealed class ToolRow : WrapPanel
         }
     }
 
+    /// <summary>This one stands in the middle of the row, where there is room for that; null for none.</summary>
+    public Control? InMiddle { get; set; }
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         var size = base.ArrangeOverride(finalSize);
@@ -31,6 +34,12 @@ public sealed class ToolRow : WrapPanel
             foreach (var one in far)
             {
                 one.Arrange(one.Bounds.Inflate(one.Margin).Translate(new Vector(Math.Max(free, 0), 0)));
+            }
+            if (InMiddle is { IsVisible: true } middle && Math.Abs(middle.Bounds.Center.Y - first.Bounds.Center.Y) < 8)
+            {
+                // Between what is before it and what is at the far end.
+                var (least, most) = (middle.Bounds.X, first.Bounds.X - ItemSpacing - middle.Bounds.Width);
+                middle.Arrange(middle.Bounds.WithX(Math.Max(least, Math.Min((finalSize.Width - middle.Bounds.Width) / 2, most))));
             }
         }
         return size;

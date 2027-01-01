@@ -81,8 +81,7 @@ public sealed partial class MainView : UserControl
         // What nobody else wants goes into the project.
         Carried.Accept(this, _ => shell.Panels is not null && Front.Child is null, _ => false, (_, _) => { }, _ => shell.ImportAsync);
         AddHandler(KeyDownEvent, OnEscape, RoutingStrategies.Bubble, handledEventsToo: true);
-        Tools.SizeChanged += (_, _) => FitTools();
-        Workspaces.SizeChanged += (_, _) => FitTools();
+        Logo.Source = Pictures.Own("Theme/logo.png");
         saving.Tick += (_, _) =>
         {
             Save();
@@ -106,38 +105,22 @@ public sealed partial class MainView : UserControl
         saving.Start();
     }
 
-    /// <summary>Where not everything fits beside each other, the workspaces have a row of their own below the rest.</summary>
-    private void FitTools()
-    {
-        if (narrow)
-        {
-            return;
-        }
-        var rest = Tools.Children.Where(one => one != Workspaces && one != Notice && one.IsVisible).Sum(one => one.DesiredSize.Width + Tools.ItemSpacing);
-        var fits = rest + Workspaces.DesiredSize.Width <= Tools.Bounds.Width;
-        var last = Tools.Children.IndexOf(Notice) - 1;
-        var (now, wanted) = (Tools.Children.IndexOf(Workspaces), fits ? Tools.Children.IndexOf(Redo) + 1 : last);
-        // Behind Redo it counts itself, unless it is there already.
-        if (now != wanted && Tools.Bounds.Width > 0)
-        {
-            Tools.Children.Move(now, wanted);
-        }
-    }
-
     /// <summary>A phone shows only what is used all the time; the rest is in a list.</summary>
     private void ShowTools()
     {
         var (open, wide) = (shell.Panels is not null, !narrow);
-        (Export.IsVisible, Workspaces.IsVisible, AddPanel.IsVisible) = (open && wide, open && wide, open && wide);
-        // What is needed most is where the thumb is.
-        Tools.FarFrom = narrow ? Play : null;
-        // Without a project there is nothing else in the row.
-        (Settings.IsVisible, Search.IsVisible, More.IsVisible) = (wide || !open, wide || !open, open && narrow);
+        (Export.IsVisible, Rail.IsVisible, AddPanel.IsVisible, Search.IsVisible, Logo.IsVisible) = (open && wide, open && wide, open && wide, open && wide, wide);
+        // What is needed most is where the thumb is; elsewhere all that is done with the whole game is at that end.
+        (Tools.FarFrom, Tools.InMiddle) = narrow ? (Play, null) : (shell.MistakeCount > 0 ? Mistakes : AddPanel, Search);
+        More.IsVisible = open && narrow;
+        PlayText.IsVisible = wide;
+        Search.Width = Bounds.Width < 1100 ? 200 : 320;
+        ProjectName.Text = shell.ProjectName;
+        SearchKeys.Text = shell.Actions.All.FirstOrDefault(one => one.Id == "palette") is { } palette ? shell.Actions.KeysOf(palette) : "";
         Mistakes.IsVisible = wide && shell.MistakeCount > 0;
         Places.IsUpright = Bounds.Width < Bounds.Height;
         ShowPlaces();
         DockPanel.SetDock(Places, Places.IsUpright ? Dock.Bottom : Dock.Left);
-        Dispatcher.UIThread.Post(FitTools);
     }
 
     /// <summary>Who writes on the screen needs the room between the keyboard and the panel.</summary>
@@ -178,6 +161,7 @@ public sealed partial class MainView : UserControl
     {
         var isOn = game?.IsOn == true;
         PlayIcon.Kind = isOn ? "Stop" : "Play";
+        PlayText.Text = Words.Get(isOn ? "App.StopShort" : "App.PlayShort");
         var name = Words.Get(isOn ? "Action.play-stop" : "Game.FromHere");
         ToolTip.SetTip(Play, name);
         AutomationProperties.SetName(Play, name);
@@ -299,6 +283,7 @@ public sealed partial class MainView : UserControl
     private void ShowMistakes()
     {
         Mistakes.IsVisible = shell.MistakeCount > 0 && !narrow;
+        Tools.FarFrom = narrow ? Play : Mistakes.IsVisible ? Mistakes : AddPanel;
         More.Classes.Set("mistaken", shell.MistakeCount > 0);
         var name = Words.Get("Issues.Count", shell.MistakeCount);
         ToolTip.SetTip(Mistakes, name);
@@ -406,7 +391,7 @@ public sealed partial class MainView : UserControl
             return;
         }
         // Half a code counts when somebody leaves its box.
-        (returnTo ?? (Control)(Settings.IsVisible ? Settings : More)).Focus();
+        (returnTo ?? (Control)(Settings.IsEffectivelyVisible ? Settings : More)).Focus();
         Front.Child = null;
         (view.DataContext as IDisposable)?.Dispose();
         // Where they were may be gone.
@@ -418,7 +403,7 @@ public sealed partial class MainView : UserControl
             }
             else
             {
-                (Settings.IsVisible ? Settings : More).Focus();
+                (Settings.IsEffectivelyVisible ? Settings : More).Focus();
             }
         }
         returnTo = null;
@@ -452,7 +437,7 @@ public sealed partial class MainView : UserControl
         var panels = shell.Panels is { } open ? new PanelViews(views, open) : null;
         desk = panels is null ? null : new DeskView(shell, panels, CanSetApart) { Narrow = narrow };
         apart = panels is not null && CanSetApart ? new ApartWindows(shell, panels, look) : null;
-        Place.Child = desk is not null ? desk : shell.Home is { } home ? new HomeView(home, platform.Projects, OpenFolder, lessons, () => OnAsked("lessons")) : null;
+        Place.Child = desk is not null ? desk : shell.Home is { } home ? new HomeView(home, platform.Projects, OpenFolder, lessons, () => OnAsked("lessons"), () => OnAsked("settings"), updates.Version is { } version ? Words.Get("Settings.Update.Version", version) : null) : null;
         ShowDesk();
         // What was clicked to open the project is gone.
         Dispatcher.UIThread.Post(() =>

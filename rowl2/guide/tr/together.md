@@ -11,7 +11,7 @@
 2. Çalış.
 3. **Gönder** önce onlarınkini alır, sonra seninkini gönderir.
 
-Arkadaşın ana ekranda **Ortak projeyi aç** der ve aynı adresi yapıştırır.
+Arkadaşın ana ekranda **Ortak projeler** der ve aynı adresi yapıştırır.
 
 ## İkiniz de aynı yeri değiştirdiyseniz
 

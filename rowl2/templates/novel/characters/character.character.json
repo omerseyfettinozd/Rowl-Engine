@@ -6,19 +6,19 @@
   "layers": [
     {
       "name": "body",
-      "image": "asset:images/keeper-calm.png"
+      "image": "asset:images/character-calm.png"
     }
   ],
   "expressions": {
     "@Template.Calm": {},
     "@Template.Smiling": {
-      "body": "asset:images/keeper-smiling.png"
+      "body": "asset:images/character-smiling.png"
     },
     "@Template.Worried": {
-      "body": "asset:images/keeper-worried.png"
+      "body": "asset:images/character-worried.png"
     },
     "@Template.Angry": {
-      "body": "asset:images/keeper-angry.png"
+      "body": "asset:images/character-angry.png"
     }
   }
 }

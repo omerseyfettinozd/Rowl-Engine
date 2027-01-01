@@ -195,7 +195,7 @@ public sealed class EditorTests : IDisposable
     public void The_empty_editor_opens()
     {
         Assert.Equal("Rowl Editör", window.Title);
-        Assert.Contains(All<TextBlock>(), text => text.Text == "Yeni bir şeyle başla");
+        Assert.Contains(All<TextBlock>(), text => text.Text == Words.Get("Home.EmptyTitle"));
         Assert.NotNull(window.CaptureRenderedFrame());
     }
 
@@ -307,13 +307,13 @@ public sealed class EditorTests : IDisposable
         Assert.Equal(tools.Bounds.Width, Named<Button>("More").Bounds.Right, 1);
         Assert.InRange(tools.Bounds.Height, 0, 48);
         Assert.All(tools.Children.Where(one => one.IsVisible), one => Assert.InRange(one.Bounds.Right, 0, tools.Bounds.Width + 1));
-        Assert.False(Named<WorkspaceBar>("Workspaces").IsVisible);
-        Assert.False(Named<Button>("Settings").IsVisible);
+        Assert.False(Named<WorkspaceBar>("Workspaces").IsEffectivelyVisible);
+        Assert.False(Named<Button>("Settings").IsEffectivelyVisible);
 
         // The workspaces are below; those without a place of their own are in a list.
         var places = Named<PhoneBar>("Places");
         Assert.True(places.TranslatePoint(default, window)!.Value.Y > window.Height - 80);
-        var buttons = All<Button>().Where(one => one.Classes.Contains("place")).ToList();
+        var buttons = places.GetVisualDescendants().OfType<Button>().Where(one => one.Classes.Contains("place")).ToList();
         Assert.Equal(4, buttons.Count);
         Click(buttons[0]);
         Assert.Equal("write", shell.Desk.Current);
@@ -600,8 +600,20 @@ public sealed class EditorTests : IDisposable
     {
         window.UpdateLayout();
         Look("home-empty");
-        Click(All<ItemsControl>().Single(list => list.Name == "Templates").GetVisualDescendants().OfType<Button>().ElementAt(1));
+        Click(All<Button>().Single(one => one.Name == "FirstGame"));
         await Until(() => window.FocusManager!.GetFocusedElement() is TextBox { Name: "NewName" }, "the box for the name");
+        window.UpdateLayout();
+        var choices = All<ItemsControl>().Single(list => list.Name == "Templates").GetVisualDescendants().OfType<Button>().ToList();
+        Assert.Equal(Template.All.Count, choices.Count);
+        Assert.Equal([1], Enumerable.Range(0, choices.Count).Where(at => choices[at].Classes.Contains("front")));
+        // Another one can be looked at, and the name stays.
+        shell.Home!.Name = "Başka";
+        Click(choices[2]);
+        Assert.Equal((Template.All[2], "Başka"), (shell.Home.Chosen, shell.Home.Name));
+        Click(choices[1]);
+        var asked = All<TextBox>().Single(one => one.Name == "NewName");
+        asked.Focus();
+        asked.SelectAll();
         window.UpdateLayout();
         Look("home-new");
         window.KeyTextInput("Fener");
@@ -620,10 +632,28 @@ public sealed class EditorTests : IDisposable
         shell.Home!.Refresh();
         window.UpdateLayout();
         Look("home");
-        Assert.Equal(3, All<ItemsControl>().Single(list => list.Name == "Projects").GetVisualDescendants().OfType<Button>().Count(button => button.Classes.Contains("tile")));
+        Assert.Equal(3, All<ItemsControl>().Single(list => list.Name == "Projects").GetVisualDescendants().OfType<Button>().Count(button => button.Classes.Contains("row")));
+        var fener = shell.Home.Projects.Single(one => one.Name == "Fener");
+        Assert.Equal(2, fener.Entry.Scenes);
+        window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        shell.Home.Wanted = "vap";
+        window.UpdateLayout();
+        Assert.Equal("Son Vapur", Assert.Single(shell.Home.Shown).Name);
+        shell.Home.Wanted = "yok böyle";
+        window.UpdateLayout();
+        Assert.True(shell.Home.IsNotFound);
+        Assert.Contains(All<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == Words.Get("Home.NotFound", "yok böyle"));
+        shell.Home.Wanted = "";
         window.Width = 480;
         window.UpdateLayout();
         Look("home-phone");
+        Assert.True(All<Button>().Single(one => one.Name == "OpenShared").IsEffectivelyVisible);
+        window.Width = 1280;
+        window.UpdateLayout();
+        // It is opened and played with one button.
+        fener = shell.Home.Projects.Single(one => one.Name == "Fener");
+        fener.PlayCommand.Execute(null);
+        await Until(() => shell.Panels is not null && Panel<GameViewModel>(BuiltInPanels.Game).State.Running, "the game");
     }
 
     /// <summary>A box tells later what was written in it. On a busy computer the next key is there before that.</summary>
@@ -1015,11 +1045,19 @@ public sealed class EditorTests : IDisposable
         Drop(await Files(other), Middle(All<FieldView>().First(one => one.Field == Value()).GetVisualDescendants().OfType<Button>().Last()));
         await Until(() => Value().Text == "asset:images/balik.png", "the other image");
         await There("balik.png");
+        // The bird is used nowhere else any more; its tile is another one from then on.
+        await Until(() => assets.IsSettled && Tile("kus.png").Count == 0 && Tile("balik.png").Count == 1, "what is used where");
         Look("assets-used");
 
         // Written where it stands, taken away and brought back.
-        view.GetVisualDescendants().OfType<ListBox>().Single().ScrollIntoView(Tile("kus.png"));
-        window.UpdateLayout();
+        // A mouse that stays where it was opens the hint of what is there, and that lies above the bird.
+        window.MouseMove(new Point(2, 2));
+        await Until(() =>
+        {
+            view.GetVisualDescendants().OfType<ListBox>().Single().ScrollIntoView(Tile("kus.png"));
+            window.UpdateLayout();
+            return (window.InputHitTest(Middle(Of("kus.png"))) as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) == Of("kus.png");
+        }, "the bird where it is clicked");
         Click(Of("kus.png"));
         Assert.Equal("kus.png", assets.Current?.Name);
         window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
@@ -2370,8 +2408,10 @@ public sealed class EditorTests : IDisposable
         window.UpdateLayout();
         await Task.Delay(100);
         Look("cast-phone");
-        // The buttons are in one row, and the workspaces in one below them.
-        Assert.InRange(Named<WorkspaceBar>().TranslatePoint(default, window)!.Value.Y, 40, 70);
+        // The buttons are in one row, and the workspaces where the thumb is.
+        Assert.InRange(Named<ToolRow>("Tools").Bounds.Height, 1, 60);
+        Assert.False(Named<WorkspaceBar>().IsEffectivelyVisible);
+        Assert.True(Named<PhoneBar>("Places").IsEffectivelyVisible);
         view = Named<CharactersView>();
         Assert.False(List(CastList.Layers).IsEffectivelyVisible);
         Click(view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == Words.Get("Character.Layers")));
@@ -3032,7 +3072,7 @@ public sealed class EditorTests : IDisposable
     public async Task A_workspace_is_made_named_and_removed()
     {
         await Open();
-        Button Choice(string name) => Named<WorkspaceBar>().GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == name);
+        Button Choice(string name) => Named<WorkspaceBar>().GetVisualDescendants().OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == name);
         Click(Named<WorkspaceBar>().GetVisualDescendants().OfType<Button>().Last());
         window.UpdateLayout();
         Assert.Equal("own-1", shell.Desk.Current);
@@ -3148,8 +3188,8 @@ public sealed class EditorTests : IDisposable
         var scenes = outline.RootElement.GetProperty("scenes").EnumerateArray().Select(one => one.GetProperty("id").GetString()!).ToList();
         void Rename(string scene, string title) => ada.Run(new JsonObject { ["do"] = "set", ["target"] = scene, ["path"] = "/title", ["value"] = title }.ToJsonString());
         Task<JsonNode> AdaSends(string note) => Ended(order => ada.Share(order.ToJsonString()), "share", new JsonObject { ["share"] = "send", ["who"] = "Ada", ["note"] = note });
-        var picture = Path.Combine("assets", "images", "town.jpg");
-        var drawn = File.ReadAllBytes(Path.Combine(other, "assets", "images", "hills.jpg"));
+        var picture = Path.Combine("assets", "images", "background-1.jpg");
+        var drawn = File.ReadAllBytes(Path.Combine(other, "assets", "images", "background-3.jpg"));
         Rename(scenes[0], "Sisli liman");
         Rename(scenes[1], "Fenerin dibinde uzun bir bekleyiş");
         File.WriteAllBytes(Path.Combine(other, picture), drawn);
@@ -3157,7 +3197,7 @@ public sealed class EditorTests : IDisposable
 
         await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "set", ["target"] = scenes[0], ["path"] = "/title", ["value"] = "Akşam limanı" }));
         await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "set", ["target"] = scenes[1], ["path"] = "/title", ["value"] = "Kulenin önü" }));
-        File.Copy(Path.Combine(shell.Folder!, "assets", "images", "lighthouse.jpg"), Path.Combine(shell.Folder!, picture), overwrite: true);
+        File.Copy(Path.Combine(shell.Folder!, "assets", "images", "background-2.jpg"), Path.Combine(shell.Folder!, picture), overwrite: true);
         await Until(() => model.Room.Files > 0, "what waits");
         Press(Of<Button>("ShareLook"));
         await Until(() => !model.Room.IsBusy && model.Room.Coming is { Count: 1 }, "what Ada sent");
@@ -3279,7 +3319,7 @@ public sealed class EditorTests : IDisposable
 
     private async Task<SettingsViewModel> OpenSettings()
     {
-        Click(Named<Button>("Settings"));
+        Click(Named<Button>(shell.Panels is null ? "HomeSettings" : "Settings"));
         await Until(() => All<SettingsView>().Any(), "the settings");
         window.UpdateLayout();
         return (SettingsViewModel)All<SettingsView>().Single().DataContext!;

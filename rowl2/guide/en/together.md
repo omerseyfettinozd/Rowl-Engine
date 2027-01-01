@@ -11,7 +11,7 @@ The **Together** panel lets several people write the same project. A shared plac
 2. Work.
 3. Use **Send** to get theirs first, then send yours.
 
-Your friend presses **Open a shared project** on the home screen and pastes the same address.
+Your friend presses **Shared projects** on the home screen and pastes the same address.
 
 ## If you both changed the same place
 

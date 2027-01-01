@@ -286,6 +286,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         return true;
     }
 
+    /// <summary>What the open project is called.</summary>
+    public string? ProjectName => session is null ? null : name;
+
     /// <summary>Goes back to where no project is open.</summary>
     public void Leave()
     {
