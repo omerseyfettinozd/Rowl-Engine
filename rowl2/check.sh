@@ -27,8 +27,33 @@ play_samples() {
   rm -rf "$dir"
   # What new projects begin with, and the sample game that one can begin with as well. Their words are not filled in, which the engine does not mind.
   for name in templates/*/ samples/frequency; do
-    cargo run --locked -q -p rowl-storybot -- "$name" || return 1
+    case $name in
+      templates/door-known/ | templates/repair/) ;;
+      *) cargo run --locked -q -p rowl-storybot -- "$name" || return 1 ;;
+    esac
   done
+  # This one is laid over another, as the editor does it.
+  dir=$(mktemp -d) || return 1
+  cp -r templates/door/. "$dir" && cp -r templates/door-known/. "$dir" && mkdir -p "$dir/assets" && cp -r templates/choice/assets/. "$dir/assets" && name_variables "$dir" &&
+    cargo run --locked -q -p rowl-storybot -- "$dir" || { rm -rf "$dir"; return 1; }
+  rm -rf "$dir"
+  check_repair
+}
+# Variables need a name that is one; the editor fills the words in.
+name_variables() { LC_ALL=C find "$1" -name '*.json' -exec sed -i -E 's/@Template\.[A-Za-z]+\.Variable/door_open/g' {} +; }
+# The project of the lesson about repairing is broken on purpose: these mistakes are in it, and no others.
+check_repair() {
+  local report found dir
+  dir=$(mktemp -d) || return 1
+  cp -r templates/repair/. "$dir" && name_variables "$dir"
+  report=$(cargo run --locked -q -p rowl-storybot -- "$dir")
+  rm -rf "$dir"
+  found=$(LC_ALL=C grep -oE '^- `[a-z_.]+`' <<<"$report" | tr -d ' `-' | LC_ALL=C sort | tr '\n' ' ')
+  [ "$found" = "bot.never_open bot.unreachable story.bad_condition story.dead_link story.no_way_on " ] || {
+    echo "$report"
+    echo "templates/repair: other mistakes than the lesson is about: $found"
+    return 1
+  }
 }
 # The plugin of the sample mod is what its source says.
 check_plugin() {
