@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Rowl.Editor.Core;
+using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Core.ViewModels.Lessons;
 using Rowl.Editor.UI.Panels;
@@ -141,7 +142,7 @@ public sealed class LessonLayer : Panel
             var wanted = card.DesiredSize;
             card.Arrange(IsAlone
                 ? new Rect(Math.Max((finalSize.Width - wanted.Width) / 2, 0), Math.Max((finalSize.Height - wanted.Height) / 2, 0), wanted.Width, wanted.Height)
-                : Place(wanted, finalSize, shade.Ring ?? (used?.Step == room.Step ? used?.Ring : null), shade.Hole, Dialog(), room.Step?.Panel is null ? null : shade.Also));
+                : Place(wanted, finalSize, shade.Ring ?? (used?.Step == room.Step ? used?.Ring : null), shade.Hole, Dialog(), IsPicture(room.Step?.Beside) ? shade.Also : null));
         }
         var box = shade.Hole ?? new Rect(finalSize);
         var size = hint.DesiredSize;
@@ -151,6 +152,9 @@ public sealed class LessonLayer : Panel
             Math.Clamp(box.Bottom - size.Height - Gap, 0, Math.Max(finalSize.Height - size.Height, 0)), size.Width, size.Height));
         return finalSize;
     }
+
+    /// <summary>A picture is to be seen whole. In the others there is room beside what matters, and the card stays near what is used.</summary>
+    private static bool IsPicture(string? panel) => panel is BuiltInPanels.Scene or BuiltInPanels.Screens;
 
     /// <summary>Where the card covers nothing that is needed: beside the panel, else beside what is used in it.</summary>
     internal static Rect Place(Size card, Size room, Rect? ring, Rect? hole, Rect? dialog, Rect? also = null)
