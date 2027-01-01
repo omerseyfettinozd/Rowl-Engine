@@ -241,7 +241,27 @@ Plan çıkarırken görülen eksik: ekran parçaları arasında **yazı kutusu y
 
 Bir ders şu durumda biter: Türkçe ve İngilizce metni var; gerçek pencerede baştan sona tıklanarak bitirildi; işaret kartı hedefi örtmüyor; her adımın sınaması var; telefon genişliğinde de yürüyor.
 
-Denemede bakılacaklar: ilk oyuna kaç dakikada varıldığı, hangi adımda bırakıldığı, Görev'in ipucusuz bitip bitmediği.
+### Acemi denemesi (Yol 1 ve 2)
+
+**Kim:** oyun motoru kullanmamış 3–5 kişi, teker teker. **Nerede:** bilgisayar; en az biri dar pencerede. **Süre:** Yol 1 için bir oturum, Yol 2 için başka bir gün.
+
+**Başlarken söylenecek tek şey:** “Seni değil programı deniyoruz. Dersler'i aç ve ilk dersten başla. Aklından geçeni sesli söyle.”
+
+**Gözlemci yardım etmez.** Kişi bir adımda iki dakika takılırsa önce “Ne arıyorsun?” diye sorar, sonra gösterir ve adımı “yardımla” diye yazar.
+
+| Her ders için yazılacak | Nasıl |
+|---|---|
+| Başlama ve bitiş saati | saat |
+| Takıldığı adım | dersin adı ve kartta yazan “Adım 3/6” |
+| İlk nereye bastı | mavi çerçeve dışındaysa neresi |
+| Anlamadığı sözcük | kendi sözüyle |
+| Sonuç | kendi bitirdi, yardımla bitirdi, bıraktı |
+
+**Sonda sorulacaklar:** Ne yaptığını anlatır mısın? En çok nerede sıkıldın? Yarın kendi başına açsan ne yapardın?
+
+**Kararlar (ilk öneri, denemede değişebilir):** aynı adımda iki kişi takılırsa adım düzeltilir. Görev'i çoğu kişi ipucusuz bitiremezse yolun dersleri elden geçer. İlk ders on dakikayı aşarsa bölünür. Düzelttikten sonra yeni biriyle yeniden bakılır; aynı kişi dersi artık bilir.
+
+**Gizlilik:** ad yerine “1. kişi” yazılır, ses ve görüntü kaydı alınmaz.
 
 ## Ek: işlev ve ders eşlemesi
 
@@ -298,4 +318,4 @@ Toplam 188 işlevin 140 tanesi derste geçiyor; R 16, H 26, O 4, Y 2.
    - Radyo dersinde 6 sayısının iki yerde durduğu görüldü; bu, dersin “bul” adımı oldu.
    - Harf bulmacasında yeni kelimenin aynı harflerle ve beş harfli olması gerekiyordu; ARAVA seçildi.
 
-Hiçbir yeni ders henüz gerçek pencerede tıklanarak denenmedi ve hiçbir acemi görmedi; bunlar yapım sırasının 2. adımında.
+Kalan yolların yeni dersleri (C–H) gerçek pencerede denenmedi; Yol 1 ve 2'yi de henüz hiçbir acemi görmedi.
