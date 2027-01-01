@@ -351,6 +351,16 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         }
     }
 
+    /// <summary>What somebody folded is open again, as when a lesson is about one of the values in it.</summary>
+    internal void Unfold()
+    {
+        foreach (var folded in Opened.Where(one => !one.Value && one.Key.EndsWith(' ')).Select(one => one.Key).ToList())
+        {
+            Opened.Remove(folded);
+        }
+        Fill();
+    }
+
     internal void Toggle(ComponentViewModel component) => Open(component.Id, "", !component.IsOpen);
 
     // --- What can be done ---

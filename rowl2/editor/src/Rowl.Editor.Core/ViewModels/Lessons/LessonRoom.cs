@@ -372,6 +372,10 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             shell.Arrange(desk => LessonDesk.For(desk, lesson, null));
         }
         ShowPanel();
+        if (lesson.Steps[at].Panel == BuiltInPanels.Inspector && shell.Panels?.Get(BuiltInPanels.Inspector) is InspectorViewModel inspector)
+        {
+            inspector.Unfold();
+        }
         if (isLent && !ShowsOne)
         {
             shell.Arrange(desk => LessonDesk.For(desk, lesson, lesson.Steps[at]));

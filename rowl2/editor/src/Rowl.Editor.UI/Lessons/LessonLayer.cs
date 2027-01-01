@@ -141,7 +141,7 @@ public sealed class LessonLayer : Panel
             var wanted = card.DesiredSize;
             card.Arrange(IsAlone
                 ? new Rect(Math.Max((finalSize.Width - wanted.Width) / 2, 0), Math.Max((finalSize.Height - wanted.Height) / 2, 0), wanted.Width, wanted.Height)
-                : Place(wanted, finalSize, shade.Ring ?? (used?.Step == room.Step ? used?.Ring : null), shade.Hole, Dialog(), shade.Also));
+                : Place(wanted, finalSize, shade.Ring ?? (used?.Step == room.Step ? used?.Ring : null), shade.Hole, Dialog(), room.Step?.Panel is null ? null : shade.Also));
         }
         var box = shade.Hole ?? new Rect(finalSize);
         var size = hint.DesiredSize;
@@ -227,15 +227,27 @@ public sealed class LessonLayer : Panel
                 if (tries > 0 && room.HasShown)
                 {
                     tries--;
-                    if (ring is null)
+                    if (ring is not { } whole || whole.Height < Math.Min(found.Bounds.Height, scope.Bounds.Height / 3))
                     {
                         // With a little of what comes below it, which is often what is needed next.
                         found.BringIntoView(new Rect(0, 0, found.Bounds.Width, found.Bounds.Height + Math.Min(scope.Bounds.Height / 3, 140)));
+                        // What is around it must not stay where it was for a moment.
+                        scope.UpdateLayout();
+                        ring = AreaOf(found)?.Inflate(3);
                     }
                 }
             }
         }
-        card.IsElsewhere = front.Child is null && room.IsElsewhere;
+        var isElsewhere = front.Child is null && room.Phase == LessonPhase.Steps && room.IsElsewhere;
+        missing = isElsewhere ? missing ?? Environment.TickCount64 : null;
+        if (missing is { } since && Environment.TickCount64 - since < Patience && !IsDocked && shade is { Dims: true, Hole: not null })
+        {
+            // The panels are still being arranged for this step: everything stays as it was, instead of going away and coming back.
+            shade.Ring = null;
+            shade.InvalidateVisual();
+            return;
+        }
+        card.IsElsewhere = isElsewhere;
         card.IsRepairing = panel is not null && panel != room.Step?.Panel;
         hole = front.Child is null && BoxOf(panel) is { } there && AreaOf(there) is { } area ? area : null;
         if (panel is null && front.Child is null)
@@ -264,6 +276,12 @@ public sealed class LessonLayer : Panel
     private (LessonStep, Size, string?)? brought;
 
     private int tries;
+
+    /// <summary>How long a panel may need to come, in milliseconds, before the author is asked to bring it.</summary>
+    private const int Patience = 700;
+
+    /// <summary>Since when the panel of the step is not there.</summary>
+    private long? missing;
 
     /// <summary>What was pointed at last. The card stays there when it is done, and does not jump away under the pointer.</summary>
     private (LessonStep Step, Rect Ring)? used;
@@ -640,8 +658,14 @@ internal sealed class LessonCard : Border
             };
             goals.Children.Add(chip);
         }
+        if (asked is { Done: not null } reached && room.Reached.Contains(reached.Id))
+        {
+            // Nobody needs to know any more how that is done.
+            asked = null;
+        }
         help.Text = asked is { } wanted ? $"{lesson.TextOf(wanted)}: {lesson.HintOf(wanted)}" : Words.Get("Lesson.AskHint");
         help.Classes.Set("quiet", asked is null);
+        help.IsVisible = !isFolded && !room.IsDone;
         text.IsVisible = !isFolded;
         buttons.IsVisible = !isFolded || room.IsDone;
         forward.Content = Words.Get(room.IsDone ? "Lesson.Finish" : "Lesson.Later");

@@ -554,9 +554,13 @@ public sealed class LessonTests : IDisposable
             await Write(script => script.Write(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "Bekle", false));
             await Do($$"""{"do": "add_scene", "title": "İskele", "chapter": "{{(await Outline()).Chapters[0].Id}}"}""");
             await ((CharactersViewModel)shell.Panels!.Get(BuiltInPanels.Characters)).AddCharacterAsync();
+            var known = (await Outline()).Characters.Single(one => one.Name == "Nuri").Id;
+            var ayla = (await Outline()).Characters.Single(one => one.Id != known).Id;
+            // She comes before him in every list, although she is the newer one.
+            await Services.Commands.DispatchAsync(new SetFieldCommand(ayla, "/name", "\"Ayla\""));
             var outline = await Outline();
             await Write(script => script.Lead(script.Parts().Last(one => one.Kind == PartKind.Option).Key, outline.Scenes[2].Id));
-            await AddLine("Geç kaldın.", new Teller(outline.Characters[1].Id, ""), at: 2);
+            await AddLine("Geç kaldın.", new Teller(ayla, ""), at: 2);
             await AddLine("Fırtına geliyor.", at: 2);
             await Until(() => room.Reached.Count == 3, () => $"{name}: {string.Join(' ', room.Reached)}");
             await Start();

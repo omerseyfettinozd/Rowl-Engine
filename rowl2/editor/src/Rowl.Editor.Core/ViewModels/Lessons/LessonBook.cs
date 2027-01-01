@@ -22,23 +22,23 @@ public static class LessonBook
             Look("preview", Panel.Scene),
             Look("inspector", Panel.Inspector),
             Do("name", Panel.Script, "Script.Title", (now, then) => Titles(now) != Titles(then)),
-            Do("line", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said && now.Story.Lines() > 0),
-            Do("more", Panel.Script, "Script.End|Script.Line", (now, then) => now.Story.Lines() > then.Story.Lines()),
+            Do("line", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said && now.Story.Lines() > 0) with { Beside = Panel.Scene },
+            Do("more", Panel.Script, "Script.End|Script.Line", (now, then) => now.Story.Lines() > then.Story.Lines()) with { Beside = Panel.Scene },
             Look("see", Panel.Scene) with { Shows = LastLine },
         ]),
         new("character", "1", 5, LessonNeeds.None,
         [
             Look("why"),
             Do("make", Panel.Characters, "Character.New", (now, then) => now.Story.Outline?.Characters.Count > then.Story.Outline?.Characters.Count),
-            Do("name", Panel.Inspector, "Character.Name", (now, then) => Names(now) != Names(then)) with { Beside = Panel.Scene, Shows = Cast },
-            Do("color", Panel.Inspector, "Character.Color", (now, then) => Colors(now) != Colors(then)) with { Beside = Panel.Scene, Shows = Cast },
+            Do("name", Panel.Inspector, "Character.Name", (now, then) => Names(now) != Names(then)) with { Beside = Panel.Characters, Shows = Cast },
+            Do("color", Panel.Inspector, "Character.Color", (now, then) => Colors(now) != Colors(then)) with { Beside = Panel.Characters, Shows = Cast },
             Do("say", Panel.Script, "Script.End", (now, then) => now.Story.Lines(spoken: true) > then.Story.Lines(spoken: true)),
             Look("see", Panel.Scene) with { Shows = Spoken },
         ]) { After = ["first"] },
         new("scenes", "1", 6, LessonNeeds.None,
         [
             Look("why"),
-            Do("make", Panel.Scenes, "Scenes.New", (now, then) => now.Story.Scenes.Count > then.Story.Scenes.Count),
+            Do("make", Panel.Scenes, "Scenes.New", (now, then) => Named(now) > Named(then)),
             Do("write", Panel.Script, "Script.Line|Script.End", (now, then) => now.Story.Lines() > then.Story.Lines()) with { Shows = NewScene },
             Do("return", Panel.Scenes, "FirstScene", (now, _) => now.Scene is { } scene && scene == now.Story.Start),
             Do("link", Panel.Script, "Script.End", (now, then) => now.Story.Ways > then.Story.Ways),
@@ -54,12 +54,12 @@ public static class LessonBook
         ]) { Brings = [Panel.Scene], After = ["scenes"] },
         new("play", "1", 5, LessonNeeds.None,
         [
-            Do("start", null, "Play", (now, _) => now.Game.Running),
+            Do("start", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
             Do("end", Panel.Game, null, (now, _) => now.Game.Over),
             Do("stop", null, "Play|Action.play-stop", (now, _) => !now.Plays),
             Do("change", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said),
-            Do("undo", null, "Undo", (now, _) => now.Story.Steps?.Redo > 0),
-            Do("redo", null, "Redo", (now, _) => now.Story.Steps?.Redo == 0),
+            Do("undo", null, "Undo", (now, _) => now.Story.Steps?.Redo > 0) with { Beside = Panel.Script },
+            Do("redo", null, "Redo", (now, _) => now.Story.Steps?.Redo == 0) with { Beside = Panel.Script },
             Do("name", Panel.History, "MomentName|History.Name", (now, then) => now.Story.Named > then.Story.Named),
         ]) { After = ["choice"] },
         new("export", "1", 6, LessonNeeds.None,
@@ -332,7 +332,11 @@ public static class LessonBook
     private static LessonFocus? NewScene(LessonSight now) => now.Scene == now.Story.Start && now.Story.Outline?.Scenes is [_, .., var last] ? new(last.Id) : null;
 
     /// <summary>The game begins where the author is, so they are taken to where the story begins.</summary>
-    private static LessonFocus? First(LessonSight now) => now.Scene == now.Story.Start ? null : new(now.Story.Start);
+    private static LessonFocus? First(LessonSight now)
+    {
+        var line = now.Story.Start is { } start && now.Story.PartsOf.TryGetValue(start, out var parts) ? parts.FirstOrDefault(part => part.Kind == PartKind.Line)?.Key : null;
+        return now.Scene == now.Story.Start && (now.Line is null || now.Line == line) ? null : new(now.Story.Start, Line: line);
+    }
 
     /// <summary>The newest option of the first scene: below it is where another is added.</summary>
     private static LessonFocus? LastOption(LessonSight now) => now.Story.FirstOptions is [.., var last] && last.Key != now.Line ? new(now.Story.Start, Line: last.Key) : null;
@@ -369,8 +373,9 @@ public static class LessonBook
     private static IEnumerable<ScriptPart> Said(LessonSight now, string scene) =>
         (now.Story.PartsOf.GetValueOrDefault(scene) ?? []).Where(part => part.Kind == PartKind.Line && part.Text.Trim().Length > 0);
 
-    /// <summary>Somebody who was not there when the first character came.</summary>
-    private static bool IsNewcomer(LessonSight now, ScriptPart line) => line.Who.Character is { } who && now.Story.Outline?.Characters is [var first, _, ..] && who != first.Id;
+    /// <summary>Somebody who does not speak in the first scene. The characters come by name, so nobody can say who was there first.</summary>
+    private static bool IsNewcomer(LessonSight now, ScriptPart line) =>
+        line.Who.Character is { } who && now.Story.Outline?.Characters.Count > 1 && now.Story.Start is { } start && Said(now, start).All(one => one.Who.Character != who);
 
     /// <remarks>It is there with a name of its own before anybody wrote one, and the step would be over while they still write.</remarks>
     private static int Yes(LessonSight now) => now.Story.Outline?.Variables.Count(one => one.Type == "bool" && !one.Name.StartsWith(Words.Get("Variables.Called.bool"), StringComparison.Ordinal)) ?? 0;
@@ -384,6 +389,9 @@ public static class LessonBook
 
     private static bool LeadsTo(LessonSight now, string? from, string to) =>
         from is not null && now.Story.PartsOf.GetValueOrDefault(from)?.Any(part => part.Kind is PartKind.Exit or PartKind.Option && part.To == to) == true;
+
+    /// <summary>A new scene asks for its name; the lesson waits for it, or what is written next would become the name.</summary>
+    private static int Named(LessonSight sight) => sight.Story.Outline?.Scenes.Count(one => one.Title != Words.Get("Scenes.Scene")) ?? 0;
 
     private static string Titles(LessonSight sight) => string.Join('\n', sight.Story.Outline?.Scenes.Select(one => one.Title) ?? []);
 

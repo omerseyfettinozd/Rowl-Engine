@@ -65,6 +65,8 @@ public sealed class ColorBox : UserControl
                 Color = Kept(written);
             }
         };
+        swatch.Flyout.Opened += (_, _) => Stay();
+        swatch.Flyout.Closed += (_, _) => Go();
         code.LostFocus += (_, _) => Finish();
         code.KeyDown += (_, key) =>
         {
@@ -74,6 +76,55 @@ public sealed class ColorBox : UserControl
             }
         };
         Show();
+    }
+
+    /// <summary>Where the plane was opened: it belongs to the color beside it, and does not stay when that goes elsewhere.</summary>
+    private (TopLevel Window, Point? At)? opened;
+
+    private void Stay()
+    {
+        if (TopLevel.GetTopLevel(this) is { } window)
+        {
+            opened = (window, this.TranslatePoint(default, window));
+            window.AddHandler(KeyDownEvent, OnWindowKey, RoutingStrategies.Tunnel);
+            window.LayoutUpdated += OnLayout;
+        }
+    }
+
+    private void Go()
+    {
+        if (opened is { } there)
+        {
+            there.Window.RemoveHandler(KeyDownEvent, OnWindowKey);
+            there.Window.LayoutUpdated -= OnLayout;
+            opened = null;
+        }
+    }
+
+    // The keys of the window do not reach the plane, which is a window of its own on some systems.
+    private void OnWindowKey(object? sender, KeyEventArgs key)
+    {
+        if (key.Key == Key.Escape)
+        {
+            key.Handled = true;
+            swatch.Flyout!.Hide();
+        }
+    }
+
+    private void OnLayout(object? sender, EventArgs what)
+    {
+        if (opened is { } there && (!IsEffectivelyVisible || this.TranslatePoint(default, there.Window) is not { } at
+            || there.At is not { } before || Math.Abs(at.X - before.X) + Math.Abs(at.Y - before.Y) > 2))
+        {
+            swatch.Flyout!.Hide();
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        swatch.Flyout!.Hide();
+        Go();
+        base.OnDetachedFromVisualTree(e);
     }
 
     public Rgba Color

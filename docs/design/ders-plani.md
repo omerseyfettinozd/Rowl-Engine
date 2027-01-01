@@ -1,6 +1,6 @@
 # Ders planı: motorda yapılabilen her şey, adım adım
 
-- **Durum:** ÖNERİ (2027-01-01). Chaple onaylamadan ders yazılmaz.
+- **Durum:** Yol 1 ve Yol 2 yazıldı (18 ders), 2027-01-01. Kalan yollar (A–H) öneridir; Yol 1–2 üç ile beş acemiyle denendikten sonra yazılır.
 - **Kaynak:** yazar rehberi (`rowl2/guide/tr`), bileşen ve betik başvuru sayfaları, bugünkü 25 ders (`LessonBook.cs`), Sessiz Frekans örneği, 2026-12-18 tarihli prototip planı (V4).
 - Süreler tahmindir; gerçek kişilerle denenince düzeltilir.
 

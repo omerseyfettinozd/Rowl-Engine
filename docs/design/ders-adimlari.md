@@ -1,6 +1,6 @@
 # Derslerin adımları
 
-- **Durum:** ÖNERİ (2027-01-01), [ders-plani.md](ders-plani.md) belgesinin eki. Burada yeni ve elden geçecek dersler vardır; aynen kalan 19 dersin adımları zaten `LessonBook.cs` içinde.
+- **Durum:** Yol 1 ve Yol 2 yazıldı, son hâlleri `LessonBook.cs` içindedir; ötekiler öneri (2027-01-01). [ders-plani.md](ders-plani.md) belgesinin eki. Burada yeni ve elden geçecek dersler vardır; aynen kalan 19 dersin adımları zaten `LessonBook.cs` içinde.
 - Adım türleri: **Bak** okunur, **Tahmin** iki üç seçenekli puansız soru, **Yap** kişinin işi, **Bul** nedeni kişinin aradığı iş.
 - **Önce** satırı gereken dersleri söyler. Ders yine de açılabilir; gereken şeyler hazır projede gelir.
 - **Yeni** satırı derste ilk kez geçen kavramlardır; bir derste en çok iki tane olur.

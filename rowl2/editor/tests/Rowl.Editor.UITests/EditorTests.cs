@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
@@ -3282,6 +3283,36 @@ public sealed class EditorTests : IDisposable
         box.GetVisualDescendants().OfType<TextBox>().Single().Text = "#F6D98E";
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(new Rgba(0xf6, 0xd9, 0x8e, 1), box.Color);
+        window.Close();
+    }
+
+    /// <summary>It hung in the air when the lesson went on and brought other panels.</summary>
+    [AvaloniaFact]
+    public void The_colors_do_not_stay_where_their_field_was()
+    {
+        var box = new ColorBox { Label = "Renk", Width = 200, Height = 40, VerticalAlignment = VerticalAlignment.Top };
+        var window = new Window { Content = box, Width = 600, Height = 600 };
+        window.Show();
+        var swatch = box.GetVisualDescendants().OfType<Button>().Single();
+        void Open()
+        {
+            swatch.Flyout!.ShowAt(swatch);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(swatch.Flyout.IsOpen);
+        }
+        Open();
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Assert.False(swatch.Flyout!.IsOpen);
+        Open();
+        box.Color = new Rgba(1, 0, 0, 1);
+        window.UpdateLayout();
+        Assert.True(swatch.Flyout.IsOpen);
+        box.Margin = new Thickness(0, 120, 0, 0);
+        window.UpdateLayout();
+        Assert.False(swatch.Flyout.IsOpen);
+        Open();
+        window.Content = null;
+        Assert.False(swatch.Flyout.IsOpen);
         window.Close();
     }
 

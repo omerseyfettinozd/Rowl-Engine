@@ -266,6 +266,24 @@ public sealed partial class LessonTests : IDisposable
     });
 
     [Fact]
+    public void What_was_folded_is_open_when_a_lesson_is_about_it() => With(async (shell, room, _) =>
+    {
+        room.Choose(Of("first"));
+        await room.BeginAsync();
+        var inspector = (InspectorViewModel)shell.Panels!.Get(BuiltInPanels.Inspector);
+        shell.Services!.Selection.SelectScene((await shell.Services.Project.OutlineAsync()).Scenes[0].Id);
+        await Until(() => inspector.Components.Count > 0, "the scene");
+        inspector.Components[0].Toggle();
+        Assert.False(inspector.Components[0].IsOpen);
+        room.Forward();
+        Assert.False(inspector.Components[0].IsOpen);
+        room.Forward();
+        room.Forward();
+        Assert.Equal("inspector", room.Step!.Id);
+        Assert.True(inspector.Components[0].IsOpen);
+    });
+
+    [Fact]
     public void A_lesson_goes_on_where_it_was_left() => With(async (shell, room, settings) =>
     {
         room.Choose(Of("first"));
