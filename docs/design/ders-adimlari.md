@@ -1,6 +1,12 @@
 # Derslerin adımları
 
-- **Durum:** Yol 1 ve Yol 2 yazıldı, son hâlleri `LessonBook.cs` içindedir; ötekiler öneri (2027-01-01). [ders-plani.md](ders-plani.md) belgesinin eki. Burada yeni ve elden geçecek dersler vardır; aynen kalan 19 dersin adımları zaten `LessonBook.cs` içinde.
+- **Durum:** Bütün yollar yazıldı (2027-01-02). Son hâlleri `LessonBook.cs` içindedir; ayrıldıkları yerde o geçerlidir. Bu sayfa [ders-plani.md](ders-plani.md) belgesinin eki ve yazılırken izlenen taslaktır. Başlıca farklar:
+  - A4'te iki ana kare kendiliğinden gelir, araya bir kare eklenir; A7'de süzgeç sahnenin denetçisindedir.
+  - C1'de “sahne sürer” adımı yoktur. D1'de iki başarım vardır, ikincisi gizlidir. D5 oyunun kenar boşluklarına göre yeniden yazıldı; D6'nın son hedefi telefonu yan tutmaktır.
+  - E2'ye kapsam ve sayaç adımları eklendi; E4'te kaydet/yükle yerine bir adım geri gidilir; E9 satırın yazısını da değiştirir.
+  - F3'te tablo adımı okunur; F5 ve F6'da dışa aktarma isteğe bağlıdır.
+  - G derslerinde arkadaşın yerini editörün kendisi tutar (Deniz).
+  - H1–H3 küçük bir liman oyununun hazır modunda geçer, modu kişi başlatmaz; H4 yalnız ana oyundaki koşulu yaptırır, paketi çıkarmayı anlatır.
 - Adım türleri: **Bak** okunur, **Tahmin** iki üç seçenekli puansız soru, **Yap** kişinin işi, **Bul** nedeni kişinin aradığı iş.
 - **Önce** satırı gereken dersleri söyler. Ders yine de açılabilir; gereken şeyler hazır projede gelir.
 - **Yeni** satırı derste ilk kez geçen kavramlardır; bir derste en çok iki tane olur.

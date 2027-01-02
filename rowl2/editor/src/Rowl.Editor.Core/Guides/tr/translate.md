@@ -10,7 +10,7 @@ Aslı sonradan değişen çeviri {{Translate.Old}} olarak işaretlenir. Hâlâ d
 
 ## Çevirmenle çalışmak
 
-{{Translate.Export}} bütün metinleri tablo olarak verir. Çevirmen `translated_text` sütununu doldurur, sen {{Translate.Import}} ile geri alırsın. Etiketler ve `{değişkenler}` olduğu gibi kalmalıdır; bozulanı panel gösterir.
+{{Translate.Export}} bütün metinleri tablo olarak verir. Çevirmen `translated_text` sütununu doldurur, sen {{Translate.Import}} ile geri alırsın. Tabloyu projenin klasörüne koyarsan aynı menü onu adıyla sunar: {{Translate.Here}}. Etiketler ve `{değişkenler}` olduğu gibi kalmalıdır; bozulanı panel gösterir.
 
 ## Sığıyor mu
 

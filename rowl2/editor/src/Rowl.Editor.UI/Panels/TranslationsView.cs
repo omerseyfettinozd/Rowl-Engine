@@ -26,7 +26,6 @@ public sealed class TranslationsView : UserControl
     private const double Wide = 560;
 
     /// <summary>No table of a game is larger; it is something else then.</summary>
-    private const int Longest = 64 * 1024 * 1024;
 
     private static readonly FilePickerFileType Table = new("CSV")
     {
@@ -89,7 +88,7 @@ public sealed class TranslationsView : UserControl
         var second = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
         foreach (var filter in Enum.GetValues<TranslationFilter>())
         {
-            var button = new ToggleButton { Classes = { "tab" } };
+            var button = new ToggleButton { Name = $"Only{filter}", Classes = { "tab" } };
             button.Click += (_, _) =>
             {
                 model.Filter = filter;
@@ -295,13 +294,13 @@ public sealed class TranslationsView : UserControl
                 using var read = new MemoryStream();
                 var piece = new byte[64 * 1024];
                 int length;
-                while (read.Length <= Longest && (length = await stream.ReadAsync(piece)) > 0)
+                while (read.Length <= TranslationsViewModel.LongestTable && (length = await stream.ReadAsync(piece)) > 0)
                 {
                     read.Write(piece, 0, length);
                 }
                 read.Position = 0;
                 using var reader = new StreamReader(read);
-                await model.ImportAsync(read.Length <= Longest ? await reader.ReadToEndAsync() : "");
+                await model.ImportAsync(read.Length <= TranslationsViewModel.LongestTable ? await reader.ReadToEndAsync() : "");
             }
         }
     }

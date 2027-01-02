@@ -10,7 +10,7 @@ Aslı sonradan değişen çeviri **Eskimiş** olarak işaretlenir. Hâlâ doğru
 
 ## Çevirmenle çalışmak
 
-**Çevirmene tablo ver (CSV)** bütün metinleri tablo olarak verir. Çevirmen `translated_text` sütununu doldurur, sen **Çevrilmiş tabloyu al (CSV)** ile geri alırsın. Etiketler ve `{değişkenler}` olduğu gibi kalmalıdır; bozulanı panel gösterir.
+**Çevirmene tablo ver (CSV)** bütün metinleri tablo olarak verir. Çevirmen `translated_text` sütununu doldurur, sen **Çevrilmiş tabloyu al (CSV)** ile geri alırsın. Tabloyu projenin klasörüne koyarsan aynı menü onu adıyla sunar: **Projedeki tabloyu al**. Etiketler ve `{değişkenler}` olduğu gibi kalmalıdır; bozulanı panel gösterir.
 
 ## Sığıyor mu
 

@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Sharing;
 using Rowl.Editor.Core.ViewModels;
@@ -326,7 +327,16 @@ public sealed class ShareView : UserControl
         var written = new TextBox { Name = "ShareWritten", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 160, IsVisible = false };
         AutomationProperties.SetName(written, $"{Words.Get("Share.OwnText")}: {row.Where}");
         var own = new ToggleButton { Name = "ShareOwn", Classes = { "tab" }, Content = Words.Get("Share.Own"), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = row.Written is not null };
-        own.Click += (_, _) => model.Write(row.Key, written.Text ?? "");
+        own.Click += (_, _) =>
+        {
+            model.Write(row.Key, written.Text ?? "");
+            // Whoever wants to write writes at once.
+            Dispatcher.UIThread.Post(() =>
+            {
+                written.Focus();
+                written.SelectAll();
+            });
+        };
         written.Text = model.WrittenFor(row.Key) ?? row.Written;
         written.TextChanged += (_, _) =>
         {

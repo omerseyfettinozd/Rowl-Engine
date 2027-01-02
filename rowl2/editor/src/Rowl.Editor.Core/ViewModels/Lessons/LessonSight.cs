@@ -50,6 +50,12 @@ public sealed class StorySight
     /// <summary>What is translated into languages that the story is not written in, and how many of those there are.</summary>
     public (int Languages, int Texts) Translated { get; private init; }
 
+    /// <summary>The languages that the story is translated into.</summary>
+    public IReadOnlyList<GameLanguage> Languages { get; private init; } = [];
+
+    /// <summary>How many translations would not be read or shown as they should.</summary>
+    public int WrongTexts { get; private init; }
+
     /// <summary>Screens that the game has of its own, as they are written.</summary>
     public IReadOnlyDictionary<string, string> Screens { get; private init; } = new Dictionary<string, string>();
 
@@ -78,6 +84,12 @@ public sealed class StorySight
     public IReadOnlyList<JsonObject> Styles { get; private init; } = [];
 
     public int Named { get; private init; }
+
+    /// <summary>What a mod says about itself; null for a game.</summary>
+    public JsonObject? Mod { get; private init; }
+
+    /// <summary>What happened last.</summary>
+    public PastMoment? Last { get; private init; }
 
     public PastSteps? Steps { get; private init; }
 
@@ -119,6 +131,11 @@ public sealed class StorySight
             codes.Add((script, await project.ScriptTextAsync(script.About)));
         }
         var languages = (await project.LanguagesAsync()).Languages.Where(one => !one.IsFirst).ToList();
+        var wrong = 0;
+        foreach (var language in languages)
+        {
+            wrong += (await project.TranslationsAsync(language.Language)).Count(one => one.Wrong is not null);
+        }
         return new StorySight
         {
             Outline = outline,
@@ -138,11 +155,15 @@ public sealed class StorySight
             Codes = codes,
             Variables = await All(outline.Variables.Select(one => one.Id)),
             Translated = (languages.Count, languages.Sum(one => one.Done)),
+            Languages = languages,
+            WrongTexts = wrong,
             Screens = screens,
             Cast = string.Concat(people.Select(one => one.ToJsonString())),
             People = people,
             Project = outline.Project is { } own ? await As(own.Id) : "",
             Named = (await project.HistoryAsync(1000, named: true)).Count,
+            Mod = ModFile.Read(project.Folder),
+            Last = (await project.HistoryAsync(1)) is [var last, ..] ? last : null,
             Steps = await project.StepsAsync(),
         };
     }
@@ -253,6 +274,27 @@ public sealed record LessonSight(
 
     /// <summary>How often the player chose something since then.</summary>
     public int Chosen { get; init; }
+
+    /// <summary>The language of the game that is played; null for that of the author.</summary>
+    public string? Speaks { get; init; }
+
+    /// <summary>What the finished games were made for, such as <c>android</c>, the newest first.</summary>
+    public IReadOnlyList<string> Exported { get; init; } = [];
+
+    /// <summary>The project has a common place.</summary>
+    public bool IsShared { get; init; }
+
+    /// <summary>Something went there, and nothing is left to send.</summary>
+    public bool IsSent { get; init; }
+
+    /// <summary>How much both have changed and nobody has decided yet.</summary>
+    public int Clashes { get; init; }
+
+    /// <summary>What was decided: <c>mine</c>, <c>theirs</c>, or what somebody wrote, below <c>value</c>.</summary>
+    public IReadOnlyList<JsonNode> Decided { get; init; } = [];
+
+    /// <summary>Only files that nothing uses are shown.</summary>
+    public bool ShowsUnused { get; init; }
 
     public bool HasIssue(params string[] codes) => Issues?.Any(one => codes.Contains(one.Code)) != false;
 

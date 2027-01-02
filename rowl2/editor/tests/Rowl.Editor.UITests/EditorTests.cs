@@ -1872,6 +1872,7 @@ public sealed class EditorTests : IDisposable
         var surface = Named<GameSurface>();
         await Until(() => Drawn() && surface.HasPicture, "its picture");
         await Until(() => Drawn() && game.Room.State.Line == lines[0].Part.Key, "the first line");
+        await Until(() => surface.IsFocused, "the keys go to the game, although nobody clicked on it");
         Look("game");
 
         // The player clicks until the mark holds the game.
@@ -1882,6 +1883,7 @@ public sealed class EditorTests : IDisposable
         }
         Assert.Equal(lines[1].Part.Key, game.State.Stopped);
         await Until(() => shell.Services.Selection.Line == lines[1].Part.Key, "the line is shown");
+        await Until(() => surface.IsFocused, "the keys are still those of the player and write nothing into the story");
         shell.Arrange(desk => desk.ToggleFull(BuiltInPanels.Game));
         window.UpdateLayout();
         await Task.Delay(100);
@@ -3269,8 +3271,8 @@ public sealed class EditorTests : IDisposable
         Press(cards.Where(one => one.Name == "ShareTheirs").ElementAt(titles[0]));
         Press(cards.Where(one => one.Name == "ShareOwn").ElementAt(titles[1]));
         var written = view.GetVisualDescendants().OfType<TextBox>().Where(one => one.Name == "ShareWritten").ElementAt(titles[1]);
-        written.Focus();
-        written.SelectAll();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(written.IsFocused);
         window.KeyTextInput("Kulenin dibi");
         Assert.Equal("Kulenin dibi", model.WrittenFor(model.Rows[titles[1]].Key));
         Assert.Equal(1, model.Left);

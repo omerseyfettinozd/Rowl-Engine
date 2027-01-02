@@ -323,6 +323,12 @@ public sealed partial class LessonTests : IDisposable
         var done = new List<string>();
         foreach (var lesson in LessonBook.All)
         {
+            if (lesson.Template is not null)
+            {
+                // Somebody was here before: with a new project the lesson begins at its beginning.
+                room.Choose(lesson);
+                await room.BeginAsync();
+            }
             for (var at = 0; at < lesson.Steps.Count; at++)
             {
                 if (lesson.Steps[at].Done is null)
@@ -350,7 +356,7 @@ public sealed partial class LessonTests : IDisposable
             }
         }
         // These ask how something is, and not whether it became different.
-        Assert.Equal("scenes.return play.stop play.redo panels.back tryout.stop settings.close", string.Join(' ', done));
+        Assert.Equal("scenes.return play.stop play.redo panels.back translator.still tryout.stop settings.close", string.Join(' ', done));
     }, pause: 5000);
 
     [Fact]
@@ -410,6 +416,28 @@ public sealed partial class LessonTests : IDisposable
         await room.BeginAsync();
         Assert.Equal(LessonPhase.Steps, room.Phase);
         Assert.Single(settings.Now.LessonStories);
+    });
+
+    /// <summary>What the steps before have done is not in the new project.</summary>
+    [Fact]
+    public void A_lesson_whose_project_is_gone_begins_again() => With(async (shell, room, settings) =>
+    {
+        room.Choose(Of("everyone"));
+        await room.BeginAsync();
+        var first = shell.Folder!;
+        room.Leave();
+        shell.Leave();
+        room.Choose(Of("everyone"));
+        await room.BeginAsync(3);
+        Assert.Equal((first, 3), (shell.Folder, room.At));
+
+        room.Leave();
+        shell.Leave();
+        Directory.Delete(first, recursive: true);
+        room.Choose(Of("everyone"));
+        await room.BeginAsync(3);
+        Assert.Equal((LessonPhase.Steps, 0), (room.Phase, room.At));
+        Assert.Equal(shell.Folder, settings.Now.LessonProjects["everyone"]);
     });
 
     [Fact]

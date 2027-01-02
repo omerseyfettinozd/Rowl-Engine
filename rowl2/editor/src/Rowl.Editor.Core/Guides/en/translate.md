@@ -10,7 +10,7 @@ A translation whose original changed later is marked as {{Translate.Old}}. If it
 
 ## Working with a translator
 
-{{Translate.Export}} gives all texts as a table. The translator fills in the `translated_text` column, and you take them back with {{Translate.Import}}. Tags and `{variables}` must stay as they are; the panel shows what is broken.
+{{Translate.Export}} gives all texts as a table. The translator fills in the `translated_text` column, and you take them back with {{Translate.Import}}. If you put the table into the folder of the project, the same menu offers it by its name: {{Translate.Here}}. Tags and `{variables}` must stay as they are; the panel shows what is broken.
 
 ## Does it fit
 

@@ -99,7 +99,7 @@ public sealed class ExportView : UserControl
         };
 
         var secret = new TextBlock { Text = Words.Get("Export.Key"), Classes = { "quiet" }, TextWrapping = TextWrapping.Wrap };
-        var reveal = new Button { Content = Words.Get(model.IsOpen ? "Export.KeyShow" : "Export.KeySave"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };
+        var reveal = new Button { Name = "ExportKeepKey", Content = Words.Get(model.IsOpen ? "Export.KeyShow" : "Export.KeySave"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };
         reveal.Click += (_, _) => _ = model.IsOpen ? OpenAsync(Path.GetDirectoryName(model.KeyFile)) : SaveAsync(model.KeyFile, "Export.KeySave");
         key = new StackPanel { Spacing = 4, Children = { secret, reveal } };
         noKey = new Button { Name = "ExportTakeKey", Content = Words.Get("Export.KeyTake"), Classes = { "tab" }, HorizontalAlignment = HorizontalAlignment.Left };

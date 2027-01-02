@@ -147,7 +147,7 @@ internal sealed class ModSheetView : StackPanel
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 4),
         });
-        foreach (var file in now.Files.Take(Shown))
+        foreach (var file in now.Names.Take(Shown))
         {
             changes.Children.Add(new TextBlock { Text = file, Classes = { "quiet" }, TextTrimming = TextTrimming.PrefixCharacterEllipsis });
         }

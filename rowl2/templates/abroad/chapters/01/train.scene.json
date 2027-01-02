@@ -1,0 +1,79 @@
+{
+  "format": "rowl.scene/1",
+  "id": "753ebb98-e8c6-5ca7-8d54-a87a8ee4fddd",
+  "title": "@Template.Abroad.Train",
+  "chapter": "b5681fc5-f13e-54e0-8e91-93ce3f0315b0",
+  "objects": [
+    {
+      "id": "ca1b5ec2-0bd7-5eb9-9e1d-7a8757e96b07",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cf24c833-79f1-53a3-9b8a-e6dd4e077b33",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "77ed157a-56c1-561e-a6fb-a4d733e19a01",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-1.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "64141118-e0d2-5bde-aeae-fdd175dbe691",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "5febc969-2ab7-54b0-9e97-9080afc4b44d",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "e883dbb6-200e-5c0b-b0ec-3fc1934496b8",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "f655bd06-9f23-576a-9abe-dd8159831851",
+                "text": "@Template.Abroad.3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

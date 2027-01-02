@@ -31,6 +31,9 @@ public sealed record LessonStep(string Id, string? Panel, string? At, Func<Lesso
     /// <summary>What has to be selected for anybody to see what it is about; null if that is so already.</summary>
     public Func<LessonSight, LessonFocus?>? Shows { get; init; }
 
+    /// <summary>The friend of the lesson does their part as soon as this step is seen.</summary>
+    public bool HasFriend { get; init; }
+
     /// <summary>The panel where somebody sees what it does, if that is another one.</summary>
     public string? Beside { get; init; }
 
@@ -85,6 +88,15 @@ public sealed partial record Lesson(string Id, string Way, int Minutes, LessonNe
 
     /// <summary>It is about a project of its own, made from this.</summary>
     public Template? Template { get; init; }
+
+    /// <summary>Its project is not that game but a mod of it.</summary>
+    public bool IsMod { get; init; }
+
+    /// <summary>What the mod changes already; null while it is still the game.</summary>
+    public Template? Changes { get; init; }
+
+    /// <summary>What somebody else does with that project.</summary>
+    public LessonCompany Company { get; init; }
 
     /// <summary>The lessons that it builds on. Nobody has to take them first.</summary>
     public IReadOnlyList<string> After { get; init; } = [];

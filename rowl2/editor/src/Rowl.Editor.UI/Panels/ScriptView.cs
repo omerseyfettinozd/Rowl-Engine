@@ -120,7 +120,11 @@ public sealed class ScriptView : UserControl
             }
             if (list.ContainerFromIndex(index)?.FindDescendantOfType<ScriptRowView>() is { } view)
             {
-                view.Take(at);
+                // A game that stops here is still played with the keys; they would write into the story.
+                if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not GameSurface)
+                {
+                    view.Take(at);
+                }
                 view.BringIntoView();
             }
         }

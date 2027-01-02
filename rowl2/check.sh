@@ -28,7 +28,8 @@ play_samples() {
   # What new projects begin with, and the sample game that one can begin with as well. Their words are not filled in, which the engine does not mind.
   for name in templates/*/ samples/frequency; do
     case $name in
-      templates/door-known/ | templates/repair/ | templates/look/ | templates/map/ | templates/big/ | templates/dice/ | templates/mend/) ;;
+      templates/door-known/ | templates/repair/ | templates/look/ | templates/map/ | templates/big/ | templates/dice/ | templates/mend/ | templates/trace/ |
+        templates/harbour-mod/ | templates/harbour-code/) ;;
       *)
         dir=$(mktemp -d) || return 1
         cp -r "$name/." "$dir" && name_variables "$dir" && cargo run --locked -q -p rowl-storybot -- "$dir" || { echo "$name"; rm -rf "$dir"; return 1; }
@@ -41,11 +42,19 @@ play_samples() {
   cp -r templates/door/. "$dir" && cp -r templates/door-known/. "$dir" && mkdir -p "$dir/assets" && cp -r templates/choice/assets/. "$dir/assets" && name_variables "$dir" &&
     cargo run --locked -q -p rowl-storybot -- "$dir" || { rm -rf "$dir"; return 1; }
   rm -rf "$dir"
+  # What the mods of lessons change is checked in the game that they change.
+  for name in harbour-mod harbour-code; do
+    dir=$(mktemp -d) || return 1
+    cp -r templates/harbour/. "$dir" && cp -r "templates/$name/." "$dir" && name_variables "$dir" &&
+      cargo run --locked -q -p rowl-storybot -- "$dir" || { echo "templates/$name"; rm -rf "$dir"; return 1; }
+    rm -rf "$dir"
+  done
   check_unfinished repair "bot.never_open bot.unreachable story.bad_condition story.dead_link story.no_way_on " &&
     check_unfinished look "bot.unreachable bot.unreachable " &&
     check_unfinished map "bot.unreachable " &&
     check_unfinished big "bot.unreachable " &&
     check_unfinished dice "bot.unreachable " &&
+    check_unfinished trace "bot.unreachable " &&
     check_unfinished mend "story.script_failed story.script_failed "
 }
 # Variables need a name that is one; the editor fills the words in.

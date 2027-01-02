@@ -1,0 +1,89 @@
+{
+  "format": "rowl.scene/1",
+  "id": "75d83518-6756-5974-95bc-de20c1c7dc68",
+  "title": "@Template.Trace.Gate",
+  "chapter": "d11fde34-2e30-54f7-bd8f-f022b2914258",
+  "objects": [
+    {
+      "id": "860f7cb7-4580-53a4-94a5-6343e4c88d46",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "1c172cfa-78d4-5eec-bf3d-c3fb0525db88",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "fb58673b-a88c-50a5-89e8-925e87ff710d",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-2.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0c007539-7d81-5452-8ef9-303a9471cacb",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "490b35f3-5e5a-56a0-ad8b-cd07fd56168b",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "9d3f8b09-bb4e-5a12-8c35-1c02bf375057",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "8e1af683-20bf-5cda-9c5a-0518907fa309",
+                "text": "@Template.Trace.3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "7ac7a421-0d22-5f8f-9fc2-4d6dd98752dc",
+        "to": "c94188d0-5479-5dff-94b8-c5f85d2e0189",
+        "when": "@Template.Trace.Money >= 3"
+      },
+      {
+        "id": "79b2f827-d3c1-5c8e-8c3d-a45001d9105b",
+        "to": "0791315f-3a07-50f7-937c-f2deb274b1c0"
+      }
+    ]
+  }
+}

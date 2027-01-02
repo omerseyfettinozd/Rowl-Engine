@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "34613433-1301-5a1a-bf83-6c80d95297d7",
+      "name": "@Template.Harbour.Dark",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

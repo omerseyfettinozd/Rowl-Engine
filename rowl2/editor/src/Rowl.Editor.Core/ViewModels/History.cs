@@ -23,7 +23,8 @@ public enum HistoryFilter
 }
 
 /// <param name="Day">The heading above it, if it is the first one of its day.</param>
-public sealed record MomentRow(PastMoment Moment, string? Day)
+/// <param name="Scene">The title of the scene, if nothing else than a scene changed.</param>
+public sealed record MomentRow(PastMoment Moment, string? Day, string? Scene = null)
 {
     public bool IsNamed => Moment is { Kind: "point", Command: "point" };
 
@@ -52,7 +53,7 @@ public sealed record MomentRow(PastMoment Moment, string? Day)
     };
 
     /// <summary>What it was done with.</summary>
-    public string About => IsNamed ? "" : Moment.Name.Length > 0 ? Moment.Name : Moment.Files.Count == 0 ? "" : Moment.Files.Count == 1 ? Path.GetFileName(Moment.Files[0]) : Words.Get("History.Files", Moment.Files.Count);
+    public string About => IsNamed ? "" : Moment.Name.Length > 0 ? Moment.Name : Moment.Files.Count == 0 ? "" : Moment.Files.Count == 1 ? Scene ?? Path.GetFileName(Moment.Files[0]) : Words.Get("History.Files", Moment.Files.Count);
 
     private string Done => Words.Has($"History.Do.{Moment.Command}") ? Words.Get($"History.Do.{Moment.Command}") : Words.Get("History.Do.set");
 
@@ -206,6 +207,7 @@ public sealed partial class HistoryViewModel : PanelViewModel, IDoes
             IReadOnlyList<PastMoment> found = filter == HistoryFilter.Scene && asked is null ? []
                 : await Services.Project.HistoryAsync(count + 1, null, filter == HistoryFilter.Scene ? asked : null, filter == HistoryFilter.Named);
             var steps = await Services.Project.StepsAsync();
+            var scenes = (await Services.Project.OutlineAsync()).Scenes;
             if (own != turn || IsClosed)
             {
                 return;
@@ -217,7 +219,8 @@ public sealed partial class HistoryViewModel : PanelViewModel, IDoes
             var before = Selected?.Moment.Moment;
             var today = DateTime.Today;
             isFilling = true;
-            Rows = [.. all.Select((one, at) => new MomentRow(one, at > 0 && MomentRow.TimeOf(all[at - 1]).Date == MomentRow.TimeOf(one).Date ? null : DayOf(MomentRow.TimeOf(one).Date, today)))];
+            Rows = [.. all.Select((one, at) => new MomentRow(one, at > 0 && MomentRow.TimeOf(all[at - 1]).Date == MomentRow.TimeOf(one).Date ? null : DayOf(MomentRow.TimeOf(one).Date, today),
+                one.Files.Count == 1 ? scenes.FirstOrDefault(scene => scene.Path == one.Files[0])?.Title : null))];
             // The way it is now may be another one, so what is different is looked for again.
             Selected = Rows.FirstOrDefault(row => row.Moment.Moment == before);
             isFilling = false;

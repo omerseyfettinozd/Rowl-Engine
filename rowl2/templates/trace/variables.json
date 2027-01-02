@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "ab24dc7d-6190-5744-aa29-57a75f312f95",
+      "name": "@Template.Trace.Money",
+      "type": "int",
+      "default": 2
+    }
+  ]
+}

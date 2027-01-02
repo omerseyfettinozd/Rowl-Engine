@@ -15,6 +15,7 @@ using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.Theme;
+using Rowl.Editor.Core.Translation;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Editor.Core.ViewModels.Lessons;
 using Rowl.Editor.Desktop;
@@ -109,6 +110,11 @@ public sealed class LessonTests : IDisposable
     private Task AddLine(string text, Teller? who = null, int at = 0) => Write(
         script => script.InsertLine(script.Parts().LastOrDefault(one => one.Kind == PartKind.Line)?.Key, SceneScript.NewId(), who ?? Teller.Nobody, text, Look(script), "Konuşma"), at);
 
+    private Task Translate(string language, string id, string text) =>
+        Do(new JsonObject { ["do"] = "translate", ["language"] = language, ["texts"] = new JsonArray(new JsonObject { ["id"] = id, ["text"] = text }) }.ToJsonString());
+
+    private async Task OfProject(string field, string value) => await Do($$"""{"do": "set", "target": "{{(await Outline()).Project!.Id}}", "path": "/{{field}}", "value": "{{value}}"}""");
+
     private Task Say(string text) => Write(script => script.Write(Line(script).Key, text, false));
 
     private async Task AddToScene(string type, string data = "{}") =>
@@ -173,6 +179,8 @@ public sealed class LessonTests : IDisposable
         what();
         return Task.CompletedTask;
     }
+
+    private ShareViewModel Share => (ShareViewModel)shell.Panels!.Get(BuiltInPanels.Share);
 
     private CodeViewModel Codes() => (CodeViewModel)shell.Panels!.Get(BuiltInPanels.Code);
 
@@ -859,6 +867,153 @@ public sealed class LessonTests : IDisposable
             var id = scene["objects"]!.AsArray().SelectMany(one => (JsonArray)one!["components"]!).Select(one => (string?)one!["data"]?["lines"]?[0]?["content_id"]).First(one => one is not null);
             await Do($$"""{"do": "translate", "language": "en", "texts": [{"id": "{{id}}", "text": "The light is out."}]}""");
         },
+        ["translator.take"] = () => Run(() => ((TranslationsViewModel)shell.Panels!.Get(BuiltInPanels.Translations)).Offers().Single(one => one.Name.StartsWith(Words.Get("Translate.Here"), StringComparison.Ordinal)).Run!()),
+        ["translator.wrong"] = async () =>
+        {
+            var code = Words.Get("Template.Abroad.Code");
+            var wrong = (await Services.Project.TranslationsAsync(code)).Single(one => one.Wrong is not null);
+            await Translate(code, wrong.Id!, $"There are {{{Words.Get("Template.Abroad.Money")}}} coins.");
+        },
+        ["translator.trial"] = () => Run(() => _ = ((TranslationsViewModel)shell.Panels!.Get(BuiltInPanels.Translations)).TryAsync()),
+        ["translator.play"] = async () =>
+        {
+            await Start();
+            await Run(() => Services.Game.SetLanguage(TrialLanguage.Code));
+            await PlayToTheEnd();
+        },
+        ["translator.old"] = () => Say("Son tren onda kalkıyor."),
+        ["translator.still"] = async () =>
+        {
+            var code = Words.Get("Template.Abroad.Code");
+            await Translate(code, (await Services.Project.TranslationsAsync(code)).Single(one => one.State == "old").Id!, "The last train leaves at ten.");
+        },
+        ["everyone.about"] = async () => await Do($$"""{"do": "set", "target": "{{await PartOf("Template.Everyone.Key", "rowl.sprite")}}", "path": "/data/about", "value": "Küçük bir anahtar"}"""),
+        ["everyone.slow"] = () => Set("rowl.animation", "/data/speed", "0.2"),
+        ["everyone.names"] = async () =>
+        {
+            foreach (var (name, side) in new[] { ("Template.Everyone.DoorA", "Soldaki yeşil kapı"), ("Template.Everyone.DoorB", "Sağdaki kırmızı kapı") })
+            {
+                await Do($$"""{"do": "set", "target": "{{await PartOf(name, "rowl.hotspot")}}", "path": "/data/text", "value": "{{side}}"}""");
+            }
+        },
+        ["everyone.sides"] = () => Write(script => script.Write(Line(script).Key, "Soldaki yeşil kapı dışarı çıkar, sağdaki kırmızı kapı kilere iner.", false), 2),
+        ["everyone.keys"] = async () =>
+        {
+            await Start();
+            await PlayToTheEnd();
+        },
+        ["android.icon"] = () => OfProject("icon", "asset:images/background-1.jpg"),
+        ["android.version"] = () => OfProject("version", "1.0.0"),
+        ["android.id"] = () => OfProject("app_id", "com.ornek.oyun"),
+        ["update.fix"] = () => Say("Yanlış düzeldi."),
+        ["update.version"] = () => OfProject("version", "1.0.1"),
+        ["history.one"] = async () =>
+        {
+            // The moment before the last one is when the line was spoiled.
+            var moments = await Services.Project.HistoryAsync(9);
+            await Do($$"""{"do": "back_to", "moment": {{moments[1].Moment}}, "id": "{{(await Outline()).Scenes[0].Id}}"}""");
+        },
+        ["history.try"] = () => Do("""{"do": "trial"}"""),
+        ["history.spoil"] = () => Say("Bambaşka."),
+        ["history.drop"] = () => Do("""{"do": "drop_trial"}"""),
+        ["trace.play"] = async () =>
+        {
+            await Start();
+            await PlayToTheEnd();
+        },
+        ["trace.mark"] = async () => Services.Game.ToggleStop(Line((await Scene(await At("Template.Trace.Gate"))).Script).Key),
+        ["trace.stop"] = async () =>
+        {
+            await Stop();
+            await Start();
+            await PlayToTheEnd();
+        },
+        ["trace.value"] = async () =>
+        {
+            Services.Game.SetVariable(Words.Get("Template.Trace.Money"), 3);
+            await Until(() => Services.Game.State.Variables.Any(one => one.Value?.ToString() == "3"), () => "the value");
+            Services.Game.TogglePause();
+            await PlayToTheEnd();
+        },
+        ["trace.fix"] = () => Set("rowl.set_variables", "/data/ops/0/op", "\"add\""),
+        ["trace.again"] = async () =>
+        {
+            Services.Game.ClearStops();
+            await Stop();
+            await Start();
+            await PlayToTheEnd();
+        },
+        ["files.move"] = () => Do("""{"do": "move_asset", "from": "asset:images/background-2.jpg", "to": "asset:images/oda/background-2.jpg"}"""),
+        ["files.unused"] = () => Run(() => ((AssetsViewModel)shell.Panels!.Get(BuiltInPanels.Assets)).OnlyUnused = true),
+        ["together.place"] = () => Share.ConnectAsync(),
+        ["together.write"] = () => Say("Deniz bu sabah mor."),
+        ["together.send"] = async () =>
+        {
+            Share.Room.Note = "İlk satır";
+            await Share.SendAsync();
+        },
+        ["together.take"] = async () =>
+        {
+            await Until(() => Share.Room.Coming is { Count: 1 } && !Share.Room.IsBusy, () => "the friend has sent something");
+            await Share.TakeAsync();
+        },
+        ["clash.take"] = () => Share.TakeAsync(),
+        ["clash.mine"] = () => Run(() => Share.Choose(Share.Rows[0].Key, mine: true)),
+        ["clash.own"] = () => Run(() => Share.Write(Share.Rows[1].Key, "Kumda bir şapka ve ayak izleri var.")),
+        ["clash.go"] = () => Share.Room.ContinueAsync(),
+        ["clash.send"] = () => Share.SendAsync(),
+        ["mod.play"] = async () =>
+        {
+            await Start();
+            await Play(first: false);
+            await PlayToTheEnd();
+        },
+        ["mod.change"] = async () => await Write(script => script.Write(Line(script).Key, "Fenerin kapısı kilitli.", false), await At("Template.Harbour.Light")),
+        ["makemod.scene"] = async () =>
+        {
+            await Do($$"""{"do": "add_scene", "title": "Depo", "chapter": "{{(await Outline()).Chapters[0].Id}}"}""");
+            Services.Selection.SelectScene((await Outline()).Scenes.Single(one => one.Title == "Depo").Id);
+        },
+        ["makemod.write"] = async () => await AddLine("Sandıkların arkasında bir ışık var.", at: (await Outline()).Scenes.ToList().FindIndex(one => one.Title == "Depo")),
+        ["makemod.way"] = async () =>
+        {
+            var to = (await Outline()).Scenes.Single(one => one.Title == "Depo").Id;
+            await Write(script => script.AddOption(null, SceneScript.NewId(), SceneScript.NewId()), await At("Template.Harbour.Pier"));
+            await Write(
+                script =>
+                {
+                    var last = script.Parts().Last(one => one.Kind == PartKind.Option).Key;
+                    script.Write(last, "Depoya bak", false);
+                    script.Lead(last, to);
+                },
+                await At("Template.Harbour.Pier"));
+        },
+        ["makemod.play"] = async () =>
+        {
+            await Start();
+            await Play(first: false);
+            await PlayToTheEnd();
+        },
+        ["makemod.about"] = () => ((ExportViewModel)shell.Panels!.Get(BuiltInPanels.Export)).SetModAboutAsync("tr", "Yeni bir yer."),
+        ["modcode.pick"] = () => Do($$"""{"do": "set", "target": "{{ModFile.Target}}", "path": "/script", "value": "scripts/gece.luau"}"""),
+        ["modcode.play"] = Start,
+        ["modcode.name"] = async () => await Do($$"""{"do": "rename_variable", "id": "{{await Variable("karanlik")}}", "to": "gece_karanlik"}"""),
+        ["modcode.again"] = async () =>
+        {
+            await Stop();
+            await Start();
+        },
+        ["extra.when"] = async () => await Write(script => script.Condition(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "has(installed_mods, \"ada.gece\")", false), await At("Template.Harbour.Pier")),
+        ["extra.play"] = async () =>
+        {
+            await Start();
+            await Until(() => Services.Game.State.Running, () => "the game");
+            for (var turn = 0; turn < 60 && Services.Game.State.Options.Count == 0; turn++)
+            {
+                await Key("Enter");
+                await Task.Delay(50);
+            }
+        },
         ["tryout.mark"] = async () => Services.Game.ToggleStop(Line((await Scene()).Script).Key),
         ["tryout.start"] = Start,
         ["tryout.speed"] = async () =>
@@ -906,6 +1061,19 @@ public sealed class LessonTests : IDisposable
     /// <summary>The first component of a kind in a scene.</summary>
     private async Task<string> Part(string title, string type) => (string)((JsonArray)(await Services.Project.WrittenAsync(await Called(title)))!["objects"]!)
         .SelectMany(one => (JsonArray)one!["components"]!).First(one => (string?)one!["type"] == type)!["id"]!;
+
+    /// <summary>A component of the object with this name, in whatever scene that is.</summary>
+    private async Task<string> PartOf(string name, string type)
+    {
+        foreach (var scene in (await Outline()).Scenes)
+        {
+            if (((JsonArray)(await Services.Project.WrittenAsync(scene.Id))!["objects"]!).FirstOrDefault(one => (string?)one!["name"] == Words.Get(name)) is { } found)
+            {
+                return (string)((JsonArray)found["components"]!).First(one => (string?)one!["type"] == type)!["id"]!;
+            }
+        }
+        throw new InvalidOperationException(name);
+    }
 
     private async Task<string> Called(string title) => (await Outline()).Scenes.Single(one => one.Title == Words.Get(title)).Id;
 
@@ -1115,9 +1283,10 @@ public sealed class LessonTests : IDisposable
                 {
                     await deeds[name]();
                     await Until(() => room.Step != step || room.IsDone, () => name);
-                    if (step == lesson.Steps[^1])
+                    if (step == lesson.Steps[^1] || (step.Panel == BuiltInPanels.Game && lesson.Steps.SkipWhile(one => one != step).ElementAt(1).Panel is { } next && next != BuiltInPanels.Game))
                     {
-                        // The end comes when the author wants it to.
+                        // The end comes when the author wants it to, and nobody is taken out of a game that they play.
+                        Assert.True(room.IsDone);
                         window.UpdateLayout();
                         Click(Named<Button>("LessonForward")!);
                     }
@@ -1213,6 +1382,21 @@ public sealed class LessonTests : IDisposable
             await Do("""{"do": "add_screen", "name": "pause", "like": "pause"}""");
             await OfPart("pause", "button", "with", new JsonObject { ["screen"] = "Durum" });
             await OfPart("pause", "button", "do", "open");
+        },
+        ["release"] = async () =>
+        {
+            await AddToScene("rowl.sprite", """{"image": "asset:images/background-1.jpg", "about": "Uzakta bir fener"}""");
+            await Start();
+            await Until(() => Services.Game.State.Running, () => "the game");
+            var game = (GameViewModel)shell.Panels!.Get(BuiltInPanels.Game);
+            foreach (var (shape, goal) in new[] { ("PhoneHigh", "narrow"), ("Phone", "wide") })
+            {
+                await Run(() => game.SetShape(shape));
+                await Until(() => room.Reached.Contains(goal), () => goal);
+            }
+            await Stop();
+            Click(Named<Button>("Goal-watched")!);
+            Click(Named<Button>("Goal-fixed")!);
         },
         ["minigame"] = async () =>
         {

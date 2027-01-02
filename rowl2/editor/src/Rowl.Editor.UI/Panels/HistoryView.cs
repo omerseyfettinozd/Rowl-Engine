@@ -288,6 +288,7 @@ public sealed class HistoryView : UserControl
         if (thing.CanGoBack)
         {
             var only = Rows.Small("History", Words.Get("History.OnlyThis", thing.Name), () => _ = model.BackAsync(thing));
+            only.Name = "OnlyThis";
             DockPanel.SetDock(only, Dock.Right);
             row.Children.Add(only);
         }

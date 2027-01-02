@@ -23,7 +23,8 @@ public static partial class ModFile
     /// <summary>The language of <see cref="NameOf"/>.</summary>
     public static string? LanguageIn(string folder) => Read(folder) is { } mod ? LanguageOf(mod) : null;
 
-    private static JsonObject? Read(string folder)
+    /// <summary>What is written in it; null for a game, or when nobody can read it.</summary>
+    public static JsonObject? Read(string folder)
     {
         try
         {

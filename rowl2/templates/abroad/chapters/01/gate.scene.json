@@ -1,0 +1,128 @@
+{
+  "format": "rowl.scene/1",
+  "id": "aaceb174-1cda-56d6-8726-43a0e2e2c180",
+  "title": "@Template.Abroad.Gate",
+  "chapter": "b5681fc5-f13e-54e0-8e91-93ce3f0315b0",
+  "objects": [
+    {
+      "id": "63b3663c-634c-53cb-b182-82e5c1387e86",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "f337c8ce-40e8-5712-97e2-3712a19805b4",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "8b35c16f-76e7-5e6d-ad9d-2f5f8bd51032",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-2.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "46e22cb8-c58e-553a-bf4a-29c6d720bd41",
+      "name": "@Template.Choice",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3aea4ef6-cb14-5e35-9e5b-f69eadeace8e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              560,
+              300
+            ],
+            "size": [
+              800,
+              400
+            ],
+            "layer": 10
+          }
+        },
+        {
+          "id": "a4f85f44-d644-5d2e-81a6-295126caf9a6",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "b86a91ab-f0a1-5e63-beb5-d283221efcbb",
+                "content_id": "ff22f494-a612-55ed-8f71-a7684d0b8827",
+                "text": "@Template.Abroad.Go",
+                "to": "753ebb98-e8c6-5ca7-8d54-a87a8ee4fddd"
+              },
+              {
+                "id": "bf750b4b-31f5-580a-87b0-e8f8832d0122",
+                "content_id": "a4593b65-f9f1-54d3-9ed8-21b33508a5eb",
+                "text": "@Template.Abroad.Stay",
+                "to": "503ab8ef-c855-5ca5-813d-86ea337bb30b"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b820faf1-b6fd-513a-afa4-468d93e6dace",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "22f2fc28-46d3-5c2f-95a1-b57fba746052",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "5ae23877-70ba-5505-bffc-a5b440ff9f19",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "170109be-0676-539c-8bab-da51dff4d768",
+                "text": "@Template.Abroad.1"
+              },
+              {
+                "content_id": "83f6509e-1551-5bd6-98e3-9e208722cf84",
+                "text": "@Template.Abroad.2"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

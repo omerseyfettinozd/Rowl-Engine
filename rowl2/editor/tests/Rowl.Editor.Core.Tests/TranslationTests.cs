@@ -307,4 +307,33 @@ public sealed class TranslationTests : IDisposable
             Assert.Equal(Words.Get("Translate.NoTable"), desk.Notice);
         }
     });
+
+    [Fact]
+    public void A_table_in_the_project_is_taken_from_there() => With(async (shell, desk) =>
+    {
+        await Add(desk, "tr", "de");
+        var line = Line(desk, "line");
+        desk.Write(line, "text", "Hallo");
+        await Until(() => desk.IsSettled && line.Row.State == "done", "it is written");
+        var table = (await desk.ExportAsync())!.Value.Item2;
+        int Here() => desk.Offers().Count(one => one.Name.StartsWith(Words.Get("Translate.Here"), StringComparison.Ordinal));
+        Assert.Equal(0, Here());
+
+        await File.WriteAllTextAsync(Path.Combine(shell.Folder!, "from-the-translator.csv"), table.Replace("Hallo", "Guten Tag", StringComparison.Ordinal));
+        Assert.Equal(1, Here());
+        desk.Offers().Single(one => one.Name.EndsWith(": from-the-translator.csv", StringComparison.Ordinal)).Run!();
+        await Until(() => desk.IsSettled && desk.Lines.First(one => one.Row.Id == line.Row.Id).Row.Text == "Guten Tag", "what the translator wrote");
+    });
+
+    [Fact]
+    public void Another_filter_lets_go_of_a_line_that_it_does_not_show() => With(async (_, desk) =>
+    {
+        await Add(desk, "tr", "de");
+        var line = Line(desk, "line");
+        desk.Choose(line);
+        desk.Filter = TranslationFilter.Missing;
+        Assert.Same(line, desk.Selected);
+        desk.Filter = TranslationFilter.Wrong;
+        Assert.Null(desk.Selected);
+    });
 }

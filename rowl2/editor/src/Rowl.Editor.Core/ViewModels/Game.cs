@@ -60,7 +60,12 @@ public sealed partial class GameViewModel : PanelViewModel, IDoes
             Load();
         });
         On<SelectionChanged>(_ => OnPropertyChanged(nameof(CanStartHere)));
-        On<GameStopped>(async _ => await GoAsync());
+        On<GameStopped>(async _ =>
+        {
+            Stopping?.Invoke();
+            await GoAsync();
+            Stopped?.Invoke();
+        });
         Load();
         Fill();
     }
@@ -197,6 +202,12 @@ public sealed partial class GameViewModel : PanelViewModel, IDoes
         Room.SetVariable(variable.Name, value);
         return true;
     }
+
+    /// <summary>The game came to a mark; the author is about to be shown where that is.</summary>
+    public event Action? Stopping;
+
+    /// <summary>The author has been shown where the game stopped.</summary>
+    public event Action? Stopped;
 
     /// <summary>Shows the author the place where the game is.</summary>
     public async Task GoAsync()

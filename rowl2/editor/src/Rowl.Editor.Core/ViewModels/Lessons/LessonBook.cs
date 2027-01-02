@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.Translation;
 using Panel = Rowl.Editor.Core.ViewModels.BuiltInPanels;
 
 namespace Rowl.Editor.Core.ViewModels.Lessons;
@@ -618,6 +619,58 @@ public static partial class LessonBook
             Do("write", Panel.Translations, "Translate.BoxHint|Texts", (now, then) => now.Story.Translated.Texts > then.Story.Translated.Texts),
             Look("see", Panel.Scene),
         ]) { After = ["first"] },
+        new("translator", "F", 6, LessonNeeds.None,
+        [
+            Look("table", Panel.Translations, "Action.menu"),
+            Do("take", Panel.Translations, "Action.menu", (now, then) => now.Story.Languages.Count > then.Story.Languages.Count),
+            Do("wrong", Panel.Translations, "OnlyWrong", (now, _) => now.Story.WrongTexts == 0 && now.Story.Languages.Any(one => one.Done > 0)),
+            Do("old", Panel.Script, "Script.Line", (now, then) => now.Story.Languages.Any(one => !IsTrial(one) && one.Old > 0)) with { Shows = First },
+            Do("still", Panel.Translations, "OnlyOld", (now, _) => now.Story.Languages.Where(one => !IsTrial(one)).All(one => one.Old == 0)),
+            Do("trial", Panel.Translations, "Action.menu", (now, _) => now.Story.Languages.Any(IsTrial)),
+            Do("play", Panel.Game, "Game.Language", (now, _) => now.Game.Over && now.Speaks == TrialLanguage.Code),
+            Look("own", Panel.Assets),
+        ]) { Template = Template.Abroad, Brings = [Panel.Scene], After = ["translate"] },
+        new("everyone", "F", 7, LessonNeeds.None,
+        [
+            Look("ready"),
+            Do("about", Panel.Inspector, "Schema.Sprite.About", (now, _) => now.Story.In(now.Story.Start, "rowl.sprite").Any(one => !string.IsNullOrWhiteSpace((string?)one["about"]))) with { Beside = Panel.Scene, Shows = Undescribed },
+            Ask("guess", 3, 1),
+            Do("slow", Panel.Inspector, "Schema.Animation.Speed", (now, _) => !Blinks(now).Any()) with { Beside = Panel.Scene, Shows = now => Blinks(now).FirstOrDefault() },
+            Do("names", Panel.Inspector, "Schema.Hotspot.Text", (now, _) => !Nameless(now).Any()) with { Beside = Panel.Scene, Shows = now => Nameless(now).FirstOrDefault() },
+            Do("sides", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said) with { Beside = Panel.Scene, Shows = now => now.Story.Spots is [var spot, ..] ? new(spot.Where.Scene) : null },
+            Do("keys", Panel.Game, null, (now, _) => now.Game.Over && now.Game.Flashes.Count == 0) with { Shows = First },
+            Look("warn", Panel.Screens),
+        ]) { Template = Template.Everyone, Brings = [Panel.Scene], After = ["search"] },
+        new("android", "F", 7, LessonNeeds.None,
+        [
+            Do("icon", Panel.Export, "ExportIcon", (now, _) => OfProject(now, "icon") is not null),
+            Do("version", Panel.Export, "Export.Version", (now, then) => OfProject(now, "version") != OfProject(then, "version")),
+            Do("id", Panel.Export, "Export.AppId#|Export.For.android", (now, _) => OfProject(now, "app_id") is not null),
+            Ask("guess", 3, 2),
+            Do("make", Panel.Export, "ExportStart", (now, then) => now.Made > then.Made && now.Exported.Any(one => one is "android" or "play"), isOptional: true),
+            Look("key", Panel.Export, "ExportKeepKey|ExportTakeKey"),
+            Look("give", Panel.Export),
+        ]) { Place = LessonPlace.Usual, After = ["export"] },
+        new("update", "F", 7, LessonNeeds.None,
+        [
+            Look("why", Panel.Export),
+            Do("old", Panel.Export, "ExportStart", (now, then) => now.Made > then.Made, isOptional: true),
+            Do("fix", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said),
+            Do("version", Panel.Export, "Export.Version", (now, then) => OfProject(now, "version") != OfProject(then, "version")),
+            Do("make", Panel.Export, "Export.For.update|ExportStart", (now, _) => now.Exported.Contains("update"), isOptional: true),
+            Look("size", Panel.Export, "ExportMade|Export.For.update"),
+        ]) { Place = LessonPlace.Usual, After = ["export"] },
+        new("release", "F", 15, LessonNeeds.None,
+        [
+            Mission(
+                new("clean", (now, _) => now.Issues?.Any(one => one.IsMistake) == false),
+                new("narrow", (now, _) => now.Game.Running && now.Shape is > 0 and < 0.6, Stays: true),
+                new("wide", (now, _) => now.Game.Running && now.Shape > 2.1, Stays: true),
+                new("about", (now, _) => now.Story.Of("rowl.sprite").Any(one => !string.IsNullOrWhiteSpace((string?)one["about"]))),
+                new("made", (now, then) => now.Made > then.Made, Stays: true),
+                new("watched", null),
+                new("fixed", null)),
+        ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, After = ["tryout", "everyone", "export"] },
 
         // Working without worries.
         new("history", "G", 5, LessonNeeds.None,
@@ -626,6 +679,10 @@ public static partial class LessonBook
             Do("name", Panel.History, "MomentName|History.Name", (now, then) => now.Story.Named > then.Story.Named),
             Do("change", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said),
             Do("back", Panel.History, "GoBack|MomentList", (now, then) => now.Story.Said != then.Story.Said),
+            Do("one", Panel.History, "OnlyThis|MomentList", (now, then) => now.Story.Said != then.Story.Said && now.Story.Last is { Command: "back_to", Name.Length: > 0 }),
+            Do("try", Panel.History, "TryOut", (now, _) => now.Story.Steps?.Trial is not null),
+            Do("spoil", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said),
+            Do("drop", Panel.History, "DropTrial", (now, then) => now.Story.Steps?.Trial is null && now.Story.Said != then.Story.Said),
         ]) { After = ["play"] },
         new("tryout", "G", 5, LessonNeeds.None,
         [
@@ -636,6 +693,25 @@ public static partial class LessonBook
             Look("shape", Panel.Game, "Game.Shape"),
             Do("stop", null, "Play|Action.play-stop", (now, _) => !now.Plays),
         ]) { After = ["play"] },
+        new("trace", "G", 8, LessonNeeds.None,
+        [
+            Do("play", Panel.Game, null, (now, _) => now.Game.Over && now.Game.Scene == SceneOf(now, "Template.Trace.Bench")) with { Shows = First },
+            Do("mark", Panel.Script, "Script.Line", (now, _) => now.IsMarked) with { Shows = now => LineIn(now, "Template.Trace.Gate") },
+            Do("stop", Panel.Game, null, (now, _) => now.Game.Stopped is not null && now.Game.Scene == SceneOf(now, "Template.Trace.Gate")) with { Shows = First },
+            Ask("guess", 3, 1) with { Panel = Panel.Game, At = "GameValue-para|GameValue-money|Game.Watch" },
+            Do("value", Panel.Game, "GameValue-para|GameValue-money|Game.Watch", (now, _) => now.Game.Scene == SceneOf(now, "Template.Trace.Train")),
+            Do("fix", Panel.Inspector, "Schema.SetVariables.Ops.Op", (now, _) => now.Story.In(SceneOf(now, "Template.Trace.Road"), "rowl.set_variables").Any(one => (string?)one["ops"]?[0]?["op"] == "add" && Number(one["ops"]?[0]?["value"], 0) == 1))
+                with { Beside = Panel.Scene, Shows = now => Setter(now) },
+            Do("again", Panel.Game, null, (now, _) => now.Game.Over && now.Game.Scene == SceneOf(now, "Template.Trace.Train")) with { Shows = First },
+        ]) { Template = Template.Trace, Kind = LessonKind.Repair, Brings = [Panel.Scenes], After = ["tryout"] },
+        new("files", "G", 6, LessonNeeds.None,
+        [
+            Ask("guess", 3, 1),
+            Do("move", Panel.Assets, "Tiles", (now, then) => Used(now) != Used(then) && now.Story.Assets.Count(one => one.Uses > 0) >= then.Story.Assets.Count(one => one.Uses > 0)) with { Beside = Panel.Scene, Shows = First },
+            Do("unused", Panel.Assets, "Assets.Filter", (now, _) => now.ShowsUnused),
+            Do("replace", Panel.Assets, "Tiles", (now, then) => Sizes(now) != Sizes(then), isOptional: true) with { Beside = Panel.Scene, Shows = First },
+            Look("copy"),
+        ]) { Template = Template.Files, After = ["assets"] },
         new("settings", "G", 4, LessonNeeds.None,
         [
             Do("open", null, "Settings|More", (now, _) => now.Front == "settings"),
@@ -643,6 +719,66 @@ public static partial class LessonBook
             Do("close", null, "App.Close", (now, _) => now.Front is null),
             Do("own", null, "Workspace.New|Places", (now, then) => now.Desk.Workspaces.Count > then.Desk.Workspaces.Count),
         ]) { Place = LessonPlace.Own },
+        new("together", "G", 8, LessonNeeds.None,
+        [
+            Look("why", Panel.Share),
+            Do("place", Panel.Share, "ShareConnect", (now, _) => now.IsShared),
+            Do("write", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said) with { Shows = First },
+            Do("send", Panel.Share, "ShareSend", (now, _) => now.IsSent),
+            Ask("guess", 3, 0) with { HasFriend = true },
+            Do("take", Panel.Share, "ShareTake", (now, _) => now.Story.Parts.Any(one => one.Text == LessonFriend.Line)),
+            Look("both", Panel.Script, "Script.Line") with { Shows = now => now.Story.Where(one => one.Text == LessonFriend.Line) is { } there && there.Line != now.Line ? there : null },
+            Look("far", Panel.Share),
+        ]) { Template = Template.Together, Company = LessonCompany.Writes, After = ["history"] },
+        new("clash", "G", 6, LessonNeeds.None,
+        [
+            Do("take", Panel.Share, "ShareTake", (now, _) => now.Clashes > 0),
+            Do("mine", Panel.Share, "ShareMine", (now, _) => now.Decided.Any(one => one is JsonValue && (string?)one == "mine")),
+            Do("own", Panel.Share, "ShareWritten#|ShareOwn#", (now, _) => now.Decided.Any(one => (string?)(one as JsonObject)?["value"] is { } text && !string.IsNullOrWhiteSpace(text) && !now.Story.Said.Contains(text, StringComparison.Ordinal))),
+            Do("go", Panel.Share, "ShareContinue", (now, then) => now.Clashes == 0 && now.Story.Said != then.Story.Said),
+            Do("send", Panel.Share, "ShareSend", (now, _) => now.IsSent),
+            Look("calm", Panel.Share),
+        ]) { Template = Template.Together, Kind = LessonKind.Repair, Company = LessonCompany.Clashes, Brings = [Panel.Script], After = ["together"] },
+
+        // For games that are finished: what others add to them, and what their author sells later.
+        new("mod", "H", 5, LessonNeeds.None,
+        [
+            Look("why"),
+            Do("play", Panel.Game, null, (now, _) => now.Game.Over && now.Game.Scene == SceneOf(now, "Template.Harbour.Light")) with { Shows = First },
+            Ask("guess", 3, 2),
+            Look("files", Panel.Export, "ModChanges"),
+            Do("change", Panel.Script, "Script.Line", (now, then) => SaidIn(now, "Template.Harbour.Light") != SaidIn(then, "Template.Harbour.Light")) with { Shows = now => LineIn(now, "Template.Harbour.Light") },
+            Look("order"),
+        ]) { Template = Template.Harbour, IsMod = true, Changes = Template.HarbourMod, Brings = [Panel.Scenes], After = ["export"] },
+        new("makemod", "H", 9, LessonNeeds.None,
+        [
+            Look("why"),
+            Do("scene", Panel.Scenes, "Scenes.New", (now, then) => Named(now) > Named(then)),
+            Do("write", Panel.Script, "Script.Line|Script.End", (now, then) => now.Story.Lines() > then.Story.Lines()) with { Shows = Added },
+            Do("way", Panel.Script, "Script.AddOption|Script.GoesOn|Script.Leads", (now, _) => now.Story.FirstOptions.Any(one => IsAdded(now, one.To))) with { Shows = LastOption },
+            Do("play", Panel.Game, null, (now, _) => now.Game.Over && IsAdded(now, now.Game.Scene)) with { Shows = First },
+            Do("about", Panel.Export, "Export.Mod.About", (now, _) => (now.Story.Mod?["about"] as JsonObject)?.Any(one => !string.IsNullOrWhiteSpace(ModFile.TextOf(one.Value))) == true),
+            Do("make", Panel.Export, "ExportStart", (now, _) => now.Exported.Contains("mod"), isOptional: true),
+            Look("give", Panel.Export, "ExportMade|ModChanges"),
+        ]) { Template = Template.Harbour, IsMod = true, Brings = [Panel.Script], After = ["mod", "scenes", "choice"] },
+        new("modcode", "H", 8, LessonNeeds.None,
+        [
+            Look("why", Panel.Code, "Code.Editor|Blocks"),
+            Do("pick", Panel.Export, "ModScript|ModUnfold", (now, _) => !string.IsNullOrEmpty(ModFile.TextOf(now.Story.Mod?["script"]))),
+            Do("play", Panel.Game, null, (now, _) => Dark(now)) with { Shows = First },
+            Ask("guess", 3, 1),
+            Do("name", Panel.Variables, null, (now, _) => Named(now, "bool").Any(one => one.EndsWith($"_{Words.Get("Template.Harbour.Dark")}", StringComparison.Ordinal))),
+            Do("again", Panel.Game, null, (now, then) => Dark(now) && now.Game != then.Game) with { Shows = First },
+            Look("limits"),
+        ]) { Template = Template.Harbour, IsMod = true, Changes = Template.HarbourCode, Brings = [Panel.Script], After = ["makemod", "code"] },
+        new("extra", "H", 6, LessonNeeds.None,
+        [
+            Look("why"),
+            Do("when", Panel.Script, "Block.PickCondition|Block.ShowCode|Script.More", (now, _) => now.Story.Choices.Any(one => ((string?)one["when"])?.Contains("installed_mods", StringComparison.Ordinal) == true)) with { Shows = LastOption },
+            Do("play", Panel.Game, null, (now, _) => now.Game.Options.Any(one => one.Hidden && now.Story.Guarded.Contains(one.Id))) with { Shows = First },
+            Ask("guess", 3, 1),
+            Look("sell"),
+        ]) { Template = Template.HarbourWhole, After = ["makemod", "condition"] },
     ];
 
     /// <summary>The ways that lessons belong to, in their order.</summary>
@@ -668,6 +804,26 @@ public static partial class LessonBook
     private static LessonStep Ask(string id, int count, int right) => new(id, null, null, null) { Guess = (count, right) };
 
     private static LessonStep Mission(params LessonGoal[] goals) => new("goal", null, null, null) { Goals = goals };
+
+    private static LessonFocus? LineIn(LessonSight now, string scene) =>
+        SceneOf(now, scene) is { } there && Said(now, there).FirstOrDefault()?.Key is { } line && now.Line != line ? new(there, Line: line) : null;
+
+    private static string SaidIn(LessonSight now, string scene) => SceneOf(now, scene) is { } there ? string.Join('\n', Said(now, there).Select(one => one.Text)) : "";
+
+    /// <summary>A scene that the game of a mod did not have.</summary>
+    private static bool IsAdded(LessonSight now, string? scene) =>
+        scene is not null && SceneOf(now, "Template.Harbour.Pier") != scene && SceneOf(now, "Template.Harbour.Wait") != scene && SceneOf(now, "Template.Harbour.Home") != scene;
+
+    private static LessonFocus? Added(LessonSight now) => now.Story.Outline?.Scenes.LastOrDefault(one => IsAdded(now, one.Id))?.Id is { } there && there != now.Scene ? new(there) : null;
+
+    /// <summary>The script of the mod did what it is there for.</summary>
+    private static bool Dark(LessonSight now) =>
+        now.Game.Running && now.Game.Variables.Any(one => one.Name.EndsWith(Words.Get("Template.Harbour.Dark"), StringComparison.Ordinal) && one.Value?.ToString() == "true");
+
+    /// <summary>Where the files are that something uses.</summary>
+    private static string Used(LessonSight now) => string.Join('\n', now.Story.Assets.Where(one => one.Uses > 0).Select(one => one.Asset));
+
+    private static string Sizes(LessonSight now) => string.Join('\n', now.Story.Assets.Where(one => one.Uses > 0).Select(one => one.Size));
 
     // --- What has to be selected, so that a step shows what it is about ---
 
@@ -823,6 +979,35 @@ public static partial class LessonBook
     private static bool Holds(GameVariable one) => one.Value is JsonObject { Count: > 0 };
 
     private static bool Holds(GameState game, string name, double value) => game.Variables.Any(one => one.Name == name && Number(one.Value, double.NaN) == value);
+
+    private static bool IsTrial(GameLanguage language) => language.Language == TrialLanguage.Code;
+
+    /// <summary>What the file of the project says itself, as a text.</summary>
+    private static string? OfProject(LessonSight now, string field) => now.Story.Project.Length > 0 ? (string?)JsonNode.Parse(now.Story.Project)?[field] : null;
+
+    /// <summary>The last picture of the first scene, which nobody has described.</summary>
+    private static LessonFocus? Undescribed(LessonSight now) => Objects(now, "rowl.sprite").LastOrDefault(one => one.Where.Scene == now.Story.Start).Where;
+
+    /// <summary>Lights that come and go more than three times in a second.</summary>
+    private static IEnumerable<LessonFocus> Blinks(LessonSight now) =>
+        from one in Objects(now, "rowl.animation")
+        where (string?)one.Data["repeat"] is "again" or "back_and_forth"
+        from track in one.Data["tracks"] as JsonArray ?? []
+        where (string?)track?["channel"] == "opacity"
+        let keys = (track["keys"] as JsonArray ?? []).Select(key => (At: (double?)key?["at"] ?? 0, Value: (double?)key?["value"] ?? 0)).ToList()
+        where keys.Count > 1 && keys.Max(key => key.Value) - keys.Min(key => key.Value) >= 0.1
+        let lasts = keys.Max(key => key.At) * ((string?)one.Data["repeat"] == "back_and_forth" ? 2 : 1)
+        where lasts > 0 && ((double?)one.Data["speed"] ?? 1) / lasts > 3
+        select one.Where;
+
+    private static IEnumerable<LessonFocus> Nameless(LessonSight now) => now.Story.Spots.Where(one => string.IsNullOrWhiteSpace((string?)one.Data["text"])).Select(one => one.Where);
+
+    private static IEnumerable<(LessonFocus Where, JsonObject Data)> Objects(LessonSight now, string type) =>
+        from scene in now.Story.Scenes
+        from one in scene["objects"] as JsonArray ?? []
+        from part in one?["components"] as JsonArray ?? []
+        where (string?)part?["type"] == type
+        select (new LessonFocus((string?)scene["id"], Object: (string?)one?["id"]), part["data"] as JsonObject ?? []);
 
     private static bool Holds(LessonSight now, string word, double value) => Holds(now.Game, Words.Get(word), value);
 

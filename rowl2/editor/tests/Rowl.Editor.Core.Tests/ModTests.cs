@@ -107,6 +107,7 @@ public sealed class ModTests : IDisposable
         await panel.SetModVersionAsync("1.1.0");
         await shell.Services!.Commands.DispatchAsync(new EngineCommand(new JsonObject { ["do"] = "add_scene", ["title"] = "Karanlık" }));
         await Until(() => panel is { Mod.Version: "1.1.0", Changes.Files.Count: > 0 }, "the new scene");
+        Assert.Contains("Karanlık", panel.Changes!.Names);
         panel.Start(anyway: true);
         await Until(() => !panel.IsBusy, "the file");
         Assert.Null(panel.Notice);

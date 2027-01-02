@@ -1,0 +1,87 @@
+{
+  "format": "rowl.scene/1",
+  "id": "6a3d34cb-232f-56a8-a767-97becbf88b30",
+  "title": "@Template.Together.One",
+  "chapter": "67b7ff17-0efb-5689-af43-656212c436be",
+  "objects": [
+    {
+      "id": "ac6168e7-e27a-5e78-9193-a2a2b96ae38f",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "558552c6-f3a9-5b1e-ad2e-ba1e5ad4cb82",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "32f08b44-28fc-5856-8530-cc89a3f6001b",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-3.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "595cf409-559c-5887-a533-6261056e349a",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e7bf57b5-0399-5b09-a942-5e2ae33bb556",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "aa35e2be-a002-585b-bd65-b9ab002e46dc",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "520edb16-6bb0-5a9b-9f80-745f0ef7b9a1",
+                "text": "@Template.Together.1"
+              },
+              {
+                "content_id": "08a1f4d6-9013-5a45-ace6-4e915e0adfef",
+                "text": "@Template.Together.2"
+              },
+              {
+                "content_id": "2a23f99e-6094-546c-8d0c-69bd3ad9510d",
+                "text": "@Template.Together.3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

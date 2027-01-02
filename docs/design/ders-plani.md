@@ -1,6 +1,6 @@
 # Ders planı: motorda yapılabilen her şey, adım adım
 
-- **Durum:** Yol 1 ve Yol 2 yazıldı (18 ders), 2027-01-01. Kalan yollar (A–H) öneridir; Yol 1–2 üç ile beş acemiyle denendikten sonra yazılır.
+- **Durum:** On yolun hepsi yazıldı (75 ders), 2027-01-02. Her ders üç pencere boyunda otomatik sınanır, çoğu gerçek pencerede elle de denendi. Henüz acemi kimse denemedi; süreler ve sözler o denemeden sonra düzeltilir. Aşağıdaki “yeni / var” sütunları plan günündeki hâli gösterir.
 - **Kaynak:** yazar rehberi (`rowl2/guide/tr`), bileşen ve betik başvuru sayfaları, bugünkü 25 ders (`LessonBook.cs`), Sessiz Frekans örneği, 2026-12-18 tarihli prototip planı (V4).
 - Süreler tahmindir; gerçek kişilerle denenince düzeltilir.
 

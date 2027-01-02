@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "aed0df70-ff3d-5f41-8421-0daaca2da3e0",
+      "name": "@Template.Abroad.Money",
+      "type": "int",
+      "default": 3
+    }
+  ]
+}

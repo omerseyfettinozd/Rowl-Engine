@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Rowl.Editor.Core;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
@@ -27,6 +28,7 @@ public sealed class GameView : UserControl
 
     private readonly GameViewModel model;
     private readonly GameSurface surface;
+    private bool wasStarting;
     private readonly Button start = new() { Name = "GameStart", Classes = { "primary" } };
     private readonly Button starts;
     private readonly Button pause;
@@ -73,7 +75,6 @@ public sealed class GameView : UserControl
         start.Content = DeskView.Labelled("Play", Words.Get("Game.FromHere"));
         start.Click += (_, _) =>
         {
-            surface.Focus();
             _ = model.StartHereAsync();
         };
         starts = Rows.Small("Down", Words.Get("Game.Starts"), () => OfferMenu.Show(starts!, model.Starts(), model.KeysOf));
@@ -152,12 +153,54 @@ public sealed class GameView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         model.PropertyChanged += OnModel;
+        model.Stopping += Keep;
+        model.Stopped += GiveBack;
         Show();
+        Take();
+    }
+
+    /// <summary>The player had the keys when the game came to a mark.</summary>
+    private bool hadKeys;
+
+    private void Keep() => hadKeys = surface.IsFocused;
+
+    /// <summary>Whoever plays presses a key once too often, and in the story it would write.</summary>
+    private void GiveBack()
+    {
+        if (hadKeys)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (surface.IsEffectivelyVisible)
+                {
+                    surface.Focus();
+                }
+            }, DispatcherPriority.Input);
+        }
+    }
+
+    /// <summary>Whoever starts the game wants to play it, so the keys go there, whichever button or key it was.</summary>
+    private void Take()
+    {
+        var starts = model.Room.IsStarting;
+        if (starts && !wasStarting)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (surface.IsEffectivelyVisible && model.Room.IsOn)
+                {
+                    surface.Focus();
+                }
+            }, DispatcherPriority.Background);
+        }
+        wasStarting = starts;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         model.PropertyChanged -= OnModel;
+        model.Stopping -= Keep;
+        model.Stopped -= GiveBack;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -168,6 +211,7 @@ public sealed class GameView : UserControl
             surface.Refresh();
         }
         Show();
+        Take();
     }
 
     private void Show()

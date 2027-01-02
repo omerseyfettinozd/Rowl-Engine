@@ -146,9 +146,10 @@ public sealed partial class ExportViewModel
                 return;
             }
             var answer = await Services.Project.ExportAsync(new JsonObject { ["export"] = "changes" });
+            var scenes = (await Services.Project.OutlineAsync()).Scenes;
             if (own == comparing && !IsClosed)
             {
-                Changes = answer is null ? null : ModChanges.Of(answer);
+                Changes = answer is null ? null : ModChanges.Of(answer, scenes);
                 Refusal = Refusal == trouble ? null : Refusal;
             }
         }
@@ -199,10 +200,17 @@ public sealed record ModSheet(string Id, string Version, string Author, IReadOnl
 /// <param name="HasSettings">Whether the settings of the game were changed. A mod cannot do that.</param>
 public sealed record ModChanges(string Game, IReadOnlyList<string> Files, IReadOnlyList<string> Gone, bool HasSettings)
 {
-    internal static ModChanges Of(JsonNode answer)
+    /// <summary>The same as their authors know them: scenes by their titles.</summary>
+    public IReadOnlyList<string> Names { get; private init; } = Files;
+
+    internal static ModChanges Of(JsonNode answer, IReadOnlyList<SceneEntry> scenes)
     {
         IReadOnlyList<string> List(string name) => [.. (answer[name] as JsonArray ?? []).Select(ModFile.TextOf).OfType<string>()];
-        return new ModChanges($"{ModFile.TextOf(answer["game"]?["name"])} {ModFile.TextOf(answer["game"]?["version"])}", List("changed"), List("gone"), (bool?)answer["settings"] == true);
+        var files = List("changed");
+        return new ModChanges($"{ModFile.TextOf(answer["game"]?["name"])} {ModFile.TextOf(answer["game"]?["version"])}", files, List("gone"), (bool?)answer["settings"] == true)
+        {
+            Names = [.. files.Select(file => scenes.FirstOrDefault(one => one.Path == file) is { Title.Length: > 0 } scene ? scene.Title : file)],
+        };
     }
 }
 

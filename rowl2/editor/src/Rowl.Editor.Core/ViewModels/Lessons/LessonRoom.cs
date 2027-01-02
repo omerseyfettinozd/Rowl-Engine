@@ -6,6 +6,7 @@ using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Playing;
 using Rowl.Editor.Core.Services;
+using Rowl.Editor.Core.Sharing;
 
 namespace Rowl.Editor.Core.ViewModels.Lessons;
 
@@ -56,6 +57,9 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
     private int chosen;
 
     private GameState game = GameState.None;
+
+    /// <summary>The game was over already when the step began. Whoever is to play plays once more.</summary>
+    private bool wasOver;
 
     /// <summary>Counts what changes in the story.</summary>
     private int changes;
@@ -167,7 +171,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         }
         var own = ++turn;
         IsBusy = true;
-        isAgain = at == 0;
+        (isAgain, isFresh) = (at == 0, false);
         try
         {
             var isThere = await OpenAsync(lesson, own);
@@ -193,6 +197,8 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
                     return;
                 }
             }
+            // What the steps before have done is not in a project that has just been made.
+            at = isFresh ? 0 : at;
             while (at > 0 && at < lesson.Steps.Count && lesson.Steps[at].Panel == BuiltInPanels.Game)
             {
                 // Nobody can go on in a game that has to be started first.
@@ -200,6 +206,14 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             }
             reached = at;
             isLent = false;
+            if (lesson.Company == LessonCompany.Writes)
+            {
+                await OfferPlaceAsync();
+                if (own != turn)
+                {
+                    return;
+                }
+            }
             if (LessonDesk.Of(lesson) is { } desk)
             {
                 shell.Lend(desk);
@@ -364,7 +378,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         // All that follows makes it look, and the story that it knows can be an old one.
         wantsStory = true;
         reached = Math.Max(reached, at);
-        (then, Answer, wantsFocus) = (null, null, true);
+        (then, Answer, wantsFocus, wasOver) = (null, null, true, game.Over);
         IsDone = at < reached && lesson.Steps[at].Goals.Count == 0;
         Reached = [.. lesson.Steps[at].Goals.Where(one => IsKept(lesson, one.Id)).Select(one => one.Id)];
         At = at;
@@ -389,7 +403,78 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         {
             shell.Arrange(desk => LessonDesk.For(desk, lesson, lesson.Steps[at]));
         }
+        if (lesson.Steps[at].HasFriend)
+        {
+            _ = MeetAsync();
+        }
+        Watch(lesson.Steps[at].Panel == BuiltInPanels.Assets ? shell.Panels?.Get(BuiltInPanels.Assets) as AssetsViewModel : null);
         Look(story: true);
+    }
+
+    /// <summary>What is filtered in the list of files is known there only.</summary>
+    private AssetsViewModel? watched;
+
+    private void Watch(AssetsViewModel? files)
+    {
+        if (!ReferenceEquals(files, watched))
+        {
+            watched?.PropertyChanged -= OnRoom;
+            files?.PropertyChanged += OnRoom;
+            watched = files;
+        }
+    }
+
+    // --- Somebody else ---
+
+    private bool isMeeting;
+
+    /// <summary>Nobody has to look for a folder before they know what it is for.</summary>
+    private async Task OfferPlaceAsync()
+    {
+        if (services is { } open && shell.Panels?.Get(BuiltInPanels.Share) is ShareViewModel share)
+        {
+            await share.Room.RefreshAsync();
+            if (!share.IsConnected && share.Address.Length == 0 && ReferenceEquals(open, services))
+            {
+                var place = await Task.Run(() => LessonFriend.PlaceFor(open.Project.Folder));
+                share.Address = place;
+            }
+        }
+    }
+
+    /// <summary>The friend writes something. Only into a folder: nothing of a lesson goes to a server.</summary>
+    private async Task MeetAsync()
+    {
+        if (isMeeting || services is not { } open)
+        {
+            return;
+        }
+        if (open.Shares.Address is null)
+        {
+            // The lesson goes on where it was left, and nobody has asked yet whether the project is shared.
+            await open.Shares.RefreshAsync();
+        }
+        if (isMeeting || !ReferenceEquals(open, services) || open.Shares.Address is not { } common || ShareAddress.HostOf(common) is not null || !Directory.Exists(common))
+        {
+            return;
+        }
+        isMeeting = true;
+        try
+        {
+            await LessonFriend.WriteAsync(common);
+            if (ReferenceEquals(open, services))
+            {
+                await open.Shares.LookAsync();
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or BridgeException or ObjectDisposedException)
+        {
+            shell.Tell(error is BridgeException told ? Mistakes.InWords(told) : error.Message);
+        }
+        finally
+        {
+            isMeeting = false;
+        }
     }
 
     private void Remember(Lesson lesson, int at)
@@ -454,7 +539,13 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         {
             return shell.Folder is not null;
         }
-        var made = await Task.Run(() => ProjectShelf.Make(template, Words.Get("Lesson.Copy", lesson.Title), shelf.Home));
+        var called = Words.Get("Lesson.Copy", lesson.Title);
+        var made = await Task.Run(() => lesson.IsMod ? LessonFriend.MakeMod(template, lesson.Changes, called, shelf.Home) : ProjectShelf.Make(template, called, shelf.Home));
+        if (lesson.Company == LessonCompany.Clashes)
+        {
+            await LessonFriend.ClashAsync(made);
+        }
+        isFresh = own == turn;
         settings.Change(now => now with { LessonProjects = new Dictionary<string, string>(now.LessonProjects) { [lesson.Id] = made } });
         settings.Save();
         return own == turn && await shell.OpenAsync(made);
@@ -462,6 +553,9 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
 
     /// <summary>It begins at the first step, although it was left at a later one.</summary>
     private bool isAgain;
+
+    /// <summary>The project of this lesson has just been made, perhaps because somebody has deleted the one before.</summary>
+    private bool isFresh;
 
     private async Task<bool> FitsAsync(Lesson lesson) =>
         shell.Services is { } open && (await StorySight.OfAsync(open.Project)).Has(lesson.Needs);
@@ -511,6 +605,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         services.Game.PropertyChanged += OnRoom;
         services.Sounds.PropertyChanged += OnRoom;
         services.Exports.PropertyChanged += OnRoom;
+        services.Shares.PropertyChanged += OnRoom;
     }
 
     private void Unfollow()
@@ -523,7 +618,9 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             old.Game.PropertyChanged -= OnRoom;
             old.Sounds.PropertyChanged -= OnRoom;
             old.Exports.PropertyChanged -= OnRoom;
+            old.Shares.PropertyChanged -= OnRoom;
         }
+        Watch(null);
         services = null;
     }
 
@@ -555,6 +652,8 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             chosen++;
         }
         game = now;
+        // What the menus of the game show after the end is something new.
+        wasOver = wasOver && now is { Over: true, Screen: null };
     }
 
     /// <summary>Looks whether the step is done. Whatever changes meanwhile is looked at right after.</summary>
@@ -607,7 +706,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
                 {
                     Judge(step, now, then);
                 }
-                else if (!IsDone && step.Done?.Invoke(now, then) == true && (step.Panel != BuiltInPanels.Code || (open.Issues.IsFresh && !now.HasIssue("editor.script_syntax"))))
+                else if (!IsDone && !(wasOver && step is { Panel: BuiltInPanels.Game, At: null }) && step.Done?.Invoke(now, then) == true && (step.Panel != BuiltInPanels.Code || (open.Issues.IsFresh && !now.HasIssue("editor.script_syntax"))))
                 {
                     IsDone = true;
                     _ = GoOnAsync(own);
@@ -697,6 +796,13 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         Seen = [.. seen],
         Chosen = chosen,
         Shape = open.Game.Shape,
+        Speaks = open.Game.Language,
+        Exported = [.. open.Exports.Made.Select(one => one.Target.Id)],
+        IsShared = open.Shares.Address is not null,
+        IsSent = open.Shares is { Address: not null, Files: 0, Unsent: 0, IsBusy: false, Last: [{ IsSent: true }, ..] },
+        Clashes = open.Shares.Conflicts?.All.Count ?? 0,
+        Decided = [.. open.Shares.Answers.Values],
+        ShowsUnused = watched?.OnlyUnused == true,
     };
 
     private async Task GoOnAsync(int own)
@@ -710,7 +816,8 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         }
         while (seen != changes && own == turn);
         // What came of the last step is there to be looked at, for as long as anybody likes.
-        if (own == turn && IsDone && At < Now?.Steps.Count - 1)
+        // Whoever plays still presses keys, and elsewhere they would write with them.
+        if (own == turn && IsDone && Now is { } lesson && At < lesson.Steps.Count - 1 && !(Step?.Panel == BuiltInPanels.Game && lesson.Steps[At + 1].Panel is { } next && next != BuiltInPanels.Game))
         {
             Forward();
         }

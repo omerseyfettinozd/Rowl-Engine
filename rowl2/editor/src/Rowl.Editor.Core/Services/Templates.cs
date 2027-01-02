@@ -86,6 +86,33 @@ public sealed partial record Template(string Id, string Icon)
     /// <summary>Three scripts that do not do what they should, each of them for another reason.</summary>
     public static Template Mend { get; } = new("mend", "Book") { Others = [$"{Root}choice/assets/"] };
 
+    /// <summary>A short story, and the table that a translator sent back with one mistake in it.</summary>
+    public static Template Abroad { get; } = new("abroad", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>Three scenes, each with something that keeps somebody from playing it.</summary>
+    public static Template Everyone { get; } = new("everyone", "Book") { Others = [Room, $"{Root}room/assets/", $"{Root}choice/assets/"] };
+
+    /// <summary>It ends as it should not, and nothing says why: a number is set where it should grow.</summary>
+    public static Template Trace { get; } = new("trace", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>One picture in two scenes, and more that nothing uses.</summary>
+    public static Template Files { get; } = new("files", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A short scene for two.</summary>
+    public static Template Together { get; } = new("together", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A small game that mods are made of.</summary>
+    public static Template Harbour { get; } = new("harbour", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>What a mod changes in <see cref="Harbour"/>: an option, and the scene that it leads to.</summary>
+    public static Template HarbourMod { get; } = new("harbour-mod", "Puzzle");
+
+    /// <summary>The same with that scene in the game itself.</summary>
+    public static Template HarbourWhole { get; } = new("harbour-mod", "Book") { Below = "harbour", Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A mod of <see cref="Harbour"/> with a script that nothing runs yet.</summary>
+    public static Template HarbourCode { get; } = new("harbour-code", "Puzzle");
+
     private const string Room = $"{Root}room/assets/";
 
     /// <summary>The whole game that one can look into.</summary>
@@ -107,10 +134,12 @@ public sealed partial record Template(string Id, string Icon)
     public string About => Words.Get($"Template.{Id}.About");
 
     /// <summary>Writes its files into a folder that is empty.</summary>
-    internal void Write(string folder, string name)
+    internal void Write(string folder, string name) => Write(folder, name, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+
+    /// <param name="ids">The ids that were given so far, so that one template can be written over another.</param>
+    internal void Write(string folder, string name, Dictionary<string, string> ids)
     {
         var assembly = typeof(Template).Assembly;
-        var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var own = $"{Root}{Id}/";
         var words = IsSample ? SampleWords.Read(Id, Words.Language) : null;
         var all = assembly.GetManifestResourceNames();
@@ -131,6 +160,10 @@ public sealed partial record Template(string Id, string Icon)
                 // The name of a script is a word too; those who use it have the same one.
                 place = $"assets/{Words.Get(named.Groups[1].Value)["asset:".Length..]}";
             }
+            if (TableShape().Match(place) is { Success: true } table)
+            {
+                place = $"{Words.Get(table.Groups[1].Value)}.csv";
+            }
             var path = Path.Combine([folder, .. place.Split('/')]);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var from = assembly.GetManifestResourceStream(resource)!;
@@ -141,7 +174,7 @@ public sealed partial record Template(string Id, string Icon)
                 (path, text) = words?.File(path, text, name) ?? (path, text);
                 File.WriteAllText(path, Fill(text, name, ids));
             }
-            else if (file.EndsWith(".luau", StringComparison.Ordinal))
+            else if (file.EndsWith(".luau", StringComparison.Ordinal) || file.EndsWith(".csv", StringComparison.Ordinal))
             {
                 using var reader = new StreamReader(from, Encoding.UTF8);
                 var text = reader.ReadToEnd();
@@ -170,7 +203,7 @@ public sealed partial record Template(string Id, string Icon)
             "language" => Words.Language,
             "Template.Name" => name,
             var key => Words.Get(key),
-        }));
+        } + found.Groups[2].Value));
     }
 
     private static string Quoted(string text) => $"\"{JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping)}\"";
@@ -178,9 +211,13 @@ public sealed partial record Template(string Id, string Icon)
     [GeneratedRegex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")]
     private static partial Regex IdShape();
 
-    [GeneratedRegex("\"@([A-Za-z0-9.]+)\"")]
+    /// <summary>A word, or a variable with a word as its name that is compared with a number.</summary>
+    [GeneratedRegex("\"@([A-Za-z0-9.]+)( [<>=]+ [0-9]+)?\"")]
     private static partial Regex WordShape();
 
     [GeneratedRegex(@"/(Template\.[A-Za-z0-9.]+)\.luau$")]
     private static partial Regex ScriptShape();
+
+    [GeneratedRegex(@"^(Template\.[A-Za-z0-9.]+)\.csv$")]
+    private static partial Regex TableShape();
 }

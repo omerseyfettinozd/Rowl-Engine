@@ -10,7 +10,7 @@ A translation whose original changed later is marked as **Outdated**. If it is s
 
 ## Working with a translator
 
-**Save a table for a translator (CSV)** gives all texts as a table. The translator fills in the `translated_text` column, and you take them back with **Take a translated table (CSV)**. Tags and `{variables}` must stay as they are; the panel shows what is broken.
+**Save a table for a translator (CSV)** gives all texts as a table. The translator fills in the `translated_text` column, and you take them back with **Take a translated table (CSV)**. If you put the table into the folder of the project, the same menu offers it by its name: **Take the table in the project**. Tags and `{variables}` must stay as they are; the panel shows what is broken.
 
 ## Does it fit
 

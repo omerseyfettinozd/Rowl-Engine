@@ -66,6 +66,9 @@ public sealed partial class TranslationLine(TranslationRow row) : ObservableObje
 /// <summary>Everything that players read, and what it is in each language of the game.</summary>
 public sealed partial class TranslationsViewModel : PanelViewModel, IDoes
 {
+    /// <summary>In bytes; no table of texts is longer.</summary>
+    public const int LongestTable = 64 * 1024 * 1024;
+
     private const string ProjectFile = "file:project.rowl.json";
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(250);
     private static readonly string[] FromRight = ["ar", "arc", "ckb", "dv", "fa", "he", "ps", "sd", "ug", "ur", "yi"];
@@ -230,7 +233,15 @@ public sealed partial class TranslationsViewModel : PanelViewModel, IDoes
         Arrive();
     }
 
-    partial void OnFilterChanged(TranslationFilter value) => Fill();
+    partial void OnFilterChanged(TranslationFilter value)
+    {
+        // Whoever wants to see other lines is done with this one.
+        if (Selected is { } line && !Fits(line, value))
+        {
+            Choose(null);
+        }
+        Fill();
+    }
 
     partial void OnQueryChanged(string value) => Fill();
 
@@ -536,6 +547,7 @@ public sealed partial class TranslationsViewModel : PanelViewModel, IDoes
             offers.Add(new Offer("Save", Words.Get("Translate.Export"), "", () => Asked?.Invoke("export")));
         }
         offers.Add(new Offer("Down", Words.Get("Translate.Import"), "", () => Asked?.Invoke("import")));
+        offers.AddRange(Tables().Select(file => new Offer("Down", $"{Words.Get("Translate.Here")}: {Path.GetFileName(file)}", "", () => _ = TakeAsync(file))));
         offers.Add(new Offer("Search", Words.Get("Translate.Trial"), "", () => _ = TryAsync()));
         if (Languages.FirstOrDefault(one => one.IsFirst) is not null)
         {
@@ -677,6 +689,31 @@ public sealed partial class TranslationsViewModel : PanelViewModel, IDoes
         var name = (await AskAsync(project => project.OutlineAsync()))?.Project?.Name ?? "";
         var kept = string.Concat(name.Select(letter => char.IsLetterOrDigit(letter) ? letter : '-')).Trim('-');
         return rows is null ? null : ($"{(kept.Length > 0 ? kept : "rowl")}-{language.Language}.csv", TranslationSheet.Write(language.Language, rows));
+    }
+
+    /// <summary>The tables that lie in the folder of the project, as when a translator works in the same place.</summary>
+    private IReadOnlyList<string> Tables()
+    {
+        try
+        {
+            return [.. Directory.EnumerateFiles(Services.Project.Folder, "*.csv").Order(StringComparer.Ordinal)];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private async Task TakeAsync(string file)
+    {
+        try
+        {
+            await ImportAsync(new FileInfo(file).Length <= LongestTable ? await File.ReadAllTextAsync(file) : "");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Tell(error);
+        }
     }
 
     /// <summary>Takes what somebody sent back into the language that it is in.</summary>
