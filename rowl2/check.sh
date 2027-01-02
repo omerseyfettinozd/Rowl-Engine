@@ -28,7 +28,7 @@ play_samples() {
   # What new projects begin with, and the sample game that one can begin with as well. Their words are not filled in, which the engine does not mind.
   for name in templates/*/ samples/frequency; do
     case $name in
-      templates/door-known/ | templates/repair/ | templates/look/ | templates/map/ | templates/big/ | templates/dice/ | templates/mend/ | templates/trace/ |
+      templates/door-known/ | templates/repair/ | templates/look/ | templates/map/ | templates/big/ | templates/dice/ | templates/mend/ | templates/trace/ | \
         templates/harbour-mod/ | templates/harbour-code/) ;;
       *)
         dir=$(mktemp -d) || return 1
