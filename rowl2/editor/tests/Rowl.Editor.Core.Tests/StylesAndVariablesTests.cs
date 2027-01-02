@@ -332,8 +332,11 @@ public sealed class StylesAndVariablesTests : IDisposable
         Assert.Contains("\"background_color\":\"#00ff00\"", await Text(shell, id), StringComparison.Ordinal);
 
         // The scene looks like that afterwards.
+        var told = "";
+        shell.Services!.Events.Subscribe<Noticed>(what => told = what.Text);
         Do(styles.Offers(), "Styles.UseHere");
-        await Until(() => styles.Notice is not null, "it is used");
+        await Until(() => told.Length > 0, "it is used");
+        Assert.Null(styles.Notice);
         Assert.Contains(id, (await shell.Services!.Project.ComponentAsync(GameFolder.Dialogue)).Data.ToString(), StringComparison.Ordinal);
         styles.Rename(styles.Selected, "Mektup");
         await Until(() => styles.Selected?.Name == "Mektup", "another name");

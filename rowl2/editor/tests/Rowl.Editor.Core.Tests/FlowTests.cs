@@ -315,6 +315,18 @@ public sealed class FlowTests : IDisposable
     });
 
     [Fact]
+    public void Scenes_in_a_frame_stay_where_they_are() => Draw(async (_, flow) =>
+    {
+        var card = flow.Map!.Cards.Single();
+        Assert.False(card.IsPlaced);
+        flow.Select(card.Id);
+        flow.AddGroup(0, 0);
+        await Until(() => flow.IsSettled && flow.Map!.Groups.Count == 1, "a frame");
+        Assert.True(flow.Map!.Cards.Single().IsPlaced);
+        Assert.Single(flow.Map.In(flow.Map.Groups[0].Area));
+    });
+
+    [Fact]
     public void Frames_take_along_what_is_in_them() => Draw(async (shell, flow) =>
     {
         var first = flow.Map!.Cards.Single();

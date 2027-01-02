@@ -120,12 +120,13 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
 
     partial void OnQueryChanged(string value) => Changed?.Invoke();
 
-    /// <summary>Goes to the next scene that fits what is looked for.</summary>
+    /// <summary>Goes to the next scene that fits what is looked for. Whoever writes the name of a scene wants that one first.</summary>
     public void FindNext()
     {
         if (Map is { } map && IsSifted)
         {
-            var fitting = map.Cards.Where(Fits).ToList();
+            var words = Words.Fold(Query.Trim());
+            var fitting = map.Cards.Where(Fits).OrderBy(card => Words.Fold(card.Title) is var title && title == words ? 0 : title.Contains(words, StringComparison.Ordinal) ? 1 : 2).ToList();
             var at = fitting.FindIndex(card => card.Id == Current?.Id);
             if (fitting.Count > 0)
             {
@@ -695,7 +696,9 @@ public sealed partial class FlowViewModel : PanelViewModel, IDoes
             : new Area(around.X - Room, around.Y - Room - FlowMap.GroupTitle, around.Width + (2 * Room), around.Height + (2 * Room) + FlowMap.GroupTitle));
         group["title"] = Words.Get("Flow.GroupTitle");
         list.Add(group);
-    });
+    }, selected.Count > 0 && Map!.Cards.Any(card => !card.IsPlaced)
+        // The map would otherwise lay the scenes out anew some day, and the frame would stand around nothing.
+        ? PlaceOf(Map!.Cards.Where(card => !card.IsPlaced).Select(card => (card, card.X, card.Y))) : null);
 
     public void Write(FlowNote note, string text) => Item("notes", note.Id, note.At, "text", text);
 

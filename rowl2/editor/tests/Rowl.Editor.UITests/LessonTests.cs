@@ -608,11 +608,8 @@ public sealed class LessonTests : IDisposable
         {
             var flow = await Map();
             flow.Query = "Üç kısa, bir uzun";
-            for (var at = 0; at < 9 && flow.Current?.Title != flow.Query; at++)
-            {
-                flow.FindNext();
-                await Task.Delay(30);
-            }
+            // Others say these words as well, but only one has them for a name.
+            flow.FindNext();
             Assert.Equal(flow.Query, flow.Current?.Title);
         },
         ["template.play"] = Start,

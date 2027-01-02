@@ -216,7 +216,7 @@ public sealed class FlowCanvas : Control
         Look((Bounds.Width / 2) - (x * now), (Bounds.Height / 2) - (y * now), now);
     }
 
-    /// <summary>Moves the canvas only as far as it must so that all of a scene is seen.</summary>
+    /// <summary>Moves the canvas only as far as it must so that all of a scene is seen. One that was not seen at all comes to the middle.</summary>
     public void Reveal(FlowCard card)
     {
         if (Bounds.Width <= 0)
@@ -225,6 +225,11 @@ public sealed class FlowCanvas : Control
         }
         const double Room = 32;
         var (from, to) = (OnScreen(card.X, card.Y), OnScreen(card.X + FlowCard.Width, card.Y + card.Height));
+        if (to.X < 0 || to.Y < 0 || from.X > Bounds.Width || from.Y > Bounds.Height)
+        {
+            Middle(card.X + (FlowCard.Width / 2), card.Y + (card.Height / 2));
+            return;
+        }
         double By(double low, double high, double size) =>
             low < Room || high - low > size - (2 * Room) ? Room - low : high > size - Room ? size - Room - high : 0;
         var (right, down) = (By(from.X, to.X, Bounds.Width), By(from.Y, to.Y, Bounds.Height));
