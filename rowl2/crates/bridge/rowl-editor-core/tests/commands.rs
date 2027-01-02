@@ -2161,6 +2161,27 @@ fn a_variable_has_another_name_everywhere() {
     for _ in 0..2 {
         book.run(json!({"do": "undo"}));
     }
+    // The name that the story has for it means nothing there, unless screens know it themselves.
+    let plain = |book: &mut Book| -> Vec<Json> {
+        let all = book.ask(json!({"ask": "problems"}));
+        let all = all.as_array().unwrap().iter();
+        let ours = all.filter(|one| one["code"] == "editor.story_name");
+        ours.map(|one| json!([one["what"], one["at"]])).collect()
+    };
+    assert!(plain(&mut book).is_empty());
+    for (path, value) in [
+        ("/root/children/0/text", "{gold} {title} {var_gold}"),
+        ("/root/children/0/when", "playing and gold > 1"),
+    ] {
+        book.run(json!({"do": "set", "target": screen, "path": path, "value": value}));
+    }
+    let found = plain(&mut book);
+    assert_eq!(found.len(), 2);
+    assert!(found.contains(&json!(["gold", "/text"])));
+    assert!(found.contains(&json!(["gold", "/when"])));
+    for _ in 0..2 {
+        book.run(json!({"do": "undo"}));
+    }
     assert_eq!(
         book.at("file:locales/tr.json")["entries"][line]["text"],
         "{gold} para"
@@ -2426,7 +2447,7 @@ fn everything_that_a_player_reads_can_be_translated() {
     let screen = book.run(json!({"do": "add_screen", "name": "HUD"}));
     let part = |text: &str, label: &str| json!({"id": Id::new_v7().to_string(), "type": "text", "text": text, "label": label});
     let parts = [
-        part("Para {coin}", ""),
+        part("Para {var_coin}", ""),
         part("{word_start}", ""),
         part("%", "Yüzde"),
     ];
@@ -2456,7 +2477,7 @@ fn everything_that_a_player_reads_can_be_translated() {
             "Eve",
             "Kilitli",
             "Ev",
-            "Para {coin}",
+            "Para {var_coin}",
             ""
         ]
     );

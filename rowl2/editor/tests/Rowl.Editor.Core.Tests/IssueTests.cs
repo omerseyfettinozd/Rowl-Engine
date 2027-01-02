@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Rowl.Editor.Core.Commands;
 using Rowl.Editor.Core.Panels;
 using Rowl.Editor.Core.Script;
+using Rowl.Editor.Core.Screens;
 using Rowl.Editor.Core.Services;
 using Rowl.Editor.Core.ViewModels;
 using Rowl.Tests;
@@ -204,6 +205,21 @@ public sealed class IssueTests : IDisposable
         Assert.True(await Places.GoAsync(services, new Places.Spot("project.rowl.json", project, "/screens/preferences", null, null)));
         var screens = Panel<ScreensViewModel>(shell, BuiltInPanels.Screens);
         await Until(() => screens.Entry?.Name == "preferences", "the screen");
+
+        // A part that says something wrong is selected, and nobody is asked for its name.
+        var own = await Do(shell, """{"do": "add_screen", "name": "Harita"}""");
+        var part = ScreenSheet.NewId();
+        var root = new JsonObject
+        {
+            ["id"] = ScreenSheet.NewId(), ["type"] = "box",
+            ["children"] = new JsonArray(new JsonObject { ["id"] = part, ["type"] = "text", ["text"] = "{altin}" }),
+        };
+        await Do(shell, new JsonObject { ["do"] = "set", ["target"] = own, ["path"] = "/root", ["value"] = root }.ToJsonString());
+        var asked = 0;
+        screens.Asked += _ => asked++;
+        await issues.GoAsync(await Found(issues, "editor.story_name"));
+        await Until(() => screens.Selected?.Id == part, "the part");
+        Assert.Equal(0, asked);
     });
 
     [Fact]

@@ -10,8 +10,12 @@ namespace Rowl.Editor.Core.ViewModels;
 /// <summary>A condition as blocks. Its text is the only thing that is kept.</summary>
 /// <param name="write">Gets the text that was made.</param>
 /// <param name="leave">Told that what comes next is a step of its own.</param>
-public sealed partial class ConditionViewModel(IEditorServices services, Action<string> write, Action leave) : PhraseHost(services)
+/// <param name="isOnScreen">Screens have other names for variables, as they know much more than the story.</param>
+public sealed partial class ConditionViewModel(IEditorServices services, Action<string> write, Action leave, bool isOnScreen = false) : PhraseHost(services)
 {
+    /// <summary>What a screen calls a variable begins with this.</summary>
+    private const string InScreens = "var_";
+
     private string? known;
     private string text = "";
     private int turn;
@@ -75,6 +79,8 @@ public sealed partial class ConditionViewModel(IEditorServices services, Action<
     }
 
     public override void Leave() => leave();
+
+    protected override BlockVariable Called(BlockVariable variable) => isOnScreen ? variable with { Name = $"{InScreens}{variable.Name}" } : variable;
 
     protected override async void Changed(bool isWriting)
     {

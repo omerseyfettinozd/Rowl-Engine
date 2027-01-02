@@ -28,6 +28,15 @@ public sealed class StorySight
     /// <summary>The endings as they are written.</summary>
     public IReadOnlyList<JsonObject> Endings { get; private init; } = [];
 
+    public IReadOnlyList<JsonObject> Achievements { get; private init; } = [];
+
+    /// <summary>What is in the gallery, and in the music room.</summary>
+    public IReadOnlyList<JsonObject> Pictures { get; private init; } = [];
+
+    public IReadOnlyList<JsonObject> Tracks { get; private init; } = [];
+
+    public IReadOnlyList<JsonObject> Chapters { get; private init; } = [];
+
     public IReadOnlyList<AssetEntry> Assets { get; private init; } = [];
 
     public IReadOnlyList<ScriptEntry> Scripts { get; private init; } = [];
@@ -41,7 +50,7 @@ public sealed class StorySight
     /// <summary>All parts of those screens, each of them with what is in it after it.</summary>
     public IEnumerable<JsonObject> PartsOfScreens => Screens.Values.SelectMany(one => Inside((JsonNode.Parse(one) as JsonObject)?["root"] as JsonObject));
 
-    internal static IEnumerable<JsonObject> Inside(JsonObject? part) =>
+    public static IEnumerable<JsonObject> Inside(JsonObject? part) =>
         part is null ? [] : [part, .. (part["children"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(Inside)];
 
     /// <summary>The conversations as they are written.</summary>
@@ -79,42 +88,23 @@ public sealed class StorySight
             }
         }
         async Task<string> As(string id) => (await project.WrittenAsync(id))?.ToJsonString() ?? "";
-        var people = new List<JsonObject>();
-        foreach (var one in outline.Characters)
+        async Task<IReadOnlyList<JsonObject>> All(IEnumerable<string> ids)
         {
-            if (await project.WrittenAsync(one.Id) is JsonObject written)
+            var all = new List<JsonObject>();
+            foreach (var id in ids)
             {
-                people.Add(written);
+                if (await project.WrittenAsync(id) is JsonObject written)
+                {
+                    all.Add(written);
+                }
             }
+            return all;
         }
+        var people = await All(outline.Characters.Select(one => one.Id));
         var screens = new Dictionary<string, string>();
         foreach (var screen in (await project.ScreensAsync()).Where(one => one.Id is not null))
         {
             screens[screen.Name] = await As(screen.Id!);
-        }
-        var endings = new List<JsonObject>();
-        foreach (var one in outline.Endings)
-        {
-            if (await project.WrittenAsync(one.Id) is JsonObject written)
-            {
-                endings.Add(written);
-            }
-        }
-        var chats = new List<JsonObject>();
-        foreach (var one in outline.Chats)
-        {
-            if (await project.WrittenAsync(one.Id) is JsonObject written)
-            {
-                chats.Add(written);
-            }
-        }
-        var styles = new List<JsonObject>();
-        foreach (var one in outline.Styles)
-        {
-            if (await project.WrittenAsync(one.Id) is JsonObject written)
-            {
-                styles.Add(written);
-            }
         }
         var parts = scenes.ToDictionary(scene => (string)scene["id"]!, scene => (IReadOnlyList<ScriptPart>)[.. new SceneScript(scene).Parts()]);
         var languages = (await project.LanguagesAsync()).Languages.Where(one => !one.IsFirst).ToList();
@@ -125,9 +115,13 @@ public sealed class StorySight
             Scenes = scenes,
             Parts = [.. scenes.SelectMany(scene => parts[(string)scene["id"]!])],
             PartsOf = parts,
-            Endings = endings,
-            Chats = chats,
-            Styles = styles,
+            Endings = await All(outline.Endings.Select(one => one.Id)),
+            Chats = await All(outline.Chats.Select(one => one.Id)),
+            Styles = await All(outline.Styles.Select(one => one.Id)),
+            Achievements = await All(outline.Achievements.Select(one => one.Id)),
+            Pictures = await All(outline.Pictures.Select(one => one.Id)),
+            Tracks = await All(outline.Tracks.Select(one => one.Id)),
+            Chapters = await All(outline.Chapters.Select(one => one.Id)),
             Assets = await project.AssetsAsync(),
             Scripts = await project.ScriptsAsync(),
             Translated = (languages.Count, languages.Sum(one => one.Done)),
@@ -240,6 +234,9 @@ public sealed record LessonSight(
 
     /// <summary>The scenes that the game came through since it was started.</summary>
     public IReadOnlyList<string> Seen { get; init; } = [];
+
+    /// <summary>How wide the picture of the game is for its height.</summary>
+    public double Shape { get; init; }
 
     /// <summary>How often the player chose something since then.</summary>
     public int Chosen { get; init; }

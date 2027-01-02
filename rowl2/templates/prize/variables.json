@@ -1,0 +1,17 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "24eb3917-92cf-5e27-a69a-558ed46c9928",
+      "name": "@Template.Door.Variable",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "5f5625ed-41cf-5cd5-8404-171da995e2eb",
+      "name": "@Template.Prize.Times",
+      "type": "int",
+      "default": 0
+    }
+  ]
+}

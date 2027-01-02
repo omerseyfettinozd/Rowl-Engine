@@ -14,7 +14,7 @@ public static class LessonDesk
     /// <summary>The same workspaces as always, but with more room for what the player sees, and for what a lesson brings along.</summary>
     private static IReadOnlyList<Workspace> Whole { get; } =
     [
-        One("write", Beside(0.2, Tabs(Panel.Scenes), Beside(0.56, Tabs(Panel.Script, Panel.Code, Panel.Endings, Panel.Export, Panel.Share), Above(0.5,
+        One("write", Beside(0.2, Tabs(Panel.Scenes), Beside(0.56, Tabs(Panel.Script, Panel.Code, Panel.Endings, Panel.Achievements, Panel.Gallery, Panel.MusicRoom, Panel.Export, Panel.Share), Above(0.5,
             Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Inspector, Panel.Variables, Panel.Issues, Panel.History, Panel.Log))))),
         One("flow", Beside(0.68, Tabs(Panel.Flow), Above(0.5, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Inspector)))),
         One("scene", Beside(0.22, Above(0.45, Tabs(Panel.Scenes), Tabs(Panel.Objects)), Beside(0.68,

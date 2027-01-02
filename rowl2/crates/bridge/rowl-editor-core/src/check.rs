@@ -9,10 +9,10 @@ use rowl_text::Problem;
 use rowl_util::{Coded, Id, Severity};
 use serde_json::Value as Json;
 
-use crate::find::Spot;
+use crate::find::{Spot, each_text, name_of};
 use crate::json_edit::Step;
 use crate::model::{Model, key};
-use crate::variables::{asked_by_screen, is_code};
+use crate::variables::{IN_SCREENS, is_code, names_in};
 
 pub(crate) fn severity(severity: Severity) -> String {
     format!("{severity:?}").to_lowercase()
@@ -327,25 +327,48 @@ impl Model {
         }
     }
 
-    /// Variables that a screen shows or asks for although there is none with that name: the place
-    /// stays empty, and nobody would know why.
+    /// Variables that a screen shows or asks for although there is none with that name, or that it
+    /// calls as the story does: the place stays empty, and nobody would know why.
     fn nothing_to_show(&self, problems: &mut Vec<Json>) {
         let variables = self.variables();
+        // A variable can be called like something that screens know themselves.
+        let known: BTreeSet<String> = rowl_stage::ready_screens()
+            .filter_map(|(_, screen)| serde_json::from_str::<Json>(screen).ok())
+            .flat_map(|screen| {
+                let mut names = Vec::new();
+                each_text(&screen, &mut Vec::new(), &mut |way, text| {
+                    let names_there = names_in(text, is_code(name_of(way)));
+                    names.extend(names_there.into_iter().map(str::to_owned));
+                });
+                names
+            })
+            .collect();
         for (path, file) in &self.read {
-            if !matches!(file, ProjectFile::Screen(_)) {
+            let ProjectFile::Screen(screen) = file else {
                 continue;
-            }
+            };
             self.texts_in(path, |way, text| {
                 let Some(Step::Key(name)) = way.last() else {
                     return;
                 };
-                for name in asked_by_screen(text, is_code(name)) {
-                    if !variables.contains(name) {
-                        let spot = self.spot(path, way);
-                        let message = format!("no variable is named `{name}`");
-                        let code = "editor.nothing_to_show";
-                        problems.push(problem(&spot, code, Some(name), &message, Severity::Warn));
-                    }
+                for name in names_in(text, is_code(name)) {
+                    let (code, name, message) = match name.strip_prefix(IN_SCREENS) {
+                        Some(name) if !variables.contains(name) => (
+                            "editor.nothing_to_show",
+                            name,
+                            format!("no variable is named `{name}`"),
+                        ),
+                        None if variables.contains(name)
+                            && !known.contains(name)
+                            && !screen.values.contains_key(name) =>
+                        {
+                            let message = format!("screens call it `{IN_SCREENS}{name}`");
+                            ("editor.story_name", name, message)
+                        }
+                        _ => continue,
+                    };
+                    let spot = self.spot(path, way);
+                    problems.push(problem(&spot, code, Some(name), &message, Severity::Warn));
                 }
             });
         }

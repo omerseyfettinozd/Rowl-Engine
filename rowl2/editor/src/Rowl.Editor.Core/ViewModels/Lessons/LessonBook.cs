@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Rowl.Editor.Core.Script;
@@ -11,7 +12,7 @@ namespace Rowl.Editor.Core.ViewModels.Lessons;
 /// All lessons, in their order. A lesson has one goal and few steps; each of them is one thing to do. It
 /// never does anything for the author, and only looks at what became of it, so every way there counts.
 /// </summary>
-public static class LessonBook
+public static partial class LessonBook
 {
     public static IReadOnlyList<Lesson> All { get; } =
     [
@@ -433,6 +434,75 @@ public static class LessonBook
                 new("sounds", (now, _) => now.Story.Scenes.Any(one => Sounding(now, (string?)one["id"]) > 1))),
         ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, Template = Template.Closer, After = ["richtext", "hurry", "mixer"] },
 
+        // Menus, and what a player collects.
+        new("prizes", "D", 8, LessonNeeds.None,
+        [
+            Do("add", Panel.Achievements, "Achievements.New", (now, then) => now.Story.Achievements.Count > then.Story.Achievements.Count),
+            Do("text", Panel.Inspector, "Achievement.Text|Achievement.Name", (now, _) => now.Story.Achievements.Any(one => Says(one, "text") && Says(one, "name") && !((string)one["name"]!).StartsWith(Words.Get("Achievements.Called"), StringComparison.Ordinal))) with { Shows = Achievement },
+            Do("when", Panel.Inspector, "Achievement.When", (now, _) => now.Story.Achievements.Any(one => Says(one, "when") && Named(now, "bool").Any(((string)one["when"]!).Contains))) with { Shows = Achievement },
+            Do("more", Panel.Achievements, "Achievements.New", (now, then) => now.Story.Achievements.Count > then.Story.Achievements.Count),
+            Do("count", Panel.Inspector, "Achievement.Target", (now, _) => now.Story.Achievements.Any(one => Named(now, "int").Contains((string?)one["progress"]) && Number(one["target"], 1) == 3)) with { Shows = Achievement },
+            Do("secret", Panel.Inspector, "Achievement.Secret", (now, _) => now.Story.Achievements.Any(one => one["secret"]?.GetValueKind() == JsonValueKind.True)) with { Shows = Achievement },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("win", Panel.Game, null, (now, _) => now.Game.Over && now.Game.Variables.Any(one => one.Value?.GetValueKind() == JsonValueKind.True)),
+            Do("list", Panel.Game, null, (now, _) => now.Game.Screen == "achievements"),
+        ]) { Template = Template.Prize, Brings = [Panel.Scene], After = ["condition"] },
+        new("gallery", "D", 7, LessonNeeds.None,
+        [
+            Do("pictures", Panel.Gallery, "Gallery.New", (now, _) => now.Story.Pictures.Count(Shown) > 1),
+            Do("read", Panel.Inspector, "Extra.Text", (now, _) => now.Story.Pictures.Any(one => Says(one, "text"))) with { Shows = now => Newest(now, now.Story.Pictures) },
+            Do("piece", Panel.MusicRoom, "MusicRoom.New", (now, _) => now.Story.Tracks.Any(one => Says(one, "track"))),
+            Do("name", Panel.Inspector, "Extra.Name", (now, then) => Titled(now.Story.Tracks) != Titled(then.Story.Tracks)) with { Shows = now => Newest(now, now.Story.Tracks) },
+            Ask("guess", 3, 1),
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("end", Panel.Game, null, (now, _) => now.Game.Over),
+            Do("open", Panel.Game, null, (now, _) => now.Game.Screen == "picture"),
+        ]) { Template = Template.Trip, Brings = [Panel.Scene], After = ["stage", "sound"] },
+        new("chapters", "D", 8, LessonNeeds.None,
+        [
+            Do("make", Panel.Scenes, "Scenes.New", (now, then) => now.Story.Chapters.Count > then.Story.Chapters.Count),
+            Do("move", Panel.Scenes, "Tree", (now, _) => now.Story.Outline is { } all && all.Scenes.GroupBy(one => one.Chapter).Count(one => one.Count() > 1) > 1),
+            Do("select", Panel.Inspector, "Extra.Selectable", (now, _) => Chosen(now).Any()) with { Beside = Panel.Scenes, Shows = Chapter },
+            Do("value", Panel.Inspector, "Extra.Value#|Extra.Values", (now, _) => Carries(now).Any()) with { Beside = Panel.Scenes, Shows = Chapter },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("end", Panel.Game, null, (now, _) => now.Game.Over),
+            Do("again", Panel.Game, null, (now, _) => !now.Game.Over && Carries(now).Any(one => now.Game.Variables.Any(held => held.Name == one.Name && held.Value?.ToString() == one.Value))),
+            Look("replay", Panel.Game),
+        ]) { Template = Template.Trip, Brings = [Panel.Script, Panel.Scene], After = ["variables"] },
+        new("ownscreen", "D", 9, LessonNeeds.None,
+        [
+            Do("make", Panel.Screens, "WhichScreen", (now, _) => Own(now).Any(one => !one.StartsWith(Words.Get("Screens.NewName"), StringComparison.Ordinal))),
+            Do("text", Panel.Inspector, "Part.text", (now, _) => Within(now, Own(now)).Any(one => (string?)one["type"] == "text" && Value().IsMatch((string?)one["text"] ?? ""))) with { Beside = Panel.Screens, Shows = Saying },
+            Do("take", Panel.Screens, "WhichScreen|Screens.Take", (now, _) => now.Story.Screens.ContainsKey("pause")),
+            Do("button", Panel.Screens, "Screens.NewPart", (now, then) => Buttons(now) > Buttons(then)) with { Shows = Pause },
+            Do("opens", Panel.Inspector, "Part.screen|Part.do", (now, _) => Doors(now).Any()) with { Beside = Panel.Screens, Shows = NewButton },
+            Do("hover", Panel.Inspector, "Part.Group.hover", (now, then) => Lit(now) != Lit(then)) with { Beside = Panel.Screens, Shows = NewButton },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("see", Panel.Game, null, (now, _) => now.Game.Screen is { } open && Own(now).Contains(open)),
+        ]) { Template = Template.Trip, After = ["screens"] },
+        new("fits", "D", 7, LessonNeeds.None,
+        [
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("phone", Panel.Game, "Game.Shape", (now, _) => now.Shape is > 2.1 and < 2.3),
+            Do("open", Panel.Game, null, (now, _) => now.Game.Screen == "pause"),
+            Do("percent", Panel.Inspector, "Part.width", (now, _) => Within(now, ["pause"]).Any(one => (string?)one["type"] == "text" && one["layout"]?["width"]?.ToString().EndsWith('%') == true)) with { Beside = Panel.Screens, Shows = now => Inside(now, "pause", one => (string?)one["type"] == "text" && one["layout"]?["width"] is not null) },
+            Do("wrap", Panel.Inspector, "Part.wrap", (now, _) => Within(now, ["pause"]).Any(one => one["layout"]?["wrap"]?.GetValueKind() == JsonValueKind.True)) with { Beside = Panel.Screens, Shows = now => Inside(now, "pause", one => (string?)one["layout"]?["direction"] == "row") },
+            Look("see", Panel.Game),
+            Do("large", Panel.Inspector, "Part.size#", (now, _) => Within(now, ["pause"]).Any(one => one["layout"]?["width"] is not null && (string?)one["type"] == "text" && Number(one["look"]?["size"], 0) >= 40)) with { Beside = Panel.Screens, Shows = now => Inside(now, "pause", one => (string?)one["type"] == "text" && one["layout"]?["width"] is not null) },
+            Do("upright", Panel.Game, "Game.Shape", (now, _) => now.Shape is > 0 and < 0.6),
+            Look("bars", Panel.Game),
+        ]) { Template = Template.Wide, In = "screens", Brings = [Panel.Screens], After = ["ownscreen"] },
+        new("status", "D", 15, LessonNeeds.None,
+        [
+            Mission(
+                new("screen", (now, _) => Own(now).Count > 0),
+                new("value", (now, _) => Within(now, Own(now)).Any(one => ((string?)one["text"])?.Contains("{var_", StringComparison.Ordinal) == true)),
+                new("when", (now, _) => Within(now, Own(now)).Any(one => ((string?)one["when"])?.Contains("var_", StringComparison.Ordinal) == true)),
+                new("prizes", (now, _) => now.Story.Achievements.Count > 0 && Within(now, Own(now)).Any(one => Opens(one, "achievements"))),
+                new("opens", (now, _) => Doors(now).Any()),
+                new("fits", null)),
+        ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, Template = Template.Prize, After = ["prizes", "ownscreen", "fits"] },
+
         // Rules of their own.
         new("list", "E", 6, LessonNeeds.Scenes,
         [
@@ -689,6 +759,72 @@ public static class LessonBook
     /// <summary>Whether a bar follows a number of the story. With a slip in the name it would stay empty.</summary>
     private static bool ShowsNumber(LessonSight now, JsonObject meter) =>
         now.Story.Outline?.Variables.Any(one => one.Type is "int" or "float" && meter["with"]?["value"]?.ToString().Trim() == $"{{var_{one.Name}}}") == true;
+
+    // --- What a player collects, and screens of their own ---
+
+    private static bool Says(JsonObject one, string field) => !string.IsNullOrWhiteSpace(one[field]?.ToString());
+
+    private static bool Shown(JsonObject picture) => (picture["images"] as JsonArray)?.Any(one => !string.IsNullOrEmpty((string?)one)) == true;
+
+    private static string Titled(IEnumerable<JsonObject> all) => string.Join('\n', all.Select(one => (string?)one["name"]));
+
+    private static IEnumerable<string> Named(LessonSight now, string type) => now.Story.Outline?.Variables.Where(one => one.Type == type).Select(one => one.Name) ?? [];
+
+    private static LessonFocus? Newest(LessonSight now, IReadOnlyList<JsonObject> all) => all is [.., var last] && (string?)last["id"] is { } id && id != now.File ? new(File: id) : null;
+
+    private static LessonFocus? Achievement(LessonSight now) => Newest(now, now.Story.Achievements);
+
+    /// <summary>Chapters that a player can begin with, but for the one with which the game begins anyway.</summary>
+    private static IEnumerable<JsonObject> Chosen(LessonSight now) =>
+        now.Story.Chapters.Where(one => one["selectable"]?.GetValueKind() == JsonValueKind.True && (string?)one["start_scene"] is { Length: > 0 } start && start != now.Story.Start);
+
+    /// <summary>What such a chapter begins with, where it is not what the story begins with.</summary>
+    private static IEnumerable<(string Name, string Value)> Carries(LessonSight now) =>
+        from chapter in Chosen(now)
+        from one in chapter["values"] as JsonArray ?? []
+        let held = now.Story.Outline?.Variables.FirstOrDefault(held => held.Id == (string?)one?["var"])
+        where held is not null && one?["value"] is not null
+        select (held.Name, one["value"]!.ToString());
+
+    private static LessonFocus? Chapter(LessonSight now) => Newest(now, now.Story.Chapters);
+
+    /// <summary>The screens that the engine does not have.</summary>
+    private static IReadOnlyList<string> Own(LessonSight now) => [.. now.Story.Screens.Keys.Where(one => !Words.Has($"Screen.{one}"))];
+
+    private static IEnumerable<JsonObject> Within(LessonSight now, IReadOnlyList<string> screens) =>
+        screens.Where(now.Story.Screens.ContainsKey).SelectMany(one => StorySight.Inside((JsonNode.Parse(now.Story.Screens[one]) as JsonObject)?["root"] as JsonObject));
+
+    private static bool Opens(JsonObject part, string screen) => (string?)part["do"] == "open" && (string?)part["with"]?["screen"] == screen;
+
+    /// <summary>What opens a screen of their own from another one.</summary>
+    private static IEnumerable<JsonObject> Doors(LessonSight now) =>
+        Own(now) is var own ? now.Story.Screens.Keys.SelectMany(from => Within(now, [from]).Where(one => own.Any(to => to != from && Opens(one, to)))) : [];
+
+    private static int Buttons(LessonSight now) => Within(now, ["pause"]).Count(one => (string?)one["type"] == "button");
+
+    private static string Lit(LessonSight now) => string.Join(' ', Within(now, ["pause"]).Select(one => one["look"]?["hover"]?.ToJsonString()));
+
+    /// <summary>The last part of a screen that is so.</summary>
+    private static LessonFocus? Inside(LessonSight now, string screen, Func<JsonObject, bool> which) =>
+        now.Story.Screens.TryGetValue(screen, out var written) && (string?)(JsonNode.Parse(written) as JsonObject)?["id"] is { } file
+            && (string?)Within(now, [screen]).LastOrDefault(which)?["id"] is { } part && part != now.Part ? new(File: file, Part: part) : null;
+
+    private static LessonFocus? Saying(LessonSight now) => Own(now) is [.., var last] ? Inside(now, last, one => (string?)one["type"] == "text") : null;
+
+    /// <summary>What is added comes into the list of buttons, or it would stand beside it.</summary>
+    private static LessonFocus? Pause(LessonSight now) => Inside(now, "pause", one => (one["children"] as JsonArray)?.Any(part => (string?)part?["type"] == "button") == true);
+
+    /// <summary>The button that opens their screen; until there is one, the last of their own that goes nowhere yet.</summary>
+    private static LessonFocus? NewButton(LessonSight now) =>
+        Inside(now, "pause", one => Own(now).Any(to => Opens(one, to))) ?? (Doors(now).Any() ? null : Inside(now, "pause", GoesNowhere));
+
+    /// <summary>The engine's own buttons have words of the engine.</summary>
+    private static bool GoesNowhere(JsonObject part) => (string?)part["type"] == "button"
+        && ((string?)part["text"])?.StartsWith("{word_", StringComparison.Ordinal) != true
+        && ((string?)part["do"] == "close" || ((string?)part["do"] == "open" && (string?)part["with"]?["screen"] is null or ""));
+
+    [GeneratedRegex(@"\{(title|version|var_\w+)\}")]
+    private static partial Regex Value();
 
     /// <summary>Where somebody comes who takes too long.</summary>
     private static IEnumerable<string> Late(LessonSight now, params string[] how) =>

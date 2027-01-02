@@ -307,17 +307,107 @@ public sealed class LessonTests : IDisposable
         ["endings.name"] = async () => await Do($$"""{"do": "set", "target": "{{(await Outline()).Endings[0].Id}}", "path": "/hint", "value": "Kapıyı aç."}"""),
         ["endings.play"] = Start,
         ["endings.end"] = PlayToTheEnd,
-        ["endings.show"] = async () =>
+        ["endings.show"] = () => Extras("endings"),
+        ["prizes.add"] = () => Do("""{"do": "add_achievement", "name": "Yeni başarım"}"""),
+        ["prizes.text"] = async () =>
         {
-            await Key("Escape");
-            foreach (var key in new[] { "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter" })
+            await Achieve(0, "/name", "\"Açık kapı\"");
+            await Achieve(0, "/text", "\"Kapıyı açtın.\"");
+        },
+        ["prizes.when"] = () => Achieve(0, "/when", $"\"{Words.Get("Template.Door.Variable")}\""),
+        ["prizes.more"] = () => Do("""{"do": "add_achievement", "name": "Bahçıvan"}"""),
+        ["prizes.count"] = async () =>
+        {
+            await Achieve(1, "/progress", $"\"{Words.Get("Template.Prize.Times")}\"");
+            await Achieve(1, "/target", "3");
+        },
+        ["prizes.secret"] = () => Achieve(1, "/secret", "true"),
+        ["prizes.play"] = Start,
+        ["prizes.win"] = PlayToTheEnd,
+        ["prizes.list"] = () => Extras("achievements"),
+        ["gallery.pictures"] = async () =>
+        {
+            foreach (var image in new[] { "background-1", "background-2" })
             {
-                await Key(key);
+                await Do($$"""{"do": "add_picture", "name": "{{image}}", "images": ["{{await Asset(image, "image")}}"]}""");
             }
-            await Until(() => Services.Game.State.Screen == "extras", () => $"the extras, not {Services.Game.State.Screen}");
+        },
+        ["gallery.read"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Pictures[0].Id, "/text", "\"Yola çıktığım sabah.\"")),
+        ["gallery.piece"] = async () => await Do($$"""{"do": "add_track", "name": "night", "track": "{{await Asset("night", "audio")}}"}"""),
+        ["gallery.name"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Tracks[0].Id, "/name", "\"Gece\"")),
+        ["gallery.play"] = Start,
+        ["gallery.end"] = PlayToTheEnd,
+        ["gallery.open"] = async () =>
+        {
+            await Extras("gallery");
             await Key("ArrowDown");
             await Key("Enter");
         },
+        ["chapters.make"] = () => Do("""{"do": "add_chapter", "title": "Dönüş"}"""),
+        ["chapters.move"] = async () =>
+        {
+            var into = (await Outline()).Chapters[^1].Id;
+            foreach (var title in new[] { "Hill", "Home" })
+            {
+                await Do($$"""{"do": "move", "id": "{{await Called($"Template.Trip.{title}")}}", "into": "{{into}}"}""");
+            }
+        },
+        ["chapters.select"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Chapters[^1].Id, "/selectable", "true")),
+        ["chapters.value"] = async () =>
+        {
+            var outline = await Outline();
+            await Services.Commands.DispatchAsync(new SetFieldCommand(outline.Chapters[^1].Id, "/values", $$"""[{"var": "{{outline.Variables[0].Id}}", "value": 3}]"""));
+        },
+        ["chapters.play"] = Start,
+        ["chapters.end"] = PlayToTheEnd,
+        ["chapters.again"] = async () =>
+        {
+            await Extras("chapters");
+            await Key("ArrowDown");
+            await Key("ArrowRight");
+            await Key("Enter");
+        },
+        ["ownscreen.make"] = async () =>
+        {
+            var screens = (ScreensViewModel)shell.Panels!.Get(BuiltInPanels.Screens);
+            await screens.AddScreenAsync();
+            await screens.RenameScreenAsync("Hakkında");
+        },
+        ["ownscreen.text"] = () => OfPart("Hakkında", "text", "text", "{title}, sürüm {version}"),
+        ["ownscreen.take"] = () => Do("""{"do": "add_screen", "name": "pause", "like": "pause"}"""),
+        ["ownscreen.button"] = async () =>
+        {
+            var screens = (ScreensViewModel)shell.Panels!.Get(BuiltInPanels.Screens);
+            await Until(() => screens is { IsOwn: true, IsSettled: true, Selected: not null }, () => "the box with the buttons");
+            screens.New().Single(one => one.Name == Words.Get("Part.Kind.button")).Run!();
+        },
+        ["ownscreen.opens"] = async () =>
+        {
+            await OfPart("pause", "button", "text", "Hakkında");
+            await OfPart("pause", "button", "with", new JsonObject { ["screen"] = "Hakkında" });
+            await OfPart("pause", "button", "do", "open");
+        },
+        ["ownscreen.hover"] = () => OfPart("pause", "button", "look/hover/background", "#ffcc00"),
+        ["ownscreen.play"] = Start,
+        ["ownscreen.see"] = async () =>
+        {
+            await Until(() => Services.Game.State.Line is not null, () => "the first line");
+            await Key("Escape");
+            await Key("ArrowDown");
+            await Key("ArrowUp");
+            await Key("Enter");
+        },
+        ["fits.play"] = Start,
+        ["fits.phone"] = () => Run(() => ((GameViewModel)shell.Panels!.Get(BuiltInPanels.Game)).SetShape("Phone")),
+        ["fits.open"] = async () =>
+        {
+            await Until(() => Services.Game.State.Line is not null, () => "the first line");
+            await Key("Escape");
+        },
+        ["fits.percent"] = () => OfPart("pause", "text", "layout/width", "90%"),
+        ["fits.wrap"] = () => OfPart("pause", "box", "layout/wrap", true),
+        ["fits.large"] = () => OfPart("pause", "text", "look/size", 40),
+        ["fits.upright"] = () => Run(() => ((GameViewModel)shell.Panels!.Get(BuiltInPanels.Game)).SetShape("PhoneHigh")),
         ["screens.take"] = () => Do("""{"do": "add_screen", "name": "title", "like": "title"}"""),
         ["screens.pick"] = async () =>
         {
@@ -642,6 +732,37 @@ public sealed class LessonTests : IDisposable
 
     private async Task<string> Hud() => (await Services.Project.ScreensAsync()).Single(one => one.Name == "hud").Id!;
 
+    /// <summary>Opens one of the lists of what the player has, when the story is over. Each lesson has only one of them.</summary>
+    private async Task Extras(string screen)
+    {
+        await Key("Escape");
+        foreach (var key in new[] { "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter" })
+        {
+            await Key(key);
+        }
+        await Until(() => Services.Game.State.Screen == "extras", () => $"the extras, not {Services.Game.State.Screen}");
+        await Key("ArrowDown");
+        await Key("Enter");
+        await Until(() => Services.Game.State.Screen == screen, () => $"{screen}, not {Services.Game.State.Screen}");
+    }
+
+    private async Task Achieve(int at, string path, string json) => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Achievements[at].Id, path, json));
+
+    /// <summary>Changes the last part of a kind on a screen.</summary>
+    private async Task OfPart(string screen, string type, string path, JsonNode value)
+    {
+        var id = (await Services.Project.ScreensAsync()).Single(one => one.Name == screen).Id!;
+        var root = (JsonObject)(await Services.Project.WrittenAsync(id))!["root"]!;
+        var part = StorySight.Inside(root).LastOrDefault(one => (string?)one["type"] == type);
+        Assert.True(part is not null, $"{room.Step?.Id}: no {type} on {screen}: {root.ToJsonString()}");
+        if (room.Step?.Panel == BuiltInPanels.Inspector)
+        {
+            // Somebody who looks at the inspector changes what the lesson has chosen.
+            await Until(() => Services.Selection.Subject?.Part == (string?)part["id"], () => $"{room.Step?.Id} has chosen {type} on {screen}, not {Services.Selection.Subject}");
+        }
+        await Do(new JsonObject { ["do"] = "set", ["target"] = (string?)part["id"], ["path"] = "/" + path, ["value"] = value }.ToJsonString());
+    }
+
     private async Task AddSpot(string data) =>
         await Do($$"""{"do": "add_object", "scene": "{{(await Outline()).Project!.StartScene}}", "name": "Alan", "components": [{"type": "rowl.transform", "data": {"position": [1300, 250], "size": [360, 360]} }, {"type": "rowl.hotspot", "data": {{data}} }]}""");
 
@@ -898,6 +1019,20 @@ public sealed class LessonTests : IDisposable
 
     private Dictionary<string, Func<Task>> Missions => new()
     {
+        ["status"] = async () =>
+        {
+            await Do("""{"do": "add_achievement", "name": "Bahçıvan"}""");
+            var screens = (ScreensViewModel)shell.Panels!.Get(BuiltInPanels.Screens);
+            await screens.AddScreenAsync();
+            await screens.RenameScreenAsync("Durum");
+            await OfPart("Durum", "text", "text", $"{{var_{Words.Get("Template.Prize.Times")}}}");
+            await OfPart("Durum", "text", "when", $"var_{Words.Get("Template.Door.Variable")}");
+            await OfPart("Durum", "button", "with", new JsonObject { ["screen"] = "achievements" });
+            await OfPart("Durum", "button", "do", "open");
+            await Do("""{"do": "add_screen", "name": "pause", "like": "pause"}""");
+            await OfPart("pause", "button", "with", new JsonObject { ["screen"] = "Durum" });
+            await OfPart("pause", "button", "do", "open");
+        },
         ["tense"] = async () =>
         {
             await Set("rowl.choice", "/data/seconds", "5");

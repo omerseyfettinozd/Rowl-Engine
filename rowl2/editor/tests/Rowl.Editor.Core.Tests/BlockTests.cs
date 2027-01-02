@@ -489,6 +489,19 @@ public sealed class BlockTests : IDisposable
     });
 
     [Fact]
+    public void A_screen_has_names_of_its_own_for_variables() => With(async (shell, _) =>
+    {
+        var written = new List<string>();
+        var condition = new ConditionViewModel(shell.Services!, written.Add, () => { }, isOnScreen: true);
+        condition.Read("");
+        await Until(() => condition.IsSettled, "that there is none");
+        await condition.PickAsync("/value", "");
+        await Pick("var_gold");
+        await Until(() => condition.IsSettled, "its text");
+        Assert.Equal(["var_gold >= 1"], written);
+    });
+
+    [Fact]
     public void A_condition_is_written_when_it_is_whole() => With(async (shell, _) =>
     {
         var (written, left) = (new List<string>(), 0);

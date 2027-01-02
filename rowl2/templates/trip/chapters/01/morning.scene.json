@@ -1,0 +1,115 @@
+{
+  "format": "rowl.scene/1",
+  "id": "5280539d-f782-592d-bc43-2e53b7b0aa6a",
+  "title": "@Template.Trip.Morning",
+  "chapter": "db056f9f-6146-5238-aed9-be7c23a96856",
+  "objects": [
+    {
+      "id": "2ae02653-2d7b-52a3-9e16-4bf24963fba2",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "7ffe9145-6e44-59ed-b4b4-e22ac9c687ba",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "db41bb43-6eca-595a-b163-7aed560bc086",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-1.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2ebde448-83a8-5321-abcb-9b7421cf5517",
+      "name": "@Template.Voices.Music",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "9e96fca7-deca-5871-a7dd-3c08f060af15",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "c08faed1-77b7-5438-a16a-d1efdb50e8fe",
+          "type": "rowl.music",
+          "enabled": true,
+          "data": {
+            "track": "asset:audio/night.ogg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f6f4083d-2599-5ec7-a336-d98de8029ed7",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "cb66dfc5-2658-5e00-b882-98b9f5162c68",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "e87a3d87-c879-5e71-985d-bb3f0ea0c810",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "b94425c7-1367-5f01-a743-5fd486d967c3",
+                "text": "@Template.Trip.1"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "f24de0f7-9b86-5579-b3f9-b5344f85676c",
+        "to": "3c307131-e96d-55eb-a8bb-e471b707ff51"
+      }
+    ]
+  }
+}

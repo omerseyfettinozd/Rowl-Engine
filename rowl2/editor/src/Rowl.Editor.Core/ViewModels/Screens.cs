@@ -113,19 +113,19 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
             Choose(Of(subject.Id)!);
             if (subject.Part.Length > 0)
             {
-                Want(subject.Part);
+                Want(subject.Part, isNew: false);
             }
         }
     }
 
-    /// <summary>All screens to choose from.</summary>
+    /// <summary>All screens to choose from. There are many, so what the author makes comes first.</summary>
     public IReadOnlyList<Offer> Screens() =>
     [
-        .. entries.Select(entry => new Offer(
+        new Offer("Plus", Words.Get("Screens.New"), "", () => _ = AddScreenAsync()),
+        .. entries.OrderBy(entry => entry.Ready).Select(entry => new Offer(
             entry == Entry ? "Check" : "",
             entry.Gone ? Words.Get("Screens.IsGone", NameOf(entry.Name)) : entry is { Ready: true, Id: not null } ? Words.Get("Screens.IsOwn", NameOf(entry.Name)) : NameOf(entry.Name),
             "", () => Choose(entry))),
-        new Offer("Plus", Words.Get("Screens.New"), "", () => _ = AddScreenAsync()),
     ];
 
     /// <summary>What can be done with the whole screen.</summary>
@@ -224,6 +224,8 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
             if (entries.FirstOrDefault(one => one.Id == id) is { } made)
             {
                 Choose(made);
+                // The name that it comes with says nothing.
+                Ask("rename-screen");
             }
         }
     }

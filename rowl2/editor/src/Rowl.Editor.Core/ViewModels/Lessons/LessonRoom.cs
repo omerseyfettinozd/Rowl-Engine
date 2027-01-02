@@ -692,6 +692,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         Issues = open.Issues.All,
         Seen = [.. seen],
         Chosen = chosen,
+        Shape = open.Game.Shape,
     };
 
     private async Task GoOnAsync(int own)

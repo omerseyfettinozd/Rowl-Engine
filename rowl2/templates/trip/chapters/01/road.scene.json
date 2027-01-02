@@ -1,0 +1,84 @@
+{
+  "format": "rowl.scene/1",
+  "id": "3c307131-e96d-55eb-a8bb-e471b707ff51",
+  "title": "@Template.Trip.Road",
+  "chapter": "db056f9f-6146-5238-aed9-be7c23a96856",
+  "objects": [
+    {
+      "id": "9aa55262-d118-5860-8256-dad4e08cf458",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a655fa00-e6b6-51bf-8e4f-2d8b7359bd01",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "b782584c-cc23-5fcb-8cef-9d1ce9db5346",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-2.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "36bff91d-1ec6-5166-a83c-18a9d79bb36d",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "af0f1d6a-e4a3-530e-9f3e-cf0589b90cfa",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "73a6b96a-8882-5716-baf6-63f9b04c478d",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "2266e029-ab22-5dd8-b1d2-6031ae411308",
+                "text": "@Template.Trip.2"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "4635a183-2df7-5899-8576-833c96d0e111",
+        "to": "84bea8b5-090d-5351-98f9-18f0ca4458b7"
+      }
+    ]
+  }
+}

@@ -39,6 +39,7 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
     private readonly HashSet<string> closed = [];
     private bool filling;
     private string? wanted;
+    private bool isWantedNew;
 
     [ObservableProperty]
     public partial TreeRow? Selected { get; set; }
@@ -121,10 +122,11 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
         }
     }
 
-    /// <summary>Selects a row that is not there yet as soon as it comes, and lets somebody give it a name.</summary>
-    protected void Want(string id)
+    /// <summary>Selects a row that is not there yet as soon as it comes.</summary>
+    /// <param name="isNew">Somebody has just made it, and gives it a name.</param>
+    protected void Want(string id, bool isNew = true)
     {
-        wanted = id;
+        (wanted, isWantedNew) = (id, isNew);
         Fill();
     }
 
@@ -226,7 +228,10 @@ public abstract partial class TreeViewModel : PanelViewModel, IDoes
         {
             wanted = null;
             OnSelected(Selected);
-            Asked?.Invoke("rename");
+            if (isWantedNew)
+            {
+                Asked?.Invoke("rename");
+            }
         }
     }
 

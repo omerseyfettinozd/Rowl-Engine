@@ -76,7 +76,7 @@ fn shows(text: &str, name: &str) -> bool {
 }
 
 /// Every text in there with the way to it.
-fn each_text(value: &Json, way: &mut Vec<Step>, visit: &mut impl FnMut(&[Step], &str)) {
+pub(crate) fn each_text(value: &Json, way: &mut Vec<Step>, visit: &mut impl FnMut(&[Step], &str)) {
     match value {
         Json::String(text) => visit(way, text),
         Json::Array(items) => {

@@ -81,7 +81,7 @@ internal static class ScreenCards
     private static async Task<IReadOnlyList<FieldSchema>> DoesAsync(IProject project, ScreenPart part, ScreenParts parts, IReadOnlyList<ScreenEntry> screens)
     {
         var action = Json.Text(part.Written["do"]);
-        IReadOnlyList<string> names = [.. screens.Select(screen => screen.Name).Distinct()];
+        IReadOnlyList<string> names = [.. screens.OrderBy(screen => screen.Ready).Select(screen => screen.Name).Distinct()];
         var with = parts.Actions.FirstOrDefault(one => one.Name == action)?.Fields.Select(Named).Select(field => field.Type == "screen" ? field with { Values = names } : field).ToList() ?? [];
         // A screen can have values of its own, and a button can open it with other ones.
         IEnumerable<string> more = (part.Written["with"] as JsonObject)?.Select(one => one.Key) ?? [];

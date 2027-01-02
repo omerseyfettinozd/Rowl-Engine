@@ -122,7 +122,8 @@ internal static class Places
         var screens = await services.Project.ScreensAsync();
         if (screens.FirstOrDefault(one => one.Id is not null && (one.Id == spot.About || one.Path == spot.File)) is { Id: { } own })
         {
-            return Bring(services, new Subject(own), BuiltInPanels.Screens);
+            var part = spot.About is not { } inside || inside == own || inside.StartsWith("file:", StringComparison.Ordinal) ? "" : inside;
+            return Bring(services, new Subject(own, part), BuiltInPanels.Screens);
         }
         if (outline.Project is { } project && project.Id == spot.About)
         {

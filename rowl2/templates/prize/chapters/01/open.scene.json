@@ -1,0 +1,116 @@
+{
+  "format": "rowl.scene/1",
+  "id": "7b4bdbcc-2196-5688-a0d7-c1b4db7f9c5e",
+  "title": "@Template.Prize.Opened",
+  "chapter": "74d10366-7769-5fda-bbc2-44646e5de77d",
+  "objects": [
+    {
+      "id": "8bfe1d06-e39e-55e0-aa18-f8288ffc76f0",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "a88d6ff5-e7d0-57f8-b33b-53440da10b57",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "c3403183-1305-5b88-b57b-bef3fd918f3e",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-4.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "0b905538-c27d-5cc4-ad86-76af6edbf536",
+      "name": "@Template.Prize.Know",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8009dd70-a981-5a85-b819-222d6d6f269a",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "ddfe0b8d-5ffd-57f8-a6b4-2da8e4c3e3ac",
+          "type": "rowl.set_variables",
+          "enabled": true,
+          "data": {
+            "ops": [
+              {
+                "var": "24eb3917-92cf-5e27-a69a-558ed46c9928",
+                "op": "set",
+                "value": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "8b18f5f0-3722-563f-81ea-59d1e206d99d",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "06653aff-e087-5a20-a85b-3c9fa7c4c43c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "d10ae6fa-21e7-5c44-b4f4-01e549bdcf12",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "c42639f9-3e4e-58b5-96f2-a21d38cc4160",
+                "text": "@Template.Prize.3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

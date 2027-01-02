@@ -71,6 +71,9 @@ public abstract partial class PhraseHost(IEditorServices services) : ObservableO
 
     protected abstract void Changed(bool isWriting);
 
+    /// <summary>A variable with the name that it has where the sentences are.</summary>
+    protected virtual BlockVariable Called(BlockVariable variable) => variable;
+
     /// <summary>What the project has now. It is asked only when somebody wants to choose.</summary>
     private async Task<BlockFacts?> FactsAsync()
     {
@@ -95,7 +98,7 @@ public abstract partial class PhraseHost(IEditorServices services) : ObservableO
             var fields = (await project.TypesAsync()).Where(kind => kind.Type.StartsWith("rowl.", StringComparison.Ordinal)).SelectMany(kind => kind.Fields
                 .Where(field => field.Type is "float" or "int" or "bool" or "vec2" or "color" or "string" or "enum" || field.Type.StartsWith("asset:", StringComparison.Ordinal))
                 .Select(field => new BlockField($"{kind.Type["rowl.".Length..]}.{field.Name}", $"{Words.Get(kind.Label)}: {(field.Label is { } label ? Words.Get(label) : field.Name)}", field.Type)));
-            return new BlockFacts([.. variables], await project.ScriptNamesAsync(), [.. sounds], [.. objects], [.. fields]);
+            return new BlockFacts([.. variables.Select(Called)], await project.ScriptNamesAsync(), [.. sounds], [.. objects], [.. fields]);
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)
         {

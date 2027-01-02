@@ -40,7 +40,8 @@ internal sealed class InlineName(Canvas above)
             // Who goes on to something else is not brought back.
             var isHere = !goesOn && own.IsKeyboardFocusWithin;
             above.Children.Remove(own);
-            if (keep)
+            // What nobody has changed may have another name by now.
+            if (keep && own.Text != name)
             {
                 take(own.Text ?? "");
             }

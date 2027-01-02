@@ -62,6 +62,15 @@ public sealed partial record Template(string Id, string Icon)
     /// <summary>Two ways that come together, and a place to which nobody comes.</summary>
     public static Template Big { get; } = new("big", "Book") { Others = [$"{Root}choice/assets/"] };
 
+    /// <summary>A garden with flowers to water and a door, and something that remembers both.</summary>
+    public static Template Prize { get; } = new("prize", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A way through four pictures with music.</summary>
+    public static Template Trip { get; } = new("trip", "Book") { Others = [$"{Root}choice/assets/", Sounds] };
+
+    /// <summary>A menu that is wider than the picture, with small letters.</summary>
+    public static Template Wide { get; } = new("wide", "Book") { Others = [$"{Root}choice/assets/"] };
+
     private const string Room = $"{Root}room/assets/";
 
     /// <summary>The whole game that one can look into.</summary>

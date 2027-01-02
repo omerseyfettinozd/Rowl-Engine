@@ -444,7 +444,7 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
         {
             return condition;
         }
-        condition = new ConditionViewModel(host.Services, text => Text = text, Leave);
+        condition = new ConditionViewModel(host.Services, text => Text = text, Leave, isOnScreen: schema.Label?.StartsWith("Part.", StringComparison.Ordinal) == true);
         condition.Read(Text);
         PropertyChanged += (_, what) =>
         {

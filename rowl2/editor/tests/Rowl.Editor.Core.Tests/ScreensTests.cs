@@ -300,8 +300,14 @@ public sealed class ScreensTests : IDisposable
     [Fact]
     public void A_new_screen_is_opened_by_buttons_under_every_name() => With(async (shell, screens) =>
     {
+        // What the author makes comes first, and is given a name at once.
+        Assert.Equal(Words.Get("Screens.New"), screens.Screens()[0].Name);
+        var asked = new List<string>();
+        screens.Asked += asked.Add;
         await screens.AddScreenAsync();
         await Settle(screens);
+        Assert.Equal(["rename-screen"], asked);
+        Assert.Equal(Words.Get("Screens.NewName"), screens.Screens()[1].Name);
         Assert.Equal((Words.Get("Screens.NewName"), false), (screens.Entry!.Name, screens.Entry.Ready));
         Assert.Equal(3, screens.Rows.Count);
         var map = screens.Entry.Id!;
