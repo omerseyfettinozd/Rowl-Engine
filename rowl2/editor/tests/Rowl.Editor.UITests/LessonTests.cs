@@ -78,6 +78,27 @@ public sealed class LessonTests : IDisposable
         window.MouseUp(middle, MouseButton.Left);
     }
 
+    /// <summary>The card goes along while a panel brings what is wanted to where it is seen. Nobody presses a button that still moves.</summary>
+    private async Task Stands(string name)
+    {
+        Point? Place()
+        {
+            window.UpdateLayout();
+            return Named<Button>(name)?.TranslatePoint(default, window);
+        }
+        var (last, since) = (Place(), Stopwatch.StartNew());
+        // The card looks ten times in a second where it has to be.
+        await Until(() =>
+        {
+            if (Place() is var now && now != last)
+            {
+                last = now;
+                since.Restart();
+            }
+            return last is not null && since.ElapsedMilliseconds > 250;
+        }, () => $"{name} stands still");
+    }
+
     private void Look(string name)
     {
         if (Environment.GetEnvironmentVariable("ROWL_PICTURES") is { Length: > 0 } folder)
@@ -1273,6 +1294,7 @@ public sealed class LessonTests : IDisposable
                 }
                 if (step.Done is null || (step.IsOptional && !deeds.ContainsKey(name)))
                 {
+                    await Stands("LessonForward");
                     Click(Named<Button>("LessonForward")!);
                     continue;
                 }
