@@ -105,16 +105,34 @@ public sealed class FlowView : UserControl
                 Children = { Sign("−", "smaller", () => canvas.ZoomBy(1 / 1.25)), zoom, Sign("+", "larger", () => canvas.ZoomBy(1.25)) },
             },
         };
+        // Where the panel is narrow, the search has a row of its own.
+        var below = new Border { Padding = new Thickness(12, 6), IsVisible = false };
         DockPanel.SetDock(bar, Dock.Top);
+        DockPanel.SetDock(below, Dock.Top);
         DockPanel.SetDock(notice, Dock.Top);
-        Content = new DockPanel { Children = { bar, notice, new Panel { ClipToBounds = true, Children = { canvas, empty, overview, pill, above } } } };
+        Content = new DockPanel { Children = { bar, below, notice, new Panel { ClipToBounds = true, Children = { canvas, empty, overview, pill, above } } } };
         canvas.Looked += OnLooked;
         canvas.Writing += Write;
         canvas.Offered += (offers, at) => OfferMenu.Show(canvas, offers, model.KeysOf, at, canvas.BrushOf);
         canvas.SizeChanged += (_, _) => Begin();
         SizeChanged += (_, what) =>
         {
-            search.IsVisible = what.NewSize.Width >= Narrow;
+            var isNarrow = what.NewSize.Width < Narrow;
+            if (isNarrow != below.IsVisible)
+            {
+                below.IsVisible = isNarrow;
+                if (isNarrow)
+                {
+                    tools.Children.Remove(search);
+                    (below.Child, search.Width) = (search, double.NaN);
+                }
+                else
+                {
+                    below.Child = null;
+                    search.Width = 160;
+                    tools.Children.Insert(0, search);
+                }
+            }
             Show();
         };
     }

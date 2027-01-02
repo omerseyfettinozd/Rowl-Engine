@@ -350,7 +350,7 @@ public sealed partial class LessonTests : IDisposable
             }
         }
         // These ask how something is, and not whether it became different.
-        Assert.Equal("scenes.return play.stop play.redo panels.back template.stop tryout.stop settings.close", string.Join(' ', done));
+        Assert.Equal("scenes.return play.stop play.redo panels.back tryout.stop settings.close", string.Join(' ', done));
     }, pause: 5000);
 
     [Fact]

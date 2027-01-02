@@ -59,6 +59,9 @@ public sealed class StorySight
     /// <summary>The scene that the game begins with.</summary>
     public string? Start => Outline?.Project?.StartScene ?? (Outline?.Scenes is [var first, ..] ? first.Id : null);
 
+    /// <summary>The looks of the boxes that the author made.</summary>
+    public IReadOnlyList<JsonObject> Styles { get; private init; } = [];
+
     public int Named { get; private init; }
 
     public PastSteps? Steps { get; private init; }
@@ -105,6 +108,14 @@ public sealed class StorySight
                 chats.Add(written);
             }
         }
+        var styles = new List<JsonObject>();
+        foreach (var one in outline.Styles)
+        {
+            if (await project.WrittenAsync(one.Id) is JsonObject written)
+            {
+                styles.Add(written);
+            }
+        }
         var parts = scenes.ToDictionary(scene => (string)scene["id"]!, scene => (IReadOnlyList<ScriptPart>)[.. new SceneScript(scene).Parts()]);
         var languages = (await project.LanguagesAsync()).Languages.Where(one => !one.IsFirst).ToList();
         return new StorySight
@@ -116,6 +127,7 @@ public sealed class StorySight
             PartsOf = parts,
             Endings = endings,
             Chats = chats,
+            Styles = styles,
             Assets = await project.AssetsAsync(),
             Scripts = await project.ScriptsAsync(),
             Translated = (languages.Count, languages.Sum(one => one.Done)),

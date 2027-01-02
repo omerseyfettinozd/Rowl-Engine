@@ -42,7 +42,7 @@ public sealed partial record Template(string Id, string Icon)
     public static Template Talk { get; } = new("talk", "Book") { Others = [$"{Root}choice/assets/"] };
 
     /// <summary>Somebody whom the player helps or not.</summary>
-    public static Template Closer { get; } = new("closer", "Book") { Others = [$"{Root}choice/assets/"] };
+    public static Template Closer { get; } = new("closer", "Book") { Others = [$"{Root}choice/assets/", Sounds] };
 
     /// <summary>Two people who talk, but whose faces do not move.</summary>
     public static Template Alive { get; } = new("alive", "Book") { Others = [$"{Root}choice/assets/"] };
@@ -52,6 +52,15 @@ public sealed partial record Template(string Id, string Icon)
 
     /// <summary>Three scenes, and a fire and a film to put into them.</summary>
     public static Template Film { get; } = new("film", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A purse with nothing in it.</summary>
+    public static Template Purse { get; } = new("purse", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>Two people who talk, and something that could be their voices.</summary>
+    public static Template Voices { get; } = new("voices", "Book") { Others = [$"{Root}alive/assets/", $"{Root}choice/assets/", Sounds] };
+
+    /// <summary>Two ways that come together, and a place to which nobody comes.</summary>
+    public static Template Big { get; } = new("big", "Book") { Others = [$"{Root}choice/assets/"] };
 
     private const string Room = $"{Root}room/assets/";
 

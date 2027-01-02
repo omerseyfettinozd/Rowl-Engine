@@ -485,6 +485,84 @@ public sealed class LessonTests : IDisposable
         ["meter.watch"] = () => Play(first: true),
         ["richtext.bold"] = () => Say("Fener <b>söndü</b>."),
         ["richtext.wave"] = () => Say("<wave speed=2 amplitude=6>Deniz çağırıyor</wave>"),
+        ["value.write"] = () => Say(Words.Get("Lesson.value.write.Sample")),
+        ["value.play"] = Start,
+        ["value.form"] = () => Say(Words.Get("Lesson.value.form.Sample")),
+        ["value.change"] = () => Run(() => Assert.True(Rooms().Write(Rooms().Variables.Single(), "5"))),
+        ["hurry.seconds"] = () => OfLast("rowl.choice", "/data/seconds", "1"),
+        ["hurry.late"] = () => OfLast("rowl.choice", "/data/options/1/late", "\"too\""),
+        ["hurry.play"] = Start,
+        ["hurry.wait"] = Hesitate,
+        ["hurry.hidden"] = async () =>
+        {
+            await Write(script => script.AddOption(null, SceneScript.NewId(), SceneScript.NewId()));
+            await Write(script => script.Write(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "Donup kaldın", false));
+            var last = await Called("Template.Closer.Last");
+            await Write(script => script.Lead(script.Parts().Last(one => one.Kind == PartKind.Option).Key, last));
+        },
+        ["hurry.only"] = () => OfLast("rowl.choice", "/data/options/2/late", "\"only\""),
+        ["voice.line"] = async () => await Set("rowl.dialogue", "/data/lines/0/voice", $"\"{await Asset("hum", "audio")}\""),
+        ["voice.blip"] = async () =>
+        {
+            await OfLast("rowl.dialogue", "/data/voice_blip/sound", $"\"{await Asset("blip", "audio")}\"");
+            await OfLast("rowl.dialogue", "/data/voice_blip/pitch", "0.8");
+        },
+        ["voice.duck"] = () => Run(() =>
+        {
+            var duck = ((SoundsViewModel)shell.Panels!.Get(BuiltInPanels.Sounds)).Duck[0];
+            duck.Move(0.2);
+            duck.Leave();
+        }),
+        ["voice.play"] = Start,
+        ["voice.again"] = async () =>
+        {
+            await Until(() => Services.Game.State.Line is not null, () => "the first line");
+            await Key("Enter");
+            await Key("Enter");
+            await Key("KeyH");
+        },
+        ["mixer.filter"] = () => OfLast("rowl.ambience", "/data/dsp_filter", "\"telephone\""),
+        ["style.make"] = () => Run(() => Styles().New().Single(one => one.Name == Words.Get("Styles.Like.Paper")).Run!()),
+        ["style.hover"] = async () =>
+        {
+            var own = (await Outline()).Styles[^1].Id;
+            await Until(() => Services.Selection.Subject?.Id == own, () => "the style is selected");
+            await Services.Commands.DispatchAsync(new SetFieldCommand(own, "/option/hover_color", "\"#f4c95d\""));
+        },
+        ["style.here"] = () => Wear("Styles.UseHere"),
+        ["style.play"] = Start,
+        ["style.all"] = () => Wear("Styles.UseAll"),
+        ["big.chapter"] = () => Do("""{"do": "add_chapter", "title": "Son"}"""),
+        ["big.move"] = async () =>
+        {
+            var outline = await Outline();
+            foreach (var title in new[] { "Village", "Forest" })
+            {
+                await Do($$"""{"do": "move", "id": "{{await Called($"Template.Big.{title}")}}", "into": "{{outline.Chapters[^1].Id}}"}""");
+            }
+        },
+        ["big.frame"] = async () =>
+        {
+            var flow = await Map();
+            flow.Select(flow.Map!.Cards.Take(2));
+            flow.AddGroup(0, 0);
+            await Until(() => flow.Map.Groups.Count == 1, () => "a frame");
+            flow.Write(flow.Map.Groups[0], "Yolculuk");
+        },
+        ["big.keep"] = async () =>
+        {
+            var flow = await Map();
+            flow.Select(flow.Map!.Cards.Take(1));
+            await flow.KeepAsync();
+            await Until(() => flow.Map.Templates.Count == 1, () => "a template");
+            await flow.AddAsync(flow.Map.Templates[0], 0, 900);
+        },
+        ["big.exit"] = async () =>
+        {
+            var to = await Called("Template.Big.Forest");
+            await Write(script => script.AddExit(to, SceneScript.NewId()), await At("Template.Big.Cross"));
+        },
+        ["big.when"] = async () => await Write(script => script.Condition(script.Parts().First(one => one.Kind == PartKind.Exit).Key, Words.Get("Template.Big.Variable"), false), await At("Template.Big.Cross")),
         ["mixer.ambience"] = async () => await AddToScene("rowl.ambience", $$"""{"track": "{{await Asset("sea", "audio")}}"}"""),
         ["mixer.level"] = () => Mix("ambience", 0.4),
         ["mixer.scene"] = async () => Services.Sounds.PlayScene((await Outline()).Scenes[0].Id),
@@ -526,9 +604,24 @@ public sealed class LessonTests : IDisposable
         ["settings.theme"] = () => Run(() => App.Settings.Change(now => now with { Theme = now.Theme == ThemeChoice.Light ? ThemeChoice.Dark : ThemeChoice.Light })),
         ["settings.close"] = () => Run(() => window.KeyPress(Avalonia.Input.Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null)),
         ["settings.own"] = () => Arrange(desk => desk.AddWorkspace("Benim")),
+        ["template.find"] = async () =>
+        {
+            var flow = await Map();
+            flow.Query = "Üç kısa, bir uzun";
+            for (var at = 0; at < 9 && flow.Current?.Title != flow.Query; at++)
+            {
+                flow.FindNext();
+                await Task.Delay(30);
+            }
+            Assert.Equal(flow.Query, flow.Current?.Title);
+        },
         ["template.play"] = Start,
         ["template.choose"] = () => Play(first: true),
-        ["template.stop"] = Stop,
+        ["template.change"] = async () =>
+        {
+            var (scene, outline) = (Services.Game.State.Scene, await Outline());
+            await Write(script => script.Write(Line(script).Key, "Bunu ben yazdım.", false), outline.Scenes.ToList().FindIndex(one => one.Id == scene));
+        },
     };
 
     /// <summary>The scene with this name.</summary>
@@ -590,6 +683,35 @@ public sealed class LessonTests : IDisposable
         var scene = (await Outline()).Scenes[0].Id;
         Services.Selection.SelectScene(scene);
         Services.Selection.SelectObject((string)(await Services.Project.WrittenAsync(scene))!["objects"]![0]!["id"]!);
+    }
+
+    private GameViewModel Rooms() => (GameViewModel)shell.Panels!.Get(BuiltInPanels.Game);
+
+    private StylesViewModel Styles() => (StylesViewModel)shell.Panels!.Get(BuiltInPanels.Styles);
+
+    private async Task Wear(string offer)
+    {
+        var styles = Styles();
+        await Until(() => styles.Selected is not null, () => "a style is selected");
+        styles.Offers().Single(one => one.Name == Words.Get(offer)).Run!();
+    }
+
+    private async Task<FlowViewModel> Map()
+    {
+        var flow = (FlowViewModel)shell.Panels!.Get(BuiltInPanels.Flow);
+        await Until(() => flow.Map is { Cards.Count: > 0 }, () => "the map");
+        return flow;
+    }
+
+    /// <summary>Goes on until something is asked, and then does nothing.</summary>
+    private async Task Hesitate()
+    {
+        var (game, scene) = (Services.Game, Services.Selection.Scene);
+        for (var watch = Stopwatch.StartNew(); game.State.Scene is null || game.State.Scene == scene;)
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "nobody waits for ever");
+            await (game.State.Options.Count == 0 && game.State.Line is not null ? Key("Enter") : Task.Delay(60));
+        }
     }
 
     private Task Mix(string channel, double volume)
@@ -779,6 +901,14 @@ public sealed class LessonTests : IDisposable
 
     private Dictionary<string, Func<Task>> Missions => new()
     {
+        ["tense"] = async () =>
+        {
+            await Set("rowl.choice", "/data/seconds", "5");
+            await Set("rowl.choice", "/data/options/1/late", "\"too\"");
+            await Say("Birinin <shake intensity=2>yardıma</shake> ihtiyacı var.");
+            await AddToScene("rowl.ambience", $$"""{"track": "{{await Asset("sea", "audio")}}"}""");
+            await AddToScene("rowl.sound", $$"""{"track": "{{await Asset("bell", "audio")}}"}""");
+        },
         ["opening"] = async () =>
         {
             await Write(script => script.Write(Line(script).Key, "", false));

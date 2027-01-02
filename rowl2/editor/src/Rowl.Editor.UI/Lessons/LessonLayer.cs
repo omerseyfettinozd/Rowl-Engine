@@ -437,7 +437,7 @@ internal sealed class LessonCard : Border
     private readonly TextBlock task = new() { Name = "LessonTask", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.Medium };
     private readonly Icon mark = new() { Size = 16, Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Top };
     private readonly Border todo = new() { Classes = { "row" }, Padding = new Thickness(10, 8) };
-    private readonly SelectableTextBlock sample = new() { Name = "LessonSample", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly SelectableTextBlock sample = new() { Name = "LessonSample", FontFeatures = [FontFeature.Parse("-calt")], TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border written = new() { Classes = { "row" }, Padding = new Thickness(10, 4, 4, 4) };
     private readonly ProgressBar progress = new() { Height = 3, MinHeight = 3, MinWidth = 0 };
     private readonly Button back;

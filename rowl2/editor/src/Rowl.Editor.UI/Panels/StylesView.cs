@@ -28,7 +28,7 @@ public sealed class StylesView : UserControl
     private readonly CopySceneView picture;
     private readonly TreePanel tree;
     private readonly Grid body;
-    private readonly Button font = new() { Classes = { "tab" }, MaxWidth = 260 };
+    private readonly Button font = new() { Name = "GameFont", Classes = { "tab" }, MaxWidth = 260 };
     private readonly TextBlock fontText = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly ToggleButton touches = new() { Classes = { "tab" } };
     private readonly TextBlock told = new() { Classes = { "mistake" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 4) };

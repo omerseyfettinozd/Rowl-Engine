@@ -266,6 +266,7 @@ public sealed class GameView : UserControl
             (name.Text, HorizontalSpacing) = (variable.Name, 8);
             ToolTip.SetTip(name, variable.Name);
             AutomationProperties.SetName(box, variable.Name);
+            box.Name = $"GameValue-{variable.Name}";
             SetDock(name, Dock.Left);
             Children.AddRange([name, box]);
             box.KeyDown += (_, what) =>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 using Panel = Rowl.Editor.Core.ViewModels.BuiltInPanels;
@@ -347,22 +348,90 @@ public static class LessonBook
             Do("wave", Panel.Script, "Script.Line", (now, then) => now.Story.Marked("<wave speed=") > then.Story.Marked("<wave speed=")),
             Look("see", Panel.Scene),
         ]) { After = ["first"] },
-        new("mixer", "B", 5, LessonNeeds.Sounds,
+        new("value", "B", 6, LessonNeeds.None,
+        [
+            Look("why"),
+            Do("write", Panel.Script, "Script.Line", (now, _) => now.Story.Outline?.Variables.Any(one => now.Story.Said.Contains($"{{{one.Name}}}", StringComparison.Ordinal)) == true) with { Shows = First },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Look("zero", Panel.Game),
+            Do("form", Panel.Script, "Script.Line", (now, _) => now.Story.Outline?.Variables.Any(one => Regex.IsMatch(now.Story.Said, $@"\{{\s*\${one.Name}\s*->.*\*\[", RegexOptions.Singleline)) == true) with { Beside = Panel.Game, Shows = First },
+            Ask("guess", 3, 0),
+            Do("change", Panel.Game, "GameValue-para|GameValue-money|Game.Watch", (now, _) => now.Game.Variables.Any(one => one.Value is JsonValue value && value.TryGetValue(out double number) && number != 0)),
+            Look("both", Panel.Game),
+        ]) { Template = Template.Purse, After = ["variables", "richtext"] },
+        new("hurry", "B", 6, LessonNeeds.None,
+        [
+            Look("why", Panel.Script),
+            Do("seconds", Panel.Inspector, "Schema.Choice.Seconds", (now, _) => now.Story.Of("rowl.choice").Any(one => Number(one["seconds"], 0) > 0)) with { Shows = Newest("rowl.choice") },
+            Do("late", Panel.Inspector, "Schema.Choice.Options.Late#|Schema.Choice.Options", (now, _) => Late(now, "too").Any()) with { Shows = Newest("rowl.choice") },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("wait", Panel.Game, null, (now, _) => Late(now, "too").Any(now.Seen.Contains)),
+            Do("hidden", Panel.Script, "Script.AddOption", (now, then) => NewWays(now).Any()) with { Shows = LastOption },
+            Do("only", Panel.Inspector, "Schema.Choice.Options.Late#|Schema.Choice.Options", (now, _) => Late(now, "only").Any()) with { Shows = Newest("rowl.choice") },
+            Look("fair", Panel.Script),
+        ]) { Template = Template.Closer, After = ["condition"] },
+        new("voice", "B", 7, LessonNeeds.None,
+        [
+            Look("why"),
+            Do("line", Panel.Inspector, "Schema.Dialogue.Lines.Voice", (now, _) => now.Story.Parts.Any(one => one.HasVoice)) with { Shows = FirstSaid },
+            Do("blip", Panel.Inspector, "Schema.Dialogue.VoiceBlip.Sound|Schema.Dialogue.VoiceBlip", (now, _) => now.Story.Of("rowl.dialogue").Any(one => one["voice_blip"] is JsonObject blip && !string.IsNullOrEmpty((string?)blip["sound"]) && Number(blip["pitch"], 1) != 1)) with { Shows = Box },
+            Ask("guess", 3, 1),
+            Do("duck", Panel.Sounds, "Sound.duck|Sound.Mixer", (now, then) => now.Story.Project != then.Story.Project),
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("again", Panel.Game, null, (now, _) => now.Game.Screen == "history"),
+            Look("replay", Panel.Game),
+        ]) { Template = Template.Voices, After = ["sound"] },
+        new("mixer", "B", 6, LessonNeeds.Sounds,
         [
             Look("why", Panel.Sounds),
             Do("ambience", Panel.Assets, "Tiles", (now, then) => now.Story.Count("rowl.ambience") > then.Story.Count("rowl.ambience")),
             Do("level", Panel.Sounds, "Sound.Mixer|Sound.Channel.ambience", (now, then) => now.Story.Project != then.Story.Project),
+            Do("filter", Panel.Inspector, "Schema.Ambience.DspFilter", (now, _) => now.Story.Of("rowl.ambience").Any(one => (string?)one["dsp_filter"] == "telephone")) with { Beside = Panel.Sounds, Shows = Newest("rowl.ambience") },
             Do("scene", Panel.Sounds, "Sound.PlayScene|Sound.Mixer", (now, _) => now.Hears, isOptional: true),
+            Look("red", Panel.Sounds),
         ]) { After = ["sound"] },
-        new("template", "B", 6, LessonNeeds.None,
+        new("style", "B", 7, LessonNeeds.None,
+        [
+            Look("why", Panel.Styles),
+            Do("make", Panel.Styles, "Styles.New", (now, then) => now.Story.Styles.Count > then.Story.Styles.Count),
+            Do("hover", Panel.Inspector, "Style.hover_color", (now, then) => Hovers(now) != Hovers(then)) with { Beside = Panel.Styles, Shows = Style },
+            Do("here", Panel.Styles, "Tree", (now, _) => now.Story.Scenes.Any(one => IsDressed(now, one))),
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Look("see", Panel.Game),
+            Do("all", Panel.Styles, "Tree", (now, _) => now.Story.Scenes.All(one => IsDressed(now, one))),
+            Do("font", Panel.Styles, "GameFont", (now, then) => now.Story.Project != then.Story.Project, isOptional: true),
+        ]) { Template = Template.Closer, After = ["choice"] },
+        new("big", "B", 8, LessonNeeds.None,
+        [
+            Look("why", Panel.Flow),
+            Do("chapter", Panel.Scenes, "Scenes.New", (now, then) => now.Story.Outline?.Chapters.Count > then.Story.Outline?.Chapters.Count),
+            Do("move", Panel.Scenes, "Tree", (now, _) => now.Story.Outline is { } all && all.Scenes.GroupBy(one => one.Chapter).Count(one => one.Count() > 1) > 1),
+            Do("frame", Panel.Flow, null, (now, _) => Kept(now, "groups").Any(one => (string?)one["title"] is { Length: > 0 } title && title != Words.Get("Flow.GroupTitle"))),
+            Do("keep", Panel.Flow, null, (now, then) => Kept(now, "templates").Any() && now.Story.Scenes.Count > then.Story.Scenes.Count),
+            Do("exit", Panel.Script, "Script.End", (now, _) => now.Story.PartsOf.Values.Any(one => Exits(one).Count > 1)) with { Shows = Crossing },
+            Do("when", Panel.Script, "Block.PickCondition|Script.More", (now, _) => now.Story.PartsOf.Values.Any(one => Exits(one) is [{ When: { } when }, .., { When: null }] && !string.IsNullOrWhiteSpace(when))) with { Shows = FirstExit },
+            Ask("guess", 3, 0),
+            Look("last", Panel.Flow),
+        ]) { Brings = [Panel.Scene], Template = Template.Big, After = ["condition"] },
+        new("template", "B", 8, LessonNeeds.None,
         [
             Look("flow", Panel.Flow),
-            Look("cast", Panel.Characters),
-            Do("play", null, "Play", (now, _) => now.Game.Running),
-            Do("choose", Panel.Game, null, (now, _) => now.Chosen > 0),
-            Do("stop", null, "Play|Action.play-stop", (now, _) => !now.Plays),
+            Do("find", Panel.Flow, "Flow.Search", (now, _) => now.Scene is { } scene && scene == Contact(now)),
+            Ask("guess", 3, 1),
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = now => Contact(now) is { } scene && scene != now.Scene ? new(scene) : null },
+            Do("choose", Panel.Game, null, (now, _) => Answers(now)),
+            Look("watch", Panel.Game, "GameValue-answered|Game.Watch"),
+            Do("change", Panel.Script, "Script.Line", (now, then) => now.Story.Said != then.Story.Said) with { Beside = Panel.Game, Shows = now => now.Game.Scene is { } scene && scene != now.Scene ? new(scene) : null },
             Look("home", null, "Home"),
         ]) { Template = Template.Sample, After = ["choice"] },
+        new("tense", "B", 15, LessonNeeds.None,
+        [
+            Mission(
+                new("timed", (now, _) => now.Story.Of("rowl.choice").Any(one => Number(one["seconds"], 0) > 0)),
+                new("late", (now, _) => Late(now, "too", "only").Any()),
+                new("text", (now, _) => now.Story.Marked("<pause") + now.Story.Marked("<shake") > 0),
+                new("sounds", (now, _) => now.Story.Scenes.Any(one => Sounding(now, (string?)one["id"]) > 1))),
+        ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, Template = Template.Closer, After = ["richtext", "hurry", "mixer"] },
 
         // Rules of their own.
         new("list", "E", 6, LessonNeeds.Scenes,
@@ -468,6 +537,10 @@ public static class LessonBook
         var line = now.Story.Start is { } start && now.Story.PartsOf.TryGetValue(start, out var parts) ? parts.FirstOrDefault(part => part.Kind == PartKind.Line)?.Key : null;
         return now.Scene == now.Story.Start && (now.Line is null || now.Line == line) ? null : new(now.Story.Start, Line: line);
     }
+
+    /// <summary>The first line of the story, so that the inspector shows what belongs to it.</summary>
+    private static LessonFocus? FirstSaid(LessonSight now) =>
+        now.Story.Start is { } start && Said(now, start).FirstOrDefault()?.Key is { } line && now.Line != line ? new(start, Line: line) : null;
 
     /// <summary>The newest option of the first scene: below it is where another is added.</summary>
     private static LessonFocus? LastOption(LessonSight now) => now.Story.FirstOptions is [.., var last] && last.Key != now.Line ? new(now.Story.Start, Line: last.Key) : null;
@@ -616,6 +689,60 @@ public static class LessonBook
     /// <summary>Whether a bar follows a number of the story. With a slip in the name it would stay empty.</summary>
     private static bool ShowsNumber(LessonSight now, JsonObject meter) =>
         now.Story.Outline?.Variables.Any(one => one.Type is "int" or "float" && meter["with"]?["value"]?.ToString().Trim() == $"{{var_{one.Name}}}") == true;
+
+    /// <summary>Where somebody comes who takes too long.</summary>
+    private static IEnumerable<string> Late(LessonSight now, params string[] how) =>
+        now.Story.Choices.Where(one => how.Contains((string?)one["late"])).Select(one => (string?)one["to"]).OfType<string>();
+
+    /// <summary>The colors of options that somebody is at.</summary>
+    private static string Hovers(LessonSight now) => string.Join(' ', now.Story.Styles.Select(one => (string?)one["option"]?["hover_color"]));
+
+    private static LessonFocus? Style(LessonSight now) => now.Story.Outline?.Styles is not [.., var last] styles || styles.Any(one => one.Id == now.File) ? null : new(File: last.Id);
+
+    /// <summary>Whether everything that is said and asked in a scene has a look of the author.</summary>
+    private static bool IsDressed(LessonSight now, JsonObject scene)
+    {
+        var id = (string?)scene["id"];
+        var all = now.Story.In(id, "rowl.dialogue").Concat(now.Story.In(id, "rowl.choice")).ToList();
+        return all.Count > 0 && all.All(one => now.Story.Styles.Any(style => (string?)style["id"] == (string?)one["box_style"]));
+    }
+
+    /// <summary>What the author put onto the map, such as frames.</summary>
+    private static IEnumerable<JsonObject> Kept(LessonSight now, string kind) => (now.Story.Flow?.Canvas?[kind] as JsonArray ?? []).OfType<JsonObject>();
+
+    private static List<ScriptPart> Exits(IReadOnlyList<ScriptPart> parts) => [.. parts.Where(one => one.Kind == PartKind.Exit && one.To is not null)];
+
+    /// <summary>The scene to which most others go on, and from which somebody goes on without being asked.</summary>
+    private static string? Cross(LessonSight now) => now.Story.PartsOf.Where(one => Exits(one.Value).Count > 0).Select(one => one.Key)
+        .MaxBy(id => now.Story.Parts.Count(part => part.Kind == PartKind.Exit && part.To == id));
+
+    private static LessonFocus? Crossing(LessonSight now) => Cross(now) is { } there && there != now.Scene ? new(there) : null;
+
+    /// <summary>The first way out of it, whose menu is only there when somebody is at it.</summary>
+    private static LessonFocus? FirstExit(LessonSight now) =>
+        Cross(now) is { } there && Exits(now.Story.PartsOf[there])[0].Key is var way && way != now.Line ? new(there, Line: way) : null;
+
+    /// <summary>The scene of the sample in which somebody answers or does not.</summary>
+    private static string? Contact(LessonSight now)
+    {
+        var answered = now.Story.Outline?.Variables.FirstOrDefault(one => one.Name == "answered")?.Id;
+        var then = now.Story.Scenes.Select(one => (string?)one["id"]).FirstOrDefault(id =>
+            answered is not null && now.Story.In(id, "rowl.set_variables").Any(one => (one["ops"] as JsonArray)?.Any(what => (string?)what?["var"] == answered) == true));
+        return then is null ? null : now.Story.PartsOf.FirstOrDefault(one => one.Value.Any(part => part.Kind == PartKind.Option && part.To == then)).Key;
+    }
+
+    private static bool Answers(LessonSight now) => now.Game.Variables.Any(one => one.Name == "answered" && one.Value is JsonValue value && value.TryGetValue(out bool isSo) && isSo);
+
+    private static readonly string[] Kinds = ["rowl.music", "rowl.ambience", "rowl.sound"];
+
+    /// <summary>How many kinds of sounds a scene has.</summary>
+    private static int Sounding(LessonSight now, string? scene)
+    {
+        var kinds = Kinds.Count(kind => now.Story.In(scene, kind).Any(one => !string.IsNullOrEmpty((string?)one["track"])));
+        var isHeard = now.Story.In(scene, "rowl.dialogue").Any(one => !string.IsNullOrEmpty((string?)one["voice_blip"]?["sound"]) || !string.IsNullOrEmpty((string?)one["typewriter_sound"]))
+            || (scene is not null && now.Story.PartsOf.GetValueOrDefault(scene)?.Any(part => part.HasVoice) == true);
+        return kinds + (isHeard ? 1 : 0);
+    }
 
     /// <summary>Where the options lead that came after the first two.</summary>
     private static IEnumerable<string> NewWays(LessonSight now) => now.Story.FirstOptions.Skip(2).Select(one => one.To).OfType<string>();

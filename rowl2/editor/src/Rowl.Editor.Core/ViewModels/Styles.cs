@@ -302,9 +302,14 @@ public sealed partial class StylesViewModel : TreeViewModel, IPictures
             {
                 await RunAsync(new JsonObject { ["do"] = "many", ["label"] = "style", ["commands"] = commands });
             }
-            if (count == 0 || Notice is null)
+            if (count == 0)
             {
-                Notice = Words.Get(count > 0 ? "Styles.Used" : "Styles.NothingSaid", count);
+                Notice = Words.Get("Styles.NothingSaid");
+            }
+            else if (Notice is null)
+            {
+                // It went well, so it does not stand where mistakes do.
+                Services.Events.Publish(new Noticed(Words.Get("Styles.Used", count)));
             }
         }
         catch (Exception error) when (error is BridgeException or ObjectDisposedException)

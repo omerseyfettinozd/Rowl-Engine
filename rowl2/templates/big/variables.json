@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "346db715-398b-50ad-b12c-8abe673a40ca",
+      "name": "@Template.Big.Variable",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

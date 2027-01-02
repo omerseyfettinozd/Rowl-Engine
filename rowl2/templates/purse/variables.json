@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "17420df2-f3f3-5b85-a324-fe22f6df5112",
+      "name": "@Template.Purse.Money",
+      "type": "int",
+      "default": 0
+    }
+  ]
+}
