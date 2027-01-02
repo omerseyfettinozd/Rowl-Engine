@@ -726,6 +726,7 @@ public sealed class EditorTests : IDisposable
         Press(PhysicalKey.Enter);
         Press(PhysicalKey.Tab);
         Type("Dışarıda biri var.");
+        await Until(() => Panel<InspectorViewModel>(BuiltInPanels.Inspector).Components is [var first, ..] && first.Fields.Any(field => field.Text == "Dışarıda biri var."), "the new line in the inspector");
         Press(PhysicalKey.Enter);
         Type("/");
         await Choose("seçim");
@@ -740,6 +741,25 @@ public sealed class EditorTests : IDisposable
         await Until(() => script.IsSettled, "rest");
         // Whoever loses a word has to say so here, and not when the files are read.
         Assert.Null(script.Notice);
+        Assert.Equal("Limana in, haber al", Here().Text);
+        // A line that has text asks with a slash after a space; within a word it is a letter.
+        Press(PhysicalKey.ArrowUp);
+        Press(PhysicalKey.ArrowUp);
+        Press(PhysicalKey.ArrowUp);
+        Press(PhysicalKey.End);
+        Type("/");
+        Assert.Equal("Dışarıda biri var./", Here().Text);
+        Press(PhysicalKey.Backspace);
+        Type(" ");
+        Type("/");
+        await Until(() => window.FocusManager!.GetFocusedElement() is TextBox box && box.FindAncestorOfType<PaletteView>() is not null, "the list");
+        Press(PhysicalKey.Escape);
+        await Until(() => Here().Text == "Dışarıda biri var. /", "the slash as it was written");
+        Press(PhysicalKey.Backspace);
+        Press(PhysicalKey.Backspace);
+        Press(PhysicalKey.ArrowDown);
+        Press(PhysicalKey.ArrowDown);
+        Press(PhysicalKey.ArrowDown);
         Assert.Equal("Limana in, haber al", Here().Text);
         // Up over the lines, and one of them somewhere else.
         Press(PhysicalKey.ArrowUp);
@@ -1809,7 +1829,7 @@ public sealed class EditorTests : IDisposable
         window.Height = 640;
         window.UpdateLayout();
 
-        script.Offer(script.Rows.First(row => row.Kind == Core.Script.PartKind.Line), slash: false);
+        script.Offer(script.Rows.First(row => row.Kind == Core.Script.PartKind.Line));
         await Until(() => All<PaletteView>().Count() == 1, "what can be added");
         window.UpdateLayout();
         Look("insert-small");

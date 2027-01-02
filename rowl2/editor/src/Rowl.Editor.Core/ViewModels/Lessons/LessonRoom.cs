@@ -184,6 +184,15 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
             shell.Actions.Find("play-stop").TryRun();
             // The inspector does not go on showing what the lesson before was about.
             services?.Selection.SelectSubject(null);
+            if (services is { Selection: { Scene: null } selection, Project: var project })
+            {
+                // The list of scenes does this, but not every lesson has one.
+                selection.SelectScene((await StorySight.OfAsync(project)).Start);
+                if (own != turn)
+                {
+                    return;
+                }
+            }
             while (at > 0 && at < lesson.Steps.Count && lesson.Steps[at].Panel == BuiltInPanels.Game)
             {
                 // Nobody can go on in a game that has to be started first.
@@ -636,7 +645,11 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
                 selection.Bring(new Subject(line), panel);
             }
         }
-        if (focus.File is { } file)
+        if (focus is { File: { } whole, Part: { } part })
+        {
+            selection.Bring(new Subject(whole, part), BuiltInPanels.Screens);
+        }
+        else if (focus.File is { } file)
         {
             selection.SelectSubject(new Subject(file));
         }

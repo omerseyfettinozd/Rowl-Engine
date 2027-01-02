@@ -67,6 +67,30 @@ public sealed class InspectorTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_writes_fast_loses_no_letter() => With(async (shell, inspector) =>
+    {
+        await Until(() => Fields(inspector).Any(), "the title of the scene");
+        var title = Fields(inspector).First();
+        title.Text = "";
+        var written = "";
+        for (var at = 0; at < 400; at++)
+        {
+            // What was read before a letter came may arrive after it.
+            written += (char)('a' + at % 26);
+            title.Text = written;
+            for (var pause = at % 5; pause > 0; pause--)
+            {
+                await Task.Delay(1);
+            }
+            Assert.Equal(written, title.Text);
+        }
+        await Until(() => inspector.IsSettled, "all is read");
+        await Task.Delay(50);
+        Assert.Equal(written, title.Text);
+        Assert.Equal(written, (await shell.Services!.Project.OutlineAsync()).Scenes.Single(one => one.Id == GameFolder.Scene).Title);
+    });
+
+    [Fact]
     public void Whoever_has_no_variable_yet_reads_where_to_make_one() => With(async (shell, inspector) =>
     {
         shell.Services!.Selection.SelectObject(GameFolder.Object);
@@ -90,6 +114,32 @@ public sealed class InspectorTests : IDisposable
         await Until(() => inspector.IsSettled && !inspector.HasObject, "the variable");
         objects.Again(objects.Selected!);
         await Until(() => inspector.IsSettled && inspector.HasObject, "the object again");
+    });
+
+    /// <summary>Everything that a value may point at is offered by the name it has now.</summary>
+    [Fact]
+    public void What_can_be_chosen_has_its_new_name() => With(async (shell, inspector) =>
+    {
+        await Do(shell, """{"do": "set", "target": "file:variables.json", "path": "/variables", "value": [{"id": "00000000-0000-7000-8000-0000000000f1", "name": "para", "type": "int", "default": 0}]}""");
+        var (item, chat) = (new EngineCommand((JsonObject)JsonNode.Parse("""{"do": "add_item", "name": "Yeni"}""")!), new EngineCommand((JsonObject)JsonNode.Parse("""{"do": "add_chat", "name": "Yeni"}""")!));
+        await shell.Services!.Commands.DispatchAsync(item);
+        await shell.Services.Commands.DispatchAsync(chat);
+        var spot = new EngineCommand((JsonObject)JsonNode.Parse($$"""{"do": "add_object", "scene": "{{GameFolder.Scene}}", "name": "Yer", "components": [{"type": "rowl.hotspot", "data": {} }, {"type": "rowl.dialogue", "data": {} }, {"type": "rowl.set_variables", "data": {"ops": [{}] } }] }""")!);
+        await shell.Services.Commands.DispatchAsync(spot);
+        shell.Services.Selection.SelectObject(spot.Made[0]);
+        await Until(() => inspector.IsSettled && inspector.HasObject, "the object");
+        PickList? asked = null;
+        using var listening = shell.Services.Events.Subscribe<PickAsked>(what => asked = what.List);
+        foreach (var (id, type, path) in new[] { (item.Made[0], "ref:item", "/name"), (chat.Made[0], "ref:chat", "/name"), ("00000000-0000-7000-8000-0000000000f1", "ref:variable", "/name") })
+        {
+            await Do(shell, $$"""{"do": "set", "target": "{{id}}", "path": "{{path}}", "value": "anahtar"}""");
+            await Until(() => inspector.IsSettled, "the new name");
+            Open(inspector);
+            asked = null;
+            Fields(inspector).First(field => field.Type == type).Pick();
+            await Until(() => asked is not null, type);
+            Assert.Equal("anahtar", asked!.Items[0].Name);
+        }
     });
 
     [Fact]

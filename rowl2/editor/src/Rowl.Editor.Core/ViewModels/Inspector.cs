@@ -58,6 +58,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     private bool stale = true;
     private bool reading;
     private bool old;
+    private int readings;
 
     [ObservableProperty]
     public partial string? Notice { get; private set; } = Words.Get("Inspector.Empty");
@@ -74,10 +75,11 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         On<SubjectBrought>(_ => Reload());
         On<ProjectChanged>(what =>
         {
-            var concerns = what.Id is not { } id || contents.Any(one => one.Target == id) || Services.Selection.Subject?.Id == id;
+            var concerns = what.Id is not { } id || contents.Any(one => one.Target == id) || Services.Selection.Subject?.Id == id
+                // A line that was only begun comes into the project with its first letter.
+                || (Services.Selection is { Subject: null, Line: { } line } && contents.All(one => one.Id != line));
             // Names that are shown here may be those of something else.
-            var isName = what.Id is not { } other || outline is null || outline.Characters.Any(one => one.Id == other)
-                || outline.Styles.Any(one => one.Id == other) || outline.Scenes.Any(one => one.Id == other) || other.StartsWith("file:", StringComparison.Ordinal);
+            var isName = what.Id is not { } other || outline is null || outline.Names(other) || other.StartsWith("file:", StringComparison.Ordinal);
             stale |= isName;
             // Nothing else is read again, so that writing elsewhere does not wait for this panel.
             if (concerns || isName)
@@ -107,6 +109,8 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     public Func<string, string> KeysOf => Services.KeysOf;
 
     void IFieldHost.Read() => Reload();
+
+    int IFieldHost.Reading => readings;
 
     string IFieldHost.FileOf(string asset) => AssetEntry.FileOf(Services.Project.Folder, asset);
 
@@ -142,6 +146,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
         while (old && !IsClosed)
         {
             old = false;
+            readings++;
             (string?, string?, string?, Subject?) Now() => (Services.Selection.Scene, Services.Selection.Object, Services.Selection.Line, Services.Selection.Subject);
             var asked = Now();
             var (scene, item, line, subject) = asked;

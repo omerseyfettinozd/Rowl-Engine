@@ -18,11 +18,11 @@ public static class LessonDesk
             Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Inspector, Panel.Variables, Panel.Issues, Panel.History, Panel.Log))))),
         One("flow", Beside(0.68, Tabs(Panel.Flow), Above(0.5, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Inspector)))),
         One("scene", Beside(0.22, Above(0.45, Tabs(Panel.Scenes), Tabs(Panel.Objects)), Beside(0.68,
-            Above(0.6, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Assets)), Tabs(Panel.Inspector)))),
+            Above(0.6, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Assets, Panel.Items)), Tabs(Panel.Inspector)))),
         One("cast", Beside(0.66, Tabs(Panel.Characters), Tabs(Panel.Inspector, Panel.Assets))),
         One("sound", Beside(0.62, Tabs(Panel.Sounds), Above(0.45, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Assets, Panel.Inspector)))),
-        One("motion", Beside(0.22, Tabs(Panel.Objects), Tabs(Panel.Motion))),
-        One("screens", Beside(0.66, Tabs(Panel.Screens, Panel.Styles), Tabs(Panel.Inspector, Panel.Assets))),
+        One("motion", Beside(0.22, Tabs(Panel.Objects), Tabs(Panel.Motion, Panel.Game))),
+        One("screens", Beside(0.66, Tabs(Panel.Screens, Panel.Styles, Panel.Game), Tabs(Panel.Inspector, Panel.Assets))),
         One("translate", Beside(0.62, Tabs(Panel.Translations), Above(0.5, Tabs(Panel.Scene), Tabs(Panel.Inspector)))),
     ];
 
@@ -51,7 +51,7 @@ public static class LessonDesk
         })];
         // It begins where most of it is done; the first of equals is the one in which stories are written.
         var first = lesson.Steps.FirstOrDefault(step => step.Panel is not null)?.Panel;
-        var begin = places.Where(one => first is null || one.Has(first)).MaxBy(one => lesson.Steps.Count(step => step.Panel is { } panel && one.Has(panel))) ?? places[0];
+        var begin = places.FirstOrDefault(one => one.Id == lesson.In) ?? places.Where(one => first is null || one.Has(first)).MaxBy(one => lesson.Steps.Count(step => step.Panel is { } panel && one.Has(panel))) ?? places[0];
         return new Desk([.. places]) with { Current = begin.Id };
     }
 

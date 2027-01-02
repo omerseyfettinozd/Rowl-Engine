@@ -12,6 +12,7 @@ use serde_json::Value as Json;
 use crate::find::Spot;
 use crate::json_edit::Step;
 use crate::model::{Model, key};
+use crate::variables::{asked_by_screen, is_code};
 
 pub(crate) fn severity(severity: Severity) -> String {
     format!("{severity:?}").to_lowercase()
@@ -98,6 +99,7 @@ impl Model {
         let names = extras.all().iter().map(|own| (own.id, own.name.as_str()));
         self.never_there(extras.problems(), &names.collect(), &mut problems);
         self.same_items(&mut problems);
+        self.nothing_to_show(&mut problems);
         self.never_seen(&book, &mut problems);
         self.untranslated(&mut problems);
         Json::Array(problems)
@@ -305,6 +307,30 @@ impl Model {
                     problems.push(problem(&spot, code, what, &message, Severity::Warn));
                 }
             }
+        }
+    }
+
+    /// Variables that a screen shows or asks for although there is none with that name: the place
+    /// stays empty, and nobody would know why.
+    fn nothing_to_show(&self, problems: &mut Vec<Json>) {
+        let variables = self.variables();
+        for (path, file) in &self.read {
+            if !matches!(file, ProjectFile::Screen(_)) {
+                continue;
+            }
+            self.texts_in(path, |way, text| {
+                let Some(Step::Key(name)) = way.last() else {
+                    return;
+                };
+                for name in asked_by_screen(text, is_code(name)) {
+                    if !variables.contains(name) {
+                        let spot = self.spot(path, way);
+                        let message = format!("no variable is named `{name}`");
+                        let code = "editor.nothing_to_show";
+                        problems.push(problem(&spot, code, Some(name), &message, Severity::Warn));
+                    }
+                }
+            });
         }
     }
 

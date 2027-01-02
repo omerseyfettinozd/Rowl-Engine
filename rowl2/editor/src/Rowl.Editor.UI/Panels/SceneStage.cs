@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -188,6 +190,7 @@ public sealed class SceneStage : Control
         foreach (var spot in model.Spots)
         {
             Outline(context, spot, new Pen(accent, 1, DashStyle.Dash));
+            NameSpot(context, spot, accent, Brush("Canvas"));
         }
         if (hovered is { } id && press is null && !model.Selection.Contains(id) && model.Things.LastOrDefault(one => one.Id == id) is { } under)
         {
@@ -242,6 +245,21 @@ public sealed class SceneStage : Control
                 context.DrawRectangle(fill, edge, new Rect(at.X - half, at.Y - half, half * 2, half * 2), 2, 2);
             }
         }
+    }
+
+    /// <summary>Several places look the same; their names tell them apart. A selected one is named in the inspector.</summary>
+    private void NameSpot(DrawingContext context, Thing spot, IBrush text, IBrush back)
+    {
+        var corners = spot.Corners.Select(OnScreen).ToList();
+        var (left, top) = (corners.Min(one => one.X), corners.Min(one => one.Y));
+        var room = corners.Max(one => one.X) - left - 16;
+        if (model.Selection.Contains(spot.Id) || room < 24 || model.NameOfSpot(spot.Id) is not { Length: > 0 } name)
+        {
+            return;
+        }
+        var words = new FormattedText(name, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(TextElement.GetFontFamily(this)), TextElement.GetFontSize(this), text) { MaxTextWidth = room, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
+        context.DrawRectangle(back, null, new Rect(left + 4, top + 4, words.Width + 8, words.Height + 4), 4, 4);
+        context.DrawText(words, new Point(left + 8, top + 6));
     }
 
     private void Outline(DrawingContext context, Thing thing, Pen pen) => Outline(context, thing.Corners, pen);

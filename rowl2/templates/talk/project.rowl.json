@@ -1,0 +1,16 @@
+{
+  "format": "rowl.project/1",
+  "id": "33f387f2-46c7-581a-9010-d16de80542d7",
+  "name": "@Template.Name",
+  "version": "0.1.0",
+  "start_scene": "abc31a24-56bc-52ec-985a-1faffc3da908",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "languages": [
+    "@language"
+  ],
+  "mods": [],
+  "revision": 0
+}

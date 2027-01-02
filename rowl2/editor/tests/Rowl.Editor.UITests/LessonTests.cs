@@ -350,6 +350,90 @@ public sealed class LessonTests : IDisposable
         ["transition.change"] = () => Set("rowl.transition", "/data/effect", "\"wipe\""),
         ["transition.camera"] = () => AddToScene("rowl.camera"),
         ["transition.zoom"] = () => Set("rowl.camera", "/data/zoom", "1.2"),
+        ["search.add"] = () => AddSpot("{}"),
+        ["search.place"] = () => OfLast("rowl.transform", "/data/position", "[300, 300]"),
+        ["search.name"] = () => OfLast("rowl.hotspot", "/data/text", "\"Çiçeğe bak\""),
+        ["search.to"] = async () => await OfLast("rowl.hotspot", "/data/to", $"\"{await Called("Template.Plant")}\""),
+        ["search.play"] = Start,
+        ["search.press"] = () => Press(1),
+        ["search.hide"] = () => OfLast("rowl.hotspot", "/data/show", "\"never\""),
+        ["carry.make"] = () => Do("""{"do": "add_item", "name": "Yeni eşya"}"""),
+        ["carry.name"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Items[0].Id, "/name", "\"Anahtar\"")),
+        ["carry.gives"] = async () =>
+        {
+            await Set("rowl.hotspot", "/data/gives", $"\"{(await Outline()).Items[0].Id}\"");
+            await Set("rowl.hotspot", "/data/stays", "true");
+        },
+        ["carry.wants"] = async () => await OfLast("rowl.hotspot", "/data/item", $"\"{(await Outline()).Items[0].Id}\""),
+        ["carry.hint"] = () => OfLast("rowl.hotspot", "/data/locked_hint", "\"Kilitli.\""),
+        ["carry.play"] = Start,
+        ["carry.take"] = () => Press(1),
+        ["carry.use"] = async () =>
+        {
+            await Key("KeyI");
+            await Until(() => Services.Game.State.Screen == "bag", () => "the bag");
+            // The first one marks it, the second one takes it.
+            await Key("Enter");
+            await Key("Enter");
+            await Until(() => Services.Game.State.Screen != "bag", () => "the bag closes");
+            await Key("Digit1");
+        },
+        ["map.add"] = () => AddSpot("""{"show": "always"}"""),
+        ["map.to"] = async () => await OfLast("rowl.hotspot", "/data/to", $"\"{await Called("Template.Map.Three")}\""),
+        ["map.back"] = async () =>
+        {
+            var (outline, home) = (await Outline(), await Called("Template.Map.Map"));
+            await Write(script => script.AddExit(home, SceneScript.NewId()), at: outline.Scenes.ToList().FindIndex(one => one.Title == Words.Get("Template.Map.Three")));
+        },
+        ["map.when"] = async () => await OfLast("rowl.hotspot", "/data/when", $"\"{(await Outline()).Variables[0].Name}\""),
+        ["map.lock"] = () => OfLast("rowl.hotspot", "/data/if_false", "\"locked\""),
+        ["map.play"] = Start,
+        ["map.all"] = async () =>
+        {
+            foreach (var place in new[] { 1, 2, 3 })
+            {
+                await Press(place);
+                await Until(() => Services.Game.State.Scene != Services.Selection.Scene || room.IsDone, () => $"place {place}");
+                await Task.Delay(300);
+            }
+        },
+        ["messages.turn"] = async () =>
+        {
+            await Do("""{"do": "add_chat", "name": "Kişi"}""");
+            var chat = (await Outline()).Chats[0].Id;
+            await Write(script => script.Chat(Line(script).Key, chat, SceneScript.NewId(), "Mesajlar"), at: await At("Template.Messages"));
+        },
+        ["messages.me"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Chats[0].Id, "/me", $"\"{(await Outline()).Characters.Single(one => one.Name == Words.Get("Template.Me")).Id}\"")),
+        ["messages.write"] = async () =>
+        {
+            var (at, outline) = (await At("Template.Messages"), await Outline());
+            await AddLine("Evet.", new Teller(outline.Characters.Single(one => one.Name == Words.Get("Template.Me")).Id, ""), at);
+            await AddLine("Geliyor musun?", new Teller(outline.Characters.Single(one => one.Name == Words.Get("Template.Ada")).Id, ""), at);
+        },
+        ["messages.picture"] = async () => await OfStart("rowl.dialogue", "/data/lines/0/picture", $"\"{await Asset("", "image")}\""),
+        ["messages.play"] = Start,
+        ["messages.answer"] = () => Play(first: true),
+        ["meter.make"] = () => Do("""{"do": "add_variable", "name": "yakinlik", "type": "int"}"""),
+        ["meter.add"] = async () => await Do($$"""{"do": "add_component", "object": "{{Services.Selection.Object}}", "component": {"type": "rowl.set_variables", "data": {} } }"""),
+        ["meter.value"] = async () =>
+        {
+            // Without an amount nothing grows, so the lesson still waits.
+            var number = (await Outline()).Variables[0].Id;
+            await Set("rowl.set_variables", "/data/ops", $$"""[{"var": "{{number}}", "op": "add"}]""");
+            await Task.Delay(300);
+            Assert.False(room.IsDone);
+            Assert.Equal("value", room.Step?.Id);
+            await Set("rowl.set_variables", "/data/ops", $$"""[{"var": "{{number}}", "op": "add", "value": 1}]""");
+        },
+        ["meter.take"] = () => Do("""{"do": "add_screen", "name": "hud", "like": "hud"}"""),
+        ["meter.part"] = async () => await Do($$"""{"do": "insert", "target": "{{await Hud()}}", "path": "/root/children", "value": {"id": "{{SceneScript.NewId()}}", "type": "meter", "with": {"value": "{time_left}", "from": 0, "to": 1}, "layout": {"left": 32, "top": 32, "width": 320, "height": 20} } }"""),
+        ["meter.bind"] = async () =>
+        {
+            await Services.Commands.DispatchAsync(new SetFieldCommand(await Hud(), "/root/children/1/with/to", "5"));
+            await Services.Commands.DispatchAsync(new SetFieldCommand(await Hud(), "/root/children/1/with/value", "\"{var_yakinlik}\""));
+        },
+        ["meter.play"] = Start,
+        ["meter.watch"] = () => Play(first: true),
         ["richtext.bold"] = () => Say("Fener <b>söndü</b>."),
         ["richtext.wave"] = () => Say("<wave speed=2 amplitude=6>Deniz çağırıyor</wave>"),
         ["mixer.ambience"] = async () => await AddToScene("rowl.ambience", $$"""{"track": "{{await Asset("sea", "audio")}}"}"""),
@@ -397,6 +481,35 @@ public sealed class LessonTests : IDisposable
         ["template.choose"] = () => Play(first: true),
         ["template.stop"] = Stop,
     };
+
+    /// <summary>The scene with this name.</summary>
+    private async Task<string> Called(string title) => (await Outline()).Scenes.Single(one => one.Title == Words.Get(title)).Id;
+
+    private async Task<int> At(string title) => (await Outline()).Scenes.ToList().FindIndex(one => one.Title == Words.Get(title));
+
+    private async Task<string> Hud() => (await Services.Project.ScreensAsync()).Single(one => one.Name == "hud").Id!;
+
+    private async Task AddSpot(string data) =>
+        await Do($$"""{"do": "add_object", "scene": "{{(await Outline()).Project!.StartScene}}", "name": "Alan", "components": [{"type": "rowl.transform", "data": {"position": [1300, 250], "size": [360, 360]} }, {"type": "rowl.hotspot", "data": {{data}} }]}""");
+
+    private async Task<List<JsonNode>> InStart(string type) => [.. ((JsonArray)(await Services.Project.WrittenAsync((await Outline()).Project!.StartScene!))!["objects"]!)
+        .SelectMany(one => (JsonArray)one!["components"]!).Where(one => (string?)one!["type"] == type).OfType<JsonNode>()];
+
+    private async Task OfStart(string type, string path, string json) => await Services.Commands.DispatchAsync(new SetFieldCommand((string)(await InStart(type))[0]["id"]!, path, json));
+
+    private async Task OfLast(string type, string path, string json) => await Services.Commands.DispatchAsync(new SetFieldCommand((string)(await InStart(type))[^1]["id"]!, path, json));
+
+    /// <summary>Goes past the lines until the game waits for somebody to press a place, and presses it.</summary>
+    private async Task Press(int place)
+    {
+        var (game, start, step) = (Services.Game, (await Outline()).Project!.StartScene, room.Step);
+        await Until(() => game.State.Running, () => "the game");
+        for (var tries = 0; tries < 40 && (game.State.Scene != start || tries < 4) && room.Step == step && !room.IsDone; tries++)
+        {
+            await Key("Enter");
+        }
+        await Key($"Digit{place}");
+    }
 
     private async Task Pick()
     {
@@ -530,7 +643,7 @@ public sealed class LessonTests : IDisposable
             room.Leave();
             Assert.Null(Named<LessonDialog>());
         }
-        Assert.Equal(LessonBook.All.Count, room.DoneCount);
+        Assert.True(only is not null || LessonBook.All.Count == room.DoneCount);
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
@@ -544,10 +657,11 @@ public sealed class LessonTests : IDisposable
             Click(Named<Border>("LessonCard")!.GetVisualDescendants().OfType<Button>().First(one => ToolTip.GetTip(one) as string == Words.Get("Lesson.Unfold")));
             window.UpdateLayout();
         }
-        Click(Named<Button>("Goal-made")!);
+        var asked = step.Goals.FirstOrDefault(one => one.Id == "made") ?? step.Goals[^1];
+        Click(Named<Button>($"Goal-{asked.Id}")!);
         window.UpdateLayout();
         Look($"lesson-{width}-{name}-hint");
-        Assert.Contains(lesson.HintOf(step.Goals.Single(one => one.Id == "made")), Named<TextBlock>("LessonHint")!.Text, StringComparison.Ordinal);
+        Assert.Contains(lesson.HintOf(asked), Named<TextBlock>("LessonHint")!.Text, StringComparison.Ordinal);
         if (lesson.Id == "third")
         {
             await Write(script => script.AddOption(null, SceneScript.NewId(), SceneScript.NewId()));
@@ -566,6 +680,10 @@ public sealed class LessonTests : IDisposable
             await Start();
             await PlayToTheEnd();
         }
+        else if (Missions.TryGetValue(lesson.Id, out var does))
+        {
+            await does();
+        }
         else
         {
             Assert.DoesNotContain("given", room.Reached);
@@ -581,9 +699,33 @@ public sealed class LessonTests : IDisposable
         }
         window.UpdateLayout();
         Look($"lesson-{width}-{name}-there");
-        Assert.False(room.IsDone);
+        Assert.Equal(open.Count == step.Goals.Count && open.All(room.Reached.Contains), room.IsDone);
         room.Forward();
     }
+
+    private Dictionary<string, Func<Task>> Missions => new()
+    {
+        ["locked"] = async () =>
+        {
+            await Do("""{"do": "add_item", "name": "Anahtar"}""");
+            await Do("""{"do": "add_variable", "name": "cicek", "type": "bool"}""");
+            var (key, plant, way) = ((await Outline()).Items[0].Id, await Called("Template.Plant"), await Called("Template.Outside"));
+            await Do($$"""{"do": "add_object", "scene": "{{plant}}", "name": "Bil", "components": [{"type": "rowl.set_variables", "data": {"ops": [{"var": "{{(await Outline()).Variables.Single(one => one.Name == "cicek").Id}}", "op": "set", "value": true}]} }]}""");
+            await AddSpot($$"""{"text": "Çiçek", "to": "{{plant}}"}""");
+            await AddSpot($$"""{"text": "Çekmece", "gives": "{{key}}", "stays": true, "when": "cicek", "if_false": "locked", "locked_hint": "Sıkışmış."}""");
+            await AddSpot($$"""{"text": "Kapı", "to": "{{way}}", "item": "{{key}}", "by_itself": true, "locked_hint": "Kilitli."}""");
+            await AddSpot($$"""{"text": "Pencere", "to": "{{plant}}"}""");
+            await Until(() => room.Reached.Count == 4, () => $"locked: {string.Join(' ', room.Reached)}");
+            await Start();
+            await Press(1);
+            await Task.Delay(300);
+            await Press(2);
+            await Task.Delay(300);
+            await Key("Digit2");
+            await Until(() => Services.Game.State.Scene == way, () => $"the way out, not {Services.Game.State}");
+            await PlayToTheEnd();
+        },
+    };
 
     [AvaloniaFact]
     public async Task Lessons_are_found_where_the_projects_are_and_in_a_list()

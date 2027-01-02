@@ -208,6 +208,73 @@ public static class LessonBook
             Do("zoom", Panel.Motion, null, (now, then) => now.Story.As("rowl.camera") != then.Story.As("rowl.camera")),
         ]) { Brings = [Panel.Objects], After = ["scenes"] },
 
+        // Games in which one does more than read.
+        new("search", "C", 6, LessonNeeds.None,
+        [
+            Look("why", Panel.Scene),
+            Do("add", Panel.Scene, "Scene.New", (now, then) => now.Story.Spots.Count > then.Story.Spots.Count),
+            Do("place", Panel.Scene, null, (now, then) => Places(now) != Places(then)) with { Shows = Spot() },
+            Do("name", Panel.Inspector, "Schema.Hotspot.Text", (now, then) => SpotsWith(now, "text") > SpotsWith(then, "text")) with { Beside = Panel.Scene, Shows = Spot() },
+            Do("to", Panel.Inspector, "Schema.Hotspot.To", (now, then) => SpotsWith(now, "to") > SpotsWith(then, "to")) with { Shows = Spot() },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("press", Panel.Game, null, (now, _) => now.Story.Spots.Any(one => now.Seen.Contains((string?)one.Data["to"] ?? ""))),
+            Do("hide", Panel.Inspector, "Schema.Hotspot.Show", (now, _) => now.Story.Spots.Any(one => (string?)one.Data["show"] == "never")) with { Shows = Spot() },
+            Look("aloud"),
+        ]) { Template = Template.Look, In = "scene", After = ["stage"] },
+        new("carry", "C", 8, LessonNeeds.None,
+        [
+            Do("make", Panel.Items, "Items.New", (now, then) => now.Story.Outline?.Items.Count > then.Story.Outline?.Items.Count),
+            Do("name", Panel.Inspector, "Item.Name", (now, then) => Carried(now) != Carried(then)) with { Shows = Item },
+            Do("gives", Panel.Inspector, "Schema.Hotspot.Gives|Schema.Hotspot.Stays", (now, _) => now.Story.Spots.Any(one => one.Data["gives"] is not null && (bool?)one.Data["stays"] == true)) with { Beside = Panel.Scene, Shows = Spot(one => one["to"] is null) },
+            Do("wants", Panel.Inspector, "Schema.Hotspot.Item", (now, then) => SpotsWith(now, "item") > SpotsWith(then, "item")) with { Beside = Panel.Scene, Shows = Spot(one => one["to"] is not null) },
+            Do("hint", Panel.Inspector, "Schema.Hotspot.LockedHint", (now, then) => SpotsWith(now, "locked_hint") > SpotsWith(then, "locked_hint")) with { Shows = Spot(one => one["item"] is not null) },
+            Ask("guess", 3, 1),
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("take", Panel.Game, null, (now, _) => Bag(now) > 0),
+            Do("use", Panel.Game, null, (now, _) => now.Story.Spots.Any(one => one.Data["item"] is not null && now.Seen.Contains((string?)one.Data["to"] ?? ""))),
+        ]) { Template = Template.Carry, After = ["search", "condition"] },
+        new("map", "C", 7, LessonNeeds.None,
+        [
+            Look("why", Panel.Scene),
+            Do("add", Panel.Scene, "Scene.New", (now, then) => now.Story.Spots.Count > then.Story.Spots.Count),
+            Do("to", Panel.Inspector, "Schema.Hotspot.To", (now, then) => SpotsWith(now, "to") > SpotsWith(then, "to")) with { Beside = Panel.Scene, Shows = Spot() },
+            Do("back", Panel.Script, "Script.End", (now, then) => now.Story.Ways > then.Story.Ways && now.Story.Start is { } start && now.Story.Spots.All(one => LeadsTo(now, (string?)one.Data["to"], start))) with { Shows = Astray },
+            Do("when", Panel.Inspector, "Schema.Hotspot.When", (now, then) => SpotsWith(now, "when") > SpotsWith(then, "when")) with { Beside = Panel.Scene, Shows = Spot() },
+            Do("lock", Panel.Inspector, "Schema.Hotspot.IfFalse", (now, _) => now.Story.Spots.Any(one => !string.IsNullOrEmpty((string?)one.Data["when"]) && (string?)one.Data["if_false"] == "locked")) with { Shows = Spot(one => !string.IsNullOrEmpty((string?)one["when"])) },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("all", Panel.Game, null, (now, _) => now.Story.Spots.All(one => now.Seen.Contains((string?)one.Data["to"] ?? ""))),
+        ]) { Template = Template.Map, In = "scene", After = ["search", "condition"] },
+        new("messages", "C", 6, LessonNeeds.None,
+        [
+            Do("turn", Panel.Script, "Script.Line", (now, _) => now.Story.Parts.Any(one => one.Chat is not null)) with { Beside = Panel.Scene },
+            Do("me", Panel.Inspector, "Chat.Me", (now, _) => now.Story.Chats.Any(one => one["me"] is not null)) with { Beside = Panel.Scene, Shows = Chat },
+            Do("write", Panel.Script, "Script.End", (now, then) => Messages(now) >= Messages(then) + 2) with { Beside = Panel.Scene, Shows = LastMessage },
+            Do("picture", Panel.Inspector, "Schema.Dialogue.Lines.Picture", (now, _) => now.Story.Of("rowl.dialogue").Any(one => (one["lines"] as JsonArray)?.Any(line => line?["picture"] is not null) == true)) with { Beside = Panel.Scene, Shows = Message },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("answer", Panel.Game, null, (now, _) => now.Chosen > 0),
+        ]) { Template = Template.Talk, After = ["choice"] },
+        new("meter", "C", 8, LessonNeeds.None,
+        [
+            Look("why"),
+            Do("make", Panel.Variables, "Variables.New", (now, then) => Numbers(now) > Numbers(then)),
+            Do("add", Panel.Inspector, "Inspector.AddComponent", (now, then) => now.Story.Count("rowl.set_variables") > then.Story.Count("rowl.set_variables")) with { Shows = Helped },
+            Do("value", Panel.Inspector, "Schema.SetVariables.Ops.Var#|Schema.SetVariables.Ops", (now, _) => Raises(now)) with { Shows = Setter },
+            Do("take", Panel.Screens, "WhichScreen|Screens.Take", (now, _) => now.Story.Screens.ContainsKey("hud")),
+            Do("part", Panel.Screens, "Screens.NewPart", (now, _) => Meters(now).Any()),
+            Do("bind", Panel.Inspector, "Part.value", (now, _) => Meters(now).Any(one => ShowsNumber(now, one) && one["with"]?["to"]?.ToString() == "5")) with { Beside = Panel.Screens, Shows = Meter },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("watch", Panel.Game, null, (now, _) => now.Game.Variables.Any(one => one.Value is JsonValue value && value.TryGetValue(out double amount) && amount > 0)),
+        ]) { Template = Template.Closer, Brings = [Panel.Scenes, Panel.Scene], After = ["variables", "screens"] },
+        new("locked", "C", 15, LessonNeeds.None,
+        [
+            Mission(
+                new("spots", (now, _) => now.Story.Spots.Count > 3),
+                new("item", (now, _) => now.Story.Spots.Any(one => one.Data["gives"] is { } found && now.Story.Spots.Any(two => (string?)two.Data["item"] == (string?)found))),
+                new("second", (now, _) => now.Story.Spots.Any(one => !string.IsNullOrWhiteSpace((string?)one.Data["when"])) && Sets(now) > 0),
+                new("hints", (now, _) => now.Story.Spots.Where(one => one.Data["item"] is not null || !string.IsNullOrWhiteSpace((string?)one.Data["when"])).ToList() is { Count: > 1 } shut && shut.All(one => !string.IsNullOrWhiteSpace((string?)one.Data["locked_hint"]))),
+                new("out", (now, _) => now.Game.Over && now.Story.Spots.Any(one => one.Data["item"] is not null && now.Seen.Contains((string?)one.Data["to"] ?? "")), Stays: true)),
+        ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, Template = Template.Look, After = ["carry"] },
+
         // How a story is told.
         new("richtext", "B", 4, LessonNeeds.None,
         [
@@ -364,7 +431,58 @@ public static class LessonBook
         where (part?["data"]?["options"] as JsonArray)?.Any(option => !string.IsNullOrWhiteSpace((string?)option?["when"])) == true
         select new LessonFocus((string?)scene["id"], (string?)one?["id"])).ToList() is var all && all.Any(one => one.Object == now.Object) ? null : all.FirstOrDefault();
 
+    /// <summary>The newest place that can be chosen, or the newest of a kind; whatever else is selected, it is about this one.</summary>
+    private static Func<LessonSight, LessonFocus?> Spot(Func<JsonObject, bool>? what = null) => now =>
+        now.Story.Spots.Where(one => what?.Invoke(one.Data) != false).Select(one => one.Where).ToList() is [.., var last] all && all.All(one => one.Object != now.Object) ? last : null;
+
+    private static LessonFocus? Item(LessonSight now) => now.Story.Outline?.Items is not [.., var last] items || items.Any(one => one.Id == now.File) ? null : new(File: last.Id);
+
+    private static LessonFocus? Chat(LessonSight now) => now.Story.Outline?.Chats is not [.., var last] chats || chats.Any(one => one.Id == now.File) ? null : new(File: last.Id);
+
+    private static LessonFocus? LastMessage(LessonSight now) => now.Story.Where(one => one is { Kind: PartKind.Line, Chat: not null }) is { } last && last.Line != now.Line ? last : null;
+
+    /// <summary>Any message will do for a picture.</summary>
+    private static LessonFocus? Message(LessonSight now) => now.Story.Parts.Any(one => one.Key == now.Line && one.Chat is not null) ? null : LastMessage(now);
+
+    private static LessonFocus? Meter(LessonSight now) =>
+        (from screen in now.Story.Screens
+         let whole = JsonNode.Parse(screen.Value)
+         from part in StorySight.Inside(whole?["root"] as JsonObject)
+         where (string?)part["type"] == "meter" && (string?)part["id"] != now.Part
+         select new LessonFocus(File: (string?)whole?["id"], Part: (string?)part["id"])).LastOrDefault();
+
+    /// <summary>A place from which nobody comes back.</summary>
+    private static LessonFocus? Astray(LessonSight now) =>
+        now.Story.Start is { } start && now.Story.Spots.Select(one => (string?)one.Data["to"]).FirstOrDefault(to => to is not null && !LeadsTo(now, to, start)) is { } lost && lost != now.Scene ? new(lost) : null;
+
+    /// <summary>What is said in the scene that the first option leads to.</summary>
+    private static LessonFocus? Helped(LessonSight now)
+    {
+        var scene = now.Story.FirstOptions.Select(one => one.To).FirstOrDefault();
+        return scene is null || (now.Scene == scene && now.Object is not null) ? null
+            : new(scene, (string?)(now.Story.Scenes.FirstOrDefault(one => (string?)one["id"] == scene)?["objects"] as JsonArray ?? [])
+                .FirstOrDefault(one => (one?["components"] as JsonArray ?? []).Any(part => (string?)part?["type"] == "rowl.dialogue"))?["id"]);
+    }
+
     // --- What the steps ask for ---
+
+    private static int SpotsWith(LessonSight now, string field) => now.Story.Spots.Count(one => !string.IsNullOrWhiteSpace((string?)one.Data[field]));
+
+    private static string Carried(LessonSight now) => string.Join('\n', now.Story.Outline?.Items.Select(one => one.Name) ?? []);
+
+    /// <summary>How much the player carries.</summary>
+    private static int Bag(LessonSight now) => (now.Game.Variables.FirstOrDefault(one => one.Name == "inventory")?.Value as JsonArray)?.Count ?? 0;
+
+    /// <summary>Messages that say something.</summary>
+    private static int Messages(LessonSight now) => now.Story.Parts.Count(one => one is { Kind: PartKind.Line, Chat: not null } && one.Text.Trim().Length > 0);
+
+    private static int Numbers(LessonSight now) => now.Story.Outline?.Variables.Count(one => one.Type is "int" or "float" && !one.Name.StartsWith(Words.Get($"Variables.Called.{one.Type}"), StringComparison.Ordinal)) ?? 0;
+
+    private static IEnumerable<JsonObject> Meters(LessonSight now) => now.Story.PartsOfScreens.Where(one => (string?)one["type"] == "meter");
+
+    /// <summary>Whether a bar follows a number of the story. With a slip in the name it would stay empty.</summary>
+    private static bool ShowsNumber(LessonSight now, JsonObject meter) =>
+        now.Story.Outline?.Variables.Any(one => one.Type is "int" or "float" && meter["with"]?["value"]?.ToString().Trim() == $"{{var_{one.Name}}}") == true;
 
     /// <summary>Where the options lead that came after the first two.</summary>
     private static IEnumerable<string> NewWays(LessonSight now) => now.Story.FirstOptions.Skip(2).Select(one => one.To).OfType<string>();
@@ -383,6 +501,11 @@ public static class LessonBook
     /// <summary>How many variables are really changed somewhere.</summary>
     private static int Sets(LessonSight now) =>
         now.Story.Of("rowl.set_variables").Sum(one => (one["ops"] as JsonArray)?.Count(what => !string.IsNullOrEmpty((string?)what?["var"]) && what?["value"] is JsonValue value && !(value.TryGetValue(out bool isSo) && !isSo)) ?? 0);
+
+    /// <summary>Whether a number grows somewhere. Without an amount it would stay as it is, and the bar empty.</summary>
+    private static bool Raises(LessonSight now) =>
+        now.Story.Of("rowl.set_variables").Any(one => (one["ops"] as JsonArray)?.Any(what =>
+            (string?)what?["op"] == "add" && !string.IsNullOrEmpty((string?)what["var"]) && what["value"] is JsonValue value && value.TryGetValue(out double amount) && amount > 0) == true);
 
     private static IEnumerable<string?> SetIn(LessonSight now) => now.Story.Scenes
         .Where(scene => (scene["objects"] as JsonArray ?? []).Any(one => (one?["components"] as JsonArray ?? []).Any(part => (string?)part?["type"] == "rowl.set_variables"))).Select(scene => (string?)scene["id"]);

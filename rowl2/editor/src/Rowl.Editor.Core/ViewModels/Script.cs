@@ -946,11 +946,11 @@ public sealed partial class ScriptViewModel : PanelViewModel, IDoes
         Words.Fold(query).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => Words.Fold(name).Contains(word, StringComparison.Ordinal));
 
     /// <summary>Everything that can stand here, or be done with what stands here.</summary>
-    /// <param name="slash">Whether it was asked for with a slash, which is written when nothing is chosen.</param>
-    public void Offer(ScriptRow row, bool slash = false) => Pick("Script.Menu", query => Offers(row, query), slash ? () =>
+    /// <param name="typed">What asked for it, which is written when nothing is chosen.</param>
+    public void Offer(ScriptRow row, string? typed = null) => Pick("Script.Menu", query => Offers(row, query), typed is not null ? () =>
     {
         Go(row.Part.Key, -1);
-        row.Text += "/";
+        row.Text += typed;
     }
     : () => Go(row.Part.Key, -1));
 

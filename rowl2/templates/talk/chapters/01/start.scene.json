@@ -1,0 +1,125 @@
+{
+  "format": "rowl.scene/1",
+  "id": "abc31a24-56bc-52ec-985a-1faffc3da908",
+  "title": "@Template.Messages",
+  "chapter": "755561cc-7092-5ae1-9c43-06e4cc8362da",
+  "objects": [
+    {
+      "id": "92959444-aa0d-59a2-990e-2742fe7e2958",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "3cdf7781-5128-58d8-a8ab-577d9a71e491",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "243e914b-d28f-5573-b5ad-060e5bdf5884",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-1.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "4e421798-85bb-59c8-9847-0027e0bea438",
+      "name": "@Template.Choice",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "954cc58f-ddc2-5b5b-a66f-cab92c496aca",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              560,
+              300
+            ],
+            "size": [
+              800,
+              400
+            ],
+            "layer": 10
+          }
+        },
+        {
+          "id": "c75e5ee6-9d20-5774-a687-81908f697f3a",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "f6226d96-53a6-5950-b7cf-003456445a37",
+                "content_id": "7ef60213-8205-5eae-a2ea-e481854e1494",
+                "text": "@Template.PhoneGo",
+                "to": "d7dc117b-84fc-5ec0-ade8-cf3be7d697fd"
+              },
+              {
+                "id": "5a1494bd-e9f7-5fb5-8912-66eae80e9c9e",
+                "content_id": "a1631ae7-e79a-51c6-a0b1-875341bb99c0",
+                "text": "@Template.PhoneStay",
+                "to": "3634ef3f-a9f1-51d2-9033-274d1d6fb25e"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "49d0ab45-a9a4-53e0-9624-a1b0bd50b31e",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "13f051d3-3131-5398-8f2a-d957ede7b627",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "cd66e3c3-9f7f-5ac7-89c0-46d2ca6d2e68",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "90439d37-cabd-5424-afc3-7c9b12e35fef",
+                "text": "@Template.PhoneAwake",
+                "speaker_character": "f589fe9c-13cf-5c61-aa47-0e02e77fe091"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

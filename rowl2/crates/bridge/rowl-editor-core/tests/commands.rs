@@ -2119,6 +2119,27 @@ fn a_variable_has_another_name_everywhere() {
         (&part["text"], &part["when"]),
         (&json!("{var_gold} {coin}"), &json!("var_gold > 0 and coin"))
     );
+    // A screen that asks for what nobody has made stays empty, so somebody has to say it.
+    let empty = |book: &mut Book| -> Vec<Json> {
+        let all = book.ask(json!({"ask": "problems"}));
+        let all = all.as_array().unwrap().iter();
+        let ours = all.filter(|one| one["code"] == "editor.nothing_to_show");
+        ours.map(|one| json!([one["what"], one["at"]])).collect()
+    };
+    assert!(empty(&mut book).is_empty());
+    for (path, value) in [
+        ("/root/children/0/text", "{var_gol} {coin}"),
+        ("/root/children/0/when", "var_silver > 0 and var_gold > 1"),
+    ] {
+        book.run(json!({"do": "set", "target": screen, "path": path, "value": value}));
+    }
+    let found = empty(&mut book);
+    assert_eq!(found.len(), 2);
+    assert!(found.contains(&json!(["gol", "/text"])));
+    assert!(found.contains(&json!(["silver", "/when"])));
+    for _ in 0..2 {
+        book.run(json!({"do": "undo"}));
+    }
     assert_eq!(
         book.at("file:locales/tr.json")["entries"][line]["text"],
         "{gold} para"

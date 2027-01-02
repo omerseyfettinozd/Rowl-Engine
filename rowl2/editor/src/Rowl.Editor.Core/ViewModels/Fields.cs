@@ -327,6 +327,11 @@ internal interface IFieldHost
     /// <summary>Shows what is in the project now.</summary>
     void Read();
 
+    /// <summary>
+    /// Which reading this is; 0 for a host that throws away by itself what was read before the last change.
+    /// </summary>
+    int Reading => 0;
+
     /// <summary>Changes a list. What still waits in other rows is not sent any more.</summary>
     void Run(JsonObject command);
 }
@@ -346,6 +351,8 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
     private bool taking;
     private bool sending;
     private bool joins;
+    /// <summary>The reading that had begun when the last change arrived, and may not know it.</summary>
+    private int older;
     private (string? Json, string Text)? waiting;
     /// <summary>What is written in the field is nothing that could be sent.</summary>
     private bool wrong;
@@ -484,6 +491,12 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
         var written = Written(value);
         if (sending || Error is not null && Same(written, taken))
         {
+            return;
+        }
+        if (older > 0 && older == host.Reading)
+        {
+            // This was read before the last letters arrived, and would take them away.
+            host.Read();
             return;
         }
         taking = true;
@@ -801,6 +814,7 @@ public sealed partial class FieldViewModel : ObservableObject, ILongText
             }
         }
         sending = false;
+        older = host.Reading;
         if ((unset || Kind == FieldKind.Pick) && Error is null)
         {
             // Only the project knows what it is now.

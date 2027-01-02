@@ -47,7 +47,7 @@ public sealed record LessonStep(string Id, string? Panel, string? At, Func<Lesso
 public sealed record LessonGoal(string Id, Func<LessonSight, LessonSight, bool>? Done, bool Stays = false);
 
 /// <summary>Something to select.</summary>
-public sealed record LessonFocus(string? Scene = null, string? Object = null, string? Line = null, string? File = null);
+public sealed record LessonFocus(string? Scene = null, string? Object = null, string? Line = null, string? File = null, string? Part = null);
 
 /// <summary>How a lesson teaches.</summary>
 public enum LessonKind
@@ -90,6 +90,9 @@ public sealed partial record Lesson(string Id, string Way, int Minutes, LessonNe
 
     /// <summary>Panels that no step is about, but without which nobody would see what they do.</summary>
     public IReadOnlyList<string> Brings { get; init; } = [];
+
+    /// <summary>The workspace that it begins in, if that is not the one in which most of it is done.</summary>
+    public string? In { get; init; }
 
     public string Title => Words.Get($"Lesson.{Id}");
 

@@ -210,7 +210,7 @@ public sealed class ScriptTests : IDisposable
     public void The_player_chooses_where_it_goes_on() => Write(async (shell, script) =>
     {
         var start = script.Scene;
-        script.Offer(script.Rows[1], slash: true);
+        script.Offer(script.Rows[1], "/");
         Choose("seçim");
         var option = script.Current!;
         Assert.Equal(PartKind.Option, option.Kind);

@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "eabb1c85-8339-5a17-8af1-2d0c494406d4",
+      "name": "@Template.Map.Variable",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

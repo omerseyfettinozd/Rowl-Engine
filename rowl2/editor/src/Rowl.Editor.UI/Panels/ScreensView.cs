@@ -48,7 +48,7 @@ public sealed class ScreensView : UserControl
         writing = new InlineName(above);
         AutomationProperties.SetLiveSetting(told, AutomationLiveSetting.Polite);
 
-        which = new Button { Classes = { "ghost" }, MaxWidth = 280, Content = new DockPanel { HorizontalSpacing = 6, Children = { Docked(new Icon { Kind = "Down", Size = 12 }, Dock.Right), whichText } } };
+        which = new Button { Name = "WhichScreen", Classes = { "ghost" }, MaxWidth = 280, Content = new DockPanel { HorizontalSpacing = 6, Children = { Docked(new Icon { Kind = "Down", Size = 12 }, Dock.Right), whichText } } };
         which.Click += (_, _) => OfferMenu.Show(which, model.Screens(), model.KeysOf);
         states = new Button { Classes = { "tab" }, Content = Words.Get("Screens.States") };
         ToolTip.SetTip(states, Words.Get("Screens.StatesHint"));

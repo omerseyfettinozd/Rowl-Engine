@@ -21,6 +21,10 @@ public sealed record ProjectOutline(
     public IReadOnlyList<TrackEntry> Tracks { get => field ?? []; init; }
 
     public IReadOnlyList<EndingEntry> Endings { get => field ?? []; init; }
+
+    /// <summary>Whether this is something that other parts of the project show by its name.</summary>
+    public bool Names(string id) => Scenes.Any(one => one.Id == id) || Chapters.Any(one => one.Id == id) || Characters.Any(one => one.Id == id) || Styles.Any(one => one.Id == id)
+        || Variables.Any(one => one.Id == id) || Items.Any(one => one.Id == id) || Chats.Any(one => one.Id == id);
 }
 
 public sealed record ProjectInfo(string Id, string Name, string? StartScene, IReadOnlyList<int> Resolution);

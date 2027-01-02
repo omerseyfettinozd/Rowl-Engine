@@ -404,6 +404,9 @@ public sealed partial class SceneViewModel : PanelViewModel, IDoes, IPictures
     /// <summary>The places that can be chosen; nothing else shows where they are.</summary>
     public IEnumerable<Thing> Spots => Things.Where(one => ObjectOf(one.Id) is { } item && PartOf(item, "rowl.hotspot") is not null);
 
+    /// <summary>What players read of a place; without it what the author calls it.</summary>
+    public string NameOfSpot(string id) => ObjectOf(id) is { } item && PartOf(item, "rowl.hotspot")?["data"] is JsonObject data && Text(data, "text") is { Length: > 0 } text ? text : NameOf(id);
+
     /// <summary>It can only be selected where all objects are listed, and it stays where it is.</summary>
     public bool IsLocked(string id) => ObjectOf(id)?["locked"] is JsonValue value && value.TryGetValue<bool>(out var locked) && locked;
 

@@ -143,7 +143,7 @@ internal sealed class RowBar : Border
         AutomationProperties.SetName(this, Words.Get("Script.More"));
         who = Add("Person", "Script.Speaker", script.OfferTellers);
         face = Add("UserEdit", "Script.Expression", script.OfferExpressions);
-        Add("Plus", "Script.Insert", row => script.Offer(row, slash: true));
+        Add("Plus", "Script.Insert", row => script.Offer(row));
         Add("Trash", "Script.RemoveShort", script.Remove).Classes.Add("danger");
         Child = all;
         IsVisible = false;
@@ -407,11 +407,14 @@ internal sealed class ScriptRowView : UserControl
         {
             return;
         }
+        var old = shown;
         shown = now;
-        if (now == "/" && row.Text.Length == 0 && row.Kind is PartKind.Line or PartKind.Option)
+        // Within a word it is a letter like any other, as in "and/or".
+        if (row.Kind is PartKind.Line or PartKind.Option && now.Length == old.Length + 1 && now[..^1] == old && (now == "/" || (now.EndsWith(" /", StringComparison.Ordinal) && row.Kind == PartKind.Line)))
         {
-            text.Text = shown = "";
-            script.Offer(row, slash: true);
+            var typed = now == "/" ? "/" : " /";
+            text.Text = shown = row.Text = now[..^typed.Length];
+            script.Offer(row, typed);
             return;
         }
         row.Text = now;

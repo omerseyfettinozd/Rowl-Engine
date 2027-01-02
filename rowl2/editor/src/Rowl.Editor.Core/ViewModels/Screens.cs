@@ -111,6 +111,10 @@ public sealed partial class ScreensViewModel : TreeViewModel, IPictures
         if (Services.Selection.Take(BuiltInPanels.Screens, id => Of(id) is not null) is { } subject)
         {
             Choose(Of(subject.Id)!);
+            if (subject.Part.Length > 0)
+            {
+                Want(subject.Part);
+            }
         }
     }
 

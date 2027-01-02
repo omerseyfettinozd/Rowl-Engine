@@ -70,6 +70,25 @@ fn in_code(code: &str, from: &str, to: &str) -> Option<String> {
     found.then_some(new)
 }
 
+/// The variables that a text of a screen asks for, without what their names begin with there.
+pub(crate) fn asked_by_screen(text: &str, code: bool) -> Vec<&str> {
+    let mut names = Vec::new();
+    if code {
+        each_piece(text, |piece| {
+            if matches!(piece.kind, Kind::Word { is_own: true }) {
+                names.extend(piece.text.strip_prefix(IN_SCREENS));
+            }
+        });
+    } else {
+        let inside = text
+            .split('{')
+            .skip(1)
+            .filter_map(|one| one.split_once('}'));
+        names.extend(inside.filter_map(|(name, _)| name.trim().strip_prefix(IN_SCREENS)));
+    }
+    names
+}
+
 impl Work<'_> {
     fn variable(&self, id: Id) -> Result<(Place, Variable), EditError> {
         let missing = || EditError::NotFound(format!("the variable {id}"));

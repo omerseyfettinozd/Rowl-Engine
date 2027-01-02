@@ -173,10 +173,10 @@ public sealed partial class LessonTests : IDisposable
                     foreach (var goal in step.Goals)
                     {
                         keys.AddRange([$"Lesson.{lesson.Id}.{goal.Id}", $"Lesson.{lesson.Id}.{goal.Id}.Hint"]);
-                        Assert.DoesNotContain('{', lesson.TextOf(goal) + lesson.HintOf(goal));
+                        Assert.DoesNotMatch(@"\{[A-Z]", lesson.TextOf(goal) + lesson.HintOf(goal));
                     }
-                    Assert.DoesNotContain('{', lesson.TextOf(step));
-                    Assert.DoesNotContain('{', lesson.TaskOf(step) ?? "");
+                    Assert.DoesNotMatch(@"\{[A-Z]", lesson.TextOf(step));
+                    Assert.DoesNotMatch(@"\{[A-Z]", lesson.TaskOf(step) ?? "");
                 }
                 foreach (var key in keys)
                 {
@@ -350,7 +350,7 @@ public sealed partial class LessonTests : IDisposable
             }
         }
         // These ask how something is, and not whether it became different.
-        Assert.Equal("play.stop play.redo panels.back template.stop tryout.stop settings.close", string.Join(' ', done));
+        Assert.Equal("scenes.return play.stop play.redo panels.back template.stop tryout.stop settings.close", string.Join(' ', done));
     }, pause: 5000);
 
     [Fact]

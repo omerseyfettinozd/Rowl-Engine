@@ -38,6 +38,15 @@ public sealed class StorySight
     /// <summary>Screens that the game has of its own, as they are written.</summary>
     public IReadOnlyDictionary<string, string> Screens { get; private init; } = new Dictionary<string, string>();
 
+    /// <summary>All parts of those screens, each of them with what is in it after it.</summary>
+    public IEnumerable<JsonObject> PartsOfScreens => Screens.Values.SelectMany(one => Inside((JsonNode.Parse(one) as JsonObject)?["root"] as JsonObject));
+
+    internal static IEnumerable<JsonObject> Inside(JsonObject? part) =>
+        part is null ? [] : [part, .. (part["children"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(Inside)];
+
+    /// <summary>The conversations as they are written.</summary>
+    public IReadOnlyList<JsonObject> Chats { get; private init; } = [];
+
     /// <summary>The characters as they are written.</summary>
     public string Cast { get; private init; } = "";
 
@@ -82,6 +91,14 @@ public sealed class StorySight
                 endings.Add(written);
             }
         }
+        var chats = new List<JsonObject>();
+        foreach (var one in outline.Chats)
+        {
+            if (await project.WrittenAsync(one.Id) is JsonObject written)
+            {
+                chats.Add(written);
+            }
+        }
         var parts = scenes.ToDictionary(scene => (string)scene["id"]!, scene => (IReadOnlyList<ScriptPart>)[.. new SceneScript(scene).Parts()]);
         var languages = (await project.LanguagesAsync()).Languages.Where(one => !one.IsFirst).ToList();
         return new StorySight
@@ -92,6 +109,7 @@ public sealed class StorySight
             Parts = [.. scenes.SelectMany(scene => parts[(string)scene["id"]!])],
             PartsOf = parts,
             Endings = endings,
+            Chats = chats,
             Assets = await project.AssetsAsync(),
             Scripts = await project.ScriptsAsync(),
             Translated = (languages.Count, languages.Sum(one => one.Done)),
@@ -147,6 +165,14 @@ public sealed class StorySight
 
     /// <summary>The ids of options with a condition.</summary>
     public IEnumerable<string> Guarded => Choices.Where(one => !string.IsNullOrWhiteSpace((string?)one["when"])).Select(one => (string?)one["id"] ?? "");
+
+    /// <summary>The places in scenes that can be chosen, with the scene and the object of each.</summary>
+    public IReadOnlyList<(LessonFocus Where, JsonObject Data)> Spots => field ??=
+        [.. from scene in Scenes
+            from one in scene["objects"] as JsonArray ?? []
+            from part in one?["components"] as JsonArray ?? []
+            where (string?)part?["type"] == "rowl.hotspot"
+            select (new LessonFocus((string?)scene["id"], Object: (string?)one?["id"]), part["data"] as JsonObject ?? [])];
 
     public int Count(string type) => Of(type).Count();
 

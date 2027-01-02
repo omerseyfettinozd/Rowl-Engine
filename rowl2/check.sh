@@ -28,7 +28,7 @@ play_samples() {
   # What new projects begin with, and the sample game that one can begin with as well. Their words are not filled in, which the engine does not mind.
   for name in templates/*/ samples/frequency; do
     case $name in
-      templates/door-known/ | templates/repair/) ;;
+      templates/door-known/ | templates/repair/ | templates/look/ | templates/map/) ;;
       *) cargo run --locked -q -p rowl-storybot -- "$name" || return 1 ;;
     esac
   done
@@ -37,21 +37,23 @@ play_samples() {
   cp -r templates/door/. "$dir" && cp -r templates/door-known/. "$dir" && mkdir -p "$dir/assets" && cp -r templates/choice/assets/. "$dir/assets" && name_variables "$dir" &&
     cargo run --locked -q -p rowl-storybot -- "$dir" || { rm -rf "$dir"; return 1; }
   rm -rf "$dir"
-  check_repair
+  check_unfinished repair "bot.never_open bot.unreachable story.bad_condition story.dead_link story.no_way_on " &&
+    check_unfinished look "bot.unreachable bot.unreachable " &&
+    check_unfinished map "bot.unreachable "
 }
 # Variables need a name that is one; the editor fills the words in.
 name_variables() { LC_ALL=C find "$1" -name '*.json' -exec sed -i -E 's/@Template\.[A-Za-z]+\.Variable/door_open/g' {} +; }
-# The project of the lesson about repairing is broken on purpose: these mistakes are in it, and no others.
-check_repair() {
-  local report found dir
+# The projects of some lessons are broken or unfinished on purpose, and whoever takes them puts that right: these mistakes are in them, and no others.
+check_unfinished() {
+  local name=$1 wanted=$2 report found dir
   dir=$(mktemp -d) || return 1
-  cp -r templates/repair/. "$dir" && name_variables "$dir"
+  cp -r "templates/$name/." "$dir" && name_variables "$dir"
   report=$(cargo run --locked -q -p rowl-storybot -- "$dir")
   rm -rf "$dir"
   found=$(LC_ALL=C grep -oE '^- `[a-z_.]+`' <<<"$report" | tr -d ' `-' | LC_ALL=C sort | tr '\n' ' ')
-  [ "$found" = "bot.never_open bot.unreachable story.bad_condition story.dead_link story.no_way_on " ] || {
+  [ "$found" = "$wanted" ] || {
     echo "$report"
-    echo "templates/repair: other mistakes than the lesson is about: $found"
+    echo "templates/$name: other mistakes than the lesson is about: $found"
     return 1
   }
 }

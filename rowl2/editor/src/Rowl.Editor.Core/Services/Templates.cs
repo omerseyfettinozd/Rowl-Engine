@@ -29,6 +29,23 @@ public sealed partial record Template(string Id, string Icon)
     /// <summary>Three things in it are broken, for the lesson in which they are found.</summary>
     public static Template Broken { get; } = new("repair", "Book") { Others = [$"{Root}choice/assets/"] };
 
+    /// <summary>A room in which nothing can be chosen yet.</summary>
+    public static Template Look { get; } = new("look", "Book") { Others = [Room, $"{Root}choice/assets/"] };
+
+    /// <summary>The same room with a drawer and a door, but without a key.</summary>
+    public static Template Carry { get; } = new("carry", "Book") { Others = [Room, $"{Root}choice/assets/"] };
+
+    /// <summary>A map with two of its three places.</summary>
+    public static Template Map { get; } = new("map", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>Two people who could write to each other.</summary>
+    public static Template Talk { get; } = new("talk", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>Somebody whom the player helps or not.</summary>
+    public static Template Closer { get; } = new("closer", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    private const string Room = $"{Root}room/assets/";
+
     /// <summary>The whole game that one can look into.</summary>
     public static Template Sample => All.Single(one => one.IsSample);
 
