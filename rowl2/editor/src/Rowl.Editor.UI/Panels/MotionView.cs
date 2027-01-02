@@ -21,6 +21,9 @@ public sealed class MotionView : UserControl
     /// <summary>From here on the values have a column of their own.</summary>
     private const double Wide = 700;
 
+    /// <summary>From here on there is room for the names of the rows.</summary>
+    private const double Roomy = 460;
+
     private readonly MotionViewModel model;
     private readonly TimeScale scale = new();
     private readonly CopySceneView picture;
@@ -45,6 +48,7 @@ public sealed class MotionView : UserControl
     private readonly Dictionary<string, LaneView> lanes = [];
     private string shape = "";
     private bool? isWide;
+    private bool isRoomy;
 
     public MotionView(MotionViewModel model, ILongTextHost longText)
     {
@@ -70,6 +74,7 @@ public sealed class MotionView : UserControl
             new Offer(model.Before is null ? "Check" : "", Words.Get("Motion.FromNothing"), "", () => model.ComeFrom(null)),
         ], model.KeysOf);
         addKey = new Button { Content = DeskView.Labelled("Plus", Words.Get("Motion.AddKey")) };
+        AutomationProperties.SetName(addKey, Words.Get("Motion.AddKey"));
         addKey.Click += (_, _) => model.AddKey();
         var closer = Rows.Small("Plus", Words.Get("Motion.In"), () => scale.Zoom(1.5, scale.X(model.Time)));
         var further = Rows.Small("Minus", Words.Get("Motion.Out"), () => scale.Zoom(1 / 1.5, scale.X(model.Time)));
@@ -87,7 +92,7 @@ public sealed class MotionView : UserControl
         }
 
         // The rows
-        table = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), ColumnDefinitions = new ColumnDefinitions("170,*") };
+        table = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), ColumnDefinitions = new ColumnDefinitions("188,*") };
         var scroll = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetColumn(ruler, 1);
         Grid.SetRow(scroll, 1);
@@ -106,8 +111,8 @@ public sealed class MotionView : UserControl
         all = new Grid { Children = { picture, notice, bar, table, details } };
         notice.VerticalAlignment = VerticalAlignment.Top;
         Content = all;
-        SizeChanged += (_, size) => Arrange(size.NewSize.Width >= Wide);
-        Arrange(true);
+        SizeChanged += (_, size) => Arrange(size.NewSize.Width >= Wide, size.NewSize.Width >= Roomy);
+        Arrange(true, true);
         KeyDown += (_, pressed) =>
         {
             if (pressed is { Key: Key.Space, KeyModifiers: KeyModifiers.None } && pressed.Source is not (TextBox or Button or ComboBox))
@@ -118,16 +123,16 @@ public sealed class MotionView : UserControl
         };
     }
 
-    private void Arrange(bool wide)
+    private void Arrange(bool wide, bool roomy)
     {
-        if (wide == isWide)
+        if (wide == isWide && roomy == isRoomy)
         {
             return;
         }
-        isWide = wide;
+        (isWide, isRoomy) = (wide, roomy);
         all.RowDefinitions = new RowDefinitions(wide ? "5*,Auto,4*" : "3*,Auto,3*,2*");
         all.ColumnDefinitions = new ColumnDefinitions(wide ? "*,300" : "*");
-        table.ColumnDefinitions = new ColumnDefinitions(wide ? "170,*" : "112,*");
+        table.ColumnDefinitions = new ColumnDefinitions(roomy ? "188,*" : "112,*");
         Grid.SetRow(bar, 1);
         Grid.SetRow(table, 2);
         Grid.SetColumnSpan(table, wide ? 2 : 1);
@@ -215,7 +220,7 @@ public sealed class MotionView : UserControl
     {
         // The same rows stay, so that nobody loses the key they are dragging.
         var now = string.Join('\n', model.Groups.Select(group => $"{group.Object} {group.Name} {string.Join(' ', group.Lanes.Select(lane => lane.Id + lane.Kind + lane.Channel))}"));
-        if (now != shape)
+        if (now != shape && !lanes.Values.Any(one => one.IsPressed))
         {
             shape = now;
             var focused = lanes.FirstOrDefault(one => one.Value.IsFocused).Key;
@@ -235,7 +240,7 @@ public sealed class MotionView : UserControl
         {
             foreach (var lane in group.Lanes)
             {
-                lanes[lane.Id].Show(group, lane);
+                lanes.GetValueOrDefault(lane.Id)?.Show(group, lane);
             }
         }
         curve.Show(model.Easing);
@@ -275,6 +280,8 @@ public sealed class MotionView : UserControl
         var name = MotionViewModel.NameOf(lane);
         var view = new LaneView(model, scale, group, lane);
         lanes[lane.Id] = view;
+        // Other rows may have been left out while somebody dragged a key.
+        view.Released += Show;
         var label = new Button { Classes = { "row" }, Content = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis }, Margin = new Thickness(18, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(label, $"{MotionViewModel.NameOf(group)}: {name}");
         ToolTip.SetTip(label, name);

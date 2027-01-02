@@ -21,7 +21,7 @@ public sealed class GameView : UserControl
     /// <summary>With less room what is watched is below the game.</summary>
     private const double Wide = 640;
 
-    /// <summary>In a smaller panel the game needs the room, unless the author wants to watch.</summary>
+    /// <summary>In a smaller panel the game needs the room, unless the author wants to watch. Nobody has to look at an empty list either.</summary>
     private const double High = 440;
 
     private readonly GameViewModel model;
@@ -197,7 +197,7 @@ public sealed class GameView : UserControl
         still.Text = state.Stopped is not null ? Words.Get("Game.Stopped") : state.Paused ? Words.Get("Game.Paused") : "";
         still.IsVisible = state.IsStill;
         noVariables.IsVisible = model.Variables.Count == 0;
-        watch.IsChecked = watches ?? (Bounds.Width >= Wide || Bounds.Height >= High);
+        watch.IsChecked = watches ?? ((model.Variables.Count > 0 || model.Options.Count > 0) && (Bounds.Width >= Wide || Bounds.Height >= High));
         ShowSide(isOn && watch.IsChecked == true);
         ShowOptions();
     }

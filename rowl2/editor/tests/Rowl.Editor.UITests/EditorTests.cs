@@ -1292,6 +1292,7 @@ public sealed class EditorTests : IDisposable
         await Until(() => motion.IsSettled && motion.Lane is not null, "a track");
         motion.AddTrack(Group(), "rotation");
         motion.Offers(motion.Groups[0]).Single(offer => offer.Name == Words.Get("Motion.Transition")).Run!();
+        await Until(() => shell.Services.Selection.Object is { } added && added != who.Id, "what was added is selected");
         await Until(() => motion.IsSettled && Group().Lanes.Count >= 2 && motion.Groups[0].Lanes.Count > 0, "a transition");
         window.UpdateLayout();
         LaneView Row(Lane lane) => All<LaneView>().Single(one => one.Id == lane.Id);
@@ -1308,6 +1309,9 @@ public sealed class EditorTests : IDisposable
         window.MouseUp(At(1.5), MouseButton.Left);
         await Until(() => motion.IsSettled && Track().Keys[1].Time == 1.5, "it is written");
         Assert.Equal(1.5, motion.Time);
+        // The row of what was selected before is gone now.
+        window.UpdateLayout();
+        row = Row(Track());
         foreach (var _ in new[] { 1, 2 })
         {
             window.MouseDown(At(0.7), MouseButton.Left);

@@ -720,7 +720,7 @@ public sealed partial class MotionViewModel : PanelViewModel, IDoes, IPictures, 
         if (part is not null)
         {
             var own = Timeline.Text(part, "id", "");
-            Run([Set(own, "/enabled", true), .. values.Select(one => Set(own, $"/data/{one.Path}", one.Value))]);
+            Arrive(here, type, [Set(own, "/enabled", true), .. values.Select(one => Set(own, $"/data/{one.Path}", one.Value))]);
             return;
         }
         var data = new JsonObject();
@@ -733,13 +733,35 @@ public sealed partial class MotionViewModel : PanelViewModel, IDoes, IPictures, 
         {
             data[path] = value.DeepClone();
         }
-        Run(new JsonObject
+        Arrive(here, type, new JsonObject
         {
             ["do"] = "add_object",
             ["scene"] = here,
             ["name"] = Words.Get(type == "rowl.camera" ? "Schema.Camera" : "Schema.Transition"),
             ["components"] = new JsonArray(new JsonObject { ["type"] = type, ["data"] = data }),
         });
+    }
+
+    /// <summary>How far and how long is in the inspector, so what has been added is selected.</summary>
+    private async void Arrive(string here, string type, params JsonObject[] commands)
+    {
+        if (!await RunAsync(commands))
+        {
+            return;
+        }
+        try
+        {
+            var item = Timeline.Items((await Services.Project.WrittenAsync(here))?["objects"])
+                .LastOrDefault(one => Timeline.Items(one["components"]).Any(part => Timeline.Text(part, "type", "") == type));
+            if (item is not null && Services.Selection.Scene == here && !IsClosed)
+            {
+                Services.Selection.SelectObject(Timeline.Text(item, "id", ""));
+            }
+        }
+        catch (Exception error) when (error is BridgeException or ObjectDisposedException)
+        {
+            // It has been added; somebody can still select it.
+        }
     }
 
     private List<Offer> ObjectOffers(MotionGroup group)

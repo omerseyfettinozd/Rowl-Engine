@@ -22,10 +22,10 @@ The parts that make an object in a scene. Each one's fields are written with the
 |---|---|---|---|
 | Tracks | `tracks` | `list<struct>` |  |
 | Tracks › What changes | `tracks[].channel` | `enum`: `x` (Place across), `y` (Place down), `scale` (Scale), `rotation` (Rotation), `opacity` (Opacity) | `y` |
-| Tracks › Keys | `tracks[].keys` | `list<struct>` |  |
-| Tracks › Keys › Time (seconds) | `tracks[].keys[].at` | `float` ≥ 0 | `0` |
-| Tracks › Keys › Value | `tracks[].keys[].value` | `float` | `0` |
-| Tracks › Keys › Curve | `tracks[].keys[].easing` | `string` | `linear` |
+| Tracks › Keyframes | `tracks[].keys` | `list<struct>` |  |
+| Tracks › Keyframes › Time (seconds) | `tracks[].keys[].at` | `float` ≥ 0 | `0` |
+| Tracks › Keyframes › Value | `tracks[].keys[].value` | `float` | `0` |
+| Tracks › Keyframes › Curve | `tracks[].keys[].easing` | `string` | `linear` |
 | Repeat | `repeat` | `enum`: `once` (Once), `again` (Again and again), `back_and_forth` (Back and forth) | `once` |
 | Delay | `delay` | `float` ≥ 0 | `0` |
 | Speed | `speed` | `float` ≥ 0 | `1` |
@@ -234,11 +234,11 @@ The parts that make an object in a scene. Each one's fields are written with the
 | Scale | `scale` | `float` | `1` |
 | Rotation | `rotation` | `float` | `0` |
 | Layer | `layer` | `int` | `0` |
-| Enter | `enter` | `struct` |  |
-| Enter › Effect | `enter.effect` | `enum`: `none` (None), `fade` (Fade), `dissolve` (Dissolve), `wipe` (Wipe), `iris` (Iris), `slide` (Slide), `push` (Push), `flash` (Flash), `uncover` (Uncover), `blocks` (Blocks), `shrink` (Shrink) | `none` |
-| Enter › Duration | `enter.duration` | `float` ≥ 0 | `0` |
-| Enter › Direction | `enter.direction` | `enum`: `left` (Left), `right` (Right), `up` (Up), `down` (Down) | `left` |
-| Enter › Curve | `enter.easing` | `string` | `linear` |
+| Entrance | `enter` | `struct` |  |
+| Entrance › Effect | `enter.effect` | `enum`: `none` (None), `fade` (Fade), `dissolve` (Dissolve), `wipe` (Wipe), `iris` (Iris), `slide` (Slide), `push` (Push), `flash` (Flash), `uncover` (Uncover), `blocks` (Blocks), `shrink` (Shrink) | `none` |
+| Entrance › Duration | `enter.duration` | `float` ≥ 0 | `0` |
+| Entrance › Direction | `enter.direction` | `enum`: `left` (Left), `right` (Right), `up` (Up), `down` (Down) | `left` |
+| Entrance › Curve | `enter.easing` | `string` | `linear` |
 | Exit | `exit` | `struct` |  |
 | Exit › Effect | `exit.effect` | `enum`: `none` (None), `fade` (Fade), `dissolve` (Dissolve), `wipe` (Wipe), `iris` (Iris), `slide` (Slide), `push` (Push), `flash` (Flash), `uncover` (Uncover), `blocks` (Blocks), `shrink` (Shrink) | `none` |
 | Exit › Duration | `exit.duration` | `float` ≥ 0 | `0` |

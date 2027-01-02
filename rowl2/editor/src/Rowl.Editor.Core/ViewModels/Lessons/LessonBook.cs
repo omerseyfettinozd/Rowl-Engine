@@ -199,14 +199,76 @@ public static class LessonBook
             Look("play", Panel.Motion, "Motion.Play"),
             Do("change", Panel.Motion, null, (now, then) => now.Story.As("rowl.animation") != then.Story.As("rowl.animation")) with { Shows = Of("rowl.animation") },
         ]) { Brings = [Panel.Objects], After = ["assets"] },
-        new("transition", "A", 5, LessonNeeds.Scenes,
+        new("alive", "A", 6, LessonNeeds.None,
         [
-            Look("why"),
-            Do("add", Panel.Motion, "Motion.Add", (now, then) => now.Story.Count("rowl.transition") > then.Story.Count("rowl.transition")),
-            Do("change", Panel.Motion, null, (now, then) => now.Story.As("rowl.transition") != then.Story.As("rowl.transition")),
-            Do("camera", Panel.Motion, "Motion.Add", (now, then) => now.Story.Count("rowl.camera") > then.Story.Count("rowl.camera")),
-            Do("zoom", Panel.Motion, null, (now, then) => now.Story.As("rowl.camera") != then.Story.As("rowl.camera")),
-        ]) { Brings = [Panel.Objects], After = ["scenes"] },
+            Look("why", Panel.Characters),
+            Do("mouth", Panel.Inspector, "Character.Talk", (now, _) => LayersWith(now, "talk") > 0) with { Beside = Panel.Characters, Shows = Layer(2) },
+            Do("eyes", Panel.Inspector, "Character.Blink", (now, _) => LayersWith(now, "blink") > 0) with { Beside = Panel.Characters, Shows = Layer(1) },
+            Do("quiet", Panel.Inspector, "Character.Quiet", (now, _) => now.Story.People.Any(one => Number(one["quiet"]?["scale"], 1) < 1 && Number(one["quiet"]?["opacity"], 1) < 1)) with { Beside = Panel.Characters, Shows = Layer(1) },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("end", Panel.Game, null, (now, _) => now.Game.Over),
+        ]) { Template = Template.Alive, After = ["expressions"] },
+        new("keys", "A", 7, LessonNeeds.None,
+        [
+            Look("why", Panel.Motion),
+            Do("track", Panel.Motion, "Motion.Add#", (now, _) => Keys(now, "x").Count > 1) with { Shows = Somebody },
+            Do("from", Panel.Motion, null, (now, _) => Keys(now, "x") is [{ At: 0, Value: -900 }, ..]),
+            Ask("guess", 3, 1),
+            Look("play", Panel.Motion, "Motion.Play"),
+            Do("between", Panel.Motion, "Motion.AddKey", (now, _) => Keys(now, "x") is { Count: > 2 } keys && keys.Any(one => one.Value is not (-900 or 0))),
+            Do("curve", Panel.Motion, "Schema.Animation.Tracks.Keys.Easing", (now, then) => string.Join(' ', Keys(now, "x").Select(one => one.Easing)) != string.Join(' ', Keys(then, "x").Select(one => one.Easing))),
+        ]) { Template = Template.Shots, Brings = [Panel.Objects], After = ["motion"] },
+        new("transition", "A", 6, LessonNeeds.None,
+        [
+            Look("why", Panel.Motion),
+            Do("add", Panel.Motion, "Motion.Add", (now, _) => now.Story.In(LastOf(now), "rowl.transition").Any()) with { Shows = LastScene },
+            Do("change", Panel.Inspector, "Schema.Transition.Effect|Schema.Transition.Duration", (now, then) => Differ(now, then, "rowl.transition", "effect") && Differ(now, then, "rowl.transition", "duration")) with { Beside = Panel.Motion, Shows = Newest("rowl.transition") },
+            Do("enter", Panel.Motion, "Motion.Add#", (now, _) => now.Story.In(LastOf(now), "rowl.transform").Any(one => (string?)one["enter"]?["effect"] is not (null or "none") && Number(one["enter"]?["duration"], 0) > 0)) with { Shows = Inside },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("see", Panel.Game, null, (now, _) => now.Seen.Contains(LastOf(now) ?? "")),
+        ]) { Template = Template.Shots, Brings = [Panel.Objects], After = ["scenes"] },
+        new("camera", "A", 7, LessonNeeds.None,
+        [
+            Look("why", Panel.Motion),
+            Do("add", Panel.Motion, "Motion.Add", (now, _) => now.Story.Count("rowl.camera") > 0) with { Shows = LastScene },
+            Do("near", Panel.Inspector, "Schema.Camera.Zoom", (now, _) => now.Story.Of("rowl.camera").Any(one => Number(one["zoom"], 1) > 1)) with { Beside = Panel.Motion, Shows = Newest("rowl.camera") },
+            Do("pan", Panel.Inspector, "Schema.Camera.PanDuration|Schema.Camera.Position", (now, _) => now.Story.Of("rowl.camera").Any(one => Number(one["pan_duration"], 0) > 0 && Moves(one["position"]))) with { Beside = Panel.Motion, Shows = Newest("rowl.camera") },
+            Do("depth", Panel.Inspector, "Schema.Sprite.Parallax", (now, _) => now.Story.In(LastOf(now), "rowl.sprite").Any(one => one["parallax"] is JsonArray { Count: 2 } way && Number(way[0], 1) < 1)) with { Beside = Panel.Motion, Shows = Backdrop },
+            Do("shake", Panel.Motion, "Motion.Add", (now, _) => now.Story.Of("rowl.camera").Any(one => Number(one["shake"]?["intensity"], 0) > 0 && Number(one["shake"]?["duration"], 0) > 0)),
+            Do("play", null, "Play", (now, _) => now.Game.Running),
+            Look("calm", Panel.Game),
+        ]) { Template = Template.Shots, Brings = [Panel.Objects], After = ["stage"] },
+        new("weather", "A", 6, LessonNeeds.None,
+        [
+            Do("add", Panel.Scene, "Scene.New", (now, then) => now.Story.Count("rowl.particles") > then.Story.Count("rowl.particles")),
+            Do("kind", Panel.Inspector, "Schema.Particles.Kind", (now, _) => now.Story.Of("rowl.particles").Any(one => (string?)one["kind"] is not (null or "rain") && Number(one["amount"], 1) < 1)) with { Beside = Panel.Scene, Shows = Newest("rowl.particles") },
+            Do("behind", Panel.Inspector, "Schema.Transform.Layer", (now, _) => IsBehind(now)) with { Beside = Panel.Scene, Shows = Newest("rowl.particles") },
+            Do("own", Panel.Inspector, "Schema.Sprite.Image", (now, _) => Pictured(now)) with { Beside = Panel.Scene, Shows = Newest("rowl.particles") },
+            Do("tone", Panel.Inspector, "Inspector.AddComponent", (now, _) => now.Story.In(now.Story.Start, "rowl.transition").Any()) with { Beside = Panel.Scene, Shows = Empty },
+            Do("gray", Panel.Inspector, "Schema.Transition.Filter.Gray|Schema.Transition.Filter", (now, _) => now.Story.Of("rowl.transition").Any(one => Number(one["filter"]?["gray"], 0) > 0 && Number(one["vignette"]?["intensity"], 0) > 0)) with { Beside = Panel.Scene, Shows = Newest("rowl.transition") },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Look("see", Panel.Game),
+        ]) { Template = Template.Shots, In = "scene", After = ["stage"] },
+        new("film", "A", 7, LessonNeeds.None,
+        [
+            Look("why", Panel.Assets),
+            Do("sheet", Panel.Assets, "Tiles", (now, then) => now.Story.Count("rowl.sprite") > then.Story.Count("rowl.sprite")) with { Shows = First },
+            Do("cut", Panel.Inspector, "Schema.Sprite.Flipbook.Columns|Schema.Sprite.Flipbook", (now, _) => now.Story.Of("rowl.sprite").Any(one => Number(one["flipbook"]?["columns"], 1) == 4 && Number(one["flipbook"]?["rows"], 1) == 2)) with { Beside = Panel.Scene, Shows = Somebody },
+            Do("film", Panel.Assets, "Tiles", (now, _) => now.Story.Count("rowl.video") > 0) with { Shows = Bare },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("skip", Panel.Game, null, (now, _) => now.Game.Over),
+            Look("own"),
+        ]) { Template = Template.Film, In = "scene", Brings = [Panel.Scene, Panel.Scenes], After = ["assets"] },
+        new("opening", "A", 15, LessonNeeds.None,
+        [
+            Mission(
+                new("silent", (now, _) => now.Story.Start is { } start && now.Story.PartsOf.TryGetValue(start, out var parts) && !parts.Any(part => part.Kind == PartKind.Line && part.Text.Trim().Length > 0) && now.Story.In(start, "rowl.sprite").Any()),
+                new("transition", (now, _) => now.Story.In(now.Story.Start, "rowl.transition").Any(one => Number(one["duration"], 1) > 0)),
+                new("camera", (now, _) => now.Story.In(now.Story.Start, "rowl.camera").Any(one => (Number(one["zoom"], 1) != 1 && Number(one["zoom_duration"], 0) > 0) || (Moves(one["position"]) && Number(one["pan_duration"], 0) > 0))),
+                new("weather", (now, _) => now.Story.In(now.Story.Start, "rowl.particles").Any() || now.Story.In(now.Story.Start, "rowl.transition").Any(one => one["filter"] is JsonObject { Count: > 0 })),
+                new("sound", (now, _) => now.Story.In(now.Story.Start, "rowl.ambience").Any(one => one["track"] is not null)),
+                new("next", (now, _) => now.Seen.Distinct().Count() > 1, Stays: true)),
+        ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, Template = Template.Shots, After = ["transition", "camera", "weather", "sound"] },
 
         // Games in which one does more than read.
         new("search", "C", 6, LessonNeeds.None,
@@ -271,7 +333,9 @@ public static class LessonBook
                 new("spots", (now, _) => now.Story.Spots.Count > 3),
                 new("item", (now, _) => now.Story.Spots.Any(one => one.Data["gives"] is { } found && now.Story.Spots.Any(two => (string?)two.Data["item"] == (string?)found))),
                 new("second", (now, _) => now.Story.Spots.Any(one => !string.IsNullOrWhiteSpace((string?)one.Data["when"])) && Sets(now) > 0),
-                new("hints", (now, _) => now.Story.Spots.Where(one => one.Data["item"] is not null || !string.IsNullOrWhiteSpace((string?)one.Data["when"])).ToList() is { Count: > 1 } shut && shut.All(one => !string.IsNullOrWhiteSpace((string?)one.Data["locked_hint"]))),
+                new("hints", (now, _) => now.Story.Spots.Where(one => one.Data["item"] is not null || !string.IsNullOrWhiteSpace((string?)one.Data["when"])).ToList() is { Count: > 1 } shut && shut.All(one => !string.IsNullOrWhiteSpace((string?)one.Data["locked_hint"])
+                    // A place that hides until then says nothing.
+                    && (string.IsNullOrWhiteSpace((string?)one.Data["when"]) || (string?)one.Data["if_false"] == "locked"))),
                 new("out", (now, _) => now.Game.Over && now.Story.Spots.Any(one => one.Data["item"] is not null && now.Seen.Contains((string?)one.Data["to"] ?? "")), Stays: true)),
         ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, Template = Template.Look, After = ["carry"] },
 
@@ -464,7 +528,76 @@ public static class LessonBook
                 .FirstOrDefault(one => (one?["components"] as JsonArray ?? []).Any(part => (string?)part?["type"] == "rowl.dialogue"))?["id"]);
     }
 
+    /// <summary>A layer of the first character: what is on top has the highest number.</summary>
+    private static Func<LessonSight, LessonFocus?> Layer(int at) => now =>
+        (string?)now.Story.People.FirstOrDefault(one => one["layers"] is JsonArray layers && layers.Count > at)?["id"] is { } who && now.Part != $"/layers/{at}" ? new(File: who, Part: $"/layers/{at}") : null;
+
+    private static string? LastOf(LessonSight now) => now.Story.Outline?.Scenes is [_, .., var last] ? last.Id : null;
+
+    private static LessonFocus? LastScene(LessonSight now) => LastOf(now) is { } last && last != now.Scene ? new(last) : null;
+
+    /// <summary>The newest of a kind, whatever else is selected.</summary>
+    private static Func<LessonSight, LessonFocus?> Newest(string type) => now => now.Story.Where(type) is { } there && there.Object != now.Object ? there : null;
+
+    /// <summary>Somebody who stands in the scene: the topmost picture that does not fill it.</summary>
+    private static LessonFocus? Seen(LessonSight now, string? scene, bool fills) =>
+        (from one in now.Story.Scenes.FirstOrDefault(one => (string?)one["id"] == scene)?["objects"] as JsonArray ?? []
+         let parts = one?["components"] as JsonArray ?? []
+         where parts.Any(part => (string?)part?["type"] == "rowl.sprite")
+             && parts.Any(part => (string?)part?["type"] == "rowl.transform" && part["data"]?["size"] is JsonArray { Count: 2 } size && Number(size[0], 0) >= 1900 == fills)
+         select new LessonFocus(scene, Object: (string?)one?["id"])).LastOrDefault() is { } there && there.Object != now.Object ? there : null;
+
+    private static LessonFocus? Somebody(LessonSight now) => Seen(now, now.Story.Start, false);
+
+    private static LessonFocus? Inside(LessonSight now) => Seen(now, LastOf(now), false);
+
+    private static LessonFocus? Backdrop(LessonSight now) => Seen(now, LastOf(now), true);
+
+    /// <summary>The first scene with nothing selected in it.</summary>
+    private static LessonFocus? Empty(LessonSight now) => now.Scene == now.Story.Start && now.Object is null ? null : new(now.Story.Start);
+
+    /// <summary>A scene that has nothing in it yet.</summary>
+    private static LessonFocus? Bare(LessonSight now) =>
+        (string?)now.Story.Scenes.FirstOrDefault(one => one["objects"] is null or JsonArray { Count: 0 })?["id"] is { } bare && bare != now.Scene ? new(bare) : null;
+
     // --- What the steps ask for ---
+
+    private static double Number(JsonNode? value, double none) => value is JsonValue number && number.TryGetValue(out double it) ? it : none;
+
+    private static bool Moves(JsonNode? way) => way is JsonArray both && both.Any(one => Number(one, 0) != 0);
+
+    /// <summary>Layers of characters with more than one picture for something that they do.</summary>
+    private static int LayersWith(LessonSight now, string pictures) =>
+        now.Story.People.SelectMany(one => one["layers"] as JsonArray ?? []).Count(one => (one?[pictures] as JsonArray)?.Count(image => !string.IsNullOrEmpty((string?)image)) > (pictures == "talk" ? 1 : 0));
+
+    private static List<(double At, double Value, string Easing)> Keys(LessonSight now, string channel) =>
+        [.. from one in now.Story.Of("rowl.animation")
+            from track in one["tracks"] as JsonArray ?? []
+            where (string?)track?["channel"] == channel
+            from key in track["keys"] as JsonArray ?? []
+            select (Number(key?["at"], 0), Number(key?["value"], 0), (string?)key?["easing"] ?? "linear")];
+
+    private static bool Differ(LessonSight now, LessonSight then, string type, string field)
+    {
+        string All(LessonSight sight) => string.Join(' ', sight.Story.Of(type).Select(one => one[field]?.ToJsonString()));
+        return All(now) != All(then);
+    }
+
+    private static IEnumerable<(JsonObject? Place, JsonObject? Look, bool Falls)> Shown(LessonSight now) =>
+        from one in now.Story.Scenes.FirstOrDefault(one => (string?)one["id"] == now.Story.Start)?["objects"] as JsonArray ?? []
+        let parts = (one?["components"] as JsonArray ?? []).OfType<JsonObject>().ToLookup(part => (string?)part["type"], part => part["data"] as JsonObject)
+        where parts["rowl.sprite"].Any()
+        select (parts["rowl.transform"].FirstOrDefault(), parts["rowl.sprite"].First(), parts["rowl.particles"].Any());
+
+    /// <summary>What falls is behind somebody, but not behind the background.</summary>
+    private static bool IsBehind(LessonSight now)
+    {
+        var layers = Shown(now).ToLookup(one => one.Falls, one => Number(one.Place?["layer"], 0));
+        return layers[true].Any(falls => layers[false].Any(one => one > falls) && layers[false].Any(one => one <= falls));
+    }
+
+    private static bool Pictured(LessonSight now) => Shown(now).Any(one => one.Falls && !string.IsNullOrEmpty((string?)one.Look?["image"]));
+
 
     private static int SpotsWith(LessonSight now, string field) => now.Story.Spots.Count(one => !string.IsNullOrWhiteSpace((string?)one.Data[field]));
 

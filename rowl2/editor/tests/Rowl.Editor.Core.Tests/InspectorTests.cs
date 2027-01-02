@@ -162,14 +162,33 @@ public sealed class InspectorTests : IDisposable
         await shell.ReturnAsync();
         var kinds = await shell.Services!.Project.TypesAsync();
         var item = new EngineCommand((JsonObject)JsonNode.Parse($$"""{"do": "add_object", "scene": "{{GameFolder.Scene}}", "name": "Hepsi"}""")!);
+        // The scene itself offers what belongs to all of it, and never a second one of it.
+        shell.Services.Selection.SelectScene(GameFolder.Scene);
+        shell.Services.Selection.SelectObject(null);
+        await Until(() => inspector.IsSettled && inspector.HasScene, "the scene");
+        Assert.Equal(["Geçiş", "Kamera"], inspector.New().Select(one => one.Name).Order());
+        foreach (var _ in new[] { 1, 2 })
+        {
+            inspector.New().Single(one => one.Name == "Kamera").Run!();
+            await Until(() => inspector.IsSettled && inspector.Components.Any(one => one.Title == "Kamera"), "the camera");
+            shell.Services.Selection.SelectObject(null);
+            await Until(() => inspector.IsSettled && inspector.HasScene, "the scene again");
+        }
+        var written = (await shell.Services.Project.WrittenAsync(GameFolder.Scene))!.ToJsonString();
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(written, "rowl.camera"));
         await shell.Services.Commands.DispatchAsync(item);
         shell.Services.Selection.SelectObject(item.Made[0]);
         await Until(() => inspector.IsSettled && inspector.HasObject, "the object");
+        FieldViewModel? shown = null;
+        inspector.Came += (first, _) => shown = first;
         while (inspector.New() is { Count: > 0 } groups)
         {
             var count = inspector.Components.Count;
+            shown = null;
             groups[0].Inside![0].Run!();
             await Until(() => inspector.Components.Count > count && inspector.IsSettled, "one more component");
+            // It is brought into view, wherever it stands.
+            Assert.True(shown is null ? inspector.Components[^1].Fields.Count == 0 : inspector.Components.Any(one => one.Fields.Contains(shown)));
         }
         Assert.Equal(kinds.Count, inspector.Components.Count(one => one.IsPart));
         // Every list gets an item, and the lists in it too.

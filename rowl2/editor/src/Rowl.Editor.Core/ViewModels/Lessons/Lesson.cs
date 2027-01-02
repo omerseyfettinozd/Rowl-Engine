@@ -136,6 +136,14 @@ public sealed partial record Lesson(string Id, string Way, int Minutes, LessonNe
         return Named(Words.Get($"Lesson.{Id}.{step.Id}.Why"));
     }
 
+    /// <summary>Something long to write exactly so, which is there to be copied; null if there is none.</summary>
+    public string? SampleOf(LessonStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        var key = $"Lesson.{Id}.{step.Id}.Sample";
+        return Words.Has(key) ? Words.Get(key) : null;
+    }
+
     public string? TaskOf(LessonStep step)
     {
         ArgumentNullException.ThrowIfNull(step);

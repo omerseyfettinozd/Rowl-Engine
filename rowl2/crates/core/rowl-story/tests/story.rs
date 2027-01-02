@@ -924,7 +924,7 @@ fn a_choice_with_a_time_knows_what_happens_when_it_is_over() {
     let mut story = play(json!(4.5), ["no", "too", "only"]);
     assert_eq!(
         (story.seconds(), story.late()),
-        (Some(4.5), Some(id("right")))
+        (Some(4.5), Some(id("slow")))
     );
     let shown: Vec<_> = menu(&story).into_iter().map(|(_, shown)| shown).collect();
     assert_eq!(shown, [Shown::Open, Shown::Open, Shown::Late]);
@@ -933,6 +933,8 @@ fn a_choice_with_a_time_knows_what_happens_when_it_is_over() {
     let mut story = play(json!(4), ["no", "no", "only"]);
     assert_eq!(story.late(), Some(id("slow")));
     assert!(story.choose(id("slow")));
+    let story = play(json!(4), ["no", "too", "no"]);
+    assert_eq!(story.late(), Some(id("right")));
     // Whoever says nothing about it is told so, and nobody is stuck.
     let story = play(json!(4), ["no"; 3]);
     assert_eq!(story.late(), Some(id("left")));

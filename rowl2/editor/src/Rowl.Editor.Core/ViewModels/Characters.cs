@@ -231,6 +231,11 @@ public sealed partial class CharactersViewModel : PanelViewModel, IDoes
         if (Services.Selection.Take(BuiltInPanels.Characters, sheets.ContainsKey) is { } subject)
         {
             ChooseCharacter(subject.Id);
+            if (Current is { } sheet && Enumerable.Range(0, sheet.LayerNames.Count).Where(at => CharacterCards.WayOf(sheet, at, "") == subject.Part).ToList() is [var layer])
+            {
+                ChooseExpression("");
+                ChooseLayer(layer);
+            }
         }
     }
 

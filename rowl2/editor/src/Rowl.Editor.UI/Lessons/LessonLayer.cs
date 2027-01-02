@@ -437,6 +437,8 @@ internal sealed class LessonCard : Border
     private readonly TextBlock task = new() { Name = "LessonTask", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.Medium };
     private readonly Icon mark = new() { Size = 16, Margin = new Thickness(0, 1, 8, 0), VerticalAlignment = VerticalAlignment.Top };
     private readonly Border todo = new() { Classes = { "row" }, Padding = new Thickness(10, 8) };
+    private readonly SelectableTextBlock sample = new() { Name = "LessonSample", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border written = new() { Classes = { "row" }, Padding = new Thickness(10, 4, 4, 4) };
     private readonly ProgressBar progress = new() { Height = 3, MinHeight = 3, MinWidth = 0 };
     private readonly Button back;
     private readonly Button skip;
@@ -482,6 +484,10 @@ internal sealed class LessonCard : Border
         DockPanel.SetDock(back, Dock.Left);
         forward.HorizontalAlignment = HorizontalAlignment.Right;
         todo.Child = new DockPanel { Children = { mark, task } };
+        var copy = new Button { Name = "LessonCopy", Content = Words.Get("Log.Copy"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        copy.Click += (_, _) => _ = Board.WriteAsync(this, sample.Text ?? "", _ => { });
+        DockPanel.SetDock(copy, Dock.Right);
+        written.Child = new DockPanel { Children = { copy, sample } };
         show.Click += (_, _) => room.ShowPanel();
         buttons = new DockPanel { Children = { back, forward } };
         fold = Rows.Small("Up", Words.Get("Lesson.Fold"), () =>
@@ -495,7 +501,7 @@ internal sealed class LessonCard : Border
         // It is told to whoever does not see it; the keyboard stays with what they do.
         AutomationProperties.SetLiveSetting(text, AutomationLiveSetting.Polite);
         AutomationProperties.SetLiveSetting(task, AutomationLiveSetting.Polite);
-        Child = new StackPanel { Spacing = 8, Children = { new DockPanel { Children = { leave, skip, fold, step } }, progress, text, answers, why, goals, help, todo, show, buttons } };
+        Child = new StackPanel { Spacing = 8, Children = { new DockPanel { Children = { leave, skip, fold, step } }, progress, text, answers, why, goals, help, todo, written, show, buttons } };
         Fit();
     }
 
@@ -552,6 +558,8 @@ internal sealed class LessonCard : Border
         task.Text = wanted is not null && room.IsDone ? Words.Get("Lesson.WellDone") : wanted;
         mark.Kind = room.IsDone ? "Check" : "Chev";
         todo.IsVisible = wanted is not null;
+        sample.Text = lesson.SampleOf(now);
+        written.IsVisible = sample.Text is not null && !room.IsDone;
         back.IsVisible = room.At > 0;
         var isReady = wanted is null || room.IsDone;
         forward.Content = Words.Get(!isReady ? "Lesson.Skip" : room.At + 1 == lesson.Steps.Count ? "Lesson.Finish" : "Lesson.Forward");

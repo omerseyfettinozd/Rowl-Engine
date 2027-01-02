@@ -36,7 +36,7 @@ public sealed class InspectorView : UserControl
         void Show()
         {
             (notice.Text, notice.IsVisible) = (model.Notice, model.Notice is not null);
-            add.IsVisible = model.HasObject;
+            add.IsVisible = model.HasObject || model.HasScene;
         }
         model.PropertyChanged += (_, _) => Show();
         Show();

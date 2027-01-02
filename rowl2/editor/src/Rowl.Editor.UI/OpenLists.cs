@@ -19,7 +19,17 @@ internal static class OpenLists
         // What happens in a menu may end at its popup and never reach the window.
         Listen<TopLevel>();
         Listen<Popup>();
+        // A hint lies over what comes next. Whoever goes there wants that, and not the hint, which would catch the click.
+        InputElement.PointerEnteredEvent.AddClassHandler<ToolTip>((hint, _) =>
+        {
+            if (Hints.LastOrDefault(one => one.Child == hint)?.PlacementTarget is { } about)
+            {
+                ToolTip.SetIsOpen(about, false);
+            }
+        }, RoutingStrategies.Direct, handledEventsToo: true);
     }
+
+    private static IEnumerable<Popup> Hints => Open.Where(one => one.Child is ToolTip);
 
     private static void Listen<T>()
         where T : Interactive

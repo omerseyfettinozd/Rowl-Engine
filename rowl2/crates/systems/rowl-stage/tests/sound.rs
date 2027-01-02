@@ -401,21 +401,22 @@ fn letters_are_heard_while_they_appear() {
     let mut talk = Talk::default();
     talk.refresh(&play, Duration::ZERO);
     let at = Duration::from_millis;
-    let blip = talk.blip(at(10)).unwrap();
+    // Whoever is heard needs no sound for their letters.
+    assert_eq!(talk.blip(at(10)), None);
+    talk.finish(at(500));
+    next(&mut play);
+    talk.refresh(&play, at(1000));
+    let blip = talk.blip(at(1010)).unwrap();
     assert_eq!(
         (blip.asset.as_str(), blip.gain, blip.pitch),
         ("asset:tick.wav", 0.5, 2.0)
     );
-    assert_eq!(talk.blip(at(20)), None);
-    // Two letters at once make one sound, and a point none.
-    assert!(talk.blip(at(210)).is_some());
-    assert_eq!(talk.blip(at(310)), None);
-    assert!(!talk.typing(at(310)));
-    // Nor do letters that the player did not wait for.
-    next(&mut play);
-    talk.refresh(&play, at(1000));
-    talk.finish(at(1000));
-    assert_eq!(talk.blip(at(1500)), None);
+    assert_eq!(talk.blip(at(1020)), None);
+    // Two letters at once make one sound.
+    assert!(talk.blip(at(1210)).is_some());
+    assert!(!talk.typing(at(1310)));
+    // Letters that the player did not wait for make none.
+    assert_eq!(talk.blip(at(1310)), None);
     heard(&notes);
     play.blip(blip);
     let tick = Order::Play(Sound {

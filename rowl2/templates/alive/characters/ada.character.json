@@ -1,0 +1,20 @@
+{
+  "format": "rowl.character/1",
+  "id": "f7d6cffc-08ae-5370-a3ee-1fb65fd635e9",
+  "name": "@Template.Ada",
+  "color": "#8fb5e8",
+  "layers": [
+    {
+      "name": "@Template.Alive.Body",
+      "image": "asset:images/body.png"
+    },
+    {
+      "name": "@Template.Alive.Eyes",
+      "image": "asset:images/eyes-open.png"
+    },
+    {
+      "name": "@Template.Alive.Mouth",
+      "image": "asset:images/mouth-shut.png"
+    }
+  ]
+}

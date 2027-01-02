@@ -216,7 +216,9 @@ public sealed class MotionTests : IDisposable
         await Until(() => motion.IsSettled && motion.Groups[0].Lanes.Count == 1, "a transition");
         motion.Offers(motion.Groups[0]).Single(offer => offer.Name == Words.Get("Motion.Flash")).Run!();
         await Until(() => motion.IsSettled && motion.Groups[0].Lanes.Count == 2, "a flash");
-        Assert.Single((await shell.Services!.Project.SceneAsync(GameFolder.Scene)).Objects, one => one.Name == Words.Get("Schema.Transition"));
+        var light = Assert.Single((await shell.Services!.Project.SceneAsync(GameFolder.Scene)).Objects, one => one.Name == Words.Get("Schema.Transition"));
+        // Its settings are in the inspector, so it is what is selected now.
+        await Until(() => shell.Services.Selection.Object == light.Id, "the light is selected");
         var bright = await At(0);
         Assert.NotEqual(bright, await At(5));
         Assert.Equal(bright, await At(0));

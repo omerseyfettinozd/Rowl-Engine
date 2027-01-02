@@ -623,12 +623,14 @@ fn said_now(play: &Play, hand: Option<&str>) -> Content {
         }
         let auto = data.yes("auto_advance", false);
         let auto = auto.then(|| data.number("auto_advance_delay", 2.0).clamp(0.0, 60.0));
+        // Whoever is heard needs no sound for their letters.
+        let voice = fields(data.list("lines").get(line.index)).text("voice");
         Some(Speech {
             panel,
             speaker,
             speed,
             auto,
-            blips: blips(&data),
+            blips: blips(&data).filter(|_| voice.is_empty()),
         })
     });
     content.speech = said;

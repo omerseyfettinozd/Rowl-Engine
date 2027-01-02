@@ -44,6 +44,15 @@ public sealed partial record Template(string Id, string Icon)
     /// <summary>Somebody whom the player helps or not.</summary>
     public static Template Closer { get; } = new("closer", "Book") { Others = [$"{Root}choice/assets/"] };
 
+    /// <summary>Two people who talk, but whose faces do not move.</summary>
+    public static Template Alive { get; } = new("alive", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>Two scenes, outside and inside, in which nothing moves.</summary>
+    public static Template Shots { get; } = new("shots", "Book") { Others = [Room, $"{Root}choice/assets/", Sounds] };
+
+    /// <summary>Three scenes, and a fire and a film to put into them.</summary>
+    public static Template Film { get; } = new("film", "Book") { Others = [$"{Root}choice/assets/"] };
+
     private const string Room = $"{Root}room/assets/";
 
     /// <summary>The whole game that one can look into.</summary>

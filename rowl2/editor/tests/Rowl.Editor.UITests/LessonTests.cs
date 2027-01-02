@@ -346,10 +346,59 @@ public sealed class LessonTests : IDisposable
         ["expressions.make"] = () => Expression("şaşkın"),
         ["expressions.layer"] = async () => await Do($$"""{"do": "insert", "target": "{{(await Outline()).Characters[0].Id}}", "path": "/layers", "value": {"name": "yeni"} }"""),
         ["expressions.use"] = () => Write(script => script.Express(script.Parts().First(one => one.Kind == PartKind.Line && !one.Who.IsNobody).Key, "şaşkın")),
-        ["transition.add"] = () => AddToScene("rowl.transition"),
-        ["transition.change"] = () => Set("rowl.transition", "/data/effect", "\"wipe\""),
-        ["transition.camera"] = () => AddToScene("rowl.camera"),
-        ["transition.zoom"] = () => Set("rowl.camera", "/data/zoom", "1.2"),
+        ["alive.mouth"] = () => OfFirst("/layers/2/talk", """["asset:images/mouth-open.png", "asset:images/mouth-shut.png"]"""),
+        ["alive.eyes"] = () => OfFirst("/layers/1/blink", """["asset:images/eyes-shut.png"]"""),
+        ["alive.quiet"] = () => OfFirst("/quiet", """{"scale": 0.95, "opacity": 0.7}"""),
+        ["alive.play"] = Start,
+        ["alive.end"] = PlayToTheEnd,
+        ["keys.track"] = () => Run(() => Offer("Template.Ada", "Value.x")),
+        ["keys.from"] = () => Set("rowl.animation", "/data/tracks/0/keys/0/value", "-900"),
+        ["keys.between"] = () => Run(() =>
+        {
+            var motion = (MotionViewModel)shell.Panels!.Get(BuiltInPanels.Motion);
+            motion.GoTo(0.5);
+            motion.AddKey();
+        }),
+        ["keys.curve"] = () => Set("rowl.animation", "/data/tracks/0/keys/1/easing", "\"ease_out\""),
+        ["transition.add"] = () => Run(() => Offer("Motion.Scene", "Motion.Transition")),
+        ["transition.change"] = async () =>
+        {
+            await Set("rowl.transition", "/data/effect", "\"wipe\"");
+            await Set("rowl.transition", "/data/duration", "2");
+        },
+        ["transition.enter"] = () => Run(() => Offer("Template.Ada", "Motion.Enter")),
+        ["transition.play"] = Start,
+        ["transition.see"] = PlayToTheEnd,
+        ["camera.add"] = () => Run(() => Offer("Motion.Scene", "Motion.Zoom")),
+        ["camera.near"] = () => Set("rowl.camera", "/data/zoom", "1.3"),
+        ["camera.pan"] = async () =>
+        {
+            await Set("rowl.camera", "/data/position", "[250, 0]");
+            await Set("rowl.camera", "/data/pan_duration", "2");
+        },
+        ["camera.depth"] = async () => await Do($$"""{"do": "set", "target": "{{await Part("Template.Room", "rowl.sprite")}}", "path": "/data/parallax", "value": [0.5, 1]}"""),
+        ["camera.shake"] = () => Run(() => Offer("Motion.Scene", "Motion.Shake")),
+        ["camera.play"] = Start,
+        ["weather.add"] = () => Run(() => ((SceneViewModel)shell.Panels!.Get(BuiltInPanels.Scene)).New().Single(one => one.Name == Words.Get("Scene.NewParticles")).Run!()),
+        ["weather.kind"] = async () =>
+        {
+            await Set("rowl.particles", "/data/kind", "\"leaves\"");
+            await Set("rowl.particles", "/data/amount", "0.5");
+        },
+        ["weather.behind"] = () => OfLast("rowl.transform", "/data/layer", "1"),
+        ["weather.own"] = () => OfLast("rowl.sprite", "/data/image", "\"asset:images/leaf.png\""),
+        ["weather.tone"] = () => AddToScene("rowl.transition"),
+        ["weather.gray"] = async () =>
+        {
+            await Set("rowl.transition", "/data/filter", """{"gray": 0.6}""");
+            await Set("rowl.transition", "/data/vignette", """{"intensity": 0.6}""");
+        },
+        ["weather.play"] = Start,
+        ["film.sheet"] = async () => await Do($$"""{"do": "add_object", "scene": "{{(await Outline()).Project!.StartScene}}", "name": "fire", "components": [{"type": "rowl.transform", "data": {"position": [448, 284], "size": [1024, 512]} }, {"type": "rowl.sprite", "data": {"image": "asset:images/fire.png"} }]}"""),
+        ["film.cut"] = () => OfLast("rowl.sprite", "/data/flipbook", """{"columns": 4, "rows": 2}"""),
+        ["film.film"] = async () => await Do($$"""{"do": "add_object", "scene": "{{await Called("Template.Film.Film")}}", "name": "Film", "components": [{"type": "rowl.transform", "data": {"size": [1920, 1080]} }, {"type": "rowl.sprite", "data": {"image": "asset:videos/sunrise.webm"} }, {"type": "rowl.video", "data": {} }]}"""),
+        ["film.play"] = Start,
+        ["film.skip"] = PlayToTheEnd,
         ["search.add"] = () => AddSpot("{}"),
         ["search.place"] = () => OfLast("rowl.transform", "/data/position", "[300, 300]"),
         ["search.name"] = () => OfLast("rowl.hotspot", "/data/text", "\"Çiçeğe bak\""),
@@ -483,6 +532,20 @@ public sealed class LessonTests : IDisposable
     };
 
     /// <summary>The scene with this name.</summary>
+    private async Task OfFirst(string path, string json) => await Services.Commands.DispatchAsync(new SetFieldCommand((await Outline()).Characters.Single(one => one.Name == Words.Get("Template.Ada")).Id, path, json));
+
+    /// <summary>What the plus of a row in the timeline offers.</summary>
+    private void Offer(string row, string what)
+    {
+        var motion = (MotionViewModel)shell.Panels!.Get(BuiltInPanels.Motion);
+        var group = motion.Groups.Single(one => MotionViewModel.NameOf(one) == Words.Get(row));
+        motion.Offers(group).Single(one => one.Name == Words.Get(what)).Run!();
+    }
+
+    /// <summary>The first component of a kind in a scene.</summary>
+    private async Task<string> Part(string title, string type) => (string)((JsonArray)(await Services.Project.WrittenAsync(await Called(title)))!["objects"]!)
+        .SelectMany(one => (JsonArray)one!["components"]!).First(one => (string?)one!["type"] == type)!["id"]!;
+
     private async Task<string> Called(string title) => (await Outline()).Scenes.Single(one => one.Title == Words.Get(title)).Id;
 
     private async Task<int> At(string title) => (await Outline()).Scenes.ToList().FindIndex(one => one.Title == Words.Get(title));
@@ -497,7 +560,18 @@ public sealed class LessonTests : IDisposable
 
     private async Task OfStart(string type, string path, string json) => await Services.Commands.DispatchAsync(new SetFieldCommand((string)(await InStart(type))[0]["id"]!, path, json));
 
-    private async Task OfLast(string type, string path, string json) => await Services.Commands.DispatchAsync(new SetFieldCommand((string)(await InStart(type))[^1]["id"]!, path, json));
+    private async Task OfLast(string type, string path, string json)
+    {
+        var id = (string)(await InStart(type))[^1]["id"]!;
+        if (room.Step?.Panel == BuiltInPanels.Inspector)
+        {
+            // Somebody who looks at the inspector changes what the lesson has chosen.
+            var owner = (string?)((JsonArray)(await Services.Project.WrittenAsync((await Outline()).Project!.StartScene!))!["objects"]!)
+                .Single(one => ((JsonArray)one!["components"]!).Any(part => (string?)part!["id"] == id))!["id"];
+            await Until(() => Services.Selection.Object == owner, () => $"{room.Step?.Id} has chosen {owner}, not {Services.Selection.Object}");
+        }
+        await Services.Commands.DispatchAsync(new SetFieldCommand(id, path, json));
+    }
 
     /// <summary>Goes past the lines until the game waits for somebody to press a place, and presses it.</summary>
     private async Task Press(int place)
@@ -705,6 +779,17 @@ public sealed class LessonTests : IDisposable
 
     private Dictionary<string, Func<Task>> Missions => new()
     {
+        ["opening"] = async () =>
+        {
+            await Write(script => script.Write(Line(script).Key, "", false));
+            await AddToScene("rowl.transition", """{"duration": 2}""");
+            await AddToScene("rowl.camera", """{"zoom": 1.2, "zoom_duration": 4}""");
+            await AddToScene("rowl.particles");
+            await AddToScene("rowl.ambience", $$"""{"track": "{{await Asset("sea", "audio")}}"}""");
+            await Until(() => room.Reached.Count == 5, () => $"opening: {string.Join(' ', room.Reached)}");
+            await Start();
+            await PlayToTheEnd();
+        },
         ["locked"] = async () =>
         {
             await Do("""{"do": "add_item", "name": "Anahtar"}""");

@@ -9,7 +9,7 @@ Select an object, press the plus button, and take one of the ready ones: **Float
 ## Your own animation
 
 1. Pick the object and add a property: horizontal position, vertical position, scale, rotation, or opacity.
-2. Move the playback line to a moment and press **Add key**. Type the value.
+2. Move the playback line to a moment and press **Add keyframe**. Type the value.
 3. Put a second keyframe at another moment. The space between fills in by itself.
 4. **Speed curve** decides how the space between is passed: starting slowly, bouncing, swinging like a spring, or drawing your own curve.
 

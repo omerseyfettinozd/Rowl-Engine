@@ -67,6 +67,10 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     [ObservableProperty]
     public partial bool HasObject { get; private set; }
 
+    /// <summary>The scene itself is shown; it can have a transition and a camera.</summary>
+    [ObservableProperty]
+    public partial bool HasScene { get; private set; }
+
     public InspectorViewModel(IEditorServices services)
         : base(services)
     {
@@ -163,6 +167,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                 {
                     contents = all;
                     HasObject = all.Any(one => one.Type == Object);
+                    HasScene = all.Any(one => one.Type == Scene);
                     Notice = all.Count == 0 ? Words.Get("Inspector.Empty") : null;
                     Fill();
                     Arrive();
@@ -176,7 +181,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
                 }
                 // It was taken away while this asked.
                 contents = [];
-                (HasObject, Notice) = (false, Words.Get("Inspector.Empty"));
+                (HasObject, HasScene, Notice) = (false, false, Words.Get("Inspector.Empty"));
                 Fill();
             }
             catch (Exception error) when (error is BridgeException or ObjectDisposedException)
@@ -298,7 +303,16 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             expected = null;
             Came?.Invoke(first, item[^1]);
         }
+        if (added is { } type && !same && contents.Select(one => one.Type).ToList().LastIndexOf(type) is >= 0 and var place && Components[place].Fields is [var top, ..] all)
+        {
+            // It stands below everything else, often where nobody sees it.
+            added = null;
+            Came?.Invoke(top, all[^1]);
+        }
     }
+
+    /// <summary>What kind of component was added just now.</summary>
+    private string? added;
 
     private (string Owner, string Path)? expected;
 
@@ -380,6 +394,39 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
             field.Forget();
         }
         Run(command);
+    }
+
+    /// <summary>What belongs to the whole scene has an object of its own; if there is one already, that is the one.</summary>
+    private async void AddToScene(string scene, ComponentKind kind)
+    {
+        try
+        {
+            var there = ((await Services.Project.WrittenAsync(scene))?["objects"] as JsonArray ?? [])
+                .LastOrDefault(one => (one?["components"] as JsonArray ?? []).Any(part => (string?)part?["type"] == kind.Type));
+            if ((string?)there?["id"] is not { } item)
+            {
+                var command = new EngineCommand(new JsonObject
+                {
+                    ["do"] = "add_object",
+                    ["scene"] = scene,
+                    ["name"] = Words.Get(kind.Label),
+                    ["components"] = new JsonArray(new JsonObject { ["type"] = kind.Type, ["data"] = new JsonObject() }),
+                });
+                await Services.Commands.DispatchAsync(command);
+                item = command.Made[0];
+            }
+            if (Services.Selection.Scene == scene)
+            {
+                Services.Selection.SelectObject(item);
+            }
+        }
+        catch (BridgeException error)
+        {
+            Notice = Mistakes.InWords(error);
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     private async void Run(JsonObject command)
@@ -476,7 +523,9 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     {
         if (Services.Selection.Object is not { } item)
         {
-            return [];
+            return HasScene && Services.Selection.Scene is { } scene
+                ? [.. kinds.Where(kind => kind.Type is "rowl.transition" or "rowl.camera").Select(kind => new Offer(IconOf(kind.Type), Words.Get(kind.Label), "", () => AddToScene(scene, kind)))]
+                : [];
         }
         var there = contents.Select(one => one.Type).ToHashSet();
         return
@@ -490,6 +539,7 @@ public sealed partial class InspectorViewModel : PanelViewModel, IFieldHost
     private void Add(string item, string type)
     {
         Opened[$"{type} "] = true;
+        added = type;
         Run(new JsonObject { ["do"] = "add_component", ["object"] = item, ["component"] = new JsonObject { ["type"] = type, ["data"] = new JsonObject() } });
     }
 

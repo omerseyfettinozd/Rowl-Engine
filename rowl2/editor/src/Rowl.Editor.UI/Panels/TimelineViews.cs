@@ -502,18 +502,20 @@ internal sealed class LaneView : TimeControl
         if (KeyAt(at, near) is { } there)
         {
             var seen = group.Seen(lane, there.Time);
-            model.Select(lane.Id, there.At);
-            model.GoTo(seen);
             var range = Range();
             // The whole height is the range that is there; one that is always the same moves by its size.
             var tall = range.High > range.Low ? range.High - range.Low : Rough;
+            // It is held before it is selected, or the rows would be made anew under the pointer.
             press = new Press(at, at.X - Scale.X(seen), there.Value, tall / Math.Max(Bounds.Height - 20, 1) * (lane.Channel == "y" ? 1 : -1));
+            model.Select(lane.Id, there.At);
+            model.GoTo(seen);
             e.Pointer.Capture(this);
         }
         else if (!lane.IsTrack && Math.Abs(at.X - Scale.X(lane.Length)) <= near)
         {
-            model.Select(lane.Id);
+            // It is held before it is selected, or the rows would be made anew under the pointer.
             press = new Press(at, at.X - Scale.X(lane.Length), 0, 0);
+            model.Select(lane.Id);
             e.Pointer.Capture(this);
         }
         else
@@ -522,6 +524,11 @@ internal sealed class LaneView : TimeControl
             model.GoTo(Snapped(Scale.Time(at.X)));
         }
     }
+
+    /// <summary>Somebody holds a key or an end of it.</summary>
+    public bool IsPressed => press is not null;
+
+    public event Action? Released;
 
     private double Rough => lane.Channel is "scale" or "opacity" ? 1 : 100;
 
@@ -581,6 +588,10 @@ internal sealed class LaneView : TimeControl
         if (was is { IsMoving: true })
         {
             model.Leave(keep);
+        }
+        if (was is not null)
+        {
+            Released?.Invoke();
         }
     }
 

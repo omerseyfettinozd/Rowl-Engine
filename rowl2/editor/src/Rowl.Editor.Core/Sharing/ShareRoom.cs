@@ -388,6 +388,11 @@ public sealed partial class ShareRoom : ObservableObject, IDisposable
             {
                 Quiet = InWords(error);
             }
+            else if (IsStopping && (string?)error["code"] == "offline")
+            {
+                // The line went dead just before the engine heard of it; whoever wanted to stop has what they wanted.
+                Quiet = Words.Get("Share.Error.stopped");
+            }
             else if (job == ShareJob.Look)
             {
                 Quiet = InWords(error);

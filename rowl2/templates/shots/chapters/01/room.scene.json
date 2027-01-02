@@ -1,0 +1,112 @@
+{
+  "format": "rowl.scene/1",
+  "id": "a3d15231-8fa6-51e3-a448-068bdc8a18b5",
+  "title": "@Template.Room",
+  "chapter": "44385938-f4ca-5ffa-bb26-215024793c75",
+  "objects": [
+    {
+      "id": "744e760c-bbba-5718-a769-8d201d5a3d8f",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "c8b37ada-8e81-57e7-8110-36591b3456a6",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "cccf19f3-8050-5158-bebe-1eaf3a2509f5",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "d53470a4-1152-5803-8b70-c2bcf378a837",
+      "name": "@Template.Ada",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "535cc7f6-7eb0-5a63-b8fc-724e58339091",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              180,
+              180
+            ],
+            "size": [
+              720,
+              900
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "9a622b14-951e-5e0a-82de-cecde01b4155",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "fit": "contain",
+            "image": "asset:images/character-calm.png"
+          }
+        }
+      ]
+    },
+    {
+      "id": "9260b81f-9e29-5ecf-b67b-25774ffa041b",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "7dd7a156-db9b-53ef-9350-de67c3a3512e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "374ace01-061f-5a63-9ddf-7af88f81266d",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "4485ae8f-4650-5df5-ae17-bedfde7dd80b",
+                "text": "@Template.Shots.2"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

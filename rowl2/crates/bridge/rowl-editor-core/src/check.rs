@@ -101,6 +101,7 @@ impl Model {
         self.same_items(&mut problems);
         self.nothing_to_show(&mut problems);
         self.never_seen(&book, &mut problems);
+        self.ends_by_a_click(&book, &mut problems);
         self.untranslated(&mut problems);
         Json::Array(problems)
     }
@@ -305,6 +306,22 @@ impl Model {
                     let what = Some(own.key.as_str());
                     let code = "editor.same_item";
                     problems.push(problem(&spot, code, what, &message, Severity::Warn));
+                }
+            }
+        }
+    }
+
+    /// Places that lead nowhere in a scene that goes nowhere either: who looks there, or finds
+    /// something, has come to the end of the game.
+    fn ends_by_a_click(&self, book: &StoryBook, problems: &mut Vec<Json>) {
+        for scene in book.scenes().filter(|scene| scene.exits.is_empty()) {
+            let options = scene.choice.iter().flat_map(|choice| &choice.options);
+            for own in options.filter(|own| own.is_spot && own.to.is_none() && !own.stays) {
+                if let Ok(place) = self.place(own.id) {
+                    let spot = self.spot_of(&place.file, own.id);
+                    let message = "the story ends when a player clicks here";
+                    let code = "editor.ends_by_a_click";
+                    problems.push(problem(&spot, code, None, message, Severity::Warn));
                 }
             }
         }

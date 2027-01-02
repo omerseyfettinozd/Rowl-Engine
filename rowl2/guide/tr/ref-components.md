@@ -22,10 +22,10 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 |---|---|---|---|
 | İzler | `tracks` | `list<struct>` |  |
 | İzler › Değişen şey | `tracks[].channel` | `enum`: `x` (Yatay yer), `y` (Dikey yer), `scale` (Ölçek), `rotation` (Dönüş), `opacity` (Opaklık) | `y` |
-| İzler › Anahtar kareler | `tracks[].keys` | `list<struct>` |  |
-| İzler › Anahtar kareler › Zaman (saniye) | `tracks[].keys[].at` | `float` ≥ 0 | `0` |
-| İzler › Anahtar kareler › Değer | `tracks[].keys[].value` | `float` | `0` |
-| İzler › Anahtar kareler › Eğri | `tracks[].keys[].easing` | `string` | `linear` |
+| İzler › Ana kareler | `tracks[].keys` | `list<struct>` |  |
+| İzler › Ana kareler › Zaman (saniye) | `tracks[].keys[].at` | `float` ≥ 0 | `0` |
+| İzler › Ana kareler › Değer | `tracks[].keys[].value` | `float` | `0` |
+| İzler › Ana kareler › Eğri | `tracks[].keys[].easing` | `string` | `linear` |
 | Tekrar | `repeat` | `enum`: `once` (Bir kez), `again` (Baştan), `back_and_forth` (İleri geri) | `once` |
 | Gecikme | `delay` | `float` ≥ 0 | `0` |
 | Hız | `speed` | `float` ≥ 0 | `1` |
@@ -234,16 +234,16 @@ Sahnedeki bir nesneyi yapan parçalar. Her birinin alanları denetçide görüne
 | Ölçek | `scale` | `float` | `1` |
 | Dönüş | `rotation` | `float` | `0` |
 | Katman | `layer` | `int` | `0` |
-| Giriş | `enter` | `struct` |  |
-| Giriş › Efekt | `enter.effect` | `enum`: `none` (Yok), `fade` (Belirme), `dissolve` (Çözülme), `wipe` (Silinme), `iris` (Göz bebeği), `slide` (Kayma), `push` (İtme), `flash` (Parlama), `uncover` (Açılma), `blocks` (Kareler), `shrink` (Küçülme) | `none` |
-| Giriş › Süre | `enter.duration` | `float` ≥ 0 | `0` |
-| Giriş › Yön | `enter.direction` | `enum`: `left` (Sol), `right` (Sağ), `up` (Yukarı), `down` (Aşağı) | `left` |
-| Giriş › Eğri | `enter.easing` | `string` | `linear` |
-| Çıkış | `exit` | `struct` |  |
-| Çıkış › Efekt | `exit.effect` | `enum`: `none` (Yok), `fade` (Belirme), `dissolve` (Çözülme), `wipe` (Silinme), `iris` (Göz bebeği), `slide` (Kayma), `push` (İtme), `flash` (Parlama), `uncover` (Açılma), `blocks` (Kareler), `shrink` (Küçülme) | `none` |
-| Çıkış › Süre | `exit.duration` | `float` ≥ 0 | `0` |
-| Çıkış › Yön | `exit.direction` | `enum`: `left` (Sol), `right` (Sağ), `up` (Yukarı), `down` (Aşağı) | `left` |
-| Çıkış › Eğri | `exit.easing` | `string` | `linear` |
+| Geliş | `enter` | `struct` |  |
+| Geliş › Efekt | `enter.effect` | `enum`: `none` (Yok), `fade` (Belirme), `dissolve` (Çözülme), `wipe` (Silinme), `iris` (Göz bebeği), `slide` (Kayma), `push` (İtme), `flash` (Parlama), `uncover` (Açılma), `blocks` (Kareler), `shrink` (Küçülme) | `none` |
+| Geliş › Süre | `enter.duration` | `float` ≥ 0 | `0` |
+| Geliş › Yön | `enter.direction` | `enum`: `left` (Sol), `right` (Sağ), `up` (Yukarı), `down` (Aşağı) | `left` |
+| Geliş › Eğri | `enter.easing` | `string` | `linear` |
+| Gidiş | `exit` | `struct` |  |
+| Gidiş › Efekt | `exit.effect` | `enum`: `none` (Yok), `fade` (Belirme), `dissolve` (Çözülme), `wipe` (Silinme), `iris` (Göz bebeği), `slide` (Kayma), `push` (İtme), `flash` (Parlama), `uncover` (Açılma), `blocks` (Kareler), `shrink` (Küçülme) | `none` |
+| Gidiş › Süre | `exit.duration` | `float` ≥ 0 | `0` |
+| Gidiş › Yön | `exit.direction` | `enum`: `left` (Sol), `right` (Sağ), `up` (Yukarı), `down` (Aşağı) | `left` |
+| Gidiş › Eğri | `exit.easing` | `string` | `linear` |
 
 ## Geçiş
 

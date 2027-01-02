@@ -19,9 +19,9 @@ public static class LessonDesk
         One("flow", Beside(0.68, Tabs(Panel.Flow), Above(0.5, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Inspector)))),
         One("scene", Beside(0.22, Above(0.45, Tabs(Panel.Scenes), Tabs(Panel.Objects)), Beside(0.68,
             Above(0.6, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Assets, Panel.Items)), Tabs(Panel.Inspector)))),
-        One("cast", Beside(0.66, Tabs(Panel.Characters), Tabs(Panel.Inspector, Panel.Assets))),
+        One("cast", Beside(0.66, Tabs(Panel.Characters, Panel.Game), Tabs(Panel.Inspector, Panel.Assets))),
         One("sound", Beside(0.62, Tabs(Panel.Sounds), Above(0.45, Tabs(Panel.Scene, Panel.Game), Tabs(Panel.Assets, Panel.Inspector)))),
-        One("motion", Beside(0.22, Tabs(Panel.Objects), Tabs(Panel.Motion, Panel.Game))),
+        One("motion", Beside(0.22, Tabs(Panel.Objects), Beside(0.68, Tabs(Panel.Motion, Panel.Game), Tabs(Panel.Inspector)))),
         One("screens", Beside(0.66, Tabs(Panel.Screens, Panel.Styles, Panel.Game), Tabs(Panel.Inspector, Panel.Assets))),
         One("translate", Beside(0.62, Tabs(Panel.Translations), Above(0.5, Tabs(Panel.Scene), Tabs(Panel.Inspector)))),
     ];

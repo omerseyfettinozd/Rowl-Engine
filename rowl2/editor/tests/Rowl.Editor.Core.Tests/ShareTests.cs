@@ -269,6 +269,25 @@ public sealed partial class ShareTests : IDisposable
     });
 
     [Fact]
+    public void Who_stops_when_the_line_goes_dead_has_stopped_it() => Run(async () =>
+    {
+        using var ada = await AdaAsync();
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        ada.Panel.Address = $"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/fener.git";
+        await ada.Room.BeginAsync(ada.Panel.Address, "Ada", "", "");
+        var accepted = server.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
+        var sending = ada.Panel.SendAsync();
+        (await accepted).Dispose();
+        server.Stop();
+        // The engine knows it by now, but nobody here has asked it yet.
+        Thread.Sleep(400);
+        ada.Room.Stop();
+        await sending;
+        Assert.Equal(("Durduruldu.", (string?)null), (ada.Room.Quiet, ada.Room.Notice));
+    });
+
+    [Fact]
     public void While_something_is_done_the_place_stays_and_a_stop_is_heard() => Run(async () =>
     {
         using var ada = await AdaAsync();

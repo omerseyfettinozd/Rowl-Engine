@@ -1267,6 +1267,27 @@ fn every_use_of_something_is_known() {
 }
 
 #[test]
+fn a_place_that_ends_the_story_is_told() {
+    let (mut book, _, _, two) = story();
+    let object = book.run(json!({"do": "add_object", "scene": two, "name": "Çekmece"}));
+    let spot = book.run(json!({"do": "add_component", "object": object,
+        "component": {"type": "rowl.hotspot", "data": {"text": "Çekmece"}}}));
+    let ends = |book: &mut Book| -> Vec<Json> {
+        let all = book.ask(json!({"ask": "problems"}));
+        let all = all.as_array().unwrap().iter();
+        let ours = all.filter(|one| one["code"] == "editor.ends_by_a_click");
+        ours.map(|one| one["about"].clone()).collect()
+    };
+    assert_eq!(ends(&mut book), [json!(spot)]);
+    for (path, value) in [("/data/stays", json!(true)), ("/data/to", json!(two))] {
+        book.run(json!({"do": "set", "target": spot, "path": path, "value": value}));
+        assert!(ends(&mut book).is_empty(), "{path}");
+        book.run(json!({"do": "undo"}));
+        assert_eq!(ends(&mut book).len(), 1);
+    }
+}
+
+#[test]
 fn what_is_wrong_is_told_with_its_place() {
     let (mut book, _, one, two) = story();
     let asks = book.component(&one, 0, "rowl.choice");

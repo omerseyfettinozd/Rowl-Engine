@@ -454,7 +454,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         {
             return shell.Folder is not null;
         }
-        var made = await Task.Run(() => ProjectShelf.Make(template, Words.Get("Lesson.Copy", template.Name), shelf.Home));
+        var made = await Task.Run(() => ProjectShelf.Make(template, Words.Get("Lesson.Copy", lesson.Title), shelf.Home));
         settings.Change(now => now with { LessonProjects = new Dictionary<string, string>(now.LessonProjects) { [lesson.Id] = made } });
         settings.Save();
         return own == turn && await shell.OpenAsync(made);
@@ -630,6 +630,11 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         if (focus.Scene is { } scene)
         {
             selection.SelectScene(scene);
+            if (focus is { Object: null, Line: null })
+            {
+                // It is about the scene itself.
+                selection.SelectObject(null);
+            }
         }
         if (focus.Object is { } item)
         {
@@ -647,7 +652,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         }
         if (focus is { File: { } whole, Part: { } part })
         {
-            selection.Bring(new Subject(whole, part), BuiltInPanels.Screens);
+            selection.Bring(new Subject(whole, part), part.StartsWith('/') ? BuiltInPanels.Characters : BuiltInPanels.Screens);
         }
         else if (focus.File is { } file)
         {

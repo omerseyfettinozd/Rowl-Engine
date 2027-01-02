@@ -600,15 +600,15 @@ impl Story {
         self.menu().and(choice.seconds)
     }
 
-    /// What is chosen when time is over: the first option that is for that, else the first one.
+    /// What is chosen when time is over: the option that is only for that, else one that is for that
+    /// too, else the first one.
     pub fn late(&self) -> Option<Id> {
         self.seconds()?;
         let open = |(_, shown): &(&ChoiceOption, Shown)| matches!(shown, Shown::Open | Shown::Late);
-        let mut asked = self.menu()?.filter(open);
-        let first = asked.next()?.0;
-        let mut all = self.menu()?.filter(open);
-        let late = all.find(|(option, _)| option.late != Late::No);
-        Some(late.map_or(first, |(option, _)| option).id)
+        let all: Vec<_> = self.menu()?.filter(open).map(|(own, _)| own).collect();
+        let asked = |late| all.iter().find(move |own| own.late == late);
+        let late = asked(Late::Only).or_else(|| asked(Late::Too));
+        Some(late.or(all.first())?.id)
     }
 
     /// Whether the story has ended.

@@ -15,15 +15,16 @@
 use std::sync::LazyLock;
 use std::time::Duration;
 
-/// The picture is looked at in so many places, across and down.
-const GRID: [usize; 2] = [48, 27];
+/// The picture is looked at in so many places, across and down. Larger ones count as a whole when
+/// only an edge in them moves, and then each picture that shakes a little is a danger.
+const GRID: [usize; 2] = [192, 108];
 /// What the middle of the eye sees is a third of the picture each way; the rule says 341 by 256 of
 /// 1024 by 768 pixels.
-const EYE: [usize; 2] = [16, 9];
+const EYE: [usize; 2] = [64, 36];
 /// So many places of these are a quarter.
 const QUARTER: usize = EYE[0] * EYE[1] / 4;
 /// Each place is the middle of so many pixels each way. Finer patterns do not count.
-const SAMPLES: usize = 4;
+const SAMPLES: usize = 2;
 /// How finely the places of the pixels are chosen.
 const PARTS: usize = 64;
 /// Changes of the light that make a flash, and what the darker side is at most.
@@ -329,6 +330,35 @@ mod tests {
             let found = turns(&dark, &lines(5, at), 10, 1);
             assert_eq!(found, Some(Danger::Light), "{at}");
         }
+    }
+
+    /// Bright and dark boards side by side that shake, so many pixels each way.
+    fn shaken(far: f32) -> Option<Danger> {
+        const WIDE: [u32; 2] = [1280, 720];
+        let mut flashes = Flashes::default();
+        let mut found = None;
+        for frame in 0..30_u32 {
+            let time = frame as f32 / 60.0;
+            let left = 1.0 - time * 2.0;
+            let shift = (far * left * (time * 25.0 * std::f32::consts::TAU).sin()) as i32;
+            let mut rgba = Vec::new();
+            for _ in 0..WIDE[1] {
+                for x in 0..WIDE[0] as i32 {
+                    let board = (x + shift).div_euclid(120).rem_euclid(2) == 0;
+                    let part = if board { 200 } else { 90 };
+                    rgba.extend([part, part, part, 255]);
+                }
+            }
+            found = found.max(flashes.see(Duration::from_secs(1) * frame / 60, WIDE, &rgba));
+        }
+        found
+    }
+
+    #[test]
+    fn a_picture_that_shakes_a_little_does_not_flash() {
+        assert_eq!(shaken(8.0), None);
+        assert_eq!(shaken(12.0), None);
+        assert_eq!(shaken(60.0), Some(Danger::Light));
     }
 
     #[test]

@@ -47,7 +47,10 @@ public sealed class StorySight
     /// <summary>The conversations as they are written.</summary>
     public IReadOnlyList<JsonObject> Chats { get; private init; } = [];
 
-    /// <summary>The characters as they are written.</summary>
+    /// <summary>The characters, each of them as it is written.</summary>
+    public IReadOnlyList<JsonObject> People { get; private init; } = [];
+
+    /// <summary>All of that as one text.</summary>
     public string Cast { get; private init; } = "";
 
     /// <summary>The file of the project itself, with its volumes and its first scene.</summary>
@@ -73,10 +76,13 @@ public sealed class StorySight
             }
         }
         async Task<string> As(string id) => (await project.WrittenAsync(id))?.ToJsonString() ?? "";
-        var cast = "";
+        var people = new List<JsonObject>();
         foreach (var one in outline.Characters)
         {
-            cast += await As(one.Id);
+            if (await project.WrittenAsync(one.Id) is JsonObject written)
+            {
+                people.Add(written);
+            }
         }
         var screens = new Dictionary<string, string>();
         foreach (var screen in (await project.ScreensAsync()).Where(one => one.Id is not null))
@@ -114,7 +120,8 @@ public sealed class StorySight
             Scripts = await project.ScriptsAsync(),
             Translated = (languages.Count, languages.Sum(one => one.Done)),
             Screens = screens,
-            Cast = cast,
+            Cast = string.Concat(people.Select(one => one.ToJsonString())),
+            People = people,
             Project = outline.Project is { } own ? await As(own.Id) : "",
             Named = (await project.HistoryAsync(1000, named: true)).Count,
             Steps = await project.StepsAsync(),
@@ -141,6 +148,13 @@ public sealed class StorySight
     public IEnumerable<JsonObject> Of(string type) =>
         from scene in Scenes
         from one in scene["objects"] as JsonArray ?? []
+        from part in one?["components"] as JsonArray ?? []
+        where (string?)part?["type"] == type
+        select part["data"] as JsonObject ?? [];
+
+    /// <summary>The same in one scene only.</summary>
+    public IEnumerable<JsonObject> In(string? scene, string type) =>
+        from one in Scenes.FirstOrDefault(one => (string?)one["id"] == scene)?["objects"] as JsonArray ?? []
         from part in one?["components"] as JsonArray ?? []
         where (string?)part?["type"] == type
         select part["data"] as JsonObject ?? [];
