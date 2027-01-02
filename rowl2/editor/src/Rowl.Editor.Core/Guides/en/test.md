@@ -10,6 +10,8 @@ Changes you make while the game is open show at once. In the {{Panel.Game}} pane
 
 The {{Game.Watch}} button shows the variables and the options whose condition is not met. You can change the value there and try it that way.
 
+Variables that are {{Value.persistent}} stay when you start the game again, as they do for the player. To try it as on the first day, choose {{Game.Forget}} from the {{Game.Starts}} menu.
+
 ## Stopping somewhere
 
 {{key:play-mark}} puts a mark on the selected line. The game stops when it gets there.

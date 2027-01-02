@@ -10,6 +10,8 @@ Oyun açıkken yaptığın değişiklik hemen görünür. {{Panel.Game}} panelin
 
 {{Game.Watch}} düğmesi değişkenleri ve koşulu tutmayan seçenekleri gösterir. Değeri oradan değiştirip öyle deneyebilirsin.
 
+{{Value.persistent}} olan değişkenler, oyunu yeniden başlattığında da kalır; oyuncuda da öyledir. İlk günkü hâliyle denemek için {{Game.Starts}} menüsünden {{Game.Forget}} seç.
+
 ## Bir yerde durmak
 
 {{key:play-mark}} seçili satıra işaret koyar; oyun oraya gelince durur.

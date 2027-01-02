@@ -212,6 +212,16 @@ public sealed partial class GameRoom : ObservableObject, IDisposable
         TellRunning(new JsonObject { ["play"] = "speed", ["times"] = Speed });
     }
 
+    /// <summary>The last game had variables that all saves share; the next one begins with them.</summary>
+    public bool HasLasting { get; private set; }
+
+    /// <summary>Gives those variables their defaults, as for a new player.</summary>
+    public void Forget()
+    {
+        last = [];
+        Tell(new JsonObject { ["play"] = "forget" });
+    }
+
     public void SetVariable(string name, JsonNode? value) => TellRunning(new JsonObject { ["play"] = "set", ["name"] = name, ["value"] = value?.DeepClone() });
 
     /// <summary>A game that runs begins anew where it is, since players choose it before they play.</summary>
@@ -398,6 +408,7 @@ public sealed partial class GameRoom : ObservableObject, IDisposable
         {
             last = state.Variables.ToDictionary(one => one.Name, one => one.Value);
         }
+        HasLasting = state.Scene is null ? HasLasting : state.Lasting;
         var (before, stopped) = (State.Stopped, state.Stopped);
         var moved = (State.Running, State.Scene, State.Component, State.Line) != (state.Running, state.Scene, state.Component, state.Line);
         State = state;

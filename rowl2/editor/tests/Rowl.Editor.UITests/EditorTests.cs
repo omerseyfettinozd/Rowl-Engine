@@ -2053,6 +2053,17 @@ public sealed class EditorTests : IDisposable
         log.Filter = LogFilter.Everything;
         window.UpdateLayout();
         Look("log-all");
+        // However much there is, the newest is what is seen, until somebody scrolls back or chooses a line.
+        log.Clear();
+        for (var number = 0; number < 300; number++)
+        {
+            Rowl.Editor.Core.Services.Activity.Note("info", "editor.many", ("number", number));
+        }
+        await Until(() =>
+        {
+            window.UpdateLayout();
+            return Named<ListBox>("LogList") is { Scroll: Avalonia.Controls.ScrollViewer view } && view.Extent.Height > 3000 && view.Offset.Y >= view.Extent.Height - view.Viewport.Height - 40;
+        }, "the newest line is seen");
         Assert.False(Named<Button>("Mistakes").IsVisible, "what happened once is no mistake of the project");
         (window.Width, window.Height) = (390, 780);
         window.UpdateLayout();

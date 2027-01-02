@@ -17,12 +17,19 @@ public sealed class IssueWatch : IDisposable
     public IssueWatch(IProject project, IEventBus events)
     {
         this.project = project;
-        listening = events.Subscribe<ProjectChanged>(_ => Look(Pause));
+        listening = events.Subscribe<ProjectChanged>(_ =>
+        {
+            IsFresh = false;
+            Look(Pause);
+        });
         Look(TimeSpan.Zero);
     }
 
     /// <summary>Mistakes first; null until somebody has looked.</summary>
     public IReadOnlyList<Issue>? All { get; private set; }
+
+    /// <summary>Nothing changed since somebody looked.</summary>
+    public bool IsFresh { get; private set; }
 
     /// <summary>What the scenes are called.</summary>
     public ProjectOutline? Outline { get; private set; }
@@ -60,6 +67,7 @@ public sealed class IssueWatch : IDisposable
             {
                 return;
             }
+            IsFresh = true;
             Tell(all, outline);
             // To read every text takes longer; until then what was found in them before stays.
             var found = await project.TextIssuesAsync();

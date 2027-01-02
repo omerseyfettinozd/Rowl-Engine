@@ -1,0 +1,165 @@
+{
+  "format": "rowl.scene/1",
+  "id": "5a16f629-86c8-59ba-8efe-0fd727893424",
+  "title": "@Template.Room",
+  "chapter": "3890b8ee-c140-50ce-92ca-2f4aef831960",
+  "objects": [
+    {
+      "id": "ba1b0d99-ee53-57d2-bb34-d7dfac3e3172",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "fa2d6930-7dbd-58c3-8b09-f04978df10c8",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "4c1fe89a-7542-5795-a009-d077291a5fcd",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/room.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cf9f871f-5826-5296-a602-f7e5f07dd372",
+      "name": "@Template.Lamp.Lamp",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "be3d62db-4097-5a26-9307-5f88c9fe9789",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              760,
+              120
+            ],
+            "size": [
+              400,
+              480
+            ],
+            "layer": 2
+          }
+        },
+        {
+          "id": "dfff2ee1-53b0-5225-be0b-95d74ca3575d",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/lamp.png",
+            "fit": "contain"
+          }
+        }
+      ]
+    },
+    {
+      "id": "538d4220-5ff0-5783-9b25-a69c0f404e80",
+      "name": "@Template.Choice",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "31f5a6c3-3179-5ad5-8df7-db814ebd9fba",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              560,
+              300
+            ],
+            "size": [
+              800,
+              400
+            ],
+            "layer": 10
+          }
+        },
+        {
+          "id": "5b7e65e8-993a-561f-a785-80c7f80cf806",
+          "type": "rowl.choice",
+          "enabled": true,
+          "data": {
+            "options": [
+              {
+                "id": "99169ff2-1131-52ac-9f26-db5222d90aed",
+                "content_id": "c90fdb49-229e-59db-8b3e-255925b5602b",
+                "text": "@Template.Lamp.Open",
+                "to": "fa5ba548-d2c7-5fbd-b0f4-510b49bd8f91"
+              },
+              {
+                "id": "b8efb577-0306-5fa2-a853-f03e425960eb",
+                "content_id": "59a66810-d0da-527a-a767-028e4889c950",
+                "text": "@Template.Lamp.Stay",
+                "to": "0c551ceb-ccb9-50b7-b35b-7060b5f944ce"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c8441ce6-ffd3-52bc-a447-16adc23c9426",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "bf6b5c42-8aaa-51c0-9bf6-2dedefe29258",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "bcc9c0e8-4ce6-5980-b835-136ec6e4c7d5",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "8a49a1a0-0029-5bc2-8ab1-334b6c0b987c",
+                "text": "@Template.Lamp.1"
+              },
+              {
+                "content_id": "0f57983f-1f9e-5d1a-a27f-7c52e5ac8820",
+                "text": "@Template.Lamp.2"
+              },
+              {
+                "content_id": "b00f055a-269b-56fc-a558-e8728af12f3d",
+                "text": "@Template.Lamp.3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

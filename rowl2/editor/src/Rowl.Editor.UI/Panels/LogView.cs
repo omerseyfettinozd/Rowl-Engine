@@ -47,7 +47,16 @@ public sealed class LogView : UserControl
         // Whoever scrolls back wants to stay there.
         list.AddHandler(ScrollViewer.ScrollChangedEvent, (_, what) =>
         {
-            if (what.Source is ScrollViewer view && what.OffsetDelta.Y != 0)
+            if (what.Source is not ScrollViewer view)
+            {
+                return;
+            }
+            if (what.ExtentDelta.Y != 0 || what.ViewportDelta.Y != 0)
+            {
+                // The list only guesses how long it is, and knows better on the way: nobody has scrolled.
+                Dispatcher.UIThread.Post(ToEnd, DispatcherPriority.Background);
+            }
+            else if (what.OffsetDelta.Y != 0)
             {
                 isAtEnd = view.Offset.Y >= view.Extent.Height - view.Viewport.Height - 4;
             }
@@ -115,6 +124,8 @@ public sealed class LogView : UserControl
 
     private void ToEnd()
     {
+        // Whoever cleared it begins at the end again.
+        isAtEnd |= model.Rows.Count == 0;
         if (isAtEnd && model.Rows.Count > 0)
         {
             list.ScrollIntoView(model.Rows.Count - 1);

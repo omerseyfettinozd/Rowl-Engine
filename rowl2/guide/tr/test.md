@@ -10,6 +10,8 @@ Oyun açıkken yaptığın değişiklik hemen görünür. **Oyun** panelinde ekr
 
 **Değişkenleri ve seçenekleri göster** düğmesi değişkenleri ve koşulu tutmayan seçenekleri gösterir. Değeri oradan değiştirip öyle deneyebilirsin.
 
+**Bütün kayıtlarda ortak** olan değişkenler, oyunu yeniden başlattığında da kalır; oyuncuda da öyledir. İlk günkü hâliyle denemek için **Başka yerden başla** menüsünden **Bütün kayıtlarda ortak değişkenleri sıfırla** seç.
+
 ## Bir yerde durmak
 
 `F9` seçili satıra işaret koyar; oyun oraya gelince durur.

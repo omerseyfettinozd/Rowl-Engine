@@ -131,6 +131,10 @@ public sealed partial class GameViewModel : PanelViewModel, IDoes
             }
         }
         all.Add(new(Room.KeepsValues ? "Check" : "Var", Words.Get("Game.KeepsValues"), "", () => Room.KeepsValues = !Room.KeepsValues));
+        if (Room.HasLasting)
+        {
+            all.Add(new("Undo", Words.Get("Game.Forget"), "", Room.Forget));
+        }
         if (Room.StopCount > 0)
         {
             all.Add(new("Pin", Words.Get("Game.ClearStops", Room.StopCount), "", Room.ClearStops, IsDanger: true));

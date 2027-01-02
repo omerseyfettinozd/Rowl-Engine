@@ -1,0 +1,17 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "1e58eda2-fd42-5eda-b67d-2554e2d4c8da",
+      "name": "@Template.Jar.Money",
+      "type": "int",
+      "default": 0
+    },
+    {
+      "id": "72d8d322-1634-54db-b056-67f013a4593e",
+      "name": "@Template.Jar.State",
+      "type": "string",
+      "default": ""
+    }
+  ]
+}

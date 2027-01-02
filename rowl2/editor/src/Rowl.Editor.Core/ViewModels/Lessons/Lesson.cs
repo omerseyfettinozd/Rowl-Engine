@@ -47,7 +47,8 @@ public sealed record LessonStep(string Id, string? Panel, string? At, Func<Lesso
 public sealed record LessonGoal(string Id, Func<LessonSight, LessonSight, bool>? Done, bool Stays = false);
 
 /// <summary>Something to select.</summary>
-public sealed record LessonFocus(string? Scene = null, string? Object = null, string? Line = null, string? File = null, string? Part = null);
+/// <param name="Script">A script: its file, or the component that it is written in.</param>
+public sealed record LessonFocus(string? Scene = null, string? Object = null, string? Line = null, string? File = null, string? Part = null, string? Script = null);
 
 /// <summary>How a lesson teaches.</summary>
 public enum LessonKind
@@ -156,6 +157,6 @@ public sealed partial record Lesson(string Id, string Way, int Minutes, LessonNe
     /// </summary>
     private static string Named(string text) => Key().Replace(text, found => $"“{Words.Get(found.Groups[1].Value).TrimEnd('…')}”");
 
-    [GeneratedRegex(@"\{([A-Z][\w-]*\.[\w.-]+)\}")]
+    [GeneratedRegex(@"\{([A-Z][\w-]*\.[\w.,<>=-]+)\}")]
     private static partial Regex Key();
 }

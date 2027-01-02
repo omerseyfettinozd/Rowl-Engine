@@ -174,6 +174,71 @@ public sealed class LessonTests : IDisposable
         return Task.CompletedTask;
     }
 
+    private CodeViewModel Codes() => (CodeViewModel)shell.Panels!.Get(BuiltInPanels.Code);
+
+    private Task NewCode() => Codes().AddAsync();
+
+    /// <summary>Writes the script that was made last.</summary>
+    private async Task Code(string text)
+    {
+        await Until(() => Codes().Selected?.Asset is not null, () => "the new script");
+        await Do(new JsonObject { ["do"] = "write_script", ["asset"] = Codes().Selected!.Asset, ["text"] = text + "\n" }.ToJsonString());
+    }
+
+    /// <summary>Writes something else into the script that has <paramref name="what"/> in it.</summary>
+    private async Task Code(string what, string before, string after)
+    {
+        foreach (var script in await Services.Project.ScriptsAsync())
+        {
+            var text = await Services.Project.ScriptTextAsync(script.About);
+            if (!text.Contains(what, StringComparison.Ordinal))
+            {
+                continue;
+            }
+            Assert.Contains(before, text, StringComparison.Ordinal);
+            text = text.Replace(before, after, StringComparison.Ordinal);
+            await (script.Asset is { } asset
+                ? Do(new JsonObject { ["do"] = "write_script", ["asset"] = asset, ["text"] = text }.ToJsonString())
+                : Services.Commands.DispatchAsync(new SetFieldCommand(script.Id!, "/data/code", JsonValue.Create(text).ToJsonString())));
+            return;
+        }
+        Assert.Fail($"no script with {what}");
+    }
+
+    /// <summary>Gives a scene the script that is chosen, or another one.</summary>
+    private async Task UseIn(string title, string? file = null)
+    {
+        Services.Selection.SelectScene(await Called(title));
+        if (file is not null)
+        {
+            Codes().Go(Words.Get(file));
+        }
+        await Until(() => Codes().Selected is { } script && (file is null || script.Asset == Words.Get(file)) && Codes().Offers().Any(one => one.Name == Words.Get("Code.UseHere")), () => "the script can be used");
+        await Codes().UseHereAsync();
+    }
+
+    private async Task<string> Variable(string name) => (await Outline()).Variables.Single(one => one.Name == name).Id;
+
+    /// <summary>A scene changes a variable.</summary>
+    private async Task Change(string title, string variable, string how) =>
+        await Do($$"""{"do": "add_object", "scene": "{{await Called(title)}}", "name": "Yeni", "components": [{"type": "rowl.set_variables", "data": {"ops": [{"var": "{{await Variable(variable)}}"{{how}} }]} }]}""");
+
+    /// <summary>Chooses these options, one after the other, and goes on in between.</summary>
+    private async Task Choose(params int[] places)
+    {
+        var game = Services.Game;
+        foreach (var place in places)
+        {
+            for (var watch = Stopwatch.StartNew(); game.State.Options.Count == 0;)
+            {
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"nothing is asked: {game.State}");
+                await Key("Enter");
+            }
+            game.Choose(game.State.Options[place]);
+            await Until(() => game.State.Options.Count == 0, () => "it goes on");
+        }
+    }
+
     private Task Arrange(Func<Desk, Desk> how) => Run(() => shell.Arrange(how));
 
     private async Task Stop()
@@ -668,6 +733,122 @@ public sealed class LessonTests : IDisposable
             await Until(() => code.Offers().Any(one => one.Name == Words.Get("Code.UseHere")), () => "the script can be used");
             await code.UseHereAsync();
         },
+        ["table.make"] = () => Do("""{"do": "add_variable", "name": "puanlar", "type": "map<string,int>"}"""),
+        ["table.write"] = async () => await Change("Template.Friends.WithAda", "puanlar", """, "op": "set_key", "key": "Ada", "value": 1"""),
+        ["table.play"] = Start,
+        ["table.watch"] = () => Play(first: true),
+        ["table.forever"] = async () =>
+        {
+            await Stop();
+            await Do("""{"do": "add_variable", "name": "bitirme_sayisi", "type": "int"}""");
+        },
+        ["table.scope"] = async () => await Services.Commands.DispatchAsync(new SetFieldCommand(await Variable("bitirme_sayisi"), "/scope", "\"persistent\"")),
+        ["table.count"] = async () => await Change("Template.Friends.Evening", "bitirme_sayisi", """, "op": "add", "value": 1"""),
+        ["table.again"] = async () =>
+        {
+            await Start();
+            await PlayToTheEnd();
+            await Stop();
+            await Start();
+        },
+        ["dice.make"] = NewCode,
+        ["dice.roll"] = () => Code($$"""function on_enter() rowl.var_set("{{Words.Get("Template.Dice.Roll")}}", math.random(1, 6)) end"""),
+        ["dice.use"] = () => UseIn("Template.Dice.Jump"),
+        ["dice.when"] = async () => await Write(script => script.Condition(script.Parts().First(one => one.Kind == PartKind.Exit).Key, $"{Words.Get("Template.Dice.Roll")} >= 4", false), await At("Template.Dice.Jump")),
+        ["dice.play"] = Start,
+        ["dice.again"] = async () =>
+        {
+            await Choose(0);
+            await Until(() => Services.Game.State.Line is not null, () => "the jump");
+            for (var back = 0; back < 5 && Services.Game.State.Options.Count == 0; back++)
+            {
+                Services.Game.Back();
+                await Task.Delay(200);
+            }
+            await Choose(0);
+        },
+        ["code.text"] = () => Run(() => Codes().ShowBlocks(false)),
+        ["code.play"] = async () =>
+        {
+            await Start();
+            await Play(first: true);
+        },
+        ["code.number"] = async () =>
+        {
+            Codes().ShowBlocks(true);
+            await Code("on_enter", "\"add\", 2", "\"add\", 5");
+        },
+        ["code.limit"] = async () =>
+        {
+            Codes().ShowBlocks(false);
+            await Code("on_enter", ">= 10", ">= 20");
+        },
+        ["code.otherwise"] = async () => await Code("on_enter", "  end\nend", $"  else\n    rowl.var_set(\"{Words.Get("Template.Jar.State")}\", \"Daha yer var.\")\n  end\nend"),
+        ["code.end"] = async () =>
+        {
+            await Stop();
+            await Start();
+            await Play(first: true);
+        },
+        ["moment.make"] = NewCode,
+        ["moment.use"] = () => UseIn("Template.Lamp.Room"),
+        ["moment.when"] = () => Code("function on_line(line)\n  if line == 2 then\n  end\nend"),
+        ["moment.fade"] = () => Code("on_line", "then\n", $"then\n    rowl.set(\"{Words.Get("Template.Lamp.Lamp")}\", \"sprite.opacity\", 0, 1.5)\n"),
+        ["moment.play"] = Start,
+        ["moment.dark"] = PlayToTheEnd,
+        ["moment.sound"] = async () =>
+        {
+            var bell = (await Asset("bell", "audio"))["asset:".Length..];
+            await Code("on_line", "function on_line", $"function on_choice(number)\n  rowl.play(\"{bell}\")\nend\n\nfunction on_line");
+        },
+        ["moment.choose"] = async () =>
+        {
+            await Stop();
+            await Start();
+            await PlayToTheEnd();
+        },
+        ["mend.name"] = () => Code($"\"{Words.Get("Template.Mend.Typo")}\"", Words.Get("Template.Mend.Typo"), Words.Get("Template.Mend.Money")),
+        ["mend.given"] = () => UseIn("Template.Mend.Door", "Template.Mend.DoorScript.File"),
+        ["mend.play"] = async () =>
+        {
+            await Start();
+            await PlayToTheEnd();
+        },
+        ["mend.loop"] = () => Code("while", "\"add\", 1)", "\"add\", 1)\n    i = i + 1"),
+        ["mend.all"] = async () =>
+        {
+            await Stop();
+            await Start();
+            await PlayToTheEnd();
+        },
+        ["radio.play"] = Start,
+        ["radio.tune"] = async () => await Choose(1, 1, 1, 1),
+        ["radio.number"] = () => Code("\"dial\"", "dial - 6", "dial - 3"),
+        ["radio.when"] = async () =>
+        {
+            var at = (await Outline()).Scenes.ToList().FindIndex(one => one.Id == Services.Selection.Scene);
+            await Write(script => script.Condition(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "dial == 3", false), at);
+        },
+        ["radio.end"] = async () =>
+        {
+            await Stop();
+            await Start();
+            await Choose(1, 2);
+        },
+        ["letters.play"] = Start,
+        ["letters.wrong"] = async () => await Choose(4, 0, 2),
+        ["letters.word"] = () => Code("\"letters\"", "\"VARDA\"", "\"ARAVA\""),
+        ["letters.text"] = async () =>
+        {
+            var at = (await Outline()).Scenes.ToList().FindIndex(one => one.Id == Services.Selection.Scene);
+            await Write(script => script.Write(Line(script).Key, Words.Get("Lesson.letters.text.Sample"), false), at);
+        },
+        ["letters.solve"] = async () =>
+        {
+            await Stop();
+            await Start();
+            await Choose(0, 3, 0, 4, 0);
+        },
         ["history.name"] = () => Do("""{"do": "point", "name": "Sağlam"}"""),
         ["history.change"] = () => Say("Bozuk."),
         ["history.back"] = async () => await Do($$"""{"do": "back_to", "moment": {{(await Services.Project.HistoryAsync(9, named: true))[0].Moment}}}"""),
@@ -1032,6 +1213,31 @@ public sealed class LessonTests : IDisposable
             await Do("""{"do": "add_screen", "name": "pause", "like": "pause"}""");
             await OfPart("pause", "button", "with", new JsonObject { ["screen"] = "Durum" });
             await OfPart("pause", "button", "do", "open");
+        },
+        ["minigame"] = async () =>
+        {
+            var chapter = (await Outline()).Chapters[0].Id;
+            await Do("""{"do": "add_variable", "name": "kazandi", "type": "bool"}""");
+            foreach (var title in new[] { "Kazandın", "Kaybettin" })
+            {
+                await Do($$"""{"do": "add_scene", "title": "{{title}}", "chapter": "{{chapter}}"}""");
+            }
+            await NewCode();
+            await Code("function on_choice(number)\n  if number == 2 then\n    rowl.var_set(\"kazandi\", true)\n  else\n    rowl.var_set(\"kazandi\", false)\n  end\nend");
+            var scenes = (await Outline()).Scenes;
+            Services.Selection.SelectScene(scenes[0].Id);
+            await Codes().UseHereAsync();
+            await Write(script => script.AddChoice(SceneScript.NewId(), SceneScript.NewId(), Look(script, PartKind.Prompt), "Seçim"));
+            await Write(script => script.Write(script.Parts().Last(one => one.Kind == PartKind.Option).Key, "Makas", false));
+            foreach (var said in new[] { "Taş", "Kâğıt" })
+            {
+                await Write(script => script.AddOption(null, SceneScript.NewId(), SceneScript.NewId()));
+                await Write(script => script.Write(script.Parts().Last(one => one.Kind == PartKind.Option).Key, said, false));
+            }
+            await Write(script => script.AddExit(scenes[1].Id, SceneScript.NewId()));
+            await Write(script => script.Condition(script.Parts().Last(one => one.Kind == PartKind.Exit).Key, "kazandi", false));
+            await Write(script => script.AddExit(scenes[2].Id, SceneScript.NewId()));
+            await Write(script => script.AddExit(scenes[0].Id, SceneScript.NewId()), 2);
         },
         ["tense"] = async () =>
         {

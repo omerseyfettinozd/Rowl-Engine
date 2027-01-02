@@ -1,0 +1,11 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "eaf56d36-e3c4-5852-9743-786b8a2a18c9",
+      "name": "@Template.Dice.Roll",
+      "type": "int",
+      "default": 0
+    }
+  ]
+}

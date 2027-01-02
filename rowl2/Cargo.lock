@@ -4058,6 +4058,7 @@ dependencies = [
  "rowl-pack",
  "rowl-platform",
  "rowl-render",
+ "rowl-save",
  "rowl-schema",
  "rowl-script",
  "rowl-share",

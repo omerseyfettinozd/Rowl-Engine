@@ -281,9 +281,23 @@ public sealed partial class BlockSheet
         BlockWant.Sound => new BlockPick(at, label, text.Length > 0 ? text[(text.LastIndexOf('/') + 1)..] : Words.Get("Block.PickSound"), "", text.Length == 0),
         BlockWant.Channel => new BlockPick(at, label, NameOf("Block.Channel", text), "", text.Length == 0),
         BlockWant.Easing => new BlockPick(at, label, NameOf("Value", text), "", text.Length == 0),
-        BlockWant.Object or BlockWant.Field => new BlockPick(at, label, text.Length > 0 ? text : Words.Get("Block.Pick"), "", text.Length == 0),
+        BlockWant.Object => new BlockPick(at, label, text.Length > 0 ? text : Words.Get("Block.Pick"), "", text.Length == 0),
+        BlockWant.Field => new BlockPick(at, label, NameOfField(text), "", text.Length == 0),
         _ => new BlockBox(at, label, text, BoxKind.Text, true),
     };
+
+    /// <summary>Such as <c>sprite.opacity</c>, as the inspector calls it. What is only in the schema of a plugin keeps its name.</summary>
+    private static string NameOfField(string name)
+    {
+        var parts = name.Split('.');
+        string Key(string part) => string.Concat(part.Split('_', StringSplitOptions.RemoveEmptyEntries).Select(one => char.ToUpperInvariant(one[0]) + one[1..]));
+        if (name.Length == 0 || parts.Length != 2)
+        {
+            return name.Length == 0 ? Words.Get("Block.Pick") : name;
+        }
+        var (kind, field) = ($"Schema.{Key(parts[0])}", $"Schema.{Key(parts[0])}.{Key(parts[1])}");
+        return Words.Has(kind) && Words.Has(field) ? $"{Words.Get(kind)}: {Words.Get(field)}" : name;
+    }
 
     private static string NameOf(string group, string value) => value.Length == 0 ? Words.Get("Block.Pick") : Words.Has($"{group}.{value}") ? Words.Get($"{group}.{value}") : value;
 

@@ -41,6 +41,12 @@ public sealed class StorySight
 
     public IReadOnlyList<ScriptEntry> Scripts { get; private init; } = [];
 
+    /// <summary>The same with what is written in them, those of single scenes too.</summary>
+    public IReadOnlyList<(ScriptEntry Script, string Text)> Codes { get; private init; } = [];
+
+    /// <summary>What the story remembers, with the type and the scope of each.</summary>
+    public IReadOnlyList<JsonObject> Variables { get; private init; } = [];
+
     /// <summary>What is translated into languages that the story is not written in, and how many of those there are.</summary>
     public (int Languages, int Texts) Translated { get; private init; }
 
@@ -107,6 +113,11 @@ public sealed class StorySight
             screens[screen.Name] = await As(screen.Id!);
         }
         var parts = scenes.ToDictionary(scene => (string)scene["id"]!, scene => (IReadOnlyList<ScriptPart>)[.. new SceneScript(scene).Parts()]);
+        var codes = new List<(ScriptEntry, string)>();
+        foreach (var script in await project.ScriptsAsync())
+        {
+            codes.Add((script, await project.ScriptTextAsync(script.About)));
+        }
         var languages = (await project.LanguagesAsync()).Languages.Where(one => !one.IsFirst).ToList();
         return new StorySight
         {
@@ -123,7 +134,9 @@ public sealed class StorySight
             Tracks = await All(outline.Tracks.Select(one => one.Id)),
             Chapters = await All(outline.Chapters.Select(one => one.Id)),
             Assets = await project.AssetsAsync(),
-            Scripts = await project.ScriptsAsync(),
+            Scripts = [.. codes.Select(one => one.Item1)],
+            Codes = codes,
+            Variables = await All(outline.Variables.Select(one => one.Id)),
             Translated = (languages.Count, languages.Sum(one => one.Done)),
             Screens = screens,
             Cast = string.Concat(people.Select(one => one.ToJsonString())),

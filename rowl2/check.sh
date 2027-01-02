@@ -28,7 +28,7 @@ play_samples() {
   # What new projects begin with, and the sample game that one can begin with as well. Their words are not filled in, which the engine does not mind.
   for name in templates/*/ samples/frequency; do
     case $name in
-      templates/door-known/ | templates/repair/ | templates/look/ | templates/map/ | templates/big/) ;;
+      templates/door-known/ | templates/repair/ | templates/look/ | templates/map/ | templates/big/ | templates/dice/ | templates/mend/) ;;
       *)
         dir=$(mktemp -d) || return 1
         cp -r "$name/." "$dir" && name_variables "$dir" && cargo run --locked -q -p rowl-storybot -- "$dir" || { echo "$name"; rm -rf "$dir"; return 1; }
@@ -44,14 +44,18 @@ play_samples() {
   check_unfinished repair "bot.never_open bot.unreachable story.bad_condition story.dead_link story.no_way_on " &&
     check_unfinished look "bot.unreachable bot.unreachable " &&
     check_unfinished map "bot.unreachable " &&
-    check_unfinished big "bot.unreachable "
+    check_unfinished big "bot.unreachable " &&
+    check_unfinished dice "bot.unreachable " &&
+    check_unfinished mend "story.script_failed story.script_failed "
 }
 # Variables need a name that is one; the editor fills the words in.
 name_variables() {
   local name
+  # A script is called what the words say; here it keeps the name that its file has.
+  LC_ALL=C find "$1" -name '*.json' -exec sed -i -E 's#"@(Template\.[A-Za-z]+\.[A-Za-z]+\.File)"#"asset:scripts/\1.luau"#g' {} + || return 1
   [ -f "$1/variables.json" ] || return 0
   for name in $(LC_ALL=C grep -oE '"name": "@Template\.[A-Za-z]+\.[A-Za-z]+"' "$1/variables.json" | LC_ALL=C grep -oE '[A-Za-z]+\.[A-Za-z]+"' | tr -d '"'); do
-    LC_ALL=C find "$1" -name '*.json' -exec sed -i "s/@Template\.${name/./\\.}\b/${name/./_}/g" {} + || return 1
+    LC_ALL=C find "$1" \( -name '*.json' -o -name '*.luau' \) -exec sed -i "s/@Template\.${name/./\\.}\b/${name/./_}/g" {} + || return 1
   done
 }
 # The projects of some lessons are broken or unfinished on purpose, and whoever takes them puts that right: these mistakes are in them, and no others.

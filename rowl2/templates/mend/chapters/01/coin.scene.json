@@ -1,0 +1,115 @@
+{
+  "format": "rowl.scene/1",
+  "id": "45014e3d-5f20-5532-96ac-0bc7b8f74951",
+  "title": "@Template.Mend.Coin",
+  "chapter": "321e96fd-7548-5bd2-bb06-a42f641c0cd7",
+  "objects": [
+    {
+      "id": "b73add6d-e072-5e48-8415-79579fc48334",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e07d1bf5-91c9-5774-b595-6e6c81d835bd",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "e1e0de4d-57e5-5b39-9c23-7525f58d0377",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-1.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2db7a2aa-dcbc-512f-960e-cf540044b14d",
+      "name": "@Template.Mend.CoinScript",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "2eb98175-7c1f-5bc8-b79b-b36f2be6ae3b",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "9c9f42c7-15b8-5d23-a2b4-16ad22d4d123",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "@Template.Mend.CoinScript.File"
+          }
+        }
+      ]
+    },
+    {
+      "id": "1e9a5cb9-6d3a-5fa7-9f13-1e341799aa51",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "53871acb-2bc7-5266-8e43-f3f9fed72f2e",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "6aa2ae9e-0a10-5273-b185-82c78bb9cd57",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "a0410925-83d0-57d2-bac2-5ffcc41fc87a",
+                "text": "@Template.Mend.1"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "cc651c7d-6878-5749-bd97-e1fad3dd9839",
+        "to": "408b3c29-36e5-53fa-8b7a-ea6769c0c577"
+      }
+    ]
+  }
+}

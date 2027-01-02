@@ -71,6 +71,21 @@ public sealed partial record Template(string Id, string Icon)
     /// <summary>A menu that is wider than the picture, with small letters.</summary>
     public static Template Wide { get; } = new("wide", "Book") { Others = [$"{Root}choice/assets/"] };
 
+    /// <summary>Two neighbours whom the player helps as often as they want.</summary>
+    public static Template Friends { get; } = new("friends", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A jump that always works, and a scene for when it does not.</summary>
+    public static Template Dice { get; } = new("dice", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A jar that a short script puts money into.</summary>
+    public static Template Jar { get; } = new("jar", "Book") { Others = [$"{Root}choice/assets/"] };
+
+    /// <summary>A room with a lamp that a script could put out.</summary>
+    public static Template Lamp { get; } = new("lamp", "Book") { Others = [Room, $"{Root}choice/assets/", Sounds] };
+
+    /// <summary>Three scripts that do not do what they should, each of them for another reason.</summary>
+    public static Template Mend { get; } = new("mend", "Book") { Others = [$"{Root}choice/assets/"] };
+
     private const string Room = $"{Root}room/assets/";
 
     /// <summary>The whole game that one can look into.</summary>
@@ -111,6 +126,11 @@ public sealed partial record Template(string Id, string Icon)
             {
                 continue;
             }
+            if (words is null && ScriptShape().Match(place) is { Success: true } named)
+            {
+                // The name of a script is a word too; those who use it have the same one.
+                place = $"assets/{Words.Get(named.Groups[1].Value)["asset:".Length..]}";
+            }
             var path = Path.Combine([folder, .. place.Split('/')]);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var from = assembly.GetManifestResourceStream(resource)!;
@@ -121,10 +141,11 @@ public sealed partial record Template(string Id, string Icon)
                 (path, text) = words?.File(path, text, name) ?? (path, text);
                 File.WriteAllText(path, Fill(text, name, ids));
             }
-            else if (words is not null && file.EndsWith(".luau", StringComparison.Ordinal))
+            else if (file.EndsWith(".luau", StringComparison.Ordinal))
             {
                 using var reader = new StreamReader(from, Encoding.UTF8);
-                File.WriteAllText(path, words.Script(reader.ReadToEnd()));
+                var text = reader.ReadToEnd();
+                File.WriteAllText(path, words?.Script(text) ?? Fill(text, name, ids));
             }
             else
             {
@@ -159,4 +180,7 @@ public sealed partial record Template(string Id, string Icon)
 
     [GeneratedRegex("\"@([A-Za-z0-9.]+)\"")]
     private static partial Regex WordShape();
+
+    [GeneratedRegex(@"/(Template\.[A-Za-z0-9.]+)\.luau$")]
+    private static partial Regex ScriptShape();
 }

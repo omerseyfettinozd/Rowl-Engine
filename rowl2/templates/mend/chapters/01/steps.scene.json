@@ -1,0 +1,110 @@
+{
+  "format": "rowl.scene/1",
+  "id": "f7834614-97df-538d-8307-31c08f366554",
+  "title": "@Template.Mend.Steps",
+  "chapter": "321e96fd-7548-5bd2-bb06-a42f641c0cd7",
+  "objects": [
+    {
+      "id": "29fb0bc7-5eb4-5068-abc6-aaa4b3dd2cad",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "78bfa86d-ded7-5a5a-a670-9f4781fcbb98",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "52c2e532-fd42-58dd-8b43-d6baba12636a",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-4.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "f1d2f059-76e8-5547-bfdb-c571823a99c4",
+      "name": "@Template.Mend.StepsScript",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "8f3c2b49-6325-5d43-963b-0de992023918",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "id": "6b530113-af8f-5b97-ac96-c13baee2b2f8",
+          "type": "rowl.script",
+          "enabled": true,
+          "data": {
+            "file": "@Template.Mend.StepsScript.File"
+          }
+        }
+      ]
+    },
+    {
+      "id": "48a80134-f6a5-5cb6-836c-cdade94735f3",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "258d4508-edbc-58e5-9830-6189739507eb",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "16fd2778-0a29-5dbd-b551-208a66297429",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "14bb3ad0-51e4-5c53-b5b8-c803e4d1b601",
+                "text": "@Template.Mend.3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": []
+  }
+}

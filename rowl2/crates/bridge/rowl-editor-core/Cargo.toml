@@ -16,6 +16,7 @@ rowl-l10n.workspace = true
 rowl-pack.workspace = true
 rowl-platform.workspace = true
 rowl-render.workspace = true
+rowl-save.workspace = true
 rowl-schema.workspace = true
 rowl-script.workspace = true
 rowl-share.workspace = true

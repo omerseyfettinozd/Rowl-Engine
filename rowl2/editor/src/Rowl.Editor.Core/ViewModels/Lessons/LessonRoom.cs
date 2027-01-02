@@ -607,7 +607,7 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
                 {
                     Judge(step, now, then);
                 }
-                else if (!IsDone && step.Done?.Invoke(now, then) == true)
+                else if (!IsDone && step.Done?.Invoke(now, then) == true && (step.Panel != BuiltInPanels.Code || (open.Issues.IsFresh && !now.HasIssue("editor.script_syntax"))))
                 {
                     IsDone = true;
                     _ = GoOnAsync(own);
@@ -657,6 +657,10 @@ public sealed partial class LessonRoom : ObservableObject, IDisposable
         else if (focus.File is { } file)
         {
             selection.SelectSubject(new Subject(file));
+        }
+        if (focus.Script is { } script && selection.Script?.About != script)
+        {
+            selection.SelectScript(new ScriptPlace(script));
         }
     }
 

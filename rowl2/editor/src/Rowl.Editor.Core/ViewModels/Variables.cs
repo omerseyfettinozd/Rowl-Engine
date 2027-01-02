@@ -13,7 +13,7 @@ namespace Rowl.Editor.Core.ViewModels;
 public sealed class VariablesViewModel : EntriesViewModel<VariableEntry>
 {
     /// <summary>What somebody mostly wants; the others are in the inspector.</summary>
-    private static readonly string[] Usual = ["bool", "int", "float", "string", "list<string>", "map<string,string>"];
+    private static readonly string[] Usual = ["bool", "int", "float", "string", "list<string>", "map<string,int>"];
 
     public VariablesViewModel(IEditorServices services)
         : base(services, "variables.json", "variables", BuiltInPanels.Variables)

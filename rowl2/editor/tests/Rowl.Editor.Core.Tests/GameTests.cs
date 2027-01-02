@@ -175,6 +175,29 @@ public sealed class GameTests : IDisposable
     });
 
     [Fact]
+    public void What_all_saves_share_stays_until_the_author_resets_it() => With(async table =>
+    {
+        var panel = table.Panel;
+        await table.Do("""{"do": "add_variable", "name": "bitti", "type": "int"}""");
+        var id = (await table.Shell.Services!.Project.OutlineAsync()).Variables.Single(one => one.Name == "bitti").Id;
+        await panel.Room.StartAsync(table.Scene, null);
+        Assert.False(panel.Room.HasLasting);
+        await table.Do($$"""{"do": "set", "target": "{{id}}", "path": "/scope", "value": "persistent"}""");
+        string Ends() => panel.Variables.Single(one => one.Name == "bitti").Text;
+        await panel.Room.StartAsync(table.Scene, null);
+        await Until(() => panel.Room.HasLasting && Ends() == "0", "the first game");
+        Assert.True(panel.Write(panel.Variables.Single(one => one.Name == "bitti"), "3"));
+        await Until(() => Ends() == "3", "three");
+        panel.Room.Stop();
+        await panel.Room.StartAsync(table.Scene, null);
+        Assert.Equal("3", Ends());
+        panel.Room.Stop();
+        panel.Room.Forget();
+        await panel.Room.StartAsync(table.Scene, null);
+        Assert.Equal("0", Ends());
+    });
+
+    [Fact]
     public void What_is_written_meanwhile_is_in_the_game() => With(async table =>
     {
         var (panel, lines) = (table.Panel, table.Lines);

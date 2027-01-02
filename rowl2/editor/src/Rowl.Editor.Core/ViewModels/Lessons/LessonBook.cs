@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Rowl.Editor.Core.Models;
 using Rowl.Editor.Core.Script;
 using Rowl.Editor.Core.Services;
 using Panel = Rowl.Editor.Core.ViewModels.BuiltInPanels;
@@ -513,6 +514,18 @@ public static partial class LessonBook
             Do("play", null, "Play", (now, _) => now.Game.Running),
             Look("watch", Panel.Game, "Game.Watch"),
         ]) { After = ["variables"] },
+        new("table", "E", 7, LessonNeeds.None,
+        [
+            Do("make", Panel.Variables, "Variables.New", (now, _) => Tables(now).Any()),
+            Do("write", Panel.Inspector, "Schema.SetVariables.Ops|Inspector.AddComponent", (now, _) => Changes(now, "set_key").Any(one => !string.IsNullOrWhiteSpace((string?)one["key"]) && Number(one["value"], 0) != 0)) with { Beside = Panel.Scene, Shows = Helped },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("watch", Panel.Game, "Game.Watch", (now, _) => now.Game.Variables.Any(Holds)),
+            Do("forever", Panel.Variables, "Variables.New", (now, _) => Counters(now).Any()),
+            Do("scope", Panel.Inspector, "Variable.Scope", (now, _) => Lasting(now).Any()) with { Beside = Panel.Scenes, Shows = now => (string?)Counters(now).LastOrDefault()?["id"] is { } id && id != now.File ? new(File: id) : null },
+            Do("count", Panel.Inspector, "Schema.SetVariables.Ops|Inspector.AddComponent", (now, _) => Changes(now, "add").Any(one => Number(one["value"], 0) > 0 && Lasting(now).Any(kept => (string?)kept["id"] == (string?)one["var"]))) with { Beside = Panel.Scene, Shows = Evening },
+            Ask("guess", 3, 0),
+            Do("again", Panel.Game, null, (now, _) => now.Game.Running && now.Game.Scene == now.Story.Start && Lasting(now).Any(kept => now.Game.Variables.Any(one => one.Name == (string?)kept["name"] && Number(one.Value, 0) > 0)) && !now.Game.Variables.Any(Holds)) with { Shows = First },
+        ]) { Template = Template.Friends, Brings = [Panel.Scenes, Panel.Scene], After = ["list"] },
         new("script", "E", 6, LessonNeeds.None,
         [
             Look("why", Panel.Code),
@@ -521,6 +534,81 @@ public static partial class LessonBook
             Look("insert", Panel.Code, "Code.Insert"),
             Do("use", Panel.Code, "Action.menu", (now, then) => Uses(now) > Uses(then)),
         ]) { Brings = [Panel.Scene], After = ["variables"] },
+        new("dice", "E", 7, LessonNeeds.None,
+        [
+            Ask("guess", 3, 1),
+            Do("make", Panel.Code, "Code.Add", (now, then) => now.Story.Scripts.Count > then.Story.Scripts.Count),
+            Do("roll", Panel.Code, "Blocks|Block.Show", (now, _) => now.Story.Codes.Any(one => Rolls().IsMatch(one.Text))),
+            Do("use", Panel.Code, "Action.menu", (now, _) => RunsIn(now, "Template.Dice.Jump")) with { Beside = Panel.Scene, Shows = Titled("Template.Dice.Jump") },
+            Do("when", Panel.Script, "Block.PickCondition|Script.More", (now, _) => now.Story.PartsOf.Values.Any(one => Exits(one) is [{ When: { } when }, .., { When: null }] && FourOrMore().IsMatch(when))) with { Shows = now => WayOut(now, SceneOf(now, "Template.Dice.Jump")) },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("again", Panel.Game, null, (now, _) => now.Seen.Count(one => one == SceneOf(now, "Template.Dice.Jump")) > 1),
+            Look("lose", Panel.Flow),
+        ]) { Template = Template.Dice, Brings = [Panel.Scenes, Panel.Scene], After = ["script"] },
+        new("code", "E", 7, LessonNeeds.None,
+        [
+            Look("why", Panel.Code, "Blocks"),
+            Do("text", Panel.Code, "Block.ShowCode", (now, _) => now.Settings.WritesCode),
+            Ask("guess", 3, 2) with { Panel = Panel.Code, At = "Code.Editor|Blocks" },
+            Do("play", Panel.Game, null, (now, _) => Saved(now) >= 6) with { Shows = First },
+            Do("number", Panel.Code, "Blocks|Block.Show", (now, _) => !now.Settings.WritesCode && now.Story.Codes.Any(one => AddsFive().IsMatch(one.Text))),
+            Do("limit", Panel.Code, "Code.Editor|Block.ShowCode", (now, _) => now.Settings.WritesCode && now.Story.Codes.Any(one => FromTwenty().IsMatch(one.Text))),
+            Do("otherwise", Panel.Code, "Code.Editor|Block.ShowCode", (now, _) => now.Story.Codes.Any(one => Otherwise().IsMatch(one.Text))),
+            Do("end", Panel.Game, null, (now, _) => Saved(now) >= 20) with { Shows = First },
+        ]) { Template = Template.Jar, Brings = [Panel.Scene], After = ["script"] },
+        new("moment", "E", 9, LessonNeeds.None,
+        [
+            Do("make", Panel.Code, "Code.Add", (now, then) => now.Story.Scripts.Count > then.Story.Scripts.Count) with { Beside = Panel.Scene },
+            Do("use", Panel.Code, "Action.menu", (now, _) => RunsIn(now, "Template.Lamp.Room")) with { Beside = Panel.Scene, Shows = First },
+            Do("when", Panel.Code, "Blocks|Block.Show", (now, _) => now.Story.Codes.Any(one => AtSecond().IsMatch(one.Text))) with { Beside = Panel.Scene },
+            Do("fade", Panel.Code, "Blocks|Block.Show", (now, _) => now.Story.Codes.Any(one => Fades(one.Text))) with { Beside = Panel.Scene },
+            Do("play", null, "Play", (now, _) => now.Game.Running) with { Shows = First },
+            Do("dark", Panel.Game, null, (now, _) => now.Game.Index > 1 || now.Game.Options.Count > 0),
+            Do("sound", Panel.Code, "Blocks|Block.Show", (now, _) => now.Story.Codes.Any(one => Rings().IsMatch(one.Text))) with { Beside = Panel.Scene },
+            Do("choose", Panel.Game, null, (now, _) => now.Chosen > 0) with { Shows = First },
+            Ask("guess", 3, 2),
+        ]) { Template = Template.Lamp, Brings = [Panel.Scene], After = ["code"] },
+        new("mend", "E", 8, LessonNeeds.None,
+        [
+            Do("name", Panel.Issues, "IssueList", (now, _) => now.HasIssue("editor.unknown_variable") == false) with { Beside = Panel.Code },
+            Do("given", Panel.Code, "Action.menu", (now, _) => RunsIn(now, "Template.Mend.Door")) with { Beside = Panel.Scene, Shows = now => new(SceneOf(now, "Template.Mend.Door"), Script: Words.Get("Template.Mend.DoorScript.File")) },
+            Do("play", Panel.Game, null, (now, _) => now.Game.Running && now.Game.Scene == SceneOf(now, "Template.Mend.Steps")) with { Shows = First },
+            Look("log", Panel.Log),
+            Do("loop", Panel.Code, "Code.Editor|Block.ShowCode", (now, _) => !now.Story.Codes.Any(one => one.Text.Contains("while", StringComparison.Ordinal) && !Steps().IsMatch(one.Text))) with { Shows = _ => new(Script: Words.Get("Template.Mend.StepsScript.File")) },
+            Do("all", Panel.Game, null, (now, _) => now.Game.Running && Holds(now, "Template.Mend.Count", 5)) with { Shows = First },
+            Look("keep", Panel.Code),
+        ]) { Template = Template.Mend, Kind = LessonKind.Repair, Brings = [Panel.Scenes, Panel.Scene], After = ["moment"] },
+        new("radio", "E", 9, LessonNeeds.None,
+        [
+            Do("play", null, "Play", (now, _) => now.Game.Running && now.Game.Scene == Dial(now)) with { Shows = now => Dial(now) is { } scene && scene != now.Scene ? new(scene) : null },
+            Do("tune", Panel.Game, null, (now, _) => Holds(now.Game, "dial", 6)),
+            Ask("guess", 3, 1),
+            Look("watch", Panel.Game, "GameValue-dial|Game.Watch"),
+            Look("rule", Panel.Code, "Blocks|Code.Editor") with { Shows = now => CodeIn(now, Dial(now)) },
+            Do("number", Panel.Code, "Code.Editor|Block.ShowCode", (now, _) => Clear(now) is { } clear && clear != 6) with { Shows = now => CodeIn(now, Dial(now)) },
+            Do("when", Panel.Script, "Script.When|Block.PickCondition|Script.More", (now, _) => Clear(now) is { } clear && clear != 6 && now.Story.PartsOf.GetValueOrDefault(Dial(now) ?? "", []).Any(one => one.When == $"dial == {clear}")) with { Shows = Listening },
+            Do("end", Panel.Game, null, (now, _) => now.Game.Running && Holds(now.Game, "dial", Clear(now) ?? -1) && now.Game.Scene != Dial(now) && now.Chosen > 0) with { Shows = now => Dial(now) is { } scene && scene != now.Scene ? new(scene) : null },
+        ]) { Template = Template.Sample, Brings = [Panel.Scene], After = ["script"] },
+        new("letters", "E", 8, LessonNeeds.None,
+        [
+            Do("play", null, "Play", (now, _) => now.Game.Running && now.Game.Scene == Word(now)) with { Shows = now => Word(now) is { } scene && scene != now.Scene ? new(scene) : null },
+            Do("wrong", Panel.Game, null, (now, then) => now.Chosen > then.Chosen && Holds(now.Game, "letters", 0)),
+            Ask("guess", 3, 0),
+            Look("rule", Panel.Code, "Blocks|Code.Editor") with { Shows = now => CodeIn(now, Word(now)) },
+            Ask("which", 3, 2),
+            Do("word", Panel.Code, "Code.Editor|Block.ShowCode", (now, _) => CodeOf(now, Word(now)).Contains("\"ARAVA\"", StringComparison.Ordinal)) with { Shows = now => CodeIn(now, Word(now)) },
+            Do("text", Panel.Script, "Script.Line", (now, _) => now.Story.PartsOf.GetValueOrDefault(Word(now) ?? "", []).Any(one => one.Kind == PartKind.Line && one.Text.Contains("A R A V A", StringComparison.Ordinal))) with { Shows = now => Word(now) is { } scene && scene != now.Scene ? new(scene) : null },
+            Do("solve", Panel.Game, null, (now, _) => now.Game.Running && now.Game.Scene is { } there && there == Spelled(now)) with { Shows = now => Word(now) is { } scene && scene != now.Scene ? new(scene) : null },
+        ]) { Template = Template.Sample, Brings = [Panel.Scene], After = ["radio"] },
+        new("minigame", "E", 20, LessonNeeds.None,
+        [
+            Mission(
+                new("rule", (now, _) => now.Story.Codes.Any(one => (one.Script.Asset is null || one.Script.Uses > 0 || one.Script.IsEverywhere) && Rules().IsMatch(one.Text))),
+                new("result", (now, _) => Judged(now).Any()),
+                new("ways", (now, _) => now.Story.PartsOf.Values.Any(one => Forked(now, one))),
+                new("retry", (now, _) => now.Story.PartsOf.Any(one => Forked(now, one.Value) && one.Value.Any(way => way.To is { } to && to != one.Key && LeadsTo(now, to, one.Key)))),
+                new("both", null)),
+        ]) { Kind = LessonKind.Mission, Place = LessonPlace.Usual, Template = Template.Story, After = ["moment"] },
 
         // Everybody can play it.
         new("translate", "F", 6, LessonNeeds.None,
@@ -703,6 +791,117 @@ public static partial class LessonBook
     private static LessonFocus? Bare(LessonSight now) =>
         (string?)now.Story.Scenes.FirstOrDefault(one => one["objects"] is null or JsonArray { Count: 0 })?["id"] is { } bare && bare != now.Scene ? new(bare) : null;
 
+    // --- Scripts ---
+
+    /// <summary>A scene of a lesson's own project, by the word that it is called.</summary>
+    private static string? SceneOf(LessonSight now, string word) => now.Story.Outline?.Scenes.FirstOrDefault(one => one.Title == Words.Get(word))?.Id;
+
+    private static Func<LessonSight, LessonFocus?> Titled(string word) => now => SceneOf(now, word) is { } scene && scene != now.Scene ? new(scene) : null;
+
+    /// <summary>The last scene, and what is said in it.</summary>
+    private static LessonFocus? Evening(LessonSight now) => now.Scene == LastOf(now) && now.Object is not null ? null : now.Story.Where("rowl.dialogue") is { } last ? last : null;
+
+    private static bool RunsIn(LessonSight now, string word) =>
+        now.Story.In(SceneOf(now, word), "rowl.script").Any(one => !string.IsNullOrEmpty((string?)one["file"]) || !string.IsNullOrWhiteSpace((string?)one["code"]));
+
+    /// <summary>What components do with variables, those of one kind.</summary>
+    private static IEnumerable<JsonObject> Changes(LessonSight now, string how) =>
+        now.Story.Of("rowl.set_variables").SelectMany(one => one["ops"] as JsonArray ?? []).OfType<JsonObject>().Where(one => (string?)one["op"] == how);
+
+    private static IEnumerable<JsonObject> Tables(LessonSight now) =>
+        now.Story.Variables.Where(one => ((string?)one["type"])?.StartsWith("map<", StringComparison.Ordinal) == true && ((string?)one["type"])!.EndsWith("int>", StringComparison.Ordinal)
+            && (string?)one["name"] is { } name && name != Words.Get("Variables.Called.map"));
+
+    /// <summary>Numbers that the author gave a name.</summary>
+    private static IEnumerable<JsonObject> Counters(LessonSight now) =>
+        now.Story.Variables.Where(one => (string?)one["type"] is "int" or "float" && (string?)one["name"] != Words.Get($"Variables.Called.{(string?)one["type"]}"));
+
+    /// <summary>Those that a new game does not take back.</summary>
+    private static IEnumerable<JsonObject> Lasting(LessonSight now) => Counters(now).Where(one => (string?)one["scope"] == "persistent");
+
+    /// <summary>A table with something in it.</summary>
+    private static bool Holds(GameVariable one) => one.Value is JsonObject { Count: > 0 };
+
+    private static bool Holds(GameState game, string name, double value) => game.Variables.Any(one => one.Name == name && Number(one.Value, double.NaN) == value);
+
+    private static bool Holds(LessonSight now, string word, double value) => Holds(now.Game, Words.Get(word), value);
+
+    /// <summary>How much is in the jar of the game that is played.</summary>
+    private static double Saved(LessonSight now) =>
+        now.Game.Variables.FirstOrDefault(one => one.Name == Words.Get("Template.Jar.Money")) is { } money ? Number(money.Value, 0) : 0;
+
+    /// <summary>The scene of the sample game in which a radio is tuned, and the one in which a word is spelled.</summary>
+    private static string? Dial(LessonSight now) => WithCode(now, "\"dial\"");
+
+    /// <summary>The last option of the radio, whose condition is only there when somebody is at it.</summary>
+    private static LessonFocus? Listening(LessonSight now) =>
+        Dial(now) is { } scene && now.Story.PartsOf.GetValueOrDefault(scene, []).LastOrDefault(one => one.Kind == PartKind.Option) is { } last && last.Key != now.Line ? new(scene, Line: last.Key) : null;
+
+    private static string? Word(LessonSight now) => WithCode(now, "\"letters\"");
+
+    /// <summary>Where it goes on when the word is there; the letters are forgotten at once.</summary>
+    private static string? Spelled(LessonSight now) => Exits(now.Story.PartsOf.GetValueOrDefault(Word(now) ?? "") ?? []).FirstOrDefault(one => one.When is not null)?.To;
+
+    private static string? WithCode(LessonSight now, string what) =>
+        now.Story.Codes.FirstOrDefault(one => one.Script.Scene is not null && one.Text.Contains(what, StringComparison.Ordinal)).Script?.Scene;
+
+    private static string CodeOf(LessonSight now, string? scene) => now.Story.Codes.FirstOrDefault(one => scene is not null && one.Script.Scene == scene).Text ?? "";
+
+    private static LessonFocus? CodeIn(LessonSight now, string? scene) =>
+        now.Story.Codes.FirstOrDefault(one => scene is not null && one.Script.Scene == scene).Script is { } script ? new(scene, Script: script.About) : null;
+
+    /// <summary>Where on the dial somebody can be heard, as the script has it.</summary>
+    private static int? Clear(LessonSight now) => Tuned().Match(CodeOf(now, Dial(now))) is { Success: true } found ? int.Parse(found.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    private static bool Fades(string text) =>
+        Dims().Match(text) is { Success: true } found && double.Parse(found.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) is > 1 and < 2;
+
+    /// <summary>Variables that a script writes and a way asks for.</summary>
+    private static IEnumerable<string> Judged(LessonSight now) =>
+        from one in now.Story.Variables
+        let name = (string?)one["name"] ?? ""
+        where name.Length > 0 && now.Story.Codes.Any(code => Regex.IsMatch(code.Text, $@"rowl\.var_(set|change)\(""{Regex.Escape(name)}"""))
+            && now.Story.Parts.Any(part => part.To is not null && part.When is { } when && Regex.IsMatch(when, $@"\b{Regex.Escape(name)}\b"))
+        select name;
+
+    /// <summary>The result decides where it goes on.</summary>
+    private static bool Forked(LessonSight now, IReadOnlyList<ScriptPart> scene) =>
+        scene.Where(one => one.To is not null).Select(one => one.To).Distinct().Count() > 1 && Judged(now).Any(name => scene.Any(one => one.To is not null && one.When?.Contains(name, StringComparison.Ordinal) == true));
+
+    // The dice, and everything else that a script can say in more than one way.
+    [GeneratedRegex(@"rowl\.var_(?:set\(""\w+"",|change\(""\w+"",\s*""set"",)\s*math\.random\((?:1,\s*)?6\)")]
+    private static partial Regex Rolls();
+
+    [GeneratedRegex(@"\w+\s*(>=\s*4|>\s*3)\b")]
+    private static partial Regex FourOrMore();
+
+    [GeneratedRegex(@"rowl\.var_change\(""\w+"",\s*""add"",\s*5\)")]
+    private static partial Regex AddsFive();
+
+    [GeneratedRegex(@">=\s*20\b")]
+    private static partial Regex FromTwenty();
+
+    [GeneratedRegex(@"\belse\b\s*rowl\.var_(set|change)\(""\w+"",\s*(""set"",\s*)?""[^""]+""")]
+    private static partial Regex Otherwise();
+
+    [GeneratedRegex(@"function on_line\((\w+)\)[\s\S]*?\bif\b\s*\(?\s*\1\s*==\s*2\b")]
+    private static partial Regex AtSecond();
+
+    [GeneratedRegex(@"\bif\b[^\n]*==\s*2\b[\s\S]*?rowl\.set\(""[^""]+"",\s*""(?:sprite\.)?opacity"",\s*0,\s*([\d.]+)")]
+    private static partial Regex Dims();
+
+    [GeneratedRegex(@"function on_choice\([^)]*\)\s*(--[^\n]*\s*)*rowl\.play\(""[^""]+""")]
+    private static partial Regex Rings();
+
+    [GeneratedRegex(@"\b(\w+)\s*(=\s*\1\s*\+\s*1|\+=\s*1)\b")]
+    private static partial Regex Steps();
+
+    [GeneratedRegex(@"\bdial\s*-\s*(\d)\b")]
+    private static partial Regex Tuned();
+
+    [GeneratedRegex(@"function on_(enter|line|choice|exit)\([\s\S]*\bif\b[\s\S]*rowl\.var_(set|change)\(|function on_(enter|line|choice|exit)\([\s\S]*rowl\.var_(set|change)\([\s\S]*(\bif\b|math\.random)")]
+    private static partial Regex Rules();
+
     // --- What the steps ask for ---
 
     private static double Number(JsonNode? value, double none) => value is JsonValue number && number.TryGetValue(out double it) ? it : none;
@@ -855,8 +1054,10 @@ public static partial class LessonBook
     private static LessonFocus? Crossing(LessonSight now) => Cross(now) is { } there && there != now.Scene ? new(there) : null;
 
     /// <summary>The first way out of it, whose menu is only there when somebody is at it.</summary>
-    private static LessonFocus? FirstExit(LessonSight now) =>
-        Cross(now) is { } there && Exits(now.Story.PartsOf[there])[0].Key is var way && way != now.Line ? new(there, Line: way) : null;
+    private static LessonFocus? FirstExit(LessonSight now) => WayOut(now, Cross(now));
+
+    private static LessonFocus? WayOut(LessonSight now, string? scene) =>
+        scene is not null && Exits(now.Story.PartsOf.GetValueOrDefault(scene) ?? []) is [var way, ..] && way.Key != now.Line ? new(scene, Line: way.Key) : null;
 
     /// <summary>The scene of the sample in which somebody answers or does not.</summary>
     private static string? Contact(LessonSight now)

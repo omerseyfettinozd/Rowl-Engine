@@ -1,0 +1,23 @@
+{
+  "format": "rowl.variables/1",
+  "variables": [
+    {
+      "id": "3f386021-ff07-5c58-957c-7e478ce1420d",
+      "name": "@Template.Mend.Money",
+      "type": "int",
+      "default": 0
+    },
+    {
+      "id": "d906f1f7-ca2d-5790-8772-1cdbfcdc7112",
+      "name": "@Template.Mend.Open",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "7bdfde3c-1cd7-5eac-b391-361c0e73817d",
+      "name": "@Template.Mend.Count",
+      "type": "int",
+      "default": 0
+    }
+  ]
+}

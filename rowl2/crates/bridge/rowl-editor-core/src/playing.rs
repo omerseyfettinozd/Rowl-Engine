@@ -19,7 +19,8 @@ use rowl_platform::MemoryStorage;
 use rowl_platform::input::{Button, Pointer, PointerKind, Raw};
 use rowl_platform::window::{Key, Next, WindowInput};
 use rowl_render::{Gpu, GpuWish, RenderError};
-use rowl_schema::Value;
+use rowl_save::SaveFiles;
+use rowl_schema::{Profile, Scope, Value};
 use rowl_stage::{Canvas, Frame, Play, Player, Setup, Sheet, Start, Surface};
 use rowl_story::{Shown, Story};
 use rowl_util::Id;
@@ -44,6 +45,9 @@ const LISTEN: Duration = Duration::from_secs(1);
 /// Gives the texts of the project as they are now.
 type Texts = Arc<dyn Fn() -> BTreeMap<String, Vec<u8>> + Send + Sync>;
 
+/// The variables that all saves share, as far as they no longer have their defaults.
+type Kept = Arc<Mutex<BTreeMap<Id, Value>>>;
+
 /// Everything that can be done with a game that is played in the editor, as JSON:
 /// `{"play": "start", "scene": "<id>", "size": [1280, 720]}`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -51,8 +55,11 @@ type Texts = Arc<dyn Fn() -> BTreeMap<String, Vec<u8>> + Send + Sync>;
 pub enum PlayOrder {
     /// Begins. A game that is played already ends.
     Start(PlayStart),
-    /// Ends. What was reached is gone.
+    /// Ends. What was reached is gone, but for the variables that all saves share: the next game
+    /// of this [`Playing`] begins with them, as it would for a player.
     Stop,
+    /// The variables that all saves share have their defaults again, as for a new player.
+    Forget,
     /// The picture has another size from now on, in pixels.
     Size {
         size: [u32; 2],
@@ -328,6 +335,7 @@ struct Source {
     texts: Texts,
     saves: Arc<MemoryStorage>,
     device: Id,
+    kept: Kept,
     language: Option<String>,
     muted: bool,
     /// What the running game was made of.
@@ -360,6 +368,36 @@ impl Source {
             }),
         };
         Play::with_story_at_rest(&texts, setup)
+    }
+
+    /// Gives the first game the variables that the one before left.
+    fn remember(&self) -> Result<(), EditError> {
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.is_empty() {
+            return Ok(());
+        }
+        let Some(game_id) = self.game() else {
+            return Ok(());
+        };
+        let profile = Profile {
+            profile_id: Id::new_v7(),
+            game_id,
+            settings: BTreeMap::new(),
+            read_lines: Vec::new(),
+            persistent_vars: kept.clone(),
+            unlocked_extras: BTreeMap::new(),
+            pending_platform_sync: Vec::new(),
+            extra: BTreeMap::new(),
+        };
+        let files = SaveFiles::new(Arc::clone(&self.saves) as Arc<_>, game_id, None);
+        let done = files.write_profile(&profile);
+        done.map_err(|error| EditError::Picture(error.to_string()))
+    }
+
+    fn game(&self) -> Option<Id> {
+        let texts = (self.texts)();
+        let project = serde_json::from_slice::<Json>(texts.get("project.rowl.json")?).ok()?;
+        project["id"].as_str()?.parse().ok()
     }
 
     /// As for a player, who begins where the author wants it.
@@ -427,6 +465,7 @@ impl Table {
         state: Arc<Mutex<Json>>,
     ) -> Result<Self, EditError> {
         let failed = |error: GameError| EditError::Picture(error.to_string());
+        source.remember()?;
         let source = Rc::new(source);
         let player = if start.scene.is_some() || start.line.is_some() || !start.values.is_empty() {
             let mut play = source.open().map_err(failed)?;
@@ -540,6 +579,18 @@ impl Table {
                 }
                 self.player.look_again(self.clock);
             }
+            PlayOrder::Forget => {
+                let all = self.player.play().story().into_iter();
+                let all = all.flat_map(|story| story.book().variables().iter());
+                let all = all.filter(|own| own.scope == Scope::Persistent);
+                let all: Vec<_> = all
+                    .map(|own| (own.name.clone(), own.default.clone()))
+                    .collect();
+                for (name, value) in all {
+                    self.player.play_mut().set_variable(&name, &value);
+                }
+                self.player.look_again(self.clock);
+            }
             PlayOrder::Stops { ids } => self.stops = ids,
             // The others are done before they come here.
             PlayOrder::Start(_)
@@ -608,6 +659,10 @@ impl Table {
             "options": options.collect::<Vec<_>>(),
             "variables": variables.collect::<Vec<_>>(),
             "problems": play.problems(),
+            "lasting": told.is_some_and(|story| {
+                let mut all = story.book().variables().iter();
+                all.any(|own| own.scope == Scope::Persistent)
+            }),
             "stale": self.stale,
             "silent": play.silent(),
             "flashes": self.dangers.iter().map(|(scene, danger)| {
@@ -639,6 +694,25 @@ impl Table {
             self.dangers.insert(scene, danger);
             self.publish();
         }
+    }
+
+    /// Notes what the next game begins with. The title knows nothing of it.
+    fn keep(&self) {
+        let Some(story) = story(self.player.play()) else {
+            return;
+        };
+        let all = story.book().variables().iter();
+        let all = all.filter(|own| own.scope == Scope::Persistent);
+        let all = all.filter_map(|own| {
+            let value = story.variable(&own.name)?;
+            (*value != own.default).then(|| (own.id, value.clone()))
+        });
+        let mut kept = self
+            .source
+            .kept
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        *kept = all.collect();
     }
 
     fn publish(&self) {
@@ -717,6 +791,7 @@ impl Table {
                 // It may have stopped in the middle of what was just made ready.
                 next = self.player.update(&self.place, self.clock);
             }
+            self.keep();
             if next == Next::End {
                 *self.state.lock().unwrap_or_else(PoisonError::into_inner) = self.end();
             } else {
@@ -760,6 +835,7 @@ pub struct Playing {
     files: Files,
     texts: Texts,
     session: Mutex<Option<Session>>,
+    kept: Kept,
     /// Files changed, and the game does not know it yet.
     missed: AtomicBool,
     state: Mutex<Arc<Mutex<Json>>>,
@@ -786,6 +862,7 @@ impl Playing {
             files,
             texts: Arc::new(texts),
             session: Mutex::default(),
+            kept: Kept::default(),
             missed: AtomicBool::new(false),
             state: Mutex::new(Arc::new(Mutex::new(at_rest(None)))),
             sheet: Sheet::default(),
@@ -804,6 +881,7 @@ impl Playing {
             texts: Arc::clone(&self.texts),
             saves: Arc::new(MemoryStorage::default()),
             device: Id::new_v7(),
+            kept: Arc::clone(&self.kept),
             language: start.language.clone(),
             muted: start.muted,
             last: RefCell::default(),
@@ -894,6 +972,10 @@ impl Playing {
             }
             PlayOrder::Now => {}
             order => {
+                if order == PlayOrder::Forget {
+                    let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+                    kept.clear();
+                }
                 let (answer, answers) = channel();
                 if self.tell(Told::Order(order, answer)) {
                     match answers.recv_timeout(PATIENCE) {

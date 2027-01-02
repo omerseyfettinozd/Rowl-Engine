@@ -327,10 +327,11 @@ public sealed record PastSteps(int Undo, int Redo, ulong? Trial);
 /// <param name="Over">The story has come to its end.</param>
 /// <param name="Stale">Why it does not show the last changes.</param>
 /// <param name="Silent">Nothing can be heard, because the device has no speakers now.</param>
+/// <param name="Lasting">The story has variables that all saves share.</param>
 public sealed record GameState(
     bool Running, string? Error = null, bool Paused = false, string? Stopped = null, double Speed = 1, bool Fullscreen = false,
     string? Screen = null, string? Scene = null, string? Component = null, string? Line = null, int? Index = null, bool Over = false,
-    string? Stale = null, bool Silent = false)
+    string? Stale = null, bool Silent = false, bool Lasting = false)
 {
     public static readonly GameState None = new(false);
 

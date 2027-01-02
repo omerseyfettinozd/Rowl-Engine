@@ -10,6 +10,8 @@ Changes you make while the game is open show at once. In the **Game** panel you 
 
 The **Show variables and options** button shows the variables and the options whose condition is not met. You can change the value there and try it that way.
 
+Variables that are **Shared by all saves** stay when you start the game again, as they do for the player. To try it as on the first day, choose **Reset the variables that all saves share** from the **Begin somewhere else** menu.
+
 ## Stopping somewhere
 
 `F9` puts a mark on the selected line. The game stops when it gets there.

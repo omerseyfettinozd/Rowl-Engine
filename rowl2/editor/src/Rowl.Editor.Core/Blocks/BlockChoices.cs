@@ -104,9 +104,11 @@ public sealed partial class BlockSheet
                 FitBeside(at, type);
             }));
         }
-        foreach (var name in NamesAt(at))
+        foreach (var (name, isNumber) in NamedAt(at))
         {
-            AddNamed("Tag", name, Words.Get("Block.Value.local"), () => BlockTree.Named("local", name));
+            var own = BlockTree.Named("local", name);
+            // A number by itself is always true.
+            AddNamed("Tag", name, Words.Get("Block.Value.local"), () => isCondition && isNumber ? BlockTree.Op("==", own, BlockTree.Number("1")) : own);
         }
         if (isCondition)
         {
@@ -121,7 +123,8 @@ public sealed partial class BlockSheet
             }
             if (want == BlockWant.Any)
             {
-                if (query.Length > 0)
+                // Who writes where a number is looks for something else first.
+                if (query.Length > 0 && kind != "number")
                 {
                     AddNamed("Edit", $"“{query}”", Words.Get("Block.Value.text"), () => BlockTree.Words(query));
                 }
@@ -150,6 +153,10 @@ public sealed partial class BlockSheet
         {
             Add("Layers", "Block.Value.list", () => BlockTree.Of("list"));
             Add("Layers", "Block.Value.table", () => new JsonObject { ["kind"] = "table", ["fields"] = new JsonArray() });
+        }
+        if (want == BlockWant.Any && query.Length > 0 && kind == "number")
+        {
+            AddNamed("Edit", $"“{query}”", Words.Get("Block.Value.text"), () => BlockTree.Words(query));
         }
         // It cannot be written without anything in it.
         Add("Code", "Block.Value.code", () => new JsonObject { ["kind"] = "code", ["text"] = "nil" });
@@ -289,9 +296,12 @@ public sealed partial class BlockSheet
     // --- Names ---
 
     /// <summary>The names that a script has given until here.</summary>
-    internal IReadOnlyList<string> NamesAt(string at)
+    internal IReadOnlyList<string> NamesAt(string at) => [.. NamedAt(at).Select(one => one.Name)];
+
+    /// <summary>The names, and whether they are numbers for sure.</summary>
+    private IEnumerable<(string Name, bool IsNumber)> NamedAt(string at)
     {
-        var names = new List<string>();
+        var names = new List<(string Name, bool IsNumber)>();
         var steps = at.Split('/', StringSplitOptions.RemoveEmptyEntries);
         var way = "";
         for (var step = 0; step < steps.Length; step++)
@@ -299,26 +309,26 @@ public sealed partial class BlockSheet
             var next = $"{way}/{steps[step]}";
             if (tree[way] is JsonArray all && int.TryParse(steps[step], out var number) && !way.EndsWith("/of", StringComparison.Ordinal))
             {
-                names.AddRange(all.Take(number).Where(one => BlockTree.Kind(one) == "local").Select(one => BlockTree.Text(one, "name")));
+                names.AddRange(all.Take(number).Where(one => BlockTree.Kind(one) == "local").Select(one => (BlockTree.Text(one, "name"), false)));
             }
             else if (tree[way] is JsonObject block && steps[step] == "do")
             {
                 switch (BlockTree.Kind(block))
                 {
                     case "on":
-                        names.AddRange(((JsonArray)block["params"]!).Select(one => one!.GetValue<string>()));
+                        names.AddRange(((JsonArray)block["params"]!).Select(one => (one!.GetValue<string>(), Moments.Contains(BlockTree.Text(block, "name")))));
                         break;
                     case "repeat":
-                        names.Add(BlockTree.Text(block, "name"));
+                        names.Add((BlockTree.Text(block, "name"), true));
                         break;
                     case "each":
-                        names.AddRange([BlockTree.Text(block, "name"), BlockTree.Text(block, "index")]);
+                        names.AddRange([(BlockTree.Text(block, "name"), false), (BlockTree.Text(block, "index"), true)]);
                         break;
                 }
             }
             way = next;
         }
-        return [.. names.Where(name => name is not ("" or "_")).Distinct()];
+        return names.Where(one => one.Name is not ("" or "_")).DistinctBy(one => one.Name);
     }
 
     /// <summary>A name that nobody has yet.</summary>

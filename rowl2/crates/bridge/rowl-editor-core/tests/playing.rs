@@ -260,6 +260,41 @@ fn variables_change_while_it_is_played() {
 }
 
 #[test]
+fn what_all_saves_share_stays_for_the_next_game() {
+    let room = room("lasting");
+    let all = |gold: &str| {
+        let text = json!({"format": "rowl.variables/1", "variables": [
+            {"id": id("ends"), "name": "ends", "type": "int", "default": 1, "scope": "persistent"},
+            {"id": id("gold"), "name": "gold", "type": "int", "default": 0, "scope": gold}]});
+        ("variables.json".to_owned(), text.to_string().into_bytes())
+    };
+    room.texts.lock().unwrap().extend([all("game")]);
+    let ends = |state: &Json| state["variables"][0]["value"].clone();
+    let state = room.start(json!({"scene": id("a"), "line": id("three")}));
+    assert_eq!((ends(&state), &state["lasting"]), (json!(1), &json!(true)));
+    room.told(json!({"play": "set", "name": "ends", "value": 7}));
+    room.told(json!({"play": "set", "name": "gold", "value": 30}));
+    room.told(json!({"play": "stop"}));
+
+    // In the middle of the story, and as for a player.
+    let state = room.start(json!({"scene": id("a"), "line": id("three")}));
+    assert_eq!(ends(&state), 7);
+    assert_eq!(state["variables"][1]["value"], 5);
+    room.start(json!({}));
+    let state = room.until("the title has it", |state| ends(state) == 7);
+    assert_eq!(state["running"], true);
+
+    // As for a new player, while it is played and while it is not.
+    room.start(json!({"scene": id("a"), "line": id("three")}));
+    assert_eq!(ends(&room.told(json!({"play": "forget"}))), 1);
+    room.told(json!({"play": "set", "name": "ends", "value": 9}));
+    room.told(json!({"play": "stop"}));
+    room.told(json!({"play": "forget"}));
+    let state = room.start(json!({"scene": id("a"), "line": id("three")}));
+    assert_eq!(ends(&state), 1);
+}
+
+#[test]
 fn a_change_of_the_story_is_seen_at_once() {
     let room = room("changes");
     room.start(json!({"scene": id("a"), "line": id("two")}));

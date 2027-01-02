@@ -28,7 +28,7 @@ public sealed record LogRow(ActivityRecord Record)
     public bool IsWarning => Record.Level == "warn";
 
     /// <summary>What it is, for people; what nobody has words for says it itself.</summary>
-    public string Text { get; } = Words.Has($"Log.Kind.{Record.Kind}") ? Words.Get($"Log.Kind.{Record.Kind}") : Record.Message ?? Record.Kind;
+    public string Text { get; } = Words.Has($"Log.Kind.{Record.Kind}") ? Words.Get($"Log.Kind.{Record.Kind}") : Record.Message is { } told ? Problems.Known(told) ?? told : Record.Kind;
 
     /// <summary>The rest in one line.</summary>
     public string Detail => string.Join(" · ", Rest.Where(one => one.Name != "trace").Select(one => one.Name == "message" ? one.Value.ReplaceLineEndings(" ") : $"{one.Name}: {one.Value}"));

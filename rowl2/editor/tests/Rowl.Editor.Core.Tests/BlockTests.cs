@@ -32,7 +32,7 @@ public sealed class BlockTests : IDisposable
     private static readonly BlockFacts Facts = new(
         [new("altin", "int", "Kesedeki para"), new("acik", "bool", ""), new("ad", "string", ""), new("canta", "list<string>", ""), new("sevgi", "map<string,int>", "")],
         new Dictionary<string, IReadOnlyList<string>> { ["channels"] = ["sound", "music"] }, ["audio/kapı.ogg"], ["Lamba"],
-        [new("sprite.opacity", "Resim: Opaklık", "float"), new("transform.position", "Konum: Yer", "vec2")]);
+        [new("sprite.opacity", "Resim: Opaklık", "float"), new("transform.position", "Yerleşim: Konum", "vec2")]);
 
     private void With(Func<ShellViewModel, CodeViewModel, Task> test) => Run(async () =>
     {
@@ -113,7 +113,7 @@ public sealed class BlockTests : IDisposable
              Değilse ve bag içinde key varsa
               Buraya bir şey ekle…
              Değilse
-              Lamba nesnesinde sprite.opacity şu olsun: 0 1.5 saniyede geçiş: Yavaş başla
+              Lamba nesnesinde Resim: Opaklık şu olsun: 0 1.5 saniyede geçiş: Yavaş başla
              3 kez yap, sayaç: i
               x adıyla eksi i × 1 ile 6 arasında rastgele sayı değerini tut
               x artık bag içindekilerin sayısı olsun
@@ -156,6 +156,15 @@ public sealed class BlockTests : IDisposable
         Assert.Equal(says, Says(sheet));
         Assert.False(sheet.HasHoles);
     }
+
+    [Fact]
+    public void The_number_of_a_line_is_compared_and_words_come_last_for_a_number() => With(async (shell, _) =>
+    {
+        var sheet = await Read(shell, "function on_line(line)\n    if met then\n        rowl.var_set(\"gold\", 1)\n    end\nend\n");
+        Choose(sheet, "/blocks/0/do/0/cases/0/when", "line");
+        Assert.Contains("line = 1", Seen(sheet), StringComparison.Ordinal);
+        Assert.Equal(["Rastgele sayı", "“rast”"], sheet.Choices("/blocks/0/do/0/cases/0/do/0/of/1", Facts, "rast").Where(one => one.Name.Contains("rast", StringComparison.OrdinalIgnoreCase)).Select(one => one.Name));
+    });
 
     [Fact]
     public void Conditions_are_put_together_and_taken_apart()
@@ -228,10 +237,10 @@ public sealed class BlockTests : IDisposable
 
         Add("Nesneyi değiştir");
         Choose(sheet, "/blocks/1/of/0", "Lamba");
-        Choose(sheet, "/blocks/1/of/1", "Konum: Yer");
+        Choose(sheet, "/blocks/1/of/1", "Yerleşim: Konum");
         Choose(sheet, "/blocks/1/of/-", "Sayı");
         Choose(sheet, "/blocks/1/of/-", "Yavaş bitir");
-        Assert.Equal("Lamba nesnesinde transform.position şu olsun: [ 0 , 0 ] 0 saniyede geçiş: Yavaş bitir", sheet.Rows()[1].Text);
+        Assert.Equal("Lamba nesnesinde Yerleşim: Konum şu olsun: [ 0 , 0 ] 0 saniyede geçiş: Yavaş bitir", sheet.Rows()[1].Text);
         Assert.DoesNotContain(sheet.Rows()[1].Parts, part => part is BlockMore);
         Choose(sheet, "/blocks/1/of/4", "Bunu kaldır");
 

@@ -1,0 +1,88 @@
+{
+  "format": "rowl.scene/1",
+  "id": "f9fdbcb2-80bc-5812-8fd0-5415df6ece1d",
+  "title": "@Template.Dice.Jump",
+  "chapter": "174c5331-5916-5244-993e-c3ea7216a9a4",
+  "objects": [
+    {
+      "id": "291a2b4d-7b54-5c24-8875-dc3365cd0614",
+      "name": "@Template.Background",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "0f1aa20b-159c-5676-a680-83b5a16b3c6c",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              0,
+              0
+            ],
+            "size": [
+              1920,
+              1080
+            ]
+          }
+        },
+        {
+          "id": "77c72a3e-9463-5839-8b6e-a8c4162aa0ae",
+          "type": "rowl.sprite",
+          "enabled": true,
+          "data": {
+            "image": "asset:images/background-2.jpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3cc4f395-e536-59b8-b8c6-aa43ddbcb27b",
+      "name": "@Template.Dialogue",
+      "active": true,
+      "parent": null,
+      "components": [
+        {
+          "id": "e4ff29d0-d9aa-5dc8-80e2-8c7a9b5321cb",
+          "type": "rowl.transform",
+          "enabled": true,
+          "data": {
+            "position": [
+              160,
+              820
+            ],
+            "size": [
+              1600,
+              200
+            ],
+            "layer": 9
+          }
+        },
+        {
+          "id": "fa8bd492-fc32-54ea-b26f-6498a32626ca",
+          "type": "rowl.dialogue",
+          "enabled": true,
+          "data": {
+            "lines": [
+              {
+                "content_id": "a9d95b9d-6a24-520b-a450-b5ad87f55f0f",
+                "text": "@Template.Dice.2"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "flow": {
+    "next": [
+      {
+        "id": "17d2525f-b0bb-51ff-a1c0-70623b76bff5",
+        "to": "281cd12b-d903-5f7d-95f4-ed35e1d61a4e"
+      },
+      {
+        "id": "ece9e898-0e68-5616-b7b2-8873b01dde37",
+        "to": "b73986c2-4bc5-55fa-946d-79869e51d92a"
+      }
+    ]
+  }
+}
